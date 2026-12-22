@@ -72,6 +72,8 @@ export type LogEvent = {
   resisted?: number
   amount?: number
   excess?: number
+  /** Part of a damage amount that an enemy shield took. `extra` names the shield. */
+  shield?: number
   crit?: boolean
   extra?: string
   extraId?: number

@@ -2,6 +2,7 @@ import { atOrBefore, type Roster } from './analysis.ts'
 import { guideFor } from './guidebook.ts'
 import { SONYA, sonyaReport } from './sonya.ts'
 import { englishTerm } from './locale.ts'
+import { abilityName } from './abilityNames.ts'
 import type { Fight, LogEvent } from './model.ts'
 import { contributor, deathPacket } from './playerStats.ts'
 
@@ -40,6 +41,7 @@ const hazards: Record<number, Rule> = {
   1295641: { fight: 3487, label: 'Arcane Cascade', min: 2, span: 2.2 },
   1305053: { fight: 3490, label: 'Shadow Barrage' },
   1313148: { fight: 3339, label: 'Fel Fire', min: 2 },
+  1291088: { fight: 3339, label: 'Boulder Toss', span: 2 },
   1271394: {
     fight: 3410,
     label: 'Blizzard',
@@ -116,6 +118,13 @@ const fatal: Record<number, Rule> = {
   1291088: { fight: 3339, label: 'Boulder Toss' },
   1291152: { fight: 3339, label: 'Prismatic Aegis' },
 }
+// The brand drops Fel Fire under the tank for as long as he carries it. Its card tells
+// him where to walk; anyone else only has to keep out of the patches.
+const brand = [1290793, 1290792]
+const fireNote: Pair = [
+  '邪能火焰会在地上留 40 秒。绕着走，踩到马上出来。',
+  'Fel Fire stays on the ground for 40 seconds. Walk around the patches and step out at once if you are in one.',
+]
 const tables = {
   position: hazards,
   interrupt: kickTips,
@@ -159,7 +168,7 @@ const otherSkills: Record<number, string> = {
   1292396: 'Fan of Knives',
 }
 export const skillName = (e: LogEvent, en: boolean) => {
-  if (!en) return e.spell
+  if (!en) return e.spellId ? e.spell : abilityName(e.spell)
   const id = e.spellId || 0
   return (
     Object.values(tables).find((table) => table[id])?.[id].label ||
@@ -228,6 +237,21 @@ function windowEvents(f: Fight, from: number, to: number) {
   while (i >= 0 && f.events[i].t >= from) i--
   return f.events.slice(i + 1, end + 1)
 }
+/** The debuff out of `ids` that `who` still carried at `t`, as evidence for a finding. */
+function carried(f: Fight, who: string, ids: number[], t: number) {
+  for (let i = atOrBefore(f.events, t); i >= 0; i--) {
+    const e = f.events[i]
+    if (e.dst !== who) continue
+    if (e.kind === 'death') break
+    if (!ids.includes(e.spellId || 0)) continue
+    if (e.kind === 'remove') break
+    if (e.kind === 'debuff' && !e.extra && !e.stackDown) return [e]
+  }
+  return []
+}
+/** Fel Fire that came from the member's own Chaos Brand. */
+export const branded = (i: Finding) =>
+  i.evidence.some((e) => e.kind === 'debuff' && brand.includes(e.spellId || 0))
 function visibleFinalHit(d: Death) {
   return d.last && d.death.t - d.last.t <= 1 && didDamage(d.last) ? d.last : undefined
 }
@@ -465,17 +489,31 @@ export function reviewFight(f: Fight, r: Roster) {
       if (!bucket || !prev || e.t - prev.t > (hazards[id].span || 2.1)) exposure.set(key, [e])
       else bucket.push(e)
       const rows = exposure.get(key)!
-      if (rows.length === (hazards[id].min || 1)) add('position', rows[0], e.dst, rows)
+      if (rows.length === (hazards[id].min || 1))
+        add(
+          'position',
+          rows[0],
+          e.dst,
+          rows,
+          id === 1313148 ? carried(f, e.dst, brand, rows[0].t) : [],
+        )
     }
     if (e.src !== e.dst && player(e.src) && splashes[id]?.fight === f.encounter) {
       const key = e.src + '|' + id
       const group = splash.get(key)
       if (!group || e.t - group.at(-1)!.t > 2) {
-        const aura = id === 1269557 ? [1269555, 1286298, 1286299] : [1298627]
-        const prior = windowEvents(f, e.t - 8, e.t).filter(
-          (x) =>
-            x.dst === e.src && !x.stackDown && x.kind === 'debuff' && aura.includes(x.spellId || 0),
-        )
+        const aura = [1269555, 1286298, 1286299]
+        const prior =
+          id === 1298630
+            ? // Miasma stays until it is washed off, however long that takes.
+              carried(f, e.src, [1298627], e.t)
+            : windowEvents(f, e.t - 8, e.t).filter(
+                (x) =>
+                  x.dst === e.src &&
+                  !x.stackDown &&
+                  x.kind === 'debuff' &&
+                  aura.includes(x.spellId || 0),
+              )
         const row = [e]
         add('spread', e, e.src, row, prior)
         splash.set(key, row)
@@ -616,6 +654,8 @@ function advise(issue: Finding, f: Fight): Advice {
   const id = e.spellId || 0
   const known = (table: Record<number, Rule>, spell = id) =>
     table[spell]?.fight === f.encounter ? quote(table[spell], spell) : undefined
+  if (kind === 'position' && id === 1313148 && issue.focus && !branded(issue))
+    return { text: fireNote }
   if (kind === 'position') return known(hazards) || { text: general }
   if (kind === 'spread') return known(splashes) || { text: general }
   if (kind === 'interrupt')

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import type { LogEvent } from './model.ts'
 import type { Replay } from './Battle.tsx'
-import { fmt, nameColor, kinds, clock, describe, type Roster } from './analysis.ts'
+import { fmt, nameColor, kinds, clock, describe, shieldNote, type Roster } from './analysis.ts'
 import { downloadCsv } from './csv.ts'
 import { findEvents, near, type Query } from './finder.ts'
 const shortcuts: Record<string, string> = {
@@ -45,11 +45,12 @@ function exportEvents(list: LogEvent[], r: Roster) {
       '周期',
       '格挡',
       '抵抗',
+      '打盾',
     ].map(t),
     ...list.map((e) => [
       e.t,
       t(kinds[e.kind]),
-      r.name(e.src),
+      r.origin(e),
       r.name(e.dst),
       e.spell,
       e.spellId,
@@ -60,6 +61,7 @@ function exportEvents(list: LogEvent[], r: Roster) {
       e.periodic ? t('是') : '',
       e.blocked,
       e.resisted,
+      e.shield,
     ]),
   ]
   downloadCsv(t('ForeverLens-事件.csv'), table)
@@ -129,7 +131,7 @@ export function Finder({
   )
   const active = Object.values(query).some((x) => x !== '' && x != null && x !== 'all')
   const nearby = event ? near(f, event) : []
-  const eventText = (e: LogEvent) => r.name(e.src) + ' → ' + r.name(e.dst)
+  const eventText = (e: LogEvent) => r.origin(e) + ' → ' + r.name(e.dst)
   return (
     <section className="findview">
       <div className="panel finder">
@@ -279,7 +281,7 @@ export function Finder({
                 >
                   <time>{clock(e.t, true)}</time>
                   <span className={'type ' + e.kind}>{kinds[e.kind]}</span>
-                  <span style={{ color: a ? nameColor(a) : undefined }}>{r.name(e.src)}</span>
+                  <span style={{ color: a ? nameColor(a) : undefined }}>{r.origin(e)}</span>
                   <ArrowRight />
                   <span style={{ color: b ? nameColor(b) : undefined }}>{r.name(e.dst)}</span>
                   <EventAbility e={e} />
@@ -369,6 +371,7 @@ export function Finder({
                     : '',
                   event.blocked ? '格挡 ' + fmt(event.blocked) : '',
                   event.resisted ? '抵抗 ' + fmt(event.resisted) : '',
+                  event.shield && shieldNote(event.shield),
                   event.extra && abilityName(event.extra, event.extraId),
                 ]
                   .filter(Boolean)

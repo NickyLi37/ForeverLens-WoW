@@ -93,6 +93,7 @@ export function snapshot(f: Fight, to: number, hidden: boolean) {
   let interrupts = 0,
     dispels = 0,
     absorbs = 0,
+    shield = 0,
     mechanics = 0,
     bossCasts = 0
   const team = (id: string) =>
@@ -119,6 +120,7 @@ export function snapshot(f: Fight, to: number, hidden: boolean) {
       map.set(key, row)
     }
     if (e.taken) remember('taken', e.amount || 0)
+    if (e.damage) shield += e.shield || 0
     if (team(e.src)) {
       if (e.kind === 'interrupt') interrupts++
       if (e.kind === 'dispel') dispels++
@@ -152,6 +154,7 @@ export function snapshot(f: Fight, to: number, hidden: boolean) {
     players: r.team.map((a) => a.id),
     stats: {
       ...total,
+      shield,
       bossDamage: health.damage,
       bossHealing: health.healed,
       bossNet: health.net,

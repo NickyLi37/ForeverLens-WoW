@@ -1489,7 +1489,7 @@
         "ids": [1298627, 1298630],
         "tags": ["move", "spread"],
         "who": "all",
-        "what": ["一次点 3 人，移动速度降低 30%，每 2 秒对自己和 8 码内的人造成自然伤害。不会自己消失，无法驱散，只能下水洗掉。", "Hits 3 players at a time: 30% slower movement, and Nature damage to the carrier and everyone within 8 yards every 2 seconds. It never expires and cannot be dispelled; only the water removes it."],
+        "what": ["一次点 3 人，移动速度降低 30%，每 1.5 秒对自己和 8 码内的人造成自然伤害。不会自己消失，无法驱散，只能下水洗掉。", "Hits 3 players at a time: 30% slower movement, and Nature damage to the carrier and everyone within 8 yards every 1.5 seconds. It never expires and cannot be dispelled; only the water removes it."],
         "how": ["马上就近下水，路上别贴人，洗掉就回来。全团平时站在离水不远的位置，下水的路留空。", "Go straight to the nearest water without passing close to others, then come back. Everyone stands a short run from the water and keeps the routes to it open."]
       },
       {

@@ -34,6 +34,7 @@ export type AttemptProps = {
 type Pair = { first: PullSnapshot; second: PullSnapshot }
 const label: Record<keyof PullSnapshot['stats'], string> = {
   damage: '团队伤害',
+  shield: '其中打盾',
   bossDamage: '首领本体伤害',
   bossHealing: '首领回血',
   bossNet: '首领净伤害',
@@ -60,7 +61,7 @@ const hints: Record<AttemptTab, string> = {
   taken: '按两场战斗的承伤差距从大到小排列，列出承伤、命中次数和受影响人数。',
   targets: '同类目标合并统计。百分比按本场所选时段的团队总伤害计算，目标数只包含受到伤害的单位。',
   mechanics:
-    '统计敌方非近战伤害、减益和已知的同化伤害。持续伤害每跳计一次，包含无法躲避的伤害，不能据此判断失误次数。',
+    '统计首领技能和环境造成的非近战伤害，以及敌方减益。持续伤害每跳计一次，躲不开的也算，坠落不计入。',
   casts: '仅统计首领成功施放的技能，列出总次数与首次施放时间。',
 }
 function Flag({ letter }: { letter: 'A' | 'B' }) {
@@ -113,10 +114,12 @@ function Stats({ first, second, seek }: Pair & { seek: SeekAttempt }) {
             <span>A − B</span>
           </div>
           {(Object.keys(label) as (keyof typeof label)[]).map((key) => {
+            if (key === 'shield' && !first.stats.shield && !second.stats.shield) return null
             const normalize =
               perSecond &&
               [
                 'damage',
+                'shield',
                 'bossDamage',
                 'bossHealing',
                 'bossNet',

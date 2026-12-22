@@ -1299,3 +1299,5 @@ html[data-theme='light'] .app .raid-banner .pullPicker option {
 .boss-recovery button { width: 100%; min-height: 34px; gap: 13px; padding: 5px 20px; justify-content: flex-start }
 .boss-recovery button strong { margin-left: auto }
 .boss-recovery strong, .boss-recovery summary span:first-child b { color: var(--green) }
+.enemy-shields strong, .enemy-shields summary span:first-child b { color: var(--gold) }
+.enemy-shields button { flex-wrap: wrap; row-gap: 2px }

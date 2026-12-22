@@ -260,3 +260,52 @@ test('首领死亡尾包的落地记录只替换对应一击，扣除过杀，�
     ],
   )
 })
+
+test('打在敌方护盾上的伤害归出手者，同一击只算一次，未命中行里的数值不再加一遍', () => {
+  const pet = 'Pet-1,"宠物",0x1114,0'
+  const ward = foe + ',77,"护盾",2,'
+  const spell = member + ',' + foe + ',1,"法术",4,'
+  const bite = pet + ',' + foe + ','
+  const aura = foe + ',' + foe + ',77,"护盾",2,BUFF,'
+  const [f] = parse([
+    '01.0008 ' + start,
+    '01.5008 SPELL_SUMMON,' + member + ',' + pet + ',9,"召唤",1',
+    '02.0008 SPELL_AURA_APPLIED,' + aura + '215',
+    // The shield takes the whole spell, a tick, then a swing that still has a landed row.
+    '03.0008 SPELL_ABSORBED,' + spell + ward + '60,90,1',
+    '03.0008 SPELL_MISSED,' + spell + 'ABSORB,nil,60,90,1',
+    '04.0008 SPELL_ABSORBED,' + spell + ward + '15,20,nil',
+    '04.0018 SPELL_PERIODIC_MISSED,' + spell + 'ABSORB,nil,15,20,nil',
+    '05.0008 SPELL_ABSORBED,' + bite + ward + '50,70,nil',
+    '05.0008 SWING_DAMAGE_LANDED,' + bite + '0,70,-1,1,0,0,50,nil,nil,nil',
+    '05.0008 SWING_MISSED,' + bite + 'ABSORB,nil,50,70,nil',
+    // The blow that breaks it goes through for the rest.
+    '06.0008 SPELL_ABSORBED,' + spell + ward + '90,120,nil',
+    '06.0008 SPELL_DAMAGE,' + spell + '30,120,-1,4,0,0,90,nil,nil,nil,ST',
+    '06.0008 SPELL_AURA_REMOVED,' + aura + '0',
+    '07.0008 ' + hit,
+    // A miss without an absorb row says nothing about the amount taken.
+    '08.0008 SPELL_MISSED,' + spell + 'ABSORB,nil,60,90,1',
+    // A shield on a member stays apart, whoever hits it.
+    '09.0008 SPELL_ABSORBED,' + foe + ',' + member + ',2,"重击",1,' + member + ',88,"护体",2,40,40,nil',
+    '11.0008 ' + kill,
+  ]).fights
+  const player = 'Player-1'
+  assert.deepEqual(
+    f.events
+      .filter((e) => e.kind === 'damage')
+      .map((e) => [e.t, e.src, e.spell, e.amount, e.shield, e.extra, e.crit, e.periodic, e.damage]),
+    [
+      [2, player, '法术', 60, 60, '护盾', true, undefined, player],
+      [3, player, '法术', 15, 15, '护盾', undefined, true, player],
+      [4, 'Pet-1', '近战攻击', 50, 50, '护盾', undefined, undefined, player],
+      [5, player, '法术', 120, 90, '护盾', undefined, undefined, player],
+      [6, player, '法术', 80, undefined, undefined, true, undefined, player],
+    ],
+  )
+  assert.deepEqual(
+    f.events.filter((e) => e.kind === 'absorb').map((e) => [e.src, e.dst, e.spell, e.amount, e.extra]),
+    [[player, player, '护体', 40, '重击']],
+  )
+  assert.equal(f.events.filter((e) => e.kind === 'miss').length, 4)
+})

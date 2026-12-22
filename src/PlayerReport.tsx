@@ -27,7 +27,17 @@ import {
   Footprints,
 } from 'lucide-react'
 import type { Fight, LogEvent, Actor, Metric } from './model.ts'
-import { classes, nameColor, clock, fmt, describe, kinds, type Roster } from './analysis.ts'
+import {
+  classes,
+  nameColor,
+  clock,
+  fmt,
+  describe,
+  kinds,
+  noSource,
+  shieldNote,
+  type Roster,
+} from './analysis.ts'
 import type { Query } from './finder.ts'
 import { bossIcon, classIcon } from './art.ts'
 import { LoadoutStrip } from './Loadout.tsx'
@@ -81,6 +91,7 @@ const activeStyle = (v: string) =>
   }) as CSSProperties
 const unitLists = new WeakMap<Roster, Map<string, string>>()
 function unitLabel(r: Roster, id: string) {
+  if (!id) return noSource()
   let labels = unitLists.get(r)
   if (!labels) {
     const matching = new Map<string, string[]>()
@@ -299,7 +310,7 @@ function MemberPanel({
       stats.rows.filter((a) =>
         (
           (a.unit != null
-            ? r.name(a.unit)
+            ? unitLabel(r, a.unit)
             : [a.spell, abilityName(a.spell || '', a.spellId), spellAlias(a.spell || '', a.spellId)].join(' ')) +
           ' ' +
           (a.spellId || '')
@@ -430,6 +441,7 @@ function MemberPanel({
             <div>
               <small>{info.label}</small>
               <strong>{fmt(total)}</strong>
+              {stats.shield > 0 && <small>{shieldNote(stats.shield)}</small>}
             </div>
             <div>
               <small>团队占比</small>
@@ -613,6 +625,7 @@ function EntryCard({ f, r, seek, current, m, group, lead, link }: EntryProps) {
       : '',
     impact.count ? '均值 ' + per(impact.total, impact.count) : '',
     impact.excess ? extra + ' ' + fmt(impact.excess) : '',
+    shieldNote(impact.shield),
   ].filter(Boolean)
   return (
     <aside className="pr-frame">
@@ -690,7 +703,13 @@ function EntryCard({ f, r, seek, current, m, group, lead, link }: EntryProps) {
           <button
             key={i}
             onClick={() => seek(e.t)}
-            title={describe(e, r) + (e.excess ? '　' + extra + ' ' + fmt(e.excess) : '')}
+            title={[
+              describe(e, r),
+              e.excess && extra + ' ' + fmt(e.excess),
+              e.shield && shieldNote(e.shield),
+            ]
+              .filter(Boolean)
+              .join('　')}
           >
             <time>{clock(e.t, true)}</time>
             {skill ? (

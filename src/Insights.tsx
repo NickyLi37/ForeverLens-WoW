@@ -29,7 +29,18 @@ import {
   FilterX,
   type LucideIcon,
 } from 'lucide-react'
-import { atOrBefore, clock, barColor, nameColor, fmt, kinds, type Roster } from './analysis.ts'
+import {
+  atOrBefore,
+  clock,
+  barColor,
+  nameColor,
+  fmt,
+  kinds,
+  shieldNote,
+  noSource,
+  sourceless,
+  type Roster,
+} from './analysis.ts'
 import { metricInk } from './palette.ts'
 import type { Fight } from './model.ts'
 import {
@@ -102,11 +113,11 @@ function metric(q: InsightQuery) {
   if (q.mode === 'mechanic') return '记录数'
   return '次数'
 }
-type Pair = [string, string]
+type Pair = [string, string, string?]
 function summary(q: InsightQuery, stats: Totals, lines: Line[], actors: number): Pair[] {
   const time = q.to - q.from
   const count = (k: string) => fmt(lines.filter((l) => l.e.kind === k).length)
-  const value: Pair = [metric(q), fmt(stats.value)]
+  const value: [string, string] = [metric(q), fmt(stats.value)]
   const crit: Pair = ['暴击率', percent(stats.crit, lines.length)]
   const targets: Pair = ['涉及目标', fmt(stats.targets.size)]
   if (q.mode === 'life')
@@ -160,7 +171,12 @@ function summary(q: InsightQuery, stats: Totals, lines: Line[], actors: number):
       ['格挡', fmt(stats.blocked)],
       ['抵抗', fmt(stats.resisted)],
     ]
-  return [value, ['每秒伤害', avg(stats.value, time)], ['周期伤害', fmt(stats.periodic)], crit]
+  return [
+    [...value, shieldNote(stats.shield)],
+    ['每秒伤害', avg(stats.value, time)],
+    ['周期伤害', fmt(stats.periodic)],
+    crit,
+  ]
 }
 
 function TimeFields({ q, f, t, change }: { q: InsightQuery; f: Fight; t: number; change: Change }) {
@@ -274,7 +290,7 @@ function UnitSelect({
           <option value="@team">队伍成员</option>
           <option value="@boss">首领</option>
           <option value="@enemy">所有敌方</option>
-          <option value="@none">未指定{label}</option>
+          <option value="@none">{isSource ? noSource() : '未指定目标'}</option>
         </optgroup>
       )}
       {groups.map(([kind, title]) => {
@@ -603,6 +619,7 @@ function description(line: Line) {
     e.excess ? (e.kind === 'heal' ? '过量 ' : '过杀 ') + fmt(e.excess) : '',
     e.blocked ? '格挡 ' + fmt(e.blocked) : '',
     e.resisted ? '抵抗 ' + fmt(e.resisted) : '',
+    e.shield && shieldNote(e.shield),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -727,8 +744,10 @@ function Details({ row, r, seek, inspect, supplies, q, change }: Callbacks & { r
         ) : (
           <>
             <span>
-              {fmt(row.lines.length)} {q.mode === 'aura' ? '段' : '条'} · {fmt(row.sources.size)}{' '}
-              个来源
+              {fmt(row.lines.length)} {q.mode === 'aura' ? '段' : '条'} ·{' '}
+              {row.lines.every((l) => sourceless(l.e))
+                ? noSource()
+                : fmt(row.sources.size) + ' 个来源'}
             </span>
             {row.spell && (
               <button
@@ -750,6 +769,9 @@ function Details({ row, r, seek, inspect, supplies, q, change }: Callbacks & { r
               </button>
             )}
             {q.mode === 'aura' && row.approximate && <small>≈ 含起止不完整时段</small>}
+            {q.mode === 'damage' && q.facet !== 'over' && row.shield > 0 && (
+              <small>{shieldNote(row.shield)}</small>
+            )}
             {q.mode === 'taken' && (
               <small>
                 格挡 {fmt(row.blocked)}　抵抗 {fmt(row.resisted)}
@@ -809,6 +831,7 @@ function Details({ row, r, seek, inspect, supplies, q, change }: Callbacks & { r
         {relevant.slice(page * size, page * size + size).map((line, i) => {
           const { e, span } = line,
             first = span ? span.first : e.t
+          const from = sourceless(e) ? noSource() : e.src && name(e.src)
           return (
             <button
               key={i}
@@ -817,7 +840,7 @@ function Details({ row, r, seek, inspect, supplies, q, change }: Callbacks & { r
               title={
                 clock(first, true) +
                 '  ' +
-                name(e.src) +
+                (from || name(e.src)) +
                 ' → ' +
                 name(e.dst) +
                 '  ' +
@@ -836,8 +859,8 @@ function Details({ row, r, seek, inspect, supplies, q, change }: Callbacks & { r
               />
               <div>
                 <div className="is-pair">
-                  {e.src && <span style={{ color: ink(r, e.src) }}>{name(e.src)}</span>}
-                  {e.src && e.dst && <ArrowRight />}
+                  {from && <span style={{ color: ink(r, e.src) }}>{from}</span>}
+                  {from && e.dst && <ArrowRight />}
                   {e.dst && <span style={{ color: ink(r, e.dst) }}>{name(e.dst)}</span>}
                 </div>
                 <small>
@@ -985,10 +1008,11 @@ function Report({ f, r, t, seek, inspect, supplies }: InsightProps) {
         </div>
         <div className="is-summary">
           <div className="is-kpis">
-            {summary(q, data.total, data.lines, data.rows.length).map(([title, n]) => (
+            {summary(q, data.total, data.lines, data.rows.length).map(([title, n, note]) => (
               <div key={title}>
                 <span>{title}</span>
                 <strong>{n}</strong>
+                {note && <span>{note}</span>}
               </div>
             ))}
           </div>

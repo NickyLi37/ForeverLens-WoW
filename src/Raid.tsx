@@ -45,12 +45,13 @@ import {
   barColor,
   nameColor,
   results,
+  shieldNote,
   type Roster,
 } from './analysis.ts'
 import { raidTheme, raidName, bossIcon, classIcon } from './art.ts'
 import { BossList, InstanceArt } from './InstanceBook.tsx'
 import { abilityName } from './abilityNames.ts'
-import { bossHealth, damageTargets, groupsFor, teamProfile } from './summary.ts'
+import { bossHealth, damageTargets, enemyShields, groupsFor, teamProfile } from './summary.ts'
 import type { Metric, Fight } from './model.ts'
 import type { Query } from './finder.ts'
 import { PlayerReport, RaidRecords } from './PlayerReport.tsx'
@@ -370,6 +371,7 @@ function DamageFocus({
   selected,
   select,
   health,
+  shields,
   r,
   seek,
   pools,
@@ -378,6 +380,7 @@ function DamageFocus({
   selected: string
   select: (key: string) => void
   health: ReturnType<typeof bossHealth>
+  shields: ReturnType<typeof enemyShields>
   r: Roster
   seek: (t: number, follow?: string) => void
   pools: boolean
@@ -468,6 +471,54 @@ function DamageFocus({
           </div>
         </details>
       )}
+      {shields.length > 0 && (
+        <details className="boss-recovery enemy-shields">
+          <summary>
+            <span>
+              {en ? 'Enemy shields' : '敌方护盾'} <b>{shields.length}</b>
+            </span>
+            <span>
+              {en ? 'Broken' : '已打破'} <b>{shields.filter((s) => s.broken).length}</b>
+            </span>
+            <span>
+              {en ? 'Damage to shields' : '打盾伤害'}{' '}
+              <b>{fmt(shields.reduce((n, s) => n + s.total, 0))}</b>
+            </span>
+            <ChevronRight />
+          </summary>
+          <div>
+            {shields.map((s, i) => {
+              const [who, most] = s.by[0] || []
+              const time = (s.last - s.first).toFixed(1)
+              return (
+                <button key={i} onClick={() => seek(Math.max(0, s.first - 3), s.dst)}>
+                  <time>{clock(s.first, true)}</time>
+                  <span data-raw>
+                    {r.name(s.dst)} · {abilityName(s.spell, s.spellId)}
+                  </span>
+                  <b>
+                    {s.broken
+                      ? en
+                        ? 'broken in ' + time + ' s'
+                        : time + ' 秒打破'
+                      : en
+                        ? 'never broke'
+                        : '未打破'}
+                  </b>
+                  {who && (
+                    <span data-raw>
+                      {en ? 'most: ' : '最多 '}
+                      {r.name(who)} {fmt(most!)}
+                    </span>
+                  )}
+                  <strong>{fmt(s.total)}</strong>
+                  <Play />
+                </button>
+              )
+            })}
+          </div>
+        </details>
+      )}
     </>
   )
 }
@@ -496,7 +547,10 @@ function Standings({
     ascending: false,
   })
   const scope = useMemo(
-    () => (m === 'damage' ? { targets: damageTargets(f, r), health: bossHealth(f, r) } : undefined),
+    () =>
+      m === 'damage'
+        ? { targets: damageTargets(f, r), health: bossHealth(f, r), shields: enemyShields(f, r) }
+        : undefined,
     [f, r, m],
   )
   const target = scope?.targets.groups.find((g) => g.key === selected)
@@ -620,7 +674,11 @@ function Standings({
               (klass || '未知职业') +
               ' · 点击查看个人明细' +
               (row.pet ? ' · 包含召唤物 ' + fmt(row.pet) : '') +
-              (row.shield ? ' · 另有护盾吸收 ' + fmt(row.shield) : '')
+              (!row.shield
+                ? ''
+                : m === 'damage'
+                  ? ' · ' + shieldNote(row.shield)
+                  : ' · 另有护盾吸收 ' + fmt(row.shield))
             }
             onClick={() => choose(a.id)}
           >

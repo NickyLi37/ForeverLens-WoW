@@ -1,4 +1,4 @@
-import { clock, kinds, describe, roster, fmt, summarize } from './analysis.ts'
+import { clock, kinds, describe, roster, fmt, shieldNote, summarize } from './analysis.ts'
 import type { Fight, LogEvent } from './model.ts'
 import { findEvents, type Query } from './finder.ts'
 import { maskMentions } from './playerNames.ts'
@@ -92,7 +92,7 @@ export function evidence(f: Fight, q: Query, question: string, hidden = false) {
     if (e.kind === 'death') return clock(e.t, true) + ' ' + r.name(e.dst) + ' died'
     return [
       clock(e.t, true),
-      r.name(e.src),
+      r.origin(e),
       englishTerm(kinds[e.kind]),
       englishTerm(e.spell),
       e.extra && englishTerm(e.extra),
@@ -149,13 +149,17 @@ export function evidence(f: Fight, q: Query, question: string, hidden = false) {
       )
     : filter
   const group = (key: 'damage' | 'heal' | 'taken') => {
-    const by = new Map<string, { sum: number; count: number; at: number; peak: number }>()
+    const by = new Map<
+      string,
+      { sum: number; count: number; at: number; peak: number; shield: number }
+    >()
     for (const e of focus)
       if (e[key] && (!selected.length || selected.some((a) => a.id === e[key]))) {
         const name =
           (en ? englishTerm(e.spell) : e.spell) + ' ' + (e.spellId ? '#' + e.spellId : '')
-        const value = by.get(name) ?? { sum: 0, count: 0, at: e.t, peak: 0 }
+        const value = by.get(name) ?? { sum: 0, count: 0, at: e.t, peak: 0, shield: 0 }
         value.sum += e.amount || 0
+        if (key === 'damage') value.shield += e.shield || 0
         value.count++
         if ((e.amount || 0) > value.peak) {
           value.peak = e.amount || 0
@@ -171,6 +175,7 @@ export function evidence(f: Fight, q: Query, question: string, hidden = false) {
         sum: x.sum,
         count: x.count,
         peak: x.peak,
+        ...(x.shield ? { shield: x.shield } : {}),
         time: clock(x.at, true),
       }))
   }
@@ -266,7 +271,8 @@ export function tips(f: Fight, q: Query, s: string, hidden = false) {
               x.count +
               ' events, ' +
               fmt(x.peak) +
-              ' peak',
+              ' peak' +
+              (x.shield ? ', ' + shieldNote(x.shield) : ''),
           )
           .join('\n') || 'No results.')
       : (members || '团队') +
@@ -284,7 +290,8 @@ export function tips(f: Fight, q: Query, s: string, hidden = false) {
               '，' +
               x.count +
               ' 次，峰值 ' +
-              fmt(x.peak),
+              fmt(x.peak) +
+              (x.shield ? '，' + shieldNote(x.shield) : ''),
           )
           .join('\n') || '无匹配记录。')
   if (/死|阵亡|倒地|倒了|died|death|dead/i.test(s))
