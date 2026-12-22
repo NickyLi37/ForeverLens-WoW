@@ -1,4 +1,12 @@
-import { memo, useMemo, useState, useLayoutEffect, useRef, type CSSProperties } from 'react'
+import {
+  memo,
+  useMemo,
+  useReducer,
+  useState,
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+} from 'react'
 import { SonyaDesk } from './SonyaDesk.tsx'
 import { memberMatches } from './playerNames.ts'
 import { SONYA, sonyaReport } from './sonya.ts'
@@ -47,6 +55,7 @@ import {
 } from './reviewRules.ts'
 
 const requested = new WeakMap<Fight, number>()
+const unruled: Notes = {}
 type ReviewProps = {
   all: Fight[]
   openPull: (key: string) => void
@@ -92,12 +101,13 @@ export const Review = memo(
     const report = useMemo(() => reviewFight(f, r), [f, r])
     const { issues, packets, cause, kicks, lead } = report
     const [mode, view] = useState<Mode>('events')
-    const [decisions, decide] = useState<Notes>(() => notes.get(f) ?? {})
+    // The monitor can replace the fight while it is open. Its rulings move along in `notes`.
+    const decisions = notes.get(f) ?? unruled
+    const [, redraw] = useReducer((n: number) => n + 1, 0)
     const data = useMemo(() => coaching(f, props.all, report), [f, props.all, report, decisions])
     const setRuling = (idx: number, rule: Ruling) => {
-      const next = { ...decisions, [idx]: rule }
-      notes.set(f, next)
-      decide(next)
+      notes.set(f, { ...decisions, [idx]: rule })
+      redraw()
     }
     const assign = issues.map((_, i) => decisions[i]?.assigned || '')
     const anchor = useRef<HTMLDivElement>(null)

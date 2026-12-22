@@ -10,6 +10,7 @@ import { raidTheme } from './art.ts'
 import { WorkspaceRail, useWorkspace } from './Workspace.tsx'
 import { Attempts } from './Attempts.tsx'
 import { remember, restore, forget } from './vault.ts'
+import { carryDecisions } from './reviewArchive.ts'
 import { ArrowLeft, GitCompareArrows } from 'lucide-react'
 import { Insights } from './Insights.tsx'
 import { Reference } from './Reference.tsx'
@@ -428,7 +429,10 @@ function App({
     working('')
     if (batch.length) {
       const combined = new Map((example ? [] : books).map((b) => [b.file, b]))
-      for (const b of batch) combined.set(b.file, b)
+      for (const b of batch) {
+        carryDecisions(combined.get(b.file), b)
+        combined.set(b.file, b)
+      }
       const next = first(batch)
       showExample(false)
       previousPage.current = 'summary'

@@ -570,6 +570,16 @@ try {
   await page.locator('.co-nav button').nth(1).click()
   await click('.co-event-main')
   assert.match(await at('.co-ruling b').innerText(), /已确认/)
+  // Importing the same file again replaces its pulls and keeps their rulings.
+  await at('input[type=file]').setInputFiles({
+    name: 'second-fixture.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(exampleBattle()),
+  })
+  await at('.message:has-text("已读取")').waitFor()
+  await click('.message')
+  await nav('机制复盘')
+  await at('.co-nav > span:has-text("已确认 1 次")').waitFor()
   await at('input[type=file]').setInputFiles({
     name: 'WoWCombatLog-010126_235945.txt',
     mimeType: 'text/plain',

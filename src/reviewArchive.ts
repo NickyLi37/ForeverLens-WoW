@@ -96,3 +96,27 @@ export function restoreDecisions(books: Collection, saved?: Archive, index: Note
     if (Object.keys(next).length) index.set(f, next)
   }
 }
+// Rulings on pulls that a log read from the start has not reached yet, by fight.
+const waiting = new WeakMap<Collection[number], Map<string, Archive>>()
+/**
+ * Reading a log again makes new fight objects, and rulings hang on the object. Move them
+ * to the fight that takes its place, by the same match on events as for a saved report.
+ */
+export function carryDecisions(
+  before: Collection[number] | undefined,
+  after: Collection[number],
+  index: Notebook = notes,
+) {
+  if (!before) return
+  const kept = new Set(after.fights)
+  const rulings = new Map(waiting.get(before))
+  for (const f of before.fights)
+    if (index.has(f) && !kept.has(f)) rulings.set(f.id, packDecisions([{ fights: [f] }], index))
+  for (const f of after.fights) {
+    const saved = rulings.get(f.id)
+    if (!saved) continue
+    rulings.delete(f.id)
+    if (!index.has(f)) restoreDecisions([{ fights: [f] }], saved, index)
+  }
+  if (rulings.size) waiting.set(after, rulings)
+}
