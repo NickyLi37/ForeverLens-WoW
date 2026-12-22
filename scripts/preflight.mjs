@@ -25,7 +25,7 @@ const allow = [
   /^art\/(?:profile\.mjs|manifest\.json|checksums\.json|banners\/(?:index|prompts)\.json|maps\/sources\.json)$/,
   artFile,
   /^licenses\/(?:ASSETS\.md|THIRD_PARTY\.md|WoWSims-MIT)$/,
-  /^docs\/(?:[A-Z]+\.md|screenshots\/(?:addon|home|guide|loot|overview|member|replay|review|supplies)-(?:en|zh)\.png)$/,
+  /^docs\/(?:[A-Z]+\.md|screenshots\/(?:addon(?:-(?:overview|deaths|guide|loot))?|home|guide|loot|overview|member|replay|review|supplies)-(?:en|zh)\.png)$/,
 ]
 const checks = [
   [
@@ -111,7 +111,7 @@ for (const { sha, file } of rows) {
     // The addon panel is 820 by 520 and its previews are captured at 1.5x.
     assert.equal(data.readUInt32BE(16), addon ? 1230 : 1440, file)
     const height = data.readUInt32BE(20)
-    assert.ok(addon ? height === 780 : height >= 924 && height <= 1600, file)
+    assert.ok(addon ? (height === 780 || height === 831) : height >= 924 && height <= 1600, file)
     let index = 8,
       last = ''
     while (index < data.length) {
