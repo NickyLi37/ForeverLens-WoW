@@ -80,10 +80,11 @@ export function canRule(i: Finding) {
 function needsContext(issue: Finding) {
   if (issue.kind === 'spread') {
     const debuff = issue.evidence.find((e) => e.kind === 'debuff' && e.dst === issue.focus)
-    // Miasma slows its carrier and ticks every 1.5 s. The first two ticks land before
-    // anyone can be clear of the group, the second about 3.0 s after the debuff.
+    // Miasma slows its carrier and ticks every 2 s, or 1.5 s in logs from before the
+    // hotfix of 16 December 2026. The first two ticks land before anyone can be clear of
+    // the group: at 4.0 or 3.0 s after the debuff at the latest, the third at 4.5 s at the earliest.
     if (debuff && issue.event.spellId === 1298630)
-      return !issue.hits.some((h) => h.t - debuff.t > 3.2)
+      return !issue.hits.some((h) => h.t - debuff.t > 4.2)
     return !debuff
   }
   // A beam can follow its intended target. Dust Field can hit the active tank.

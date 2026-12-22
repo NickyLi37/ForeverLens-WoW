@@ -261,7 +261,7 @@ test('带混沌烙印的坦克踩到自己带出的火先核实，没带烙印�
     assert.match(planLine(c.plan[0], f, false), /带着首领沿场边走.*其他人不踩火/)
   }
 })
-test('恶臭瘴气前两跳躲不开，第 3.2 秒后仍波及队友才计入本人', () => {
+test('恶臭瘴气前两跳躲不开，第 4.2 秒后仍波及队友才计入本人，热修前后的日志都适用', () => {
   const carry = (...ticks: number[]) =>
     data(3345, [
       log(10, 'debuff', 1298627, 'boss', 'a'),
@@ -270,8 +270,11 @@ test('恶臭瘴气前两跳躲不开，第 3.2 秒后仍波及队友才计入本
   const owners = (f: Fight) => coaching(f, [f], review(f)).raw.map((x) => x.owner)
   assert.deepEqual(owners(carry(1.5)), [undefined])
   assert.deepEqual(owners(carry(1.5, 3)), [undefined])
-  assert.deepEqual(owners(carry(1.5, 3, 3.2)), [undefined])
-  assert.deepEqual(owners(carry(1.5, 3, 3.25)), ['a'])
+  assert.deepEqual(owners(carry(2)), [undefined])
+  assert.deepEqual(owners(carry(2, 4)), [undefined])
+  assert.deepEqual(owners(carry(2, 4, 4.2)), [undefined])
+  assert.deepEqual(owners(carry(2, 4, 4.25)), ['a'])
+  assert.deepEqual(owners(carry(2, 4, 6)), ['a'])
   assert.deepEqual(owners(carry(1.5, 3, 4.5)), ['a'])
   // The two early ticks stay with the team when he walks clear and comes back later.
   assert.deepEqual(owners(carry(1.5, 6)), [undefined, 'a'])
