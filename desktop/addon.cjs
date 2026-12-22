@@ -136,7 +136,7 @@ function readPayload(root) {
   if (
     !version ||
     /^F\.version = "([^"]+)"\s*$/m.exec(core)?.[1] !== version ||
-    header(toc, 'Interface') !== '16001' ||
+    !header(toc, 'Interface').split(/\s*,\s*/).includes('16001') ||
     header(toc, 'AllowLoadGameType') !== 'camelot' ||
     toc
       .split(/\r?\n/)

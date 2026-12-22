@@ -13,7 +13,7 @@ locale.setlocale(locale.LC_CTYPE, 'C')
 HERE = Path(__file__).resolve().parent
 ADDON = HERE.parent.parent / 'addon' / 'ForeverLens'
 toc = (ADDON / 'ForeverLens.toc').read_text(encoding='utf-8').splitlines()
-assert '## Interface: 16001' in toc
+assert '## Interface: 16001, 16002' in toc
 modules = [line for line in toc if line.endswith('.lua')]
 assert set(modules) == {p.name for p in ADDON.glob('*.lua')}
 tga = (ADDON / 'Mark.tga').read_bytes()

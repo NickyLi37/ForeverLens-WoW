@@ -10,6 +10,7 @@
 - 队友退组后，已经读好的战报不再变成「身份未提供」。
 - 阵亡页写的是受击前的生命和百分比，并注明是谁打的。摔死、溺水和岩浆用游戏自带的名称。
 - 团本排名更清楚，色条不再穿过数字。
+- 插件已标注下一个补丁 1.60.2，更新当天不会被当成过期插件。
 
 ### 桌面端
 
@@ -32,7 +33,7 @@
 
 ### Highlights
 
-- **Addon**: boss kills and wipes are linked again (the client writes "(!) " before boss names), names stay after members leave, deaths show health before each hit and who dealt it, ranks are easier to read.
+- **Addon**: boss kills and wipes are linked again (the client writes "(!) " before boss names), names stay after members leave, deaths show health before each hit and who dealt it, ranks are easier to read. It also names patch 1.60.2, so patch day does not mark it as out of date.
 - **Desktop**: logs from the Americas and from half-hour time zones can be read. A minus sign in the time zone made earlier versions refuse the whole log. Damage on enemy shields counts for its dealer and every shield is listed. Mechanic hits include abilities the log credits to a member or to nobody. Unavoidable hits are no longer put on a member. Falls and hits without a source carry one name everywhere. Rulings survive a new scan. Reports are exported without names, realms, dates and log file names unless you choose otherwise. Older addons can be updated from the app. The copy buttons and the full-screen replay work.
 - **Loot and guides**: 33 vendor patterns removed from 40 dungeon bosses, six raid guides corrected, and each guide shows when it was last checked.
 

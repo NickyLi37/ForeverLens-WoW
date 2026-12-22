@@ -189,7 +189,7 @@ def build():
             "distribution": "public-full-art", "installerSigned": False,
             "platform": "windows-x64", "sourceGitTree": tree,
             "node": run("node", "--version"), "electron": info["electron"],
-            "combatLogVersion": 22, "project": 18, "interface": 16001,
+            "combatLogVersion": 22, "project": 18, "interface": [16001, 16002],
             "appFiles": info["packageFiles"], "addonFiles": len(info["addon"]),
             "lockSha256": digest(Path("package-lock.json")),
         }
