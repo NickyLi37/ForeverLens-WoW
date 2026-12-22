@@ -136,8 +136,14 @@ export function t(s: string): string {
   // A mixed tooltip may contain a full name whose second half is itself a spell.
   return s.includes('-') ? translateOutsideNames(s, playerNames, translateParts) : translateParts(s)
 }
-const translateParts = (s: string) =>
+const translateWords = (s: string) =>
   s.replace(/[\u3400-\u9fff]+/g, (part) =>
     playerNames.has(part) ? part : dictionary.get(part) || spellAlias(part) || part,
   )
+// A composed message holds whole sentences and halves of them. Try those before single words.
+const translateParts = (s: string) =>
+  s.replace(/[，、]?[\u3400-\u9fff][\u3400-\u9fff，、：；]*。?/g, (part, at: number) => {
+    const text = dictionary.get(part) || translateWords(part)
+    return text.endsWith('.') && /^\S/.test(s.slice(at + part.length)) ? text + ' ' : text
+  })
 export const localName = (s: string) => (en ? glossary.get(s) || s : t(s))

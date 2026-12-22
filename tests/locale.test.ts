@@ -135,3 +135,17 @@ test('事件上下文逐项翻译含标点的技能名，保持原始记录不�
   }
   assert.equal(JSON.stringify(cast), raw)
 })
+
+test('拼接的提示按整句翻译，句子之间留空格', () => {
+  try {
+    preferences(true, false)
+    assert.equal(
+      t('已读取 2 份日志，识别 4 次首领战。部分战斗缺少结束标记，已保留可用片段'),
+      'Loaded 2 logs, found 4 boss attempts. Some pulls have no end. Available sections were kept.',
+    )
+    assert.equal(t('，含召唤物 12K'), ', including pets 12K')
+    assert.equal(t('来源名称'), 'Source name')
+  } finally {
+    preferences(false, false)
+  }
+})
