@@ -130,6 +130,23 @@ test('建议逐字引用技能卡的应对，中英文一致，并指向图鉴�
   }
 })
 
+test('邪能火焰的卡写给带烙印的坦克，其他踩火的人得到自己的提醒', () => {
+  const f = fight(3339)
+  const step = log(12, 'damage', 1313148, '邪能火焰')
+  const how = card(3339, 'Chaos Brand').how
+  const other = { ...finding('position', step), focus: 'a' }
+  assert.match(adviceFor(other, f, false), /绕着走，踩到马上出来/)
+  assert.match(adviceFor(other, f, true), /step out at once/)
+  assert.equal(adviceCard(other, f), undefined)
+  for (const brand of [1290793, 1290792]) {
+    const tank = finding('position', step, [log(10, 'debuff', brand), step])
+    assert.equal(adviceFor({ ...tank, focus: 'a' }, f, false), how[0])
+    assert.equal(adviceFor({ ...tank, focus: 'a' }, f, true), how[1])
+  }
+  // Without a member in view, the card speaks to the tank and to everyone else.
+  assert.equal(adviceFor(finding('position', step), f, false), how[0])
+})
+
 test('致命一击按同一张卡给建议，只有两条判读说明保留在复盘规则里', () => {
   for (const [encounter, spell, name] of [
     [3339, 1291088, 'Boulder Toss'],

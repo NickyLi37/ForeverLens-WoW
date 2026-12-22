@@ -24,6 +24,7 @@ import { classIcon } from './art.ts'
 import { AbilityIcon } from './Ability.tsx'
 import { skillName, adviceFor, adviceCard, type Finding } from './reviewRules.ts'
 import {
+  byPriority,
   canAssign,
   canRule,
   frequency,
@@ -251,8 +252,8 @@ function Notes({ en, model }: { en: boolean; model: Coaching }) {
       </p>
       <p>
         {en
-          ? 'Missed kicks and dispels only count against a member after manual assignment and confirmation. Beams, tank-sensitive abilities, and hits after half the raid has died stay excluded until confirmed. Excused cases remain in team evidence.'
-          : '漏断和漏驱需指定负责人并确认后才计入个人。追踪光线、坦克正常承伤的技能及全团减员过半后的记录也需手动确认。排除个人记录不会删除团队数据。'}
+          ? 'Missed kicks and dispels only count against a member after manual assignment and confirmation. Beams, tank-sensitive abilities, the first 3 seconds of Reeking Miasma, and hits after half the raid has died stay excluded until confirmed. Excused cases remain in team evidence.'
+          : '漏断和漏驱需指定负责人并确认后才计入个人。追踪光线、坦克正常承伤的技能、恶臭瘴气上身头 3 秒的波及，以及全团减员过半后的记录也需手动确认。排除个人记录不会删除团队数据。'}
       </p>
       <p>
         {en
@@ -489,18 +490,19 @@ export function CoachingPanel(props: Props) {
   const [spell, chooseSpell] = useState('')
   const [search, type] = useState('')
   const t = (zh: string, eng: string) => (en ? eng : zh)
-  const visible = model.members.filter(
-    (m) =>
-      (filter === 'active'
-        ? m.current.length
-        : filter === 'repeat'
-          ? m.repeated.length
-          : filter === 'confirmed'
-            ? m.totals.confirmed
-            : true) && memberMatches(r.name(m.id), search),
-  )
-  const member =
-    visible.find((m) => m.id === selected) ?? visible.find((m) => m.repeated.length) ?? visible[0]
+  const visible = model.members
+    .filter(
+      (m) =>
+        (filter === 'active'
+          ? m.current.length
+          : filter === 'repeat'
+            ? m.repeated.length
+            : filter === 'confirmed'
+              ? m.totals.confirmed
+              : true) && memberMatches(r.name(m.id), search),
+    )
+    .sort(byPriority)
+  const member = visible.find((m) => m.id === selected) ?? visible[0]
   const plan = model.plan
   const active = plan.find((c) => c.key === spell) ?? plan[0]
   const actions = model.actions

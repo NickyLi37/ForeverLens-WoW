@@ -1,7 +1,14 @@
 import { candidates } from './attempts.ts'
 import type { Fight, LogEvent } from './model.ts'
 import { fmt, clock, roster, type Roster } from './analysis.ts'
-import { reviewFight, adviceText, skillName, type Finding, type Cause } from './reviewRules.ts'
+import {
+  reviewFight,
+  adviceText,
+  branded,
+  skillName,
+  type Finding,
+  type Cause,
+} from './reviewRules.ts'
 
 export type Verdict = 'check' | 'confirmed' | 'excused'
 export type Ruling = { assigned?: string; verdict?: Verdict }
@@ -71,13 +78,21 @@ export function canRule(i: Finding) {
   return canAssign(i) || i.kind === 'position' || i.kind === 'spread'
 }
 function needsContext(issue: Finding) {
-  if (issue.kind === 'spread')
-    return !issue.evidence.some((e) => e.kind === 'debuff' && e.dst === issue.focus)
+  if (issue.kind === 'spread') {
+    const debuff = issue.evidence.find((e) => e.kind === 'debuff' && e.dst === issue.focus)
+    // Miasma slows its carrier and ticks every 1.5 s. The first two ticks land before
+    // anyone can be clear of the group, the second about 3.0 s after the debuff.
+    if (debuff && issue.event.spellId === 1298630)
+      return !issue.hits.some((h) => h.t - debuff.t > 3.2)
+    return !debuff
+  }
   // A beam can follow its intended target. Dust Field can hit the active tank.
-  // Blizzard can overlap a root. An assignment or a replay is needed first.
+  // Blizzard can overlap a root. A branded tank walks in his own Fel Fire.
+  // An assignment or a replay is needed first.
   return (
     issue.kind === 'position' &&
-    [1310753, 21868, 1271394, 1269532, 1269877].includes(issue.event.spellId || 0)
+    ([1310753, 21868, 1271394, 1269532, 1269877].includes(issue.event.spellId || 0) ||
+      branded(issue))
   )
 }
 function pullData(f: Fight, result?: ReviewData): PullData {
@@ -179,8 +194,9 @@ function seenWhileAlive(p: PullData, member: string, spell: number) {
     if (e.dst === member && e.kind === 'resurrect') dead = false
     if (dead || e.spellId !== spell) continue
     if (e.kind !== 'damage' && e.kind !== 'miss' && e.kind !== 'cast') continue
-    const src = p.r.actors.get(e.src)
-    if (src?.kind === 'boss' || src?.kind === 'enemy') return true
+    // As for the records themselves, only a player rules a source out. The log does not
+    // mark every one as hostile: Boulder Toss comes from the boulder.
+    if (p.r.actors.get(e.src)?.kind !== 'player') return true
   }
   return false
 }
@@ -191,7 +207,8 @@ function actionPlan(current: Observation[], data: ReviewData) {
   )
   const calls: Call[] = []
   for (const [key, rows] of grouped) {
-    const issue = rows[0].issue
+    // A call speaks to the whole team, so its advice must not address one member.
+    const issue = { ...rows[0].issue, focus: undefined }
     const casts =
       issue.kind === 'interrupt'
         ? data.kicks.flat().filter((c) => keyOf('interrupt', c.start) === key).length
@@ -364,6 +381,15 @@ export function coaching(f: Fight, all: Fight[], data: ReviewData, notebook: Not
 }
 export type Coaching = ReturnType<typeof coaching>
 
+/** Whom to talk to first: linked deaths, then repeats across pulls, then this pull's records. */
+export function byPriority(a: MemberCheck, b: MemberCheck) {
+  const pulls = (m: MemberCheck) => Math.max(0, ...m.repeated.map((x) => x.pulls))
+  return (
+    b.totals.losses - a.totals.losses ||
+    pulls(b) - pulls(a) ||
+    b.current.length - a.current.length
+  )
+}
 export function frequency(skill: Recurrence, en: boolean) {
   const n = skill.pulls,
     total = skill.opportunities

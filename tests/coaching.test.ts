@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { roster } from '../src/analysis.ts'
 import {
+  byPriority,
   coaching,
   frequency,
   reminder,
@@ -221,6 +222,117 @@ test('追踪光线、坦克可能承受的机制与无前置证据的友伤需�
     hit(3, 1269557, 'c', 'a'),
   ])
   assert.equal(coaching(traced, [traced], review(traced)).members[0].totals.affected, 2)
+})
+test('带混沌烙印的坦克踩到自己带出的火先核实，没带烙印的人照常计入', () => {
+  for (const brand of [1290793, 1290792]) {
+    const f = data(3339, [
+      log(10, 'debuff', brand, 'boss', 'a'),
+      hit(11.6, 1313148, 'a'),
+      hit(11.7, 1313148, 'b'),
+      hit(13.1, 1313148, 'a'),
+      hit(13.2, 1313148, 'b'),
+      log(18, 'remove', brand, 'boss', 'a'),
+      // The brand is gone, so this fire is one he should have left.
+      hit(22, 1313148, 'a'),
+      hit(23.5, 1313148, 'a'),
+    ])
+    const d = review(f)
+    const c = coaching(f, [f], d)
+    assert.deepEqual(
+      c.raw.map((x) => [x.issue.focus, x.contextual, x.owner]),
+      [
+        ['a', true, undefined],
+        ['b', false, 'b'],
+        ['a', false, 'a'],
+      ],
+    )
+    assert.deepEqual([c.involved, c.team.count, c.members[0].totals.count], [2, 3, 1])
+    // The leader can still rule on it, and then the tank's own card applies.
+    const book: Notebook = new WeakMap([[f, { 0: { verdict: 'confirmed' } }]])
+    const ruled = coaching(f, [f], d, book).members[0]
+    assert.equal(ruled.totals.count, 2)
+    assert.match(reminder(ruled, f, roster(f, true), false), /带着首领沿场边走/)
+    // Everyone else is told about the fire, not how to walk the boss.
+    const notice = reminder(c.members[1], f, roster(f, true), false)
+    assert.match(notice, /邪能火焰会在地上留 40 秒/)
+    assert.doesNotMatch(notice, /首领沿场边/)
+    assert.match(reminder(c.members[1], f, roster(f, true), true), /Walk around the patches/)
+    // The call for the whole team covers both roles.
+    assert.match(planLine(c.plan[0], f, false), /带着首领沿场边走.*其他人不踩火/)
+  }
+})
+test('恶臭瘴气前两跳躲不开，第 3.2 秒后仍波及队友才计入本人', () => {
+  const carry = (...ticks: number[]) =>
+    data(3345, [
+      log(10, 'debuff', 1298627, 'boss', 'a'),
+      ...ticks.map((t) => hit(10 + t, 1298630, 'b', 'a')),
+    ])
+  const owners = (f: Fight) => coaching(f, [f], review(f)).raw.map((x) => x.owner)
+  assert.deepEqual(owners(carry(1.5)), [undefined])
+  assert.deepEqual(owners(carry(1.5, 3)), [undefined])
+  assert.deepEqual(owners(carry(1.5, 3, 3.2)), [undefined])
+  assert.deepEqual(owners(carry(1.5, 3, 3.25)), ['a'])
+  assert.deepEqual(owners(carry(1.5, 3, 4.5)), ['a'])
+  // The two early ticks stay with the team when he walks clear and comes back later.
+  assert.deepEqual(owners(carry(1.5, 6)), [undefined, 'a'])
+  // It never expires, so a splash long after the debuff still belongs to the carrier.
+  assert.deepEqual(owners(carry(12)), ['a'])
+  const washed = carry(1.5, 9)
+  washed.events.splice(2, 0, log(13, 'remove', 1298627, 'boss', 'a'))
+  assert.deepEqual(owners(washed), [undefined, undefined])
+})
+test('投掷巨石计入被撞的人，2 秒内连续命中只算一次', () => {
+  const pull = (n: number, events: LogEvent[]): Fight => {
+    const f = data(3339, events)
+    f.actors.push({ id: 'rock', name: 'Boulder', kind: 'other', samples: [] })
+    return { ...f, id: 'f' + n, started: '2026-01-01T10:0' + n + ':00.000' }
+  }
+  const f = pull(2, [
+    hit(20, 1291088, 'a', 'rock'),
+    hit(21.8, 1291088, 'a', 'rock'),
+    died(21.9, 'a'),
+    hit(24, 1291088, 'a', 'rock'),
+  ])
+  // The boulder is not marked as hostile, and some rows have no source at all.
+  const before = pull(1, [hit(20, 1291088, 'b', 'rock'), hit(60, 1291088, 'c', '')])
+  const c = coaching(f, [before, f], review(f))
+  assert.deepEqual(
+    c.raw.filter((x) => x.issue.kind === 'position').map((x) => [x.owner, x.issue.hits.length]),
+    [
+      ['a', 2],
+      ['a', 1],
+    ],
+  )
+  assert.equal(c.members[0].totals.losses, 1)
+  // He was alive when the boulder rolled in the earlier pull and was not hit.
+  assert.equal(frequency(c.members[0].skills[0], false), '1 / 2 场 · 50%')
+  assert.match(planLine(c.plan[0], f, false), /看到读条就横移/)
+})
+test('成员按关联阵亡、跨场重复、本场次数排序，其余保持名单顺序', () => {
+  const at = (n: number, events: LogEvent[]): Fight => ({
+    ...data(3340, events),
+    id: 'f' + n,
+    started: '2026-01-01T10:0' + n + ':00.000',
+  })
+  const burn = (t: number, dst: string) => [hit(t, 1272606, dst), hit(t + 1, 1272606, dst)]
+  const before = at(1, burn(5, 'c'))
+  const f = at(2, [
+    ...burn(2, 'b'),
+    ...burn(6, 'c'),
+    ...burn(10, 'd'),
+    died(11.2, 'd'),
+    ...burn(20, 'e'),
+    ...burn(30, 'e'),
+  ])
+  const c = coaching(f, [before, f], review(f))
+  assert.deepEqual(
+    c.members.map((m) => m.id),
+    ['a', 'b', 'c', 'd', 'e'],
+  )
+  assert.deepEqual(
+    [...c.members].sort(byPriority).map((m) => m.id),
+    ['d', 'c', 'e', 'b', 'a'],
+  )
 })
 test('半团阵亡后的收尾不自动计入。不同尝试和复活不共用判定', () => {
   const f = data(3341, [died(1, 'c'), died(1, 'd'), died(2, 'e'), hit(5, 1294728, 'b')])
