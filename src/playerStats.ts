@@ -47,19 +47,21 @@ export function aggregate(entries: LogEvent[]) {
     crit = 0,
     periodic = 0,
     excess = 0,
+    shield = 0,
     count = 0
   let peak: LogEvent | undefined
   for (const e of entries) {
     const amount = e.amount || 0
     total += amount
     excess += e.excess || 0
+    shield += e.shield || 0
     if (e.extra === '即死') continue
     count++
     if (e.crit) crit++
     if (e.periodic) periodic += amount
     if (!peak || amount > (peak.amount || 0)) peak = e
   }
-  return { total, crit, periodic, excess, count, peak }
+  return { total, crit, periodic, excess, shield, count, peak }
 }
 const spellKey = (e: LogEvent) => (e.spellId ? 'id:' + e.spellId : 'name:' + e.spell)
 export function groupEntries(

@@ -1,6 +1,7 @@
 import type { Fight, Metric } from './model.ts'
 import type { Roster } from './analysis.ts'
 import { raidName, raidTheme } from './art.ts'
+import { spansFor } from './auras.ts'
 import { catalog, identifyBoss, raidZones, type CatalogEntry } from './catalog.ts'
 
 /** A bookmark into a private offline report never needs a file name or player GUID. */
@@ -155,7 +156,8 @@ export function damageTargets(f: Fight, r: Roster, to = f.duration) {
 }
 
 /** Effective healing received by the boss can be attributed to a player in the log.
- * It must never count towards the player's raid healing. */
+ * It must never count towards the player's raid healing. Damage a shield took never
+ * reached the boss's health. */
 export function bossHealth(f: Fight, r: Roster, to = f.duration) {
   let damage = 0,
     healed = 0
@@ -163,13 +165,48 @@ export function bossHealth(f: Fight, r: Roster, to = f.duration) {
   for (const e of f.events) {
     if (e.t > to) break
     if (!e.amount || !r.isBoss(e.dst)) continue
-    if (e.damage) damage += e.amount
+    if (e.damage) damage += e.amount - (e.shield || 0)
     if (e.kind === 'heal') {
       events.push(e)
       healed += e.amount
     }
   }
   return { damage, healed, net: damage - healed, events }
+}
+
+/** Enemy shields that were hit, whatever the encounter: when each went up, how long it
+ * held and who wore it down. The hit that breaks a shield still goes through in part. */
+export function enemyShields(f: Fight, r: Roster) {
+  const hits = f.events.filter((e) => e.shield)
+  const spells = new Set(hits.map((e) => e.extraId))
+  const shields = spansFor(f)
+    .filter(
+      ({ begin }) =>
+        begin.spellId &&
+        spells.has(begin.spellId) &&
+        ['boss', 'enemy'].includes(r.actors.get(begin.dst)?.kind || ''),
+    )
+    .map(({ begin, first, last }) => ({
+      dst: begin.dst,
+      spell: begin.spell,
+      spellId: begin.spellId!,
+      first,
+      last,
+      broken: false,
+      total: 0,
+      by: new Map<string, number>(),
+    }))
+  for (const e of hits) {
+    const at = shields.find(
+      (s) =>
+        s.dst === e.dst && s.spellId === e.extraId && e.t >= s.first - 0.05 && e.t <= s.last + 0.05,
+    )
+    if (!at) continue
+    at.total += e.shield!
+    if (e.damage) at.by.set(e.damage, (at.by.get(e.damage) || 0) + e.shield!)
+    if (e.amount! > e.shield! && Math.abs(e.t - at.last) <= 0.05) at.broken = true
+  }
+  return shields.map((s) => ({ ...s, by: [...s.by].sort((a, b) => b[1] - a[1]) }))
 }
 
 export function teamProfile(f: Fight, r: Roster, m: Metric, target?: DamageTarget) {
@@ -186,6 +223,7 @@ export function teamProfile(f: Fight, r: Roster, m: Metric, target?: DamageTarge
     boss: 0,
     excess: 0,
     peak: 0,
+    // Healing: absorbs on friends. Damage: the part an enemy shield took.
     shield: 0,
     pet: 0,
   }))
@@ -210,6 +248,7 @@ export function teamProfile(f: Fight, r: Roster, m: Metric, target?: DamageTarge
     if (e.extra !== '即死') row.hits++
     row.crits += Number(!!e.crit)
     if (m === 'damage' && e.src !== id) row.pet += value
+    if (m === 'damage') row.shield += e.shield || 0
     if (r.isBoss(e.dst)) row.boss += value
     row.excess += e.excess || 0
     row.peak = Math.max(row.peak, value)

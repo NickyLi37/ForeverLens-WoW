@@ -4,6 +4,7 @@ import {
   bossDirectory,
   damageTargets,
   bossHealth,
+  enemyShields,
   chooseDefault,
   groupsFor,
   instanceDirectory,
@@ -14,6 +15,8 @@ import { raidName, raidTheme } from '../src/art.ts'
 import { roster, summarize, metrics } from '../src/analysis.ts'
 import { analyze, defaults } from '../src/insights.ts'
 import { playerStats } from '../src/playerStats.ts'
+import { snapshot } from '../src/attempts.ts'
+import { tips } from '../src/evidence.ts'
 import { parseLog } from '../src/parser.ts'
 import { raidLog } from './fixture.ts'
 
@@ -207,4 +210,69 @@ test('全额吸收的攻击计一次命中，即死只留事件证据，各视�
   assert.equal(insight.total.crit, member.crit)
   assert.equal(insight.total.value, profile.total)
   assert.equal(member.entries.length, 3)
+})
+
+test('敌方护盾逐个列出时长、是否打破与贡献，打盾计入成员伤害但不算首领掉血', () => {
+  const boss = first.actors.find((a) => a.kind === 'boss')!.id
+  const strike = first.events.find((e) => e.damage)!
+  const [one, two] = first.actors.filter((a) => a.kind === 'player').map((a) => a.id)
+  const ward = { src: boss, dst: boss, spell: '护盾', spellId: 77, aura: 'buff' as const }
+  const blow = (t: number, who: string, amount: number, shield = amount) => ({
+    ...strike,
+    t,
+    src: who,
+    damage: who,
+    dst: boss,
+    amount,
+    crit: false,
+    ...(shield ? { shield, extra: '护盾', extraId: 77 } : {}),
+  })
+  const f = {
+    ...first,
+    events: [
+      { ...ward, t: 5, kind: 'buff' as const },
+      blow(6, one, 60),
+      blow(7, two, 30),
+      // The blow that breaks the shield still hits for the rest.
+      blow(8, one, 120, 90),
+      { ...ward, t: 8, kind: 'remove' as const },
+      blow(9, two, 200, 0),
+      { ...ward, t: 20, kind: 'buff' as const },
+      blow(22, two, 25),
+    ],
+  }
+  const r = roster(f, true)
+  assert.deepEqual(
+    enemyShields(f, r).map((s) => [s.spell, s.first, s.last, s.broken, s.total, s.by]),
+    [
+      ['护盾', 5, 8, true, 180, [[one, 150], [two, 30]]],
+      ['护盾', 20, f.duration, false, 25, [[two, 25]]],
+    ],
+  )
+  assert.equal(damageTargets(f, r).total, 435)
+  assert.equal(bossHealth(f, r).damage, 230)
+  const profile = teamProfile(f, r, 'damage')
+  assert.equal(profile.total, 435)
+  assert.deepEqual(
+    profile.rows.slice(0, 2).map((row) => [row.actor.id, row.total, row.boss, row.shield]),
+    [[two, 255, 255, 55], [one, 180, 180, 150]],
+  )
+  assert.equal(playerStats(f, r, one, 'damage', [0, f.duration], 'skill').rows[0].shield, 150)
+  assert.equal(analyze(f, r, defaults(f)).total.shield, 205)
+  const { stats } = snapshot(f, f.duration, true)
+  assert.deepEqual([stats.damage, stats.shield, stats.bossDamage], [435, 205, 230])
+  assert.match(tips(f, {}, r.name(one) + ' 打了多少伤害'), /合计 180，2 次，峰值 120，其中打盾 150/)
+
+  // A report saved before 1.0.2 has the shield's own caster on an absorb row.
+  const old = {
+    ...f,
+    events: f.events.map((e) =>
+      'shield' in e
+        ? { ...ward, t: e.t, kind: 'absorb' as const, amount: e.shield, extra: strike.spell }
+        : e,
+    ),
+  }
+  assert.deepEqual(enemyShields(old, r), [])
+  assert.ok(teamProfile(old, r, 'damage').rows.every((row) => !row.shield))
+  assert.doesNotMatch(tips(old, {}, r.name(two) + ' 打了多少伤害'), /打盾/)
 })

@@ -28,6 +28,7 @@ import {
   results,
   kinds,
   describe,
+  shieldNote,
   type Roster,
 } from './analysis.ts'
 import { type Replay } from './Battle.tsx'
@@ -233,6 +234,7 @@ function EventRow({ e, r, jump }: { e: LogEvent; r: Roster; jump: (t: number) =>
     e.spellId ? '技能编号 ' + e.spellId : '',
     e.crit ? '暴击' : '',
     e.excess ? (e.kind === 'heal' ? '过量 ' : '过杀 ') + fmt(e.excess) : '',
+    e.shield && shieldNote(e.shield),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -310,7 +312,8 @@ export function Member({
     { total: number; hits: number; crit: number; excess: number; spellId?: number }
   >()
   let sum = 0,
-    absorbed = 0
+    absorbed = 0,
+    shield = 0
   for (const e of f.events) {
     if (e.kind === 'absorb' && e.src === actor.id && e.t >= range[0] && e.t <= range[1])
       absorbed += e.amount || 0
@@ -319,6 +322,7 @@ export function Member({
     const row = rows.get(key) || { total: 0, hits: 0, crit: 0, excess: 0, spellId: e.spellId }
     row.total += e.amount || 0
     sum += e.amount || 0
+    shield += e.shield || 0
     row.hits++
     if (e.crit) row.crit++
     row.excess += e.excess || 0
@@ -341,6 +345,7 @@ export function Member({
       <div className="footnote pageNav">
         {clock(range[0])} – {clock(range[1])}　·　{labels[metric]} {fmt(sum)}
         {metric === 'heal' && <span>　·　另有护盾吸收 {fmt(absorbed)}</span>}
+        {shield > 0 && <span>　·　{shieldNote(shield)}</span>}
         <div className="grow" />
         <button className="more" onClick={() => events('', 'all')}>
           角色事件 <ChevronRight />

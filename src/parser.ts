@@ -87,10 +87,14 @@ const raidZones = new Map([
 ])
 const PACK_GAP = 10000
 const TAIL = 100
+const SAME_HIT = 0.150001 // 150 ms plus floating-point tolerance
 const isPlayer = (id: string) => id.startsWith('Player-')
 const guid = (s: string) => (!s || s === 'nil' || s === '0000000000000000' ? '' : s)
 const inGroup = (flags: number) => Boolean(flags & 0x7) // mine, party or raid
 const hostile = (flags: number) => Boolean(flags & 0x40)
+const isNpc = (id: string) => id.startsWith('Creature-') || id.startsWith('Vehicle-')
+const isFoe = (id: string, flags: number) =>
+  hostile(flags) || (isNpc(id) && !inGroup(flags) && !(flags & 0x10))
 
 /** Keep commas and doubled quotes inside names. COMBATANT_INFO has its own nested tail. */
 function csv(row: string): string[] {
@@ -140,6 +144,8 @@ type Row = {
   snap?: Omit<Sample, 't'>
   event?: Omit<LogEvent, 't'>
   restore?: Omit<NonNullable<Fight['restores']>[number], 't'>
+  /** What a shield took of this hit. Only used to find its SPELL_ABSORBED row. */
+  absorbed?: number
   swing: boolean
   landed: boolean
 }
@@ -174,6 +180,23 @@ function decode(f: string[], time: number, owners: Map<string, string>): Row | u
     const base = Number.isFinite(+f[9]) ? 12 : 9
     const amount = +f[base + 7]
     if (!f[base + 5] || !Number.isFinite(amount) || amount < 0) return
+    const spell = base === 12 ? f[10] : '近战攻击'
+    if (!isPlayer(dst) && isFoe(dst, row.dstFlags)) {
+      // An enemy shield is part of the target. Credit the attacker, not whoever cast it.
+      row.event = {
+        src,
+        dst,
+        kind: 'damage',
+        amount,
+        shield: amount,
+        spell,
+        ...(base === 12 ? { spellId: +f[9] } : {}),
+        extra: f[base + 5],
+        extraId: +f[base + 4],
+        ...(f[base + 9] === '1' ? { crit: true } : {}),
+      }
+      return row
+    }
     row.src = guid(f[base])
     row.srcName = f[base + 1]
     row.srcFlags = +f[base + 2]
@@ -184,7 +207,7 @@ function decode(f: string[], time: number, owners: Map<string, string>): Row | u
       amount,
       spell: f[base + 5],
       spellId: +f[base + 4],
-      extra: base === 12 ? f[10] : '近战攻击',
+      extra: spell,
     }
     return row
   }
@@ -260,6 +283,7 @@ function decode(f: string[], time: number, owners: Map<string, string>): Row | u
     if (+f[i + 1] > 0) e.raw = +f[i + 1]
     if (+f[i + 4] > 0) e.resisted = +f[i + 4]
     if (+f[i + 5] > 0) e.blocked = +f[i + 5]
+    if (+f[i + 6] > 0) row.absorbed = +f[i + 6]
   }
   if (!melee && !env && kind !== 'death' && +f[9] > 0) e.spellId = +f[9]
   if (kind === 'damage' || kind === 'heal') {
@@ -274,8 +298,10 @@ function decode(f: string[], time: number, owners: Map<string, string>): Row | u
     e.extra = f[13]
     if (+f[12] > 0) e.extraId = +f[12]
     if (f[15] === 'BUFF' || f[15] === 'DEBUFF') e.aura = f[15] === 'BUFF' ? 'buff' : 'debuff'
-  } else if (kind === 'miss') e.extra = missed.get(f[i]) ?? f[i]
-  else if (type === 'SPELL_AURA_APPLIED_DOSE' || type === 'SPELL_AURA_REMOVED_DOSE') {
+  } else if (kind === 'miss') {
+    e.extra = missed.get(f[i]) ?? f[i]
+    if (f[i] === 'ABSORB') row.absorbed = +f[i + 2]
+  } else if (type === 'SPELL_AURA_APPLIED_DOSE' || type === 'SPELL_AURA_REMOVED_DOSE') {
     if (type === 'SPELL_AURA_REMOVED_DOSE') e.stackDown = true
     if (/^\d+$/.test(f[13])) e.extra = f[13] + (e.stackDown ? ' 层 · 降层' : ' 层')
   } else if (type === 'SPELL_AURA_REFRESH') e.extra = '刷新'
@@ -370,6 +396,7 @@ type Pull = {
   hostileUnits: Set<string>
   fatalHits: Map<string, number[]>
   melee: Map<string, { source: LogEvent[]; landed: LogEvent[] }>
+  absorbed: Map<LogEvent, number>
   flasks: Map<string, Flask>
   prep: Map<string, NonNullable<Actor['prep']>>
   lastHit: number
@@ -379,11 +406,10 @@ type Pull = {
 
 function actor(p: Pull, id: string, name: string, flags: number) {
   const player = isPlayer(id)
-  const npc = id.startsWith('Creature-') || id.startsWith('Vehicle-')
-  const enemy = hostile(flags) || (npc && !inGroup(flags) && !(flags & 0x10))
+  const enemy = isFoe(id, flags)
   // A hostile add spawned by a debuff may carry a player's owner GUID.
   // Keep pets/guardians distinct from hostile NPCs (e.g. 破碎之魂).
-  if (npc && hostile(flags) && !inGroup(flags) && !(flags & 0x3000)) p.hostileUnits.add(id)
+  if (isNpc(id) && hostile(flags) && !inGroup(flags) && !(flags & 0x3000)) p.hostileUnits.add(id)
   let a = p.byId.get(id)
   if (!a) {
     a = {
@@ -432,6 +458,7 @@ function record(p: Pull, row: Row) {
   }
   const event = { t, ...row.event }
   p.fight.events.push(event)
+  if (row.absorbed && !isPlayer(row.dst)) p.absorbed.set(event, row.absorbed)
   if (row.swing || row.landed) {
     const key = row.src + '>' + row.dst
     const pair = p.melee.get(key) ?? { source: [], landed: [] }
@@ -448,7 +475,6 @@ function record(p: Pull, row: Row) {
 function reconcileMelee(p: Pull) {
   const f = p.fight
   const mirrored = new Set<LogEvent>()
-  const window = 0.150001 // 150 ms plus floating-point tolerance
   let fallback = 0,
     hasLanded = false
   for (const pair of p.melee.values()) {
@@ -464,9 +490,9 @@ function reconcileMelee(p: Pull) {
       let left = 0
       for (const hit of landed) {
         if (consumed.has(hit)) continue
-        while (left < source.length && source[left].t < hit.t - window) left++
+        while (left < source.length && source[left].t < hit.t - SAME_HIT) left++
         let match: LogEvent | undefined
-        for (let i = left; i < source.length && source[i].t <= hit.t + window; i++) {
+        for (let i = left; i < source.length && source[i].t <= hit.t + SAME_HIT; i++) {
           const e = source[i]
           if (mirrored.has(e) || (exact && hit.amount !== e.amount)) continue
           if (!match || Math.abs(e.t - hit.t) < Math.abs(match.t - hit.t)) match = e
@@ -481,6 +507,44 @@ function reconcileMelee(p: Pull) {
   }
   if (fallback && hasLanded) f.meleeFallback = fallback
   if (mirrored.size) f.events = f.events.filter((e) => !mirrored.has(e))
+}
+
+// A hit on an enemy shield is logged twice: the part the shield took in its own
+// row, and the rest as damage, or as a miss when nothing got through. Fold the
+// first into the damage so one hit counts once. The miss only tells a tick apart.
+function reconcileShields(p: Pull) {
+  const f = p.fight
+  const key = (e: LogEvent) => [e.src, e.dst, e.spellId ?? e.spell].join('>')
+  const rows = new Map<string, LogEvent[]>()
+  for (const e of f.events) {
+    if (!p.absorbed.has(e)) continue
+    const same = rows.get(key(e))
+    if (same) same.push(e)
+    else rows.set(key(e), [e])
+  }
+  const folded = new Set<LogEvent>()
+  for (const e of f.events) {
+    if (!e.shield) continue
+    let match: LogEvent | undefined
+    for (const x of rows.get(key(e)) ?? []) {
+      const away = Math.abs(x.t - e.t)
+      if (p.absorbed.get(x) !== e.shield || away > SAME_HIT) continue
+      if (!match || (x.kind === match.kind ? away < Math.abs(match.t - e.t) : x.kind === 'damage'))
+        match = x
+    }
+    if (!match) continue
+    p.absorbed.delete(match)
+    if (match.kind === 'miss') {
+      if (match.periodic) e.periodic = true
+      continue
+    }
+    match.amount = (match.amount ?? 0) + e.shield
+    match.shield = e.shield
+    match.extra = e.extra
+    match.extraId = e.extraId
+    folded.add(e)
+  }
+  if (folded.size) f.events = f.events.filter((e) => !folded.has(e))
 }
 
 function ownerOf(id: string, owners: Map<string, string>) {
@@ -531,6 +595,7 @@ function complete(p: Pull, end: number, owners: Map<string, string>, names: Map<
   f.duration = Math.max(0, (end - p.start) / 1000)
   if (pack && (f.duration < 4 || p.hits < 4)) return
   reconcileMelee(p)
+  reconcileShields(p)
   f.events = f.events.filter((e) => e.t <= f.duration).sort((a, b) => a.t - b.t)
   if (f.restores) f.restores = f.restores.filter((e) => e.t <= f.duration)
   if (p.fatalHits.size) reconcileDeaths(p)
@@ -681,6 +746,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       lastHit: time,
       hits: 0,
       melee: new Map(),
+      absorbed: new Map(),
       fight: {
         file,
         id: [file, started, id, result.lines].join('|'),

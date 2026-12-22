@@ -23,6 +23,9 @@ export const fightLength = (seconds: number, en = language()) =>
   seconds > 0 && seconds < 1 ? (en ? '<1 s' : '<1 秒') : clock(seconds)
 export const labels = { damage: '伤害输出', heal: '有效治疗', taken: '承受伤害' }
 export const units = { damage: '秒伤', heal: '秒疗', taken: '每秒承伤' }
+/** The share of a damage figure that enemy shields took. Leave it out at zero. */
+export const shieldNote = (v: number) =>
+  v ? (language() ? 'of which on shields ' : '其中打盾 ') + fmt(v) : ''
 export const kinds: Record<EventKind, string> = {
   damage: '伤害',
   heal: '治疗',

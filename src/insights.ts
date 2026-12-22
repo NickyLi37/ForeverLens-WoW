@@ -68,7 +68,8 @@ export const facets: Record<InsightMode, Record<string, string>> = {
   life: { '': '全体成员', death: '有阵亡', danger: '血量低于 30%' },
 }
 export const scopeLabel: Record<InsightMode, string> = {
-  damage: '对敌方的有效伤害已扣除过杀；按来源分组时可勾选拆分宠物与召唤物。',
+  damage:
+    '对敌方的有效伤害已扣除过杀，打在敌方护盾上的也计入；按来源分组时可勾选拆分宠物与召唤物。',
   taken: '统计成员本人实际承受伤害（含自伤），已扣除过杀与护盾吸收。',
   heal: '仅统计己方对队员及宠物的有效治疗与护盾吸收，护盾单独列示。',
   casts: '开始读条、施放成功与未命中分开统计（未命中含多目标与周期跳伤）；可按来源筛选首领。',
@@ -374,6 +375,7 @@ export type Totals = {
   healing: number
   excess: number
   absorb: number
+  shield: number
   crit: number
   periodic: number
   blocked: number
@@ -403,6 +405,7 @@ function empty(): Totals {
     healing: 0,
     excess: 0,
     absorb: 0,
+    shield: 0,
     crit: 0,
     periodic: 0,
     blocked: 0,
@@ -433,6 +436,7 @@ function aggregate(lines: Line[], r: Roster, q: InsightQuery) {
     if (e.kind === 'damage') {
       stats.hits++
       stats.damage += e.amount || 0
+      stats.shield += e.shield || 0
       stats.blocked += e.blocked || 0
       stats.resisted += e.resisted || 0
     }

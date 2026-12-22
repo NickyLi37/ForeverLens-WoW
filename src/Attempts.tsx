@@ -34,6 +34,7 @@ export type AttemptProps = {
 type Pair = { first: PullSnapshot; second: PullSnapshot }
 const label: Record<keyof PullSnapshot['stats'], string> = {
   damage: '团队伤害',
+  shield: '其中打盾',
   bossDamage: '首领本体伤害',
   bossHealing: '首领回血',
   bossNet: '首领净伤害',
@@ -113,10 +114,12 @@ function Stats({ first, second, seek }: Pair & { seek: SeekAttempt }) {
             <span>A − B</span>
           </div>
           {(Object.keys(label) as (keyof typeof label)[]).map((key) => {
+            if (key === 'shield' && !first.stats.shield && !second.stats.shield) return null
             const normalize =
               perSecond &&
               [
                 'damage',
+                'shield',
                 'bossDamage',
                 'bossHealing',
                 'bossNet',

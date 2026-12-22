@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import type { LogEvent } from './model.ts'
 import type { Replay } from './Battle.tsx'
-import { fmt, nameColor, kinds, clock, describe, type Roster } from './analysis.ts'
+import { fmt, nameColor, kinds, clock, describe, shieldNote, type Roster } from './analysis.ts'
 import { downloadCsv } from './csv.ts'
 import { findEvents, near, type Query } from './finder.ts'
 const shortcuts: Record<string, string> = {
@@ -45,6 +45,7 @@ function exportEvents(list: LogEvent[], r: Roster) {
       '周期',
       '格挡',
       '抵抗',
+      '打盾',
     ].map(t),
     ...list.map((e) => [
       e.t,
@@ -60,6 +61,7 @@ function exportEvents(list: LogEvent[], r: Roster) {
       e.periodic ? t('是') : '',
       e.blocked,
       e.resisted,
+      e.shield,
     ]),
   ]
   downloadCsv(t('ForeverLens-事件.csv'), table)
@@ -369,6 +371,7 @@ export function Finder({
                     : '',
                   event.blocked ? '格挡 ' + fmt(event.blocked) : '',
                   event.resisted ? '抵抗 ' + fmt(event.resisted) : '',
+                  event.shield && shieldNote(event.shield),
                   event.extra && abilityName(event.extra, event.extraId),
                 ]
                   .filter(Boolean)
