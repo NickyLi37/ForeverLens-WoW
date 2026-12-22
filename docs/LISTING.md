@@ -22,7 +22,7 @@ Key Features
 - Auto Combat Logging: Starts logging automatically when you enter a dungeon or raid (and only stops logs it started). Check status anytime with /fl status, or toggle it per character in settings.
 - Post-Boss Glance Card: Shows a quick summary on the right side of your screen for 15 seconds after a boss pull. Can be set to wipes only or turned off.
 - Full Post-Combat Report (/fl): Browse Damage, Healing, Damage Taken, Interrupts & Dispels, and Deaths across every pull in your session, grouped by instance. Click any player for their spell breakdown and death recap.
-- Boss Guides & Loot (/fl guide, /fl loot): Covers 267 raid and dungeon bosses with Tank, DPS, and Healer notes plus 1,715 drops with native game tooltips on hover.
+- Boss Guides & Loot (/fl guide, /fl loot): Covers 267 raid and dungeon bosses with Tank, DPS, and Healer notes plus 1,682 drops with native game tooltips on hover.
 - Customizable UI: Follows your game client language across 10 locales, with Dark/Light themes, 70%-135% scaling, hide-names mode, and an optional minimap icon (/fl icon).
 
 Try It Right Away
@@ -39,7 +39,7 @@ Notes & Compatibility
 
 - Added automatic dungeon and raid combat logging with /fl status and per-character toggle.
 - Added post-combat boss glance card and full /fl report panel (Overview, Damage, Healing, Damage Taken, Interrupts & Dispels, Deaths).
-- Added /fl guide and /fl loot covering 267 bosses and 1,715 drops with role tips and native tooltips.
+- Added /fl guide and /fl loot covering 267 bosses and 1,682 drops with role tips and native tooltips.
 - Added /fl demo sample mode, Light/Dark themes, 70%-135% UI scaling, and 10-locale client support.
 
 ### Preview caption
@@ -66,7 +66,7 @@ ForeverLens 无限战纪是一款专为《魔兽世界：无限》（1.60.1）�
 - 进本自动记日志：进入团本或五人本自动开始记录战斗日志（出本只关自己开启的那段），随时可用 /fl status 查看记录状态，也能按角色单独开关。
 - 战后速览卡：打完 Boss 屏幕右侧会自动弹出一张简明战报，15 秒后自动收起；不想弹窗可在设置里改成仅灭团弹出或关闭。
 - 六页详细战报（/fl）：按副本和场次翻看本次游戏的每一把 Boss 战，包含概览、伤害、治疗、承伤、打断与驱散、阵亡。点队员名字就能直接查技能明细和倒地前 5 秒经过。
-- 全副本攻略与掉落（/fl guide / /fl loot）：内置 3 个团本和 29 个五人本共 267 个 Boss 的坦克/输出/治疗分职责要点，以及 1,715 件掉落装备和配方，鼠标移上去直接看游戏原生属性提示。
+- 全副本攻略与掉落（/fl guide / /fl loot）：内置 3 个团本和 29 个五人本共 267 个 Boss 的坦克/输出/治疗分职责要点，以及 1,682 件掉落装备和配方，鼠标移上去直接看游戏原生属性提示。
 - 外观与细节：自动跟随客户端语言，支持深色/浅色主题、70%-135% 窗口缩放、隐藏队员姓名和小地图图标开关（/fl icon）。
 
 说明
@@ -80,7 +80,7 @@ ForeverLens 无限战纪是一款专为《魔兽世界：无限》（1.60.1）�
 
 - 支持进团本与五人本自动开启战斗日志，可用 /fl status 检查记录状态。
 - 新增打完 Boss 战后速览卡与 /fl 完整战报（伤害、治疗、承伤、打断驱散、死亡详情）。
-- 新增 /fl guide 分职责攻略与 /fl loot 掉落查询，覆盖 267 个副本 Boss 与 1,715 件物品。
+- 新增 /fl guide 分职责攻略与 /fl loot 掉落查询，覆盖 267 个副本 Boss 与 1,682 件物品。
 - 支持 /fl demo 演示模式、深浅主题切换、70%-135% 界面缩放与隐藏队友名字。
 
 ### 预览图注
@@ -103,7 +103,7 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 
 - 自動紀錄與戰後速覽：首領戰結束後右側會彈出速覽卡（15 秒自動收起，可於設定關閉），輸入 /fl status 可隨時確認日誌狀態。
 - 完整戰報（/fl）：依副本與場次檢視傷害、治療、承傷、斷法、驅散與陣亡細節，點選隊員即可查看技能構成與倒地前 5 秒經過。
-- 首領攻略與掉落（/fl guide / /fl loot）：收錄 267 位團本與地城首領的坦克、輸出、治療分工重點，以及 1,715 件裝備、配方與獎勵，游標懸停即可顯示原生裝備提示。
+- 首領攻略與掉落（/fl guide / /fl loot）：收錄 267 位團本與地城首領的坦克、輸出、治療分工重點，以及 1,682 件裝備、配方與獎勵，游標懸停即可顯示原生裝備提示。
 - 介面設定：跟隨遊戲語言，支援深淺色主題、70%-135% 縮放與隱藏角色名稱。
 
 僅適用 World of Warcraft: Forever 1.60.1，免前置外掛、純本機運作不傳送任何紀錄，僅供團隊戰後複盤使用。

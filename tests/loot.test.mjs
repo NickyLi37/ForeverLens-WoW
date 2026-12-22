@@ -99,7 +99,7 @@ test('详情校验拒绝混入旧构建、无效套装、缺漏效果、数值�
 })
 
 test('图鉴、客户端版本、来源表和打包的 Lua 数据完全一致', () => {
-  assert.deepEqual(validateLoot(), { items: 1715, icons: 786, links: 3844, encounters: 267 })
+  assert.deepEqual(validateLoot(), { items: 1682, icons: 786, links: 3720, encounters: 267 })
   assert.equal(readFileSync('addon/ForeverLens/Loot.lua', 'utf8'), lootLua())
   assert.deepEqual(catalog.filter((b) => !lootCount(b.encounter)).map((b) => b.encounter), [])
   assert.equal(catalog.filter((b) => b.raid && lootCount(b.encounter)).length, 23)
@@ -109,7 +109,7 @@ test('图鉴、客户端版本、来源表和打包的 Lua 数据完全一致', 
   assert.deepEqual(bossLoot(-1, 'en'), [])
   assert.equal(lootTerms(-1), '')
   const names = lootData.items
-  assert.deepEqual([1, 2, 3].map((i) => names.filter((r) => r[i]).length), [1714, 1715, 1691])
+  assert.deepEqual([1, 2, 3].map((i) => names.filter((r) => r[i]).length), [1681, 1682, 1658])
   assert.deepEqual(names.filter((r) => !r[1]).map(([i]) => i), [278990])
   for (const [id, cn, en, , rarity, , slot, , key, kind] of names) {
     assert.ok(![11743, 11768, 13148, 13175, 13950, 14543].includes(id))
@@ -132,6 +132,17 @@ test('单向校验也能捕获翻译、图标和首领对应关系的意外损�
   broken.items[0][8] = lootData.items[0][8]
   broken.bosses[3349].push(278427)
   assert.throws(() => validateLoot(broken), /Duplicate loot/)
+})
+test('商人出售的图纸不会再混进首领掉落', () => {
+  // First and last ID of each range sold for Merchant's Favor, and a neighbour that does drop.
+  for (const id of [251360, 251364, 251375, 251384, 252777, 252782, 252798, 252803, 252820, 252825]) {
+    assert.equal(lootRow(id), undefined)
+    const data = structuredClone(lootData)
+    data.items.push([id, ...data.items[0].slice(1)])
+    data.items.sort((a, b) => a[0] - b[0])
+    assert.throws(() => validateLoot(data), new RegExp('Sold by a vendor ' + id))
+  }
+  for (const id of [251354, 252776, 252797, 252819]) assert.ok(lootRow(id))
 })
 test('掉落来源区分任务升级、首领宝箱、套装凭证、共享物品和配方', () => {
   const ids = (n) => bossLoot(n, 'zh-CN').map((v) => v.id)

@@ -12,6 +12,9 @@ const q = JSON.stringify
 const keys = (obj) => Object.keys(obj).map(Number).sort((a, b) => a - b)
 const locales = ['deDE', 'frFR', 'esES', 'esMX', 'koKR', 'ptBR', 'ruRU']
 const positive = (id) => Number.isSafeInteger(id) && id > 0
+// Vendors sell these plans and patterns for 30 Merchant's Favor. Item databases also file them
+// under dungeon bosses, which do not drop them.
+const vendor = [[251360, 251364], [251375, 251384], [252777, 252782], [252798, 252803], [252820, 252825]]
 const categories = new Set(['token', 'tribute', 'event', 'chest', 'quest', 'alliance', 'horde',
   'hunter', 'hordeOnly', 'hunterBook', 'shard', 'mount', 'blueprint', 'recipe', 'book', 'key', 'other'])
 function name(text, id) {
@@ -34,6 +37,7 @@ export function validateLoot(data = lootData, refs = sources, localized = langua
     const [id, zh, en, tw, quality, level, slot, file, key, kind, sub] = row
     assert.ok(positive(id) && id > prev, 'Unsorted or duplicate item ' + id)
     prev = id
+    assert.ok(!vendor.some(([from, to]) => id >= from && id <= to), 'Sold by a vendor ' + id)
     assert.equal(row.length, 11)
     assert.equal(refs.items[id]?.length, 3, 'Missing language references ' + id)
     for (const [i, text] of [zh, en, tw].entries()) {

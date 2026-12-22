@@ -90,7 +90,7 @@ Pick any boss pull to scan the raid DPS curve, death markers, and effective dama
 
 ### 4. Boss Journal & Loot Lookup
 
-Available even before importing a log. Covers **3 raids (23 bosses) and 29 dungeon sections (244 bosses), totaling 267 encounters and 1,715 items** verified for WoW Forever `1.60.1.71542`.
+Available even before importing a log. Covers **3 raids (23 bosses) and 29 dungeon sections (244 bosses), totaling 267 encounters and 1,682 items** verified for WoW Forever `1.60.1.71542`.
 
 - **Role guides**: Filter by Tank, Damage, or Healer. Raid "Watch out" notes stay synced between the desktop app and in-game addon. Sources are listed in [sources.json](src/guides/sources.json).
 - **Reverse loot search**: Search by item name or ID (e.g. `item:278427`) to find where it drops, then hover or click to inspect stats, effects, and set bonuses. In game, `/fl guide 3349` opens the boss with native tooltips.
