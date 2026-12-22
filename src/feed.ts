@@ -1,5 +1,7 @@
 import type { Book } from './storage.ts'
 import type { Parsed, Fight } from './model.ts'
+import type { Notebook } from './reviewMetrics.ts'
+import { carryDecisions } from './reviewArchive.ts'
 export type Feed = { file: string; book: Parsed; fresh: string[]; reset: boolean }
 export type LiveInfo = {
   state:
@@ -75,12 +77,13 @@ export type BriefLink = {
   section?: RaidSection
 }
 
-export function combineFiles(books: Book[], updates: Feed[]) {
+export function combineFiles(books: Book[], updates: Feed[], notebook?: Notebook) {
   const files = new Map(books.map((b) => [b.file, b]))
   let ready: Fight | undefined
   for (const u of updates) {
     if (u.book.project !== 18 || u.book.version !== 22 || !u.book.fights.length) continue
-    const old = u.reset ? undefined : files.get(u.file)
+    const before = files.get(u.file)
+    const old = u.reset ? undefined : before
     const prev = old?.fights ?? []
     const byId = new Map(prev.map((f) => [f.id, f]))
     const specs = new Map<string, number>()
@@ -111,7 +114,7 @@ export function combineFiles(books: Book[], updates: Feed[]) {
         ),
       }
     }).sort((a, b) => a.started.localeCompare(b.started))
-    files.set(u.file, {
+    const book: Book = {
       ...u.book,
       file: u.file,
       lines: Math.max(old?.lines || 0, u.book.lines),
@@ -119,7 +122,9 @@ export function combineFiles(books: Book[], updates: Feed[]) {
       warnings: [...new Set([...(old?.warnings || []), ...u.book.warnings])].filter(
         (x) => !x.includes('缺少结束标记') || fights.some((f) => f.result === 'partial'),
       ),
-    })
+    }
+    carryDecisions(before, book, notebook)
+    files.set(u.file, book)
   }
   const updated = [...files.values()]
   const selected = ready && files.get(ready.file)?.fights.find((f) => f.id === ready?.id)

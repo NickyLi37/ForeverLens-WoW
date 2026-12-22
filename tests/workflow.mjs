@@ -2,6 +2,7 @@
 import electronPath from 'electron'
 import { _electron } from 'playwright-core'
 import { raidLog } from './fixture.ts'
+import { exampleBattle } from '../demo.mjs'
 import { standaloneFiles } from '../scripts/addon-locales.mjs'
 import pkg from '../package.json' with { type: 'json' }
 import { mkdtemp, mkdir, readFile, writeFile, appendFile, rename, rm } from 'node:fs/promises'
@@ -365,8 +366,35 @@ try {
   await wait('.live-state:has-text("Live")')
   assert.equal(await el('.chooseFight b').innerText(), '2')
   assert.equal(await readFile(file, 'utf8'), toWrite + end + rest)
+  console.log('PASS pause, persisted preferences and rescan without duplicates')
+  // A saved ruling belongs to its pull, not to one reading of the log.
+  await el('.lang-btn').selectOption('zh-CN')
+  await writeFile(path.join(folder, 'WoWCombatLog-010226_000056.txt'), exampleBattle())
+  await wait('h1:has-text("歌木")')
+  await click('nav button:has-text("机制复盘")')
+  await click('.co-nav button:nth-child(2)')
+  await click('.co-event-main')
+  await click('.co-ruling button:has-text("确认失误")')
+  await click('button[title="另存个人复盘"]')
+  await click('button:has-text("保存到本机")')
+  await wait('.message:has-text("已保存到本机")')
+  await main.reload()
+  await click('.home-resume')
+  await click('nav button:has-text("机制复盘")')
+  await wait('.co-nav > span:has-text("已确认 1 次")')
+  await main.evaluate(() => {
+    window.readAgain = new Promise((done) => {
+      window.lens.updates((m) => m.compressed && m.info.state === 'ready' && done())
+    })
+  })
+  await click('.desktop-config')
+  await click('.rescan')
+  await click('.dialogHead button')
+  await main.evaluate(() => window.readAgain)
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  assert.match(await el('.co-nav > span').innerText(), /已确认 1 次/)
   assert.deepEqual(errors, [])
-  console.log('PASS pause, persisted preferences, rescan without duplicates and no HTTP')
+  console.log('PASS saved rulings survive a new scan of the same log, no HTTP')
 } catch (e) {
   console.log('Errors', errors)
   if (main)

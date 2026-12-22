@@ -7,6 +7,10 @@ import { LogFollower, logName } from '../desktop/follower.ts'
 import { raidLog } from './fixture.ts'
 import { parseLog } from '../src/parser.ts'
 import { combineFiles } from '../src/feed.ts'
+import { roster } from '../src/analysis.ts'
+import { reviewFight } from '../src/reviewRules.ts'
+import { packDecisions, restoreDecisions } from '../src/reviewArchive.ts'
+import type { Notebook, Notes } from '../src/reviewMetrics.ts'
 
 const file = 'WoWCombatLog-010126_235945.txt'
 const file2 = 'WoWCombatLog-010226_000056.txt'
@@ -283,4 +287,98 @@ test('跟读尾击修正伤害且条数不变，当前页和同批简报采用�
   const coalesced = combineFiles([], [...head.updates, ...settled.updates, ...after.updates])
   assert.deepEqual(coalesced.ready, expected)
   assert.equal(coalesced.books[0].fights.length, 2)
+})
+
+// Kathris with a curse nobody removed, a splash and a missed kick in both pulls.
+function pullsWithFindings() {
+  const row = (part: string) => rows.find((l) => l.includes(part))!.split('  ')[1]
+  const [one, two] = rows.filter((l) => l.includes('COMBATANT_INFO')).map((l) => l.split(',')[1])
+  const unit = (id: string) => {
+    const line = rows.find((l) => l.includes(id + ',"'))!
+    return line.slice(line.indexOf(id)).split(',').slice(0, 4).join(',')
+  }
+  const boss = row('SPELL_AURA_APPLIED').split(',').slice(1, 5).join(',')
+  const start = row('SPELL_CAST_START')
+  const curse = (id: number, name: string) =>
+    `SPELL_AURA_APPLIED,${boss},${unit(one)},${id},"${name}",0x20,DEBUFF`
+  const hit = ',0x20,300,320,-1,32,0,0,0,nil,nil,nil,ST'
+  const extra = ['01/01/2026 23:59:', '01/02/2026 00:00:'].flatMap((minute) =>
+    (
+      [
+        [1, curse(1289435, '受折磨的心智')],
+        [2, curse(1269555, '碎裂之魂')],
+        [3, `SPELL_DAMAGE,${unit(one)},${unit(two)},1269557,"碎裂之魂"` + hit],
+        [6, start],
+        [8, start.replace('SPELL_CAST_START', 'SPELL_CAST_SUCCESS')],
+        [11, curse(1289434, '疯狂')],
+      ] as const
+    ).map(([second, text]) => minute + (45 + second) + '.5008  ' + text),
+  )
+  const text = [...rows, ...extra]
+    .sort((a, b) => a.slice(0, 23).localeCompare(b.slice(0, 23)))
+    .map((l) => l.replace(/(ENCOUNTER_(?:START|END)),9902,/, '$1,3346,') + '\r\n')
+    .join('')
+  return { text, one, two }
+}
+
+test('保存后重新读取同一份日志，手工判定和指定的打断、驱散队员都还在', async (t) => {
+  const { root, a } = await folder(t)
+  const { text, one, two } = pullsWithFindings()
+  await writeFile(a, text)
+  // What the monitor sends when it starts on this file, or when asked to scan again.
+  const scan = async () => {
+    const follower = new LogFollower(root)
+    const first = await follower.poll(0)
+    return [...first.updates, ...(await follower.poll(20000)).updates]
+  }
+  const { books } = combineFiles([], await scan())
+  assert.deepEqual(
+    books[0].fights.map((f) => f.result),
+    ['wipe', 'kill'],
+  )
+  const notebook: Notebook = new WeakMap()
+  const [wipe, kill] = books[0].fights.map((f) => {
+    const { issues } = reviewFight(f, roster(f, true))
+    const [splash, kick, curse] = (['spread', 'interrupt', 'dispel'] as const).map((kind) =>
+      issues.findIndex((i) => i.kind === kind),
+    )
+    assert.ok(splash >= 0 && kick >= 0 && curse >= 0)
+    return { splash, kick, curse }
+  })
+  const rulings: Notes[] = [
+    {
+      [wipe.splash]: { verdict: 'confirmed' },
+      [wipe.kick]: { assigned: two, verdict: 'confirmed' },
+      [wipe.curse]: { assigned: one, verdict: 'check' },
+    },
+    { [kill.splash]: { verdict: 'excused' }, [kill.kick]: { assigned: one, verdict: 'confirmed' } },
+  ]
+  books[0].fights.forEach((f, i) => notebook.set(f, rulings[i]))
+  const kept = (list: typeof books) => list[0].fights.map((f) => notebook.get(f))
+
+  // Saved, closed and opened again. The program starts with the restored report.
+  const saved = JSON.parse(JSON.stringify({ books, review: packDecisions(books, notebook) }))
+  restoreDecisions(saved.books, saved.review, notebook)
+  let current: typeof books = saved.books
+  assert.deepEqual(kept(current), rulings)
+  // First the monitor reads the file, then the leader scans again. A file whose timestamp
+  // was touched is read from the start, and the second pull only arrives later.
+  for (const reset of [false, false, true]) {
+    const updates = await scan()
+    assert.equal(updates.length, 2)
+    updates[0].reset = reset
+    const before = current[0].fights
+    for (const u of updates) current = combineFiles(current, [u], notebook).books
+    assert.equal(current[0].fights.length, 2)
+    assert.ok(current[0].fights.every((f, i) => f !== before[i]))
+    assert.deepEqual(kept(current), rulings)
+  }
+  // A class first seen in a later pull completes the earlier fight in a copy.
+  const vague = structuredClone(current)
+  vague[0].fights.forEach((f, i) => notebook.set(f, rulings[i]))
+  delete vague[0].fights[0].actors.find((x) => x.id === one)!.spec
+  const later = combineFiles(vague, (await scan()).slice(1), notebook).books
+  assert.ok(later[0].fights[0].actors.find((x) => x.id === one)!.spec)
+  assert.deepEqual(kept(later), rulings)
+  assert.deepEqual(packDecisions(later, notebook), saved.review)
 })
