@@ -54,6 +54,18 @@ test('最后一击与死亡可晚于击杀标记，计入终点，结束后无�
   assert.equal(f.events[1].excess, 27)
 })
 
+test('首领的名字和战斗名不同时，击杀后落地的最后一击也计入', () => {
+  for (const [encounter, npc] of [[3478, 260202], [3499, 261811]]) {
+    const unit = `Creature-0-1-1-1-${npc}-0000000001`
+    const swap = (row: string) => row.replace('9001', String(encounter)).replace('Creature-1,"对手"', unit + ',"首领本人"')
+    const { fights } = parse(
+      ['01.0008 ' + start, '02.0008 ' + hit, '11.0008 ' + kill, '11.0018 ' + hit].map(swap),
+    )
+    assert.equal(fights[0].events.filter((e) => e.damage).length, 2, String(encounter))
+    assert.equal(fights[0].actors.find((a) => a.id === unit)?.kind, 'boss')
+  }
+})
+
 test('毫秒后面的时区写法各地不同，都能读，结果相同', () => {
   const rows = [...header, '01.0008 ' + start, '02.1238 ' + hit, '11.0008 ' + kill]
   const read = (zone: string) =>
