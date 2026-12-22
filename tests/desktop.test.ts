@@ -210,10 +210,12 @@ test('首次安装写入中断可原地重试，旧版及缺少声明的安装�
   for (const name of ['NOTICE', 'Loot.lua'])
     assert.deepEqual(readFileSync(path.join(target, name)), readFileSync(path.join(bundle, name)))
   fs.unlinkSync(path.join(target, 'NOTICE'))
-  assert.deepEqual(kit.status(logs, bundle), { state: 'different', version: testVersion })
+  assert.deepEqual(kit.status(logs, bundle), { state: 'different', version: testVersion, file: 'NOTICE' })
   const toc = path.join(target, 'ForeverLens.toc')
   fs.writeFileSync(toc, '## Version: 0.8.0\nCore.lua\n')
-  assert.deepEqual(kit.status(logs, bundle), { state: 'different', version: '0.8.0' })
+  assert.deepEqual(kit.status(logs, bundle), {
+    state: 'different', version: '0.8.0', expectedVersion: testVersion,
+  })
   assert.throws(() => kit.install(logs, bundle), /Existing addon preserved/)
   assert.equal(readFileSync(toc, 'utf8'), '## Version: 0.8.0\nCore.lua\n')
 })

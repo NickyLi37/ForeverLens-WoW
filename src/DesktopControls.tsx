@@ -105,6 +105,81 @@ export function LiveBar({
     </section>
   )
 }
+function addonMessage(
+  addon: DesktopOptions['addon'],
+  t: (cn: string, us: string) => string,
+): [string, string] {
+  if (addon.state === 'current') {
+    if (addon.edition === 'store')
+      return [
+        t('已安装 · 独立版', 'Installed · Standalone'),
+        t(
+          '独立版支持桌面复盘，无需重复安装。进本用 /fl status 检查日志，脱战后用 /fl 查看战报。',
+          'No second install is needed. Use /fl status in the instance to check logging and /fl after combat to view reports.',
+        ),
+      ]
+    return [
+      t('已安装 · 配套版', 'Installed · Companion'),
+      t(
+        '安装后请重启游戏。进本用 /fl status 检查日志，脱战后用 /fl 看战报，用 /fl settings 调整设置。',
+        'Restart WoW after installing or updating. Use /fl status in the instance to check logging, /fl after combat for reports and /fl settings for preferences.',
+      ),
+    ]
+  }
+  if (addon.state === 'missing')
+    return [
+      t('待安装', 'Ready to install'),
+      t(
+        folder('安装到当前无限服的 Interface\\AddOns\\ForeverLens，重启游戏即可在进本时自动记录日志。'),
+        folder('Installs to Interface\\AddOns\\ForeverLens for this Forever client. Restart WoW for automatic instance logging.'),
+      ),
+    ]
+  if (addon.state === 'different') {
+    if (addon.expectedVersion)
+      return [
+        t('插件版本不同', 'Version differs'),
+        t(
+          '桌面端随附的插件为 v' + addon.expectedVersion + '。已保留当前版本，请在原安装渠道检查更新。',
+          'The bundled addon is v' + addon.expectedVersion + '. Your files are unchanged. Check for updates where you installed the addon.',
+        ),
+      ]
+    if (addon.mixed)
+      return [
+        t('检测到混装', 'Mixed editions'),
+        t(
+          '目录中同时有独立版和配套版的文件。退出游戏后，选择一个渠道重新安装完整插件，再点「重新检查」。',
+          'This folder mixes standalone and companion files. Exit WoW, reinstall one complete edition from a single source, then recheck.',
+        ),
+      ]
+    if (addon.unreadable && addon.file)
+      return [
+        t('暂时无法读取', 'Cannot read file'),
+        t(
+          '无法读取 ' + addon.file + '。如果插件管理器正在更新，请等更新完成后点「重新检查」。',
+          'Cannot read ' + addon.file + '. If your addon manager is updating, wait for it to finish, then recheck.',
+        ),
+      ]
+    if (addon.file)
+      return [
+        t('请检查插件文件', 'Check addon files'),
+        t(
+          addon.file + ' 缺失或内容不同。已保留现有文件，请通过原安装渠道修复后重新检查。',
+          addon.file + ' is missing or differs. Your files are unchanged. Repair the addon using the original installer, then recheck.',
+        ),
+      ]
+    return [
+      t('请检查插件目录', 'Check addon folder'),
+      t('无法检查现有插件目录，未改动任何文件。', 'Cannot check the existing addon folder. No files were changed.'),
+    ]
+  }
+  return [
+    t('未定位游戏', 'Game not found'),
+    t(
+      folder('选择游戏目录下的 _forever_\\Logs 即可检测插件，也可手动复制随附文件。'),
+      folder('Select _forever_\\Logs in your game directory to detect the addon, or copy the bundled files manually.'),
+    ),
+  ]
+}
 const keys = shortcutChoices()
 export function DesktopControls({
   host,
@@ -120,6 +195,7 @@ export function DesktopControls({
   const { info, options: o } = host
   const t = (cn: string, us: string) => (en ? us : cn)
   const api = window.lens!
+  const [addonLabel, addonHint] = addonMessage(o.addon, t)
   const [error, fail] = useState('')
   const [busy, setBusy] = useState(false)
   async function doTask(job: () => Promise<DesktopState>) {
@@ -294,6 +370,7 @@ export function DesktopControls({
             <Gauge />
             {t('游戏内插件', 'In-game addon')}
             <b
+              aria-live="polite"
               className={
                 o.addon.state === 'current'
                   ? ''
@@ -302,49 +379,11 @@ export function DesktopControls({
                     : 'idle'
               }
             >
-              {o.addon.state === 'current'
-                ? t('已安装', 'Installed')
-                : o.addon.state === 'different'
-                  ? t('版本或文件不同', 'Different version or files')
-                  : o.addon.state === 'missing'
-                    ? t('待安装', 'Ready to install')
-                    : t('未定位游戏', 'Game not found')}
+              {addonLabel}
               {o.addon.version && ' · v' + o.addon.version}
             </b>
           </div>
-          {o.addon.state === 'current' ? (
-            <p>
-              {t(
-                '安装或更新后请重启游戏。进入五人本、团本或在本内登录时会自动记录，出本后只停止插件开启的日志。输入 /fl 查看战报，/fl status 确认状态，/fl settings 调整设置。',
-                'Restart WoW after installing or updating. Logging starts on entry or login in a dungeon or raid. Only logs started by the addon stop on exit. Use /fl for reports, /fl status to check logging or /fl settings to change preferences.',
-              )}
-            </p>
-          ) : o.addon.state === 'missing' ? (
-            <p>
-              {t(
-                folder('安装到当前无限服的 Interface\\AddOns\\ForeverLens，重启游戏即可在进本时自动记录日志。'),
-                folder(
-                  'Installs to Interface\\AddOns\\ForeverLens for this Forever client. Restart WoW for automatic instance logging.',
-                ),
-              )}
-            </p>
-          ) : o.addon.state === 'different' ? (
-            <p>
-              {t(
-                '已保留现有插件目录，请对照随附文件手动更新后再重新检查。',
-                'Existing addon files were preserved. Compare with the bundled addon, update manually, then recheck.',
-              )}
-            </p>
-          ) : (
-            <p>
-              {t(
-                folder('选择游戏目录下的 _forever_\\Logs 即可检测插件，也可手动复制随附文件。'),
-                folder(
-                  'Select _forever_\\Logs in your game directory to detect the addon, or copy the bundled files manually.',
-                ),
-              )}
-            </p>
-          )}
+          <p>{addonHint}</p>
           <div className="addon-actions">
             {o.addon.state === 'missing' && (
               <button

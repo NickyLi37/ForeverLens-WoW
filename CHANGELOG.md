@@ -1,5 +1,14 @@
 # Changelog · 更新记录
 
+## 1.0.1 · 2026-12-22 · Desktop addon detection / 桌面端插件识别修复
+
+**Update the Windows app only.** Both addon editions and the offline viewer remain at 1.0.0.
+
+**只需更新 Windows 桌面端。** 新手盒子独立插件、桌面配套插件和离线网页版均保持 1.0.0。
+
+- The desktop app recognizes both the standalone and companion addons. It identifies mixed installations and names the first missing, unreadable or changed file. Rechecking leaves the installed files untouched.
+- 修复桌面端误报新手盒子等渠道安装的独立插件。设置页会显示独立版或配套版，遇到混装、文件缺失或暂时无法读取时给出具体提示。重新检查不会覆盖插件。
+
 ## 1.0.0 · 2026-12-22 · First public release / 首个公开正式版
 
 - **In-game addon**: Automatic dungeon and raid combat logging, post-boss glance card, six-tab `/fl` report panel (Overview, Damage, Healing, Damage Taken, Interrupts & Dispels, Deaths), role guides (`/fl guide`), and boss loot with native tooltips (`/fl loot`).

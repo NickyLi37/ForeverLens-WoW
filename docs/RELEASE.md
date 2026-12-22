@@ -4,7 +4,7 @@ The public [repository](https://github.com/NickyLi37/ForeverLens-WoW) starts wit
 
 ## 1. Prepare the source tree
 
-1. Verify version alignment across `package.json`, `package-lock.json`, `addon/ForeverLens/ForeverLens.toc`, `Core.lua`, test assertions, `CHANGELOG.md`, and both READMEs. Regenerate shared catalog files if needed (see [Contributing](../CONTRIBUTING.md)).
+1. The desktop version comes from `package.json` and its lockfile. In `package.json`, `addonVersion` tracks the addon TOCs, `Core.lua` and Store submissions independently. Check both numbers in release notes and download links. Regenerate shared catalog files if needed (see [Contributing](../CONTRIBUTING.md)).
 2. Audit the staged diff, filenames, screenshots, licenses, and asset provenance with `git status --short`, `git diff --cached --check`, and `npm run preflight`. Preflight validates the staged allowlist, PNG metadata/dimensions, local markdown links, and common private-data patterns—treat it as a safety net, not a substitute for manual review.
 3. Build from a clean checkout with `art/manifest.json`, `art/checksums.json`, `art/raid-faces.tga`, map indices, and tracked game assets intact. Set `$env:FOREVERLENS_PROFILE = 'full'` for the entire build (no game installation is needed; never zip a dirty working tree).
 4. Run the full [test sequence](../TESTING.md), including Lua 5.1 & 5.4 addon tests, [supported languages](LOCALIZATION.md), both themes, packaged smoke/workflow tests, and payload verification. Review `npm audit` output, and re-run affected checks if anything changes.
@@ -17,6 +17,8 @@ For a cross-built draft, isolate the Windows x64 Electron runtime from the host 
 `npm run package:mac` builds an ad hoc signed `release/mac-arm64/ForeverLens.app` for the Apple silicon Mac it runs on, and `npm run verify:package:mac` checks it. That app is a local build, not a release artifact: it is not notarized and is not part of the kit below. `release:full` stays a Windows command. See [the Mac notes](../TESTING.md#macos-apple-silicon).
 
 ## 2. Assemble a release kit
+
+For a desktop patch, run `npm run release:full -- --desktop-only` after building and testing. The `-desktop` folder contains the installer, source archive, build information and checksums. Compare the bundled addon files with the previous Addon ZIP, test the previous Store ZIP, and link to the unchanged downloads from their original tag. Keep both addon versions visible in the release notes.
 
 From a clean, verified Full Art checkout with Python 3.11+ and 7-Zip available, run in PowerShell:
 

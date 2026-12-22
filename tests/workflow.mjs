@@ -2,6 +2,8 @@
 import electronPath from 'electron'
 import { _electron } from 'playwright-core'
 import { raidLog } from './fixture.ts'
+import { standaloneFiles } from '../scripts/addon-locales.mjs'
+import pkg from '../package.json' with { type: 'json' }
 import { mkdtemp, mkdir, readFile, writeFile, appendFile, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -71,6 +73,7 @@ try {
     JSON.stringify({ enabled: true, directory: folder, autoPop: true }),
   )
   app = await _electron.launch({ executablePath, args, timeout: 40000 })
+  if (exe) assert.equal(await app.evaluate(({ app }) => app.getVersion()), pkg.version)
   main = await app.firstWindow()
   observe(main)
   await el('.lang-btn').selectOption('zh-CN')
@@ -92,6 +95,7 @@ try {
   const target = path.join(game, 'Interface', 'AddOns', 'ForeverLens')
   const toc = await readFile(path.join(target, 'ForeverLens.toc'), 'utf8')
   assert.match(toc, /^## Interface: 16001/m)
+  assert.ok(toc.split(/\r?\n/).includes('## Version: ' + pkg.addonVersion))
   assert.match(toc, /Guides\.lua\r?\nLoot\.lua\r?\nDirectory\.lua/)
   assert.ok((await readFile(path.join(target, 'Loot.lua'))).length)
   const notice = path.join(target, 'NOTICE')
@@ -102,6 +106,7 @@ try {
   await rename(notice, savedNotice)
   await click('.addon-check')
   await wait('[data-addon=different]')
+  await wait('.addon-controls p:has-text("NOTICE")')
   await rename(savedNotice, notice)
   await assert.rejects(
     main.evaluate(() => window.lens.addonAction('install')),
@@ -115,6 +120,24 @@ try {
   await click('.addon-check')
   await wait('[data-addon=current]')
   console.log('PASS explicit user action creates just the Forever addon once in a test client')
+  const store = await standaloneFiles()
+  const saved = new Map()
+  for (const [name, data] of store) {
+    const dest = path.join(target, name)
+    saved.set(name, await readFile(dest))
+    await writeFile(dest, data)
+  }
+  await click('.addon-check')
+  await wait('[data-addon=current] b:has-text("独立版")')
+  assert.ok((await el('.addon-controls b').innerText()).endsWith('v' + pkg.addonVersion))
+  assert.equal(await main.locator('.addon-controls .warn-status, .addon-install').count(), 0)
+  await writeFile(path.join(target, 'Core.lua'), saved.get('Core.lua'))
+  await click('.addon-check')
+  await wait('[data-addon=different] b:has-text("混装")')
+  for (const [name, data] of saved) await writeFile(path.join(target, name), data)
+  await click('.addon-check')
+  await wait('[data-addon=current] b:has-text("配套版")')
+  console.log('PASS standalone and companion rechecks, mixed edition warning and recovery')
   await main.locator('.addon-controls').evaluate((el) => el.scrollIntoView({ block: 'nearest' }))
   await ss('settings')
   assert.equal(await el('[data-option=autoPop]').isChecked(), true)

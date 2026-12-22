@@ -2,6 +2,7 @@
 // the main process. There is no path argument in renderer IPC.
 const fs = require('node:fs')
 const path = require('node:path')
+const { hash } = require('node:crypto')
 const scenes = [
   33,
   34,
@@ -132,26 +133,61 @@ function readPayload(root) {
     throw Error('插件包不适用于无限服 / Wrong addon bundle.')
   return { entries, version }
 }
+// A manager may have rewritten LF as CRLF. Preserve all other bytes, including
+// invalid UTF-8, and never normalize binary textures.
+function canonical(name, bytes) {
+  if (name.endsWith('.tga') || !bytes.includes('\r\n')) return bytes
+  return Buffer.from(bytes.toString('latin1').replaceAll('\r\n', '\n'), 'latin1')
+}
+function installedFile(target, file, version) {
+  const issue = { state: 'different', version, file }
+  const location = path.join(target, file)
+  const limit = file === 'ForeverLens.toc' ? 65536 : 1024 * 1024
+  try {
+    const entry = stat(location)
+    if (!entry?.isFile() || !entry.size || entry.size > limit) return { issue }
+    return { bytes: canonical(file, fs.readFileSync(location)) }
+  } catch {
+    // A manager may still have this member open during an update.
+    return { issue: { ...issue, unreadable: true } }
+  }
+}
+function checkFiles(target, pkg) {
+  // Read the TOC once. Even an incomplete older addon can report its version.
+  const toc = installedFile(target, 'ForeverLens.toc', '')
+  if (toc.issue) return toc.issue
+  const version = versionOf(toc.bytes.toString('utf8'))
+  if (!version) return { state: 'different', version, file: 'ForeverLens.toc' }
+  if (version !== pkg.version) return { state: 'different', version, expectedVersion: pkg.version }
+  const storeHashes = require('./store-addon.json')
+  let edition
+  for (const [name, expected] of pkg.entries) {
+    const { bytes, issue } = name === 'ForeverLens.toc' ? toc : installedFile(target, name, version)
+    if (issue) return issue
+    const same = bytes.equals(canonical(name, expected))
+    if (!Object.hasOwn(storeHashes, name)) {
+      if (!same) return { state: 'different', version, file: name }
+      continue
+    }
+    // Every variant file must belong to the same build. A flag, version string,
+    // or even a mixture of authentic files is not enough to identify a release.
+    if (!same && hash('sha256', bytes) !== storeHashes[name])
+      return { state: 'different', version, file: name }
+    const kind = same ? 'companion' : 'store'
+    if (edition && kind !== edition) return { state: 'different', version, mixed: true }
+    edition = kind
+  }
+  return edition === 'store'
+    ? { state: 'current', version, edition }
+    : { state: 'current', version }
+}
 function status(dir, bundle) {
   try {
     const game = layout(dir)
     if (!game) return absent
     if (!stat(game.target)) return { state: 'missing', version: readPayload(bundle).version }
     if (!normalDir(game.target)) return { ...absent, state: 'different' }
-    const pkg = readPayload(bundle)
-    // Inspect the installed TOC first. Older versions can lack new modules
-    // or notices. Report their own version without reading every game asset.
-    const toc = path.join(game.target, 'ForeverLens.toc')
-    const installed = stat(toc)
-    const version = installed?.isFile() && installed.size <= 65536
-      ? versionOf(fs.readFileSync(toc, 'utf8'))
-      : ''
-    const exact = version === pkg.version && pkg.entries.every(([name, bytes]) => {
-      const file = path.join(game.target, name)
-      const entry = stat(file)
-      return entry?.isFile() && entry.size === bytes.length && fs.readFileSync(file).equals(bytes)
-    })
-    return { state: exact ? 'current' : 'different', version }
+    return checkFiles(game.target, readPayload(bundle))
   } catch {
     return absent
   }

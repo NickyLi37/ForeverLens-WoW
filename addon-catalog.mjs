@@ -1,8 +1,9 @@
 // Same lookup tables as the desktop. Never include logs in the addon.
 import { readFile, writeFile } from 'node:fs/promises'
+import { hash } from 'node:crypto'
 import { catalog, encounterEntry, raidZones, zoneArtKey } from './src/catalog.ts'
 import { guideDate, guides } from './src/guidebook.ts'
-import { localeLua, tacticsLua } from './scripts/addon-locales.mjs'
+import { localeLua, standaloneFiles, tacticsLua } from './scripts/addon-locales.mjs'
 import { guideLua } from './src/addonGuides.ts'
 import { lootLua } from './scripts/loot.mjs'
 
@@ -121,3 +122,9 @@ await writeFile(
 
 await writeFile('addon/ForeverLens/Locales.lua', await localeLua())
 await writeFile('addon/ForeverLens/Loot.lua', lootLua())
+
+// Only the four files that differ need a second reference. Keep it in the
+// desktop distribution, outside the game directory and the standalone ZIP.
+const store = await standaloneFiles()
+const hashes = Object.fromEntries([...store].map(([file, data]) => [file, hash('sha256', data)]))
+await writeFile('desktop/store-addon.json', JSON.stringify(hashes, null, 2) + '\n')

@@ -3,6 +3,7 @@ import electronPath from 'electron'
 import { _electron } from 'playwright-core'
 import { raidLog } from './fixture.ts'
 import { exampleBattle } from '../demo.mjs'
+import pkg from '../package.json' with { type: 'json' }
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -39,6 +40,7 @@ try {
   }
   const nav = (label) => click('nav button:has-text("' + label + '")')
   await at('.home-page').waitFor()
+  assert.equal(await at('.home-page footer span:last-child').innerText(), 'ForeverLens v' + pkg.version)
   await at('.lang-btn').selectOption('zh-CN')
   assert.equal(await at('html').getAttribute('data-art-profile'), 'full')
   assert.equal(await page.locator('.home-raid').count(), 3)

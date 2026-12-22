@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import pkg from '../package.json' with { type: 'json' }
 import { bossLoot } from '../src/loot.ts'
 import { lootDetails } from '../src/lootDetails.ts'
-const { version } = pkg
+const { addonVersion: version } = pkg
 
 const folder = new URL('../release/ForeverLens-' + version + '-submission/', import.meta.url)
 const start = new URL('Start.html', folder)

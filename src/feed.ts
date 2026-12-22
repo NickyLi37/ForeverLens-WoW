@@ -42,7 +42,17 @@ export type DesktopOptions = {
   briefKey: string
   mainOK: boolean
   briefOK: boolean
-  addon: { state: 'missing' | 'current' | 'different' | 'unavailable'; version: string }
+  addon:
+    | { state: 'missing' | 'unavailable'; version: string }
+    | { state: 'current'; version: string; edition?: 'store' }
+    | {
+        state: 'different'
+        version: string
+        expectedVersion?: string
+        file?: string
+        mixed?: true
+        unreadable?: true
+      }
   locale: string
 }
 export type DesktopState = { options: DesktopOptions; info: LiveInfo; generation: number }

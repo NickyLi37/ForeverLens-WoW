@@ -129,14 +129,18 @@ def build():
     parser = argparse.ArgumentParser()
     parser.add_argument("--verify-only", action="store_true")
     parser.add_argument("--sevenzip")
-    parser.add_argument("--submission", action="store_true",
-                        help="Also build the full-art addon and offline publishing kit")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--submission", action="store_true",
+                       help="Also build the full-art addon and offline publishing kit")
+    modes.add_argument("--desktop-only", action="store_true",
+                       help="Package only the Windows installer, source and verification files")
     args = parser.parse_args()
     os.chdir(Path(__file__).resolve().parents[1])
     release = Path("release")
     info = json.loads(run("node", "scripts/verify-package.mjs", "--json"))
     require(info["profile"] == "full", "Complete artwork required")
     version = info["version"]
+    addon_version = info["addonVersion"]
     setup = release / info["installer"]
     unpacked = release / "win-unpacked"
     examine(setup, unpacked, seven_zip(args.sevenzip), info["packageFiles"])
@@ -149,7 +153,7 @@ def build():
     require(not run("git", "ls-files", "--others", "--exclude-standard"), "Untracked source files")
     tree = run("git", "write-tree")
     source = set(run("git", "ls-tree", "-r", "--name-only", tree).splitlines())
-    suffix = "-full"
+    suffix = "-desktop" if args.desktop_only else "-full"
     target = release / ("ForeverLens-" + version + suffix)
     require("art/manifest.json" in source,
             "Artwork in the Git tree must agree with the selected kit")
@@ -158,14 +162,15 @@ def build():
         folder = Path(temp)
         shutil.copyfile(setup, folder / setup.name)
         require(digest(folder / setup.name) == info["sha256"], "Setup changed")
-        addon = unpacked / "resources" / "AddOns" / "ForeverLens"
-        archive(folder / f"ForeverLens-Addon-{version}.zip",
-                {"ForeverLens/" + name: addon / name for name in info["addon"]})
-        archive(folder / f"ForeverLens-Offline-{version}.zip", {
-            "ForeverLens.html": Path("dist/ForeverLens.html"),
-            "LICENSE": Path("LICENSE"),
-            **{k: Path(k) for k in source if k.startswith("licenses/")},
-        })
+        if not args.desktop_only:
+            addon = unpacked / "resources" / "AddOns" / "ForeverLens"
+            archive(folder / f"ForeverLens-Addon-{addon_version}.zip",
+                    {"ForeverLens/" + name: addon / name for name in info["addon"]})
+            archive(folder / f"ForeverLens-Offline-{version}.zip", {
+                "ForeverLens.html": Path("dist/ForeverLens.html"),
+                "LICENSE": Path("LICENSE"),
+                **{k: Path(k) for k in source if k.startswith("licenses/")},
+            })
         src = folder / f"ForeverLens-Source-{version}.zip"
         prefix = f"ForeverLens-{version}/"
         subprocess.run(["git", "archive", "--format=zip", "--prefix=" + prefix,
@@ -180,16 +185,18 @@ def build():
                         "Source ZIP mismatch for " + name)
         manifest = {
             "product": "ForeverLens", "version": version, "profile": info["profile"],
+            "addonVersion": addon_version, "desktopOnly": args.desktop_only,
             "distribution": "public-full-art", "installerSigned": False,
             "platform": "windows-x64", "sourceGitTree": tree,
             "node": run("node", "--version"), "electron": info["electron"],
             "combatLogVersion": 22, "project": 18, "interface": 16001,
             "appFiles": info["packageFiles"], "addonFiles": len(info["addon"]),
             "lockSha256": digest(Path("package-lock.json")),
-            "probe": attach_probe(folder, version),
         }
+        if not args.desktop_only:
+            manifest["probe"] = attach_probe(folder, addon_version)
         if args.submission:
-            manifest["submission"] = attach_submission(release, folder, version)
+            manifest["submission"] = attach_submission(release, folder, addon_version)
         (folder / "BUILD-INFO.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="ascii", newline="\n")
         sums = "".join(f"{digest(p)}  {p.name}\n"
                        for p in sorted(folder.iterdir(), key=lambda item: item.name))

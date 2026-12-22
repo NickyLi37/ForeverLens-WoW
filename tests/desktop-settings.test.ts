@@ -51,7 +51,7 @@ test('只识别本机无限服客户端，不向正式服、任意日志目录�
 test('Mac 客户端以游戏程序包为标志，安装结果与 Windows 相同', (t) => {
   const root = temp(t)
   const { client, logs, target } = mock(root, '_forever_', true)
-  const version = require('../package.json').version
+  const version = require('../package.json').addonVersion
   assert.equal(logsWithin(client), logs)
   assert.deepEqual(kit.status(logs, bundle), { state: 'missing', version })
   assert.deepEqual(kit.install(logs, bundle), { state: 'current', version })
@@ -89,7 +89,7 @@ test('自动查找按系统列出候选目录', () => {
 
 test('插件安装只写固定文件，检测版本与改动，永不覆盖用户的同名插件', (t) => {
   const { logs, target } = mock(temp(t))
-  const version = require('../package.json').version
+  const version = require('../package.json').addonVersion
   assert.deepEqual(kit.status(logs, bundle), { state: 'missing', version })
   assert.deepEqual(kit.install(logs, bundle), { state: 'current', version })
   assert.equal(kit.openable(logs, bundle, 'target'), target)
@@ -103,17 +103,92 @@ test('插件安装只写固定文件，检测版本与改动，永不覆盖用�
     )
   const file = path.join(target, 'Core.lua')
   fs.writeFileSync(file, '-- my changes')
-  assert.deepEqual(kit.status(logs, bundle), { state: 'different', version })
+  assert.deepEqual(kit.status(logs, bundle), { state: 'different', version, file: 'Core.lua' })
   assert.throws(() => kit.install(logs, bundle))
   assert.equal(fs.readFileSync(file, 'utf8'), '-- my changes')
   fs.unlinkSync(file)
   assert.equal(kit.status(logs, bundle).state, 'different')
   const toc = path.join(target, 'ForeverLens.toc')
   fs.writeFileSync(toc, '## Version: 0.5.0\nCore.lua\nPanel.lua\n')
-  assert.deepEqual(kit.status(logs, bundle), { state: 'different', version: '0.5.0' })
+  assert.deepEqual(kit.status(logs, bundle), {
+    state: 'different', version: '0.5.0', expectedVersion: version,
+  })
   assert.throws(() => kit.install(logs, bundle))
   assert.ok(!fs.existsSync(file))
   assert.equal(fs.readFileSync(toc, 'utf8'), '## Version: 0.5.0\nCore.lua\nPanel.lua\n')
+})
+
+test('完整独立版与配套版均可用，逐个交叉替换四个差异文件时仅接受完整的一套', async (t) => {
+  const { logs, target } = mock(temp(t))
+  const { version } = kit.install(logs, bundle)
+  const store: Map<string, string> = await require('../scripts/addon-locales.mjs').standaloneFiles()
+  assert.deepEqual([...store.keys()].sort(), ['Controller.lua', 'Copy.lua', 'Core.lua', 'Locales.lua'])
+  const variants = [...store].map(([name, body]) => {
+    const file = path.join(target, name)
+    const original = fs.readFileSync(file, 'utf8')
+    assert.notEqual(original, body)
+    return { file, original, body }
+  })
+  const all = (1 << variants.length) - 1
+  for (let mask = 0; mask <= all; mask++) {
+    variants.forEach(({ file, original, body }, i) =>
+      fs.writeFileSync(file, mask & (1 << i) ? body : original),
+    )
+    if (mask === 0) assert.deepEqual(kit.status(logs, bundle), { state: 'current', version })
+    else if (mask === all)
+      assert.deepEqual(kit.status(logs, bundle), { state: 'current', version, edition: 'store' })
+    else assert.deepEqual(kit.status(logs, bundle), { state: 'different', version, mixed: true })
+  }
+  assert.throws(() => kit.install(logs, bundle), /Existing addon preserved/)
+  for (const { file, body } of variants) assert.equal(fs.readFileSync(file, 'utf8'), body)
+})
+
+test('独立版仅容许文本换行差异，仍检查原始内容、共用文件、图片及版本号', async (t) => {
+  const { logs, target } = mock(temp(t))
+  const { version } = kit.install(logs, bundle)
+  const store: Map<string, string> = await require('../scripts/addon-locales.mjs').standaloneFiles()
+  for (const [name, body] of store) fs.writeFileSync(path.join(target, name), body)
+  for (const name of [...store.keys(), 'Meter.lua', 'ForeverLens.toc']) {
+    const file = path.join(target, name)
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\r?\n/g, '\r\n'))
+  }
+  const ok = { state: 'current', version, edition: 'store' }
+  assert.deepEqual(kit.status(logs, bundle), ok)
+  for (const name of [...store.keys(), 'Meter.lua', 'Mark.tga', 'NOTICE', 'ForeverLens.toc']) {
+    const file = path.join(target, name)
+    const original = fs.readFileSync(file)
+    const changed = Buffer.from(original)
+    changed[0] ^= 1
+    fs.writeFileSync(file, changed)
+    const issue = { state: 'different', version, file: name }
+    assert.deepEqual(kit.status(logs, bundle), issue)
+    fs.unlinkSync(file)
+    assert.deepEqual(kit.status(logs, bundle), name.endsWith('.toc') ? { ...issue, version: '' } : issue)
+    fs.writeFileSync(file, original)
+  }
+  assert.deepEqual(kit.status(logs, bundle), ok)
+  const toc = path.join(target, 'ForeverLens.toc')
+  fs.appendFileSync(toc, '\r\n## Version: ' + version + '\r\n')
+  assert.deepEqual(kit.status(logs, bundle), { state: 'different', version: '', file: 'ForeverLens.toc' })
+})
+
+test('插件更新占用文件时保留目录，释放后可重新检测', (t) => {
+  const { logs, target } = mock(temp(t))
+  const { version } = kit.install(logs, bundle)
+  const original = fs.readFileSync
+  for (const file of ['ForeverLens.toc', 'Locales.lua']) {
+    const locked = path.join(target, file)
+    const read = t.mock.method(fs, 'readFileSync', (name: string) => {
+      if (name === locked) throw Object.assign(new Error('busy'), { code: 'EBUSY' })
+      return original(name)
+    })
+    assert.deepEqual(kit.status(logs, bundle), {
+      state: 'different', version: file.endsWith('.toc') ? '' : version, file, unreadable: true,
+    })
+    assert.throws(() => kit.install(logs, bundle), /Existing addon preserved/)
+    read.mock.restore()
+    assert.deepEqual(kit.status(logs, bundle), { state: 'current', version })
+  }
 })
 
 test('随附插件不完整或项目标志错误时中断，不创建半套插件', (t) => {

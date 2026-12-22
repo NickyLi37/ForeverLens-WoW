@@ -27,7 +27,6 @@ BUILD_FILES = [
     "tests/addon/run.py", "tests/addon/preview.py", "tests/addon/mock.lua", "tests/addon/spec.lua",
     "tests/addonPreview.mjs", "tests/addon/measure.py", "tests/measureAddon.mjs",
 ]
-PRIVATE = re.compile(r"^-- PRIVATE-BEGIN\n.*?^-- PRIVATE-END\n", re.M | re.S)
 FORBIDDEN = re.compile(
     r"https?://|github|download desktop|desktop app|下载桌面|\.exe\b|\bPlayer-\d{2,}-|"
     r"WoWCombatLog-\d{6}_\d{6}|PRIVATE-(?:BEGIN|END)|/Users/|[A-Z]:[\\/]Users[\\/]", re.I
@@ -65,14 +64,7 @@ def create_stage(stage):
             continue
         copy(ADDON / file.name)
         path = stage / ADDON / file.name
-        text = path.read_text(encoding="utf-8")
-        if file.name == "Core.lua":
-            require(text.count("F.store = false") == 1, "Missing distribution flag")
-            text = text.replace("F.store = false", "F.store = true")
-        text, count = PRIVATE.subn("", text)
-        expected = {"Copy.lua": 1, "Controller.lua": 1}.get(file.name, 0)
-        require(count == expected, f"Review private sections in {file.name}")
-        path.write_text(text, encoding="utf-8", newline="\n")
+        path.write_text(path.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
 
 
 def product_files(stage, version, env):
@@ -81,13 +73,18 @@ def product_files(stage, version, env):
     # Generate fresh textures from the same sources as the bundled addon.
     for name in ("addon-catalog", "addon-icon", "addon-faces"):
         node(name + ".mjs")
-    manifest = node("-e", """
-const {readPayload, members} = require('./desktop/addon.cjs')
-const {version} = readPayload('addon/ForeverLens')
-console.log(JSON.stringify({version, members}))
+    # Only write the reduced files into the private staging directory.
+    manifest = node("--input-type=module", "-e", """
+import { writeFile } from 'node:fs/promises'
+import { standaloneFiles } from './scripts/addon-locales.mjs'
+import addon from './desktop/addon.cjs'
+for (const [name, data] of await standaloneFiles())
+  await writeFile('addon/ForeverLens/' + name, data)
+const {version} = addon.readPayload('addon/ForeverLens')
+console.log(JSON.stringify({version, members: addon.members}))
 """, capture_output=True, text=True)
     info = json.loads(manifest.stdout)
-    require(info["version"] == version, "TOC version differs from package.json")
+    require(info["version"] == version, "TOC version differs from package.json addonVersion")
     addon = stage / ADDON
     names = set(info["members"])
     require(names == {p.name for p in addon.iterdir()}, "Unreviewed addon file")
@@ -109,6 +106,10 @@ console.log(JSON.stringify({version, members}))
             in (addon / "NOTICE").read_text(encoding="utf-8"), "Check WoWSims attribution")
     require('F.version = "' + version + '"' in (addon / "Core.lua").read_text(encoding="utf-8"),
             "Stale addon code version")
+    hashes = json.loads((stage / "desktop/store-addon.json").read_text(encoding="utf-8"))
+    require(set(hashes) == {"Core.lua", "Controller.lua", "Copy.lua", "Locales.lua"}
+            and all(digest(addon / name) == sha for name, sha in hashes.items()),
+            "Desktop detection differs from the standalone build")
     node("--input-type=module", "-e", """
 import { Resvg } from '@resvg/resvg-js'
 import { tile } from './desktop/identity.mjs'
@@ -177,7 +178,7 @@ def main():
     parser.add_argument("--test", action="store_true", help="Also test the extracted ZIP with lupa")
     args = parser.parse_args()
     require(not args.all_locales or args.previews, "Use --all-locales together with --previews")
-    version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+    version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["addonVersion"]
     require(re.fullmatch(r"\d+\.\d+\.\d+", version), "Review version")
     base = ROOT / "release"
     base.mkdir(exist_ok=True)

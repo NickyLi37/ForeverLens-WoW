@@ -138,6 +138,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
     'dist/ForeverLens.html',
     'dist/Brief.html',
     'desktop/brand.ico',
+    'desktop/store-addon.json',
     'licenses/ASSETS.md',
     'licenses/THIRD_PARTY.md',
     'licenses/WoWSims-MIT',
@@ -206,7 +207,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
     })
   const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'))
   const parts = addon.readPayload(join(resources, 'AddOns/ForeverLens'))
-  assert.equal(parts.version, pkg.version)
+  assert.equal(parts.version, pkg.addonVersion, 'Bundled addon version')
   const bundle = addon.readPayload('addon/ForeverLens')
   const payload = addon.members.map((f) => 'AddOns/ForeverLens/' + f)
   const equal = (x, y) => assert.ok(readFileSync(x).equals(readFileSync(y)), x + ' differs')
@@ -253,6 +254,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
     const summary = {
       profile,
       version: pkg.version,
+      addonVersion: parts.version,
       bundle: root,
       electron: runtimeVersion,
       adhoc: /Signature=adhoc/.test(signature),
@@ -288,6 +290,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
   const summary = {
     profile,
     version: pkg.version,
+    addonVersion: parts.version,
     installer,
     sha256: createHash('sha256').update(setup).digest('hex'),
     electron: runtimeVersion,

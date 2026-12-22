@@ -20,7 +20,7 @@ const shipped = mac ? 'Electron.app/Contents/Resources' : 'resources'
 if (mac) await macIcon()
 const bundle = addonKit.readPayload(path.resolve('addon/ForeverLens'))
 const pkg = JSON.parse(await readFile('package.json', 'utf8'))
-if (bundle.version !== pkg.version) throw Error('Addon and app versions differ')
+if (bundle.version !== pkg.addonVersion) throw Error('Bundled addon differs from package.json addonVersion')
 const html = await readFile('dist/ForeverLens.html', 'utf8')
 if (!html.includes('data-art-profile="' + profile + '"'))
   throw Error('Rebuild the HTML with the selected art profile')
@@ -61,6 +61,7 @@ const makeInstaller = () =>
         'dist/ForeverLens.html',
         'dist/Brief.html',
         'desktop/*.cjs',
+        'desktop/store-addon.json',
         'src/guides/sources.json',
         'desktop/brand.ico',
         'package.json',

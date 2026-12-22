@@ -80,7 +80,7 @@ python.exe scripts/release.py --verify-only
 
 `package` re-runs type, unit, smoke, and workflow suites, builds the NSIS installer, and verifies packaged files, demo data, notices, and version strings. `verify:desktop` runs smoke and workflow checks against the unpacked executable. `release.py --verify-only` inspects the embedded 7z payload against unpacked files (pass `--sevenzip <path>` if needed). See [`docs/RELEASE.md`](docs/RELEASE.md).
 
-To prepare a GitHub release, `python scripts/release.py --submission` builds and verifies the complete kit in a fresh release directory. The optional name checker ships as `ForeverLens-Probe-0.13.2.zip` with its own instructions and license. Check its hash against `BUILD-INFO.json`. Only the Store ZIP goes to addon platforms.
+For a desktop patch, use `python scripts/release.py --desktop-only`. The packaged app and home page must display the desktop version. The game TOC and addon status must display `addonVersion`. Verify both previously published addon ZIPs in temporary Forever clients. For a full kit, `python scripts/release.py --submission` also builds and verifies the Store materials and optional name checker. Only the Store ZIP goes to addon platforms.
 
 ## macOS (Apple silicon)
 
@@ -120,10 +120,11 @@ Check these by hand on a Mac, because no script can:
 - Choose the log folder under `World of Warcraft/_forever_/Logs`, install the addon from **Logs & shortcuts** and confirm the files land in `_forever_/Interface/AddOns/ForeverLens`.
 - Start the game client on the Mac and run the in-game checks below. `/fl lab` lists what that client offers.
 
-## Regression checks for 1.0.0 · 公开发布验收
+## Release regression checks · 公开发布验收
 
+- In a temporary Forever client, extract one release ZIP at a time. Check the desktop label at startup and after **Recheck**. The Store ZIP should show **Standalone** and the Addon ZIP **Companion**, with no installation prompt. Swap only `Core.lua` between editions to verify the mixed-install warning. Restore it and recheck without restarting the desktop app.
 - Check `/fl logs` in the Store ZIP for local instructions. In the companion ZIP, check the link in `/fl desktop` points to the public repository. Never install the two variants side by side.
-- Match README and TOC versions to the installer, tag and offline demo. Rebuild previews from the synthetic seed. Check the public source archive against the release tree and verify the hashes of downloaded assets.
+- Check each README download against its own version and tag. Match the installer to the desktop version and the TOC to the published game addon. Rebuild previews from the synthetic seed. Check the public source archive against the release tree and verify the hashes of downloaded assets.
 - Test a real boss encounter with logging enabled and the desktop closed. After combat, verify the encounter selection and missing-data messages, then import the file locally. Mark this as pending until tested in WoW.
 - Check the public landing page, the installation instructions, the issue tracker and the private vulnerability channel without publishing any player data.
 
