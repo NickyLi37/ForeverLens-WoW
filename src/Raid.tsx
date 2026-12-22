@@ -490,10 +490,11 @@ function DamageFocus({
           <div>
             {shields.map((s, i) => {
               const [who, most] = s.by[0] || []
-              const time = (s.last - s.first).toFixed(1)
+              const mark = s.missingStart ? '≈' : ''
+              const time = mark + (s.last - s.first).toFixed(1)
               return (
                 <button key={i} onClick={() => seek(Math.max(0, s.first - 3), s.dst)}>
-                  <time>{clock(s.first, true)}</time>
+                  <time title={mark ? '起点缺失' : undefined}>{mark + clock(s.first, true)}</time>
                   <span data-raw>
                     {r.name(s.dst)} · {abilityName(s.spell, s.spellId)}
                   </span>

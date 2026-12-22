@@ -276,3 +276,86 @@ test('敌方护盾逐个列出时长、是否打破与贡献，打盾计入成�
   assert.ok(teamProfile(old, r, 'damage').rows.every((row) => !row.shield))
   assert.doesNotMatch(tips(old, {}, r.name(two) + ' 打了多少伤害'), /打盾/)
 })
+
+test('护盾打没打破以日志写的剩余量为准，开打前就有的护盾标明起点不详', () => {
+  const boss = first.actors.find((a) => a.kind === 'boss')!.id
+  const strike = first.events.find((e) => e.damage)!
+  const [one, two] = first.actors.filter((a) => a.kind === 'player').map((a) => a.id)
+  type Row = (typeof first.events)[number]
+  const ward = (t: number, kind: 'buff' | 'remove', left?: number, spellId = 77): Row => ({
+    t,
+    kind,
+    aura: 'buff',
+    src: boss,
+    dst: boss,
+    spell: '护盾' + spellId,
+    spellId,
+    ...(left === undefined ? {} : { left }),
+  })
+  const blow = (t: number, amount: number, shield = amount, spellId = 77, who = one): Row => ({
+    ...strike,
+    t,
+    src: who,
+    damage: who,
+    dst: boss,
+    amount,
+    crit: false,
+    shield,
+    extra: '护盾' + spellId,
+    extraId: spellId,
+  })
+  const list = (...events: Row[]) => {
+    const f = { ...first, events }
+    return enemyShields(f, roster(f, true)).map((s) => [
+      s.spellId,
+      s.first,
+      s.last,
+      s.missingStart,
+      s.broken,
+      s.total,
+    ])
+  }
+  // The last blow takes exactly what was left, so nothing goes through.
+  assert.deepEqual(list(ward(5, 'buff'), blow(6, 600), blow(8, 400), ward(8, 'remove', 0)), [
+    [77, 5, 8, false, true, 1000],
+  ])
+  // A second shield takes the rest of the blow that breaks the first one.
+  assert.deepEqual(
+    list(
+      ward(5, 'buff'),
+      ward(5, 'buff', undefined, 78),
+      blow(6, 600),
+      blow(8, 400),
+      blow(8, 50, 50, 78),
+      ward(8, 'remove', 0),
+      ward(12, 'remove', 950, 78),
+    ),
+    [
+      [77, 5, 8, false, true, 1000],
+      [78, 5, 12, false, false, 50],
+    ],
+  )
+  // A shield that runs out while the raid is hitting it was not broken.
+  assert.deepEqual(list(ward(5, 'buff'), blow(6, 600), blow(35, 50), ward(35, 'remove', 350)), [
+    [77, 5, 35, false, false, 650],
+  ])
+  // Nor was one that takes only a share of every blow.
+  assert.deepEqual(list(ward(5, 'buff'), blow(35, 100, 50), ward(35, 'remove', 950)), [
+    [77, 5, 35, false, false, 50],
+  ])
+  // Some shields come without that figure. Then only a blow that goes through tells.
+  assert.deepEqual(list(ward(5, 'buff'), blow(35, 50), ward(35, 'remove')), [
+    [77, 5, 35, false, false, 50],
+  ])
+  // Up since before the pull: the log has its removal, or nothing but the hits it took.
+  assert.deepEqual(list(blow(3, 60), blow(20, 40), ward(20, 'remove', 0)), [
+    [77, 0, 20, true, true, 100],
+  ])
+  assert.deepEqual(
+    list(blow(3, 60), blow(4, 20, 20, 77, two), ward(6, 'buff', undefined, 78), blow(7, 5, 5, 78)),
+    [
+      [77, 0, first.duration, true, false, 80],
+      [78, 6, first.duration, false, false, 5],
+    ],
+  )
+})

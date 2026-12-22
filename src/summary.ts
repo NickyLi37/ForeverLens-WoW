@@ -175,38 +175,56 @@ export function bossHealth(f: Fight, r: Roster, to = f.duration) {
 }
 
 /** Enemy shields that were hit, whatever the encounter: when each went up, how long it
- * held and who wore it down. The hit that breaks a shield still goes through in part. */
+ * held and who wore it down. */
 export function enemyShields(f: Fight, r: Roster) {
-  const hits = f.events.filter((e) => e.shield)
+  const hostile = (id: string) => ['boss', 'enemy'].includes(r.actors.get(id)?.kind || '')
+  const hits = f.events.filter((e) => e.shield && hostile(e.dst))
   const spells = new Set(hits.map((e) => e.extraId))
   const shields = spansFor(f)
-    .filter(
-      ({ begin }) =>
-        begin.spellId &&
-        spells.has(begin.spellId) &&
-        ['boss', 'enemy'].includes(r.actors.get(begin.dst)?.kind || ''),
-    )
-    .map(({ begin, first, last }) => ({
+    .filter(({ begin }) => begin.spellId && spells.has(begin.spellId) && hostile(begin.dst))
+    .map(({ begin, first, last, missingStart, finish }) => ({
       dst: begin.dst,
       spell: begin.spell,
       spellId: begin.spellId!,
       first,
       last,
-      broken: false,
+      missingStart,
+      left: finish?.left,
+      broken: finish?.left === 0,
       total: 0,
       by: new Map<string, number>(),
     }))
   for (const e of hits) {
-    const at = shields.find(
+    let at = shields.find(
       (s) =>
         s.dst === e.dst && s.spellId === e.extraId && e.t >= s.first - 0.05 && e.t <= s.last + 0.05,
     )
-    if (!at) continue
+    if (!at) {
+      // Up since before the pull and still up at the end, so only the hits on it are logged.
+      at = {
+        dst: e.dst,
+        spell: e.extra!,
+        spellId: e.extraId!,
+        first: 0,
+        last: f.duration,
+        missingStart: true,
+        left: undefined,
+        broken: false,
+        total: 0,
+        by: new Map(),
+      }
+      shields.push(at)
+    }
     at.total += e.shield!
     if (e.damage) at.by.set(e.damage, (at.by.get(e.damage) || 0) + e.shield!)
-    if (e.amount! > e.shield! && Math.abs(e.t - at.last) <= 0.05) at.broken = true
+    // Where the removal does not state the rest, only a last hit that partly goes through
+    // shows a break. A shield that just runs out is often being hit at that moment too.
+    if (at.left === undefined && e.amount! > e.shield! && Math.abs(e.t - at.last) <= 0.05)
+      at.broken = true
   }
-  return shields.map((s) => ({ ...s, by: [...s.by].sort((a, b) => b[1] - a[1]) }))
+  return shields
+    .sort((a, b) => a.first - b.first)
+    .map((s) => ({ ...s, by: [...s.by].sort((a, b) => b[1] - a[1]) }))
 }
 
 export function teamProfile(f: Fight, r: Roster, m: Metric, target?: DamageTarget) {

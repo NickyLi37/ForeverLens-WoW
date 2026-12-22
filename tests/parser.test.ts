@@ -325,3 +325,25 @@ test('打在敌方护盾上的伤害归出手者，同一击只算一次，未�
   )
   assert.equal(f.events.filter((e) => e.kind === 'miss').length, 4)
 })
+
+test('护盾移除时日志写明还剩多少，普通光环没有这个数', () => {
+  const aura = (id: number, name: string) => foe + ',' + foe + ',' + id + ',"' + name + '",2,BUFF'
+  const [f] = parse([
+    '01.0008 ' + start,
+    '02.0008 SPELL_AURA_APPLIED,' + aura(77, '护盾') + ',215',
+    '03.0008 SPELL_AURA_REMOVED,' + aura(77, '护盾') + ',0',
+    '04.0008 SPELL_AURA_APPLIED,' + aura(77, '护盾') + ',215',
+    '05.0008 SPELL_AURA_REMOVED,' + aura(77, '护盾') + ',120',
+    '06.0008 SPELL_AURA_APPLIED,' + aura(78, '狂怒'),
+    '07.0008 SPELL_AURA_REMOVED,' + aura(78, '狂怒'),
+    '11.0008 ' + kill,
+  ]).fights
+  assert.deepEqual(
+    f.events.filter((e) => e.kind === 'remove').map((e) => [e.t, e.spellId, e.left]),
+    [
+      [2, 77, 0],
+      [4, 77, 120],
+      [6, 78, undefined],
+    ],
+  )
+})

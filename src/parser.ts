@@ -308,6 +308,7 @@ function decode(f: string[], time: number, owners: Map<string, string>): Row | u
     if (type === 'SPELL_AURA_REMOVED_DOSE') e.stackDown = true
     if (/^\d+$/.test(f[13])) e.extra = f[13] + (e.stackDown ? ' 层 · 降层' : ' 层')
   } else if (type === 'SPELL_AURA_REFRESH') e.extra = '刷新'
+  else if (type === 'SPELL_AURA_REMOVED' && /^\d+$/.test(f[13])) e.left = +f[13]
   row.event = e
   return row
 }
