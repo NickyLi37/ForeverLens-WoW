@@ -1076,7 +1076,7 @@ function App({
                   <button
                     className="gold"
                     disabled={example}
-                    onClick={() => snapshotAction('write')}
+                    onClick={(e) => e.detail > 1 || snapshotAction('write')}
                   >
                     <HardDrive />
                     {example
@@ -1088,7 +1088,7 @@ function App({
                           : '保存到本机'}
                   </button>
                   {snapshot && (
-                    <button className="more" onClick={() => snapshotAction('remove')}>
+                    <button className="more" onClick={(e) => e.detail > 1 || snapshotAction('remove')}>
                       {confirmAction === 'remove' ? '确认清除存档' : '清除本机存档'}
                     </button>
                   )}

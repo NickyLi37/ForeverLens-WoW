@@ -509,7 +509,8 @@ try {
   await page.locator('.raid-member').nth(39).waitFor({ state: 'attached' })
   await click('.message')
   await click('button[title="另存个人复盘"]')
-  await click('button:has-text("清除本机存档")')
+  // The second half of a double click must not answer the question.
+  await at('button:has-text("清除本机存档")').dblclick()
   await click('button:has-text("确认清除存档")')
   await at('.message:has-text("已清除")').waitFor()
   await page.reload()
