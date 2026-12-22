@@ -428,15 +428,16 @@ export function DesktopControls({
               <button
                 className="detect-path addon-install"
                 disabled={busy}
-                onClick={() =>
-                  !updating
-                    ? setUpdating(true)
-                    : doTask(async () => {
-                        const next = await api.addonAction('update')
-                        setUpdating(false)
-                        return next
-                      })
-                }
+                onClick={(e) => {
+                  // The second half of a double click must not answer the question.
+                  if (e.detail > 1) return
+                  if (!updating) return setUpdating(true)
+                  doTask(async () => {
+                    const next = await api.addonAction('update')
+                    setUpdating(false)
+                    return next
+                  })
+                }}
               >
                 {updating
                   ? t('已退出游戏，开始更新', 'Game closed, update now')

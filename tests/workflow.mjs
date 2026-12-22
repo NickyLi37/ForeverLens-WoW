@@ -157,8 +157,10 @@ try {
   await click('.addon-check')
   await wait('.addon-install:has-text("更新插件")')
   await ss('addon-older')
-  await click('.addon-install')
+  // The second half of a double click must not answer the question the first half asked.
+  await el('.addon-install').dblclick()
   await wait('.addon-controls p:has-text("请先退出游戏")')
+  assert.equal((await main.evaluate(() => window.lens.desktop())).options.addon.state, 'older')
   assert.match(await readFile(tocFile, 'utf8'), /^## Version: 0\.9\.9$/m)
   await ss('addon-confirm')
   await click('.addon-install')
