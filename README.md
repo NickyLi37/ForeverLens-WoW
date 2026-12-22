@@ -1,12 +1,12 @@
 # ForeverLens · Combat Log & Raid Review for WoW Forever
 
-[简体中文](README.zh-CN.md) · **English** · [Changelog](CHANGELOG.md) · [Testing](TESTING.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+**English** · [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Testing](TESTING.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 A free, open-source **in-game addon and local combat log analyzer** built specifically for *World of Warcraft: Forever* (`1.60.1` / `_forever_`).
 
 Auto-log raids and dungeons in game, check post-combat meters, deaths, interrupts, and boss loot without alt-tabbing, then open the desktop app or offline HTML viewer whenever you want full timelines, positioning replay, consumable audits, or wipe reviews. Everything runs locally, with no accounts and no uploads.
 
-[**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Setup-1.0.0-x64.exe) · [Standalone Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Store-1.0.0.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Offline-1.0.0.zip) · [v1.0.0 Releases & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.0) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
+[**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Setup-1.0.0-x64.exe) · [Standalone Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Store-1.0.0.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Offline-1.0.0.zip) · [v1.0.0 Release & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.0) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
 ![Home screen showing The Barrow Deeps, Hyjal Summit, Onyxia’s Lair, and dungeon sections](docs/screenshots/home-en.png)
 
@@ -16,9 +16,9 @@ Auto-log raids and dungeons in game, check post-combat meters, deaths, interrupt
 
 | What you want | Download | Notes |
 | --- | --- | --- |
-| In-game auto-logging, post-fight reports, boss guides & loot | `ForeverLens-Store-1.0.0.zip` | Extract to `_forever_\Interface\AddOns\`. Runs completely standalone. |
-| Live log tracking, movement replay, and multi-pull wipe review | `ForeverLens-Setup-1.0.0-x64.exe` | Windows x64 app. Includes one-click addon install. |
-| No install: try the demo or import log files in your browser | `ForeverLens-Offline-1.0.0.zip` | Extract and open `ForeverLens.html` in Edge or Chrome. |
+| In-game auto-logging, post-fight reports, boss guides & loot | [`ForeverLens-Store-1.0.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Store-1.0.0.zip) | Extract to `_forever_\Interface\AddOns\`. Runs completely standalone. |
+| Live log tracking, movement replay, and multi-pull wipe review | [`ForeverLens-Setup-1.0.0-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Setup-1.0.0-x64.exe) | Windows x64 app. Includes one-click addon install. |
+| No install: try the demo or import log files in your browser | [`ForeverLens-Offline-1.0.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Offline-1.0.0.zip) | Extract and open `ForeverLens.html` in Edge or Chrome. |
 
 > **Note**: Both `ForeverLens-Store-1.0.0.zip` and the desktop companion addon (`ForeverLens-Addon-1.0.0.zip`) install into the same `ForeverLens` folder. **Install only one.** Feature-wise they are identical; `/fl logs` simply shows local logging instructions in the Store edition vs. the desktop download link in the companion edition.
 
@@ -44,7 +44,7 @@ Type `/fl demo` outside combat to test-drive the interface with sample data (typ
 - **Auto-logging & post-boss glance card**: After a boss pull, a compact summary pops up on the right for 15 seconds (configurable to wipes only, or off).
 - **Six report tabs (`/fl`)**: Overview, Damage, Healing, Damage Taken, Interrupts & Dispels, and Deaths. Click any header or player to inspect their spell breakdown, or open **All fights** to browse every pull from your session.
 - **Boss guides & loot (`/fl guide` / `/fl loot`)**: Filter role tips for Tank, DPS, or Healer and hover drops for native game tooltips without leaving WoW.
-- **Customization**: Light/dark themes, 70%–135% UI scale, hide player names, and `/fl icon` to toggle the minimap button. Full command reference in the [companion guide](docs/ADDON.md).
+- **Customization & commands**: Light/dark themes, 70%–135% UI scale, hide player names (`/fl settings`), `/fl icon` to toggle the minimap button, `/fl status` to inspect logging state, and `/fl reset` to reset window position and scale. Full reference in the [companion guide](docs/ADDON.md) (Chinese).
 
 ![In-game addon report overview](docs/screenshots/addon-en.png)
 
@@ -88,7 +88,7 @@ Available even before importing a log. Covers **3 raids (23 bosses) and 29 dunge
 
 - **Role guides**: Filter by Tank, Damage, or Healer. Raid "Watch out" notes stay synced between the desktop app and in-game addon. Sources are listed in [sources.json](src/guides/sources.json).
 - **Reverse loot search**: Search by item name or ID (e.g. `item:278427`) to find where it drops, then hover or click to inspect stats, effects, and set bonuses. In game, `/fl guide 3349` opens the boss with native tooltips.
-- Full coverage details in [LOOT.md](docs/LOOT.md). City of Dalaran currently lists 8 encounters (Mana Wraith stays hidden pending a confirmed kill log). Missing Chinese item names can be filled in memory from a matching client cache or the optional [in-game probe](docs/PROBE.md).
+- Full coverage details in [LOOT.md](docs/LOOT.md). City of Dalaran currently lists 8 encounters (Mana Wraith stays hidden pending a confirmed kill log). Missing localized item names on Chinese clients can be filled in memory from a matching client cache or the optional [in-game probe](docs/PROBE.md).
 
 ![Boss role guides in light theme](docs/screenshots/guide-en.png)
 
@@ -107,9 +107,9 @@ Under **Analysis**, switch between Breakdown, Events (`Ctrl+K` / `⌘K`), and Co
 
 ## Build from Source
 
-### Windows
+### Build on Windows
 
-Requires Node.js 24 LTS and npm in a short path. From PowerShell at the repository root:
+Requires Node.js 24 LTS (`>= 22.18`) and npm in a short path. From PowerShell at the repository root:
 
 ```powershell
 npm.cmd ci

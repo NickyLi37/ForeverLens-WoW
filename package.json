@@ -8,7 +8,7 @@
   },
   "homepage": "https://github.com/NickyLi37/ForeverLens-WoW#readme",
   "type": "module",
-  "description": "ForeverLens 无限战纪 -《魔兽世界：无限》战斗日志复盘工具与游戏内插件",
+  "description": "ForeverLens (无限战纪) - Local combat log analyzer, positioning replay & in-game addon for World of Warcraft: Forever (1.60.1)",
   "scripts": {
     "build": "node build.mjs",
     "check": "tsc --noEmit",

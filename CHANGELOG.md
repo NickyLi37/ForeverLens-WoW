@@ -1,11 +1,11 @@
 # Changelog · 更新记录
 
-## 1.0.0 · 2026-12-22 · 首个公开正式版 / First public release
+## 1.0.0 · 2026-12-22 · First public release / 首个公开正式版
 
-- **游戏内插件**：进团本和五人本自动记战斗日志，打完 Boss 弹出战后速览卡；输入 `/fl` 看伤害、治疗、承伤、打断、驱散与阵亡记录，`/fl guide` 查分职责攻略，`/fl loot` 查全副本掉落。
-- **桌面端与离线网页**：实时监控日志或手动导入复盘，支持站位回放、多把尝试对比、消耗品时间轴、机制复盘、深穴索尼娅专项复盘，以及 267 个 Boss 的图鉴与掉落反查。
-- **统一发布**：Windows x64 安装包、桌面配套插件、独立插件包与离线网页同步发布至 1.0.0。原创代码采用 MIT 开源，游戏美术与第三方资料归属见 [ASSETS.md](licenses/ASSETS.md)。
-- **English**: First public release for WoW Forever 1.60.1. Includes the standalone in-game addon (auto-logging, post-combat reports, role guides, and boss loot) alongside the Windows x64 desktop app and offline HTML viewer (movement replay, pull comparison, supplies timeline, and wipe review). See [README.md](README.md) and [SECURITY.md](SECURITY.md).
+- **In-game addon**: Automatic dungeon and raid combat logging, post-boss glance card, six-tab `/fl` report panel (Overview, Damage, Healing, Damage Taken, Interrupts & Dispels, Deaths), role guides (`/fl guide`), and boss loot with native tooltips (`/fl loot`).
+- **Desktop app & offline viewer**: Live log tracking and manual log import, 2D movement replay with automatic instance maps, multi-pull comparison, pre-pull and in-combat consumable timelines, wipe review, dedicated Sonya Darkhallow breakdown, and boss journal covering 267 encounters and 1,715 items.
+- **Unified 1.0.0 distribution**: Windows x64 installer, desktop companion addon, standalone Store addon, and offline HTML viewer released together. Original code is licensed under [MIT](LICENSE); game artwork and third-party materials are documented in [ASSETS.md](licenses/ASSETS.md).
+- **简体中文**：《魔兽世界：无限》1.60.1 首个公开正式版，同步发布游戏内独立插件（进本自动记日志、战后速览卡、六页战报、分职责攻略与掉落查询）、Windows x64 桌面端及免安装离线网页版（站位回放、多把对比、消耗品时间轴、机制复盘与深穴索尼娅专项复盘）。详见[中文说明](README.zh-CN.md)与[安全与隐私](SECURITY.md)。
 
 ## 0.13.2 · 2026-12-22 · 角色全名与复盘提示
 

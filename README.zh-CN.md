@@ -16,16 +16,16 @@
 
 | 你想怎么用 | 下载哪个 | 说明 |
 | --- | --- | --- |
-| 只在游戏里自动记日志、看战报、查 Boss 攻略和掉落 | `ForeverLens-Store-1.0.0.zip` | 解压到 `_forever_\Interface\AddOns\`，可完全独立使用 |
-| 实时追踪日志 + 站位回放 + 多把开荒对比复盘 | `ForeverLens-Setup-1.0.0-x64.exe` | Windows x64 桌面端，内置一键安装配套插件功能 |
-| 不想装软件，先试手感或偶尔导入旧日志看一眼 | `ForeverLens-Offline-1.0.0.zip` | 解压后用新版 Edge / Chrome 打开 `ForeverLens.html` |
+| 只在游戏里自动记日志、看战报、查 Boss 攻略和掉落 | [`ForeverLens-Store-1.0.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Store-1.0.0.zip) | 解压到 `_forever_\Interface\AddOns\`，可完全独立使用 |
+| 实时追踪日志 + 站位回放 + 多把开荒对比复盘 | [`ForeverLens-Setup-1.0.0-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Setup-1.0.0-x64.exe) | Windows x64 桌面端，内置一键安装配套插件功能 |
+| 不想装软件，先试手感或偶尔导入旧日志看一眼 | [`ForeverLens-Offline-1.0.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Offline-1.0.0.zip) | 解压后用新版 Edge / Chrome 打开 `ForeverLens.html` |
 
 > **注意**：桌面端配套插件（`ForeverLens-Addon-1.0.0.zip`）和独立插件（`ForeverLens-Store-1.0.0.zip`）共用同一个 `ForeverLens` 目录，**只装一份即可**。两者战报、攻略、掉落功能完全一样，差别只在 `/fl logs` 页面显示本地日志说明还是桌面端下载入口。
 
 ## 安装与上手
 
 1. **安装桌面端（可选）**
-   从 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.0)下载 `ForeverLens-Setup-1.0.0-x64.exe`。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前可先对照 `SHA256SUMS` 核对校验值。
+   从 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.0)下载 `ForeverLens-Setup-1.0.0-x64.exe`（或[从源码构建](#windows)）。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前可先对照 `SHA256SUMS` 核对校验值。
 2. **安装游戏内插件**
    先退出游戏，在桌面端「日志与快捷键」里点一键安装；或者手动把插件 ZIP 解压到 `_forever_\Interface\AddOns\`，确认目录结构是 `AddOns\ForeverLens\ForeverLens.toc`（别多套一层文件夹）。升级时直接替换插件目录即可，`WTF` 里的个人设置会自动保留。
 3. **打开游戏里的「高级战斗日志」**
@@ -44,7 +44,7 @@
 - **自动记日志 + 战后速览卡**：打完 Boss 右侧会弹出一张速览卡，15 秒后自动收起（可在设置里改成仅灭团弹出或关闭）。
 - **六页战报 (`/fl`)**：概览、伤害、治疗、承伤、打断与驱散、阵亡。点任意小标题或队员名字都能直接钻进技能明细，也能在「全部场次」里翻当晚打过的每一把。
 - **攻略与掉落 (`/fl guide` / `/fl loot`)**：不用切出游戏，按坦克、输出、治疗分职责看 Boss 要点，鼠标悬停掉落装备直接显示游戏原生属性提示。
-- **个性化设置**：支持深/浅色主题、70%–135% 界面缩放、隐藏队友名字，以及 `/fl icon` 开关小地图图标。更多命令见[双端使用指南](docs/ADDON.md)。
+- **个性化与常用命令**：支持深/浅色主题、70%–135% 界面缩放、隐藏队友名字（`/fl settings`），以及 `/fl icon` 开关小地图图标、`/fl status` 检查日志状态、`/fl reset` 重置位置与缩放。更多命令见[双端使用指南](docs/ADDON.md)。
 
 ![游戏内插件战报概览](docs/screenshots/addon-zh.png)
 
@@ -109,7 +109,7 @@
 
 ### Windows
 
-需要 Node.js 24 LTS 和 npm，建议放在较短目录路径下，在 PowerShell 运行：
+需要 Node.js 24 LTS（`>= 22.18`）和 npm，建议放在较短目录路径下，在 PowerShell 运行：
 
 ```powershell
 npm.cmd ci
