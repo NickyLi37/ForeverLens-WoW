@@ -1236,6 +1236,14 @@
         "how": ["先解诅咒：能量衰弱 10 秒后爆暗影伤害并降低 25% 伤害。再解毒：绽放每秒自然伤害 30 秒。枯萎只减速 30%，最后祛病。能解的都上。", "Decurse Enfeeble first: after 10 seconds it bursts for Shadow damage and cuts damage dealt by 25%. Then cure Bloom, a 30-second Nature DoT. Wither is only a 30% slow, so it goes last. Everyone helps."]
       },
       {
+        "name": ["月火术", "Moonfire"],
+        "ids": [1331079],
+        "tags": ["heal"],
+        "who": "heal",
+        "what": ["一次点名 7 人造成奥术伤害，随后每 3 秒一跳持续 12 秒，不可驱散。", "Hits 7 players with Arcane damage plus a 12-second DoT ticking every 3 seconds. Cannot be dispelled."],
+        "how": ["解不掉，只能硬抬。治疗给 7 个目标都挂上持续治疗，血线低的先加。", "It cannot be removed, only healed through. Healers put heal-over-time effects on all 7 targets and take the lowest ones first."]
+      },
+      {
         "name": ["辉光射线", "Lucent Beam"],
         "ids": [1300821, 1288490],
         "tags": ["dispel", "move"],
@@ -1260,14 +1268,6 @@
         "how": ["读条时全员退到 12 码外，输出转火另一只女猎手。15 秒结束坦克马上把她接回，两只继续分开拉。", "Everyone moves out of 12 yards during the cast and DPS swap to the other Huntress. When the 15 seconds end, her tank picks her up again and keeps the two apart."]
       },
       {
-        "name": ["月火术", "Moonfire"],
-        "ids": [1331079],
-        "tags": ["heal"],
-        "who": "heal",
-        "what": ["一次点名 7 人造成奥术伤害，随后每 3 秒一跳持续 12 秒，不可驱散。", "Hits 7 players with Arcane damage plus a 12-second DoT ticking every 3 seconds. Cannot be dispelled."],
-        "how": ["解不掉，只能硬抬。治疗给 7 个目标都挂上持续治疗，血线低的先加。", "It cannot be removed, only healed through. Healers put heal-over-time effects on all 7 targets and take the lowest ones first."]
-      },
-      {
         "name": ["衰弱", "Debilitate"],
         "ids": [1307882, 1288447],
         "tags": ["adds"],
@@ -1279,7 +1279,7 @@
     "phases": [
       {
         "name": ["一阶段：治疗阿拉罗", "Phase 1: heal Ala'ro"],
-        "text": ["长者有荆棘光环，打不动。坦克拉住两名女猎手和不断刷新的德鲁伊、黑棘哨兵，治疗奶阿拉罗。建议先杀完两名女猎手，再把他奶满。", "Thorns Aura protects Minderel. Tanks hold the two Huntresses and the waves of druids and Blackthorne Sentinels while healers work on Ala'ro. Preferably kill both Huntresses before he is full."]
+        "text": ["长者有荆棘光环，打不动。坦克拉住两名女猎手和不断出现的德鲁伊、黑棘哨兵，治疗奶阿拉罗。建议先杀完两名女猎手，再把他奶满。", "Thorns Aura protects Minderel. Tanks hold the two Huntresses and the waves of druids and Blackthorne Sentinels while healers work on Ala'ro. Preferably kill both Huntresses before he is full."]
       },
       {
         "name": ["二阶段：长者敏德雷尔", "Phase 2: Elder Minderel"],
@@ -1433,7 +1433,7 @@
         "ids": [1258973, 1258974, 1259290, 1259678, 1315449],
         "tags": ["move", "stack"],
         "who": "all",
-        "what": ["首领引导 8 秒，不断在数名玩家脚下召唤蘑菇，12 月 16 日热修后频率减半。每个蘑菇读条 5 秒后施放孢子爆炸，然后消失。", "The boss channels for 8 seconds and keeps spawning mushrooms under several players, half as often since the December 16 hotfix. Each one casts Spore Explosion after 5 seconds and despawns."],
+        "what": ["首领引导 8 秒，不断在数名玩家脚下召唤蘑菇，12 月 17 日热修后频率减半。每个蘑菇读条 5 秒后施放孢子爆炸，然后消失。", "The boss channels for 8 seconds and keeps spawning mushrooms under several players, half as often since the December 16 hotfix. Each one casts Spore Explosion after 5 seconds and despawns."],
         "how": ["近战、远程各自抱团，朝约定方向一起小步挪，把蘑菇甩在身后。别散开，别回头，最后一批炸完再回位。", "Melee and ranged each stay stacked and shuffle together in the agreed direction, leaving the mushrooms behind. Don't scatter or double back, and return only after the last ones explode."]
       },
       {
@@ -1461,7 +1461,7 @@
       ["腐烂打击", "Putrid Strike"],
       ["孢子爆炸", "Spore Explosion"]
     ],
-    "evidence": "sources",
+    "evidence": "log",
     "checked": "2026-12-23",
     "sources": ["m3344", "w3344", "iv3344", "forg3344", "fc3344", "is3344", "hotfix"]
   },
@@ -1489,7 +1489,7 @@
         "ids": [1298627, 1298630],
         "tags": ["move", "spread"],
         "who": "all",
-        "what": ["一次点 3 人，移动速度降低 30%，每 1.5 秒对自己和 8 码内的人造成自然伤害。不会自己消失，无法驱散，只能下水洗掉。", "Hits 3 players at a time: 30% slower movement, and Nature damage to the carrier and everyone within 8 yards every 1.5 seconds. It never expires and cannot be dispelled; only the water removes it."],
+        "what": ["一次点 3 人，移动速度降低 30%，每 2 秒对自己和 8 码内的人造成自然伤害。不会自己消失，无法驱散，只能下水洗掉。", "Hits 3 players at a time: 30% slower movement, and Nature damage to the carrier and everyone within 8 yards every 2 seconds. It never expires and cannot be dispelled; only the water removes it."],
         "how": ["马上就近下水，路上别贴人，洗掉就回来。全团平时站在离水不远的位置，下水的路留空。", "Go straight to the nearest water without passing close to others, then come back. Everyone stands a short run from the water and keeps the routes to it open."]
       },
       {
@@ -1550,7 +1550,7 @@
         "text": ["卡斯里斯的血量跨窗口累计，打到 40% 时她放穿透哀嚎，全团昏迷 8 秒，然后逃走，加拉里斯彻底死亡。", "Damage to Kathris carries over between windows. At 40% health she casts Piercing Wail, stunning the raid for 8 seconds, then flees and Gharalis stays dead."]
       }
     ],
-    "prep": ["德鲁伊用水栖形态捞艾露恩之珠，60 秒内放上基座，避开暗暮狂鱼。要 3 颗还是 4 颗来源不一。带 2 坦、4 到 5 治疗，留好下水的路。", "Druids in Aquatic Form take each Pearl of Elune to its stand within 60 seconds, avoiding the fish. Sources disagree on three or four pearls. Bring 2 tanks and 4–5 healers. Keep a path to the water."],
+    "prep": ["德鲁伊用水栖形态捞艾露恩之珠，60 秒内放上基座，最好一起放，避开狂鱼。3 颗还是 4 颗来源不一。2 坦、4 到 5 治疗，留好下水的路。", "Druids in Aquatic Form bring each Pearl of Elune to its stand within 60 seconds, ideally all together. Avoid the fish. Sources say three or four. Bring 2 tanks, 4–5 healers. Keep a path to the water."],
     "focus": [
       ["沸腾尖啸", "Boiling Scream"],
       ["恶臭瘴气", "Reeking Miasma"],

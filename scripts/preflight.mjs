@@ -22,36 +22,50 @@ function ask(...args) {
 // the way out, never the address.
 const noreply = /^(?:\d+\+)?[a-z\d_-]+(?:\[bot\])?@users\.noreply\.github\.com$/i
 for (const role of ['AUTHOR', 'COMMITTER']) {
-  const address = /<(.*)>/.exec(ask('var', 'GIT_' + role + '_IDENT'))?.[1]
+  // Git refuses an identity without a name as well. Lend it one to see the address alone.
+  const address = /<(.*)>/.exec(ask('-c', 'user.name=x', 'var', 'GIT_' + role + '_IDENT'))?.[1]
   if (!noreply.test(address || ''))
     throw Error(
       'New commits need a GitHub noreply address. Run:\n' +
         '  git config user.email "ID+NAME@users.noreply.github.com"\n' +
         'Yours is shown at https://github.com/settings/emails',
     )
+  if (!ask('var', 'GIT_' + role + '_IDENT'))
+    throw Error('New commits need a name. Run:\n  git config user.name "NAME"')
 }
+// Published is what the main branch of the repository in package.json holds. Any other remote may
+// be an older private repository, with commits that must not get out.
+const home = /^(?:\w+:\/\/)?(?:[^@/]+@)?github\.com[:/]NickyLi37\/ForeverLens-WoW(?:\.git)?\/?$/i
+const remotes = ask('remote', '-v').split('\n').map((line) => line.split(/\t| \(/))
+const remote = remotes.find(([name]) =>
+  remotes.every(([other, url]) => other !== name || home.test(url)),
+)?.[0]
+const main = 'refs/remotes/' + remote + '/main'
+const range = remote && ask('rev-parse', '--verify', '--quiet', main) ? main + '..HEAD' : 'HEAD'
 if (ask('rev-parse', '--verify', '--quiet', 'HEAD')) {
-  const format = '--format=%h%x09%p%x09%ae%x09%ce'
-  const exposed = git(['rev-list', '--topo-order', format, 'HEAD', '--not', '--remotes=*/main'])
+  const exposed = git(['rev-list', '--format=%h%x09%ae%x09%ce', range])
     .toString('utf8')
     .split('\n')
     .filter((line) => line.includes('\t'))
     .map((line) => line.split('\t'))
     // GitHub commits what is merged or edited on its website with an address of its own.
     .filter(
-      ([, , author, committer]) =>
+      ([, author, committer]) =>
         !noreply.test(author) || !(noreply.test(committer) || committer === 'noreply@github.com'),
     )
-  if (exposed.length) {
-    const [oldest, parent] = exposed.at(-1)
+  // A rebase would redo every merge, and lose what was settled by hand in one. This changes
+  // nothing but the name and address of the commits above.
+  if (exposed.length)
     throw Error(
       'Unpublished commits without a GitHub noreply address: ' +
         exposed.map(([id]) => id).join(', ') +
-        '. If they are yours, commit or stash your changes and run:\n' +
-        '  git rebase -r --exec "git commit --amend --no-edit --reset-author" ' +
-        (parent ? oldest + '~1' : '--root'),
+        '. If they are all yours, commit or stash your changes and run:\n' +
+        '  git filter-branch -f --env-filter "' +
+        'printenv GIT_AUTHOR_EMAIL | grep -q users.noreply.github.com || unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL; ' +
+        'printenv GIT_COMMITTER_EMAIL | grep -q noreply.github.com || unset GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL" ' +
+        range +
+        '\nGit first warns about filter-branch and waits ten seconds. All files stay as they are.',
     )
-  }
 }
 const allow = [
   /^(?:\.gitignore|\.gitattributes|\.npmrc|LICENSE|package(?:-lock)?\.json|tsconfig\.json)$/,

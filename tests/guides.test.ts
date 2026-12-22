@@ -242,10 +242,19 @@ test('官方热修和实战日志改正过的内容不会退回旧说法', () =>
   both(guides[3342].alerts![0], /第一次治疗就会开战/, /first heal .* starts the fight/)
   const beam = card(3342, 'Lucent Beam')
   assert.ok(beam.ids!.includes(1300821) && beam.tags!.includes('dispel'))
-  // 16 December halved the mushroom rate; no recorded pull shows the new one.
-  both(card(3344, 'Putrefaction').what, /频率减半/, /half as often/)
-  assert.equal(guides[3344].evidence, 'sources')
-  both(guides[3345].prep!, /3 颗还是 4 颗/, /three or four/)
+  // One hotfix, dated 16 December in the west and 17 December in China, changed these after the
+  // pulls were recorded. The logs still show the old values: 6 mushrooms a second, 2 s, 8 and 5
+  // players, 1.5 s and 25 s.
+  both(card(3344, 'Putrefaction').what, /12 月 17 日热修后频率减半/, /half as often since the December 16 hotfix/)
+  both(card(3338, 'Writhing Agony').what, /每 3 秒/, /every 3 seconds/)
+  both(card(3340, 'Ruination').what, /5 名玩家/, /5 players/)
+  both(card(3341, 'Lunar Mark').what, /点 3 人/, /3 players/)
+  both(card(3345, 'Reeking Miasma').what, /每 2 秒/, /every 2 seconds/)
+  both(card(3346, 'Shrouding Bolt').what, /持续 15 秒/, /for 15 seconds/)
+  for (const id of [3338, 3340, 3341, 3344, 3345, 3346]) assert.equal(guides[id].evidence, 'log')
+  // Two guides want the pearls placed together. In a recorded pull the third one came 77 seconds
+  // after the second and Gharalis still appeared, so it is advice.
+  both(guides[3345].prep!, /最好一起放.*3 颗还是 4 颗/, /ideally all together.*three or four/)
   // Measured in recorded pulls: the client table lists 0.25 s, a 2 s cast and 24 s.
   both(card(3340, 'Lightning Aura').what, /每 2\.5 秒/, /every 2\.5 seconds/)
   both(card(3485, 'Ravish').what, /^瞬发/, /^Instant/)

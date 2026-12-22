@@ -96,6 +96,16 @@ def localized(runtime, store=False):
             end
             assert(#b.guide == 3 and #b.alerts == 4)
             assert(F.zones["229"].name ~= F.zones["229-upper"].name)
+            -- Longer texts leave room for fewer mechanics. These must not be the ones that go.
+            local function seen(id, role, spell)
+                F.openGuide(tostring(id))
+                click(ui.tactics.roles.items[role])
+                for _, row in ipairs(ui.tactics.mechs) do
+                    if row.shown and row.tip:find("#"..spell,1,true) then return true end
+                end
+            end
+            for role = 1, 3 do assert(seen(3342,role,1331079), "Moonfire "..F.locale.." "..role) end
+            assert(F.locale=="ruRU" or seen(3485,1,1293180), "Passion Nova "..F.locale)
             F.openGuide(b.name)
             assert(ui.journal.shown and ui.view=="guide" and ui.book.boss==b and ui.tactics.title.text==b.name)
             local cmd = SlashCmdList.FOREVERLENS

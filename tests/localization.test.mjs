@@ -47,12 +47,17 @@ test('繁中转换只处理展示文字，玩家名、原始记录与编号保�
     assert.equal(t('德利纳尔·歌木'), '德萊納‧歌木')
     assert.equal(t('高级战斗日志'), '進階戰鬥紀錄')
     assert.equal(traditional('火球术 #133'), '火球術 #133')
+    assert.equal(traditional('准备换坦，瞄准镜'), '準備換坦，瞄準鏡')
     assert.match(tips(f, {}, '精煉藥劑'), /合剂|精煉藥劑/)
     assert.equal(JSON.stringify(f), before)
   } finally {
     setFightLocale()
     preferences(false, false)
   }
+})
+
+test('繁中攻略没有漏转的字，也不把敌人刷新写成重新整理页面', () => {
+  assert.doesNotMatch(traditional(JSON.stringify(guides)), /准|重新整理/)
 })
 
 test('简繁英合剂名称与口语别名可互查，CSV 仍以同一 ID、时间和玩家原名为准', () => {

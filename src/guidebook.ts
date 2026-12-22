@@ -75,7 +75,10 @@ export type Advice = Record<Role, Pair> & {
   phases?: Phase[]
   /** Raid setup before the pull. */
   prep?: Pair
-  /** `log`: timings and IDs were checked against recorded pulls. `sources`: guides only. */
+  /**
+   * `log`: timings and IDs match recorded pulls, or an official hotfix made since.
+   * `sources`: guides only.
+   */
   evidence?: 'log' | 'sources'
   /** The day this guide was last checked, if that was after `guideDate`. */
   checked?: string
