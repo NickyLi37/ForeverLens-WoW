@@ -8,7 +8,7 @@
   },
   "homepage": "https://github.com/NickyLi37/ForeverLens-WoW#readme",
   "type": "module",
-  "description": "无限战纪 ·《魔兽世界：无限》本地战斗日志复盘、实时监控与站位回放",
+  "description": "ForeverLens 无限战纪 -《魔兽世界：无限》战斗日志复盘工具与游戏内插件",
   "scripts": {
     "build": "node build.mjs",
     "check": "tsc --noEmit",

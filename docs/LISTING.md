@@ -1,107 +1,133 @@
-# ForeverLens 1.0.0 上架文案
+# ForeverLens 无限战纪 1.0.0 上架文案
 
-以下文案对应单体版 `ForeverLens-Store-1.0.0.zip`。CurseForge 先放英语，中文按需附在后面。国内平台可直接复制简体中文。图注用于明确离线预览与游戏截图的区别。
+以下文案对应独立插件包 `ForeverLens-Store-1.0.0.zip`。CurseForge 优先填英文，国内平台（新手盒子等）直接用简体中文。商店正文已去掉 Markdown 星号与反引号，纯文本输入框直接粘贴即可。
 
 ## English
 
 ### Project name
 
-ForeverLens
+ForeverLens - Combat Log & Raid Review
 
 ### Summary
 
-Auto-log raids and dungeons in WoW Forever. Review deaths, interrupts and healing after combat, or look up boss loot.
+Auto-log raids and dungeons in WoW Forever, review post-fight meters, deaths, interrupts and dispels, or look up boss guides and loot in game.
 
 ### Description
 
-Who took the last hit? Which spell got interrupted? Open /fl after a boss pull, pick a fight and click a player. You can also type /fl demo outside combat to try a sample report. Type it again to leave the demo.
+ForeverLens is a lightweight, standalone combat log and post-fight review addon built for World of Warcraft: Forever (1.60.1).
 
-- Before a run, check /fl status. Automatic logging can start when you enter a raid or dungeon. You can turn it off in settings.
-- After a boss fight, a short summary stays on screen for 15 seconds. Turn it off if you prefer to open reports yourself.
-- Switch between damage, healing, damage taken, interrupts, dispels and deaths. Open a player's row for the breakdown. Fights are grouped by instance for the current session.
-- Browse 267 encounters with /fl guide. Read the tank, healer or damage tips, then open /fl loot to see drops and item tooltips.
-- Choose a light or dark theme, adjust the panel scale and hide player names. The addon follows your game language.
+No more realizing after raid night that combat logging was off, or guessing what killed the tank right after a wipe. Open /fl after combat to inspect the pull, or check boss tactics and loot tables without leaving the game.
 
-For World of Warcraft: Forever 1.60.1 only. No extra app, library or account is required. Reports use the combat segments and details the game exposes after combat. If a segment cannot be matched reliably, the addon keeps the result and identifies the missing statistics.
+Key Features
+- Auto Combat Logging: Starts logging automatically when you enter a dungeon or raid (and only stops logs it started). Check status anytime with /fl status, or toggle it per character in settings.
+- Post-Boss Glance Card: Shows a quick summary on the right side of your screen for 15 seconds after a boss pull. Can be set to wipes only or turned off.
+- Full Post-Combat Report (/fl): Browse Damage, Healing, Damage Taken, Interrupts & Dispels, and Deaths across every pull in your session, grouped by instance. Click any player for their spell breakdown and death recap.
+- Boss Guides & Loot (/fl guide, /fl loot): Covers 267 raid and dungeon bosses with Tank, DPS, and Healer notes plus 1,715 drops with native game tooltips on hover.
+- Customizable UI: Follows your game client language across 10 locales, with Dark/Light themes, 70%-135% scaling, hide-names mode, and an optional minimap icon (/fl icon).
 
-The game saves combat logs on your computer. The addon does not upload them. Hiding names on screen leaves the original log unchanged. Ask your group before sharing player data. This tool is for reviewing a fight, with no player scores or recruiting filters.
+Try It Right Away
+Type /fl demo outside combat to load a sample boss report and test the layout (type /fl demo again to exit).
+
+Notes & Compatibility
+- Built for WoW Forever 1.60.1 only (Interface 16001). Standalone, with no external app, account, or required libraries.
+- Post-combat stats rely on the data the game client exposes after combat ends. If the client updates late, the addon refreshes automatically without mixing pulls.
+- Combat logs stay locally on your PC and are never uploaded. Built for raid review only, with no player scoring or recruitment filters.
 
 ### Changelog
 
-1.0.0 · First public release for WoW Forever 1.60.1
+1.0.0 - First public release for WoW Forever 1.60.1
 
-- Start logging automatically in dungeons and raids. Check the current state with /fl status.
-- Review boss fights by instance, open a player's spell breakdown and inspect deaths after combat.
-- Retry delayed combat segments and keep unmatched results separate.
-- Browse boss strategies by role and look up loot with /fl guide and /fl loot.
+- Added automatic dungeon and raid combat logging with /fl status and per-character toggle.
+- Added post-combat boss glance card and full /fl report panel (Overview, Damage, Healing, Damage Taken, Interrupts & Dispels, Deaths).
+- Added /fl guide and /fl loot covering 267 bosses and 1,715 drops with role tips and native tooltips.
+- Added /fl demo sample mode, Light/Dark themes, 70%-135% UI scaling, and 10-locale client support.
 
 ### Preview caption
 
-Offline preview of the actual addon layout using fictional data. Fonts and spacing may differ in the game. Some scenery was extended with AI. The project mark was redrawn as a vector from an AI-assisted concept.
+Rendered with built-in demo data; in-game fonts and scaling follow your client. Background art extensions and initial icon concept used AI assistance.
 
 ## 简体中文
 
 ### 插件名
 
-无限战纪 ForeverLens
+ForeverLens 无限战纪 - 战斗日志复盘工具
 
 ### 一句话简介
 
-进本自动记日志，脱战看伤害、治疗和阵亡经过。输入 /fl guide 查首领打法，/fl loot 查掉落。
+进本自动开战斗日志，打完 Boss 直接看伤害、治疗、打断与死因，内置全副本分职责攻略和掉落查询。
 
 ### 详细介绍
 
-刚才谁先倒下？最后一下中了什么技能？那次读条有没有人打断？脱战后输入 /fl，选中刚打的那一场，点队员名字就能看明细。想先试试，输入 /fl demo 打开示例，再输一次退出。
+ForeverLens 无限战纪是一款专为《魔兽世界：无限》（1.60.1）做的免费独立插件，把自动记日志、战后复盘、Boss 攻略和掉落查询整合在一个轻量面板里。
 
-- 开打前用 /fl status 检查记录状态。进入团本或地下城时可自动开始记录，也可以在设置里关闭。
-- 首领战结束后，屏幕右侧会显示一张战报，15 秒后收起。不想弹窗可以单独关掉。
-- 打开「全部场次」，按副本翻看本次游戏里的首领战。伤害、治疗、承伤、打断与驱散、阵亡都能单独查。
-- /fl guide 收录 267 场遭遇，按坦克、治疗和输出查看分工。/fl loot 查装备、配方和特殊奖励，鼠标移到物品上看属性。
-- 界面跟随游戏语言，支持深浅主题、隐藏队员姓名和 70% 到 135% 的窗口缩放。
+装好插件后，脱战输入 /fl demo 可以先用演示数据体验一圈（再输一次退出）。
 
-仅适用《魔兽世界：无限》1.60.1，免费，可独立运行。战报取决于游戏在脱战后提供的统计。遇到延迟会重试，无法确认场次时保留战斗结果并提示缺项。
+主要功能
+- 进本自动记日志：进入团本或五人本自动开始记录战斗日志（出本只关自己开启的那段），随时可用 /fl status 查看记录状态，也能按角色单独开关。
+- 战后速览卡：打完 Boss 屏幕右侧会自动弹出一张简明战报，15 秒后自动收起；不想弹窗可在设置里改成仅灭团弹出或关闭。
+- 六页详细战报（/fl）：按副本和场次翻看本次游戏的每一把 Boss 战，包含概览、伤害、治疗、承伤、打断与驱散、阵亡。点队员名字就能直接查技能明细和倒地前 5 秒经过。
+- 全副本攻略与掉落（/fl guide / /fl loot）：内置 3 个团本和 29 个五人本共 267 个 Boss 的坦克/输出/治疗分职责要点，以及 1,715 件掉落装备和配方，鼠标移上去直接看游戏原生属性提示。
+- 外观与细节：自动跟随客户端语言，支持深色/浅色主题、70%-135% 窗口缩放、隐藏队员姓名和小地图图标开关（/fl icon）。
 
-日志由游戏写在本机，插件不会上传。界面隐藏姓名后，原始日志仍包含角色信息。分享前请征得队友同意。仅供战术复盘，不提供个人评分或招募筛选。
+说明
+- 仅适配《魔兽世界：无限》1.60.1（Interface 16001），无必装前置库，免费独立运行。
+- 战报数据来自游戏脱战后开放的统计接口，客户端延迟返回时会自动刷新，不会把上一把的数据串进来。
+- 日志全部由游戏保存在你本机，插件绝不上传任何数据，也不做个人评分或招募筛选。
 
 ### 版本更新
 
-1.0.0 · 首个公开正式版，适配无限服 1.60.1
+1.0.0 首个公开正式版（适配无限服 1.60.1）
 
-- 进本可自动记录战斗，/fl status 查看当前状态。
-- 首领战后按副本和场次查战报，点成员看技能明细和阵亡经过。
-- 客户端统计延迟时自动重试，无法确定归属的分段单独提示。
-- /fl guide 查职责攻略，/fl loot 查掉落和物品属性。
+- 支持进团本与五人本自动开启战斗日志，可用 /fl status 检查记录状态。
+- 新增打完 Boss 战后速览卡与 /fl 完整战报（伤害、治疗、承伤、打断驱散、死亡详情）。
+- 新增 /fl guide 分职责攻略与 /fl loot 掉落查询，覆盖 267 个副本 Boss 与 1,715 件物品。
+- 支持 /fl demo 演示模式、深浅主题切换、70%-135% 界面缩放与隐藏队友名字。
 
 ### 预览图注
 
-插件界面按实际 Lua 布局离线渲染，角色和战斗数据均为虚构。字体和缩放以游戏内为准。部分场景用 AI 拓展画幅，项目标志由 AI 辅助构思后手工矢量重绘。
+以上预览图使用内置演示数据渲染，游戏内实际字体和缩放以客户端为准。部分背景画幅扩展及标志初稿使用了 AI 辅助。
 
 ## 繁體中文
 
 ### 外掛名稱
 
-無限戰紀 ForeverLens
+ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 
 ### 簡介
 
-進入副本時自動記錄戰鬥，脫戰後檢視戰報與陣亡經過。輸入 /fl guide 查詢首領掉落、攻略與職責。
+進副本自動記錄戰鬥日誌，打完首領直接檢視傷害、治療、斷法與死亡回放，並內建全副本職責攻略與掉落查詢。
 
 ### 功能說明
 
-首領戰結束後會彈出速覽卡，15 秒後自動收起。選一場戰鬥，點選隊員，檢視用戶端提供的傷害、治療、承傷、斷法、驅散與陣亡紀錄。輸入 /fl guide 查詢坦克、傷害輸出與治療的分工，切到「掉落」查看裝備、配方與特殊獎勵。收錄 267 場首領戰的 1,715 種物品，涵蓋所有 23 位團隊副本首領。達拉然城列出 8 場首領戰。將游標移到物品上即可檢視詳細資訊。輸入 /fl logs 查看本機紀錄檔的位置。
+專為《魔獸世界：無限》（1.60.1）製作的免費獨立外掛。進團隊副本或地城時自動開啟戰鬥紀錄，輸入 /fl demo 即可在非戰鬥狀態先用示範戰報體驗介面。
 
-適用於 World of Warcraft: Forever 1.60.1。可免費獨立使用。介面跟隨遊戲語言，支援深淺色主題。戰鬥期間受遊戲限制，脫戰後更新。外掛不會上傳戰鬥紀錄。隱藏姓名只影響介面，分享前請先取得所需許可，請勿用戰報篩選或考評團員。
+- 自動紀錄與戰後速覽：首領戰結束後右側會彈出速覽卡（15 秒自動收起，可於設定關閉），輸入 /fl status 可隨時確認日誌狀態。
+- 完整戰報（/fl）：依副本與場次檢視傷害、治療、承傷、斷法、驅散與陣亡細節，點選隊員即可查看技能構成與倒地前 5 秒經過。
+- 首領攻略與掉落（/fl guide / /fl loot）：收錄 267 位團本與地城首領的坦克、輸出、治療分工重點，以及 1,715 件裝備、配方與獎勵，游標懸停即可顯示原生裝備提示。
+- 介面設定：跟隨遊戲語言，支援深淺色主題、70%-135% 縮放與隱藏角色名稱。
+
+僅適用 World of Warcraft: Forever 1.60.1，免前置外掛、純本機運作不傳送任何紀錄，僅供團隊戰後複盤使用。
 
 ## 审核与支持
 
 ### Reviewer note
 
-Extract the ZIP directly into Interface/AddOns for WoW Forever. It contains one ForeverLens folder with readable Lua, artwork and notices. Outside combat use /fl demo, /fl guide 3349 and /fl logs. The game writes its own combat logs. Per-character settings keep preferences and a logging flag for UI reloads. LibStub, LibDataBroker and LibDBIcon integrations are optional. No desktop program, external download link or player log is included. Code, translations and some artwork used AI assistance. Game imagery and trademarks remain with their respective owners.
+Standalone WoW Forever 1.60.1 addon (Interface: 16001). Extract the ZIP directly into _forever_\Interface\AddOns\. It contains a single ForeverLens folder with readable Lua, TGA textures, LICENSE, and NOTICE.
+
+To test outside combat: /fl demo (toggle sample report), /fl guide 3349 (boss guide and loot), /fl logs (local logging instructions).
+
+No required dependencies (optional LibStub / LibDataBroker-1.1 / LibDBIcon-1.0 integration if present). No external binaries, download links, or real player logs are bundled; WoW writes its own combat log locally. SavedVariables only stores per-character UI preferences and an auto-log state flag across /reload. AI tools assisted with parts of the code, translations, icon concept, and background art extensions; Blizzard game imagery and trademarks belong to their respective owners.
 
 ### 中文审核备注
 
-单体版解压后只有 ForeverLens 文件夹，内含可读 Lua、图像与署名。脱战后输入 /fl demo 查看示例，/fl guide 3349 查首领，/fl logs 查记录说明。日志由游戏客户端写入本机。插件仅保存角色设置与界面重载时的日志开关标记。无必装前置库，包内不含桌面程序、外部下载链接或个人战报。代码、翻译和部分图像有 AI 辅助，游戏素材与商标归各自权利人。
+无限服 1.60.1 独立单体插件，解压后直接为 ForeverLens 目录，包含可读 Lua 源码、TGA 纹理及许可署名文件。脱战输入 /fl demo 可试看演示战报，/fl guide 3349 查首领与掉落，/fl logs 看本地日志说明。无必装前置库，不含桌面可执行文件、外部下载链接或真实玩家战报；战斗日志由游戏客户端本地写入，插件仅保存角色设置。部分代码、翻译及背景延展有 AI 辅助，游戏素材与商标归各自权利人所有。
 
 ### 问题反馈模板
 
-请提供游戏版本与语言、插件版本、触发步骤、期望结果和实际现象。掉落问题请注明首领和物品编号。若有 Lua 报错，请附第一段报错文字。可先用 /fl status 核对日志状态。请勿公开账号、完整战斗日志、SavedVariables、角色标识或未遮挡的队友信息。
+反馈问题麻烦提供下面几项（尽量用 /fl demo 复现）：
+1. 游戏版本和客户端语言、插件版本
+2. 哪个副本 / 首领（掉落问题附物品名或 ID）
+3. 怎么操作触发的，以及实际表现
+4. 如果有 Lua 报错，贴一下第一段报错内容
+
+注：请勿直接贴账号信息、完整原始战斗日志或未打码的队友截图。

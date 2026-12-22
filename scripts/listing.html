@@ -102,7 +102,7 @@ body:has(dialog[open]){overflow:hidden}
 </style>
 </head>
 <body>
-<header><img src="ForeverLens-512.png" alt=""><strong>无限战纪</strong><span class="sub">ForeverLens　/　插件上架资料</span><span class="state"><b>未提交</b>　v@@VERSION@@<br><small>WoW Forever 1.60.1</small></span></header>
+<header><img src="ForeverLens-512.png" alt=""><strong>ForeverLens 无限战纪</strong><span class="sub">战斗日志复盘工具 / 插件上架资料</span><span class="state"><b>未提交</b> v@@VERSION@@<br><small>WoW Forever 1.60.1</small></span></header>
 <main>
 <nav aria-label="选择分发平台" id="platforms">
 <strong>分发渠道</strong>
@@ -137,7 +137,7 @@ body:has(dialog[open]){overflow:hidden}
 <div class="tabs" id="scenes" role="group" aria-label="选择预览画面"></div>
 <small id="caption"></small>
 </div>
-<p class="foot">这份材料只在本机运行。打开官网后再登录、核对作品归属和上传要求。预览不含真实战斗记录。</p>
+<p class="foot">本页纯本地运行，只有点击官网入口才联网。所有预览图均使用内置演示数据。</p>
 </aside>
 </main>
 <dialog id="photo" aria-labelledby="photoTitle">
@@ -154,10 +154,10 @@ body:has(dialog[open]){overflow:hidden}
 const data=JSON.parse(document.getElementById('data').textContent)
 const get=(id)=>document.getElementById(id)
 const platforms=[
-  ['CurseForge','https://authors.curseforge.com/#/projects/create/choose-game','进入作者中心','登录作者中心，选择 World of Warcraft 的 Addons 类型。建项目后在 Files 上传，选择 Forever 1.60.1，填写更新说明并核对发布类型。','选 400 × 400 图标，英文名、摘要和介绍放在最前。完成真实客户端验收后再发布 Release 文件，只有 Beta 的项目还不能同步至客户端。'],
-  ['新手盒子','https://www.wclbox.com/creator','打开作者中心','头像进入作者认证。客户端的魔兽世界插件库中先发布基础资料，再到「我发布的」选择「发布新版」上传首个版本。','若没有发布按钮，先向平台申请插件上传权限。选择无限服并核对实际支持的游戏版本。'],
-  ['小黑盒 · 黑盒工坊','https://workshop.xiaoheihe.cn/','打开工坊官网','在工坊的无限服插件库搜索 ForeverLens 和无限战纪，已有作品先核实归属。官网已列明对无限服的支持。','新作者直传、认领和同步方式仍待官方确认。请先使用下方问询模板。'],
-  ['网易 DD','https://dd.163.com/wow/plugin','打开插件库','进入魔兽插件库，选择无限服，核对「用户发布」中现有作品与作者信息。','「用户发布」是筛选项。首次申请、上传权限和上游同步流程仍需向官方确认。']
+  ['CurseForge','https://authors.curseforge.com/#/projects/create/choose-game','进入作者中心','登录作者中心新建 World of Warcraft Addons 项目，在 Files 页上传 Store ZIP 并只勾 Forever 1.60.1。','用 400 × 400 图标，英文文案置顶。至少发一个 Release 文件才会同步到 CurseForge 客户端。'],
+  ['新手盒子','https://www.wclbox.com/creator','打开作者中心','点头像完成作者认证，在客户端魔兽插件库建条目后，到「我发布的 → 发布新版」上传首个版本。','看不到发布按钮的话，先用下方模板找客服开通权限，记得选无限服 1.60.1。'],
+  ['小黑盒 · 黑盒工坊','https://workshop.xiaoheihe.cn/','打开工坊官网','切到无限服插件库搜 ForeverLens 和无限战纪，确认没有重名条目。','新作者直传、认领和同步方式先用下方模板向官方确认。'],
+  ['网易 DD','https://dd.163.com/wow/plugin','打开插件库','进魔兽插件库切到无限服，看「用户发布」里的同类插件和作者入口。','首次上传权限和同步方式先用下方模板询问官方。']
 ]
 const headings=[
   ['Project name','Summary','Description','Changelog','Preview caption','Reviewer note'],

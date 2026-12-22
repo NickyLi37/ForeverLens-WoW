@@ -2,10 +2,10 @@
 
 ## 1.0.0 · 2026-12-22 · 首个公开正式版 / First public release
 
-- 游戏内按 `/fl` 看战报，`/fl guide` 查首领与掉落。进本可自动记录，战后按实际可用的客户端统计显示数据。没有可靠匹配时保留战斗结果。
-- 桌面端和离线网页版按场次复盘，支持完整姓名搜索、阵亡前五秒、增减益、消耗品时间、打断与驱散、站位回放和索尼娅的机制分析。
-- Windows x64 安装包、配套插件、独立插件和离线网页统一到 1.0.0。公开源码采用 MIT，游戏美术、商标及第三方资料另见[来源与许可](licenses/ASSETS.md)。
-- The addon can log runs and show post-combat summaries on its own. The desktop app and offline viewer let you find a player, jump to an event and replay a pull. See the [installation guide](README.md) and [privacy notes](SECURITY.md).
+- **游戏内插件**：进团本和五人本自动记战斗日志，打完 Boss 弹出战后速览卡；输入 `/fl` 看伤害、治疗、承伤、打断、驱散与阵亡记录，`/fl guide` 查分职责攻略，`/fl loot` 查全副本掉落。
+- **桌面端与离线网页**：实时监控日志或手动导入复盘，支持站位回放、多把尝试对比、消耗品时间轴、机制复盘、深穴索尼娅专项复盘，以及 267 个 Boss 的图鉴与掉落反查。
+- **统一发布**：Windows x64 安装包、桌面配套插件、独立插件包与离线网页同步发布至 1.0.0。原创代码采用 MIT 开源，游戏美术与第三方资料归属见 [ASSETS.md](licenses/ASSETS.md)。
+- **English**: First public release for WoW Forever 1.60.1. Includes the standalone in-game addon (auto-logging, post-combat reports, role guides, and boss loot) alongside the Windows x64 desktop app and offline HTML viewer (movement replay, pull comparison, supplies timeline, and wipe review). See [README.md](README.md) and [SECURITY.md](SECURITY.md).
 
 ## 0.13.2 · 2026-12-22 · 角色全名与复盘提示
 
