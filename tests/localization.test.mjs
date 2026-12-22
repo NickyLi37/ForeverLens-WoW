@@ -48,6 +48,8 @@ test('繁中转换只处理展示文字，玩家名、原始记录与编号保�
     assert.equal(t('高级战斗日志'), '進階戰鬥紀錄')
     assert.equal(traditional('火球术 #133'), '火球術 #133')
     assert.equal(traditional('准备换坦，瞄准镜'), '準備換坦，瞄準鏡')
+    assert.equal(traditional('储存、删除、程序坞、庞大的缰绳'), '儲存、刪除、程式塢、龐大的韁繩')
+    assert.equal(traditional('周期伤害，防御技能'), '週期傷害，防禦技能')
     assert.match(tips(f, {}, '精煉藥劑'), /合剂|精煉藥劑/)
     assert.equal(JSON.stringify(f), before)
   } finally {
