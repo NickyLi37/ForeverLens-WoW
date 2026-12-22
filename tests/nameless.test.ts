@@ -138,6 +138,24 @@ test('时间从第一场战斗起算，间隔不变', () => {
   assert.equal(dayOf(books[0].fights[0].started, 5), '01-01')
 })
 
+test('打开不含姓名的报告，追加日志后再导出，追加的日志也不留日期', () => {
+  const time = (s: string) => Date.parse(s + 'Z')
+  // The exported page reads its report back and puts picked files after it. This one
+  // ends with a break that lasts until its second day.
+  const [gap] = books[1].gaps!
+  const report = { ...books[1], gaps: [{ ...gap, to: '2026-01-10T02:30:00.000' }] }
+  const opened: Book[] = JSON.parse(JSON.stringify(withoutNames([report])))
+  const added = [books[0], books[2]]
+  const again = withoutNames([...opened, ...added])
+  assert.equal(JSON.stringify(again).includes('2026-'), false)
+  assert.deepEqual(again.slice(0, 1), opened)
+  // Nobody can tell how much later the added logs are. They begin on the next day.
+  assert.equal(opened[0].gaps![0].to, '2000-01-02T02:30:15.000')
+  assert.equal(again[1].fights[0].started, '2000-01-03T00:00:00.000')
+  const [before, after] = [added, again.slice(1)].map((list) => fightsOf(list).map((f) => time(f.started)))
+  assert.deepEqual(after.map((t) => t - after[0]), before.map((t) => t - before[0]))
+})
+
 test('回放、装备、消耗品、复核和多场对比与原报告一致', () => {
   const view = (f: Fight, all: Fight[]) => {
     const r = roster(f, false)

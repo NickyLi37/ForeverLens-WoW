@@ -69,12 +69,22 @@ export function withoutNames(books: Book[]): Book[] {
   }
   const log = language() ? 'Log' : t('日志')
   const files = new Map(books.map((b, i) => [b.file, log + ' ' + (i + 1)]))
-  const start = Math.min(
-    ...[...fights.map((f) => f.started), ...books.flatMap((b) => b.gaps || []).map((g) => g.from)]
-      .map((s) => Date.parse(s + 'Z')),
-  )
-  const shift = (s: string) =>
-    new Date(dayOne + Date.parse(s + 'Z') - start).toISOString().slice(0, -1)
+  const times = (list: Book[]) =>
+    list
+      .flatMap((b) => [
+        ...b.fights.map((f) => f.started),
+        ...(b.gaps || []).flatMap((g) => [g.from, g.to]),
+      ])
+      .sort()
+  // An opened report without names counts its days already. How much later a log added
+  // to it was, nobody can tell, so that log begins on the day after.
+  const last = times(books.filter((b) => b.nameless)).at(-1)
+  const first = last ? Date.parse(last.slice(0, 10)) + 86400000 : dayOne
+  const start = Date.parse(times(books.filter((b) => !b.nameless))[0] + 'Z')
+  const shift = (s: string) => {
+    const time = Date.parse(s + 'Z')
+    return time < first ? s : new Date(first + time - start).toISOString().slice(0, -1)
+  }
   const ids = new Map<string, string>()
   function code(id: string) {
     if (!ids.has(id)) {

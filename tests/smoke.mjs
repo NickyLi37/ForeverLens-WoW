@@ -514,12 +514,13 @@ try {
   assert.deepEqual(problems, [])
   console.log('PASS restore, remove and renderer requests')
   // Intercept test downloads so no file is written to the user's Downloads folder.
-  async function saveFile(name, selector) {
+  async function saveFile(name, selector, start = click, partition = '') {
     const destination = path.join(temp, name)
-    await app.evaluate(({ session, app }, file) => {
+    await app.evaluate(({ session, app }, { file, partition }) => {
+      const source = partition ? session.fromPartition(partition) : session.defaultSession
       app.testDownload = new Promise((resolve) => {
         const timer = setTimeout(() => resolve('did not start'), 12000)
-        session.defaultSession.once('will-download', (_e, item) => {
+        source.once('will-download', (_e, item) => {
           app.testName = item.getFilename()
           item.setSavePath(file)
           item.once('done', (_event, state) => {
@@ -528,8 +529,8 @@ try {
           })
         })
       })
-    }, destination)
-    await click(selector)
+    }, { file: destination, partition })
+    await start(selector)
     const status = await app.evaluate(({ app }) => app.testDownload)
     assert.equal(status, 'completed', name)
     return readFile(destination, 'utf8')
@@ -629,6 +630,8 @@ try {
   })
   const seen = (s) => reader.locator(s).first()
   const press = (s) => seen(s).dispatchEvent('click')
+  // On its own the page follows the language of the system.
+  await seen('.lang-btn').selectOption('zh-CN')
   await press('.home-resume')
   await seen('.raid-member').waitFor()
   // This raid was the evening after next, 43 hours after the first pull of the other log.
@@ -649,9 +652,20 @@ try {
   await press('nav button:has-text("数据分析")')
   await press('[data-tool=compare]')
   assert.match((await reader.locator('.at-intro time').allInnerTexts()).join(' '), /第 2 天.+第 2 天/)
+  // A log added here brings names and dates of its own. The next export drops those too.
+  await seen('input[type=file]').setInputFiles({
+    name: 'WoWCombatLog-010126_235945.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(raidLog(20)),
+  })
+  await seen('.message:has-text("已读取")').waitFor()
+  await press('button[title="另存个人复盘"]')
+  const again = unpack(await saveFile('again.html', 'button:has-text("保存 HTML")', press, 'reader'))
+  assert.equal(JSON.parse(again).length, 3)
+  assert.equal(search.exec(again)?.[0], undefined)
   await reader.close()
   assert.deepEqual(problems, [])
-  console.log('PASS export without names: nothing left in any layer, opens and works on its own')
+  console.log('PASS export without names: nothing left in any layer, opens, works and exports on its own')
 } finally {
   server.close()
   await app.close()
