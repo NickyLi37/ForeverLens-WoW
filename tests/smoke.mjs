@@ -613,6 +613,9 @@ try {
   const search = new RegExp([...secrets].join('|'))
   assert.match(named, search)
   assert.deepEqual(layers.filter((text) => search.test(text)).map((text) => search.exec(text)[0]), [])
+  // The journal uses some of the same words. In the data not even a part of a name is left.
+  const parts = [...new Set(people.flatMap((name) => name.split('-').slice(0, 3)))]
+  assert.deepEqual(parts.filter((part) => unpack(portable).includes(part)), [])
   // Open it like a teammate would: a plain page without the desktop app around it.
   const opened = app.waitForEvent('window')
   await app.evaluate(({ BrowserWindow }, file) => {

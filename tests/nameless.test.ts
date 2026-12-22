@@ -133,6 +133,7 @@ test('时间从第一场战斗起算，间隔不变', () => {
   assert.equal(time(gap.to) - time(gap.from), time(books[1].gaps![0].to) - time(books[1].gaps![0].from))
   assert.equal(dayOf(plain[0].fights[0].started), '第 1 天')
   assert.equal(dayOf(plain[1].fights[0].started, 5), '第 8 天')
+  assert.equal(dayOf('2001-01-02T20:00:00.000'), '第 368 天')
   assert.equal(dayOf(books[0].fights[0].started), '2026-01-01')
   assert.equal(dayOf(books[0].fights[0].started, 5), '01-01')
 })

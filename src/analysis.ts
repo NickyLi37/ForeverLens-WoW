@@ -26,7 +26,7 @@ export const fightLength = (seconds: number, en = language()) =>
 // before the game, and dayOf() counts from there.
 export const dayOne = Date.UTC(2000, 0, 1)
 export function dayOf(started: string, from = 0) {
-  if (!started.startsWith('2000-')) return started.slice(from, 10)
+  if (started > '2020') return started.slice(from, 10)
   const n = (Date.parse(started.slice(0, 10)) - dayOne) / 86400000 + 1
   return language() ? 'Day ' + n : '第 ' + n + ' 天'
 }
