@@ -16,7 +16,16 @@ import {
 } from 'lucide-react'
 import type { LogEvent } from './model.ts'
 import type { Replay } from './Battle.tsx'
-import { fmt, nameColor, kinds, clock, describe, shieldNote, type Roster } from './analysis.ts'
+import {
+  fmt,
+  nameColor,
+  kinds,
+  clock,
+  describe,
+  noSource,
+  shieldNote,
+  type Roster,
+} from './analysis.ts'
 import { downloadCsv } from './csv.ts'
 import { findEvents, near, type Query } from './finder.ts'
 const shortcuts: Record<string, string> = {
@@ -99,6 +108,7 @@ export function Finder({
       {label}
       <select value={query[key] || ''} onChange={(e) => update({ [key]: e.target.value })}>
         <option value="">不限</option>
+        {key === 'src' && <option value="@none">{noSource()}</option>}
         {actors.map((a, i) => (
           <option value={a.id} key={a.id}>
             {r.name(a.id)}

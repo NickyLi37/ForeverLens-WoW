@@ -25,7 +25,8 @@ export function findEvents(f: Fight, r: Roster, q: Query) {
   const selected = f.events.filter((e) => {
     if (e.t < (q.from ?? 0) || e.t > (q.to ?? Infinity) || (e.amount ?? 0) < (q.amount || 0))
       return false
-    if ((q.src && q.src !== e.src) || (q.dst && q.dst !== e.dst)) return false
+    // '@none' finds events the log names no source for, as it does in the breakdown.
+    if ((q.src && q.src !== (e.src || '@none')) || (q.dst && q.dst !== e.dst)) return false
     if (
       q.credit &&
       (q.kind === 'taken'

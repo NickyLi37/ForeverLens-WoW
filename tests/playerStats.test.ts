@@ -4,7 +4,7 @@ import type { Fight, LogEvent } from '../src/model.ts'
 import { parseLog } from '../src/parser.ts'
 import { roster, summarize, metrics } from '../src/analysis.ts'
 import { findEvents } from '../src/finder.ts'
-import { raidLog } from './fixture.ts'
+import { hazardLog, raidLog } from './fixture.ts'
 import {
   playerStats,
   groupEntries,
@@ -45,6 +45,20 @@ test('个人统计包含召唤物，技能、目标与事件查找能回到同�
   const clipped = playerStats(f, r, first, 'damage', [2, 2.001], 'skill')
   assert.equal(clipped.total, 100)
   assert.equal(clipped.rows[0].casts, 1)
+})
+test('没有来源的一行在事件查找里只对应自己的记录', () => {
+  const pull = parseLog(hazardLog(), 'generated.txt').fights[0]
+  const names = roster(pull, true)
+  const member = names.team[1].id
+  const taken = playerStats(pull, names, member, 'taken', [0, pull.duration], 'unit')
+  const row = taken.rows.find((x) => x.unit === '')!
+  assert.deepEqual([row.count, row.total], [3, 3790])
+  const query = { kind: 'taken', src: '@none' }
+  assert.deepEqual(findEvents(pull, names, { ...query, credit: member }), row.entries)
+  const all = findEvents(pull, names, query)
+  assert.deepEqual([all.length, all.every((e) => !e.src && !!e.taken)], [6, true])
+  // A named source still finds its own events only.
+  assert.ok(findEvents(pull, names, { src: member }).every((e) => e.src === member))
 })
 test('HPS 受疗和护盾分列，零有效治疗保留过量，技能 ID 和目标 GUID 独立', () => {
   const heal = f.events.find((e) => e.heal === healer)!

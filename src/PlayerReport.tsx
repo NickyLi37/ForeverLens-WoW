@@ -347,6 +347,7 @@ function MemberPanel({
     for (const part of [next, filter]) {
       if (part?.spell) q.spell = String(part.spellId || part.spell)
       if (part?.unit) q[incoming(m) ? 'src' : 'dst'] = part.unit
+      else if (part?.unit === '') q.src = '@none'
     }
     find(q)
   }

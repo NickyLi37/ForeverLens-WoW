@@ -651,10 +651,10 @@ function Details({ row, r, seek, inspect, supplies, q, change }: Callbacks & { r
     pages = Math.max(1, Math.ceil(relevant.length / size))
   const query = () => {
     const id = (v: string) => (v.startsWith('@') || !v ? undefined : v)
-    let src = id(q.src),
+    let src = q.src === '@none' ? q.src : id(q.src),
       dst = id(q.dst),
       who: string | undefined
-    if (q.group === 'src') src = id(row.identity || '')
+    if (q.group === 'src') src = row.identity || '@none'
     if (q.group === 'dst') dst = id(row.identity || '')
     if (src && q.mergePets && Array.from(r.actors.values()).some((a) => a.owner === src)) {
       who = src

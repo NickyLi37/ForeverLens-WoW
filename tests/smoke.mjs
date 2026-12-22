@@ -1,7 +1,7 @@
 // No live data or external account is used in this desktop integration test.
 import electronPath from 'electron'
 import { _electron } from 'playwright-core'
-import { raidLog } from './fixture.ts'
+import { hazardLog, raidLog } from './fixture.ts'
 import { exampleBattle } from '../demo.mjs'
 import pkg from '../package.json' with { type: 'json' }
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
@@ -519,6 +519,41 @@ try {
   assert.equal(await page.locator('.raid-member').count(), 10)
   assert.deepEqual(problems, [])
   console.log('PASS restore, remove and renderer requests')
+  await at('input[type=file]').setInputFiles({
+    name: 'no-source.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(hazardLog()),
+  })
+  await at('.message:has-text("已读取")').waitFor()
+  await click('.message')
+  await at('[aria-label="切换本首领尝试"]').selectOption({ index: 0 })
+  await at('.enemy-shields').waitFor()
+  assert.match(await at('.enemy-shields').textContent(), /≈00:00\.000.*≈20\.0 秒打破/)
+  assert.match(await at('.boss-recovery p').textContent(), /首领净伤害不含打盾伤害/)
+  // The row for hits without a source leads to these hits, not to all of them.
+  await nav('数据分析')
+  await click('.is-modes button:has-text("承受伤害")')
+  await click('.is-group button:has-text("来源")')
+  await click('.is-data:has-text("环境 / 无来源")')
+  await click('.is-aside button:has-text("相关事件")')
+  await at('.resultLayout .panelhead:has-text("匹配 6 条")').waitFor()
+  await nav('战斗总览')
+  await click('.record-tabs .taken')
+  await click('.raid-member:has-text("旅人2")')
+  await click('.pr-report button:has-text("按来源")')
+  await click('.pr-report button:has-text("环境 / 无来源")')
+  await click('.pr-push:has-text("相关事件")')
+  await at('.resultLayout .panelhead:has-text("匹配 3 条")').waitFor()
+  await click('[data-tool=compare]')
+  await at('.at-search input').fill('坠落')
+  await at('.at-grid .at-skill:has-text("坠落")').waitFor()
+  await nav('机制复盘')
+  await at('.rv-evidence button[title*="环境 / 无来源 伤害 坠落"]').waitFor()
+  assert.deepEqual(problems, [])
+  console.log('PASS hits without a source, falls and a shield from before the pull')
+  await page.reload()
+  await click('.home-resume')
+  await at('.raid-member').waitFor()
   // Intercept test downloads so no file is written to the user's Downloads folder.
   async function saveFile(name, selector, start = click, partition = '') {
     const destination = path.join(temp, name)
