@@ -351,6 +351,47 @@ try {
     false,
   )
   console.log('PASS desktop and demo')
+  // Real clicks, real clipboard. What the tester had on it never leaves the
+  // app's own process and goes back afterwards.
+  await app.evaluate(async ({ app, clipboard, ClipboardItem }) => {
+    const keep = async (item) =>
+      new ClipboardItem(
+        Object.fromEntries(
+          await Promise.all(item.types.map(async (type) => [type, await item.getType(type)])),
+        ),
+      )
+    app.testClipboard = await Promise.all((await clipboard.read()).map(keep))
+  })
+  try {
+    const copies = async (selector, text) => {
+      await at(selector).click()
+      await at(selector + ':has-text("已复制")').waitFor()
+      assert.match(await app.evaluate(({ clipboard }) => clipboard.readText()), text)
+      assert.equal(await page.locator('textarea').count(), 0)
+    }
+    await nav('战斗总览')
+    await click('.record-tabs .loadout')
+    await copies('.lo-copy', /^德利纳尔·歌木\n.*装等/)
+    await nav('机制复盘')
+    await page.locator('.co-nav button').nth(2).click()
+    await copies('.co-copy button', /演示·回响 · .*漏断/)
+    await nav('首领图鉴')
+    await copies('.st-copy', /\n坦克 · /)
+  } finally {
+    await app.evaluate(({ app, clipboard }) =>
+      app.testClipboard.length ? clipboard.write(app.testClipboard) : clipboard.clear(),
+    )
+  }
+  assert.deepEqual(
+    await page.evaluate(async () => {
+      const names = ['clipboard-read', 'geolocation', 'notifications', 'camera', 'microphone']
+      const state = async (name) => (await navigator.permissions.query({ name })).state
+      const read = navigator.clipboard.readText().then(() => 'granted', (e) => e.name)
+      return [...(await Promise.all(names.map(state))), await read]
+    }),
+    [...Array(5).fill('denied'), 'NotAllowedError'],
+  )
+  console.log('PASS copy buttons reach the clipboard, every other permission stays denied')
   await nav('站位回放')
   await at('input[type=file]').setInputFiles({
     name: 'generated.txt',

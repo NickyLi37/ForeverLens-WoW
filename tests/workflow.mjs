@@ -206,6 +206,13 @@ try {
   assert.equal(await el('.chooseFight b').innerText(), '1')
   assert.equal(await pocket.evaluate(() => typeof window.lens), 'undefined')
   assert.equal(await main.evaluate(() => typeof window.pocket), 'undefined')
+  // Only the main page has copy buttons, so only the main page may write.
+  assert.equal(
+    await pocket.evaluate(() =>
+      navigator.clipboard.writeText('synthetic').then(() => 'granted', (e) => e.name),
+    ),
+    'NotAllowedError',
+  )
   await ss('wipe-mini', pocket)
   await ss('wipe-desktop')
   console.log('PASS end marker → new wipe, review and isolated quick window')
