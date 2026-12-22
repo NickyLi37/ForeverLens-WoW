@@ -246,8 +246,10 @@ test('官方热修和实战日志改正过的内容不会退回旧说法', () =>
   both(card(3344, 'Putrefaction').what, /频率减半/, /half as often/)
   assert.equal(guides[3344].evidence, 'sources')
   both(guides[3345].prep!, /3 颗还是 4 颗/, /three or four/)
-  // Measured in a recorded pull: the client table lists 0.25 s.
+  // Measured in recorded pulls: the client table lists 0.25 s, a 2 s cast and 24 s.
   both(card(3340, 'Lightning Aura').what, /每 2\.5 秒/, /every 2\.5 seconds/)
+  both(card(3485, 'Ravish').what, /^瞬发/, /^Instant/)
+  both(card(3487, 'Arcane Cascade').what, /约 21 秒/, /about 21 sec/)
 })
 
 test('阶段触发条件写法合法，施法编号有出处，血量阈值逐段下降，未核对的只用攻略写明的数值', () => {

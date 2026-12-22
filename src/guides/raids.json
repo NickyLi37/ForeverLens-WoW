@@ -433,12 +433,12 @@
     "sources": ["m3486", "w3486", "cbd", "hotfix"]
   },
   "3485": {
-    "tank": ["两边保持 30 码以上。迷醉读条只有 2 秒，提前留好减伤，别让两次激情新星都打进大团。", "Keep the pair over 30 yards apart to avoid overlapping Passion Novas. Ravish is a 2 sec cast: mitigate every one."],
+    "tank": ["两边保持 30 码以上，别让两次激情新星都打进大团。迷醉是瞬发，每 10 到 17 秒一次，减伤要提前开。", "Keep the pair over 30 yards apart to avoid overlapping Passion Novas. Ravish is instant and comes every 10 to 17 sec: use a defensive ahead of time."],
     "dps": ["队友被魅惑就先控住，打到半血即停，别挂持续伤害。两只共血，救完人就近打。", "Save roots, slows and stuns for charmed players and hit them to half health to free them, without damage-over-time. The bosses share health, so resume on the one nearest you."],
     "heal": ["照看好单独拉怪的坦克。激情新星前抬团血，中爆炸谢幕的人去墙边时，留在射程内补他。", "Cover the isolated tank. Top the group for Passion Nova and stay out of the Wicked Discharge pools left by bombs."],
     "alerts": [
       ["原始吸引会让队友走向首领。在他进 15 码前控住，打到半血解除魅惑。", "Primal Attraction draws a player toward the boss. Control them before they reach 15 yards, then damage them to half health to break the charm."],
-      ["迷醉读条只有 2 秒，坦克每轮都要有减伤。", "Ravish takes only 2 seconds to cast. Tanks need a defensive ready for each one."],
+      ["迷醉是瞬发，每 10 到 17 秒打坦克一次。减伤要提前开。", "Ravish is instant and hits the tank every 10 to 17 seconds. Use a defensive ahead of time."],
       ["爆炸谢幕 6 秒后引爆。把水池留在墙边，给下一次跑位留路。", "Out With a Bang detonates after 6 seconds. Leave the pool by the wall and keep the next escape route clear."],
       ["两只拉开 30 码以上，大团就能避开另一侧的激情新星。", "Keep the bosses over 30 yards apart so each group stays clear of the other side’s Passion Nova."]
     ],
@@ -456,8 +456,8 @@
         "ids": [1292465],
         "tags": ["defensive"],
         "who": "tank",
-        "what": ["2 秒读条，对当前目标造成高额物理伤害，两个首领各放各的。打在非坦克身上基本就是秒杀。", "2 sec cast, heavy Physical damage to the caster's current target; each boss casts its own. On a non-tank it is close to a one-shot."],
-        "how": ["一坦一个首领，全程稳住仇恨。每次读条开减伤，治疗预读。坦克危险时叫外部减伤。", "One tank per boss, holding threat all fight. Use a defensive on each cast and pre-heal; call for an external when a tank is low."]
+        "what": ["瞬发，每 10 到 17 秒对当前目标造成高额物理伤害，两个首领各放各的。打在非坦克身上基本就是秒杀。", "Instant, heavy Physical damage to the boss's current target every 10 to 17 sec; each boss has its own. On a non-tank it is close to a one-shot."],
+        "how": ["一坦一个首领，全程稳住仇恨。按间隔提前开减伤，治疗一直把坦克抬满。坦克危险时叫外部减伤。", "One tank per boss, holding threat all fight. Use defensives ahead of time and keep both tanks topped up; call for an external when a tank is low."]
       },
       {
         "name": ["爆炸谢幕", "Out With a Bang"],
@@ -493,6 +493,7 @@
       ["激情新星", "Passion Nova"]
     ],
     "evidence": "log",
+    "checked": "2026-12-23",
     "sources": ["k3485", "u3485", "f3485", "hotfix"]
   },
   "3487": {
@@ -535,7 +536,7 @@
         "ids": [1295636, 1295641, 1297871],
         "tags": ["move"],
         "who": "all",
-        "what": ["四个奥术影像各引导 24 秒，每 2 秒伤害自身 8 码内的玩家，引导完闪到一名玩家身边再放。影像免疫伤害。", "Each of the four Arcane Images channels for 24 sec, hitting players within 8 yards every 2 sec, then blinks to a player and channels again. The images are immune to damage."],
+        "what": ["四个奥术影像各引导约 21 秒，每 2 秒伤害自身 8 码内的玩家，引导完闪到一名玩家身边再放。影像免疫伤害。", "Each of the four Arcane Images channels for about 21 sec, hitting players within 8 yards every 2 sec, then blinks to a player and channels again. The images are immune to damage."],
         "how": ["离每个影像 8 码以上，影像闪到身边立刻走开。不要打影像。坦克把首领带到离影像远的位置。", "Stay 8 yards from every image and walk away at once when one blinks to you. Do not attack them. Tanks keep the boss clear of the images."]
       },
       {
@@ -575,6 +576,7 @@
       ["符文风暴", "Runic Tempest"]
     ],
     "evidence": "log",
+    "checked": "2026-12-23",
     "sources": ["m3487", "cbd", "k3487", "u3487", "hotfix"]
   },
   "3490": {
