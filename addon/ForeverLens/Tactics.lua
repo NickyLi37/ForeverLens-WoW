@@ -165,6 +165,6 @@ function pane.render(p, boss)
         end
     end
     local hint = alerts and T("先看这几条，再按职责分工","Read these first, then your role") or T("与队伍分工一起看","Check your assignments")
-    K.say(p.note, (notes[boss.note] or hint) .. "   ·   " .. F.guideDate, boss.note and "gold" or "faint")
+    K.say(p.note, (notes[boss.note] or hint) .. "   ·   " .. boss.checked, boss.note and "gold" or "faint")
     K.status(F.copy.journal, "")
 end

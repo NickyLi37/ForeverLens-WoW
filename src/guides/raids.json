@@ -1073,7 +1073,7 @@
         "ids": [1307007, 1307008],
         "tags": ["heal", "positioning"],
         "who": "melee",
-        "what": ["两只同场后风暴怨灵带上闪电光环：每 0.2 秒电击身边 10 码内的随机位置，造成自然伤害。", "Once both are active Stormwraith gains Lightning Aura: every 0.2 seconds lightning strikes a random spot within 10 yards for Nature damage."],
+        "what": ["两只同场后风暴怨灵带上闪电光环：每 2.5 秒对身边 10 码内的所有人造成自然伤害。", "Once both are active Stormwraith gains Lightning Aura: every 2.5 seconds it deals Nature damage to everyone within 10 yards."],
         "how": ["远程和治疗站到风暴怨灵 10 码外。近战会持续掉血，治疗要一直照看。", "Ranged and healers stay more than 10 yards from Stormwraith. Melee take steady damage and need constant healing."]
       }
     ],
@@ -1102,6 +1102,7 @@
       ["弹射", "Ricochet"]
     ],
     "evidence": "log",
+    "checked": "2026-12-23",
     "sources": ["m3340", "w3340", "forg3340", "fc3340", "um3340", "is3340", "chj", "hotfix"]
   },
   "3341": {
@@ -1202,9 +1203,9 @@
     "dps": ["先控杀利爪德鲁伊。女猎手读月神之怒就退开，改打另一只。二阶段躲过旋风后，记得它还会回来。", "Kill Druids of the Claw first: slow, stun and kite them. When a Huntress casts Lunar Rage, back off and swap to the other one. In phase two dodge Cyclone on its way out and on its way back."],
     "heal": ["一人把阿拉罗设为焦点，另一人保坦。二阶段月火术一次点 7 人，只能靠治疗抬血。棱彩苦痛按类型分人解。", "Focus Ala'ro and split bear and tank healing. Phase two: Moonfire hits 7 players, cannot be dispelled, heal through it. Assign poison, disease and curse removal for Prismatic Affliction."],
     "alerts": [
+      ["给阿拉罗的第一次治疗就会开战。全员就位再动手。", "The first heal on Ala'ro starts the fight. Get everyone in place first."],
       ["利爪德鲁伊带着狂暴。先减速、再接昏迷，让它一路追不上人。", "The Druid of the Claw starts with Berserk. Slow it first, then stun it before it catches anyone."],
       ["旋风来回各扫一次。被扫到会昏迷 6 秒，受到的治疗降低 75%。", "Cyclone sweeps out and back. A hit stuns you for 6 seconds and cuts healing received by 75%."],
-      ["棱彩苦痛同时要解毒、祛病、解诅咒。能解的人一起帮忙。", "Prismatic Affliction needs poison, disease and curse removal. Help with whichever one you can clear."],
       ["一阶段长者有荆棘光环，减伤 99% 还会反伤。先清场上的敌人。", "In phase one, Thorns Aura reflects damage and reduces damage to the elder by 99%. Clear the other enemies first."]
     ],
     "mechanics": [
@@ -1233,12 +1234,12 @@
         "how": ["先解诅咒：能量衰弱 10 秒后爆暗影伤害并降低 25% 伤害。再解毒：绽放每秒自然伤害 30 秒。枯萎只减速 30%，最后祛病。能解的都上。", "Decurse Enfeeble first: after 10 seconds it bursts for Shadow damage and cuts damage dealt by 25%. Then cure Bloom, a 30-second Nature DoT. Wither is only a 30% slow, so it goes last. Everyone helps."]
       },
       {
-        "name": ["月火术", "Moonfire"],
-        "ids": [1331079],
-        "tags": ["heal"],
-        "who": "heal",
-        "what": ["一次点名 7 人造成奥术伤害，随后每 3 秒一跳持续 12 秒，不可驱散。", "Hits 7 players with Arcane damage plus a 12-second DoT ticking every 3 seconds. Cannot be dispelled."],
-        "how": ["解不掉，只能硬抬。治疗给 7 个目标都挂上持续治疗，血线低的先加。", "It cannot be removed, only healed through. Healers put heal-over-time effects on all 7 targets and take the lowest ones first."]
+        "name": ["辉光射线", "Lucent Beam"],
+        "ids": [1300821, 1288490],
+        "tags": ["dispel", "move"],
+        "who": "all",
+        "what": ["女猎手读条 1 秒，在一名随机玩家周围落下光束，持续 20 秒。碰到会受奥术伤害，之后每 3 秒掉一次血，最多叠 5 层，不驱散不消失。", "After a 1-second cast a Huntress drops beams around a random player for 20 seconds. They deal Arcane damage and leave a Magic effect that ticks every 3 seconds, stacks to 5 and never expires."],
+        "how": ["光束一落就走开，坦克把女猎手挪离近战。身上的效果是魔法，牧师、圣骑士尽快驱散，层数高的先解。", "Step out as soon as a beam lands; the tank moves the Huntress off melee. Priests and Paladins dispel the effect, highest stacks first."]
       },
       {
         "name": ["精灵之火", "Faerie Fire"],
@@ -1257,6 +1258,14 @@
         "how": ["读条时全员退到 12 码外，输出转火另一只女猎手。15 秒结束坦克马上把她接回，两只继续分开拉。", "Everyone moves out of 12 yards during the cast and DPS swap to the other Huntress. When the 15 seconds end, her tank picks her up again and keeps the two apart."]
       },
       {
+        "name": ["月火术", "Moonfire"],
+        "ids": [1331079],
+        "tags": ["heal"],
+        "who": "heal",
+        "what": ["一次点名 7 人造成奥术伤害，随后每 3 秒一跳持续 12 秒，不可驱散。", "Hits 7 players with Arcane damage plus a 12-second DoT ticking every 3 seconds. Cannot be dispelled."],
+        "how": ["解不掉，只能硬抬。治疗给 7 个目标都挂上持续治疗，血线低的先加。", "It cannot be removed, only healed through. Healers put heal-over-time effects on all 7 targets and take the lowest ones first."]
+      },
+      {
         "name": ["衰弱", "Debilitate"],
         "ids": [1307882, 1288447],
         "tags": ["adds"],
@@ -1268,14 +1277,14 @@
     "phases": [
       {
         "name": ["一阶段：治疗阿拉罗", "Phase 1: heal Ala'ro"],
-        "text": ["长者有荆棘光环，打不动。坦克拉住两名女猎手和不断刷新的利爪德鲁伊、猛禽德鲁伊、黑棘哨兵，治疗把阿拉罗奶到满血。", "Minderel is protected by Thorns Aura. Tanks hold the two Huntresses and the waves of Druids of the Claw, Druids of the Talon and Blackthorne Sentinels while healers bring Ala'ro to full health."]
+        "text": ["长者有荆棘光环，打不动。坦克拉住两名女猎手和不断刷新的德鲁伊、黑棘哨兵，治疗奶阿拉罗。建议先杀完两名女猎手，再把他奶满。", "Thorns Aura protects Minderel. Tanks hold the two Huntresses and the waves of druids and Blackthorne Sentinels while healers work on Ala'ro. Preferably kill both Huntresses before he is full."]
       },
       {
         "name": ["二阶段：长者敏德雷尔", "Phase 2: Elder Minderel"],
         "text": ["阿拉罗满血后打碎荆棘光环，长者加入。小怪继续刷，先清小怪再打首领。阿拉罗定时读条晶化：长者和小怪昏迷 10 秒，受到的火焰伤害提高 25%。", "Once full, Ala'ro shatters Thorns Aura and Minderel joins. Adds keep coming; kill them first. Ala'ro's periodic Crystallize stuns Minderel and the adds for 10 seconds; they take 25% more Fire damage."]
       }
     ],
-    "prep": ["准备 2 到 3 坦、4 到 5 治疗。说好谁奶熊、谁保坦，谁控利爪德鲁伊。解毒、祛病、解咒都要有人，萨满备清毒和祛病图腾。", "Bring 2–3 tanks and 4–5 healers. Split healing between the bear and tanks. Assign druid control, poison and disease cures, and decurses. Shamans prepare both cleansing totems."],
+    "prep": ["准备 2 到 3 坦、4 到 5 治疗。说好谁奶熊、谁保坦，谁控利爪德鲁伊。解毒、祛病、解咒、驱散魔法都要有人，萨满备清毒和祛病图腾。", "Bring 2–3 tanks and 4–5 healers. Split healing between the bear and tanks. Assign druid control and poison, disease, curse and magic removal. Shamans prepare both cleansing totems."],
     "focus": [
       ["精灵之火", "Faerie Fire"],
       ["月火术", "Moonfire"],
@@ -1284,7 +1293,8 @@
       ["月神之怒", "Lunar Rage"]
     ],
     "evidence": "sources",
-    "sources": ["m3342", "chj", "w3342", "iv3342", "hotfix"]
+    "checked": "2026-12-23",
+    "sources": ["m3342", "chj", "w3342", "iv3342", "forg3342", "fc3342", "is3342", "hotfix"]
   },
   "3343": {
     "tank": ["刺穿护甲削甲 75%，持续 15 秒，中了就换坦。正面朝外，冰冻之箭落地后立刻把首领带离陷阱。", "Swap on every Pierce Armor: it cuts armor by 75% for 15 sec. Face him away from the raid: Burning Blade splashes 5 yards around the tank. Move the boss when Freezing Arrow lands."],
@@ -1421,7 +1431,7 @@
         "ids": [1258973, 1258974, 1259290, 1259678, 1315449],
         "tags": ["move", "stack"],
         "who": "all",
-        "what": ["首领引导 8 秒，每秒在数名玩家脚下召唤蘑菇。每个蘑菇读条 5 秒后施放孢子爆炸，然后消失。", "The boss channels for 8 seconds and every second spawns mushrooms under several players. Each mushroom casts Spore Explosion after 5 seconds and then despawns."],
+        "what": ["首领引导 8 秒，不断在数名玩家脚下召唤蘑菇，12 月 16 日热修后频率减半。每个蘑菇读条 5 秒后施放孢子爆炸，然后消失。", "The boss channels for 8 seconds and keeps spawning mushrooms under several players, half as often since the December 16 hotfix. Each one casts Spore Explosion after 5 seconds and despawns."],
         "how": ["近战、远程各自抱团，朝约定方向一起小步挪，把蘑菇甩在身后。别散开，别回头，最后一批炸完再回位。", "Melee and ranged each stay stacked and shuffle together in the agreed direction, leaving the mushrooms behind. Don't scatter or double back, and return only after the last ones explode."]
       },
       {
@@ -1449,8 +1459,9 @@
       ["腐烂打击", "Putrid Strike"],
       ["孢子爆炸", "Spore Explosion"]
     ],
-    "evidence": "log",
-    "sources": ["m3344", "w3344", "iv3344", "hotfix"]
+    "evidence": "sources",
+    "checked": "2026-12-23",
+    "sources": ["m3344", "w3344", "iv3344", "forg3344", "fc3344", "is3344", "hotfix"]
   },
   "3345": {
     "tank": ["靠水边拉，恶毒之咬后换坦。中恶臭瘴气先交接再下水。卡斯里斯现身时，空闲坦克在尸体旁接住。", "Tank near the water and swap after every Vicious Bite. Hand off before washing Reeking Miasma. The free tank picks up Kathris and holds her by the corpse of Gharalis."],
@@ -1537,7 +1548,7 @@
         "text": ["卡斯里斯的血量跨窗口累计，打到 40% 时她放穿透哀嚎，全团昏迷 8 秒，然后逃走，加拉里斯彻底死亡。", "Damage to Kathris carries over between windows. At 40% health she casts Piercing Wail, stunning the raid for 8 seconds, then flees and Gharalis stays dead."]
       }
     ],
-    "prep": ["先捞齐水底的 4 颗艾露恩之珠。德鲁伊水栖形态游得快，避开暗暮狂鱼。准备 2 坦、4 到 5 治疗，给中瘴气的人留条下水的路。", "Collect all four Pearls of Elune underwater before the pull. Druids can use Aquatic Form to avoid the fish. Bring two tanks and 4–5 healers. Leave a path to the water for players with the miasma."],
+    "prep": ["德鲁伊用水栖形态捞艾露恩之珠，60 秒内放上基座，避开暗暮狂鱼。要 3 颗还是 4 颗来源不一。带 2 坦、4 到 5 治疗，留好下水的路。", "Druids in Aquatic Form take each Pearl of Elune to its stand within 60 seconds, avoiding the fish. Sources disagree on three or four pearls. Bring 2 tanks and 4–5 healers. Keep a path to the water."],
     "focus": [
       ["沸腾尖啸", "Boiling Scream"],
       ["恶臭瘴气", "Reeking Miasma"],
@@ -1546,7 +1557,8 @@
       ["不稳定附身", "Unstable Possession"]
     ],
     "evidence": "log",
-    "sources": ["m3345", "w3345", "iv3345", "hotfix"]
+    "checked": "2026-12-23",
+    "sources": ["m3345", "w3345", "iv3345", "forg3345", "fc3345", "is3345", "hotfix"]
   },
   "3346": {
     "tank": ["笼罩之箭的易伤还在就换坦。灵魂束缚引导时离开首领脚下，空闲坦克去晕破碎之魂。", "Swap whenever the Shrouding Bolt debuff is still on you; the bolt also jumps to two more players. Stay off Kathris during Soul Tether and help stun Fragmented Souls when free."],

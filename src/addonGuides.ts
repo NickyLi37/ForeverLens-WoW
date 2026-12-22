@@ -19,7 +19,7 @@ export function guideLua(encounters: number[], guides: Record<number, Advice>, d
     'if not F.active then return end',
     'F.guideDate = ' + q(date),
     'F.guideZones = {}',
-    'local function add(id, status, zh, en)',
+    'local function add(id, status, zh, en, checked)',
     '    local b = F.encounters[id]',
     '    local z = b.zone',
     '    if not z.guide then',
@@ -28,6 +28,7 @@ export function guideLua(encounters: number[], guides: Record<number, Advice>, d
     '        F.guideZones[z.guideIndex] = z',
     '    end',
     '    b.guide, b.note, b.number = F.T(zh, en), status, #z.guide + 1',
+    '    b.checked = checked or F.guideDate',
     '    z.guide[b.number] = b',
     'end',
     'local function alert(id, zh, en)',
@@ -47,7 +48,9 @@ export function guideLua(encounters: number[], guides: Record<number, Advice>, d
       '{' + values.map((value) => quote(value, encounter)).join(', ') + '}'
     const language = (n: 0 | 1) => list(roles.map((k) => card[k][n]))
     const status = card.status ? q(card.status) : 'nil'
-    records.push('add(' + [encounter, status, language(0), language(1)].join(', ') + ')')
+    // A guide checked after the shared date carries its own.
+    const own = card.checked ? [quote(card.checked, encounter)] : []
+    records.push('add(' + [encounter, status, language(0), language(1), ...own].join(', ') + ')')
     const alerts = card.alerts || []
     if (alerts.length > addonAlertLimit) throw Error('Too many alerts ' + encounter)
     if (alerts.length)

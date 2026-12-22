@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { catalog, clientCatalog, identifyBoss } from '../src/catalog.ts'
 import {
   guides,
+  guideDate,
   guideFor,
   roles,
   links,
@@ -217,6 +218,36 @@ test('扩充攻略的提醒、技能卡、阶段和开打前准备结构完整�
     assert.ok(a.prep, encounter + ' prep')
     assert.ok(a.evidence, encounter + ' evidence')
   }
+})
+
+test('单独核对过的攻略写自己的日期，晚于共用日期', () => {
+  for (const [id, a] of Object.entries(guides)) {
+    if (a.checked === undefined) continue
+    assert.equal(new Date(a.checked).toISOString().slice(0, 10), a.checked, id)
+    assert.ok(a.checked > guideDate, id)
+  }
+})
+
+test('官方热修和实战日志改正过的内容不会退回旧说法', () => {
+  const card = (id: number, name: string) => {
+    const found = guides[id].mechanics!.find((m) => m.name[1] === name)
+    assert.ok(found, id + ' ' + name)
+    return found
+  }
+  const both = (value: [string, string], zh: RegExp, en: RegExp) => {
+    assert.match(value[0], zh)
+    assert.match(value[1], en)
+  }
+  // Since 17 December the first heal on Ala'ro is the pull.
+  both(guides[3342].alerts![0], /第一次治疗就会开战/, /first heal .* starts the fight/)
+  const beam = card(3342, 'Lucent Beam')
+  assert.ok(beam.ids!.includes(1300821) && beam.tags!.includes('dispel'))
+  // 16 December halved the mushroom rate; no recorded pull shows the new one.
+  both(card(3344, 'Putrefaction').what, /频率减半/, /half as often/)
+  assert.equal(guides[3344].evidence, 'sources')
+  both(guides[3345].prep!, /3 颗还是 4 颗/, /three or four/)
+  // Measured in a recorded pull: the client table lists 0.25 s.
+  both(card(3340, 'Lightning Aura').what, /每 2\.5 秒/, /every 2\.5 seconds/)
 })
 
 test('阶段触发条件写法合法，施法编号有出处，血量阈值逐段下降，未核对的只用攻略写明的数值', () => {

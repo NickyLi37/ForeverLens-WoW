@@ -446,7 +446,7 @@ export function Strategy({
           )}
           <time>
             {en ? 'Reviewed ' : '核对于 '}
-            {guideDate}
+            {a.checked || guideDate}
           </time>
         </summary>
         <div>

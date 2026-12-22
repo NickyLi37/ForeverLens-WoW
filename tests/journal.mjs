@@ -2,6 +2,7 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { fixture, probeFixture } from './itemCache.mjs'
+import { guideDate, guides } from '../src/guidebook.ts'
 
 const browser = await chromium.launch({
   ...(process.env.FL_BROWSER ? { executablePath: process.env.FL_BROWSER } : { channel: 'msedge' }),
@@ -120,8 +121,18 @@ try {
   await input.fill('#3312')
   await one('.journal .empty .more').waitFor()
   assert.equal(await dalaran.count(), 0)
+  // The guide footer names the day that guide was checked, and claims a log check only where one was made.
+  await menu.selectOption('zh-CN')
+  for (const id of [3341, 3342, 3344]) {
+    const { checked = guideDate, evidence } = guides[id]
+    await input.fill('#' + id)
+    await one('.journal-tabs button:first-child').click()
+    await one('.journal-id').filter({ hasText: '#' + id }).waitFor()
+    await waitFor(one('.st-refs time'), '核对于 ' + checked)
+    assert.equal(await page.locator('.st-refs summary em').count(), +(evidence === 'log'))
+  }
   assert.deepEqual(errors, [])
-  console.log('PASS offline loot search, artwork, live language change, filters and private cache lifetime')
+  console.log('PASS offline loot search, artwork, live language change, filters, guide dates and private cache lifetime')
 } finally {
   await browser.close()
 }

@@ -1100,7 +1100,7 @@ for index,zone in ipairs(F.guideZones) do
                 visited[boss.encounter]=true
                 n,seen=n+1,seen+1
                 assert(p.title.text==boss.name and p.code.text=="#"..boss.encounter and row.tip:find("#"..boss.encounter,1,true))
-                assert(#boss.guide==3 and p.note.text:find(F.guideDate,1,true))
+                assert(#boss.guide==3 and p.note.text:find(boss.checked,1,true))
                 if boss.alerts then
                     assert(p.roles.shown and p.by.shown and p.alertsTitle.text:find(tostring(#boss.alerts)))
                     for i,line in ipairs(p.alerts) do
@@ -1941,7 +1941,7 @@ local function alertRows()
         if row.body.shown then shown=shown+1; assert(row.body.text==boss.guide[i] and p.card.y>=y) end
     end
     assert(shown==1 and p.roleTitle.text=="本职责要点" and p.roles.items[ui.role].bg.shown)
-    assert(p.note.text:find("先看这几条") and p.note.text:find(F.guideDate,1,true))
+    assert(p.note.text:find("先看这几条") and p.note.text:find(boss.checked,1,true))
 end
 local function roleRows()
     local boss=book.boss

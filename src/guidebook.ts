@@ -71,11 +71,14 @@ export type Advice = Record<Role, Pair> & {
   prep?: Pair
   /** `log`: timings and IDs were checked against recorded pulls. `sources`: guides only. */
   evidence?: 'log' | 'sources'
+  /** The day this guide was last checked, if that was after `guideDate`. */
+  checked?: string
   sources: string[]
   status?: 'route' | 'legacy' | 'unverified' | 'summon'
 }
 export const guides = { ...raids, ...instances } as unknown as Record<number, Advice>
 export const links: Record<string, string> = references
+/** The last day all guides were checked together. */
 export const guideDate = '2026-12-19'
 export function guideFor(id: number): Advice | undefined {
   return !hiddenFromJournal(id) && Object.hasOwn(guides, id) ? guides[id] : undefined
