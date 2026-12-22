@@ -3549,8 +3549,10 @@ setup()
 session(3,"月蚀女祭司",200,5)
 F.results[3]={encounter=3341,result="wipe",size=5}
 Recaps[1]={
-    {event="SWING_DAMAGE",timestamp=100,amount=27,overkill=14,currentHP=13,sourceName="Molten Elemental",hideCaster=false},
-    {event="SWING_DAMAGE",timestamp=98,amount=300,overkill=-1,currentHP=313,sourceName="Molten Elemental"},
+    {event="SWING_DAMAGE",timestamp=100,amount=27,overkill=14,currentHP=13,sourceName="Molten Elemental Smitecrust",
+        sourceGUID="Creature-0-4170-389-12345-11321-0000000A01",hideCaster=false},
+    {event="SWING_DAMAGE",timestamp=98,amount=300,overkill=-1,currentHP=313,sourceName="Molten Elemental Flashs",
+        sourceGUID="Creature-0-4170-389-12345-11321-0000000A01"},
 }
 Recaps[2]={{event="ENVIRONMENTAL_DAMAGE",timestamp=100,amount=5200,overkill=1700,currentHP=3500,environmentalType="Falling",hideCaster=true,sourceName="?"}}
 Recaps[3]={
@@ -3570,3 +3572,79 @@ click(v.rows[3])
 assert(v.rows[3].cause.text=="Lava" and d.rows[1].fatal.shown and v.rows[3].over.text=="")
 assert(d.rows[2].name.text=="环境伤害" and d.rows[2].hp.text=="" and not d.rows[2].fatal.shown)
 for _,row in ipairs(F.current.stats.Deaths.rows) do assert(not row.unconfirmed) end
+
+-- CASE A fight whose second read was cut short by the next pull is read again when it is opened
+setup()
+start("Eclipse");advance(50);session(1,"Eclipse",50,2);finish("Eclipse",1);advance(.7)
+assert(F.fight.id==1 and #F.cache[1].stats.DamageDone.rows==2)
+-- Trash follows at once, and the other rows arrive meanwhile.
+Combat=true;fire("PLAYER_REGEN_DISABLED");advance(1)
+session(1,"Eclipse",50,20);table.remove(Sessions);advance(20)
+session(2,"Trash",22,20);Combat=false;fire("PLAYER_REGEN_ENABLED");advance(8)
+F.open("Overview")
+for i,item in ipairs(F.history) do if item.id==1 then F.select(i) end end
+assert(F.current.id==1 and F.current.result=="kill" and #F.current.stats.DamageDone.rows==20)
+
+-- CASE A report that knows more names does not stand for a fight that went on
+setup()
+session(1,"Trash",20,5);F.refresh(true);F.open("Overview");F.select(1)
+assert(F.current.duration==20)
+session(1,"Trash",50,5);table.remove(Sessions,1);leave("A4")
+click(F.ui.report.reload)
+assert(F.current.duration==50 and #F.current.stats.DamageDone.rows==5)
+-- The same fight read again still keeps the names.
+session(2,"Trash",30,5);F.refresh(true);F.select(1)
+leave("A3");click(F.ui.report.reload)
+assert(F.current.id==2 and F.current.duration==30)
+for _,row in ipairs(F.current.stats.DamageDone.rows) do assert(row.name) end
+
+-- CASE A creature is named by what its made-up names share, and not at all when that is unknown
+setup()
+session(3,"月蚀女祭司",200,5)
+F.results[3]={encounter=3341,result="wipe",size=5}
+local function hit(t,name,id,unit)
+    return {event="SWING_DAMAGE",timestamp=t,amount=10,overkill=t==100 and 5 or -1,currentHP=t==100 and 5 or 50,
+        sourceName=name,sourceGUID=id and "Creature-0-4170-2894-12345-"..id.."-0000000A0"..(unit or 1) or nil}
+end
+Recaps[1]={hit(100,"月蚀女祭司-沙昆达",249787),hit(99,"熔岩元素-沙昆达",11321),hit(98,"熔岩元素-史密斯",11321)}
+Recaps[2]={hit(100,"夜刃潜伏者-麦克纳格",253001),hit(99,"夜刃潜伏者-麦克纳格",253001),hit(98,"影牙 督军",253002,1),hit(97,"影牙 督军",253002,2)}
+Recaps[3]={hit(100,"无名之物",nil),hit(99,"史密斯",253003),hit(98,"沙昆达",253003)}
+F.refresh(true);F.open("Deaths")
+local v=F.sections.Deaths.frame
+local d=v.detail
+local function says(n,...)
+    click(v.rows[n])
+    for i=1,select("#",...) do
+        local want=select(i,...)
+        assert(d.rows[i].name.text==(want and "近战攻击 · "..want or "近战攻击"),n.."/"..i.." "..d.rows[i].name.text)
+        assert((d.rows[i].tip:find("来自 ",1,true)~=nil)==(want and true or false))
+    end
+end
+says(1,"月蚀女祭司","熔岩元素","熔岩元素")
+says(2,false,false,"影牙 督军","影牙 督军")
+says(3,"无名之物",false,false)
+assert(v.rows[1].tip:find("月蚀女祭司",1,true) and not v.rows[1].tip:find("沙昆达",1,true))
+assert(not v.rows[2].tip:find("潜伏者",1,true))
+
+-- CASE Hide names covers members who dealt the hits of a recap
+setup()
+session(3,"月蚀女祭司",200,5)
+F.results[3]={encounter=3341,result="wipe",size=5}
+local boss={sourceName="月蚀女祭司",sourceGUID="Creature-0-4170-2894-12345-249999-0000000A01"}
+local function swing(t,from) return {event="SWING_DAMAGE",timestamp=t,amount=10,overkill=t==100 and 5 or -1,currentHP=5,
+    sourceName=from.sourceName,sourceGUID=from.sourceGUID} end
+Recaps[1]={swing(100,{sourceName="Test1",sourceGUID="A1"}),swing(99,{sourceName="Test3",sourceGUID="A3"}),
+    swing(98,{sourceName="Stranger",sourceGUID="Z9"}),swing(97,boss)}
+F.refresh(true);F.open("Deaths")
+local v=F.sections.Deaths.frame
+local d=v.detail
+assert(d.rows[1].name.text=="近战攻击 · Test1" and d.rows[2].name.text=="近战攻击 · Test3" and d.rows[3].name.text=="近战攻击 · Stranger")
+F.db.hideNames=true;F.draw()
+local s=F.current
+local own,other=F.displayName(s,s.stats.Deaths.rows[1]),"成员 "..s.alias.A3
+assert(own:find("^成员 %d+$") and own~=other)
+assert(d.rows[1].name.text=="近战攻击 · "..own and d.rows[2].name.text=="近战攻击 · "..other)
+assert(d.rows[3].name.text=="近战攻击" and not d.rows[3].tip:find("来自",1,true) and d.rows[4].name.text=="近战攻击 · 月蚀女祭司")
+for i=1,4 do assert(not d.rows[i].tip:find("Test",1,true) and not d.rows[i].tip:find("Stranger",1,true)) end
+assert(not v.rows[1].tip:find("Test",1,true) and v.rows[1].tip:find(own,1,true))
+F.db.hideNames=nil

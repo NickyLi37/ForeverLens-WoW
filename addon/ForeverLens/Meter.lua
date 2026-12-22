@@ -105,11 +105,12 @@ local function recap(id)
         local hp, over = num(read(ev, "currentHP")), num(read(ev, "overkill"))
         if hp == 0 then hp = nil end
         local by = read(ev, "hideCaster") ~= true and str(read(ev, "sourceName")) or nil
+        local from = str(read(ev, "sourceGUID"))
         if ts and (not last or ts > last) then last = ts end
         if amount or spell or kind ~= "" then
             entries[#entries + 1] = {
                 ts = ts, index = i, heal = heal, hit = hit, amount = amount,
-                name = name, spell = spell, icon = icon, hp = hp, over = over, by = by, melee = melee,
+                name = name, spell = spell, icon = icon, hp = hp, over = over, by = by, from = from, melee = melee,
                 share = hp and full and full > 0 and math.min(1, hp/full) or nil,
                 lethal = hit and ((over and over > 0) or (hp and amount and amount >= hp)) or false,
             }
@@ -128,6 +129,51 @@ local function recap(id)
         if e.hit then e.fatal = true; break end
     end
     return entries
+end
+-- The client's recap gives every creature a made-up last name, a new one with
+-- each hit. What the names of one kind share is the real one, and so is a name
+-- that two units have in common. Without either only a known boss is certain.
+local function creatures(snap, rows)
+    local kinds = {}
+    local function each(fn)
+        for _, row in ipairs(rows) do
+            for _, e in ipairs(row.entries or {}) do
+                local kind = e.by and e.from and e.from:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+                if kind then fn(e, kind) end
+            end
+        end
+    end
+    each(function(e, kind)
+        -- Every beginning of the name that ends with a word. Members' last names
+        -- follow a blank or, in Chinese, a hyphen.
+        local now, had = {from = e.from}, kinds[kind]
+        for stop in e.by:gmatch("[^ %-]+()") do now[#now+1] = e.by:sub(1, stop-1) end
+        if not had then kinds[kind] = now; return end
+        if had[#had] == now[#now] then
+            had.sure = had.sure or had.from ~= now.from
+            return
+        end
+        for i = #had, 1, -1 do
+            if had[i] ~= now[i] then had[i], had.sure = nil, true end
+        end
+    end)
+    each(function(e, kind)
+        local had, name = kinds[kind], nil
+        if had.sure then name = had[#had] end
+        for i = #had, 1, -1 do
+            if not name and (F.named[F.nameKey(had[i])] or had[i] == snap.name) then name = had[i] end
+        end
+        e.by = name
+    end)
+end
+-- Who dealt a hit. A member follows "Hide names" like everywhere else.
+function F.dealer(s, row, e)
+    if not e or not e.by or not F.db.hideNames or s.demo then return e and e.by end
+    local from = e.from or ""
+    if from:find("^Creature%-") or from:find("^Vehicle%-") then return e.by end
+    if e.from and e.from == row.guid then return F.displayName(s, row) end
+    local alias = s.alias[from]
+    return alias and (T("成员 ", "Member ") .. alias) or nil
 end
 local function spells(snap, key, row)
     local result, sum = {}, 0
@@ -232,6 +278,7 @@ local function readMetric(snap, meta)
             data.partial = true
         end
     end
+    if deaths then creatures(snap, data.rows) end
     if not deaths then
         local total = num(read(raw, "totalAmount"))
         if total and total~=data.total then
@@ -289,7 +336,10 @@ function F.snapshot(info)
     for _, meta in ipairs(F.metrics) do rank(s,meta) end
     s.named, s.hidden = named(s)
     local kept = info.id and F.kept[info.id]
-    if kept and kept.named > s.named and s.hidden > kept.hidden then
+    -- A fight that went on since then is worth more than its names.
+    local grown = kept and ((s.duration or 0) > (kept.duration or 0)
+        or s.stats.DamageDone.total > kept.stats.DamageDone.total)
+    if kept and not grown and kept.named > s.named and s.hidden > kept.hidden then
         kept.result, kept.encounter, kept.size = info.result, info.encounter, info.size
         kept.dirty, kept.expired = nil, nil
         s = kept

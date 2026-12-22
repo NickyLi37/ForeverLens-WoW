@@ -187,11 +187,17 @@ function session(sid,name,duration,size)
             if k==9 then
                 row.deathRecapID=i
                 row.deathTimeSeconds=60+i*2
+                -- The client puts a made-up last name behind a creature's name.
+                local function unit(name,id,n)
+                    return name.." "..({"Flashs","Shaquanda","Smitecrust"})[n],"Creature-0-4170-2894-12345-"..id.."-0000000A0"..n
+                end
+                local boss,bossID=unit("Eclipse",249787,i)
+                local ghoul,ghoulID=unit("Night Elf Ghoul",253214,i)
                 Recaps[i]={
                     {event="SPELL_DAMAGE",timestamp=100,spellId=1294728,spellName="Starfall",amount=90,overkill=10,
-                        currentHP=80,sourceName="Eclipse",hideCaster=false},
-                    {event="SPELL_HEAL",timestamp=99.2,spellName="Heal",amount=50,currentHP=30,sourceName="Test4"},
-                    {event="SWING_DAMAGE",timestamp=95.3,amount=130,overkill=-1,currentHP=160,sourceName="Night Elf Ghoul"},
+                        currentHP=80,sourceName=boss,sourceGUID=bossID,hideCaster=false},
+                    {event="SPELL_HEAL",timestamp=99.2,spellName="Heal",amount=50,currentHP=30,sourceName="Test4",sourceGUID="A4"},
+                    {event="SWING_DAMAGE",timestamp=95.3,amount=130,overkill=-1,currentHP=160,sourceName=ghoul,sourceGUID=ghoulID},
                 }
             end
             src[#src+1]=row

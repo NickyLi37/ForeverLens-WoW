@@ -233,6 +233,7 @@ function F.refresh(force, fromTimer)
             for _, item in ipairs(nextList) do
                 if item.id==fight.id then
                     fresh = F.snapshot(item)
+                    if not match then fight.again = true end
                     if fresh then F.cache[item.id] = fresh end
                 end
             end
