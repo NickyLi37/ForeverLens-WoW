@@ -58,6 +58,41 @@ const KeepReport = memo(
   (before, after) => !before.active && !after.active,
 )
 
+// Opening the dialog again always starts at the report without names.
+function SaveReport({ en, save }: { en: boolean; save: (names: boolean) => void }) {
+  const [names, keep] = useState(false)
+  return (
+    <>
+      <div role="radiogroup" aria-label={en ? 'Names' : '姓名'}>
+        <label className="option">
+          <input type="radio" name="names" checked={!names} onChange={() => keep(false)} />
+          <span>
+            {en ? 'Without names' : '不含姓名'}
+            <small>
+              {en
+                ? 'Players become codes such as Tank 1. Dates and log file names are left out too.'
+                : '队员写成「坦克 1」这类代号，日期和日志文件名也去掉。'}
+            </small>
+          </span>
+        </label>
+        <label className="option">
+          <input type="radio" name="names" checked={names} onChange={() => keep(true)} />
+          <span>{en ? 'With names' : '保留姓名'}</span>
+        </label>
+      </div>
+      <p>
+        {en
+          ? 'Get permission from the other players before you save or share their data.'
+          : '保存或分享他人的数据前，请先取得许可。'}
+      </p>
+      <button className="gold" onClick={() => save(names)}>
+        <Download />
+        {en ? 'Save HTML' : '保存 HTML'}
+      </button>
+    </>
+  )
+}
+
 // The default global shortcuts, written the way this system prints them.
 const hotkeys = Object.fromEntries(
   Object.entries(defaultShortcuts()).map(([name, key]) => [
@@ -444,11 +479,11 @@ function App({
       working('')
     }
   }
-  async function archive() {
+  async function archive(names: boolean) {
     open(null)
     working('正在打包便携复盘 HTML…')
     try {
-      await saveBook(books)
+      await saveBook(books, names)
       say('已导出便携复盘 HTML，包含当前全部已导入的战斗记录。')
     } catch {
       say('导出失败，请检查浏览器下载设置与可用内存。')
@@ -1021,9 +1056,6 @@ function App({
               将当前 {books.length} 份日志解析出的 {all.length} 场战斗和播放器打包为一个离线
               HTML，下次可直接打开。
             </p>
-            <p>
-              文件包含原始角色名、标识、坐标与战斗事件。隐藏姓名只影响界面。仅在取得所需许可后保存或分享他人数据，请勿公开上传个人战报。
-            </p>
             {window.lens && (
               <>
                 <h3>本机存档</h3>
@@ -1060,10 +1092,7 @@ function App({
                 <h3>可携带的离线文件</h3>
               </>
             )}
-            <button className="gold" onClick={archive}>
-              <Download />
-              保存个人版 HTML
-            </button>
+            <SaveReport en={en} save={archive} />
           </div>
         </Modal>
       )}
@@ -1175,7 +1204,7 @@ function App({
             <p>
               仅支持《魔兽世界：无限》（PROJECT_ID 18）v22
               完整战斗日志。所有常规复盘均在本机完成，只有主动点击发送给 AI
-              时才会提交预览框中的内容；隐藏姓名仅作用于界面展示，不会匿名化导出的个人战报。
+              时才会提交预览框中的内容；隐藏姓名只影响界面，导出时另选是否保留姓名。
             </p>
             {current && (
               <>

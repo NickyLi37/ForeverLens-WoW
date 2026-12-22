@@ -1,4 +1,5 @@
 import { TriangleAlert } from 'lucide-react'
+import { dayOf } from './analysis.ts'
 import { catalog } from './catalog.ts'
 import type { Fight, RecordingGap } from './model.ts'
 import type { Book } from './storage.ts'
@@ -20,7 +21,7 @@ function interval(gap: RecordingGap, en: boolean) {
   const minutes = Math.floor((Date.parse(to + 'Z') - Date.parse(from + 'Z')) / 60000)
   const hours = Math.floor(minutes / 60)
   const span = (hours ? hours + (en ? 'h ' : ' 小时 ') : '') + (minutes % 60) + (en ? 'm' : ' 分钟')
-  const stamp = (s: string) => s.slice(5, 19).replace('T', ' ')
+  const stamp = (s: string) => dayOf(s, 5) + ' ' + s.slice(11, 19)
   return (
     zone +
     ' · ' +

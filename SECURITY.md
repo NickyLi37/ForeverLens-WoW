@@ -15,7 +15,7 @@ Use [Report a vulnerability](https://github.com/NickyLi37/ForeverLens-WoW/securi
 | Game files | The addon only asks the game client to toggle combat logging; WoW writes the log file itself. The desktop app reads logs in read-only mode. Installing the addon is an explicit action scoped strictly to a fresh `_forever_\Interface\AddOns\ForeverLens` folder. |
 | Preferences | Desktop settings (including your chosen log directory) live in the current Electron user profile. Addon settings are stored per character in WoW `SavedVariables`. Uninstalling the app leaves preferences and original combat logs untouched. |
 | Local archive | Clicking **Save** writes a single compressed IndexedDB snapshot containing raw character names, IDs, events, coordinates, assignments, and review rulings. It is **unencrypted**; use the in-app remove button to clear it. |
-| Exports | Personal HTML exports retain original identities and events even when names are hidden on screen, while omitting manual rulings. CSV files and copied reminders use the currently displayed names. Exported files and clipboard contents are under your control. |
+| Exports | HTML reports are exported without names by default. Each player gets one code such as Tank 1, and pet names, realms, character IDs, log file names and dates are left out. Events, positions, gear and fight lengths remain, so someone who was there may still recognize the raid. **With names** keeps the original identities even when names are hidden on screen. Neither version contains manual rulings. CSV files and copied reminders use the currently displayed names. Exported files and clipboard contents are under your control. |
 | AI provider config | Optional. By default, the endpoint, model, and API key live in memory only. Choosing **Remember** encrypts `provider.dat` via Electron `safeStorage`. On Windows the key belongs to your current Windows account, which cannot isolate it from other programs running under the same account. On macOS the key is kept in your login keychain, and the system may ask for permission the first time and again after the app is rebuilt. Clear the config in the assistant panel before sharing a profile. |
 
 ## What can leave your PC
@@ -24,7 +24,7 @@ The built-in demo, parser, replay, boss guides, drops, filters and local quick l
 
 Before sending, ForeverLens replaces known character names and unit GUIDs in the preview, though boss names, timestamps, spell names, numeric summaries, selected consumable notes, and your own typed text remain. Review the **actual preview** before sending. Rare encounters, custom questions, or crafted logs can still leak context. The permission checkbox is specific to this preview, provider, model and language. It resets after a send and is never saved. Treat untrusted files, links, and model outputs cautiously, and only run installers or standalone HTML reports from sources you trust.
 
-常规复盘、图鉴与本地速查均无需联网；点击参考资料链接会通过浏览器打开外部网页。核对本次预览并确认已取得所需许可后，主动点击「发送给模型」，桌面端才会将预览内容和固定指令提交给所配模型服务商，发送前请务必检查手写问题与实际预览。**隐藏姓名无法匿名化本机存档或个人 HTML**，且两者均未加密；CSV 与复制到剪贴板的提醒使用当前界面显示名，外发前请自行复核。
+常规复盘、图鉴与本地速查均无需联网；点击参考资料链接会通过浏览器打开外部网页。核对本次预览并确认已取得所需许可后，主动点击「发送给模型」，桌面端才会将预览内容和固定指令提交给所配模型服务商，发送前请务必检查手写问题与实际预览。**隐藏姓名不会改动本机存档**。导出的 HTML 默认不含姓名，但参加过的人仍可能从时长、装备和事件认出是哪场；选「保留姓名」则原样写入。存档与 HTML 均未加密；CSV 与复制到剪贴板的提醒使用当前界面显示名，外发前请自行复核。
 
 ## Maintainer checklist
 

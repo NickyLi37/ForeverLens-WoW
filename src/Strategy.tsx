@@ -29,6 +29,7 @@ import {
   links,
   matchingEvents,
   mechanicUses,
+  roleNames,
   roles,
   type Audience,
   type MechanicTag,
@@ -38,11 +39,6 @@ import type { Fight } from './model.ts'
 import { fightPhases } from './phases.ts'
 
 const RoleIcon = { tank: Shield, heal: Cross, dps: Swords }
-const roleNames = {
-  'zh-CN': { tank: '坦克', dps: '输出', heal: '治疗' },
-  'zh-TW': { tank: '坦克', dps: '傷害輸出', heal: '治療' },
-  en: { tank: 'Tank', dps: 'Damage', heal: 'Healer' },
-}
 const tagNames: Record<MechanicTag, [string, string]> = {
   interrupt: ['打断', 'Interrupt'],
   dispel: ['驱散', 'Dispel'],

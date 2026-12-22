@@ -1,7 +1,9 @@
 import { currentLocale } from './locale.ts'
 import type { Parsed } from './model.ts'
+import { withoutNames } from './nameless.ts'
 declare const WORKER_JS: string
-export type Book = Parsed & { file: string }
+/** `nameless` marks a report exported without names. Its times count from the first pull. */
+export type Book = Parsed & { file: string; nameless?: true }
 export const demo = document.getElementById('seed')!.dataset.mode === 'demo'
 const workerURL = URL.createObjectURL(new Blob([WORKER_JS], { type: 'text/javascript' }))
 export function readFile(file: File, progress: (percent: number) => void): Promise<Book> {
@@ -41,8 +43,8 @@ function save(data: Blob, file: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000)
 }
 // Reuse the pristine app shell. Only base64 is ever inserted into HTML.
-export async function saveBook(books: Book[]) {
-  const stream = new Blob([JSON.stringify(books)])
+export async function saveBook(books: Book[], names: boolean) {
+  const stream = new Blob([JSON.stringify(names ? books : withoutNames(books))])
     .stream()
     .pipeThrough(new CompressionStream('gzip'))
   const buf = new Uint8Array(await new Response(stream).arrayBuffer())
@@ -57,7 +59,11 @@ export async function saveBook(books: Book[]) {
     .join('')
   const locale = currentLocale()
   const text = locale === 'en' ? 'Opening local combat data…' : locale === 'zh-TW' ? '正在讀取本機戰鬥資料…' : '正在读取本地战斗数据…'
-  const label = locale === 'en' ? 'Personal' : locale === 'zh-TW' ? '個人復盤' : '个人复盘'
+  // People often export on the day of the raid, so only a personal copy is dated.
+  const label = !names
+    ? locale === 'en' ? 'No-names' : '不含姓名'
+    : (locale === 'en' ? 'Personal' : locale === 'zh-TW' ? '個人復盤' : '个人复盘') +
+      '-' + new Date().toISOString().slice(0, 10)
   const payload = [
     '<!doctype html><html lang="' + locale + '">',
     head,
@@ -69,8 +75,5 @@ export async function saveBook(books: Book[]) {
     license,
     '</body></html>',
   ]
-  save(
-    new Blob(payload, { type: 'text/html;charset=utf-8' }),
-    'ForeverLens-' + label + '-' + new Date().toISOString().slice(0, 10) + '.html',
-  )
+  save(new Blob(payload, { type: 'text/html;charset=utf-8' }), 'ForeverLens-' + label + '.html')
 }

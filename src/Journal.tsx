@@ -28,7 +28,7 @@ import { bossNames, zoneNames } from './clientNames.ts'
 import { catalog, hiddenJournalName, identifyBoss, zoneArtKey } from './catalog.ts'
 import { encounterIcon, zoneFocus, zoneIcon } from './art.ts'
 import { InstanceArt } from './InstanceBook.tsx'
-import { clock, fightLength, results } from './analysis.ts'
+import { clock, dayOf, fightLength, results } from './analysis.ts'
 import { chooseDefault } from './summary.ts'
 import type { Fight } from './model.ts'
 
@@ -451,7 +451,7 @@ export function Journal({
                             onClick={() => choose(f.id)}
                           >
                             <span>
-                              {f.started.slice(5, 10)}　{f.started.slice(11, 19)}
+                              {dayOf(f.started, 5)}　{f.started.slice(11, 19)}
                             </span>
                             <span className={f.result}>{results[f.result]}</span>
                             <time title={clock(f.duration, true)}>{fightLength(f.duration)}</time>

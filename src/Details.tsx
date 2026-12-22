@@ -22,6 +22,7 @@ import {
   nameColor,
   fmt,
   clock,
+  dayOf,
   fightLength,
   labels,
   metrics,
@@ -96,7 +97,7 @@ const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[·�
 function fightKeywords(f: Fight) {
   const boss = f.result === 'pack' ? undefined : identifyBoss(f)
   const names = new Set([raidName(f), f.zone, f.subzone, f.name, boss?.name, boss?.nameEn, boss?.zoneEn])
-  const terms = [f.started]
+  const terms = [f.started, dayOf(f.started)]
   for (const name of names) {
     if (name) terms.push(name, englishTerm(name), traditional(name))
   }
@@ -202,7 +203,7 @@ export function Library({
             onClick={() => pick(f.id)}
           >
             <time>
-              {f.started.slice(5, 10)}　{f.started.slice(11, 19)}
+              {dayOf(f.started, 5)}　{f.started.slice(11, 19)}
             </time>
             <strong>
               {bossIcon(f) && <img className="miniBoss" alt="" src={bossIcon(f)} />}

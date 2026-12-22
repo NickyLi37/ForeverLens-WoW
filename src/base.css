@@ -1749,6 +1749,14 @@ label.option {
   gap: var(--space-3);
   font-size: 13px;
 }
+.prose .option {
+  align-items: baseline;
+}
+.option small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
 .credits .more svg {
   width: 13px;
 }
