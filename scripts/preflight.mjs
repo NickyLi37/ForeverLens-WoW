@@ -9,6 +9,50 @@ import { artFile, checkImage, checkLibrary } from './artwork.mjs'
 function git(args, input) {
   return execFileSync('git', args, { input, maxBuffer: 64 * 1024 * 1024, windowsHide: true })
 }
+// Empty when Git refuses. Its own message can quote an address, so it is not shown.
+function ask(...args) {
+  const quiet = { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }
+  try {
+    return execFileSync('git', args, quiet).toString('utf8')
+  } catch {
+    return ''
+  }
+}
+// A pushed commit shows the address of its author and committer for good. Name the commits and
+// the way out, never the address.
+const noreply = /^(?:\d+\+)?[a-z\d_-]+(?:\[bot\])?@users\.noreply\.github\.com$/i
+for (const role of ['AUTHOR', 'COMMITTER']) {
+  const address = /<(.*)>/.exec(ask('var', 'GIT_' + role + '_IDENT'))?.[1]
+  if (!noreply.test(address || ''))
+    throw Error(
+      'New commits need a GitHub noreply address. Run:\n' +
+        '  git config user.email "ID+NAME@users.noreply.github.com"\n' +
+        'Yours is shown at https://github.com/settings/emails',
+    )
+}
+if (ask('rev-parse', '--verify', '--quiet', 'HEAD')) {
+  const format = '--format=%h%x09%p%x09%ae%x09%ce'
+  const exposed = git(['rev-list', '--topo-order', format, 'HEAD', '--not', '--remotes=*/main'])
+    .toString('utf8')
+    .split('\n')
+    .filter((line) => line.includes('\t'))
+    .map((line) => line.split('\t'))
+    // GitHub commits what is merged or edited on its website with an address of its own.
+    .filter(
+      ([, , author, committer]) =>
+        !noreply.test(author) || !(noreply.test(committer) || committer === 'noreply@github.com'),
+    )
+  if (exposed.length) {
+    const [oldest, parent] = exposed.at(-1)
+    throw Error(
+      'Unpublished commits without a GitHub noreply address: ' +
+        exposed.map(([id]) => id).join(', ') +
+        '. If they are yours, commit or stash your changes and run:\n' +
+        '  git rebase -r --exec "git commit --amend --no-edit --reset-author" ' +
+        (parent ? oldest + '~1' : '--root'),
+    )
+  }
+}
 const allow = [
   /^(?:\.gitignore|\.gitattributes|\.npmrc|LICENSE|package(?:-lock)?\.json|tsconfig\.json)$/,
   /^(?:README(?:\.zh-CN)?|CHANGELOG|CONTRIBUTING|SECURITY|TESTING)\.md$/,

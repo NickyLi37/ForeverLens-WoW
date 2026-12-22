@@ -1,0 +1,114 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync, execSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { hostname, tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+
+const script = resolve('scripts/preflight.mjs')
+const safe = '1234567+sample@users.noreply.github.com'
+const secret = 'secret.person@mail.example'
+
+/** A throwaway repository that sees none of this computer's Git settings. */
+function repository(t, email = safe) {
+  const root = mkdtempSync(join(tmpdir(), 'lens-preflight-'))
+  t.after(() => {
+    try {
+      rmSync(root, { recursive: true, force: true })
+    } catch {
+      // Git writes its objects read-only, and Windows may refuse to delete them.
+    }
+  })
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !/^(?:GIT_.*|EMAIL)$/i.test(key)),
+  )
+  writeFileSync(join(root, 'settings'), '')
+  Object.assign(env, {
+    HOME: root, USERPROFILE: root, XDG_CONFIG_HOME: root,
+    GIT_CONFIG_GLOBAL: join(root, 'settings'), GIT_CONFIG_NOSYSTEM: '1',
+  })
+  const cwd = join(root, 'source')
+  mkdirSync(cwd)
+  const git = (...args) => execFileSync('git', args, { cwd, env, stdio: 'pipe' }).toString().trim()
+  git('init', '-q')
+  git('config', 'user.name', 'Sample')
+  if (email) git('config', 'user.email', email)
+  let count = 0
+  const write = (file, text) => {
+    mkdirSync(join(cwd, file, '..'), { recursive: true })
+    writeFileSync(join(cwd, file), text)
+    git('add', file)
+  }
+  write('README.md', 'Sample\n')
+  return {
+    git,
+    write,
+    /** Commits as the given author and committer and returns the short hash. */
+    commit: (author = safe, committer = safe) => {
+      const who = { GIT_AUTHOR_EMAIL: author, GIT_COMMITTER_EMAIL: committer }
+      write('README.md', 'Step ' + ++count + '\n')
+      execFileSync('git', ['commit', '-q', '-m', 'Step ' + count], {
+        cwd, env: { ...env, ...who }, stdio: 'pipe',
+      })
+      return git('rev-parse', '--short', 'HEAD')
+    },
+    shell: (command) => execSync(command, { cwd, env, stdio: 'pipe' }),
+    preflight: () => {
+      const { status, stdout, stderr } = spawnSync(process.execPath, [script], { cwd, env })
+      // The sample tree is not a release, so the script always stops somewhere.
+      assert.equal(status, 1)
+      const output = stdout.toString() + stderr
+      assert.ok(!output.includes('secret') && !output.includes('mail.example'), 'Printed an address')
+      return output
+    },
+  }
+}
+const address = /noreply address/
+
+test('发布检查拒绝用私人邮箱提交，给出改正命令，不显示邮箱', (t) => {
+  const mine = repository(t, secret)
+  const output = mine.preflight()
+  assert.match(output, address)
+  assert.match(output, /git config user\.email "ID\+NAME@users\.noreply\.github\.com"/)
+  mine.git('config', 'user.email', safe)
+  assert.doesNotMatch(mine.preflight(), address)
+  // Author and committer can be set apart from user.email.
+  mine.git('config', 'committer.email', secret)
+  assert.match(mine.preflight(), address)
+
+  // Without a setting Git guesses one from the account and the computer's name.
+  const none = repository(t, '')
+  const guess = none.preflight()
+  assert.match(guess, address)
+  assert.ok(!guess.includes('@' + hostname()) && !guess.includes('auto-detect'))
+})
+
+test('发布检查点出尚未发布的私人邮箱提交，给出的命令能改正，已发布的不再追究', (t) => {
+  const repo = repository(t)
+  repo.commit(secret, secret)
+  repo.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  const good = repo.commit()
+  // Merged or edited on GitHub's website.
+  const web = repo.commit(safe, 'noreply@github.com')
+  assert.doesNotMatch(repo.preflight(), address)
+
+  const author = repo.commit(secret, safe)
+  repo.commit()
+  const committer = repo.commit(safe, secret)
+  const output = repo.preflight()
+  assert.ok(output.includes('noreply address: ' + committer + ', ' + author + '.'), output)
+  assert.ok(!output.includes(good) && !output.includes(web))
+  const command = output.split('\n').find((line) => line.startsWith('  git rebase '))
+  assert.ok(command.endsWith(' ' + author + '~1'), command)
+  repo.shell(command.trim())
+  assert.doesNotMatch(repo.preflight(), address)
+  assert.equal(repo.git('rev-list', '--count', 'HEAD'), '6')
+
+  // The very first commit has no parent to start from.
+  const fresh = repository(t)
+  fresh.commit(secret, secret)
+  const first = fresh.preflight().split('\n').find((line) => line.startsWith('  git rebase '))
+  assert.ok(first.endsWith(' --root'), first)
+  fresh.shell(first.trim())
+  assert.doesNotMatch(fresh.preflight(), address)
+})

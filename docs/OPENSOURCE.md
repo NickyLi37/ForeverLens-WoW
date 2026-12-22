@@ -10,7 +10,7 @@
 
 ## 每次发布
 
-1. 检查当前仓库、作者与提交邮箱、待推送的所有提交和标签。使用 GitHub 提供的 [noreply 地址](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address)。只推已审核的分支和对应标签。
+1. 检查当前仓库、待推送的所有提交和标签。作者与提交邮箱只用 GitHub 提供的 [noreply 地址](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address)，`npm run preflight` 会检查本机设置和尚未发布的提交，并给出改正命令。只推已审核的分支和对应标签。
 2. 执行 `npm run preflight` 核对暂存快照，再检查源码压缩包、演示数据、图片和附件。检查安装包的签名状态与校验值。不要将本地导出的 HTML、原始日志、插件设置文件、账号、凭据和未脱敏截图放入仓库或附件。
 3. 在干净目录复现[构建与测试](../TESTING.md)。按[发行说明](RELEASE.md)核对各文件，再按[上架工作单](SUBMISSION.md)分别检查平台文案、图标与单体包。
 
