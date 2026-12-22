@@ -1,5 +1,6 @@
-// Only a new ForeverLens directory, never an updater. Both paths originate in
-// the main process. There is no path argument in renderer IPC.
+// Writes a new ForeverLens directory and never overwrites a file. An update moves
+// the old directory out of AddOns first. Both paths originate in the main process.
+// There is no path argument in renderer IPC.
 const fs = require('node:fs')
 const path = require('node:path')
 const { hash } = require('node:crypto')
@@ -81,6 +82,14 @@ const stat = (p) => fs.lstatSync(p, { throwIfNoEntry: false })
 const normalDir = (p) => stat(p)?.isDirectory()
 const regular = (p) => stat(p)?.isFile()
 const sameEntry = (a, b) => !!a && !!b && a.dev === b.dev && a.ino === b.ino
+// Finder leaves its own file behind in a folder that was emptied by hand.
+function emptyDir(p) {
+  try {
+    return normalDir(p) && fs.readdirSync(p).every((name) => name === '.DS_Store')
+  } catch {
+    return false
+  }
+}
 function header(toc, name) {
   const lines = toc.split(/\r?\n/).filter((line) => line.trim().startsWith('## ' + name + ':'))
   return lines.length === 1 ? lines[0].slice(lines[0].indexOf(':') + 1).trim() : ''
@@ -88,6 +97,11 @@ function header(toc, name) {
 function versionOf(toc) {
   const version = header(toc, 'Version')
   return /^\d+\.\d+\.\d+$/.test(version) ? version : ''
+}
+// Below zero if a is older than b.
+function compareVersions(a, b) {
+  const [x, y] = [a, b].map((v) => v.split('.').map(Number))
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]
 }
 // Windows keeps Wow.exe beside Logs. macOS keeps the game's application there.
 const client = (root) =>
@@ -158,7 +172,14 @@ function checkFiles(target, pkg) {
   if (toc.issue) return toc.issue
   const version = versionOf(toc.bytes.toString('utf8'))
   if (!version) return { state: 'different', version, file: 'ForeverLens.toc' }
-  if (version !== pkg.version) return { state: 'different', version, expectedVersion: pkg.version }
+  const order = compareVersions(version, pkg.version)
+  if (order > 0) return { state: 'newer', version, expectedVersion: pkg.version }
+  if (order < 0) {
+    const older = { state: 'older', version, expectedVersion: pkg.version }
+    // The standalone edition says so in Core.lua. The addon site it came from updates it.
+    const { bytes } = installedFile(target, 'Core.lua', version)
+    return /^F\.store = true$/m.test(bytes?.toString('latin1')) ? { ...older, edition: 'store' } : older
+  }
   const storeHashes = require('./store-addon.json')
   let edition
   for (const [name, expected] of pkg.entries) {
@@ -185,7 +206,8 @@ function status(dir, bundle) {
   try {
     const game = layout(dir)
     if (!game) return absent
-    if (!stat(game.target)) return { state: 'missing', version: readPayload(bundle).version }
+    if (!stat(game.target) || emptyDir(game.target))
+      return { state: 'missing', version: readPayload(bundle).version }
     if (!normalDir(game.target)) return { ...absent, state: 'different' }
     return checkFiles(game.target, readPayload(bundle))
   } catch {
@@ -195,7 +217,9 @@ function status(dir, bundle) {
 function install(dir, bundle) {
   const game = layout(dir)
   if (!game) throw Error('请先选择无限服的 Logs 目录 / Select _forever_ logs first.')
-  if (stat(game.target)) throw Error('已保留现有插件，未覆盖文件 / Existing addon preserved.')
+  const reused = emptyDir(game.target)
+  if (stat(game.target) && !reused)
+    throw Error('已保留现有插件，未覆盖文件 / Existing addon preserved.')
   const payload = readPayload(bundle)
   const created = []
   let installedDir
@@ -205,7 +229,7 @@ function install(dir, bundle) {
       if (!stat(p)) fs.mkdirSync(p)
       if (!normalDir(p)) throw Error()
     }
-    fs.mkdirSync(game.target)
+    if (!reused) fs.mkdirSync(game.target)
     installedDir = stat(game.target)
     if (!installedDir?.isDirectory()) throw Error()
     // Publish the TOC last. Never follow or overwrite a destination file.
@@ -240,10 +264,45 @@ function install(dir, bundle) {
       } catch {}
     }
     try {
-      if (ownDir()) fs.rmdirSync(game.target)
+      if (!reused && ownDir()) fs.rmdirSync(game.target)
     } catch {}
     throw Error(
       '安装未完成，请检查权限或手动复制插件 / Check permissions or copy the addon manually.',
+    )
+  }
+}
+// The whole old directory moves up beside AddOns, where the game loads nothing, so
+// files changed by hand survive too. Settings live in WTF and are not touched.
+function update(dir, bundle) {
+  const game = layout(dir)
+  const { state, version, edition } = status(dir, bundle)
+  if (!game || state !== 'older' || edition)
+    throw Error('没有可更新的插件 / No addon to update here.')
+  let backup = 'ForeverLens-' + version
+  for (let n = 2; stat(path.join(game.int, backup)); n++) backup = 'ForeverLens-' + version + '-' + n
+  const moved = path.join(game.int, backup)
+  try {
+    fs.renameSync(game.target, moved)
+  } catch {
+    // Windows refuses while the game or an addon manager has a file open.
+    throw Error(
+      '未能移动旧插件，请退出游戏后重试 / Could not move the old addon. Close the game and try again.',
+    )
+  }
+  try {
+    return { ...install(dir, bundle), backup }
+  } catch {
+    try {
+      fs.renameSync(moved, game.target)
+    } catch {
+      const kept = path.join('Interface', backup)
+      throw Error(
+        '更新未完成，请把 ' + kept + ' 移回 AddOns 并改名为 ForeverLens / ' +
+          'Update failed. Move ' + kept + ' back into AddOns and rename it to ForeverLens.',
+      )
+    }
+    throw Error(
+      '更新未完成，已恢复旧插件。请检查权限和磁盘空间 / Update failed and the old addon is back. Check permissions and disk space.',
     )
   }
 }
@@ -258,4 +317,4 @@ function openable(dir, bundle, action) {
   }
   throw Error('无法打开插件目录 / Addon folder unavailable.')
 }
-module.exports = { status, install, openable, members, readPayload }
+module.exports = { status, install, update, openable, members, readPayload }

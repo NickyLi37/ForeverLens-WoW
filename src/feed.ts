@@ -44,11 +44,12 @@ export type DesktopOptions = {
   briefOK: boolean
   addon:
     | { state: 'missing' | 'unavailable'; version: string }
-    | { state: 'current'; version: string; edition?: 'store' }
+    | { state: 'current'; version: string; edition?: 'store'; backup?: string }
+    | { state: 'newer'; version: string; expectedVersion: string }
+    | { state: 'older'; version: string; expectedVersion: string; edition?: 'store' }
     | {
         state: 'different'
         version: string
-        expectedVersion?: string
         file?: string
         mixed?: true
         unreadable?: true
