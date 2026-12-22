@@ -123,6 +123,7 @@ Check these by hand on a Mac, because no script can:
 ## Release regression checks · 公开发布验收
 
 - In a temporary Forever client, extract one release ZIP at a time. Check the desktop label at startup and after **Recheck**. The Store ZIP should show **Standalone** and the Addon ZIP **Companion**, with no installation prompt. Swap only `Core.lua` between editions to verify the mixed-install warning. Restore it and recheck without restarting the desktop app.
+- Open a replay in the desktop app and press the full-screen button. The button and `Esc` both lead back to the window as it was. `smoke` only checks the page, because its window stays hidden.
 - With an older companion addon in the real client, choose **Update addon** once with the game running and once after closing it. Check the message, the old folder in `_forever_\Interface\ForeverLens-<version>`, the version `/fl status` reports and that the addon settings are unchanged.
 - Check `/fl logs` in the Store ZIP for local instructions. In the companion ZIP, check the link in `/fl desktop` points to the public repository. Never install the two variants side by side.
 - Check each README download against its own version and tag. Match the installer to the desktop version and the TOC to the published game addon. Rebuild previews from the synthetic seed. Check the public source archive against the release tree and verify the hashes of downloaded assets.

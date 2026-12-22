@@ -382,6 +382,12 @@ try {
       app.testClipboard.length ? clipboard.write(app.testClipboard) : clipboard.clear(),
     )
   }
+  // Only the page fills its hidden window here. The window itself stays as it is.
+  await nav('站位回放')
+  await at('.replay button[title="全屏回放"]').click()
+  await at('.replay:fullscreen button[title="退出全屏"]').click()
+  await at('.replay:not(:fullscreen) button[title="全屏回放"]').waitFor()
+  console.log('PASS copy buttons reach the clipboard, the replay goes full screen and back')
   assert.deepEqual(
     await page.evaluate(async () => {
       const names = ['clipboard-read', 'geolocation', 'notifications', 'camera', 'microphone']
@@ -391,8 +397,7 @@ try {
     }),
     [...Array(5).fill('denied'), 'NotAllowedError'],
   )
-  console.log('PASS copy buttons reach the clipboard, every other permission stays denied')
-  await nav('站位回放')
+  console.log('PASS every other permission stays denied')
   await at('input[type=file]').setInputFiles({
     name: 'generated.txt',
     mimeType: 'text/plain',

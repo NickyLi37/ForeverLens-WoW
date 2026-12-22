@@ -58,18 +58,19 @@ function main() {
   win.on('closed', () => ai.cancel())
   win.loadFile(home)
 }
-// The copy buttons need this one permission. Reading the clipboard and everything
-// else stays denied, and so does any other page or frame.
-const mayCopy = (contents, permission, { isMainFrame, requestingUrl }) =>
-  permission === 'clipboard-sanitized-write' &&
+// The copy buttons and the full-screen replay need these two permissions. Reading the
+// clipboard and everything else stays denied, and so does any other page or frame.
+const needed = ['clipboard-sanitized-write', 'fullscreen']
+const mayUse = (contents, permission, { isMainFrame, requestingUrl }) =>
+  needed.includes(permission) &&
   !!win && !win.isDestroyed() && contents === win.webContents &&
   isMainFrame && requestingUrl === homeURL
 function createWindow() {
   session.defaultSession.setPermissionRequestHandler((contents, permission, done, details) =>
-    done(mayCopy(contents, permission, details)),
+    done(mayUse(contents, permission, details)),
   )
   session.defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) =>
-    mayCopy(contents, permission, details),
+    mayUse(contents, permission, details),
   )
   session.defaultSession.on('will-download', (_e, item) => {
     if (!item.getURL().startsWith('blob:')) item.cancel()
@@ -88,6 +89,8 @@ function createWindow() {
         '--fl-languages=' + app.getPreferredSystemLanguages().filter((s) => /^[a-z0-9_-]+$/i.test(s)).join(','),
       ],
       backgroundThrottling: !process.argv.includes('--test-hidden'),
+      // A replay that goes full screen in a test must not take over the tester's screen.
+      disableHtmlFullscreenWindowResize: process.argv.includes('--test-hidden'),
       sandbox: true,
       nodeIntegration: false,
       contextIsolation: true,
