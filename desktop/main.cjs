@@ -5,6 +5,7 @@ const { assistant } = require('./assistant.cjs')
 const { referenceURL } = require('./guide-links.cjs')
 const { desktop } = require('./host.cjs')
 const home = path.join(__dirname, '../dist/ForeverLens.html')
+const homeURL = pathToFileURL(home).href
 const sites = {
   wowhead: 'https://www.wowhead.com/forever',
   wow: 'https://worldofwarcraft.blizzard.com/en-us/forever',
@@ -43,7 +44,7 @@ function main() {
         !win || win.isDestroyed() ||
         e.sender !== win.webContents ||
         e.senderFrame !== win.webContents.mainFrame ||
-        e.senderFrame?.url !== pathToFileURL(home).href
+        e.senderFrame?.url !== homeURL
       )
         return { ok: false, error: '来源无效' }
       try {
@@ -57,9 +58,19 @@ function main() {
   win.on('closed', () => ai.cancel())
   win.loadFile(home)
 }
+// The copy buttons need this one permission. Reading the clipboard and everything
+// else stays denied, and so does any other page or frame.
+const mayCopy = (contents, permission, { isMainFrame, requestingUrl }) =>
+  permission === 'clipboard-sanitized-write' &&
+  !!win && !win.isDestroyed() && contents === win.webContents &&
+  isMainFrame && requestingUrl === homeURL
 function createWindow() {
-  session.defaultSession.setPermissionRequestHandler((_w, _p, done) => done(false))
-  session.defaultSession.setPermissionCheckHandler(() => false)
+  session.defaultSession.setPermissionRequestHandler((contents, permission, done, details) =>
+    done(mayCopy(contents, permission, details)),
+  )
+  session.defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) =>
+    mayCopy(contents, permission, details),
+  )
   session.defaultSession.on('will-download', (_e, item) => {
     if (!item.getURL().startsWith('blob:')) item.cancel()
   })

@@ -40,6 +40,7 @@ import {
   units,
   classes,
   clock,
+  dayOf,
   fightLength,
   fmt,
   barColor,
@@ -188,7 +189,7 @@ export const Masthead = memo(function Masthead({
           <div className="when">
             <span>
               <Calendar />
-              {f.started.slice(0, 10).replaceAll('-', '/')}　{f.started.slice(11, 19)}
+              {dayOf(f.started).replaceAll('-', '/')}　{f.started.slice(11, 19)}
             </span>
             <span>
               <Clock3 />
@@ -206,7 +207,7 @@ export const Masthead = memo(function Masthead({
                   {siblings.map((b, i) => (
                     <option key={b.id} value={b.id}>
                       第 {i + 1} {language() ? '' : '次'}　{results[b.result]}　
-                      {fightLength(b.duration)}　{b.started.slice(5, 10)} {b.started.slice(11, 19)}
+                      {fightLength(b.duration)}　{dayOf(b.started, 5)} {b.started.slice(11, 19)}
                     </option>
                   ))}
                 </select>

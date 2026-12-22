@@ -859,7 +859,7 @@
 }
 @media (max-width: 480px) {
   .app .raid-row {
-    grid-template-columns: minmax(0, 1fr) 52px 59px 62px 10px;
+    grid-template-columns: minmax(0, 1fr) 52px 59px 64px 10px;
     gap: 4px;
     padding-inline: 6px;
   }

@@ -351,6 +351,47 @@ try {
     false,
   )
   console.log('PASS desktop and demo')
+  // Real clicks, real clipboard. What the tester had on it never leaves the
+  // app's own process and goes back afterwards.
+  await app.evaluate(async ({ app, clipboard, ClipboardItem }) => {
+    const keep = async (item) =>
+      new ClipboardItem(
+        Object.fromEntries(
+          await Promise.all(item.types.map(async (type) => [type, await item.getType(type)])),
+        ),
+      )
+    app.testClipboard = await Promise.all((await clipboard.read()).map(keep))
+  })
+  try {
+    const copies = async (selector, text) => {
+      await at(selector).click()
+      await at(selector + ':has-text("已复制")').waitFor()
+      assert.match(await app.evaluate(({ clipboard }) => clipboard.readText()), text)
+      assert.equal(await page.locator('textarea').count(), 0)
+    }
+    await nav('战斗总览')
+    await click('.record-tabs .loadout')
+    await copies('.lo-copy', /^德利纳尔·歌木\n.*装等/)
+    await nav('机制复盘')
+    await page.locator('.co-nav button').nth(2).click()
+    await copies('.co-copy button', /演示·回响 · .*漏断/)
+    await nav('首领图鉴')
+    await copies('.st-copy', /\n坦克 · /)
+  } finally {
+    await app.evaluate(({ app, clipboard }) =>
+      app.testClipboard.length ? clipboard.write(app.testClipboard) : clipboard.clear(),
+    )
+  }
+  assert.deepEqual(
+    await page.evaluate(async () => {
+      const names = ['clipboard-read', 'geolocation', 'notifications', 'camera', 'microphone']
+      const state = async (name) => (await navigator.permissions.query({ name })).state
+      const read = navigator.clipboard.readText().then(() => 'granted', (e) => e.name)
+      return [...(await Promise.all(names.map(state))), await read]
+    }),
+    [...Array(5).fill('denied'), 'NotAllowedError'],
+  )
+  console.log('PASS copy buttons reach the clipboard, every other permission stays denied')
   await nav('站位回放')
   await at('input[type=file]').setInputFiles({
     name: 'generated.txt',
@@ -479,6 +520,7 @@ try {
       app.testDownload = new Promise((resolve) => {
         const timer = setTimeout(() => resolve('did not start'), 12000)
         session.defaultSession.once('will-download', (_e, item) => {
+          app.testName = item.getFilename()
           item.setSavePath(file)
           item.once('done', (_event, state) => {
             clearTimeout(timer)
@@ -497,13 +539,16 @@ try {
   const csv = await saveFile('check.csv', 'button:has-text("导出 CSV")')
   assert.match(csv, /有效值/)
   assert.match(csv, /裂地/)
+  const unpack = (html) =>
+    gunzipSync(Buffer.from(html.match(/data-mode="private">([^<]+)/)[1], 'base64')).toString()
   await click('button[title="另存个人复盘"]')
-  const html = await saveFile('check.html', 'button:has-text("保存个人版 HTML")')
-  const b64 = html.match(/data-mode="private">([^<]+)/)?.[1]
-  assert.ok(b64)
-  const books = JSON.parse(gunzipSync(Buffer.from(b64, 'base64')).toString())
-  assert.equal(books[0].fights.length, 17)
-  console.log('PASS CSV and portable replay export')
+  assert.ok(await at('.option:has-text("不含姓名") input').isChecked())
+  await at('.option:has-text("保留姓名") input').check()
+  const named = unpack(await saveFile('names.html', 'button:has-text("保存 HTML")'))
+  assert.match(await app.evaluate(({ app }) => app.testName), /^ForeverLens-个人复盘-[\d-]{10}\.html$/)
+  assert.equal(JSON.parse(named)[0].fights.length, 17)
+  assert.match(named, /风栖-长弓-PvP-CN/)
+  console.log('PASS CSV and portable replay export with names')
   await at('input[type=file]').setInputFiles({
     name: 'second-fixture.txt',
     mimeType: 'text/plain',
@@ -525,16 +570,75 @@ try {
   await page.locator('.co-nav button').nth(1).click()
   await click('.co-event-main')
   assert.match(await at('.co-ruling b').innerText(), /已确认/)
+  await at('input[type=file]').setInputFiles({
+    name: 'WoWCombatLog-010126_235945.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(raidLog(20)),
+  })
+  await at('.message:has-text("已读取")').waitFor()
+  await click('.message')
+  // The choice made for the last export is not kept.
   await click('button[title="另存个人复盘"]')
-  const portable = await saveFile('no-notes.html', 'button:has-text("保存个人版 HTML")')
-  const packed = portable.match(/data-mode="private">([^<]+)/)?.[1]
-  assert.ok(packed)
-  assert.doesNotMatch(
-    gunzipSync(Buffer.from(packed, 'base64')).toString(),
-    /"(?:review|assigned|verdict|decision)":/,
-  )
+  assert.ok(await at('.option:has-text("不含姓名") input').isChecked())
+  const portable = await saveFile('no-names.html', 'button:has-text("保存 HTML")')
+  assert.equal(await app.evaluate(({ app }) => app.testName), 'ForeverLens-不含姓名.html')
+  assert.equal(JSON.parse(unpack(portable)).length, 2)
+  assert.doesNotMatch(unpack(portable), /"(?:review|assigned|verdict|decision)":/)
+  // Search the page and everything encoded in it, unpacked where it is compressed.
+  const layers = [portable]
+  for (const [run] of portable.matchAll(/[A-Za-z0-9+/]{40,}={0,2}/g)) {
+    const data = Buffer.from(run, 'base64')
+    layers.push((data.readUInt16BE() === 0x1f8b ? gunzipSync(data) : data).toString())
+  }
+  const source = exampleBattle() + raidLog(20)
+  const people = [...source.matchAll(/Player-[^,]+,"([^"]+)"/g)].map((m) => m[1])
+  const secrets = new Set([
+    ...people.flatMap((name) => [name, name.split('-').slice(0, 2).join('-')]),
+    ...source.match(/(?:Player|Pet|Creature)-[\dA-F-]+/g),
+    ...source.match(/^[\d/]{10}/gm).flatMap((day) => [day, day.replace(/(.+)\/(.+)\/(.+)/, '$3-$1-$2T')]),
+    '模拟宠物',
+    'second-fixture',
+    '010126_235945',
+  ])
+  const search = new RegExp([...secrets].join('|'))
+  assert.match(named, search)
+  assert.deepEqual(layers.filter((text) => search.test(text)).map((text) => search.exec(text)[0]), [])
+  // Open it like a teammate would: a plain page without the desktop app around it.
+  const opened = app.waitForEvent('window')
+  await app.evaluate(({ BrowserWindow }, file) => {
+    const webPreferences = { partition: 'reader', sandbox: true, backgroundThrottling: false }
+    new BrowserWindow({ width: 1510, height: 986, show: false, webPreferences }).loadFile(file)
+  }, path.join(temp, 'no-names.html'))
+  const reader = await opened
+  reader.on('pageerror', (e) => problems.push(String(e)))
+  reader.on('request', (r) => {
+    if (/^https?:/.test(r.url())) problems.push(r.url())
+  })
+  const seen = (s) => reader.locator(s).first()
+  const press = (s) => seen(s).dispatchEvent('click')
+  await press('.home-resume')
+  await seen('.raid-member').waitFor()
+  // This raid was the evening after next, 43 hours after the first pull of the other log.
+  assert.match(await seen('.when').innerText(), /^第 2 天/)
+  const codes = (await reader.locator('.raid-member').allInnerTexts()).map((row) => row.split('\n')[0])
+  assert.equal(new Set(codes).size, 10)
+  assert.deepEqual(codes.filter((name) => !/^(?:坦克|治疗|输出) \d+$/.test(name)), [])
+  await press('.record-tabs .loadout')
+  await seen('.lo-slot').waitFor()
+  await press('.replay-cta')
+  await seen('.dashboard').waitFor()
+  assert.ok((await seen('[aria-label="回放镜头"]').innerText()).includes(codes[0]))
+  await press('nav button:has-text("机制复盘")')
+  await reader.locator('.co-nav button').nth(1).click()
+  await press('.co-event-main')
+  await press('.co-ruling button:has-text("确认失误")')
+  assert.match(await seen('.co-ruling b').innerText(), /已确认/)
+  await press('nav button:has-text("数据分析")')
+  await press('[data-tool=compare]')
+  assert.match((await reader.locator('.at-intro time').allInnerTexts()).join(' '), /第 2 天.+第 2 天/)
+  await reader.close()
   assert.deepEqual(problems, [])
-  console.log('PASS decision persistence isolated from personal HTML')
+  console.log('PASS export without names: nothing left in any layer, opens and works on its own')
 } finally {
   server.close()
   await app.close()

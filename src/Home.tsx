@@ -19,7 +19,7 @@ import {
   X,
   ScrollText,
 } from 'lucide-react'
-import { clock, fightLength } from './analysis.ts'
+import { clock, dayOf, fightLength } from './analysis.ts'
 import { raidCover, zoneIcon, zoneFocus, raidName, bossIcon, encounterIcon } from './art.ts'
 import { englishTerm } from './locale.ts'
 import { homeData, homeSearch, type HomeZone, type HomeHit } from './homeData.ts'
@@ -52,7 +52,8 @@ type HomeProps = {
   saved: boolean
 }
 const count = (n: number, label: string) => n + ' ' + label + (n === 1 ? '' : 's')
-const when = (f: Fight) => f.started.slice(5, 10).replace('-', '/') + '  ' + f.started.slice(11, 16)
+const day = (f: Fight) => dayOf(f.started, 5).replace('-', '/')
+const when = (f: Fight) => day(f) + '  ' + f.started.slice(11, 16)
 const nameOf = (f: Fight, en: boolean) => (en ? englishTerm(f.name) : f.name)
 const zoneName = (z: HomeZone, en: boolean) => (en ? z.zoneEn : z.zone)
 const result = (f: Fight, en: boolean) =>
@@ -222,7 +223,7 @@ function ZoneTile({ z, en, pick, journal }: TileProps) {
             <>
               {z.pulls ? <span>{progress(z, en)}</span> : status}
               <i />
-              {z.chosen!.started.slice(5, 10).replace('-', '/')}
+              {day(z.chosen!)}
             </>
           ) : (
             <>
@@ -294,7 +295,7 @@ export function Recent({
           const full = [
             name,
             zone,
-            f.started.slice(0, 19).replace('T', ' '),
+            dayOf(f.started) + ' ' + f.started.slice(11, 19),
             result(f, en),
             clock(f.duration, f.duration < 1),
           ].join(' · ')

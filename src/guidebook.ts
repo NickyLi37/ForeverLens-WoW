@@ -1,11 +1,17 @@
 import raids from './guides/raids.json' with { type: 'json' }
 import instances from './guides/dungeons.json' with { type: 'json' }
 import references from './guides/sources.json' with { type: 'json' }
+import type { Locale } from './locale.ts'
 import type { Fight } from './model.ts'
 import { hiddenFromJournal, identifyBoss } from './catalog.ts'
 
 export const roles = ['tank', 'dps', 'heal'] as const
 export type Role = (typeof roles)[number]
+export const roleNames: Record<Locale, Record<Role, string>> = {
+  'zh-CN': { tank: '坦克', dps: '输出', heal: '治疗' },
+  'zh-TW': { tank: '坦克', dps: '傷害輸出', heal: '治療' },
+  en: { tank: 'Tank', dps: 'Damage', heal: 'Healer' },
+}
 type Pair = [string, string]
 export const mechanicTags = [
   'interrupt',

@@ -11,7 +11,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import type { Fight } from './model.ts'
-import { clock, fmt, results } from './analysis.ts'
+import { clock, dayOf, fmt, results } from './analysis.ts'
 import { language } from './locale.ts'
 import { BossHealth, type SeekAttempt } from './BossHealth.tsx'
 import {
@@ -47,7 +47,7 @@ const label: Record<keyof PullSnapshot['stats'], string> = {
   interrupts: '成功打断',
   dispels: '成功驱散',
 }
-const stamp = (f: Fight) => f.started.slice(0, 19).replace('T', ' ')
+const stamp = (f: Fight) => dayOf(f.started) + ' ' + f.started.slice(11, 19)
 const shortTime = (seconds: number) => clock(seconds, true).replace(/0+$/, '').replace(/\.$/, '')
 const change = (value: number) => (value > 0 ? '+' : '') + fmt(value)
 const title: Record<AttemptTab | 'deaths', string> = {

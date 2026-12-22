@@ -107,7 +107,7 @@ Under **Analysis**, switch between Breakdown, Events (`Ctrl+K` / `⌘K`), and Co
 ## Privacy & Local Data
 
 - **Local by default**: The desktop app only reads combat log files and never touches the WoW client process. The addon pauses collection in combat and only reads post-combat stats permitted by the client. Built for team improvement, with no player scoring or recruitment filters.
-- **Saves & exports**: Local saves and exported personal HTML reports keep raw names and events and are **unencrypted**. Hiding player names only changes on-screen labels and CSV columns, so check with your group before sharing saved files.
+- **Saves & exports**: Local saves keep raw names and events. HTML reports are exported without names, realms, character IDs, log file names and dates unless you choose **With names**. Both are **unencrypted**. Hiding player names only changes on-screen labels and CSV columns, so check with your group before sharing saved files.
 - **Optional AI assistant**: Built-in lookup is completely offline. If you connect a Chat Completions endpoint on desktop, you review and confirm the exact preview before anything is sent to your provider. API keys stay in memory unless you opt into Windows account encryption or the macOS login keychain. See [SECURITY.md](SECURITY.md).
 - **Bug reports**: Reproduce issues with the built-in demo or [synthetic fixtures](tests/fixture.ts). Don't attach raw combat logs, personal HTML reports, API keys, or unredacted teammate info to public issues.
 

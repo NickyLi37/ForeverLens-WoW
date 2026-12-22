@@ -22,6 +22,14 @@ export const metrics: Metric[] = ['damage', 'heal', 'taken']
 // unchanged, and only abbreviate elapsed durations attached to a fight.
 export const fightLength = (seconds: number, en = language()) =>
   seconds > 0 && seconds < 1 ? (en ? '<1 s' : '<1 秒') : clock(seconds)
+// A report without names has no dates. Its first pull starts on this day, long
+// before the game, and dayOf() counts from there.
+export const dayOne = Date.UTC(2000, 0, 1)
+export function dayOf(started: string, from = 0) {
+  if (!started.startsWith('2000-')) return started.slice(from, 10)
+  const n = (Date.parse(started.slice(0, 10)) - dayOne) / 86400000 + 1
+  return language() ? 'Day ' + n : '第 ' + n + ' 天'
+}
 export const labels = { damage: '伤害输出', heal: '有效治疗', taken: '承受伤害' }
 export const units = { damage: '秒伤', heal: '秒疗', taken: '每秒承伤' }
 /** The share of a damage figure that enemy shields took. Leave it out at zero. */

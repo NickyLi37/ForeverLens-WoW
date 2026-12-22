@@ -18,7 +18,7 @@ import {
   ShieldCheck,
   UsersRound,
 } from 'lucide-react'
-import { clock, fmt, nameColor, type Roster } from './analysis.ts'
+import { clock, dayOf, fmt, nameColor, type Roster } from './analysis.ts'
 import type { Fight } from './model.ts'
 import { classIcon } from './art.ts'
 import { AbilityIcon } from './Ability.tsx'
@@ -38,6 +38,7 @@ import {
   type Verdict,
 } from './reviewMetrics.ts'
 
+const when = (f: Fight) => dayOf(f.started, 5) + ' ' + f.started.slice(11, 16)
 export type Mode = 'events' | 'people' | 'plan'
 type Core = { f: Fight; r: Roster; en: boolean }
 /** Opens a boss in the journal with one of its mechanic cards in view. */
@@ -356,7 +357,7 @@ function Evidence({
     <div className="co-event">
       <button onClick={() => inspect(obs)} className="co-event-main">
         <Clock3 />
-        {!isHere && <small>{pull.started.slice(5, 16).replace('T', ' ')}</small>}
+        {!isHere && <small>{when(pull)}</small>}
         <time>{clock(issue.event.t, true)}</time>
         {!!issue.hits.length && (
           <span>
@@ -403,7 +404,7 @@ function History({
       <div>
         {last.map(({ pull, rows }, n) => {
           const confirmed = rows.filter((row) => row.verdict === 'confirmed').length
-          const time = pull.started.slice(5, 16).replace('T', ' ')
+          const time = when(pull)
           const title =
             time +
             ' · ' +
