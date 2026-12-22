@@ -112,3 +112,17 @@ test('发布检查点出尚未发布的私人邮箱提交，给出的命令能�
   fresh.shell(first.trim())
   assert.doesNotMatch(fresh.preflight(), address)
 })
+
+test('发布检查拦下 Warcraft Logs 的角色、用户、公会和战报链接，团本页面放行', (t) => {
+  const repo = repository(t)
+  const site = 'https://forever.warcraftlogs' + '.com/'
+  for (const page of [
+    'character/id/1?zone=3002', 'character/eu/realm/name', 'user/reports-list/1', 'guild/id/1',
+    'guild/calendar/1/', 'reports/' + 'a1b2c3d4e5f6',
+  ]) {
+    repo.write('docs/CATALOG.md', 'See [the raid](' + site + page + ').\n')
+    assert.match(repo.preflight(), /Check (?:player or guild page|report link) in docs\/CATALOG\.md/, page)
+  }
+  repo.write('docs/CATALOG.md', 'See [the raid](' + site + 'zone/rankings/3002).\n')
+  assert.doesNotMatch(repo.preflight(), /Check /)
+})

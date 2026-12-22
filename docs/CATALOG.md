@@ -17,7 +17,7 @@
 
 | 分类 | 收录条目 | 数据来源与说明 |
 | --- | ---: | --- |
-| 三大团本（深穴、海加尔峰、奥妮克希亚的巢穴） | 9 + 13 + 1 | [Warcraft Logs 无限服团本目录](https://forever.warcraftlogs.com/character/id/114473166?metric=dps&mode=detailed&partition=1&zone=3002)与[暴雪团本介绍](https://worldofwarcraft.blizzard.com/en-us/news/24320506/) |
+| 三大团本（深穴、海加尔峰、奥妮克希亚的巢穴） | 9 + 13 + 1 | [Infinity Sims 团本目录](https://infinitysims.org/raid-guides/)与[暴雪团本介绍](https://worldofwarcraft.blizzard.com/en-us/news/24320506/) |
 | 地下城首领 | 244 | [DungeonEncounter](https://wago.tools/db2/DungeonEncounter?build=1.60.1.71427)、[Map](https://wago.tools/db2/Map?build=1.60.1.71427)、[官方新增九座地下城介绍](https://worldofwarcraft.blizzard.com/en-us/news/24301455/)与[等级清单](https://raventome.com/en/dungeons/) |
 | 地下城分区 | 29 | 覆盖 28 张地下城地图（黑石塔拆分为上下两层）；含斯坦索姆 20 条、黑上 5 条、黑下 10 条（包括有遭遇编号的召唤首领），不为普通击杀的常规稀有怪凭空建首领战 |
 | 生物编号与别名 | 按需 | [BigWigs Forever](https://github.com/BigWigsMods/BigWigs_Forever)、[WoWSims Forever](https://github.com/wowsims/forever)、[Wowhead 无限服](https://www.wowhead.com/forever)及本机日志核对（如月蚀女祭司兼容 `Anara Chillwind`，阿拉罗的复苏兼容 `Elder Minderel`） |

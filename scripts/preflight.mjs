@@ -77,6 +77,7 @@ const checks = [
     /(?:[a-z]:[\\/]+Users[\\/]+|\/(?:Users|home)\/[a-z0-9_]+\/|file:\/\/\/[A-Z]:)/i,
   ],
   ['report link', /warcraftlogs\.com\/reports\/[a-z\d]{8,}/i],
+  ['player or guild page', /warcraftlogs\.com\/(?:character|user|guild)\b/i],
   ['private key', /-----BEGIN (?:\w+ )*PRIVATE KEY-----/],
   [
     'credential',
