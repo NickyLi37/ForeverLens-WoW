@@ -1,6 +1,6 @@
-# ForeverLens 无限战纪 1.0.0 上架文案
+# ForeverLens 无限战纪 1.0.2 上架文案
 
-以下文案对应独立插件包 `ForeverLens-Store-1.0.0.zip`。CurseForge 优先填英文，国内平台（新手盒子等）直接用简体中文。商店正文已去掉 Markdown 星号与反引号，纯文本输入框直接粘贴即可。
+以下文案对应独立插件包 `ForeverLens-Store-1.0.2.zip`。CurseForge 优先填英文，国内平台（新手盒子等）直接用简体中文。商店正文已去掉 Markdown 星号与反引号，纯文本输入框直接粘贴即可。
 
 ## English
 
@@ -34,6 +34,14 @@ Notes & Compatibility
 - Combat logs stay locally on your PC and are never uploaded. Built for raid review only, with no player scoring or recruitment filters.
 
 ### Changelog
+
+1.0.2
+
+- Boss kills and wipes are recognized again. The game client writes "(!) " before the names of boss fights, which hid every result, the wipe filter and the loot button.
+- Names stay in a report after members leave the group.
+- Deaths show the health before each hit in numbers and percent, who dealt it, and the game's own names for falls and lava.
+- Clearer ranks, and bars no longer run through the numbers.
+- 33 patterns that only vendors sell were removed from the loot, and six raid guides were corrected.
 
 1.0.0 - First public release for WoW Forever 1.60.1
 
@@ -75,6 +83,14 @@ ForeverLens 无限战纪是一款专为《魔兽世界：无限》（1.60.1）�
 - 日志全部由游戏保存在你本机，插件绝不上传任何数据，也不做个人评分或招募筛选。
 
 ### 版本更新
+
+1.0.2
+
+- 首领战的击杀和未击杀恢复正常。客户端会在首领战名字前加「(!) 」，旧版因此认不出来，只看未击杀的列表和「看掉落」按钮都不出现。
+- 队友退组后，战报里的名字不再丢失。
+- 阵亡页写明受击前的生命和百分比、是谁打的，摔死和岩浆用游戏自带的名称。
+- 名次更清楚，色条不再穿过数字。
+- 去掉 33 张只有商人出售的图纸，更正 6 篇团本攻略。
 
 1.0.0 首个公开正式版（适配无限服 1.60.1）
 

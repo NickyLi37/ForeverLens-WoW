@@ -15,7 +15,7 @@
 ## Notes-ptBR: Registra raides e masmorras. Use /fl após o combate para consultar estatísticas, mortes e mecânicas.
 ## Notes-ruRU: Автоматическая запись боёв в рейдах и подземельях. Введите /fl после боя, чтобы изучить статистику, смерти и механики.
 ## Author: ForeverLens contributors
-## Version: 1.0.0
+## Version: 1.0.2
 ## OptionalDeps: LibStub, LibDataBroker-1.1, LibDBIcon-1.0
 ## SavedVariablesPerCharacter: ForeverLensDB
 ## IconTexture: Interface\AddOns\ForeverLens\Mark

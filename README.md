@@ -6,9 +6,9 @@ A free, open-source **in-game addon and local combat log analyzer** built specif
 
 Auto-log raids and dungeons in game, check post-combat meters, deaths, interrupts, and boss loot without alt-tabbing, then open the desktop app or offline HTML viewer whenever you want full timelines, positioning replay, consumable audits, or wipe reviews. Everything runs locally, with no accounts and no uploads.
 
-[**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.1/ForeverLens-Setup-1.0.1-x64.exe) · [Standalone Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Store-1.0.0.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Offline-1.0.0.zip) · [Desktop 1.0.1 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.1) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
+[**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Setup-1.0.2-x64.exe) · [Standalone Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Store-1.0.2.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Offline-1.0.2.zip) · [1.0.2 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.2) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**Desktop 1.0.1 fixes the false warning for standalone addons.** If you installed the addon through 新手盒子, keep it. The addon and offline viewer are still [v1.0.0](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.0).
+**1.0.2: update both the addon and the desktop app.** The desktop app reads logs from American time zones, which it used to refuse, and counts damage on enemy shields. The addon recognizes boss kills and wipes again. See the [changelog](CHANGELOG.md).
 
 ![Home screen showing The Barrow Deeps, Hyjal Summit, Onyxia’s Lair, and dungeon sections](docs/screenshots/home-en.png)
 
@@ -18,16 +18,16 @@ Auto-log raids and dungeons in game, check post-combat meters, deaths, interrupt
 
 | What you want | Download | Notes |
 | --- | --- | --- |
-| In-game auto-logging, post-fight reports, boss guides & loot | [`ForeverLens-Store-1.0.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Store-1.0.0.zip) | Extract to `_forever_\Interface\AddOns\`. Runs completely standalone. |
-| Live log tracking, movement replay, and multi-pull wipe review | [`ForeverLens-Setup-1.0.1-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.1/ForeverLens-Setup-1.0.1-x64.exe) | Windows x64 app. Includes one-click addon install. |
-| No install: try the demo or import log files in your browser | [`ForeverLens-Offline-1.0.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Offline-1.0.0.zip) | Extract and open `ForeverLens.html` in Edge or Chrome. |
+| In-game auto-logging, post-fight reports, boss guides & loot | [`ForeverLens-Store-1.0.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Store-1.0.2.zip) | Extract to `_forever_\Interface\AddOns\`. Runs completely standalone. |
+| Live log tracking, movement replay, and multi-pull wipe review | [`ForeverLens-Setup-1.0.2-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Setup-1.0.2-x64.exe) | Windows x64 app. Includes one-click addon install. |
+| No install: try the demo or import log files in your browser | [`ForeverLens-Offline-1.0.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Offline-1.0.2.zip) | Extract and open `ForeverLens.html` in Edge or Chrome. |
 
-> **Note**: Both `ForeverLens-Store-1.0.0.zip` and the desktop companion addon (`ForeverLens-Addon-1.0.0.zip`) install into the same `ForeverLens` folder. **Install only one.** Feature-wise they are identical; `/fl logs` simply shows local logging instructions in the Store edition vs. the desktop download link in the companion edition.
+> **Note**: Both `ForeverLens-Store-1.0.2.zip` and the desktop companion addon (`ForeverLens-Addon-1.0.2.zip`) install into the same `ForeverLens` folder. **Install only one.** Feature-wise they are identical; `/fl logs` simply shows local logging instructions in the Store edition vs. the desktop download link in the companion edition.
 
 ## Getting Started
 
 1. **Install the desktop app (optional)**
-   Grab `ForeverLens-Setup-1.0.1-x64.exe` from [GitHub Releases](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.1) (or [build from source](#build-on-windows)). The installer is currently unsigned, so Windows SmartScreen may warn you; verify the hash against `SHA256SUMS` before running.
+   Grab `ForeverLens-Setup-1.0.2-x64.exe` from [GitHub Releases](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.2) (or [build from source](#build-on-windows)). The installer is currently unsigned, so Windows SmartScreen may warn you; verify the hash against `SHA256SUMS` before running.
 2. **Install the addon**
    Close WoW, then use **Logs & shortcuts** inside the desktop app, or extract the addon ZIP manually into `_forever_\Interface\AddOns\` so that `ForeverLens\ForeverLens.toc` sits directly inside `AddOns`. The same page updates an older addon and keeps the old folder in `_forever_\Interface\`. When updating by hand, replace the old `ForeverLens` folder and keep your `WTF` settings intact.
 3. **Enable Advanced Combat Logging**
@@ -39,9 +39,9 @@ Auto-log raids and dungeons in game, check post-combat meters, deaths, interrupt
 
 **Languages**: The addon follows your WoW client across 10 locales. The desktop app and offline viewer default to your OS/browser language and let you switch between English, Simplified Chinese, and Traditional Chinese at any time (see [localization coverage](docs/LOCALIZATION.md)).
 
-**Why does desktop 1.0.0 report “Different version or files” after a Store install?**
+**The desktop app says that the addon is outdated.**
 
-Update the desktop app to **1.0.1**. The original 1.0.0 app compared every file to the companion edition, so the standalone edition could trigger this warning. If `/fl status` shows `v1.0.0` and “Advanced log on” inside an instance, you can keep playing with this addon. No second install is needed. If your addon manager is updating, let it finish before selecting **Recheck**. If the command does nothing, check that the addon is enabled for your character.
+Close the game and select **Update addon** in **Logs & shortcuts**. If you installed it from 新手盒子 or another addon site, update it there.
 
 ## In-Game Addon
 

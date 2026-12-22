@@ -1,6 +1,6 @@
 # ForeverLens 无限战纪 国内插件平台投稿指南
 
-整理日期：2026-12-22。公开入口已核实，作者后台实际菜单与审核权限以登录后的页面为准。
+整理日期：2026-12-23。公开入口已核实，作者后台实际菜单与审核权限以登录后的页面为准。
 
 | 平台 | 现状 | 下一步 |
 | --- | --- | --- |
@@ -11,8 +11,8 @@
 ## 提交材料速查
 
 - **名称与简介**：名称填「ForeverLens 无限战纪 - 战斗日志复盘工具」，简介可直接从[上架文案](LISTING.md)复制。
-- **版本与分类**：选「魔兽世界 → 无限」，分类建议选「副本&团队」或「职业战斗」。版本号填 `1.0.0`，目标客户端为无限服 1.60.1（Interface 16001），与 [ForeverLens.toc](../addon/ForeverLens/ForeverLens.toc) 和[更新记录](../CHANGELOG.md)一致。
-- **上传文件**：只传[上架工作单](SUBMISSION.md)里的 `ForeverLens-Store-1.0.0.zip`，解压后直接就是 `ForeverLens/ForeverLens.toc`。别把桌面安装包、离线网页或整个作者资料包传上去。
+- **版本与分类**：选「魔兽世界 → 无限」，分类建议选「副本&团队」或「职业战斗」。版本号填 `1.0.2`，目标客户端为无限服 1.60.1（Interface 16001），与 [ForeverLens.toc](../addon/ForeverLens/ForeverLens.toc) 和[更新记录](../CHANGELOG.md)一致。
+- **上传文件**：只传[上架工作单](SUBMISSION.md)里的 `ForeverLens-Store-1.0.2.zip`，解压后直接就是 `ForeverLens/ForeverLens.toc`。别把桌面安装包、离线网页或整个作者资料包传上去。
 - **预览图**：打开 `Start.html` 切换平台和语言挑图，也可直接从各平台 `Gallery` 文件夹选取。如平台要求游戏实拍图，进游戏敲 `/fl demo` 和 `/fl guide 3349` 截就行（命令见[双端指南](ADDON.md)）。
 - **合规与边界**：免费开源、无广告和付费墙，不做玩家打分或招募筛选，不上传玩家日志（符合[国服插件公告](https://wow.blizzard.cn/news/20260924/43790_1314928.html)和[无限团本治理总则](https://wow.blizzard.cn/news/20261208/43836_1322233.html)）。原创代码按 [MIT](../LICENSE) 开源。
 
@@ -22,7 +22,7 @@
 
 1. 先看[创作者协议](https://www.wclbox.com/creator-agreement)，登录[创作者中心](https://www.wclbox.com/creator)，按[认证说明](https://icn20h1p5kg6.feishu.cn/wiki/Xd1SwSGKuix8FTkiHT7cVAlfnNh?from=from_copylink#NTP7d935AoJlLlxkPnQctZatnNc)点头像完成「作者认证」。
 2. 参考[发布插件示例](https://icn20h1p5kg6.feishu.cn/wiki/Xd1SwSGKuix8FTkiHT7cVAlfnNh?from=from_copylink#D8TJd4VyOohJ3cx1BTXcqxJvnKb)，在客户端「魔兽世界 → 插件库」点「发布」建作品页。要是看不到发布按钮，去[联系与反馈](https://www.wclbox.com/contact)申请开通上传权限。
-3. 参考[上传新版示例](https://icn20h1p5kg6.feishu.cn/wiki/Xd1SwSGKuix8FTkiHT7cVAlfnNh?from=from_copylink#N09FdNUEloKBbrx3X3BcTQOhnbg)，进「我发布的 → 对应作品 → … → 发布新版」，填 `1.0.0`、选无限服 1.60.1 并上传 `ForeverLens-Store-1.0.0.zip`。
+3. 参考[上传新版示例](https://icn20h1p5kg6.feishu.cn/wiki/Xd1SwSGKuix8FTkiHT7cVAlfnNh?from=from_copylink#N09FdNUEloKBbrx3X3BcTQOhnbg)，进「我发布的 → 对应作品 → … → 发布新版」，填 `1.0.2`、选无限服 1.60.1 并上传 `ForeverLens-Store-1.0.2.zip`。
 4. 过审后在[无限插件库](https://www.wclbox.com/games/1?version=9)搜一下名称，从客户端装一遍确认目录和版本号都对。
 
 后续更新也可用官方 [CLI 工具](https://www.npmjs.com/package/%40newbeebox/newbeebox-creator-center-cli?activeTab=readme)（`ncc wow addons init --id <项目ID>`、`ncc wow addons push --dry-run`），注意别把令牌提交进仓库。

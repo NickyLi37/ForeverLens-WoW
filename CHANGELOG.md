@@ -1,5 +1,41 @@
 # Changelog · 更新记录
 
+## 1.0.2 · 2026-12-23 · Boss results, shields and names / 首领胜负、护盾与姓名
+
+**Update both the addon and the desktop app. / 插件和桌面端都要更新。**
+
+### 插件
+
+- 首领战的击杀和未击杀能对上了。客户端会在首领战名字前加「(!) 」，旧版因此认不出首领：只看未击杀的列表是空的，「看掉落」和针对首领的建议也不出现。
+- 队友退组后，已经读好的战报不再变成「身份未提供」。
+- 阵亡页写的是受击前的生命和百分比，并注明是谁打的。摔死、溺水和岩浆用游戏自带的名称。
+- 团本排名更清楚，色条不再穿过数字。
+
+### 桌面端
+
+- 美洲和半小时时区的战斗日志能读了，以前会整份拒绝。
+- 打在敌方护盾上的伤害计入输出，迷时军团以前最多少算 13%。伤害页列出每个护盾多久打破、谁打得最多。
+- 「机制命中」补上来源写成队员或空白的首领技能，例如真菌感染、相位撕裂和投掷巨石。坠落单独列出。
+- 躲不开的不再记到个人：坦克带着混沌烙印时踩到的邪能火焰，恶臭瘴气头两跳的波及。没带烙印的人踩到火，看到的是给自己的提醒。投掷巨石开始记到个人。
+- 重启或重新扫描日志后，手工判定不再清零。
+- 导出的复盘文件默认不含姓名、服务器、日期和日志文件名，需要时可以保留姓名。
+- 插件较旧时可以直接「更新插件」，旧文件夹留作备份。插件比桌面端新时不再报警。
+- 图鉴、装备和复盘页的复制按钮、「站位回放」的全屏按钮能用了。
+- 两场地下城首领战（不死守护者、暴掠龙猎手）补上击杀瞬间的伤害。
+- 坠落和没有来源的伤害，各页写法一致，点「相关事件」只列出对应的记录。更正几处繁体用字。
+
+### 掉落与攻略
+
+- 去掉 33 张只有商人出售的图纸，涉及 40 个地下城首领。现在共 1,682 种物品、3,720 条掉落关系。
+- 按近期热修和实战记录更正 6 篇团本攻略：阿拉罗的复苏、腐朽古树、希尔维斯翠丝与风暴怨灵、深渊者加拉里斯、萨亚德的折磨、德利纳尔·歌木。
+- 每篇攻略显示自己的核对日期。
+
+### Highlights
+
+- **Addon**: boss kills and wipes are linked again (the client writes "(!) " before boss names), names stay after members leave, deaths show health before each hit and who dealt it, ranks are easier to read.
+- **Desktop**: logs from the Americas and from half-hour time zones can be read. A minus sign in the time zone made earlier versions refuse the whole log. Damage on enemy shields counts for its dealer and every shield is listed. Mechanic hits include abilities the log credits to a member or to nobody. Unavoidable hits are no longer put on a member. Falls and hits without a source carry one name everywhere. Rulings survive a new scan. Reports are exported without names, realms, dates and log file names unless you choose otherwise. Older addons can be updated from the app. The copy buttons and the full-screen replay work.
+- **Loot and guides**: 33 vendor patterns removed from 40 dungeon bosses, six raid guides corrected, and each guide shows when it was last checked.
+
 ## 1.0.1 · 2026-12-22 · Desktop addon detection / 桌面端插件识别修复
 
 **Update the Windows app only.** Both addon editions and the offline viewer remain at 1.0.0.

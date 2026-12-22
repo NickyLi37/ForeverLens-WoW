@@ -6,9 +6,9 @@
 
 进本自动开战斗日志，打完 Boss 直接在游戏里看伤害、治疗、打断、死因和掉落；需要深挖灭团原因时，打开桌面端或离线网页，就能查全团时间轴、转火分布、合剂药水、机制复盘和站位回放。纯本地运行，不用注册账号，也不会上传你的战斗日志。
 
-[**下载 Windows 安装包**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.1/ForeverLens-Setup-1.0.1-x64.exe) · [独立游戏插件](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Store-1.0.0.zip) · [免安装离线网页版](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Offline-1.0.0.zip) · [桌面端 1.0.1 与校验值](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.1) · [问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
+[**下载 Windows 安装包**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Setup-1.0.2-x64.exe) · [独立游戏插件](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Store-1.0.2.zip) · [免安装离线网页版](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Offline-1.0.2.zip) · [1.0.2 与校验值](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.2) · [问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**桌面端 1.0.1 已修复独立插件误报。** 通过新手盒子安装的插件可以继续用，无需重装。游戏插件和离线网页版仍为 [1.0.0](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.0)。
+**1.0.2：插件和桌面端都要更新。** 插件重新认得首领战的击杀和未击杀，桌面端补上打在敌方护盾上的伤害。详见[更新记录](CHANGELOG.md)。
 
 ![主页界面：深穴、海加尔峰、奥妮克希亚的巢穴与五人地下城](docs/screenshots/home-zh.png)
 
@@ -18,16 +18,16 @@
 
 | 你想怎么用 | 下载哪个 | 说明 |
 | --- | --- | --- |
-| 只在游戏里自动记日志、看战报、查 Boss 攻略和掉落 | [`ForeverLens-Store-1.0.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Store-1.0.0.zip) | 解压到 `_forever_\Interface\AddOns\`，可完全独立使用 |
-| 实时追踪日志 + 站位回放 + 多把开荒对比复盘 | [`ForeverLens-Setup-1.0.1-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.1/ForeverLens-Setup-1.0.1-x64.exe) | Windows x64 桌面端，内置一键安装配套插件功能 |
-| 不想装软件，先试手感或偶尔导入旧日志看一眼 | [`ForeverLens-Offline-1.0.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.0/ForeverLens-Offline-1.0.0.zip) | 解压后用新版 Edge / Chrome 打开 `ForeverLens.html` |
+| 只在游戏里自动记日志、看战报、查 Boss 攻略和掉落 | [`ForeverLens-Store-1.0.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Store-1.0.2.zip) | 解压到 `_forever_\Interface\AddOns\`，可完全独立使用 |
+| 实时追踪日志 + 站位回放 + 多把开荒对比复盘 | [`ForeverLens-Setup-1.0.2-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Setup-1.0.2-x64.exe) | Windows x64 桌面端，内置一键安装配套插件功能 |
+| 不想装软件，先试手感或偶尔导入旧日志看一眼 | [`ForeverLens-Offline-1.0.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Offline-1.0.2.zip) | 解压后用新版 Edge / Chrome 打开 `ForeverLens.html` |
 
-> **注意**：桌面端配套插件（`ForeverLens-Addon-1.0.0.zip`）和独立插件（`ForeverLens-Store-1.0.0.zip`）共用同一个 `ForeverLens` 目录，**只装一份即可**。两者战报、攻略、掉落功能完全一样，差别只在 `/fl logs` 页面显示本地日志说明还是桌面端下载入口。
+> **注意**：桌面端配套插件（`ForeverLens-Addon-1.0.2.zip`）和独立插件（`ForeverLens-Store-1.0.2.zip`）共用同一个 `ForeverLens` 目录，**只装一份即可**。两者战报、攻略、掉落功能完全一样，差别只在 `/fl logs` 页面显示本地日志说明还是桌面端下载入口。
 
 ## 安装与上手
 
 1. **安装桌面端（可选）**
-   从 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.1)下载 `ForeverLens-Setup-1.0.1-x64.exe`（或[从源码构建](#windows)）。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前可先对照 `SHA256SUMS` 核对校验值。
+   从 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.2)下载 `ForeverLens-Setup-1.0.2-x64.exe`（或[从源码构建](#windows)）。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前可先对照 `SHA256SUMS` 核对校验值。
 2. **安装游戏内插件**
    先退出游戏，在桌面端「日志与快捷键」里点一键安装；或者手动把插件 ZIP 解压到 `_forever_\Interface\AddOns\`，确认目录结构是 `AddOns\ForeverLens\ForeverLens.toc`（别多套一层文件夹）。已装的插件较旧时，同一页可以点「更新插件」，旧文件夹会留在 `_forever_\Interface\` 里。手动升级时直接替换插件目录即可，`WTF` 里的个人设置会自动保留。
 3. **打开游戏里的「高级战斗日志」**
@@ -39,9 +39,9 @@
 
 **多语言**：游戏内插件跟随客户端语言，支持简中、繁中、英语、德语、法语、韩语、俄语、巴西葡语和西语共 10 个地区；桌面端和离线网页默认随系统语言，可在右上角切换简中 / 繁中 / English（见[语言覆盖说明](docs/LOCALIZATION.md)）。
 
-**通过新手盒子安装后，桌面端提示「版本或文件不同」怎么办？**
+**桌面端提示插件「版本较旧」怎么办？**
 
-将桌面端更新到 **1.0.1** 即可。首发版逐个对照配套插件的文件，因此会误报同版本的独立插件。进本后输入 `/fl status`，如果显示 `v1.0.0` 和「高级日志中」，可以继续打本，无需再装配套插件。如果插件管理器正在更新，等它完成后再点「重新检查」。若游戏内命令没有响应，请先确认角色已启用插件。
+退出游戏，在「日志与快捷键」里点「更新插件」。从新手盒子等插件网站装的，到原来的网站更新。
 
 ## 游戏内插件：打完就能看
 
