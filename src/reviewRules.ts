@@ -678,6 +678,8 @@ function advise(issue: Finding, f: Fight): Advice {
     skill = h?.spellId || 0
   if (h && e.t - h.t <= 1) {
     if (deathNotes[skill]?.fight === f.encounter) return { text: deathNotes[skill].text }
+    // Dying takes the brand off, now and then just before the lethal tick.
+    if (skill === 1313148 && !carried(f, e.dst, brand, h.t - 0.2).length) return { text: fireNote }
     const cause =
       known(hazards, skill) ||
       known(fatal, skill) ||

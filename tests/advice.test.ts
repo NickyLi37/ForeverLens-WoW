@@ -145,6 +145,25 @@ test('邪能火焰的卡写给带烙印的坦克，其他踩火的人得到自�
   }
   // Without a member in view, the card speaks to the tank and to everyone else.
   assert.equal(adviceFor(finding('position', step), f, false), how[0])
+
+  // A death in the fire is told apart the same way.
+  const dead = killedBy(1313148)
+  const after = (...events: LogEvent[]) => ({
+    ...f,
+    events: [...events, ...dead.evidence, dead.event],
+  })
+  for (const pull of [after(), after(log(2, 'debuff', 1290793), log(6, 'remove', 1290793))]) {
+    assert.match(adviceFor(dead, pull, false), /绕着走，踩到马上出来/)
+    assert.match(adviceFor(dead, pull, true), /step out at once/)
+    assert.equal(adviceCard(dead, pull), undefined)
+  }
+  for (const brand of [1290793, 1290792]) {
+    const on = log(8, 'debuff', brand)
+    assert.equal(adviceFor(dead, after(on), false), how[0])
+    // Dying takes the brand off, now and then just before the lethal tick.
+    assert.equal(adviceFor(dead, after(on, log(9.999, 'remove', brand)), true), how[1])
+    assert.equal(adviceCard(dead, after(on))?.name[1], 'Chaos Brand')
+  }
 })
 
 test('致命一击按同一张卡给建议，只有两条判读说明保留在复盘规则里', () => {
