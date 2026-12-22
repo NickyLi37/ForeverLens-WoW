@@ -10,6 +10,7 @@ import {
   priority,
   type Notebook,
 } from '../src/reviewMetrics.ts'
+import { guideFor } from '../src/guidebook.ts'
 import { reviewFight } from '../src/reviewRules.ts'
 import { packDecisions, restoreDecisions } from '../src/reviewArchive.ts'
 import type { Fight, LogEvent, Actor, EventKind } from '../src/model.ts'
@@ -283,6 +284,10 @@ test('恶臭瘴气前两跳躲不开，第 4.2 秒后仍波及队友才计入本
   const washed = carry(1.5, 9)
   washed.events.splice(2, 0, log(13, 'remove', 1298627, 'boss', 'a'))
   assert.deepEqual(owners(washed), [undefined, undefined])
+  // The card is about the game as it is now.
+  const card = guideFor(3345)!.mechanics!.find((m) => m.ids?.includes(1298630))!
+  assert.match(card.what[0], /每 2 秒/)
+  assert.match(card.what[1], /every 2 seconds/)
 })
 test('投掷巨石计入被撞的人，2 秒内连续命中只算一次', () => {
   const pull = (n: number, events: LogEvent[]): Fight => {
