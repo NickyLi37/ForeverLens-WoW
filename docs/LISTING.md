@@ -29,7 +29,7 @@ Try It Right Away
 Type /fl demo outside combat to load a sample boss report and test the layout (type /fl demo again to exit).
 
 Notes & Compatibility
-- Built for WoW Forever 1.60.1 only (Interface 16001 and 16002). Standalone, with no external app, account, or required libraries.
+- Built for WoW Forever 1.60.1 and already marked for 1.60.2 (Interface 16001 and 16002). Standalone, with no external app, account, or required libraries.
 - Post-combat stats rely on the data the game client exposes after combat ends. If the client updates late, the addon refreshes automatically without mixing pulls.
 - Combat logs stay locally on your PC and are never uploaded. Built for raid review only, with no player scoring or recruitment filters.
 
@@ -78,7 +78,7 @@ ForeverLens 无限战纪是一款专为《魔兽世界：无限》（1.60.1）�
 - 外观与细节：自动跟随客户端语言，支持深色/浅色主题、70%-135% 窗口缩放、隐藏队员姓名和小地图图标开关（/fl icon）。
 
 说明
-- 仅适配《魔兽世界：无限》1.60.1（Interface 16001、16002），无必装前置库，免费独立运行。
+- 适配《魔兽世界：无限》1.60.1，并已标注 1.60.2（Interface 16001、16002），无必装前置库，免费独立运行。
 - 战报数据来自游戏脱战后开放的统计接口，客户端延迟返回时会自动刷新，不会把上一把的数据串进来。
 - 日志全部由游戏保存在你本机，插件绝不上传任何数据，也不做个人评分或招募筛选。
 

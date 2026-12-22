@@ -16,7 +16,7 @@
 
 - 美洲和半小时时区的战斗日志能读了，以前会整份拒绝。
 - 打在敌方护盾上的伤害计入输出。实测迷时军团，以前全团最多少算 13%，个人最多少算 25%。伤害页列出每个护盾多久打破、谁打得最多。以前保存的复盘要重新读一遍日志才会补上。
-- 「机制命中」补上来源写成队员或空白的首领技能，例如真菌感染、相位撕裂和投掷巨石。坠落单独列出。
+- 「机制命中」补上日志没有记在敌方名下的首领技能，例如真菌感染、相位撕裂和投掷巨石。坠落单独列出。
 - 躲不开的不再记到个人：坦克带着混沌烙印时踩到的邪能火焰，恶臭瘴气头两跳的波及。没带烙印的人踩到火，看到的是给自己的提醒。投掷巨石开始记到个人。
 - 重新扫描日志后，手工判定不再清零。用「保存到本机」存过的，重启后也还在。
 - 导出的复盘文件默认不含姓名、服务器、日期和日志文件名，需要时可以保留姓名。
@@ -34,7 +34,7 @@
 ### Highlights
 
 - **Addon**: boss kills and wipes are linked again (the client writes "(!) " before boss names), names stay after members leave, deaths show health before each hit and who dealt it, ranks are easier to read. It also names patch 1.60.2, so patch day does not mark it as out of date.
-- **Desktop**: logs from the Americas and from half-hour time zones can be read. A minus sign in the time zone made earlier versions refuse the whole log. Damage on enemy shields counts for its dealer and every shield is listed (reports saved earlier show this after the log is read again). Mechanic hits include abilities the log credits to a member or to nobody. Unavoidable hits are no longer put on a member. Falls and hits without a source carry one name everywhere. Rulings survive a new scan. Reports are exported without names, realms, dates and log file names unless you choose otherwise. Older addons can be updated from the app. The copy buttons and the full-screen replay work.
+- **Desktop**: logs from the Americas and from half-hour time zones can be read. A minus sign in the time zone made earlier versions refuse the whole log. Damage on enemy shields counts for its dealer and every shield is listed (reports saved earlier show this after the log is read again). Mechanic hits include boss abilities that the log does not credit to an enemy. Unavoidable hits are no longer put on a member. Falls and hits without a source carry one name everywhere. Rulings survive a new scan. Reports are exported without names, realms, dates and log file names unless you choose otherwise. Older addons can be updated from the app. The copy buttons and the full-screen replay work.
 - **Loot and guides**: 33 vendor patterns removed from 40 dungeon bosses, six raid guides corrected, and each guide shows when it was last checked.
 
 ## 1.0.1 · 2026-12-22 · Desktop addon detection / 桌面端插件识别修复

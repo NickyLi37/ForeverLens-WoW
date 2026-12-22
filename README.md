@@ -12,7 +12,7 @@ Auto-log raids and dungeons in game, check post-combat meters, deaths, interrupt
 
 ![Home screen showing The Barrow Deeps, Hyjal Summit, Onyxia’s Lair, and dungeon sections](docs/screenshots/home-en.png)
 
-> **WoW Forever 1.60.1 only** (Camelot, project 18, combat log v22, interface 16001 and 16002). Not for Retail or Classic Era. Apple silicon Mac users can [build locally](#build-on-macos). All screenshots below use built-in demo data.
+> **WoW Forever 1.60.1 only** (Camelot, project 18, combat log v22, interface 16001). The addon is already marked for patch 1.60.2 (16002). Not for Retail or Classic Era. Apple silicon Mac users can [build locally](#build-on-macos). All screenshots below use built-in demo data.
 
 ## Choose a Download
 
