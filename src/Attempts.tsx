@@ -152,7 +152,7 @@ function Stats({ first, second, seek }: Pair & { seek: SeekAttempt }) {
           })}
           <small>
             {language()
-              ? 'Net boss damage subtracts effective boss healing. Bars compare absolute values per row. Counts are never normalized.'
+              ? 'Net boss damage is damage to boss health minus effective boss healing. Bars compare absolute values per row. Counts are never normalized.'
               : '首领净伤害为本体伤害扣除首领实收治疗。条形长度按同行绝对值比较，次数始终显示原值。'}
           </small>
         </>
@@ -302,13 +302,13 @@ function RecoveryDifference({ first, second }: Pair) {
       <span>
         {language() ? (
           <>
-            In the first {shortTime(first.to)}, this pull dealt <b>{hit}</b> more boss damage. The
-            boss received <b>{heal}</b> more healing, leaving net damage <strong>{net}</strong>{' '}
-            lower.
+            In the first {shortTime(first.to)}, this pull dealt <b>{hit}</b> more damage to boss
+            health. The boss received <b>{heal}</b> more healing, leaving net damage{' '}
+            <strong>{net}</strong> lower.
           </>
         ) : (
           <>
-            开战后 {shortTime(first.to)} 内，本场对首领的伤害增加了 <b>{hit}</b> 点，首领受到的治疗增加了{' '}
+            开战后 {shortTime(first.to)} 内，本场首领本体伤害增加了 <b>{hit}</b> 点，首领受到的治疗增加了{' '}
             <b>{heal}</b> 点，净伤害减少了 <strong>{net}</strong>。
           </>
         )}

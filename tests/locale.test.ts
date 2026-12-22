@@ -119,6 +119,18 @@ test('没有来源的伤害标明环境，坠落等环境伤害按界面语言�
   assert.match(abilityQuery(fall), /falling.*坠落/)
 })
 
+test('总览和对比里的两种首领伤害在英文里各有名称', () => {
+  try {
+    preferences('en', false)
+    // The overview counts what enemy shields took, the comparison leaves it out.
+    const names = ['首领伤害', '首领本体伤害', '首领净伤害'].map(t)
+    assert.equal(new Set(names).size, 3)
+    assert.match(names[1], /health/)
+  } finally {
+    preferences(false, false)
+  }
+})
+
 test('事件上下文逐项翻译含标点的技能名，保持原始记录不变', () => {
   const f = parseLog(raidLog(), 'synthetic.txt').fights[0]
   const cast = { ...f.events.find((x) => x.kind === 'interrupt')!, extra: '演示·回响' }

@@ -457,6 +457,8 @@ function DamageFocus({
               : en
                 ? 'No effective boss healing was recorded in this pull.'
                 : '这次尝试没有记录到首领收到的有效治疗。'}
+            {shields.length > 0 &&
+              (en ? ' Net boss damage leaves out damage to shields.' : '首领净伤害不含打盾伤害。')}
           </p>
           <div>
             {health.events.map((e, i) => (
