@@ -92,7 +92,7 @@ export function evidence(f: Fight, q: Query, question: string, hidden = false) {
     if (e.kind === 'death') return clock(e.t, true) + ' ' + r.name(e.dst) + ' died'
     return [
       clock(e.t, true),
-      r.name(e.src),
+      r.origin(e),
       englishTerm(kinds[e.kind]),
       englishTerm(e.spell),
       e.extra && englishTerm(e.extra),

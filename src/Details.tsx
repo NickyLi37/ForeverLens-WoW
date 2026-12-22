@@ -242,7 +242,7 @@ function EventRow({ e, r, jump }: { e: LogEvent; r: Roster; jump: (t: number) =>
     <button className="eventRow" title={tip} onClick={() => jump(e.t)}>
       <time>{clock(e.t, true)}</time>
       <span className={'type ' + e.kind}>{kinds[e.kind]}</span>
-      <span style={{ color: actor ? nameColor(actor) : '' }}>{r.name(e.src)}</span>
+      <span style={{ color: actor ? nameColor(actor) : '' }}>{r.origin(e)}</span>
       <ArrowRight />
       <span style={{ color: dest ? nameColor(dest) : '' }}>{r.name(e.dst)}</span>
       <EventAbility e={e} />
@@ -318,7 +318,7 @@ export function Member({
     if (e.kind === 'absorb' && e.src === actor.id && e.t >= range[0] && e.t <= range[1])
       absorbed += e.amount || 0
     if (e[metric] !== actor.id || e.t < range[0] || e.t > range[1]) continue
-    const key = targets ? r.name(metric === 'taken' ? e.src : e.dst) : e.spell
+    const key = targets ? (metric === 'taken' ? r.origin(e) : r.name(e.dst)) : e.spell
     const row = rows.get(key) || { total: 0, hits: 0, crit: 0, excess: 0, spellId: e.spellId }
     row.total += e.amount || 0
     sum += e.amount || 0

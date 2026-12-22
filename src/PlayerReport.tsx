@@ -34,6 +34,7 @@ import {
   fmt,
   describe,
   kinds,
+  noSource,
   shieldNote,
   type Roster,
 } from './analysis.ts'
@@ -90,6 +91,7 @@ const activeStyle = (v: string) =>
   }) as CSSProperties
 const unitLists = new WeakMap<Roster, Map<string, string>>()
 function unitLabel(r: Roster, id: string) {
+  if (!id) return noSource()
   let labels = unitLists.get(r)
   if (!labels) {
     const matching = new Map<string, string[]>()
@@ -308,7 +310,7 @@ function MemberPanel({
       stats.rows.filter((a) =>
         (
           (a.unit != null
-            ? r.name(a.unit)
+            ? unitLabel(r, a.unit)
             : [a.spell, abilityName(a.spell || '', a.spellId), spellAlias(a.spell || '', a.spellId)].join(' ')) +
           ' ' +
           (a.spellId || '')

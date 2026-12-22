@@ -12,7 +12,18 @@ export function isMelee(id?: number, name = '') {
   )
 }
 
+// Every client logs damage from the environment under these English words.
+const environment = new Map([
+  ['Falling', '坠落'],
+  ['Drowning', '溺水'],
+  ['Fatigue', '疲劳'],
+  ['Fire', '火焰'],
+  ['Lava', '熔岩'],
+  ['Slime', '软泥'],
+])
+
 export function abilityName(name: string, id?: number) {
+  if (!id && !language() && environment.has(name)) return t(environment.get(name)!)
   if (currentLocale() === 'zh-TW') return spellTranslation(name, id, 1) || t(name)
   if (!language()) return spellTranslation(name, id, 0) || name
   return spellAlias(name, id) || t(name)
@@ -30,6 +41,7 @@ export function abilityQuery(e: LogEvent) {
     e.spellId,
     e.extraId,
     isMelee(e.spellId, e.spell) ? '6603 Melee auto attack swing 近战攻击' : '',
+    e.spellId ? '' : environment.get(e.spell),
   ]
     .join(' ')
     .toLowerCase()

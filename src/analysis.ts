@@ -2,6 +2,7 @@ import { localName, language, t } from './locale.ts'
 import { abilityName, isMelee } from './abilityNames.ts'
 import { actorInk } from './palette.ts'
 import { characterName } from './playerNames.ts'
+import { guideFor } from './guidebook.ts'
 import type { Fight, LogEvent, Actor, Metric, EventKind } from './model.ts'
 
 export const numeric = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 })
@@ -26,6 +27,8 @@ export const units = { damage: '秒伤', heal: '秒疗', taken: '每秒承伤' }
 /** The share of a damage figure that enemy shields took. Leave it out at zero. */
 export const shieldNote = (v: number) =>
   v ? (language() ? 'of which on shields ' : '其中打盾 ') + fmt(v) : ''
+/** Falls and some boss abilities, like Phase Rift, name no source in the log. */
+export const noSource = () => t('环境 / 无来源')
 export const kinds: Record<EventKind, string> = {
   damage: '伤害',
   heal: '治疗',
@@ -83,6 +86,8 @@ export function barColor(a: Actor) {
 export function glyph(a: Actor) {
   return glyphs[a.kind === 'boss' || a.kind === 'enemy' ? -1 : a.spec || 0] || glyphs[0]
 }
+export const sourceless = (e: LogEvent) =>
+  !e.src && (e.kind === 'damage' || e.kind === 'miss' || e.kind === 'debuff')
 export function roster(f: Fight, hidden: boolean) {
   const actors = new Map(f.actors.map((a) => [a.id, a]))
   const team = f.actors.filter((a) => a.kind === 'player')
@@ -110,6 +115,7 @@ export function roster(f: Fight, hidden: boolean) {
     } else names.set(a.id, localName(a.name))
   }
   const name = (id: string) => names.get(id) || '—'
+  const origin = (e: LogEvent) => (sourceless(e) ? noSource() : name(e.src))
   const isBoss = (id: string) => actors.get(id)?.kind === 'boss'
   const deaths = f.events.filter((e) => e.kind === 'death' && actors.get(e.dst)?.kind === 'player')
   const spells = f.events.filter(
@@ -118,28 +124,43 @@ export function roster(f: Fight, hidden: boolean) {
   const tools = f.events.filter(
     (e) => e.kind === 'dispel' || e.kind === 'interrupt' || e.kind === 'resurrect',
   )
-  return { team, actors, name, deaths, spells, tools, isBoss }
+  return { team, actors, name, origin, deaths, spells, tools, isBoss }
 }
 export type Roster = ReturnType<typeof roster>
+// Shadow Word: Death hurts its caster a second later and names no source.
+// The same goes for any other spell the victim has just cast himself.
+function backlash(f: Fight, e: LogEvent) {
+  if (e.spellId === 1309598) return true
+  for (let i = atOrBefore(f.events, e.t); i >= 0 && f.events[i].t >= e.t - 1.5; i--) {
+    const cast = f.events[i]
+    if (cast.kind === 'cast' && cast.src === e.dst && cast.spell === e.spell) return true
+  }
+  return false
+}
 // Keep both analysis views on the same definition. A lost stack is not
-// another application. The Wild King's pool records the victim as the source.
+// another application. Falls are a group of their own.
 export function mechanicEvent(f: Fight, r: Roster, e: LogEvent, facet = '') {
+  const kind = facet === 'fall' ? 'damage' : facet
   if (
-    (facet ? e.kind !== facet : e.kind !== 'damage' && e.kind !== 'debuff') ||
+    (kind ? e.kind !== kind : e.kind !== 'damage' && e.kind !== 'debuff') ||
     e.stackDown ||
     r.actors.get(e.dst)?.kind !== 'player' ||
     isMelee(e.spellId, e.spell)
   )
     return false
-  const kind = r.actors.get(e.src)?.kind
+  const fall = !e.spellId && e.spell === 'Falling'
+  if (fall || facet === 'fall') return fall && facet === 'fall'
+  const source = r.actors.get(e.src)?.kind
+  if (source === 'boss' || source === 'enemy') return true
+  // The Wild King's pool records the victim as the source.
+  if (e.spellId === 1269532)
+    return f.encounter === 3349 && e.kind === 'damage' && e.src === e.dst && e.taken === e.dst
+  // Only the hits below. Their debuffs would count the same mistake twice.
+  if (e.kind === 'debuff') return false
+  // Some abilities on the boss's cards name the victim or a marked member as the source.
+  if (guideFor(f.encounter)?.mechanics?.some((m) => m.ids?.includes(e.spellId || 0))) return true
   return (
-    kind === 'boss' ||
-    kind === 'enemy' ||
-    (f.encounter === 3349 &&
-      e.spellId === 1269532 &&
-      e.kind === 'damage' &&
-      e.src === e.dst &&
-      e.taken === e.dst)
+    source !== 'player' && source !== 'pet' && !e.src.startsWith('Player-') && !backlash(f, e)
   )
 }
 export const statZero = () => ({ damage: 0, heal: 0, taken: 0 })
@@ -162,7 +183,7 @@ export function summarize(f: Fight, start = 0, end = f.duration) {
 export function describe(e: LogEvent, r: Roster) {
   if (e.kind === 'death') return r.name(e.dst) + (language() ? ' died' : ' 阵亡')
   return [
-    r.name(e.src),
+    r.origin(e),
     t(kinds[e.kind]),
     abilityName(e.spell, e.spellId),
     e.extra ? abilityName(e.extra, e.extraId) : '',

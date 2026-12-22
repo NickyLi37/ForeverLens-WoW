@@ -5,6 +5,9 @@ import { setFightLocale, language, theme, t, preferences, spellAlias } from '../
 import { parseLog } from '../src/parser.ts'
 import { roster, describe } from '../src/analysis.ts'
 import { findEvents } from '../src/finder.ts'
+import { abilityName, abilityQuery } from '../src/abilityNames.ts'
+import { skillName } from '../src/reviewRules.ts'
+import type { LogEvent } from '../src/model.ts'
 import { raidLog } from './fixture.ts'
 
 test('切换英语与亮色相互独立，角色与原始事件名称保留', () => {
@@ -81,6 +84,39 @@ test('团灭问答仅适用于未击杀的尝试，区分提前重置与阵亡�
   } finally {
     preferences(false, false)
   }
+})
+
+test('没有来源的伤害标明环境，坠落等环境伤害按界面语言显示', () => {
+  const f = parseLog(raidLog(), 'synthetic.txt').fights[0]
+  const r = roster(f, true)
+  const fall: LogEvent = {
+    t: 1,
+    kind: 'damage',
+    src: '',
+    dst: r.team[0].id,
+    spell: 'Falling',
+    amount: 5,
+  }
+  try {
+    for (const [locale, origin, name] of [
+      ['zh-CN', '环境 / 无来源', '坠落'],
+      ['zh-TW', '環境 / 無來源', '墜落'],
+      ['en', 'Environment / no source', 'Falling'],
+    ] as const) {
+      preferences(locale, false)
+      assert.equal(r.origin(fall), origin)
+      assert.equal(abilityName('Falling'), name)
+      assert.equal(skillName(fall, locale === 'en'), name)
+      assert.ok(describe(fall, r).startsWith(origin))
+    }
+  } finally {
+    preferences(false, false)
+  }
+  // Only hits have an environment behind them, and a real spell keeps its own name.
+  assert.equal(r.origin({ ...fall, kind: 'heal' }), '—')
+  assert.equal(r.origin({ ...fall, src: r.team[1].id }), '队员 02')
+  assert.equal(abilityName('Falling', 5), 'Falling')
+  assert.match(abilityQuery(fall), /falling.*坠落/)
 })
 
 test('事件上下文逐项翻译含标点的技能名，保持原始记录不变', () => {

@@ -236,6 +236,67 @@ test('机制分析与尝试对比共享命中范围，排除降层、普攻与�
   assert.equal(analyze({ ...fight, encounter: 1 }, r, q).lines.length, 3)
 })
 
+test('首领技能不论日志写谁是来源都算机制命中，队员自己的技能不算，坠落单独归类', () => {
+  const other = 'Creature-0-1-2981-2-263934-0000000001'
+  const hit = { kind: 'damage' as const, src: '', dst: target, taken: target, amount: 100 }
+  const rift = { ...hit, spell: '相位撕裂', spellId: 1294938 }
+  const shock = { ...hit, spell: '冲击', spellId: 124 }
+  const events: LogEvent[] = [
+    { ...rift, t: 1 },
+    { ...rift, t: 2, kind: 'miss', extra: '吸收', amount: undefined, taken: undefined },
+    // The debuff of the same hit, also without a source.
+    { ...rift, t: 2, kind: 'debuff', amount: undefined, taken: undefined },
+    // The boulder is a unit the log does not mark as hostile.
+    { ...hit, t: 3, src: other, spell: '投掷巨石', spellId: 1291088 },
+    { ...hit, t: 4, spell: 'Falling' },
+    // A member's own spell can hurt him without a source, a second after the cast.
+    { ...hit, t: 5, spell: '暗言术：灭', spellId: 1309598 },
+    { t: 6, kind: 'cast', src: target, dst: target, spell: '冲击', spellId: 123 },
+    { ...shock, t: 7 },
+    { ...shock, t: 7, dst: owner, taken: owner },
+    { ...shock, t: 9 },
+    // Damage from members, their pets and passers-by is not the boss's.
+    { ...shock, t: 10, src: target },
+    { ...shock, t: 11, src: pet },
+    { ...shock, t: 12, src: 'Player-1-00000099' },
+  ]
+  const fight = {
+    ...f,
+    encounter: 3339,
+    actors: [...f.actors, { id: other, name: '巨石', kind: 'other' as const, samples: [] }],
+    events,
+  }
+  const names = roster(fight, true)
+  const q = defaults(fight, 'mechanic')
+  const at = (facet: string, group = q.group) =>
+    analyze(fight, names, { ...q, facet, group }).lines.map(({ e }) => e.t)
+  assert.deepEqual(at(''), [1, 3, 7, 9])
+  assert.deepEqual(at('damage'), [1, 3, 7, 9])
+  assert.deepEqual(at('miss'), [2])
+  assert.deepEqual(at('fall'), [4])
+  assert.equal(snapshot(fight, f.duration, true).stats.mechanics, 4)
+  const sources = analyze(fight, names, { ...q, group: 'src' }).rows
+  assert.deepEqual(
+    sources.map((row) => [row.title, row.lines.length]),
+    [
+      ['巨石', 1],
+      ['环境 / 无来源', 3],
+    ],
+  )
+  assert.equal(analyze(fight, names, { ...q, text: '无来源' }).lines.length, 3)
+
+  // Mycosis names its victim as the source, Soul Rip the member who carries the mark.
+  const myco = { ...hit, spell: '真菌感染', spellId: 1258971, src: target }
+  const tree = { ...fight, encounter: 3344, events: [{ ...myco, t: 1 }, { ...shock, t: 10, src: target }] }
+  assert.equal(analyze(tree, names, q).total.damage, 100)
+  assert.equal(snapshot(tree, f.duration, true).stats.mechanics, 1)
+  const rip = { ...hit, t: 1, spell: '碎裂之魂', spellId: 1269557, src: owner }
+  assert.equal(analyze({ ...fight, encounter: 3346, events: [rip] }, names, q).total.hits, 1)
+  // Another boss's card says nothing about this fight.
+  assert.equal(analyze({ ...fight, encounter: 3344, events: [rip] }, names, q).total.hits, 0)
+  assert.equal(analyze({ ...fight, encounter: 1, events: [rip] }, names, q).total.hits, 0)
+})
+
 test('同一秒的后续治疗和前一次阵亡记录不重复计入下次死亡回顾', () => {
   const boss = f.actors.find((a) => a.kind === 'boss')!.id
   const hit = { src: boss, dst: target, spell: '模拟伤害', kind: 'damage' as const, taken: target }

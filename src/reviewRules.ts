@@ -2,6 +2,7 @@ import { atOrBefore, type Roster } from './analysis.ts'
 import { guideFor } from './guidebook.ts'
 import { SONYA, sonyaReport } from './sonya.ts'
 import { englishTerm } from './locale.ts'
+import { abilityName } from './abilityNames.ts'
 import type { Fight, LogEvent } from './model.ts'
 import { contributor, deathPacket } from './playerStats.ts'
 
@@ -167,7 +168,7 @@ const otherSkills: Record<number, string> = {
   1292396: 'Fan of Knives',
 }
 export const skillName = (e: LogEvent, en: boolean) => {
-  if (!en) return e.spell
+  if (!en) return e.spellId ? e.spell : abilityName(e.spell)
   const id = e.spellId || 0
   return (
     Object.values(tables).find((table) => table[id])?.[id].label ||

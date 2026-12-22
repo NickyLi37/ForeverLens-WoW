@@ -50,7 +50,7 @@ function exportEvents(list: LogEvent[], r: Roster) {
     ...list.map((e) => [
       e.t,
       t(kinds[e.kind]),
-      r.name(e.src),
+      r.origin(e),
       r.name(e.dst),
       e.spell,
       e.spellId,
@@ -131,7 +131,7 @@ export function Finder({
   )
   const active = Object.values(query).some((x) => x !== '' && x != null && x !== 'all')
   const nearby = event ? near(f, event) : []
-  const eventText = (e: LogEvent) => r.name(e.src) + ' → ' + r.name(e.dst)
+  const eventText = (e: LogEvent) => r.origin(e) + ' → ' + r.name(e.dst)
   return (
     <section className="findview">
       <div className="panel finder">
@@ -281,7 +281,7 @@ export function Finder({
                 >
                   <time>{clock(e.t, true)}</time>
                   <span className={'type ' + e.kind}>{kinds[e.kind]}</span>
-                  <span style={{ color: a ? nameColor(a) : undefined }}>{r.name(e.src)}</span>
+                  <span style={{ color: a ? nameColor(a) : undefined }}>{r.origin(e)}</span>
                   <ArrowRight />
                   <span style={{ color: b ? nameColor(b) : undefined }}>{r.name(e.dst)}</span>
                   <EventAbility e={e} />

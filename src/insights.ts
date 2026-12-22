@@ -1,7 +1,7 @@
 import { abilityMatch, abilityQuery, isMelee } from './abilityNames.ts'
 import { eventTextMatcher } from './playerNames.ts'
 import { englishTerm } from './locale.ts'
-import { type Roster, kinds, mechanicEvent } from './analysis.ts'
+import { type Roster, kinds, mechanicEvent, noSource, sourceless } from './analysis.ts'
 import type { Actor, Fight, LogEvent, Sample } from './model.ts'
 import { buffEvidence, teamSupplies, type SupplyBuff } from './supplies.ts'
 import { isFlask, isFlaskActivation, supplyName } from './supplyCatalog.ts'
@@ -63,7 +63,7 @@ export const facets: Record<InsightMode, Record<string, string>> = {
   heal: { '': '有效治疗', over: '过量治疗', absorb: '护盾吸收', tick: '周期治疗' },
   casts: { '': '施放成功', start: '开始读条', miss: '未命中' },
   aura: { '': '全部光环', buff: '增益', debuff: '减益' },
-  mechanic: { '': '机制命中', damage: '伤害', debuff: '减益', miss: '未命中' },
+  mechanic: { '': '机制命中', damage: '伤害', debuff: '减益', miss: '未命中', fall: '坠落' },
   utility: { '': '全部协作', interrupt: '打断', dispel: '驱散', resurrect: '复活' },
   life: { '': '全体成员', death: '有阵亡', danger: '血量低于 30%' },
 }
@@ -75,7 +75,7 @@ export const scopeLabel: Record<InsightMode, string> = {
   casts: '开始读条、施放成功与未命中分开统计（未命中含多目标与周期跳伤）；可按来源筛选首领。',
   aura: '覆盖率按有效时段并集计算；≈ 表示缺失施加或移除记录，按开怪、阵亡或结束时间估算。',
   mechanic:
-    '统计敌方非近战伤害、减益和已知的同化伤害。持续伤害每跳计一次，包含无法躲避的伤害，不能据此判断失误次数。',
+    '统计首领技能和环境造成的非近战伤害，以及敌方减益。持续伤害每跳计一次，躲不开的也算，坠落单独列出。',
   utility: '列出己方成功打断、驱散与复活施法（复活施法不代表目标最终起身）。',
   life: '展示所选成员血量与资源占上限的百分比，悬停看原始采样值，间隔超过 5 秒自动断开。',
 }
@@ -531,7 +531,7 @@ export function analyze(f: Fight, r: Roster, q: InsightQuery, periods?: Span[]) 
             englishTerm(kinds[e.kind]),
             abilityQuery(e),
             name(src),
-            name(e.src),
+            sourceless(e) ? noSource() : name(e.src),
             name(e.dst),
             span?.aura === 'debuff' ? '减益' : span?.aura === 'buff' ? '增益' : '',
           ].join(' '),
@@ -552,7 +552,7 @@ export function analyze(f: Fight, r: Roster, q: InsightQuery, periods?: Span[]) 
         row.spellId = e.spellId
       } else {
         const id = q.group === 'src' ? src : e.dst
-        row = getRow(id, name(id), id)
+        row = getRow(id, q.group === 'src' && sourceless(e) ? noSource() : name(id), id)
       }
       row.lines.push(line)
       lines.push(line)
