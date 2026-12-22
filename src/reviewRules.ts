@@ -501,7 +501,8 @@ export function reviewFight(f: Fight, r: Roster) {
     if (e.src !== e.dst && player(e.src) && splashes[id]?.fight === f.encounter) {
       const key = e.src + '|' + id
       const group = splash.get(key)
-      if (!group || e.t - group.at(-1)!.t > 2) {
+      // Two seconds between ticks are often a few milliseconds more in the log.
+      if (!group || e.t - group.at(-1)!.t > 2.2) {
         const aura = [1269555, 1286298, 1286299]
         const prior =
           id === 1298630

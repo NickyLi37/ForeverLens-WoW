@@ -103,6 +103,20 @@ const checks = [
   ['encoded payload', /[a-zA-Z0-9+/=]{2048}/],
   ['local snapshot', /data-mode=["']private["']>[a-zA-Z0-9+/=]{16,}/],
 ]
+// A pushed message is public for good too, and Git writes the folder of a merged clone into it.
+// Name the commits and what was found, never the text.
+if (ask('rev-parse', '--verify', '--quiet', 'HEAD')) {
+  const told = git(['log', '--format=%h%x00%B%x01', range])
+    .toString('utf8')
+    .split('\x01')
+    .flatMap((entry) => {
+      const [id, message = ''] = entry.trim().split('\0')
+      const found = checks.find(([, pattern]) => pattern.test(message))
+      return found ? [id + ' (' + found[0] + ')'] : []
+    })
+  if (told.length)
+    throw Error('Unpublished commits with private data in the message: ' + told.join(', ') + '. Reword them.')
+}
 // New styles take their colours from src/tokens.css. Older style sheets still
 // spell some out. Each has a ceiling here, and a ceiling only ever comes down.
 const spelledColours = {

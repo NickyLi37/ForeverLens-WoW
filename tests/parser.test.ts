@@ -55,7 +55,7 @@ test('最后一击与死亡可晚于击杀标记，计入终点，结束后无�
 })
 
 test('首领的名字和战斗名不同时，击杀后落地的最后一击也计入', () => {
-  for (const [encounter, npc] of [[3478, 260202], [3499, 261811]]) {
+  for (const [encounter, npc] of [[3478, 260202], [3499, 253218], [3499, 261811]]) {
     const unit = `Creature-0-1-1-1-${npc}-0000000001`
     const swap = (row: string) => row.replace('9001', String(encounter)).replace('Creature-1,"对手"', unit + ',"首领本人"')
     const { fights } = parse(
@@ -336,6 +336,32 @@ test('打在敌方护盾上的伤害归出手者，同一击只算一次，未�
     [[player, player, '护体', 40, '重击']],
   )
   assert.equal(f.events.filter((e) => e.kind === 'miss').length, 4)
+})
+
+test('有的护盾在自己那行多记一点，仍和同一击合成一行，跳伤也认得出', () => {
+  const ward = foe + ',77,"护盾",2,'
+  const spell = member + ',' + foe + ',1,"法术",4,'
+  const [f] = parse([
+    '01.0008 ' + start,
+    '02.0008 SPELL_AURA_APPLIED,' + foe + ',' + foe + ',77,"护盾",2,BUFF',
+    '03.0008 SPELL_ABSORBED,' + spell + ward + '190,190,nil',
+    '03.0008 SPELL_PERIODIC_MISSED,' + spell + 'ABSORB,nil,189,190,nil',
+    '04.0008 SPELL_ABSORBED,' + spell + ward + '91,121,nil',
+    '04.0008 SPELL_DAMAGE,' + spell + '30,121,-1,4,0,0,90,nil,nil,nil,ST',
+    // Two points apart is another hit.
+    '05.0008 SPELL_ABSORBED,' + spell + ward + '52,80,nil',
+    '05.0008 SPELL_DAMAGE,' + spell + '30,80,-1,4,0,0,50,nil,nil,nil,ST',
+    '11.0008 ' + kill,
+  ]).fights
+  assert.deepEqual(
+    f.events.filter((e) => e.kind === 'damage').map((e) => [e.t, e.amount, e.shield, e.periodic]),
+    [
+      [2, 190, 190, true],
+      [3, 121, 91, undefined],
+      [4, 52, 52, undefined],
+      [4, 30, undefined, undefined],
+    ],
+  )
 })
 
 test('护盾移除时日志写明还剩多少，普通光环没有这个数', () => {

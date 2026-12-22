@@ -277,6 +277,8 @@ test('恶臭瘴气前两跳躲不开，第 4.2 秒后仍波及队友才计入本
   assert.deepEqual(owners(carry(2, 4, 4.25)), ['a'])
   assert.deepEqual(owners(carry(2, 4, 6)), ['a'])
   assert.deepEqual(owners(carry(1.5, 3, 4.5)), ['a'])
+  // The client writes ticks a few milliseconds late. One walk stays one record.
+  assert.deepEqual(owners(carry(2.004, 4.011, 6.013, 8.02, 10.021)), ['a'])
   // The two early ticks stay with the team when he walks clear and comes back later.
   assert.deepEqual(owners(carry(1.5, 6)), [undefined, 'a'])
   // It never expires, so a splash long after the debuff still belongs to the carrier.

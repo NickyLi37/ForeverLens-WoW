@@ -59,7 +59,7 @@ const encounterUnits = new Map<number, number[]>([
   [3063, [10429, 10339]], // 雷德·黑手与盖斯
   [3760, [16101, 16102]], // 亚雷恩和索托斯
   [3478, [260202]], // 不死守护者, led by Deathless Marrow
-  [3499, [261811]], // 暴掠龙猎手, led by Tor'Rel
+  [3499, [253218, 261811]], // 暴掠龙猎手: Izha'Rel, Tor'Rel
   [3484, [259907]], // 阿梅斯拉克斯
   [3491, [259867]], // 寒嚎
   [3486, [259904]], // 长者纠爪
@@ -534,7 +534,8 @@ function reconcileShields(p: Pull) {
     let match: LogEvent | undefined
     for (const x of rows.get(key(e)) ?? []) {
       const away = Math.abs(x.t - e.t)
-      if (p.absorbed.get(x) !== e.shield || away > SAME_HIT) continue
+      // Some shields log one point more in their own row. A hit that is folded already has no value.
+      if (!(Math.abs(p.absorbed.get(x)! - e.shield) <= 1) || away > SAME_HIT) continue
       if (!match || (x.kind === match.kind ? away < Math.abs(match.t - e.t) : x.kind === 'damage'))
         match = x
     }

@@ -134,6 +134,30 @@ test('发布检查点出尚未发布的私人邮箱提交，给出的命令能�
   assert.ok(repair(fresh, fresh.preflight()).endsWith(' HEAD'))
 })
 
+test('发布检查也读提交说明，点出带本机目录的提交，不显示目录', (t) => {
+  const repo = repository(t)
+  const folder = ['', 'Users', 'secret', 'Source'].join('/')
+  const say = (message) => {
+    repo.commit()
+    repo.git('commit', '-q', '--amend', '-m', message)
+    return repo.git('rev-parse', '--short', 'HEAD')
+  }
+  const old = say("Merge branch 'main' of " + folder)
+  repo.git('remote', 'add', 'origin', home)
+  repo.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  const good = say("Merge branch 'main' of ../Source\n\nRead logs from every time zone")
+  assert.doesNotMatch(repo.preflight(), /private data/)
+
+  const subject = say("Merge branch 'main' of " + folder + ' into release')
+  const body = say('Read logs from every time zone\n\nTried with ' + folder + '/Logs')
+  const output = repo.preflight()
+  assert.ok(
+    output.includes('message: ' + body + ' (personal path), ' + subject + ' (personal path).'),
+    output,
+  )
+  assert.ok(!output.includes(old) && !output.includes(good))
+})
+
 test('只有公开仓库的 main 算已发布，旧私有仓库里的提交照样检查', (t) => {
   const repo = repository(t)
   repo.git('remote', 'add', 'origin', 'https://github.com/NickyLi37/ForeverLens.git')

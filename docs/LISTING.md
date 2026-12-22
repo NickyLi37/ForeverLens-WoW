@@ -29,7 +29,7 @@ Try It Right Away
 Type /fl demo outside combat to load a sample boss report and test the layout (type /fl demo again to exit).
 
 Notes & Compatibility
-- Built for WoW Forever 1.60.1 only (Interface 16001). Standalone, with no external app, account, or required libraries.
+- Built for WoW Forever 1.60.1 only (Interface 16001 and 16002). Standalone, with no external app, account, or required libraries.
 - Post-combat stats rely on the data the game client exposes after combat ends. If the client updates late, the addon refreshes automatically without mixing pulls.
 - Combat logs stay locally on your PC and are never uploaded. Built for raid review only, with no player scoring or recruitment filters.
 
@@ -37,7 +37,7 @@ Notes & Compatibility
 
 1.0.2
 
-- Boss kills and wipes are recognized again. The game client writes "(!) " before the names of boss fights, which hid every result, the wipe filter and the loot button.
+- Boss kills and wipes are recognized again. The game client writes "(!) " before the names of boss fights, which hid every result, emptied the wipe list and removed the loot button.
 - Names stay in a report after members leave the group.
 - Deaths show the health before each hit in numbers and percent, who dealt it, and the game's own names for falls and lava.
 - Clearer ranks, and bars no longer run through the numbers.
@@ -47,7 +47,7 @@ Notes & Compatibility
 
 - Added automatic dungeon and raid combat logging with /fl status and per-character toggle.
 - Added post-combat boss glance card and full /fl report panel (Overview, Damage, Healing, Damage Taken, Interrupts & Dispels, Deaths).
-- Added /fl guide and /fl loot covering 267 bosses and 1,682 drops with role tips and native tooltips.
+- Added /fl guide and /fl loot covering 267 bosses and 1,715 drops with role tips and native tooltips.
 - Added /fl demo sample mode, Light/Dark themes, 70%-135% UI scaling, and 10-locale client support.
 
 ### Preview caption
@@ -78,7 +78,7 @@ ForeverLens 无限战纪是一款专为《魔兽世界：无限》（1.60.1）�
 - 外观与细节：自动跟随客户端语言，支持深色/浅色主题、70%-135% 窗口缩放、隐藏队员姓名和小地图图标开关（/fl icon）。
 
 说明
-- 仅适配《魔兽世界：无限》1.60.1（Interface 16001），无必装前置库，免费独立运行。
+- 仅适配《魔兽世界：无限》1.60.1（Interface 16001、16002），无必装前置库，免费独立运行。
 - 战报数据来自游戏脱战后开放的统计接口，客户端延迟返回时会自动刷新，不会把上一把的数据串进来。
 - 日志全部由游戏保存在你本机，插件绝不上传任何数据，也不做个人评分或招募筛选。
 
@@ -86,9 +86,9 @@ ForeverLens 无限战纪是一款专为《魔兽世界：无限》（1.60.1）�
 
 1.0.2
 
-- 首领战的击杀和未击杀恢复正常。客户端会在首领战名字前加「(!) 」，旧版因此认不出来，只看未击杀的列表和「看掉落」按钮都不出现。
+- 首领战的击杀和未击杀恢复正常。客户端会在首领战名字前加「(!) 」，旧版因此认不出来：「只看未击杀」的列表是空的，「看掉落」按钮也不出现。
 - 队友退组后，战报里的名字不再丢失。
-- 阵亡页写明受击前的生命和百分比、是谁打的，摔死和岩浆用游戏自带的名称。
+- 阵亡页写明受击前的生命和百分比、是谁打的，摔死和岩浆也写明死因。
 - 名次更清楚，色条不再穿过数字。
 - 去掉 33 张只有商人出售的图纸，更正 6 篇团本攻略。
 
@@ -96,7 +96,7 @@ ForeverLens 无限战纪是一款专为《魔兽世界：无限》（1.60.1）�
 
 - 支持进团本与五人本自动开启战斗日志，可用 /fl status 检查记录状态。
 - 新增打完 Boss 战后速览卡与 /fl 完整战报（伤害、治疗、承伤、打断驱散、死亡详情）。
-- 新增 /fl guide 分职责攻略与 /fl loot 掉落查询，覆盖 267 个副本 Boss 与 1,682 件物品。
+- 新增 /fl guide 分职责攻略与 /fl loot 掉落查询，覆盖 267 个副本 Boss 与 1,715 件物品。
 - 支持 /fl demo 演示模式、深浅主题切换、70%-135% 界面缩放与隐藏队友名字。
 
 ### 预览图注
@@ -128,7 +128,7 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 
 ### Reviewer note
 
-Standalone WoW Forever 1.60.1 addon (Interface: 16001). Extract the ZIP directly into _forever_\Interface\AddOns\. It contains a single ForeverLens folder with readable Lua, TGA textures, LICENSE, and NOTICE.
+Standalone WoW Forever 1.60.1 addon (Interface: 16001, 16002). Extract the ZIP directly into _forever_\Interface\AddOns\. It contains a single ForeverLens folder with readable Lua, TGA textures, LICENSE, and NOTICE.
 
 To test outside combat: /fl demo (toggle sample report), /fl guide 3349 (boss guide and loot), /fl logs (local logging instructions).
 

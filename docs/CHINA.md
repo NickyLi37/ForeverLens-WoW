@@ -11,7 +11,7 @@
 ## 提交材料速查
 
 - **名称与简介**：名称填「ForeverLens 无限战纪 - 战斗日志复盘工具」，简介可直接从[上架文案](LISTING.md)复制。
-- **版本与分类**：选「魔兽世界 → 无限」，分类建议选「副本&团队」或「职业战斗」。版本号填 `1.0.2`，目标客户端为无限服 1.60.1（Interface 16001），与 [ForeverLens.toc](../addon/ForeverLens/ForeverLens.toc) 和[更新记录](../CHANGELOG.md)一致。
+- **版本与分类**：选「魔兽世界 → 无限」，分类建议选「副本&团队」或「职业战斗」。版本号填 `1.0.2`，目标客户端为无限服 1.60.1（Interface 16001、16002），与 [ForeverLens.toc](../addon/ForeverLens/ForeverLens.toc) 和[更新记录](../CHANGELOG.md)一致。
 - **上传文件**：只传[上架工作单](SUBMISSION.md)里的 `ForeverLens-Store-1.0.2.zip`，解压后直接就是 `ForeverLens/ForeverLens.toc`。别把桌面安装包、离线网页或整个作者资料包传上去。
 - **预览图**：打开 `Start.html` 切换平台和语言挑图，也可直接从各平台 `Gallery` 文件夹选取。如平台要求游戏实拍图，进游戏敲 `/fl demo` 和 `/fl guide 3349` 截就行（命令见[双端指南](ADDON.md)）。
 - **合规与边界**：免费开源、无广告和付费墙，不做玩家打分或招募筛选，不上传玩家日志（符合[国服插件公告](https://wow.blizzard.cn/news/20260924/43790_1314928.html)和[无限团本治理总则](https://wow.blizzard.cn/news/20261208/43836_1322233.html)）。原创代码按 [MIT](../LICENSE) 开源。

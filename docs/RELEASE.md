@@ -25,7 +25,7 @@ From a clean, verified Full Art checkout with Python 3.11+ and 7-Zip available, 
 ```powershell
 $env:FOREVERLENS_PROFILE = 'full'
 npm.cmd run preflight
-npm.cmd run release:full
+npm.cmd run release:full -- --submission
 git.exe write-tree
 ```
 
@@ -41,7 +41,7 @@ git.exe write-tree
 | `ForeverLens-Submission-<version>.zip` | Optional author materials including the Store ZIP. Extract first and open `Start.html`. Keep the complete kit with the author. |
 | `BUILD-INFO.json`, `SHA256SUMS` | Git tree ID, art profile, versions, lockfile digest, and SHA-256 hashes (consistency check only; installer is unsigned). |
 
-To include the two optional files, run `npm.cmd run release:full -- --submission` in place of `release:full` above in a fresh checkout. It builds and checks a separate addon, runs the Lua suites against the extracted ZIP, renders 24 labeled previews with a local browser, verifies the offline kit and records the Store digest. Run the [complete locale and layout checks](../TESTING.md) in a separate build before release. See [platform steps and remaining manual checks](SUBMISSION.md). No command here submits a listing.
+`--submission` makes the Store ZIP, which the README links to, and the author kit. Leave it out only for a release without a new addon. It builds and checks a separate addon, runs the Lua suites against the extracted ZIP, renders 24 labeled previews with a local browser, verifies the offline kit and records the Store digest. Run the [complete locale and layout checks](../TESTING.md) in a separate build before release. See [platform steps and remaining manual checks](SUBMISSION.md). No command here submits a listing.
 
 Verify a release folder against a trusted `SHA256SUMS` with PowerShell.
 
