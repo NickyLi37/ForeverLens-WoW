@@ -517,7 +517,7 @@ setup()
 session(8,"Boss",104,20)
 F.results[8]={encounter=3341,result="wipe",size=20}
 Data[8][9].combatSources[1].classFilename="HUNTER"
-Recaps[1][2].currentHP=400
+Recaps[1][1].currentHP,Recaps[1][1].overkill=400,-1
 F.refresh(true);F.open("Deaths")
 assert(F.current.stats.Deaths.pending==1 and #F.current.review.group==0)
 local v=F.sections.Deaths.frame
@@ -528,7 +528,7 @@ tab("Overview")
 local o=F.sections.Overview.frame
 assert(o.deaths.head.figure.text:find("1 待核") and o.deaths.rows[1].cause.text=="待核实")
 assert(o.headline.text:find("01:04") and not o.headline.text:find("8 秒"))
-Recaps[1][2].currentHP=0
+Recaps[1][1].currentHP=90
 F.refresh(true)
 assert(not F.current.stats.Deaths.pending and #F.current.review.group==3 and F.current.review.count==3)
 assert(o.headline.text:find("8 秒") and o.deaths.rows[1].cause.text=="Starfall")
@@ -2340,7 +2340,7 @@ assert(head.name.text=="荒野之王" and head.badge.caption.text=="击杀" and 
 assert(head.sub.text=="海加尔峰  ·  40 人  ·  01:40" and head.badge.x>=head.name.x+head.name.w)
 assert(r.per.text=="秒伤" and r.rows[17].shown and r.thumb.bar.shown and not r.rows[18])
 assert(r.rows[1].cells[1].text=="4.9%" and r.rows[1].cells[2].text=="40.0k" and r.rows[1].cells[3].text=="400")
-assert(r.rows[1].bar.w==436 and math.abs(r.rows[2].bar.w-436*39/40)<.001 and r.rows[1].chosen.shown and not r.rows[2].chosen.shown)
+assert(r.rows[1].bar.w==282 and r.rows[1].bar.w<r.rows[1].cells[1].x and math.abs(r.rows[2].bar.w-282*39/40)<.001 and r.rows[1].chosen.shown and not r.rows[2].chosen.shown)
 assert(r.rows[2].me.shown and not r.rows[1].me.shown and r.rows[2].tip:find("我  ·  Test2",1,true) and r.rows[2].tip:find("39000"))
 assert(d.name.text=="Test1" and d.figure.text=="400" and d.unit.text=="秒伤  ·  总量 40.0k" and d.sub.text=="第 1 名  ·  全队占比 4.9%")
 assert(d.rows[1].name.text=="近战攻击" and d.rows[1].share.text=="60.0%" and d.rows[1].total.text=="24.0k")
@@ -2418,11 +2418,12 @@ fallen[1].deathTimeSeconds=100
 fallen[2].deathTimeSeconds=103
 fallen[3].deathTimeSeconds=106
 fallen[4]={sourceGUID="A4",name="Test4",classFilename="MAGE",totalAmount=1,deathRecapID=4,deathTimeSeconds=190}
-Recaps[4]={{event="SPELL_DAMAGE",timestamp=100,spellId=123,spellName="Other",amount=70,currentHP=0}}
+-- Zero health means that the client does not know it.
+Recaps[4]={{event="SPELL_DAMAGE",timestamp=100,spellId=123,spellName="Other",amount=70,overkill=0,currentHP=0}}
 for i=4,12 do
     Recaps[1][i]={event="SPELL_DAMAGE",timestamp=100-(i-3)*.9,spellId=1294728,spellName="Starfall",amount=10*i,currentHP=500+i}
 end
-Recaps[1][2].overkill=40
+Recaps[1][1].overkill=40
 F.refresh(true);F.open("Deaths")
 local ui=F.ui
 local v=F.sections.Deaths.frame
@@ -2440,20 +2441,21 @@ assert(v.rows[1].time.text=="01:40" and v.rows[1].cause.text=="Starfall" and v.r
 assert(v.rows[4].time.text=="03:10" and v.rows[4].cause.text=="Other" and not v.rows[5].shown and not v.thumb.bar.shown)
 assert(d.name.text=="Test1" and d.sub.text:find("01:40 阵亡") and #d.rows==5)
 -- Twelve records in the recap; only those inside five seconds are listed.
-assert(d.total==8 and d.rows[1].when.text=="0.0s" and d.rows[1].fatal.shown and d.rows[1].hp.text=="0" and d.rows[1].amount.text=="-90")
-assert(d.rows[2].when.text=="-0.8s" and d.rows[2].amount.text=="+100" and not d.rows[2].fatal.shown and d.thumb.bar.shown)
-assert(d.rows[3].when.text=="-0.9s" and d.rows[3].amount.text=="-40" and d.rows[3].hp.text=="504")
-assert(d.note.text=="只列出倒地前 5 秒，另有 4 条更早的记录。" and d.rows[1].tip:find("过杀 40") and d.rows[1].tip:find("#1294728",1,true))
+assert(d.total==8 and d.rows[1].when.text=="0.0s" and d.rows[1].fatal.shown and d.rows[1].hp.text=="80  20%" and d.rows[1].amount.text=="-90")
+assert(d.rows[2].when.text=="-0.8s" and d.rows[2].amount.text=="+50" and not d.rows[2].fatal.shown and d.thumb.bar.shown)
+assert(d.rows[3].when.text=="-0.9s" and d.rows[3].amount.text=="-40" and d.rows[3].hp.text=="504  100%")
+assert(d.note.text=="只列出倒地前 5 秒，另有 4 条更早的记录。" and d.rows[1].tip:find("过杀 40") and d.rows[1].tip:find("#1294728",1,true)
+    and d.rows[1].tip:find("来自 Eclipse") and d.rows[1].tip:find("受击前生命 80  20%%"))
 wheel(d,-1)
 assert(ui.offsetR==2 and d.rows[1].when.text=="-0.9s" and d.rows[5].when.text=="-4.5s" and d.rows[5].amount.text=="-80")
 wheel(d,-1)
-assert(ui.offsetR==3 and d.rows[5].when.text=="-4.7s" and d.rows[5].name.text=="近战攻击" and d.rows[5].amount.text=="-130")
+assert(ui.offsetR==3 and d.rows[5].when.text=="-4.7s" and d.rows[5].name.text=="近战攻击 · Night Elf Ghoul" and d.rows[5].amount.text=="-130")
 wheel(d,1);wheel(d,1)
 assert(ui.offsetR==0 and d.heading.text=="如何提升" and d.advice.text~="" and d.heading.y>=d.note.y+d.note.h and d.advice.y>=d.heading.y+d.heading.h)
 assert(d.advice.y+d.advice.h<=d.h and d.note.y>=d.rows[5].y+d.rows[5].h)
 click(v.rows[4])
 assert(ui.selected==4 and d.name.text=="Test4" and d.total==1 and not d.rows[2].shown and not d.thumb.bar.shown)
-assert(marks[4].h>marks[1].h and d.note.text:find("向前回看") and v.rows[4].tip:find("03:10") and d.rows[1].name.text=="Other")
+assert(marks[4].h>marks[1].h and d.note.text:find("向前回看") and v.rows[4].tip:find("03:10") and d.rows[1].name.text=="Other" and d.rows[1].hp.text=="" and d.rows[1].fatal.shown)
 -- From the member's own line, the death link returns here.
 tab("DamageDone")
 local r=F.sections.Ranking.frame
@@ -2481,7 +2483,7 @@ local calls=ApiCalls
 local visible=left.visible
 assert(left.total==30 and visible<=17 and left.rows[visible].shown and (visible==17 or not left.rows[visible+1].shown))
 assert(left.rows[1].name.text=="Test1" and left.rows[1].cells[1].text=="30000" and left.rows[1].fold.shown and not left.rows[1].spell)
-assert(left.rows[1].bar.w==388 and left.rows[2].me.shown and left.thumb.bar.shown)
+assert(left.rows[1].bar.w==left.rows[1].cells[1].x-6 and left.rows[2].me.shown and left.thumb.bar.shown)
 click(left.rows[1])
 assert(ApiCalls==calls+1 and left.total==32 and left.rows[2].spell and left.rows[3].spell and not left.rows[4].spell)
 assert(left.rows[2].name.text=="星辰坠落" and left.rows[2].cells[1].text=="18000" and left.rows[2].tip:find("#1294728",1,true))
@@ -2813,7 +2815,7 @@ tab("DamageDone")
 for _,row in ipairs(rows) do row.amountPerSecond=nil end
 F.refresh(true)
 assert(r.rows[1].name.text=="Test1" and r.rows[1].cells[2].text=="5000" and r.rows[1].cells[3].text=="" and r.per.text=="")
-assert(d.name.text=="Test1" and d.figure.text=="5000" and d.unit.text=="Damage" and r.rows[1].bar.w==436)
+assert(d.name.text=="Test1" and d.figure.text=="5000" and d.unit.text=="Damage" and r.rows[1].bar.w==282)
 assert(d.cells.DamageDone.heading.text=="Damage" and d.cells.DamageDone.caption.text=="5000")
 Data[12][2].durationSeconds=100
 F.refresh(true)
@@ -2827,7 +2829,7 @@ assert(ui.report.sub.text=="ForeverLens  ·  01:40")
 setup()
 session(14,"Boss",100,10)
 Data[14][9].combatSources[2].classFilename="HUNTER"
-Recaps[2][2].currentHP=250
+Recaps[2][1].currentHP,Recaps[2][1].overkill=250,-1
 F.refresh(true);F.open("Deaths")
 local ui=F.ui
 local data=F.current.stats.Deaths
@@ -3067,7 +3069,7 @@ assert(not F.demo and head.all.shown and F.current.id==0 and F.tab=="DamageTaken
 assert(ui.offset==3 and ui.selected==20 and d.name.text=="Test2")
 click(d.cells.Deaths)
 local v=F.sections.Deaths.frame
-assert(F.tab=="Deaths" and ui.selected==2 and v.detail.name.text=="Test2" and v.detail.rows[1].hp.text=="0")
+assert(F.tab=="Deaths" and ui.selected==2 and v.detail.name.text=="Test2" and v.detail.rows[1].hp.text=="80  20%")
 tab("Overview")
 click(F.sections.Overview.frame.healing.head)
 assert(F.tab=="HealingDone" and ui.selected==1 and not ui.focus)
@@ -3461,3 +3463,110 @@ Restriction=true;advance(6);assert(reads==0)
 Restriction=false;Available=false;advance(4);assert(reads==0)
 Available=true;F.refresh(true)
 assert(reads>0 and not F.current.preview and not F.current.stats)
+
+-- CASE Boss fights keep the client's own mark, so results, filters and advice find them
+setup()
+start("Eclipse");advance(104)
+session(0,"Eclipse",104,20)
+assert(Sessions[1].name=="(!) Eclipse")
+finish("Eclipse",0);advance(7)
+assert(F.current.id==0 and F.current.result=="wipe" and F.current.name=="Eclipse" and F.current.encounter==3341)
+assert(F.ui.glance.shown and F.ui.glance.result.text=="未击杀" and F.ui.glance.headline.text:find("8 秒"))
+start("月蚀女祭司");advance(90);session(1,"月蚀女祭司",90,20);finish("月蚀女祭司",1);advance(7)
+assert(F.current.id==1 and F.current.result=="kill" and F.bossFor(F.current)==F.encounters[3341] and F.ui.glance.loot.shown)
+session(2,"Restless Shade",31,5)
+F.refresh();F.open("picker")
+local box=F.ui.picker
+assert(box.rows[1].group.text=="海加尔峰" and box.rows[2].title.text=="月蚀女祭司" and box.rows[3].title.text=="Eclipse" and box.rows[4].fold==1)
+click(box.filter.items[3])
+assert(box.rows[2].title.text=="Eclipse" and box.rows[2].result.text=="未击杀" and not box.rows[3].shown)
+
+-- CASE A marked fight under an unlisted name takes the result, a marked boss of another name does not
+setup()
+start("Eclipse");advance(60)
+Sessions[1]={sessionID=4,name="(!) Someone Else",durationSeconds=61}
+session(5,"Trash",60,5)
+Data[4],Details[4]=Data[5],Details[5]
+finish("Eclipse",0);advance(7)
+assert(F.current.id==4 and F.current.result=="wipe" and F.current.name=="Someone Else")
+local p={name="月蚀女祭司",encounter=3341,duration=60,before={}}
+assert(not F.correlate(p,{{id=6,name="荒野之王",duration=60,boss=true}}))
+assert(not F.correlate(p,{{id=6,name="Someone Else",duration=60}}))
+assert(not F.correlate(p,{{id=6,name="Someone Else",duration=90,boss=true}}))
+assert(not F.correlate(p,{{id=6,name="Someone Else",duration=60,boss=true},{id=7,name="Another",duration=61,boss=true}}))
+-- A boss the catalogue does not list is still a boss fight, with or without a result.
+F.resetSessions();Sessions={{sessionID=9,name="(!) Azuregos",durationSeconds=200}}
+F.refresh();F.open("picker")
+assert(F.ui.picker.rows[1].group.text=="其他首领战" and F.ui.picker.rows[2].title.text=="Azuregos")
+
+-- CASE Members keep their names after leaving, even if nothing was open when the fight ended
+setup()
+F.db.glance="off"
+start("Eclipse");advance(104)
+session(0,"Eclipse",104,5)
+finish("Eclipse",1);advance(7)
+assert(not F.ui.root and not (F.ui.glance and F.ui.glance.shown))
+leave("A1","A3")
+Zone="none";fire("ZONE_CHANGED_NEW_AREA");advance(30)
+SlashCmdList.FOREVERLENS("")
+F.open("DamageDone")
+local r=F.sections.Ranking.frame
+assert(F.current.result=="kill" and r.rows[1].name.text=="Test1" and r.rows[3].name.text=="Test3")
+click(F.ui.report.reload)
+assert(r.rows[1].name.text=="Test1" and r.rows[3].name.text=="Test3" and r.rows[1].cells[2].text=="5000")
+tab("Deaths")
+assert(F.sections.Deaths.frame.detail.name.text=="Test1")
+-- A fight that was never read shows the numbers without inventing names.
+session(1,"Trash",30,3);leave("A2")
+F.refresh(true);F.open("DamageDone")
+assert(F.current.id==1 and r.rows[2].name.text=="我")
+click(F.ui.report.older)
+assert(F.current.id==0 and r.rows[1].name.text=="Test1")
+
+-- CASE Late rows of a boss fight are read without a viewer, then the segment is left alone
+setup()
+F.db.glance="off"
+start("Eclipse");advance(60)
+session(0,"Eclipse",60,2)
+finish("Eclipse",0);advance(1)
+assert(F.cache[0] and #F.cache[0].stats.DamageDone.rows==2)
+session(0,"Eclipse",60,20);table.remove(Sessions,1)
+advance(6)
+assert(#F.cache[0].stats.DamageDone.rows==20 and F.current==F.cache[0])
+local calls=ApiCalls
+advance(40)
+assert(ApiCalls==calls)
+-- A segment that is recognized late gets its second read too.
+start("Eclipse");advance(50);finish("Eclipse",1)
+advance(5.5);session(1,"Eclipse",50,3);advance(1)
+assert(F.current.id==1 and F.current.result=="kill")
+session(1,"Eclipse",50,20);table.remove(Sessions)
+advance(5)
+assert(#F.cache[1].stats.DamageDone.rows==20)
+
+-- CASE A recap shows the health before each event, falls and lava by name, and who dealt the hit
+setup()
+session(3,"月蚀女祭司",200,5)
+F.results[3]={encounter=3341,result="wipe",size=5}
+Recaps[1]={
+    {event="SWING_DAMAGE",timestamp=100,amount=27,overkill=14,currentHP=13,sourceName="Molten Elemental",hideCaster=false},
+    {event="SWING_DAMAGE",timestamp=98,amount=300,overkill=-1,currentHP=313,sourceName="Molten Elemental"},
+}
+Recaps[2]={{event="ENVIRONMENTAL_DAMAGE",timestamp=100,amount=5200,overkill=1700,currentHP=3500,environmentalType="Falling",hideCaster=true,sourceName="?"}}
+Recaps[3]={
+    {event="ENVIRONMENTAL_DAMAGE",timestamp=100,amount=600,overkill=0,currentHP=600,environmentalType="Lava"},
+    {event="ENVIRONMENTAL_DAMAGE",timestamp=99,amount=50,overkill=-1,currentHP=0,environmentalType="Unheard"},
+}
+F.refresh(true);F.open("Deaths")
+local v=F.sections.Deaths.frame
+local d=v.detail
+assert(v.rows[1].cause.text=="近战攻击" and v.rows[1].over.text=="14" and v.rows[1].tip:find("Molten Elemental"))
+assert(d.rows[1].name.text=="近战攻击 · Molten Elemental" and d.rows[1].hp.text=="13  3%" and d.rows[1].fatal.shown)
+assert(d.rows[2].hp.text=="313  78%" and not d.rows[2].fatal.shown and d.rows[2].tip:find("来自 Molten Elemental"))
+click(v.rows[2])
+assert(v.rows[2].cause.text=="坠落" and d.rows[1].name.text=="坠落" and d.rows[1].fatal.shown and d.rows[1].hp.text=="3500  100%")
+assert(d.rows[1].icon.tex.iconID:find("quickrecovery") and not d.rows[1].tip:find("来自"))
+click(v.rows[3])
+assert(v.rows[3].cause.text=="Lava" and d.rows[1].fatal.shown and v.rows[3].over.text=="")
+assert(d.rows[2].name.text=="环境伤害" and d.rows[2].hp.text=="" and not d.rows[2].fatal.shown)
+for _,row in ipairs(F.current.stats.Deaths.rows) do assert(not row.unconfirmed) end

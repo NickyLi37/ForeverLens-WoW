@@ -98,14 +98,14 @@ end
 function picker.render(box, locked)
     K.choose(box.filter, box.mode)
     local lines, trash, zone, stale = {}, {}, nil, false
-    -- An encounter with a result is a boss pull even when the catalogue does
-    -- not know the boss. Those are listed together, under no instance.
+    -- A fight with a result or the client's own mark is a boss pull even when
+    -- the catalogue does not know the boss. Those are listed under no instance.
     local other = {name=T("其他首领战","Other boss fights")}
     local native=box.native and F.unlinked and F.current==F.unlinked and box.mode==1
     for index, item in ipairs(F.history) do
         local boss = F.bossFor(item)
         stale = stale or item.unreadable or false
-        local place = boss and boss.zone or (item.result and other) or nil
+        local place = boss and boss.zone or ((item.result or item.boss) and other) or nil
         if native then
             if item.id then lines[#lines+1]={item=item,index=index,boss=boss} end
         elseif place and (box.mode ~= 3 or item.result == "wipe") then

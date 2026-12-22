@@ -2,14 +2,14 @@
 local _, F = ...
 if not F.active then return end
 local T = F.T
-F.history, F.cache, F.known, F.results, F.seen = {}, {}, {}, {}, {}
+F.history, F.cache, F.kept, F.known, F.results, F.seen = {}, {}, {}, {}, {}, {}
 F.tab = "Overview"
 local demoReturn
 local function invalidate()
     demoReturn=nil
-    F.history, F.cache, F.known, F.results, F.seen = {}, {}, {}, {}, {}
+    F.history, F.cache, F.kept, F.known, F.results, F.seen = {}, {}, {}, {}, {}, {}
     F.pending, F.selected, F.current, F.baseline, F.demo = nil, nil, nil, nil, nil
-    F.hint, F.unlinked, F.index = nil, nil, nil
+    F.hint, F.unlinked, F.index, F.fight = nil, nil, nil, nil
 end
 function F.resetSessions()
     invalidate()
@@ -49,7 +49,9 @@ function F.correlate(p, available)
         -- The meter appends a pull number. A boss name occurring inside a
         -- different name is not evidence, even if both pulls took as long.
         local name = F.segmentKey(item.name)
-        local matches = name==token or (boss and F.named[name]==boss)
+        -- Two boss fights cannot overlap. A new fight with the client's mark
+        -- is this pull, even under a name the catalogue does not list.
+        local matches = name==token or (boss and F.named[name]==boss) or (item.boss and item.duration and not F.named[name])
         if not matches and boss and not F.named[name] and token:find("·",1,true) then
             matches = name:gsub("・",""):gsub("·","")==token:gsub("·","")
         end
@@ -201,6 +203,7 @@ function F.refresh(force, fromTimer)
         for sid, snap in pairs(F.cache) do
             if not ids[sid] then snap.expired = true; F.cache[sid] = nil end
         end
+        for sid in pairs(F.kept) do if not ids[sid] then F.kept[sid] = nil end end
         for sid in pairs(F.results) do if not ids[sid] then F.results[sid] = nil end end
         if p then
             match = F.correlate(p, available)
@@ -208,6 +211,7 @@ function F.refresh(force, fromTimer)
                 F.results[match.id] = {result = p.result, encounter = p.encounter, size = p.size}
                 F.cache[match.id] = nil
                 F.pending = nil
+                F.fight = {id = match.id, at = GetTime()}
             elseif GetTime() - p.ready >= 5 then
                 F.pending = nil
             end
@@ -222,6 +226,17 @@ function F.refresh(force, fromTimer)
             if #nextList < 30 then nextList[#nextList+1] = item end
         end
         F.history = nextList
+        -- Read a finished boss fight in full although nothing shows it yet, and
+        -- again while late rows arrive. Whoever leaves the group loses the name.
+        local fight, fresh = F.fight, nil
+        if fight and (match or force) and GetTime()-fight.at<=12 then
+            for _, item in ipairs(nextList) do
+                if item.id==fight.id then
+                    fresh = F.snapshot(item)
+                    if fresh then F.cache[item.id] = fresh end
+                end
+            end
+        end
         if match then
             F.unlinked = nil
         elseif p then
@@ -262,7 +277,9 @@ function F.refresh(force, fromTimer)
                     or (not item.id and F.current~=item)
                 -- A freshly created segment can be incomplete for several seconds.
                 local defer = fromTimer and not F.watching() and not F.glanceWanted(p)
-                if force and defer and not changed and not match and item.id and F.current then
+                if fresh and fresh.id==item.id then
+                    if not changed then F.current = fresh end
+                elseif force and defer and not changed and not match and item.id and F.current then
                     F.current.dirty = true
                 elseif force and item.id and (target == 1 or F.selected == item.id) then
                     F.cache[item.id] = nil

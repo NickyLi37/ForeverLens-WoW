@@ -59,7 +59,7 @@ function deaths.create(parent)
     K.text(d, 10, 46, 78, 20, T("倒地前","Before"), 12, "faint")
     K.text(d, 92, 46, 148, 20, T("事件","Event"), 12, "faint")
     K.text(d, 244, 46, 70, 20, T("数值","Amount"), 12, "faint", "RIGHT")
-    K.text(d, 316, 46, 76, 20, T("剩余生命","Health left"), 12, "faint", "RIGHT")
+    K.text(d, 316, 46, 76, 20, T("受击前生命","HP before"), 12, "faint", "RIGHT")
     K.line(d, 1, 66, 402)
     d.rows = {}
     for i = 1, eventRows do
@@ -108,13 +108,16 @@ local function detail(d, s, row)
             b.fatal:SetShown(e.fatal or false)
             b.when:SetText(e.delta and (e.delta < .05 and "0.0s" or string.format("-%.1fs", e.delta)) or "—")
             b.icon:File(e.icon)
-            b.name:SetText(e.name)
+            -- "Melee" alone does not say who hit.
+            b.name:SetText(e.melee and e.by and (e.name .. " · " .. e.by) or e.name)
             local sign = e.amount and (e.heal and "+" or (e.hit and "-" or "")) or ""
             K.say(b.amount, sign .. fmt(e.amount), e.heal and "green" or (e.hit and "red" or "muted"))
-            K.say(b.hp, e.hp and fmt(e.hp) or "", e.hp == 0 and "red" or "muted")
+            local share = e.share and string.format("%d%%", math.floor(e.share*100+.5))
+            b.hp:SetText(e.hp and (fmt(e.hp) .. (share and "  " .. share or "")) or "")
             b.tip = e.name .. (e.spell and "  #" .. e.spell or "")
+            if e.by then b.tip = b.tip .. T("\n来自 ","\nFrom ") .. e.by end
             if e.amount then b.tip = b.tip .. "\n" .. sign .. e.amount end
-            if e.hp then b.tip = b.tip .. T("\n剩余生命 ","\nHP ") .. e.hp end
+            if e.hp then b.tip = b.tip .. T("\n受击前生命 ","\nHP before ") .. e.hp .. (share and "  " .. share or "") end
             if e.over and e.over > 0 then b.tip = b.tip .. T("\n过杀 ","\nOverkill ") .. e.over end
         end
     end
@@ -192,7 +195,8 @@ function deaths.render(v, s, locked)
                 row.unconfirmed and "gold" or "muted")
             local over = row.lastHit and row.lastHit.over
             b.over:SetText(over and over > 0 and fmt(over) or "")
-            b.tip = name .. "\n" .. F.time(row.time) .. (row.lastHit and ("\n" .. row.lastHit.name) or "")
+            b.tip = name .. "\n" .. F.time(row.time) .. (row.lastHit and ("\n" .. row.lastHit.name
+                .. (row.lastHit.by and " · " .. row.lastHit.by or "")) or "")
             local impact = F.impact(s, "Deaths", row)
             if impact then b.tip = b.tip .. "\n" .. impact end
             if row.unconfirmed then b.tip = b.tip .. T("\n待核实，不参与集中减员分析。","\nUnconfirmed. Excluded from death clusters.") end
