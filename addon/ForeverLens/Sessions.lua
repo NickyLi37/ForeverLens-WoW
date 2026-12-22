@@ -227,13 +227,13 @@ function F.refresh(force, fromTimer)
         end
         F.history = nextList
         -- Read a finished boss fight in full although nothing shows it yet, and
-        -- again while late rows arrive. Whoever leaves the group loses the name.
+        -- again while late rows arrive, after the next fight if that began at once.
+        -- Whoever leaves the group loses the name.
         local fight, fresh = F.fight, nil
-        if fight and (match or force) and GetTime()-fight.at<=12 then
+        if fight and (match or force) and (not fight.again or GetTime()-fight.at<=12) then
             for _, item in ipairs(nextList) do
                 if item.id==fight.id then
-                    fresh = F.snapshot(item)
-                    if not match then fight.again = true end
+                    fresh, fight.again = F.snapshot(item), not match
                     if fresh then F.cache[item.id] = fresh end
                 end
             end

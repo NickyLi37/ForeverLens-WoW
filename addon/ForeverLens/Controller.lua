@@ -116,9 +116,6 @@ events:SetScript("OnEvent",function(_, event, ...)
             F.unlinked.retry,F.unlinked.candidate,F.unlinked.preview=nil,nil,nil
         end
         F.pending=nil
-        -- The next pull came before the second read: read this fight again when it is opened.
-        local early = F.fight and not F.fight.again and F.cache[F.fight.id]
-        if early then early.dirty = true end
         F.inCombat = true
         F.draw()
     elseif event == "PLAYER_REGEN_ENABLED" then

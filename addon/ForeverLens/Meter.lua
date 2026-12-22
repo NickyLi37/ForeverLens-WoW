@@ -104,8 +104,11 @@ local function recap(id)
         -- Health before this event. Zero means that the client does not know it.
         local hp, over = num(read(ev, "currentHP")), num(read(ev, "overkill"))
         if hp == 0 then hp = nil end
-        local by = read(ev, "hideCaster") ~= true and str(read(ev, "sourceName")) or nil
-        local from = str(read(ev, "sourceGUID"))
+        -- Only a creature is named. The client credits some boss abilities to the
+        -- member who carries them, and "Hide names" has to hold here as well.
+        local from = str(read(ev, "sourceGUID")) or ""
+        local mob = from:find("^Creature%-") or from:find("^Vehicle%-")
+        local by = mob and read(ev, "hideCaster") ~= true and str(read(ev, "sourceName")) or nil
         if ts and (not last or ts > last) then last = ts end
         if amount or spell or kind ~= "" then
             entries[#entries + 1] = {
@@ -130,50 +133,38 @@ local function recap(id)
     end
     return entries
 end
--- The client's recap gives every creature a made-up last name, a new one with
--- each hit. What the names of one kind share is the real one, and so is a name
--- that two units have in common. Without either only a known boss is certain.
+-- The client's recap puts a made-up last name behind a creature's name, a new
+-- one with each hit. What the names of one kind share is the real one.
+local function cut(name) return name and name:match("^(.+)[ %-][^ %-]+$") end
+local function begins(name, start)
+    return name:sub(1, #start) == start and (#name == #start or name:find("^[ %-]", #start+1) ~= nil)
+end
 local function creatures(snap, rows)
-    local kinds = {}
+    local kinds, title = {}, F.segmentKey(snap.name or "")
     local function each(fn)
         for _, row in ipairs(rows) do
-            for _, e in ipairs(row.entries or {}) do
-                local kind = e.by and e.from and e.from:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+            for _, e in ipairs(row.entries) do
+                local kind = e.by and e.from:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
                 if kind then fn(e, kind) end
             end
         end
     end
     each(function(e, kind)
-        -- Every beginning of the name that ends with a word. Members' last names
-        -- follow a blank or, in Chinese, a hyphen.
-        local now, had = {from = e.from}, kinds[kind]
-        for stop in e.by:gmatch("[^ %-]+()") do now[#now+1] = e.by:sub(1, stop-1) end
-        if not had then kinds[kind] = now; return end
-        if had[#had] == now[#now] then
-            had.sure = had.sure or had.from ~= now.from
-            return
-        end
-        for i = #had, 1, -1 do
-            if had[i] ~= now[i] then had[i], had.sure = nil, true end
-        end
+        local own = kinds[kind]
+        if not own then kinds[kind] = {name = e.by, from = e.from}; return end
+        if own.name ~= e.by then
+            while own.name and not begins(e.by, own.name) do own.name = cut(own.name) end
+            own.sure = true
+        elseif own.from ~= e.from then own.sure = true end -- two units with one name: nothing was added
     end)
+    -- With one name to go by, only a listed boss or the fight itself is certain.
+    local function known(name)
+        local key = name and F.nameKey(name)
+        return key and (F.named[key] ~= nil or key == title) and name or nil
+    end
     each(function(e, kind)
-        local had, name = kinds[kind], nil
-        if had.sure then name = had[#had] end
-        for i = #had, 1, -1 do
-            if not name and (F.named[F.nameKey(had[i])] or had[i] == snap.name) then name = had[i] end
-        end
-        e.by = name
+        if kinds[kind].sure then e.by = kinds[kind].name else e.by = known(e.by) or known(cut(e.by)) end
     end)
-end
--- Who dealt a hit. A member follows "Hide names" like everywhere else.
-function F.dealer(s, row, e)
-    if not e or not e.by or not F.db.hideNames or s.demo then return e and e.by end
-    local from = e.from or ""
-    if from:find("^Creature%-") or from:find("^Vehicle%-") then return e.by end
-    if e.from and e.from == row.guid then return F.displayName(s, row) end
-    local alias = s.alias[from]
-    return alias and (T("成员 ", "Member ") .. alias) or nil
 end
 local function spells(snap, key, row)
     local result, sum = {}, 0
@@ -336,10 +327,10 @@ function F.snapshot(info)
     for _, meta in ipairs(F.metrics) do rank(s,meta) end
     s.named, s.hidden = named(s)
     local kept = info.id and F.kept[info.id]
-    -- A fight that went on since then is worth more than its names.
-    local grown = kept and ((s.duration or 0) > (kept.duration or 0)
-        or s.stats.DamageDone.total > kept.stats.DamageDone.total)
-    if kept and not grown and kept.named > s.named and s.hidden > kept.hidden then
+    -- Unless the fight went on since then. Its length alone proves nothing: the
+    -- client still corrects it for a few seconds after the end.
+    if kept and kept.named > s.named and s.hidden > kept.hidden
+        and s.stats.DamageDone.total <= kept.stats.DamageDone.total then
         kept.result, kept.encounter, kept.size = info.result, info.encounter, info.size
         kept.dirty, kept.expired = nil, nil
         s = kept

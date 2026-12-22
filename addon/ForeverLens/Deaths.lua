@@ -109,14 +109,13 @@ local function detail(d, s, row)
             b.when:SetText(e.delta and (e.delta < .05 and "0.0s" or string.format("-%.1fs", e.delta)) or "—")
             b.icon:File(e.icon)
             -- "Melee" alone does not say who hit.
-            local by = F.dealer(s, row, e)
-            b.name:SetText(e.melee and by and (e.name .. " · " .. by) or e.name)
+            b.name:SetText(e.melee and e.by and (e.name .. " · " .. e.by) or e.name)
             local sign = e.amount and (e.heal and "+" or (e.hit and "-" or "")) or ""
             K.say(b.amount, sign .. fmt(e.amount), e.heal and "green" or (e.hit and "red" or "muted"))
             local share = e.share and string.format("%d%%", math.floor(e.share*100+.5))
             b.hp:SetText(e.hp and (fmt(e.hp) .. (share and "  " .. share or "")) or "")
             b.tip = e.name .. (e.spell and "  #" .. e.spell or "")
-            if by then b.tip = b.tip .. T("\n来自 ","\nFrom ") .. by end
+            if e.by then b.tip = b.tip .. T("\n来自 ","\nFrom ") .. e.by end
             if e.amount then b.tip = b.tip .. "\n" .. sign .. e.amount end
             if e.hp then b.tip = b.tip .. T("\n受击前生命 ","\nHP before ") .. e.hp .. (share and "  " .. share or "") end
             if e.over and e.over > 0 then b.tip = b.tip .. T("\n过杀 ","\nOverkill ") .. e.over end
@@ -196,9 +195,8 @@ function deaths.render(v, s, locked)
                 row.unconfirmed and "gold" or "muted")
             local over = row.lastHit and row.lastHit.over
             b.over:SetText(over and over > 0 and fmt(over) or "")
-            local by = F.dealer(s, row, row.lastHit)
             b.tip = name .. "\n" .. F.time(row.time) .. (row.lastHit and ("\n" .. row.lastHit.name
-                .. (by and " · " .. by or "")) or "")
+                .. (row.lastHit.by and " · " .. row.lastHit.by or "")) or "")
             local impact = F.impact(s, "Deaths", row)
             if impact then b.tip = b.tip .. "\n" .. impact end
             if row.unconfirmed then b.tip = b.tip .. T("\n待核实，不参与集中减员分析。","\nUnconfirmed. Excluded from death clusters.") end

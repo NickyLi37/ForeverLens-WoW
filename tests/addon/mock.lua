@@ -1,8 +1,9 @@
 -- Small WoW surface for testing the real TOC and UI outside the client.
 -- The shapes follow what the Forever client was seen to write (1.60.1): boss
 -- fights are named "(!) Boss", the list keeps 30 segments, a recap lists the
--- newest event first with the health before it, falls and lava have no spell,
--- and members who left the group become unreadable.
+-- newest event first with the health before it and an extra word behind each
+-- creature's name, falls and lava have no spell, and members who left the group
+-- become unreadable.
 UIObjects, Chats, Subscriptions, Queued = {}, {}, {}, {}
 Clock, Combat, Restriction, Logging, LogWrites, ApiCalls, Violations = 200, false, false, false, {}, 0, 0
 Zone, InstanceID, Advanced, WallClock = "none", 0, "1", "21:42"
@@ -187,17 +188,11 @@ function session(sid,name,duration,size)
             if k==9 then
                 row.deathRecapID=i
                 row.deathTimeSeconds=60+i*2
-                -- The client puts a made-up last name behind a creature's name.
-                local function unit(name,id,n)
-                    return name.." "..({"Flashs","Shaquanda","Smitecrust"})[n],"Creature-0-4170-2894-12345-"..id.."-0000000A0"..n
-                end
-                local boss,bossID=unit("Eclipse",249787,i)
-                local ghoul,ghoulID=unit("Night Elf Ghoul",253214,i)
                 Recaps[i]={
                     {event="SPELL_DAMAGE",timestamp=100,spellId=1294728,spellName="Starfall",amount=90,overkill=10,
-                        currentHP=80,sourceName=boss,sourceGUID=bossID,hideCaster=false},
-                    {event="SPELL_HEAL",timestamp=99.2,spellName="Heal",amount=50,currentHP=30,sourceName="Test4",sourceGUID="A4"},
-                    {event="SWING_DAMAGE",timestamp=95.3,amount=130,overkill=-1,currentHP=160,sourceName=ghoul,sourceGUID=ghoulID},
+                        currentHP=80,sourceName="Eclipse "..({"Nub","Moss","Cauthon"})[i],sourceGUID="Creature-0-1-1-1-250000-0A",hideCaster=false},
+                    {event="SPELL_HEAL",timestamp=99.2,spellName="Heal",amount=50,currentHP=30,sourceName="Test4"},
+                    {event="SWING_DAMAGE",timestamp=95.3,amount=130,overkill=-1,currentHP=160,sourceName="Night Elf Ghoul "..({"Bubble","Flashs","Mcnugg"})[i],sourceGUID="Creature-0-1-1-1-1002-0B"},
                 }
             end
             src[#src+1]=row
