@@ -10,7 +10,7 @@ export const logName = /^WoWCombatLog(?:-\d{6}_\d{6})?\.txt$/i
 const MAX_CHUNK = 2 * 1024 * 1024
 const MAX_LINE = 4000000
 const header =
-  /^(?:\uFEFF)?\d{1,2}\/\d{1,2}\/\d{4}\s+\d{1,2}:\d\d:\d\d\.\d+\s+COMBAT_LOG_VERSION,22,(?:[^,\r\n]+,)*PROJECT_ID,18(?:,|$)/
+  /^(?:\uFEFF)?\d{1,2}\/\d{1,2}\/\d{4}\s+\d{1,2}:\d\d:\d\d\.\d[\d.+-]*\s+COMBAT_LOG_VERSION,22,(?:[^,\r\n]+,)*PROJECT_ID,18(?:,|$)/
 const coldDelay = 1800
 type Candidate = { file: string; mtime: number; size: number; identity: string }
 export type LogState =

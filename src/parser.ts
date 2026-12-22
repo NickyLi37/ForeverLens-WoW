@@ -127,7 +127,10 @@ function csv(row: string): string[] {
 }
 
 // Treat the logged date as wall time. UTC arithmetic avoids browser time-zone and DST shifts.
-const timestamp = /^\uFEFF?(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d\d):(\d\d)\.(\d{1,3})\d*\s+/
+// The player's UTC offset follows the milliseconds without a space: .1238 in China, .123-5 in
+// New York and .1235.5 in India.
+const timestamp =
+  /^\uFEFF?(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d\d):(\d\d)\.(\d{1,3})[\d.+-]*\s+/
 function readTime(m: RegExpExecArray) {
   return Date.UTC(+m[3], +m[1] - 1, +m[2], +m[4], +m[5], +m[6], +m[7].padEnd(3, '0'))
 }

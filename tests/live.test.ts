@@ -220,6 +220,15 @@ test('跟读拒绝错误版本、非无限服、超长行、无日志头和非�
   assert.equal((await new LogFollower(root + '-no-such-dir').poll()).info.state, 'missing')
 })
 
+test('美洲和半小时时区的日志同样能跟读', async (t) => {
+  for (const zone of ['-5', '5.5']) {
+    const { watch, a } = await folder(t)
+    await writeFile(a, sample.replace(/^(\S+ \S+\.\d{3})8 /gm, (_, time) => time + zone + ' '))
+    const updates = [...(await watch.poll(0)).updates, ...(await watch.poll(20000)).updates]
+    assert.deepEqual(combineFiles([], updates).books[0].fights, parseLog(sample, file).fights, zone)
+  }
+})
+
 test('结算标记后的最后一击仍然计入，遇到短暂静默不提前截断', async (t) => {
   const { a, watch } = await folder(t)
   const original = rows.at(-1)!

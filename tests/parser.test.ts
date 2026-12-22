@@ -54,6 +54,22 @@ test('最后一击与死亡可晚于击杀标记，计入终点，结束后无�
   assert.equal(f.events[1].excess, 27)
 })
 
+test('毫秒后面的时区写法各地不同，都能读，结果相同', () => {
+  const rows = [...header, '01.0008 ' + start, '02.1238 ' + hit, '11.0008 ' + kill]
+  const read = (zone: string) =>
+    parseLog(
+      rows
+        .map((row) => '12/1/2026 08:00:' + row.replace(/(\.\d{3})8 /, (_, ms) => ms + zone + '  '))
+        .join('\r\n'),
+      'fixture.txt',
+    )
+  const china = read('8')
+  assert.equal(china.fights.length, 1)
+  assert.equal(china.fights[0].events.length, 1)
+  for (const zone of ['0', '-5', '-10', '5.5', '-3.5', '+1', ''])
+    assert.deepEqual(read(zone), china, 'offset ' + zone)
+})
+
 test('重叠战斗以各自开始时间计时，缺少结束的战斗在切换区域时截断', () => {
   const { fights } = parse([
     '01.0008 ' + start,
