@@ -35,7 +35,7 @@ export const units = { damage: '秒伤', heal: '秒疗', taken: '每秒承伤' }
 /** The share of a damage figure that enemy shields took. Leave it out at zero. */
 export const shieldNote = (v: number) =>
   v ? (language() ? 'of which on shields ' : '其中打盾 ') + fmt(v) : ''
-/** Falls and some boss abilities, like Phase Rift, name no source in the log. */
+/** Falls and some boss abilities, like Phasic Rend, name no source in the log. */
 export const noSource = () => t('环境 / 无来源')
 export const kinds: Record<EventKind, string> = {
   damage: '伤害',
@@ -163,7 +163,7 @@ export function mechanicEvent(f: Fight, r: Roster, e: LogEvent, facet = '') {
   // The Wild King's pool records the victim as the source.
   if (e.spellId === 1269532)
     return f.encounter === 3349 && e.kind === 'damage' && e.src === e.dst && e.taken === e.dst
-  // Only the hits below. Their debuffs would count the same mistake twice.
+  // From here on only hits count. Their debuffs would list the same hit twice.
   if (e.kind === 'debuff') return false
   // Some abilities on the boss's cards name the victim or a marked member as the source.
   if (guideFor(f.encounter)?.mechanics?.some((m) => m.ids?.includes(e.spellId || 0))) return true
