@@ -29,7 +29,7 @@
 1. **安装桌面端（可选）**
    从 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.1)下载 `ForeverLens-Setup-1.0.1-x64.exe`（或[从源码构建](#windows)）。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前可先对照 `SHA256SUMS` 核对校验值。
 2. **安装游戏内插件**
-   先退出游戏，在桌面端「日志与快捷键」里点一键安装；或者手动把插件 ZIP 解压到 `_forever_\Interface\AddOns\`，确认目录结构是 `AddOns\ForeverLens\ForeverLens.toc`（别多套一层文件夹）。升级时直接替换插件目录即可，`WTF` 里的个人设置会自动保留。
+   先退出游戏，在桌面端「日志与快捷键」里点一键安装；或者手动把插件 ZIP 解压到 `_forever_\Interface\AddOns\`，确认目录结构是 `AddOns\ForeverLens\ForeverLens.toc`（别多套一层文件夹）。已装的插件较旧时，同一页可以点「更新插件」，旧文件夹会留在 `_forever_\Interface\` 里。手动升级时直接替换插件目录即可，`WTF` 里的个人设置会自动保留。
 3. **打开游戏里的「高级战斗日志」**
    想看站位回放和精确数据，记得在魔兽系统设置里勾上**高级战斗日志**。插件默认在进团本和五人本时自动开启记录，出本只关掉自己开启的那段；进本后可以敲 `/fl status` 确认状态（曾经关过自动记录的角色输入 `/fl log on` 恢复）。打本时不用一直开着桌面端，打完再开也一样能读。
 4. **导入或实时追踪日志**

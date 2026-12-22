@@ -107,9 +107,18 @@ export function LiveBar({
 }
 function addonMessage(
   addon: DesktopOptions['addon'],
+  updating: boolean,
   t: (cn: string, us: string) => string,
 ): [string, string] {
   if (addon.state === 'current') {
+    if (addon.backup)
+      return [
+        t('已更新', 'Updated'),
+        t(
+          folder('旧插件在 Interface\\' + addon.backup + '，不再需要时可以删除。'),
+          folder('The old addon is in Interface\\' + addon.backup + '. Delete it when you no longer need it.'),
+        ),
+      ]
     if (addon.edition === 'store')
       return [
         t('已安装 · 独立版', 'Installed · Standalone'),
@@ -134,15 +143,33 @@ function addonMessage(
         folder('Installs to Interface\\AddOns\\ForeverLens for this Forever client. Restart WoW for automatic instance logging.'),
       ),
     ]
+  if (addon.state === 'newer')
+    return [
+      t('已安装', 'Installed'),
+      t(
+        '比桌面端随附的 v' + addon.expectedVersion + ' 新，可以直接使用。',
+        'Newer than the bundled v' + addon.expectedVersion + ' and ready to use.',
+      ),
+    ]
+  if (addon.state === 'older')
+    return [
+      t('版本较旧', 'Outdated'),
+      addon.edition === 'store'
+        ? t(
+            '桌面端随附的插件为 v' + addon.expectedVersion + '。你装的是独立版，请在下载它的插件网站更新。',
+            'The bundled addon is v' + addon.expectedVersion + '. Yours is the standalone edition. Update it on the addon site it came from.',
+          )
+        : updating
+          ? t(
+              '请先退出游戏。旧插件会移到 Interface 文件夹备份，插件设置不变。',
+              'Close the game first. The old addon moves to the Interface folder as a backup. Your addon settings stay.',
+            )
+          : t(
+              '桌面端随附的插件为 v' + addon.expectedVersion + '，可以直接更新。',
+              'The bundled addon is v' + addon.expectedVersion + '. You can update here.',
+            ),
+    ]
   if (addon.state === 'different') {
-    if (addon.expectedVersion)
-      return [
-        t('插件版本不同', 'Version differs'),
-        t(
-          '桌面端随附的插件为 v' + addon.expectedVersion + '。已保留当前版本，请在原安装渠道检查更新。',
-          'The bundled addon is v' + addon.expectedVersion + '. Your files are unchanged. Check for updates where you installed the addon.',
-        ),
-      ]
     if (addon.mixed)
       return [
         t('检测到混装', 'Mixed editions'),
@@ -195,7 +222,10 @@ export function DesktopControls({
   const { info, options: o } = host
   const t = (cn: string, us: string) => (en ? us : cn)
   const api = window.lens!
-  const [addonLabel, addonHint] = addonMessage(o.addon, t)
+  const [updating, setUpdating] = useState(false)
+  const [addonLabel, addonHint] = addonMessage(o.addon, updating, t)
+  const installed = o.addon.state !== 'missing' && o.addon.state !== 'unavailable'
+  const updatable = o.addon.state === 'older' && !o.addon.edition
   const [error, fail] = useState('')
   const [busy, setBusy] = useState(false)
   async function doTask(job: () => Promise<DesktopState>) {
@@ -295,7 +325,7 @@ export function DesktopControls({
                     ' · ' +
                     info.lines.toLocaleString() +
                     t(' 行', ' lines')
-                  : o.addon.state === 'current' || o.addon.state === 'different'
+                  : installed
                     ? t(
                         '进本后用 /fl status 检查日志，未开启时输入 /fl log on。',
                         'Check /fl status inside the instance. Use /fl log on if logging is off.',
@@ -372,7 +402,7 @@ export function DesktopControls({
             <b
               aria-live="polite"
               className={
-                o.addon.state === 'current'
+                o.addon.state === 'current' || o.addon.state === 'newer'
                   ? ''
                   : o.addon.state === 'different'
                     ? 'warn-status'
@@ -394,7 +424,26 @@ export function DesktopControls({
                 {t('安装无限服插件', 'Install for Forever')}
               </button>
             )}
-            {['current', 'different'].includes(o.addon.state) && (
+            {updatable && (
+              <button
+                className="detect-path addon-install"
+                disabled={busy}
+                onClick={() =>
+                  !updating
+                    ? setUpdating(true)
+                    : doTask(async () => {
+                        const next = await api.addonAction('update')
+                        setUpdating(false)
+                        return next
+                      })
+                }
+              >
+                {updating
+                  ? t('已退出游戏，开始更新', 'Game closed, update now')
+                  : t('更新插件', 'Update addon')}
+              </button>
+            )}
+            {installed && (
               <button
                 className="detect-path"
                 disabled={busy}
@@ -403,7 +452,7 @@ export function DesktopControls({
                 {t('定位已装插件', 'Show installed files')}
               </button>
             )}
-            {o.addon.state !== 'current' && (
+            {(!installed || o.addon.state === 'different' || updatable) && (
               <button
                 className="detect-path"
                 disabled={busy}

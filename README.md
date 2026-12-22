@@ -29,7 +29,7 @@ Auto-log raids and dungeons in game, check post-combat meters, deaths, interrupt
 1. **Install the desktop app (optional)**
    Grab `ForeverLens-Setup-1.0.1-x64.exe` from [GitHub Releases](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.0.1) (or [build from source](#build-on-windows)). The installer is currently unsigned, so Windows SmartScreen may warn you; verify the hash against `SHA256SUMS` before running.
 2. **Install the addon**
-   Close WoW, then use **Logs & shortcuts** inside the desktop app, or extract the addon ZIP manually into `_forever_\Interface\AddOns\` so that `ForeverLens\ForeverLens.toc` sits directly inside `AddOns`. When updating, replace the old `ForeverLens` folder and keep your `WTF` settings intact.
+   Close WoW, then use **Logs & shortcuts** inside the desktop app, or extract the addon ZIP manually into `_forever_\Interface\AddOns\` so that `ForeverLens\ForeverLens.toc` sits directly inside `AddOns`. The same page updates an older addon and keeps the old folder in `_forever_\Interface\`. When updating by hand, replace the old `ForeverLens` folder and keep your `WTF` settings intact.
 3. **Enable Advanced Combat Logging**
    Turn on **Advanced Combat Logging** in WoW's system settings if you want coordinates for movement replay. The addon automatically starts logging when you enter a dungeon or raid (and only stops logs it started). Run `/fl status` inside an instance to double-check, or `/fl log on` if you previously turned auto-logging off. You don't need the desktop app running during raid; open it later to review the log.
 4. **Watch or import logs**

@@ -526,14 +526,16 @@ function desktop(win, cancelRequest) {
     },
     desktopSettings: (p) => change(p),
     addonAction: (action) => {
+      let backup
       try {
         if (action === 'install') companion.install(config.directory, bundle)
+        else if (action === 'update') backup = companion.update(config.directory, bundle).backup
         else if (action !== 'check') {
           const folder = companion.openable(config.directory, bundle, action)
           if (!testing) shell.showItemInFolder(folder)
         }
       } finally {
-        addon = addonInstalled()
+        addon = { ...addonInstalled(), ...(backup && { backup }) }
         emit()
       }
       return state()

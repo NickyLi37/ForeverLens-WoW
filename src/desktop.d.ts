@@ -7,7 +7,7 @@ interface Window {
       settings: Partial<import('./feed.ts').DesktopOptions>,
     ) => Promise<import('./feed.ts').DesktopState>
     addonAction: (
-      action: 'install' | 'check' | 'source' | 'target',
+      action: 'install' | 'update' | 'check' | 'source' | 'target',
     ) => Promise<import('./feed.ts').DesktopState>
     rescan: () => Promise<import('./feed.ts').DesktopState>
     directory: (auto?: boolean) => Promise<import('./feed.ts').DesktopState>
