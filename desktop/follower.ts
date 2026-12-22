@@ -1,0 +1,322 @@
+import { readdir, lstat, open } from 'node:fs/promises'
+import type { FileHandle } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { Parsed } from '../src/model.ts'
+import { createParser } from '../src/parser.ts'
+
+// This code runs in its own worker. The game never receives data from the
+// desktop reader. Follow one log at a time, with no writes to the game folder.
+export const logName = /^WoWCombatLog(?:-\d{6}_\d{6})?\.txt$/i
+const MAX_CHUNK = 2 * 1024 * 1024
+const MAX_LINE = 4000000
+const header =
+  /^(?:\uFEFF)?\d{1,2}\/\d{1,2}\/\d{4}\s+\d{1,2}:\d\d:\d\d\.\d+\s+COMBAT_LOG_VERSION,22,(?:[^,\r\n]+,)*PROJECT_ID,18(?:,|$)/
+const coldDelay = 1800
+type Candidate = { file: string; mtime: number; size: number; identity: string }
+export type LogState =
+  | 'waiting'
+  | 'reading'
+  | 'active'
+  | 'settling'
+  | 'ready'
+  | 'missing'
+  | 'blocked'
+  | 'invalid'
+  | 'oversize'
+export type WatchInfo = {
+  state: LogState
+  file: string
+  read: number
+  total: number
+  lines: number
+  advanced: boolean | null
+  changed: number
+}
+export type Update = { file: string; book: Parsed; fresh: string[]; reset: boolean }
+export type Cycle = { info: WatchInfo; updates: Update[]; again: boolean }
+const placeholder = (state: LogState): WatchInfo => ({
+  state,
+  file: '',
+  read: 0,
+  total: 0,
+  lines: 0,
+  advanced: null,
+  changed: 0,
+})
+
+// WoW names logs MMDDYY_HHMMSS. Coarse modification times can tie when a
+// session rolls over at midnight. A plain string sort reverses New Year.
+function compareLog(a: Candidate, b: Candidate) {
+  if (a.mtime !== b.mtime) return a.mtime - b.mtime
+  const timestamp = (name: string) => {
+    const match = /-(\d{4})(\d{2})_(\d{6})/.exec(name)
+    return match ? match[2] + match[1] + match[3] : ''
+  }
+  return timestamp(a.file).localeCompare(timestamp(b.file)) || a.file.localeCompare(b.file)
+}
+
+async function newest(dir: string): Promise<Candidate | undefined> {
+  const entries = await readdir(dir, { withFileTypes: true })
+  const names = entries
+    .filter((e) => e.isFile() && !e.isSymbolicLink() && logName.test(e.name))
+    .map((e) => e.name)
+  let best: Candidate | undefined
+  // Limit the number of outstanding disk requests, including for a long-lived install.
+  for (let i = 0; i < names.length; i += 16) {
+    const group = await Promise.all(
+      names.slice(i, i + 16).map(async (file) => {
+        try {
+          const s = await lstat(join(dir, file))
+          if (!s.isFile() || s.isSymbolicLink()) return
+          return {
+            file,
+            mtime: s.mtimeMs,
+            size: s.size,
+            identity: s.dev + ':' + s.ino + ':' + s.birthtimeMs,
+          }
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
+        }
+      }),
+    )
+    for (const a of group) if (a && (!best || compareLog(a, best) > 0)) best = a
+  }
+  return best
+}
+
+async function slice(file: FileHandle, start: number, n: number) {
+  const buffer = Buffer.allocUnsafe(n)
+  const { bytesRead } = await file.read(buffer, 0, n, start)
+  return buffer.subarray(0, bytesRead)
+}
+
+class Stream {
+  readonly source: Candidate
+  parser: ReturnType<typeof createParser>
+  pos = 0
+  carry = Buffer.alloc(0)
+  boundary = Buffer.alloc(0)
+  prefix = Buffer.alloc(0)
+  valid = false
+  advanced: boolean | null = null
+  failed?: LogState
+  changed = 0
+  coldEnd: number
+  // An end marker before opening the app is historical, even if we have to
+  // wait for more bytes to know whether a final melee hit belongs to the boss.
+  fresh = new Set<string>()
+  currentLive = false
+  reset: boolean
+  constructor(source: Candidate, history: boolean, reset: boolean) {
+    this.source = { ...source }
+    this.parser = createParser(source.file, (id) => {
+      if (this.currentLive) this.fresh.add(id)
+    })
+    this.coldEnd = history ? source.size : 0
+    this.reset = reset
+  }
+  async matches(f: FileHandle, s: Candidate) {
+    if (s.identity !== this.source.identity || s.size < this.pos) return false
+    if (this.pos === 0) return true
+    if (s.size === this.pos && s.mtime === this.source.mtime) return true
+    const before = await slice(f, this.pos - this.boundary.length, this.boundary.length)
+    if (!before.equals(this.boundary)) return false
+    return (await slice(f, 0, this.prefix.length)).equals(this.prefix)
+  }
+  line(line: string, history: boolean) {
+    if (!line) return
+    if (!this.valid || /\sCOMBAT_LOG_VERSION,/.test(line)) {
+      if (!header.test(line)) {
+        this.failed = 'invalid'
+        return
+      }
+      this.advanced = /(?:^|,)ADVANCED_LOG_ENABLED,1(?:,|$)/.test(line)
+      this.valid = true
+    }
+    this.currentLive = !history
+    this.parser.push(line)
+  }
+  async feed(file: FileHandle, s: Candidate, now: number, budget: number) {
+    this.source.size = s.size
+    this.source.mtime = s.mtime
+    const next = await slice(file, this.pos, Math.min(s.size - this.pos, budget))
+    if (!next.length) return
+    if (this.prefix.length < 256)
+      this.prefix = Buffer.concat([this.prefix, next.subarray(0, 256 - this.prefix.length)])
+    this.changed = now
+    const raw = this.carry.length ? Buffer.concat([this.carry, next]) : next
+    const base = this.pos - this.carry.length
+    this.pos += next.length
+    // A final solitary newline must not replace the entire boundary sample.
+    this.boundary = next.length >= 128
+      ? Buffer.from(next.subarray(-128))
+      : Buffer.concat([this.boundary.subarray(next.length - 128), next])
+    let at = 0,
+      end
+    while ((end = raw.indexOf(10, at)) !== -1) {
+      if (end - at > MAX_LINE) {
+        this.failed = 'oversize'
+        return
+      }
+      const line = raw.toString('utf8', at, end > at && raw[end - 1] === 13 ? end - 1 : end)
+      this.line(line, base + end < this.coldEnd)
+      if (this.failed) return
+      at = end + 1
+    }
+    if (raw.length - at > MAX_LINE) {
+      this.failed = 'oversize'
+      return
+    }
+    // Retain bytes instead of text so a split Chinese character is lossless.
+    this.carry = Buffer.from(raw.subarray(at))
+  }
+  take(now: number, final = false): Update | undefined {
+    if (!this.valid || this.failed) return
+    const quiet = this.pos >= this.source.size ? now - this.changed : 0
+    // Non-newline-terminated files are rare. Only accept a structurally complete
+    // encounter end with a duration. Never consume a partial data row on timeout.
+    if (this.carry.length && (quiet >= coldDelay || final)) {
+      const tail = this.carry.toString('utf8').trimEnd()
+      if (/\sENCOUNTER_END,\d+,"[^"]+",\d+,\d+,[01],\d+$/.test(tail)) {
+        this.line(tail, this.pos <= this.coldEnd)
+        this.carry = Buffer.alloc(0)
+      }
+    }
+    const book = final ? this.parser.finish() : this.parser.drain(quiet)
+    if (!book.fights.length) return
+    const fresh: string[] = []
+    for (const f of book.fights) {
+      if (f.result !== 'kill' && f.result !== 'wipe') continue
+      if (this.fresh.delete(f.id)) fresh.push(f.id)
+    }
+    const update = { file: this.source.file, book, fresh, reset: this.reset }
+    this.reset = false
+    return update
+  }
+  status(): WatchInfo {
+    const { lines, pending, open } = this.parser.progress()
+    const state =
+      this.failed ||
+      (this.pos < this.source.size
+        ? 'reading'
+        : !this.valid
+          ? 'waiting'
+          : open
+            ? 'active'
+            : pending
+              ? 'settling'
+              : 'ready')
+    return {
+      state,
+      file: this.source.file,
+      read: this.pos,
+      total: this.source.size,
+      lines,
+      advanced: this.advanced,
+      changed: this.source.mtime,
+    }
+  }
+}
+
+// poll() calls are strictly serialized by the worker. Once a closed fight has
+// been emitted, only a kill at the current log timestamp may await a tail fix.
+export class LogFollower {
+  dir: string
+  chunk: number
+  stream?: Stream
+  private scanned = false
+  private seen?: Candidate
+  constructor(dir: string, chunk = MAX_CHUNK) {
+    this.dir = dir
+    this.chunk = Math.max(1, Math.min(MAX_CHUNK, chunk))
+  }
+  async poll(now = Date.now()): Promise<Cycle> {
+    const updates: Update[] = []
+    const emit = (x?: Update) => {
+      if (x) updates.push(x)
+    }
+    let handle: FileHandle | undefined
+    try {
+      if (!(await lstat(this.dir)).isDirectory()) throw Error('Expected a local directory')
+      const active = this.stream
+      let candidate =
+        active && active.pos < active.source.size && !active.failed
+          ? active.source
+          : await newest(this.dir)
+      const cold = !this.scanned
+      if (
+        !candidate ||
+        (active?.source.file !== candidate.file && this.seen && compareLog(candidate, this.seen) < 0)
+      ) {
+        this.scanned = true
+        if (active) {
+          emit(active.take(now, true))
+          this.stream = undefined
+        }
+        return { info: placeholder('waiting'), updates, again: false }
+      }
+      // The game can flush the last END record and open a new log between two
+      // scans. Read any final bytes in the previous file before switching.
+      let retiring = false
+      if (active && !active.failed && active.source.file !== candidate.file) {
+        try {
+          const prev = await lstat(join(this.dir, active.source.file))
+          if (
+            prev.isFile() &&
+            !prev.isSymbolicLink() &&
+            prev.size > active.pos &&
+            active.source.identity === prev.dev + ':' + prev.ino + ':' + prev.birthtimeMs
+          ) {
+            candidate = { ...active.source, mtime: prev.mtimeMs, size: prev.size }
+            retiring = true
+          }
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
+        }
+      }
+      const file = candidate.file
+      const entry = join(this.dir, file)
+      const before = await lstat(entry)
+      if (!before.isFile()) throw Error('Expected a regular file')
+      handle = await open(entry, 'r')
+      const stat = await handle.stat()
+      if (!stat.isFile() || before.dev !== stat.dev || before.ino !== stat.ino)
+        throw Error('File changed while opening')
+      this.scanned = true
+      candidate = {
+        file,
+        size: stat.size,
+        mtime: stat.mtimeMs,
+        identity: stat.dev + ':' + stat.ino + ':' + stat.birthtimeMs,
+      }
+      if (active && active.source.file !== file) emit(active.take(now, true))
+      const same = active?.source.file === file
+      // A replace/save can change only the middle of a file, preserving
+      // both samples. Rebuild an equal-size rewrite as history, without
+      // raising a new wipe alert just because a timestamp was touched.
+      const rewritten = same && active.source.size === candidate.size &&
+        active.source.mtime !== candidate.mtime
+      if (!same || rewritten || !(await active.matches(handle, candidate))) {
+        this.stream = new Stream(candidate, cold || rewritten, same)
+        // A metadata flush can occur inside the short END settling window.
+        // Preserve only unannounced IDs from this file, never all history.
+        if (rewritten && active.source.identity === candidate.identity)
+          this.stream.fresh = new Set(active.fresh)
+      }
+      this.seen = candidate
+      const stream = this.stream!
+      if (!stream.failed && stream.pos < candidate.size)
+        await stream.feed(handle, candidate, now, this.chunk)
+      emit(stream.take(now))
+      const info = stream.status()
+      return { info, updates, again: retiring || info.state === 'reading' }
+    } catch (e) {
+      const missing = (e as NodeJS.ErrnoException)?.code === 'ENOENT'
+      // Re-discover files after a rotation or intermittent access failure.
+      if (this.stream) this.stream.source.size = this.stream.pos
+      return { info: placeholder(missing ? 'missing' : 'blocked'), updates, again: false }
+    } finally {
+      await handle?.close().catch(() => {})
+    }
+  }
+}

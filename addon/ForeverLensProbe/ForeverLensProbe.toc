@@ -1,0 +1,15 @@
+## Interface: 16001
+## AllowLoadGameType: camelot
+## ExcludeLoadGameType: standard, classic
+## Title: ForeverLens Probe
+## Title-zhCN: 无限战纪 · 物品核对
+## Title-zhTW: 無限戰紀 · 物品核對
+## Notes: Optional local item checks. Type /flprobe to query missing names. Records source IDs for Mana Wraith only.
+## Notes-zhCN: 输入 /flprobe 核对缺失物品名。仅在本机记录法力怨魂相关的拾取来源与物品编号。
+## Notes-zhTW: 輸入 /flprobe 核對缺漏的物品名稱。僅在本機記錄法力怨靈相關的拾取來源與物品編號。
+## Author: ForeverLens contributors
+## Version: 1.0.0
+## SavedVariables: ForeverLensProbeDB
+## IconTexture: 237378
+
+Probe.lua

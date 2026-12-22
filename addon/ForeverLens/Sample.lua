@@ -1,0 +1,105 @@
+-- Explicit, in-memory walkthrough. Never inserted into the session list or SavedVariables.
+local _, F = ...
+if not F.active then return end
+local T = F.T
+function F.sample()
+    local s = {
+        name = T("月蚀女祭司", "Priestess of the Eclipse"), demo = true, result = "wipe",
+        encounter = 3341, size = 20, duration = 104, stats = {}, people = 20, alias = {},
+    }
+    local party = {
+        {T("流光", "Starlit"), "MAGE"}, {T("橡木", "Oak"), "WARRIOR"},
+        {T("雾行", "Mist"), "ROGUE"}, {T("晨风", "Dawn"), "HUNTER"},
+        {T("拾穗", "Harvest"), "PRIEST"}, {T("林歌", "Pine"), "DRUID"},
+        {T("霜火", "Cinder"), "WARLOCK"}, {T("远澜", "Tides"), "SHAMAN"},
+        {T("铁砧", "Anvil"), "WARRIOR"}, {T("溪声", "Brook"), "PRIEST"},
+        {T("垂柳", "Willow"), "DRUID"}, {T("余烬", "Ember"), "WARLOCK"},
+        {T("燧石", "Flint"), "WARRIOR"}, {T("惊雷", "Storm"), "SHAMAN"},
+        {T("渡鸦", "Raven"), "ROGUE"}, {T("凝霜", "Frost"), "MAGE"},
+        {T("枫红", "Maple"), "HUNTER"}, {T("青岚", "Haze"), "DRUID"},
+        {T("白露", "Dew"), "MAGE"}, {T("云雀", "Lark"), "HUNTER"},
+    }
+    for _, m in ipairs(F.metrics) do s.stats[m.key] = {known = true, total = 0, rows = {}} end
+    for i, who in ipairs(party) do s.alias[who[1]] = i end
+    local function skill(spell, name, icon, amount)
+        return {spell=spell, name=name, icon=icon, amount=amount}
+    end
+    -- Rows are listed in rank order, as the meter returns them.
+    local function row(key, i, amount, skills, time)
+        local data = s.stats[key]
+        local who = party[i]
+        local r = {
+            mine = i == 1, name = who[1], person = who[1], class = who[2], amount = amount,
+            entries = skills, rate = F.metric[key].rate and amount / s.duration or nil, time = time,
+        }
+        data.rows[#data.rows+1] = r
+        data.total = data.total + amount
+        return r
+    end
+    local function star(n) return skill(1294728, T("星辰坠落","Starfall"),236168,n) end
+    local function melee(n) return skill(6603,T("近战攻击","Melee"),132223,n) end
+    local function flash(n) return skill(2061,T("快速治疗","Flash Heal"),135907,n) end
+    local function fireball(n) return skill(133,T("火球术","Fireball"),135812,n) end
+    local function frostbolt(n) return skill(116,T("寒冰箭","Frostbolt"),135846,n) end
+    local function blast(n) return skill(2136,T("火焰冲击","Fire Blast"),135807,n) end
+    local function strike(n) return skill(1752,T("邪恶攻击","Sinister Strike"),136189,n) end
+    local function shot(n) return skill(75,T("自动射击","Auto Shot"),132369,n) end
+    local function renew(n) return skill(139,T("恢复","Renew"),135953,n) end
+    local function touch(n) return skill(5185,T("治疗之触","Healing Touch"),136041,n) end
+    local function shield(n) return skill(17,T("真言术：盾","Power Word: Shield"),135940,n) end
+    -- The client supplies the icon for these three.
+    local function cast(id, name, n)
+        local _, icon = F.spell(id)
+        return skill(id, name, icon, n)
+    end
+    local function bolt(n) return cast(686, T("暗影箭","Shadow Bolt"), n) end
+    local function lightning(n) return cast(403, T("闪电箭","Lightning Bolt"), n) end
+    local function wrath(n) return cast(5176, T("愤怒","Wrath"), n) end
+    row("DamageDone",1,84380,{fireball(42050), frostbolt(32330), blast(10000)})
+    row("DamageDone",16,79960,{frostbolt(61960), blast(18000)})
+    row("DamageDone",3,68410,{melee(43210), strike(25200)})
+    row("DamageDone",15,66120,{melee(38120), strike(28000)})
+    row("DamageDone",12,61540,{bolt(61540)})
+    row("DamageDone",17,57730,{shot(57730)})
+    row("DamageDone",14,52980,{lightning(52980)})
+    row("DamageDone",4,48360,{shot(48360)})
+    row("DamageDone",7,46870,{bolt(46870)})
+    row("DamageDone",19,44290,{fireball(44290)})
+    row("DamageDone",20,41750,{shot(41750)})
+    row("DamageDone",18,39410,{wrath(39410)})
+    row("DamageDone",13,37260,{melee(37260)})
+    row("DamageDone",8,34820,{lightning(34820)})
+    row("DamageDone",2,30770,{melee(30770)})
+    row("DamageDone",9,27480,{melee(27480)})
+    row("HealingDone",5,57330,{flash(39330), renew(18000)})
+    row("HealingDone",6,48190,{touch(48190)})
+    row("HealingDone",10,44760,{flash(30760), renew(14000)})
+    row("HealingDone",11,39850,{touch(39850)})
+    row("Absorbs",5,9420,{shield(9420)})
+    row("Absorbs",10,7180,{shield(7180)})
+    row("Interrupts",3,3,{skill(1766,T("脚踢","Kick"),132219,3)})
+    row("Interrupts",15,2,{skill(1766,T("脚踢","Kick"),132219,2)})
+    row("Dispels",5,6,{skill(527,T("驱散魔法","Dispel Magic"),135894,6)})
+    row("Dispels",10,4,{skill(527,T("驱散魔法","Dispel Magic"),135894,4)})
+    row("DamageTaken",2,54860,{melee(44730), star(10130)})
+    row("DamageTaken",9,41320,{melee(33900), star(7420)})
+    row("AvoidableDamageTaken",2,10130,{star(10130)})
+    for i, who in ipairs({1,3,4}) do
+        local n = 9400-i*235
+        row("DamageTaken",who,n,{star(n)})
+        row("AvoidableDamageTaken",who,n,{star(n)})
+        local fatal, heal, prior = star(3800-i*75), flash(1550), star(n-3800+i*75)
+        fatal.hit, fatal.delta, fatal.hp, fatal.fatal, fatal.over = true, 0, 0, true, 375
+        heal.heal, heal.delta, heal.hp = true, 1.3, fatal.amount - fatal.over
+        prior.hit, prior.delta, prior.hp = true, 2.2, heal.hp - heal.amount
+        local d = row("Deaths",who,1,{fatal,heal,prior},76+i*1.7)
+        d.lastHit = fatal
+    end
+    row("AvoidableDamageTaken",9,7420,{star(7420)})
+    for _, hit in ipairs({{15,6240},{13,5880},{16,3120}}) do
+        row("DamageTaken",hit[1],hit[2],{star(hit[2])})
+        row("AvoidableDamageTaken",hit[1],hit[2],{star(hit[2])})
+    end
+    F.review(s)
+    return s
+end

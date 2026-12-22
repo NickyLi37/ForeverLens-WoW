@@ -1,0 +1,715 @@
+@import './tokens.css';
+
+* {
+  box-sizing: border-box;
+}
+:root {
+  font-family: var(--numeric);
+  font-size: 14px;
+  color: var(--text);
+  background: var(--ground);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+body {
+  margin: 0;
+}
+#brief {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+button,
+select {
+  color: inherit;
+  font: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0;
+}
+button:hover {
+  background: var(--surface);
+  color: var(--accent);
+}
+button:focus-visible,
+.select:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.space {
+  flex: 1;
+}
+small,
+time,
+.subline {
+  font-size: 12px;
+  color: var(--muted);
+}
+header,
+nav,
+footer,
+.lead,
+.subline,
+.tip,
+.focus-card,
+.loss h3,
+.utilities {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+header {
+  height: 41px;
+  padding: 0 8px 0 14px;
+  background: var(--panel);
+  gap: 7px;
+  -webkit-app-region: drag;
+}
+header img {
+  width: 25px;
+  height: 25px;
+}
+header strong {
+  font-size: 14px;
+  letter-spacing: 0.4px;
+}
+header small {
+  padding-left: 4px;
+}
+header button {
+  width: 29px;
+  height: 29px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+header button[aria-pressed='true'] {
+  color: var(--gold);
+}
+.lead {
+  border-block: 1px solid var(--line);
+  padding: 15px 17px;
+  gap: 13px;
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--gold) 9%, var(--panel)),
+    var(--panel) 65%
+  );
+}
+.lead > img,
+.lead > .blank {
+  width: 49px;
+  height: 49px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--gold);
+  object-fit: cover;
+}
+.blank {
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  color: var(--accent);
+}
+.subline {
+  gap: 7px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.subline svg {
+  width: 12px;
+  margin-left: 4px;
+}
+.subline b {
+  color: var(--gold);
+}
+.subline i {
+  font-style: normal;
+}
+.kill {
+  color: var(--green);
+}
+.wipe {
+  color: var(--red);
+}
+.lead > div {
+  min-width: 0;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 20px;
+  letter-spacing: 0.2px;
+  line-height: 1.4;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+h2 {
+  font-size: 18px;
+  line-height: 1.45;
+}
+.select {
+  margin-left: auto;
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.select:hover {
+  background: var(--surface);
+}
+.select select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+select option {
+  background: var(--panel);
+  color: var(--text);
+}
+nav {
+  height: 41px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+nav button {
+  flex: 1;
+  height: 100%;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+nav button[aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  border-bottom-color: currentColor;
+}
+main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  scrollbar-gutter: stable;
+}
+.cause,
+.team {
+  padding: 16px 12px 16px 17px;
+}
+p {
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.focus {
+  margin-top: 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  overflow: hidden;
+}
+.focus-card {
+  padding: 12px;
+  width: 100%;
+  gap: 10px;
+  text-align: left;
+}
+.focus-card span {
+  flex: 1;
+  min-width: 0;
+}
+.focus-card strong,
+.focus-card small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.focus-card small {
+  margin-top: 4px;
+}
+.focus-card strong,
+.loss button,
+.players span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  line-height: 1.3;
+}
+.focus-card img,
+.focus-card .blank {
+  height: 34px;
+  width: 34px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+.focus-card time,
+.focus-card > svg {
+  color: var(--gold);
+}
+.tip {
+  background: color-mix(in srgb, var(--green) 7%, transparent);
+  padding: 11px 12px;
+  align-items: flex-start;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+.tip b,
+.tip svg {
+  color: var(--green);
+  font-size: 13px;
+}
+.tip svg {
+  margin-top: 2px;
+}
+.tip p {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.loss {
+  margin-top: 16px;
+}
+h3 {
+  font-size: 13px;
+  gap: 7px;
+}
+h3 small {
+  font-weight: 400;
+  font-size: 11px;
+}
+.loss > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+.loss button {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  padding: 5px 6px;
+  font-size: 12px;
+  gap: 5px;
+  max-width: 100%;
+  overflow: hidden;
+}
+.loss img {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-xs);
+}
+.totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.totals button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 9px;
+  font-size: clamp(14px, 3.7vw, 18px);
+}
+.totals button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+.totals button[aria-pressed='true'] small {
+  color: inherit;
+}
+.utilities {
+  justify-content: space-around;
+  margin: 7px 0;
+  color: var(--muted);
+  font-size: 12px;
+  gap: 5px;
+}
+.utilities b {
+  margin-left: 4px;
+  color: var(--text);
+}
+.players > button {
+  text-align: left;
+  width: 100%;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 20px minmax(78px, 1fr) minmax(56px, 1.4fr) 70px;
+  gap: 9px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.players img {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-xs);
+}
+.players span {
+  min-width: 0;
+}
+.players b {
+  text-align: right;
+}
+.players em {
+  border-radius: 1px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.players i {
+  display: block;
+  height: 6px;
+}
+input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+button:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+footer {
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  padding: 12px 16px;
+  gap: 10px;
+}
+footer button,
+.empty button {
+  height: 36px;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  flex: 1;
+  border: 1px solid var(--line);
+}
+button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+button.primary:hover {
+  filter: brightness(1.06);
+}
+.empty {
+  margin: auto;
+  max-width: 75%;
+  text-align: center;
+}
+.empty > svg {
+  color: var(--gold);
+  height: 40px;
+  width: 40px;
+  margin-bottom: 12px;
+}
+.empty button {
+  margin: 16px auto 0;
+  padding: 0 16px;
+}
+@media (max-height: 500px) {
+  .lead {
+    padding-block: 9px;
+  }
+  .cause,
+  .team {
+    padding-block: 10px;
+  }
+  footer {
+    padding-block: 8px;
+  }
+}
+
+.utilities button {
+  padding: 6px;
+  flex: 1;
+  gap: 4px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 12px;
+}
+.utilities svg {
+  width: 12px;
+  height: 12px;
+}
+.utilities button:hover,
+.players > button:hover {
+  background: var(--surface);
+  color: var(--accent);
+}
+.players > button:focus-visible {
+  outline-offset: -2px;
+}
+.players > button:active:not(:disabled) {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Pull selection remains visible when a 40-player table is scrolled. */
+.lead {
+  gap: 10px;
+}
+.lead > img {
+  flex: none;
+}
+.lead.has-art {
+  position: relative;
+  isolation: isolate;
+  background-color: #142034;
+  background-size: cover;
+  color: #fff;
+  color-scheme: dark;
+  --panel: #162338;
+  --text: #fff;
+  --muted: #e7edf7;
+  --gold: #ffda95;
+  --green: #95efbe;
+  --red: #ffb3b1;
+  --line: #93a4ba99;
+  --surface: #273a54;
+}
+.lead.has-art::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    #071121dc,
+    #091428cd 49%,
+    #0913269c 66%,
+    #0913263d 82%,
+    #09132688
+  );
+}
+.lead.has-art .quick-title {
+  text-shadow: 0 1px 4px #02060db5;
+}
+.lead.has-art .quick-pull,
+.lead.has-art .select {
+  background: #0d192be8;
+  color: #fff;
+}
+.lead.has-art .select:hover {
+  background: var(--surface);
+}
+.lead.has-art .quick-pull button:disabled {
+  opacity: 0.62;
+}
+.lead.has-art .subline i {
+  font-weight: 600;
+}
+.quick-title {
+  flex: 1;
+}
+.subline > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.quick-pull {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+}
+.quick-pull button {
+  height: 30px;
+  width: 26px;
+}
+.quick-pull button:disabled {
+  opacity: 0.32;
+  cursor: default;
+  pointer-events: none;
+}
+.quick-pull span {
+  min-width: 26px;
+  text-align: center;
+  color: var(--text);
+  font-weight: 600;
+}
+.roster-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 10px;
+}
+.roster-filter button {
+  font-size: 12px;
+  padding: 6px 8px;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--panel);
+}
+.roster-filter button:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.roster-filter button svg {
+  color: var(--accent);
+  width: 14px;
+  height: 14px;
+}
+.quick-search {
+  min-width: 0;
+  flex: 1;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--panel);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  padding: 6px 9px;
+}
+.quick-search:focus {
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
+}
+.quick-search::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.quick-none {
+  text-align: center;
+  color: var(--muted);
+  padding: 12px;
+}
+.players > button {
+  grid-template-columns: 20px minmax(96px, 1.4fr) minmax(38px, 1fr) minmax(72px, auto);
+}
+.totals strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.totals button:hover {
+  background: var(--surface);
+}
+@media (max-width: 436px) {
+  .lead {
+    gap: 7px;
+    padding-inline: 11px;
+  }
+  .lead > img,
+  .lead > .blank {
+    height: 38px;
+    width: 38px;
+  }
+  .quick-pull button {
+    width: 21px;
+  }
+  .quick-pull span {
+    font-size: 11px;
+    min-width: 20px;
+  }
+  h1 {
+    font-size: 17px;
+  }
+  .subline {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .utilities button {
+    padding-inline: 2px;
+    gap: 2px;
+  }
+  .utilities b {
+    margin-left: 1px;
+  }
+  .players > button {
+    font-size: 12px;
+    gap: 7px;
+  }
+  .totals button {
+    padding-inline: 6px;
+  }
+  .cause,
+  .team {
+    padding-inline: 11px 7px;
+  }
+}
+@media (max-height: 500px) {
+  header {
+    height: 34px;
+  }
+  .lead {
+    padding-block: 6px;
+  }
+  .lead > img,
+  .lead > .blank {
+    width: 38px;
+    height: 38px;
+  }
+  .lead h1 {
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  nav {
+    height: 34px;
+  }
+  .totals button {
+    padding-block: 5px;
+    gap: 0;
+    line-height: 1.25;
+  }
+  .utilities {
+    margin: 3px 0;
+  }
+  .players > button {
+    padding-block: 5px;
+  }
+  .roster-filter {
+    padding-bottom: 6px;
+  }
+}
+
+button.primary:focus-visible {
+  outline: 2px solid var(--on-accent);
+  outline-offset: -4px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  button {
+    transition: color 150ms, background-color 150ms, border-color 150ms;
+  }
+}

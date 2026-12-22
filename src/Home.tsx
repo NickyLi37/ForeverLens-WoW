@@ -1,0 +1,675 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  BookOpen,
+  Castle,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  FileUp,
+  FlaskConical,
+  Clock3,
+  Play,
+  Filter,
+  History,
+  Search,
+  Swords,
+  UsersRound,
+  X,
+  ScrollText,
+} from 'lucide-react'
+import { clock, fightLength } from './analysis.ts'
+import { raidCover, zoneIcon, zoneFocus, raidName, bossIcon, encounterIcon } from './art.ts'
+import { englishTerm } from './locale.ts'
+import { homeData, homeSearch, type HomeZone, type HomeHit } from './homeData.ts'
+import type { Fight } from './model.ts'
+import { Modal } from './Details.tsx'
+import { InstanceArt } from './InstanceBook.tsx'
+
+type Directory = ReturnType<typeof homeData>
+type Open = (fight: Fight) => void
+type Browse = (zone: string, encounter?: number) => void
+type HomeProps = {
+  notice?: React.ReactNode
+  data: Directory
+  en: boolean
+  current?: Fight
+  demo: boolean
+  files: number
+  expanded: boolean
+  expand: (value: boolean) => void
+  filtered: boolean
+  filter: (value: boolean) => void
+  pick: Open
+  journal: Browse
+  library: () => void
+  importLog: () => void
+  resume: () => void
+  showRecent: boolean
+  replay: () => void
+  supplies: () => void
+  saved: boolean
+}
+const count = (n: number, label: string) => n + ' ' + label + (n === 1 ? '' : 's')
+const when = (f: Fight) => f.started.slice(5, 10).replace('-', '/') + '  ' + f.started.slice(11, 16)
+const nameOf = (f: Fight, en: boolean) => (en ? englishTerm(f.name) : f.name)
+const zoneName = (z: HomeZone, en: boolean) => (en ? z.zoneEn : z.zone)
+const result = (f: Fight, en: boolean) =>
+  ({
+    kill: en ? 'Kill' : '击杀',
+    wipe: en ? 'Wipe' : '未击杀',
+    partial: en ? 'Incomplete' : '不完整',
+    pack: en ? 'Trash' : '小怪',
+  })[f.result]
+function summary(z: HomeZone, en: boolean) {
+  if (!z.chosen) return en ? 'No log' : '暂无记录'
+  if (!z.pulls) return en ? count(z.packs, 'trash pack') : z.packs + ' 波小怪'
+  return en ? count(z.pulls, 'pull') : z.pulls + ' 次尝试'
+}
+function progress(z: HomeZone, en: boolean) {
+  if (!z.raid) return en ? z.wins + ' defeated' : '已击杀 ' + z.wins + ' 个首领'
+  return z.wins + ' / ' + z.total + (en ? ' defeated' : ' 已击杀')
+}
+const action = (z: HomeZone, en: boolean) =>
+  z.chosen
+    ? (en ? 'Open report · ' : '进入战报 · ') + nameOf(z.chosen, en) + ' · ' + when(z.chosen)
+    : en
+      ? 'Open journal'
+      : '查看首领图鉴'
+type TileProps = { z: HomeZone; en: boolean; pick: Open; journal: Browse }
+
+function RaidTrack({ z, en, pick, journal }: TileProps) {
+  const [cursor, setCursor] = useState(0)
+  const [preview, inspect] = useState<number>()
+  const buttons = useRef<(HTMLButtonElement | null)[]>([])
+  const slots = z.slots || []
+  const active = preview == null ? undefined : slots[preview]
+  const text = (slot: (typeof slots)[number]) =>
+    slot.chosen
+      ? result(slot.chosen, en) + ' · ' + (en ? count(slot.pulls, 'pull') : slot.pulls + ' 次尝试')
+      : en
+        ? 'No log · Journal'
+        : '暂无记录 · 查看图鉴'
+  return (
+    <div
+      className="home-boss-track"
+      role="toolbar"
+      aria-label={zoneName(z, en) + (en ? ' · Bosses' : ' · 首领进度')}
+      onMouseLeave={() => inspect(undefined)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) inspect(undefined)
+      }}
+    >
+      {slots.map((slot, i) => {
+        const { boss, chosen } = slot
+        return (
+          <button
+            type="button"
+            key={boss.encounter}
+            data-encounter={boss.encounter}
+            data-state={chosen?.result ?? 'untried'}
+            ref={(button) => {
+              buttons.current[i] = button
+            }}
+            tabIndex={i === cursor ? 0 : -1}
+            aria-label={(en ? boss.nameEn : boss.name) + ' · ' + text(slot)}
+            onMouseEnter={() => inspect(i)}
+            onFocus={() => {
+              setCursor(i)
+              inspect(i)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                inspect(undefined)
+                return
+              }
+              const target =
+                e.key === 'ArrowRight'
+                  ? (i + 1) % slots.length
+                  : e.key === 'ArrowLeft'
+                    ? (i + slots.length - 1) % slots.length
+                    : e.key === 'Home'
+                      ? 0
+                      : e.key === 'End'
+                        ? slots.length - 1
+                        : -1
+              if (target >= 0) {
+                e.preventDefault()
+                buttons.current[target]?.focus()
+              }
+            }}
+            onClick={() => (chosen ? pick(chosen) : journal(z.zone, boss.encounter))}
+          >
+            <i />
+          </button>
+        )
+      })}
+      {active && (
+        <span className="home-boss-hint" aria-hidden="true">
+          <img src={encounterIcon(active.boss.encounter)} alt="" />
+          <span>
+            <strong>{en ? active.boss.nameEn : active.boss.name}</strong>
+            <small>
+              {zoneName(z, en)} · {text(active)}
+            </small>
+          </span>
+          {active.chosen ? <ArrowRight /> : <BookOpen />}
+        </span>
+      )}
+    </div>
+  )
+}
+function ZoneTile({ z, en, pick, journal }: TileProps) {
+  const name = zoneName(z, en)
+  const played = !!z.chosen
+  const art = z.raid ? raidCover(z.map) : zoneIcon(z.zone)
+  const detail = action(z, en)
+  const status = summary(z, en)
+  const label = [name, z.raid || z.pulls ? progress(z, en) : '', status, detail]
+    .filter(Boolean)
+    .join(' · ')
+  const tile = (
+    <button
+      type="button"
+      className={
+        'home-tile ' +
+        (z.raid ? 'home-raid' : 'home-dungeon') +
+        (played ? ' has-record' : ' no-record')
+      }
+      data-zone={z.zone}
+      data-map={z.map}
+      data-pulls={z.pulls}
+      data-recorded={played}
+      aria-label={label}
+      title={detail}
+      onClick={() => (z.chosen ? pick(z.chosen) : journal(z.zone))}
+    >
+      <img
+        className="home-landscape"
+        draggable={false}
+        alt=""
+        src={art}
+        style={z.raid ? undefined : { objectPosition: '50% ' + zoneFocus(z.zone) + '%' }}
+      />
+      {z.raid && (
+        <span className="home-size">
+          <UsersRound />
+          {z.size}
+          {en ? ' players' : ' 人'}
+        </span>
+      )}
+      <span className="home-tile-body">
+        <span className="home-title">{name}</span>
+        <span className="home-info">
+          {z.raid ? (
+            <>
+              {played ? (
+                <>
+                  <span>{progress(z, en)}</span>
+                  <i />
+                  {status}
+                </>
+              ) : (
+                <>
+                  {status}
+                  <i />
+                  {en ? 'View journal' : '查看图鉴'}
+                </>
+              )}
+            </>
+          ) : played ? (
+            <>
+              {z.pulls ? <span>{progress(z, en)}</span> : status}
+              <i />
+              {z.chosen!.started.slice(5, 10).replace('-', '/')}
+            </>
+          ) : (
+            <>
+              {z.level && (
+                <>
+                  {en ? 'Lv. ' : ''}
+                  {z.level}
+                  {en ? '' : ' 级'}
+                  <i />
+                </>
+              )}
+              {en ? 'Journal' : '首领图鉴'}
+            </>
+          )}
+        </span>
+        {z.raid && <span className="home-track" aria-hidden="true" />}
+      </span>
+      <span className="home-tile-action">{played ? <ArrowRight /> : <BookOpen />}</span>
+    </button>
+  )
+  return z.raid ? (
+    <div className="home-poster">
+      {tile}
+      <RaidTrack z={z} en={en} pick={pick} journal={journal} />
+    </div>
+  ) : (
+    tile
+  )
+}
+export function Recent({
+  fights,
+  current,
+  en,
+  pick,
+  library,
+}: {
+  fights: Fight[]
+  current?: Fight
+  en: boolean
+  pick: Open
+  library: () => void
+}) {
+  return (
+    <section className="home-recent" aria-labelledby="recent-head">
+      <div className="home-heading">
+        <h2 id="recent-head">
+          <History />
+          {en ? 'Recent fights' : '最近战斗'}
+        </h2>
+        {fights.length > 0 && (
+          <button className="home-link home-all-fights" onClick={library}>
+            {en ? 'View all' : '查看全部'}
+            <ChevronRight />
+          </button>
+        )}
+      </div>
+      <div className="home-history">
+        {fights.length === 0 && (
+          <p>
+            {en
+              ? 'Your recent fights will appear here.'
+              : '导入战斗日志后，最近的场次会显示在这里。'}
+          </p>
+        )}
+        {fights.slice(0, 5).map((f) => {
+          const name = nameOf(f, en)
+          const zone = en ? englishTerm(raidName(f)) : raidName(f)
+          const icon = bossIcon(f)
+          const full = [
+            name,
+            zone,
+            f.started.slice(0, 19).replace('T', ' '),
+            result(f, en),
+            clock(f.duration, f.duration < 1),
+          ].join(' · ')
+          return (
+            <button
+              className="home-recent-row"
+              aria-current={f.id === current?.id ? 'true' : undefined}
+              key={f.id}
+              onClick={() => pick(f)}
+              title={full}
+              aria-label={full}
+            >
+              {icon ? <img src={icon} draggable={false} alt="" /> : <Swords />}
+              <span className="home-recent-name">
+                <strong>{name}</strong>
+                <small>
+                  <span>{zone}</span>
+                  <i />
+                  <time dateTime={f.started}>{when(f)}</time>
+                </small>
+              </span>
+              <span className={'home-outcome is-' + f.result}>
+                <b>{result(f, en)}</b>
+                <time>{fightLength(f.duration, en)}</time>
+              </span>
+              <ChevronRight className="home-chevron" />
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+function CurrentFight({ current: f, en, saved, demo, resume, replay, supplies }: HomeProps) {
+  if (!f) return null
+  const zone = raidName(f)
+  const icon = bossIcon(f)
+  const label = demo
+    ? en
+      ? 'Demo fight'
+      : '演示战斗'
+    : saved
+      ? en
+        ? 'Saved fight'
+        : '存档战斗'
+      : en
+        ? 'Current fight'
+        : '当前战斗'
+  return (
+    <section className="home-current" aria-label={label}>
+      <InstanceArt zone={zone} wide />
+      {icon && <img className="current-portrait" src={icon} alt="" />}
+      <div className="current-title">
+        <div>
+          <b>{label}</b>
+          <span>{en ? englishTerm(zone) : zone}</span>
+        </div>
+        <h1>{nameOf(f, en)}</h1>
+        <div>
+          <span className={'current-result is-' + f.result}>{result(f, en)}</span>
+          <time dateTime={f.started}>{when(f)}</time>
+          <Clock3 />
+          <span>{fightLength(f.duration, en)}</span>
+        </div>
+      </div>
+      <div className="current-actions">
+        <button className="home-resume" onClick={resume}>
+          {en ? 'Resume' : '继续复盘'}
+          <span className="sr-only">{nameOf(f, en)}</span>
+          <ArrowRight />
+        </button>
+        <button className="home-replay" onClick={replay}>
+          <Play /> {en ? 'Replay' : '站位回放'}
+        </button>
+        <button className="home-supplies" onClick={supplies}>
+          <FlaskConical /> {en ? 'Supplies' : '消耗品'}
+        </button>
+      </div>
+    </section>
+  )
+}
+
+export function HomePage(props: HomeProps) {
+  const {
+    data,
+    en,
+    current,
+    files,
+    demo,
+    pick,
+    journal,
+    library,
+    expand,
+    expanded,
+    filter,
+    filtered,
+  } = props
+  const played = data.dungeons.filter((z) => z.chosen)
+  const list = filtered ? played : data.dungeons
+  const display = expanded ? list : list.slice(0, 6)
+  const dungeonHeader = useRef<HTMLHeadingElement>(null)
+  const toggle = () => {
+    if (expanded && dungeonHeader.current && dungeonHeader.current.getBoundingClientRect().top < 0)
+      dungeonHeader.current.scrollIntoView({ block: 'start' })
+    expand(!expanded)
+  }
+  const meta = demo
+    ? en
+      ? 'Demo data'
+      : '演示数据'
+    : en
+      ? count(files, 'log') + ' · ' + count(data.pulls, 'boss pull')
+      : files + ' 份日志 · ' + data.pulls + ' 次首领战'
+  return (
+    <main className="wrap home-page" tabIndex={-1} aria-label={en ? 'Home' : '主页'}>
+      {props.notice}
+      <CurrentFight {...props} />
+      <section className="home-raids" aria-labelledby="raids-head">
+        <div className="home-heading">
+          <h2 id="raids-head">
+            <Swords />
+            {en ? 'Raids' : '团队副本'}
+          </h2>
+          <span className={'home-meta' + (demo ? ' is-demo' : '')}>{meta}</span>
+          <span className="grow" />
+          {!current && (
+            <button className="home-link" onClick={props.importLog}>
+              <FileUp />
+              {en ? 'Import a log' : '导入战斗日志'}
+            </button>
+          )}
+        </div>
+        <div className="home-raid-grid">
+          {data.raids.map((z) => (
+            <ZoneTile key={z.zone} z={z} en={en} pick={pick} journal={journal} />
+          ))}
+        </div>
+      </section>
+      <div className={props.showRecent ? 'home-lower' : 'home-lower full'}>
+        <section className="home-dungeons" aria-labelledby="dungeon-head">
+          <div className="home-heading">
+            <h2 id="dungeon-head" ref={dungeonHeader}>
+              <Castle />
+              {en ? 'Dungeons' : '五人地下城'}
+            </h2>
+            <span className="grow" />
+            {(played.length > 0 || filtered) && (
+              <button
+                className="home-link home-filter"
+                aria-pressed={filtered}
+                onClick={() => filter(!filtered)}
+              >
+                {filtered ? <Check /> : <Filter />}
+                {en ? 'With logs' : '仅看有记录'}
+                <span>{played.length}</span>
+              </button>
+            )}
+            {list.length > 6 && (
+              <button
+                className="home-link home-expand"
+                aria-controls="dungeon-grid"
+                aria-expanded={expanded}
+                onClick={toggle}
+              >
+                {expanded
+                  ? en
+                    ? 'Show less'
+                    : '收起'
+                  : en
+                    ? 'All ' + list.length
+                    : '全部 ' + list.length}
+                {expanded ? <ChevronUp /> : <ChevronDown />}
+              </button>
+            )}
+          </div>
+          <div id="dungeon-grid" className="home-dungeon-grid">
+            {display.map((z) => (
+              <ZoneTile key={z.zone} z={z} en={en} pick={pick} journal={journal} />
+            ))}
+          </div>
+          {!list.length && (
+            <button className="home-link" onClick={() => filter(false)}>
+              {en ? 'No matches. View all dungeons' : '当前没有地下城战报，查看全部地下城'}
+            </button>
+          )}
+          {expanded && list.length > 6 && (
+            <button className="home-link home-collapse" onClick={toggle}>
+              <ChevronUp />
+              {en ? 'Show less' : '收起地下城'}
+            </button>
+          )}
+        </section>
+        {props.showRecent && (
+          <Recent fights={data.recent} current={current} en={en} pick={pick} library={library} />
+        )}
+      </div>
+      <footer className="home-foot">
+        <span>
+          <ScrollText />
+          {demo
+            ? en
+              ? 'Sample fights only. Import or drop a combat log to see your own progress.'
+              : '当前为演示数据，拖入战斗日志即可查看自己的副本进度。'
+            : en
+              ? 'Progress reflects loaded logs only. Drop files here to add more.'
+              : '进度仅统计已载入的日志，随时可拖入文件补充战报。'}
+        </span>
+        <span className="grow" />
+        <span>ForeverLens v{__APP_VERSION__}</span>
+      </footer>
+    </main>
+  )
+}
+
+export function HomeSearch({
+  data,
+  en,
+  close,
+  pick,
+  journal,
+}: {
+  data: Directory
+  en: boolean
+  close: () => void
+  pick: Open
+  journal: Browse
+}) {
+  const [text, update] = useState('')
+  const [index, select] = useState(0)
+  const field = useRef<HTMLInputElement>(null)
+  const hits = useMemo<HomeHit[]>(
+    () =>
+      text.trim()
+        ? homeSearch(data, text)
+        : [...data.raids, ...data.dungeons.slice(0, 3)].map((zone) => ({
+            zone,
+            chosen: zone.chosen,
+          })),
+    [text, data],
+  )
+  const at = Math.max(0, Math.min(hits.length - 1, index))
+  function open(hit: HomeHit) {
+    if (hit.chosen) pick(hit.chosen)
+    else journal(hit.zone.zone, hit.boss?.encounter)
+  }
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => field.current?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  useLayoutEffect(() => {
+    document.getElementById('home-hit-' + at)?.scrollIntoView({ block: 'nearest' })
+  }, [at, text])
+  const name = en ? 'Find a dungeon, raid or boss' : '查找副本或首领'
+  return (
+    <Modal
+      title={
+        <>
+          <Search />
+          <span>{name}</span>
+        </>
+      }
+      close={close}
+    >
+      <div className="home-finder">
+        <div className="home-find-field">
+          <Search />
+          <input
+            autoComplete="off"
+            spellCheck={false}
+            ref={field}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="true"
+            aria-label={name}
+            aria-controls="home-results"
+            aria-activedescendant={hits.length ? 'home-hit-' + at : undefined}
+            placeholder={
+              en ? 'Name, abbreviation or #encounter ID' : '名称、简称或 #遭遇编号，如 海山 月蚀'
+            }
+            value={text}
+            onChange={(e) => {
+              update(e.target.value)
+              select(0)
+            }}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229 || !hits.length) return
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                open(hits[at])
+              }
+              if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                e.preventDefault()
+                select((at + hits.length + (e.key === 'ArrowDown' ? 1 : -1)) % hits.length)
+              }
+            }}
+          />
+          {text && (
+            <button
+              onClick={() => {
+                update('')
+                select(0)
+                field.current?.focus()
+              }}
+              title={en ? 'Clear' : '清除输入'}
+            >
+              <X />
+            </button>
+          )}
+        </div>
+        <span className="home-find-summary" role="status">
+          {text.trim()
+            ? en
+              ? hits.length + ' ' + (hits.length === 1 ? 'match' : 'matches')
+              : hits.length + ' 项结果'
+            : en
+              ? 'Browse instances'
+              : '常用副本'}
+        </span>
+        <div role="listbox" id="home-results" aria-label={name}>
+          {hits.map((hit, i) => {
+            const { zone: z, boss, chosen } = hit
+            const img = boss ? encounterIcon(boss.encounter) : zoneIcon(z.zone)
+            const zone = zoneName(z, en)
+            const label = boss ? (en ? boss.nameEn : boss.name) : zone
+            return (
+              <button
+                className="home-hit"
+                key={z.zone + '-' + (boss?.encounter || 'zone')}
+                id={'home-hit-' + i}
+                tabIndex={-1}
+                role="option"
+                aria-selected={i === at}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => open(hit)}
+              >
+                <img src={img} className={boss ? 'home-face' : 'home-view'} alt="" />
+                <span>
+                  <b>{label}</b>
+                  <small>{boss ? zone + ' · #' + boss.encounter : summary(z, en)}</small>
+                </span>
+                {chosen ? (
+                  <strong>
+                    {en ? 'Report' : '查看战报'}
+                    <ArrowRight />
+                  </strong>
+                ) : (
+                  <small>
+                    {en ? 'Journal' : '查看图鉴'}
+                    <BookOpen />
+                  </small>
+                )}
+              </button>
+            )
+          })}
+        </div>
+        {hits.length === 0 && (
+          <p>
+            {en
+              ? 'Try another name, UBRS, or #3488.'
+              : '未找到匹配项。试试「黑上」「海山」或「#3488」。'}
+          </p>
+        )}
+        <div className="home-find-foot">
+          <span>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd> {en ? 'Select' : '选择'}
+          </span>
+          <span>
+            <kbd>Enter</kbd> {en ? 'Open' : '打开'}
+          </span>
+          <span>
+            <kbd>Esc</kbd> {en ? 'Close' : '关闭'}
+          </span>
+        </div>
+      </div>
+    </Modal>
+  )
+}

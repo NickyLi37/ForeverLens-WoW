@@ -1,0 +1,389 @@
+import { useNavStrip } from './NavStrip.tsx'
+import { AbilityIcon, EventAbility } from './Ability.tsx'
+import { englishTerm } from './locale.ts'
+import { traditional } from './traditional.ts'
+import { identifyBoss } from './catalog.ts'
+import { bossIcon, raidName } from './art.ts'
+import { LoadoutFold } from './Loadout.tsx'
+import { useState, useId, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import {
+  X,
+  Search,
+  ChevronRight,
+  ArrowRight,
+  Check,
+  CircleOff,
+  Swords,
+  TimerReset,
+} from 'lucide-react'
+import type { Fight, Actor, LogEvent, Metric } from './model.ts'
+import {
+  barColor,
+  nameColor,
+  fmt,
+  clock,
+  fightLength,
+  labels,
+  metrics,
+  results,
+  kinds,
+  describe,
+  type Roster,
+} from './analysis.ts'
+import { type Replay } from './Battle.tsx'
+import type { Book } from './storage.ts'
+
+export function Modal({
+  title,
+  close,
+  children,
+  wide = false,
+}: {
+  title: ReactNode
+  close: () => void
+  children: ReactNode
+  wide?: boolean
+}) {
+  const box = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  useLayoutEffect(() => {
+    const d = box.current!
+    const trigger = document.activeElement
+    d.showModal()
+    return () => {
+      d.close()
+      if (trigger instanceof HTMLElement && trigger.isConnected && trigger !== document.body)
+        trigger.focus({ preventScroll: true })
+    }
+  }, [])
+  return (
+    <dialog
+      ref={box}
+      aria-labelledby={titleId}
+      className={wide ? 'wide' : ''}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target === box.current) close()
+      }}
+    >
+      <div className="dialogBody">
+        <div className="dialogHead">
+          <h2 id={titleId}>{title}</h2>
+          <button title="关闭 (Esc)" className="square" onClick={close}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+
+export function Result({ f }: { f: Fight }) {
+  const Icon =
+    f.result === 'kill' ? Check : f.result === 'wipe' ? X : f.result === 'pack' ? Swords : CircleOff
+  return (
+    <span className={'result ' + f.result}>
+      <Icon />
+      {results[f.result]}
+    </span>
+  )
+}
+const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[·‧'’]/g, '')
+function fightKeywords(f: Fight) {
+  const boss = f.result === 'pack' ? undefined : identifyBoss(f)
+  const names = new Set([raidName(f), f.zone, f.subzone, f.name, boss?.name, boss?.nameEn, boss?.zoneEn])
+  const terms = [f.started]
+  for (const name of names) {
+    if (name) terms.push(name, englishTerm(name), traditional(name))
+  }
+  return normalize(terms.join('\n'))
+}
+
+export function Library({
+  books,
+  all,
+  current,
+  pick,
+  hidden,
+}: {
+  books: Book[]
+  all: Fight[]
+  current: Fight
+  pick: (id: string) => void
+  hidden: boolean
+}) {
+  const [query, search] = useState(''),
+    [file, chooseFile] = useState(''),
+    [zone, chooseZone] = useState('')
+  const [result, choose] = useState(current.result === 'pack' ? 'pack' : 'boss')
+  const resultNav = useNavStrip<HTMLDivElement>(result)
+  const needle = normalize(query.trim())
+  // Resolve client names once per library search, even on long multi-file reports.
+  const searching = !!needle
+  const terms = useMemo(() => searching ? all.map(fightKeywords) : null, [all, searching])
+  const counts = { boss: 0, kill: 0, wipe: 0, partial: 0, pack: 0 }
+  const found: Fight[] = []
+  for (const [i, f] of all.entries()) {
+    if (file && file !== f.file) continue
+    if (zone && zone !== raidName(f)) continue
+    if (terms && !terms[i].includes(needle)) continue
+    // All result chips describe the same search, file and instance scope.
+    counts[f.result]++
+    if (f.result !== 'pack') counts.boss++
+    if (result === 'boss' ? f.result !== 'pack' : result === f.result) found.push(f)
+  }
+  const rowsKey = JSON.stringify([result, file, zone, query])
+  const rowsNav = useNavStrip<HTMLDivElement>(rowsKey, true)
+  function reset() {
+    search('')
+    chooseFile('')
+    chooseZone('')
+    choose(current.result === 'pack' ? 'pack' : 'boss')
+  }
+  return (
+    <>
+      <div className="filters">
+        <label className="search">
+          <Search />
+          <input
+            autoFocus
+            placeholder="搜索首领、副本或日期"
+            aria-label="搜索首领、副本或日期"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+        </label>
+        <select aria-label="日志文件" value={file} onChange={(e) => chooseFile(e.target.value)}>
+          <option value="">全部日志 · {books.length}</option>
+          {books.map((b, i) => (
+            <option key={i} value={b.file}>
+              {hidden ? '文件 ' + (i + 1) : b.file}
+            </option>
+          ))}
+        </select>
+        <select aria-label="区域" value={zone} onChange={(e) => chooseZone(e.target.value)}>
+          <option value="">全部副本</option>
+          {Array.from(new Set(all.map(raidName))).map((z) => (
+            <option key={z} value={z}>
+              {z}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div {...resultNav} className="filters chips" role="group" aria-label="战斗列表">
+        {(Object.keys(counts) as (keyof typeof counts)[]).map((key) => (
+          <button
+            key={key}
+            aria-pressed={key === result}
+            className={key === result ? 'active' : ''}
+            onClick={() => choose(key)}
+          >
+            {key === 'boss' ? '全部首领' : results[key]} <small>{counts[key]}</small>
+          </button>
+        ))}
+        <span className="grow" />
+        {(file || zone || needle) && (
+          <button className="clear-library" onClick={reset}>
+            清空筛选
+          </button>
+        )}
+        <small role="status">匹配 {found.length} 场</small>
+      </div>
+      <div {...rowsNav} className="listScroll" key={rowsKey}>
+        {found.map((f) => (
+          <button
+            key={f.id}
+            className={'fightRow ' + (current.id === f.id ? 'selected' : '')}
+            aria-current={current.id === f.id ? 'true' : undefined}
+            onClick={() => pick(f.id)}
+          >
+            <time>
+              {f.started.slice(5, 10)}　{f.started.slice(11, 19)}
+            </time>
+            <strong>
+              {bossIcon(f) && <img className="miniBoss" alt="" src={bossIcon(f)} />}
+              {f.name}
+            </strong>
+            <span>{raidName(f)}</span>
+            <span>{f.size} 人</span>
+            <time title={clock(f.duration, true)}>{fightLength(f.duration)}</time>
+            <Result f={f} />
+            <ChevronRight />
+          </button>
+        ))}
+        {!found.length && <div className="empty">没有匹配的战斗，请调整筛选条件。</div>}
+      </div>
+      <div className="footnote">
+        {result === 'pack'
+          ? '小怪战斗根据交战间隔推算，连续拉怪可能合并。'
+          : '同名首领按每次开战分别记录。重叠的战斗时段请勿相加。'}
+      </div>
+    </>
+  )
+}
+function EventRow({ e, r, jump }: { e: LogEvent; r: Roster; jump: (t: number) => void }) {
+  const actor = r.actors.get(e.src),
+    dest = r.actors.get(e.dst)
+  const tip = [
+    describe(e, r),
+    e.spellId ? '技能编号 ' + e.spellId : '',
+    e.crit ? '暴击' : '',
+    e.excess ? (e.kind === 'heal' ? '过量 ' : '过杀 ') + fmt(e.excess) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <button className="eventRow" title={tip} onClick={() => jump(e.t)}>
+      <time>{clock(e.t, true)}</time>
+      <span className={'type ' + e.kind}>{kinds[e.kind]}</span>
+      <span style={{ color: actor ? nameColor(actor) : '' }}>{r.name(e.src)}</span>
+      <ArrowRight />
+      <span style={{ color: dest ? nameColor(dest) : '' }}>{r.name(e.dst)}</span>
+      <EventAbility e={e} />
+      <b>{e.amount != null ? (e.crit ? '✦ ' : '') + fmt(e.amount) : '—'}</b>
+      <ChevronRight />
+    </button>
+  )
+}
+export function Deaths({ r, f, seek, selected }: Replay & { selected?: LogEvent }) {
+  const [death, show] = useState(selected || r.deaths[0])
+  if (!death) return <div className="empty">这场战斗没有记录到成员阵亡。</div>
+  const hits = f.events.filter(
+    (e) =>
+      e.dst === death.dst &&
+      e.t <= death.t &&
+      e.t >= death.t - 8 &&
+      ['damage', 'heal', 'absorb', 'debuff', 'dispel', 'death', 'miss'].includes(e.kind),
+  )
+  return (
+    <>
+      <div className="filters chips">
+        {r.deaths.map((e, i) => (
+          <button className={e === death ? 'active' : ''} key={i} onClick={() => show(e)}>
+            {clock(e.t, true)}　{r.name(e.dst)}
+          </button>
+        ))}
+      </div>
+      <div className="footnote">
+        {r.name(death.dst)} 阵亡前 8 秒　·　受伤{' '}
+        {fmt(hits.reduce((n, e) => n + (e.taken ? e.amount || 0 : 0), 0))}　·　获得治疗{' '}
+        {fmt(hits.reduce((n, e) => n + (e.kind === 'heal' ? e.amount || 0 : 0), 0))}　·　护盾吸收{' '}
+        {fmt(hits.reduce((n, e) => n + (e.kind === 'absorb' ? e.amount || 0 : 0), 0))}
+      </div>
+      <div className="listScroll">
+        {hits.map((e, i) => (
+          <EventRow key={i} e={e} r={r} jump={seek} />
+        ))}
+      </div>
+      <div className="footnote pageNav">
+        同一时刻可能有多次结算，悬停查看过杀与过量。
+        <div className="grow" />
+        <button className="gold" onClick={() => seek(Math.max(0, death.t - 8))}>
+          <TimerReset />
+          定位到阵亡前 8 秒
+        </button>
+      </div>
+    </>
+  )
+}
+export function Member({
+  f,
+  r,
+  actor,
+  range,
+  initial,
+  events,
+}: Replay & {
+  actor: Actor
+  range: [number, number]
+  initial: Metric
+  events: (spell: string, kind: string) => void
+}) {
+  const [metric, set] = useState(initial),
+    [targets, group] = useState(false)
+  const rows = new Map<
+    string,
+    { total: number; hits: number; crit: number; excess: number; spellId?: number }
+  >()
+  let sum = 0,
+    absorbed = 0
+  for (const e of f.events) {
+    if (e.kind === 'absorb' && e.src === actor.id && e.t >= range[0] && e.t <= range[1])
+      absorbed += e.amount || 0
+    if (e[metric] !== actor.id || e.t < range[0] || e.t > range[1]) continue
+    const key = targets ? r.name(metric === 'taken' ? e.src : e.dst) : e.spell
+    const row = rows.get(key) || { total: 0, hits: 0, crit: 0, excess: 0, spellId: e.spellId }
+    row.total += e.amount || 0
+    sum += e.amount || 0
+    row.hits++
+    if (e.crit) row.crit++
+    row.excess += e.excess || 0
+    rows.set(key, row)
+  }
+  return (
+    <>
+      <div className="filters chips">
+        {metrics.map((m) => (
+          <button key={m} className={metric === m ? 'active' : ''} onClick={() => set(m)}>
+            {labels[m]}
+          </button>
+        ))}
+        <div className="grow" />
+        <select aria-label="明细分组" value={+targets} onChange={(e) => group(!!+e.target.value)}>
+          <option value={0}>按技能</option>
+          <option value={1}>{metric === 'taken' ? '按来源' : '按目标'}</option>
+        </select>
+      </div>
+      <div className="footnote pageNav">
+        {clock(range[0])} – {clock(range[1])}　·　{labels[metric]} {fmt(sum)}
+        {metric === 'heal' && <span>　·　另有护盾吸收 {fmt(absorbed)}</span>}
+        <div className="grow" />
+        <button className="more" onClick={() => events('', 'all')}>
+          角色事件 <ChevronRight />
+        </button>
+      </div>
+      <LoadoutFold actor={actor} />
+      <div className="spellRow tableTitle">
+        <span>{targets ? '单位' : '技能'}</span>
+        <span>次数</span>
+        <span>暴击</span>
+        <span>{metric === 'heal' ? '过量' : '过杀'}</span>
+        <span>有效值</span>
+        <span>占比</span>
+      </div>
+      <div className="listScroll">
+        {[...rows]
+          .sort((a, b) => b[1].total - a[1].total)
+          .map(([key, row]) => (
+            <button
+              key={key}
+              className="spellRow"
+              onClick={() => events(key, metric === 'heal' ? 'heal' : 'damage')}
+            >
+              <span className="fl-inline-spell">
+                {!targets && <AbilityIcon id={row.spellId} name={key} />}
+                <span>{key}</span>
+              </span>
+              <span>{row.hits}</span>
+              <span>{row.crit}</span>
+              <span>{fmt(row.excess)}</span>
+              <b>{fmt(row.total)}</b>
+              <span>{sum ? ((row.total / sum) * 100).toFixed(1) : 0}%</span>
+              <i
+                style={{
+                  width: (sum ? (row.total / sum) * 100 : 0) + '%',
+                  background: barColor(actor),
+                }}
+              />
+            </button>
+          ))}
+        {!rows.size && <div className="empty">所选时段没有此类记录</div>}
+      </div>
+      <div className="footnote">宠物与召唤物归属可识别的主人。点击一行可追溯相关事件。</div>
+    </>
+  )
+}

@@ -1,0 +1,231 @@
+"""Build only the standalone game addon in a clean, full-art tree.
+
+Python 3.11+, Node and the project's dev dependencies are required. No network,
+author account, platform CLI or Git credentials are used. Nothing is uploaded.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from zipfile import ZipFile
+
+from release import archive, digest, require, PREVIEW_SCENES
+
+ROOT = Path(__file__).resolve().parents[1]
+ADDON = Path("addon/ForeverLens")
+BUILD_FILES = [
+    "package.json", "addon-art.mjs", "addon-faces.mjs", "addon-icon.mjs",
+    "addon-catalog.mjs", "scripts/addon-locales.mjs", "src/tokens.css", "art/manifest.json",
+    "scripts/loot.mjs", "scripts/loot-sources.json",
+    "art/profile.mjs", "art/banners/index.json", "art/maps/sources.json", "art/raid-faces.tga",
+    "desktop/identity.mjs", "desktop/mark.svg", "desktop/addon.cjs",
+    "tests/addon/run.py", "tests/addon/preview.py", "tests/addon/mock.lua", "tests/addon/spec.lua",
+    "tests/addonPreview.mjs", "tests/addon/measure.py", "tests/measureAddon.mjs",
+]
+PRIVATE = re.compile(r"^-- PRIVATE-BEGIN\n.*?^-- PRIVATE-END\n", re.M | re.S)
+FORBIDDEN = re.compile(
+    r"https?://|github|download desktop|desktop app|下载桌面|\.exe\b|\bPlayer-\d{2,}-|"
+    r"WoWCombatLog-\d{6}_\d{6}|PRIVATE-(?:BEGIN|END)|/Users/|[A-Z]:[\\/]Users[\\/]", re.I
+)
+
+
+def create_stage(stage):
+    checksums = json.loads((ROOT / "art/checksums.json").read_text(encoding="utf-8"))
+
+    def copy(rel):
+        src, dst = ROOT / rel, stage / rel
+        require(src.is_file() and not src.is_symlink() and src.resolve().is_relative_to(ROOT),
+                f"Unsafe or missing source {rel}")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+        if src.suffix in (".tga", ".webp", ".jpg", ".png"):
+            require(checksums.get(Path(rel).as_posix()) == digest(dst), f"Check artwork {rel}")
+
+    for file in BUILD_FILES:
+        copy(file)
+    # Allow only source artwork and indexes. No old generated addon, private
+    # reports or host files can become part of the candidate by directory copy.
+    for folder in ("banners", "raids", "boss", "class", "spell"):
+        for file in (ROOT / "art" / folder).iterdir():
+            if file.suffix in (".webp", ".jpg", ".png"):
+                copy(file.relative_to(ROOT))
+    for file in (ROOT / "src").rglob("*"):
+        if file.is_file() and file.suffix in (".ts", ".json"):
+            copy(file.relative_to(ROOT))
+    folder = ROOT / ADDON
+    for file in folder.iterdir():
+        if file.name in ["Guides.lua", "Locales.lua", "Loot.lua"]:
+            continue
+        if file.suffix not in (".lua", ".toc") and file.name not in ("LICENSE", "NOTICE"):
+            continue
+        copy(ADDON / file.name)
+        path = stage / ADDON / file.name
+        text = path.read_text(encoding="utf-8")
+        if file.name == "Core.lua":
+            require(text.count("F.store = false") == 1, "Missing distribution flag")
+            text = text.replace("F.store = false", "F.store = true")
+        text, count = PRIVATE.subn("", text)
+        expected = {"Copy.lua": 1, "Controller.lua": 1}.get(file.name, 0)
+        require(count == expected, f"Review private sections in {file.name}")
+        path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def product_files(stage, version, env):
+    def node(*args, **options):
+        return subprocess.run(["node", *args], cwd=stage, env=env, check=True, **options)
+    # Generate fresh textures from the same sources as the bundled addon.
+    for name in ("addon-catalog", "addon-icon", "addon-faces"):
+        node(name + ".mjs")
+    manifest = node("-e", """
+const {readPayload, members} = require('./desktop/addon.cjs')
+const {version} = readPayload('addon/ForeverLens')
+console.log(JSON.stringify({version, members}))
+""", capture_output=True, text=True)
+    info = json.loads(manifest.stdout)
+    require(info["version"] == version, "TOC version differs from package.json")
+    addon = stage / ADDON
+    names = set(info["members"])
+    require(names == {p.name for p in addon.iterdir()}, "Unreviewed addon file")
+    for name in names:
+        file = addon / name
+        require(file.is_file() and not file.is_symlink(), f"Not a regular file: {name}")
+        require(name in ("LICENSE", "NOTICE") or re.fullmatch(r"[A-Za-z0-9-]+\.(lua|toc|tga)", name),
+                f"Unexpected file type: {name}")
+        if file.suffix == ".tga":
+            raw = file.read_bytes()
+            w, h = (int.from_bytes(raw[i:i+2], "little") for i in (12, 14))
+            require(raw[2] == 2 and raw[16:18] == bytes([32, 40]) and w and h
+                    and len(raw) == 18 + w * h * 4, f"Invalid TGA {name}")
+        else:
+            text = file.read_text(encoding="utf-8")
+            require(not FORBIDDEN.search(text), "Private reference or URL in " + name)
+    require((addon / "LICENSE").read_text() == (ROOT / "LICENSE").read_text(), "Check license")
+    require((ROOT / "licenses/WoWSims-MIT").read_text(encoding="utf-8").strip()
+            in (addon / "NOTICE").read_text(encoding="utf-8"), "Check WoWSims attribution")
+    require('F.version = "' + version + '"' in (addon / "Core.lua").read_text(encoding="utf-8"),
+            "Stale addon code version")
+    node("--input-type=module", "-e", """
+import { Resvg } from '@resvg/resvg-js'
+import { tile } from './desktop/identity.mjs'
+import { writeFileSync } from 'node:fs'
+for (const n of [400, 512]) {
+  const image = new Resvg(tile(), {font:{loadSystemFonts:false},fitTo:{mode:'width',value:n}}).render()
+  if (image.width !== n || image.height !== n) throw Error('Invalid listing logo dimensions')
+  writeFileSync('ForeverLens-' + n + '.png', image.asPng())
+}
+""")
+    return {"ForeverLens/" + name: addon / name for name in names}
+
+
+def verify_zip(path, mapping):
+    with ZipFile(path) as z:
+        require(len(z.namelist()) == len(mapping) and set(z.namelist()) == set(mapping),
+                "Duplicate or unexpected ZIP member")
+        require("ForeverLens/ForeverLens.toc" in z.namelist(), "Missing case-sensitive TOC")
+        for name in z.namelist():
+            require(z.read(name) == mapping[name].read_bytes(), "ZIP differs from tested " + name)
+
+
+def prepare_documents(kit, version, output, previews):
+    # Material kits travel separately from the repository. Keep local links
+    # within this folder and preserve the direct links to each platform.
+    documents = {}
+    files = ("SUBMISSION.md", "CHINA.md", "LISTING.md", "LOCALIZATION.md", "LOOT.md")
+    def rewrite(match):
+        text, target = match.groups()
+        if target in files or target.startswith("https://"):
+            return match.group()
+        return text
+    for name in files:
+        body = (ROOT / "docs" / name).read_text(encoding="utf-8")
+        text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", rewrite, body)
+        documents[name] = text
+        (kit / name).write_text(text, encoding="utf-8", newline="\n")
+    require(output.name in documents["SUBMISSION.md"] and output.name in documents["CHINA.md"],
+            "Update the store filename in the publishing guides")
+    if not previews:
+        return
+    fields = {k.strip(): v.strip() for k, v in re.findall(
+        r"^### ([^\n]+)\n\n(.*?)(?=^#{2,3} |\Z)", documents["LISTING.md"], re.M | re.S)}
+    queries = re.findall(r"^> (.+)$", documents["CHINA.md"], re.M)
+    require(len(queries) == 3 and len(fields) == 16 and version in fields.get("Changelog", ""),
+            "Check listing fields and platform questions")
+    # The interactive overlay belongs to this local review page only.
+    loot = []
+    for language in ("en", "zh", "zhTW"):
+        source = kit.parent / "test-results/addon" / f"{language}-dark-loot.json"
+        loot.append(json.loads(source.read_text(encoding="utf-8")))
+    data = json.dumps({"fields": fields, "queries": queries, "scenes": PREVIEW_SCENES,
+                       "loot": loot}, ensure_ascii=False)
+    data = data.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    page = (ROOT / "scripts/listing.html").read_text(encoding="utf-8")
+    page = (page.replace("@@VERSION@@", version).replace("@@ZIP@@", output.name)
+            .replace("@@HASH@@", digest(output)).replace("@@FIELDS@@", data))
+    require(not re.search(r"@@\w+@@", page), "Unresolved placeholder in listing")
+    (kit / "Start.html").write_text(page, encoding="utf-8", newline="\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--previews", action="store_true", help="Render watermarked offline previews")
+    parser.add_argument("--all-locales", action="store_true", help="Check all preview locales before selecting the images")
+    parser.add_argument("--test", action="store_true", help="Also test the extracted ZIP with lupa")
+    args = parser.parse_args()
+    require(not args.all_locales or args.previews, "Use --all-locales together with --previews")
+    version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+    require(re.fullmatch(r"\d+\.\d+\.\d+", version), "Review version")
+    base = ROOT / "release"
+    base.mkdir(exist_ok=True)
+    target = base / f"ForeverLens-{version}-submission"
+    require(not target.exists(), f"Keep the previous kit or move it before rebuilding: {target}")
+    env = {**os.environ, "FOREVERLENS_PROFILE": "full", "PYTHON": sys.executable}
+    env.pop("FL_PREVIEW_LOCALES", None)
+    with tempfile.TemporaryDirectory(dir=base, prefix=".prepare-") as temporary:
+        stage = Path(temporary)
+        kit = stage / "kit"
+        kit.mkdir()
+        create_stage(stage)
+        mapping = product_files(stage, version, env)
+        output = kit / f"ForeverLens-Store-{version}.zip"
+        archive(output, mapping)
+        verify_zip(output, mapping)
+        for img in stage.glob("ForeverLens-*.png"):
+            shutil.copyfile(img, kit / img.name)
+        if args.test or args.previews:
+            # Run checks against the bytes in the ZIP, after validating every member.
+            (stage / ADDON).rename(stage / "unpacked-source")
+            with ZipFile(output) as z:
+                z.extractall(stage / ADDON.parent)
+            subprocess.run([sys.executable, "tests/addon/run.py", "--store"],
+                           cwd=stage, env=env, check=True)
+        if args.previews:
+            scenes = [f"{lang}-{key.replace('logs', 'desktop')}"
+                      for lang in ("zh", "en", "zhTW") for key in PREVIEW_SCENES]
+            env["FL_PREVIEW_LOCALES"] = "zhCN,enUS,zhTW"
+            if args.all_locales:
+                subprocess.run(["node", "tests/measureAddon.mjs", "--store"],
+                               cwd=stage, env=env, check=True)
+            options = ["--locales"] if args.all_locales else scenes
+            subprocess.run(["node", "tests/addonPreview.mjs", "--listing", *options],
+                           cwd=stage, env=env, check=True)
+            for scene in scenes:
+                image = stage / "test-results/addon" / (scene + ".png")
+                shutil.copyfile(image, kit / ("Preview-" + scene.replace("desktop", "logs") + ".png"))
+        prepare_documents(kit, version, output, args.previews)
+        # WindowsPath sorts case-insensitively. Use the same exact filename
+        # order as the verifier on every platform (SUBMISSION.md before Start.html).
+        hashes = "".join(digest(p) + "  " + p.name + "\n"
+                         for p in sorted(kit.iterdir(), key=lambda item: item.name))
+        (kit / "SHA256SUMS").write_text(hashes, encoding="utf-8", newline="\n")
+        kit.rename(target)
+    print("Verified", len(mapping), "addon files under ForeverLens/. Upload only the Store ZIP.")
+    print(target)
+
+
+if __name__ == "__main__":
+    main()

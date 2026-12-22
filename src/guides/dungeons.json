@@ -1,0 +1,2432 @@
+{
+  "473": {
+    "tank": ["在清过的街面上接怪，别追进拱门。中了催眠曲，醒来先把首领接回。", "Stay out of the arch. Regain threat as soon as you wake."],
+    "dps": ["留打断给催眠曲。治疗睡着了，能驱散的人先帮他解。", "Save a kick for Lullaby. Spells still hit through increased dodge."],
+    "heal": ["和多重射击的目标分开站，优先驱散睡着的队友。", "Stand off the shooting target. Dispel sleep when you can."],
+    "focus": [
+      ["催眠曲", "Enchanting Lullaby"],
+      ["多重射击", "Multi-Shot"]
+    ],
+    "sources": ["d473", "w-stratholme-living"]
+  },
+  "474": {
+    "tank": ["血色区门外最后一只怪倒下时，提米会从侧面冲来。接住他，等狂怒再开减伤。", "Timmy runs in from the side after the courtyard is clear. Pick him up on arrival. Cover Enrage with a defensive."],
+    "dps": ["等坦接住再开爆发，缩短狂怒阶段。", "Let the tank connect, then burn through Enrage."],
+    "heal": ["上一波留点蓝。提米的连击可能同时落下，坦克还有大半血就可以预读。", "Start a heal early. Thrash can land several blows together."],
+    "focus": [
+      ["狂怒", "Enrage"],
+      ["困兽之爪", "Ravenous Claw"]
+    ],
+    "sources": ["d474", "w-stratholme-living"]
+  },
+  "476": {
+    "tank": ["拉稳别追，沉默或眩晕时喊补断。", "Hold him still. Call for a backup kick if stunned."],
+    "dps": ["和队友轮流断圣光术。留一轮爆发，防他残血时用圣疗抬回去。", "Kick Holy Light as it starts. Ignore instant casts."],
+    "heal": ["站出砸地范围。首领可能给自己回一大口血，留蓝应付下一轮。", "Heal from range and keep mana for a second burn."],
+    "focus": [
+      ["圣光术", "Holy Light"]
+    ],
+    "sources": ["d476", "w-stratholme-living"]
+  },
+  "475": {
+    "tank": ["背靠墙吃击退，把漏过来的火枪手拉住。", "Put your back to a wall and pick up strays."],
+    "dps": ["先拿炮弹，等火枪手排成一列再开炮。没轰掉的逐个补上。", "Find the ammunition before the pull. Finish any survivors."],
+    "heal": ["站炮后，别站在增援的路上。", "Stand behind the cannon, away from incoming riflemen."],
+    "focus": [
+      ["召唤红衣火枪手", "Summon Crimson Rifleman"],
+      ["击退", "Knock Away"]
+    ],
+    "sources": ["d475", "w-stratholme-living"]
+  },
+  "477": {
+    "tank": ["在屋里拉稳，被控结束马上接回去。", "Hold him inside the room and regain threat after control ends."],
+    "dps": ["两人轮流断炎爆术，多出来的打断再给灼风。远程站到火焰新星外。", "Read the cast bar. Keep your assigned kick ready."],
+    "heal": ["离首领远点，漏断就先救炎爆目标。", "Stay back. If a cast gets through, save its target first."],
+    "focus": [
+      ["炎爆术", "Pyroblast"],
+      ["火焰新星", "Fire Nova"]
+    ],
+    "sources": ["d477", "w-stratholme-living"]
+  },
+  "478": {
+    "tank": ["先清门口，免得恐惧引来下一波。人形打完还有恶魔，变身后重新拉稳。", "Clear the room before the pull. Fear becomes dangerous after the transformation. Rebuild threat after the change. Keep the entrance clear."],
+    "dps": ["打断沉睡，留控制给被心控的队友。等巴纳扎尔变回恶魔再开爆发。", "Interrupt Sleep. Control the charmed ally without killing them."],
+    "heal": ["和近战拉开，队友睡着及时解。", "Stand away from melee and dispel sleepers promptly."],
+    "focus": [
+      ["沉睡", "Sleep"],
+      ["支配", "Domination"],
+      ["心灵震爆", "Mind Blast"]
+    ],
+    "sources": ["d478", "w-stratholme-living"]
+  },
+  "472": {
+    "tank": ["先清拱门前的平台，等队伍到齐再带头过门，把幻影和首领一起接住。", "Clear the landing. Phantoms arrive with the boss and Frost Nova can root you among them. Lead through the arch and collect the phantoms."],
+    "dps": ["等怪聚齐再群攻，漏怪追治疗就先转火。", "Wait for the pack to gather. Peel strays off the healer first."],
+    "heal": ["站在台阶外侧，先照顾被定在近战位的人。", "Stand off the steps. Cover anyone rooted in melee."],
+    "focus": [
+      ["冰霜新星", "Frost Nova"]
+    ],
+    "sources": ["d472", "w-stratholme-living"]
+  },
+  "479": {
+    "tank": ["看好被附身的队友，一脱控就把重新现身的男爵夫人接回来。", "Pick the Baroness up again as possession ends."],
+    "dps": ["男爵夫人消失就看谁被附身。先收宠物，轻打到脱控就停，别挂持续伤害或用斩杀。", "Use small hits and ease off near half health. No executes."],
+    "heal": ["附身解除马上把队友血量拉回来。", "Top the freed player immediately."],
+    "focus": [
+      ["女妖哀嚎", "Banshee Wail"],
+      ["女妖诅咒", "Banshee Curse"],
+      ["沉默", "Silence"],
+      ["占据", "Possess"]
+    ],
+    "sources": ["d479", "w-stratholme-undead"]
+  },
+  "480": {
+    "tank": ["清出塔前的斜坡，站在治疗看得见的坡顶，甲虫一起接。", "Tank at the top in sight of the healer. Gather the scarabs."],
+    "dps": ["把甲虫带回坦克身边再一起清。打完别漏掉塔里的侍僧。", "Cleave gathered scarabs. Avoid chasing past the ledge."],
+    "heal": ["注意破甲后的坦克，被网住的人别丢视野。", "Watch the tank after Pierce Armor and keep webbed allies in sight."],
+    "focus": [
+      ["覆体之网", "Encasing Webs"],
+      ["刺穿护甲", "Pierce Armor"],
+      ["地穴甲虫", "Crypt Scarabs"],
+      ["复活亡灵甲虫", "Raise Undead Scarab"]
+    ],
+    "sources": ["d480", "w-stratholme-undead"]
+  },
+  "481": {
+    "tank": ["提前拉稳，出冰墓马上接回首领。", "Build a lead on threat. Reclaim the boss on release."],
+    "dps": ["优先断冰墓和吸取生命，有余力再断寒冰箭。坦克进冰墓时留人接住首领。", "Kick Ice Tomb and Drain Life first. Use spare kicks on Frostbolt."],
+    "heal": ["站在能看见全队的位置。自己进了冰墓，马上提醒队友开自保。", "Keep everyone in view and call for personals if frozen."],
+    "focus": [
+      ["寒冰之墓", "Ice Tomb"],
+      ["吸取生命", "Drain Life"],
+      ["吸取法力", "Drain Mana"],
+      ["霜甲术", "Frost Armor"]
+    ],
+    "sources": ["d481", "w-stratholme-undead"]
+  },
+  "482": {
+    "tank": ["清出墙边，再背靠墙接击退。让镇长背对队伍，等后半段伤害上来再开减伤。", "Tank with your back to the wall and use mitigation late."],
+    "dps": ["开场就交爆发，别拖到怒气起来。", "Use damage cooldowns early to beat Furious Anger."],
+    "heal": ["提前给坦克续治疗，别和他一起吃击退。", "Keep a heal rolling on the tank and stay off the knockback line."],
+    "focus": [
+      ["狂暴怒火", "Furious Anger"],
+      ["吸血一击", "Draining Blow"],
+      ["群体打击", "Crowd Pummel"],
+      ["全力一击", "Mighty Blow"]
+    ],
+    "sources": ["d482", "w-stratholme-undead"]
+  },
+  "483": {
+    "tank": ["最后一只憎恶倒下就准备接怪。背靠墙站，被击昏时他会换目标，醒来马上拉回。", "Ramstein comes after the abominations. Expect a target change on Knockout. Back against a wall. Regain threat when you can act."],
+    "dps": ["远程离开践踏范围，近战看仇恨别抢第二。", "Stay outside Trample at range. Let the backup hold second threat."],
+    "heal": ["坦克被击昏时，先看拉姆斯登转向谁，下一口治疗给那个人。", "Watch whom he turns to during Knockout and heal immediately."],
+    "focus": [
+      ["践踏", "Trample"],
+      ["击昏", "Knockout"],
+      ["乱舞", "Flurry"]
+    ],
+    "sources": ["d483", "w-stratholme-undead"]
+  },
+  "484": {
+    "tank": ["等全队进门再开怪。把男爵带到房间一侧，正面朝墙。", "Enter together. Kill the skeletons before they heal Rivendare. Take him to one side and face the cleave away."],
+    "dps": ["留好群攻。骷髅出现就清，别让它们给男爵回血。清完再回侧后方打，顺手断暗影箭。", "Attack from behind. Keep area damage for skeletons and kick spare Shadow Bolts."],
+    "heal": ["站远躲光环，致死打击前尽量抬满坦克。", "Stay outside the aura. Top the tank before Mortal Strike reduces healing."],
+    "focus": [
+      ["邪恶光环", "Unholy Aura"],
+      ["致死打击", "Mortal Strike"],
+      ["顺劈斩", "Cleave"],
+      ["暗影箭", "Shadow Bolt"]
+    ],
+    "sources": ["d484", "w-stratholme-undead"]
+  },
+  "2795": {
+    "tank": ["先清图纸周围的怪，再让队友点图纸。守在旁边，铸剑师现身就接住。", "Touching the plans calls the swordsmith. Clear the area first. Stand by the plans to catch the spawn."],
+    "dps": ["能解诅咒就优先解近战和猎人。", "Remove Banshee Curse from weapon users first if you can."],
+    "heal": ["保持坦克血线，队友经常打空时提醒解诅咒。", "Keep the tank stable and watch for repeated misses."],
+    "focus": [
+      ["女妖诅咒", "Banshee Curse"]
+    ],
+    "sources": ["d2795", "w-stratholme-undead"]
+  },
+  "2796": {
+    "tank": ["先把周围的血色怪分批拉掉，再点图纸召出铸锤师。护甲被熔掉时开减伤。", "The plans summon the hammersmith. Avoid taking extra melee hits with reduced armor. Catch the spawn and mitigate Bone Smelt."],
+    "dps": ["控制同来的血色怪，别用范围技能破控。", "Control any extra Crusaders and keep area damage off them."],
+    "heal": ["盯着被熔甲的人，物理伤害会突然变高。", "Watch the armor debuff for a spike in physical damage."],
+    "focus": [
+      ["白骨熔化", "Bone Smelt"]
+    ],
+    "sources": ["d2796", "w-stratholme-living"]
+  },
+  "2797": {
+    "tank": ["清空烟草箱旁的街道，等你站好再开箱。把喷火的方向带向空街。", "Clear the street before opening the tobacco box. Keep out of the breath cone. Catch Ezra and aim the breath down the empty street."],
+    "dps": ["站背后，能断就断火焰吐息。", "Stay behind and interrupt Flame Breath if possible."],
+    "heal": ["离开烟雾弹范围，挪动时别穿过正面。", "Leave the smoke without crossing his front."],
+    "focus": [
+      ["火息术", "Flame Breath"]
+    ],
+    "sources": ["d2797", "w-stratholme-living"]
+  },
+  "2798": {
+    "tank": ["开第三个邮箱前先清街。马龙带着随从出现，把他拉离被控的怪，给恐惧留出空地。", "Clear the streets before opening the third mailbox. Malown brings friends and Fear. Separate Malown from controlled adds. Leave space behind you."],
+    "dps": ["先杀没控住的随从，记得打断恐惧。", "Kill loose attendants first and stop Fear."],
+    "heal": ["被上语言诅咒就喊解，避免关键治疗读不出。", "Ask for a decurse if Tongues slows your heals."],
+    "focus": [
+      ["反手一击", "Backhand"],
+      ["虚弱诅咒", "Curse of Weakness"],
+      ["语言诅咒", "Curse of Tongues"],
+      ["灵体防御", "Incorporeal Defense"]
+    ],
+    "sources": ["d2798", "w-stratholme-living"]
+  },
+  "2799": {
+    "tank": ["借墙角卡视野，等斯库尔走出巡逻线再接。中了减速也别追进下一群。", "Pull around a corner, away from the patrol route."],
+    "dps": ["轮断寒冰箭、奥术箭，有进攻驱散就去掉冰甲。", "Rotate kicks on Frostbolt and Arcane Bolt. Purge Frost Armor if available."],
+    "heal": ["冰霜震击后盯住被减速的人。", "Watch anyone slowed by Frost Shock."],
+    "focus": [
+      ["霜甲术", "Frost Armor"],
+      ["冰霜震击", "Frost Shock"],
+      ["奥术箭", "Arcane Bolt"]
+    ],
+    "sources": ["d2799", "w-stratholme-living"]
+  },
+  "2800": {
+    "tank": ["别往下一波拖，流血时配合治疗开减伤。", "Stay put. Use mitigation during the bleed if needed."],
+    "dps": ["等它飞进安全区再打，被撕裂就留在治疗范围内。", "Wait for a safe approach. Stay in healing range with Rend."],
+    "heal": ["石脊倒下后撕裂还会继续跳。等队友血量稳了再坐下喝水。", "Finish healing the bleed before you sit to drink."],
+    "focus": [
+      ["恶毒撕裂", "Vicious Rend"]
+    ],
+    "sources": ["d2800", "w-stratholme-undead"]
+  },
+  "3760": {
+    "tank": ["两只都要接住，转向时别让亚雷恩正对队友。", "Summoned pair. Try Sothos, the shield bearer, first. Expect fears and charges. Pick up both. Keep Jarien facing away when repositioning."],
+    "dps": ["先集火带盾的索托斯，给亚雷恩留一轮爆发。留心恐惧，别被冲锋带散。", "Focus Sothos and keep a cooldown for Jarien’s last stand."],
+    "heal": ["防索托斯的群体暗影伤害，死一只后盯紧坦克。", "Cover Sothos’s group shadow damage. Watch the tank after the first kill."],
+    "status": "legacy",
+    "sources": ["set2", "jarien"]
+  },
+  "267": {
+    "tank": ["先清到墙边，再背靠墙接击退，别被打进食人魔堆。把大减伤留给狂怒。", "Brace against the wall. Save a major defensive for Enrage."],
+    "dps": ["从侧后方打，留爆发压掉最后一截血。", "Attack the flank. Burn through the last stretch."],
+    "heal": ["狂怒前给坦克预读大治疗。站到侧面，别跟着他一起被击退。", "Start a big heal as Enrage goes up."],
+    "focus": [
+      ["击退", "Knock Away"]
+    ],
+    "sources": ["d267", "w-lower-blackrock-spire"]
+  },
+  "268": {
+    "tank": ["把她拉离治疗，诅咒没解之前开减伤。", "Pull away from the healer. Mitigate while cursed."],
+    "dps": ["能断就断血之诅咒，漏掉先解坦克。治疗中了妖术，能帮忙的立刻补位。", "Stop Curse of Blood or remove it from the tank."],
+    "heal": ["和其他远程分开站。被妖术变形就提醒队友接手，尤其留意还带着血之诅咒的坦克。", "Stay at range and keep the tank healthy before Hex."],
+    "focus": [
+      ["妖术", "Hex"],
+      ["血之诅咒", "Curse of Blood"]
+    ],
+    "sources": ["d268", "w-lower-blackrock-spire"]
+  },
+  "269": {
+    "tank": ["清空台阶，背靠墙固定朝向，别让顺劈扫到近战。连续重击时开减伤。", "Hold a steady facing by a wall and cover Thrash."],
+    "dps": ["站背后，躲开坦克换位置的路线。", "Stay behind and leave the tank a clear repositioning lane."],
+    "heal": ["脚踢前就抬好坦血，别等被打断。", "Top the tank before Snap Kick can disrupt you."],
+    "focus": [
+      ["顺劈斩", "Cleave"],
+      ["痛击", "Thrash"],
+      ["掷斧", "Throw Axe"]
+    ],
+    "sources": ["d269", "w-lower-blackrock-spire"]
+  },
+  "270": {
+    "tank": ["把蛛后转过去，结晶前留减伤。", "Turn her away and mitigate before Crystallize."],
+    "dps": ["绕到蛛后背后。中毒后和队友拉开，想留任务毒的人记得避开自动解毒。", "Attack from behind. Avoid automatic poison removal if carrying the quest effect."],
+    "heal": ["开怪前先认清要留任务毒的人。其他人中毒及时解，结晶前预读一口给坦克。", "Cover the stunned tank and cure poison except on the quest carrier."],
+    "focus": [
+      ["结晶", "Crystallize"]
+    ],
+    "sources": ["d270", "w-lower-blackrock-spire"]
+  },
+  "271": {
+    "tank": ["备好欧莫克的头和长矛，清场后再开贡品堆。守住食人魔来的方向，先接破控的怪。", "Ogre waves come first. Leave room for fear to scatter the party. Cover the spawn path and catch broken controls."],
+    "dps": ["先控多出来的食人魔，按标记一只只杀。", "Control spare ogres and focus the marked target."],
+    "heal": ["前几波别耗空蓝，首领出来留心恐惧。", "Conserve mana through the waves. Be ready for fear on the boss."],
+    "focus": [
+      ["破胆咆哮", "Intimidating Roar"]
+    ],
+    "sources": ["d271", "w-lower-blackrock-spire"]
+  },
+  "272": {
+    "tank": ["被网住就原地稳怪，别把队伍带向巡逻怪。", "Hold position if netted. Keep the group off patrols."],
+    "dps": ["分开站，别让一颗眩晕炸弹同时晕到坦克和治疗。兹格雷斯喝药时集中火力打完。", "Leave space between attackers and finish him through his potion."],
+    "heal": ["站在坦克另一侧，被网住也要能看见他。", "Stand apart from the tank with clear sight even if rooted."],
+    "focus": [
+      ["钩网", "Hooked Net"],
+      ["昏迷炸弹", "Stun Bomb"],
+      ["喝下治疗药水", "Drink Healing Potion"]
+    ],
+    "sources": ["d272", "w-lower-blackrock-spire"]
+  },
+  "274": {
+    "tank": ["哈雷肯快倒时就看好第二只狼来的方向。等它进空地再接，别拖着流血往前跑。", "Another worg follows Halycon. Stay put while Rend ticks. Tank in clear ground and watch the approach as Halycon falls."],
+    "dps": ["别在第一只身上交完爆发，等坦接好再转火。", "Keep some burst in reserve. Wait for the pickup before switching."],
+    "heal": ["看住撕裂，留蓝接下一场。", "Heal through Rend. Keep mana for the next worg."],
+    "focus": [
+      ["撕裂", "Rend"],
+      ["痛击", "Thrash"]
+    ],
+    "sources": ["d274", "w-lower-blackrock-spire"]
+  },
+  "273": {
+    "tank": ["上一只狼倒地就准备接基兹鲁尔。它能靠撕咬回血，守住位置，等狂怒再开减伤。", "Pick him up promptly and mitigate Enrage."],
+    "dps": ["等坦站稳后交剩余爆发，别让它一直吸血。", "Spend the burst you saved once threat is stable."],
+    "heal": ["先看上一场的流血还在不在，再解新中的感染撕咬。", "Cure Infected Bite and finish healing the earlier bleed."],
+    "focus": [
+      ["感染撕咬", "Infected Bite"]
+    ],
+    "sources": ["d273", "w-lower-blackrock-spire"]
+  },
+  "275": {
+    "tank": ["贴远墙接战，别把顺劈转向人群。", "Brace against the far wall and keep Cleave away from the group."],
+    "dps": ["半血前看好两侧的增援位置。援兵一到先控，停掉顺劈，别把刚控好的怪打醒。", "Control reinforcements immediately. Keep cleave off controlled targets."],
+    "heal": ["站在横扫范围外，看到漏怪往坦克靠。", "Stay outside Sweeping Slam and bring loose adds to the tank."],
+    "focus": [
+      ["顺劈斩", "Cleave"],
+      ["挫志怒吼", "Demoralizing Shout"]
+    ],
+    "sources": ["d275", "w-lower-blackrock-spire"]
+  },
+  "3761": {
+    "tank": ["沃恩倒下后在房内点火盆。莫尔换形态时重新确认目标，把他带出飓风。", "Summon in Voone’s room. Leave Hurricane and watch for spell reflection in faerie dragon form. Check threat on form changes. Move out of Hurricane."],
+    "dps": ["打断治疗之触，驱掉回春术。精灵龙形态开法术反射时先停手。", "Kick Healing Touch and purge Rejuvenation. Hold spells during Reflection."],
+    "heal": ["跟着坦克换位置，别站在飓风里硬读。", "Move with the tank instead of casting through Hurricane."],
+    "status": "summon",
+    "focus": [
+      ["飓风", "Hurricane"]
+    ],
+    "sources": ["w-lower-blackrock-spire", "set2"]
+  },
+  "3062": {
+    "tank": ["把首领带离远程，确保治疗看得见。", "Assign three clickers and a focus target among the guards. Move Emberseer away from ranged but stay in sight of heals."],
+    "dps": ["三人一起点祭坛，先集火守卫。守卫一倒，远程拉开距离，近战留路躲火焰新星。", "Three players channel at the altar. Kill the guards, then spread. Leave melee a way out of Fire Nova."],
+    "heal": ["坦克的火焰易伤能驱就驱，新星后补近战。", "Remove Flame Buffet when possible. Cover melee after the nova."],
+    "focus": [
+      ["火焰新星", "Fire Nova"],
+      ["烈焰打击", "Flame Buffet"]
+    ],
+    "sources": ["d3062", "w-upper-blackrock-spire"]
+  },
+  "3063": {
+    "tank": ["雷德下龙时，主坦把盖斯的头朝外，副坦把雷德拉离龙身。", "Clear the arena waves. When Rend dismounts, split the pair and kill Gyth first. Face Gyth away. The second tank takes Rend clear of the drake."],
+    "dps": ["先从侧后方打掉盖斯，再转雷德。等旋风斩停了再靠近。", "Hit Gyth from behind. Avoid Whirlwind on the switch."],
+    "heal": ["两边坦克都要看得见，离旋风斩远一点。", "Keep both tanks in sight and stay outside Whirlwind."],
+    "focus": [
+      ["旋风斩", "Whirlwind"]
+    ],
+    "sources": ["d3063", "w-upper-blackrock-spire"]
+  },
+  "3068": {
+    "tank": ["清空房间，别漏了隐身刺客。背靠墙接击飞，比斯冲锋回来时重新拉稳。", "Clear the room before fear scatters the group. Give the Beast space. Brace against the wall and recover the boss after each charge."],
+    "dps": ["远程拉到射程边缘，近战避开击退方向。", "Ranged stay near maximum range. Melee watch the knockback lane."],
+    "heal": ["先看被冲锋的人，再补近战的火焰伤害。", "Check the charge target, then heal melee through Flamebreak."],
+    "focus": [
+      ["火焰突变", "Flamebreak"]
+    ],
+    "sources": ["d3068", "w-upper-blackrock-spire"]
+  },
+  "3069": {
+    "tank": ["一人接一只护卫。将军回来后两坦排前两仇恨，龙头朝外。", "Take a guard each. When he returns, hold the first two threat slots and face him away."],
+    "dps": ["猎人可以先把将军引走，其他人按标记杀护卫。等坦克接回将军再开爆发。", "Follow the guard marks. Wait for the pickup before bursting the general."],
+    "heal": ["被燃烧控制后将军会换目标，及时把治疗转给接手的人。别抢走猎人正在风筝的将军。", "Avoid pulling threat with heals on the kiter. Watch for target changes later."],
+    "focus": [
+      ["燃烧", "Conflagration"],
+      ["火息术", "Flame Breath"],
+      ["刺穿护甲", "Pierce Armor"]
+    ],
+    "sources": ["d3069", "w-upper-blackrock-spire"]
+  },
+  "3070": {
+    "tank": ["清完比斯的房间再召唤公爵。把他拉在中央，和远程分开，最后两成血留好减伤。", "Summon in the Beast’s room. Spread and kill any add that starts channeling Defile. Hold the middle, away from ranged. Mitigate the final burn."],
+    "dps": ["小怪一引导就转火，打断它的引导要紧。给公爵最后两成血留一次爆发。", "Drop the boss to kill the channeler. A completed channel kills its victim."],
+    "heal": ["发现队友被引导马上喊转火。暗影箭雨连发时再开团疗。", "Call trapped players at once. Save group healing for repeated volleys."],
+    "status": "summon",
+    "focus": [
+      ["暗影之怒", "Shadow Wrath"],
+      ["污染", "Defile"],
+      ["暗影箭雨", "Shadow Bolt Volley"]
+    ],
+    "sources": ["d3070", "w-upper-blackrock-spire", "set2"]
+  },
+  "2805": {
+    "tank": ["用无辜者之血前先找好阳台的实墙，背靠墙接击退。变成石像鬼后别转头。", "Check the windows. Leave a solid wall for the tank so Wing Flap cannot throw them out. Brace against stone. Keep the gargoyle facing away."],
+    "dps": ["离开正面，看到统御意志就断。", "Stay off the front and kick Dominate Mind."],
+    "heal": ["站在侧面，中了语言诅咒及时喊解。", "Heal from the side and call for a decurse on Tongues."],
+    "focus": [
+      ["拍翼", "Wing Flap"],
+      ["飞扑", "Swoop"],
+      ["语言诅咒", "Curse of Tongues"],
+      ["统御意志", "Dominate Mind"],
+      ["缴械", "Disarm"]
+    ],
+    "sources": ["d2805", "w-scholomance"]
+  },
+  "2804": {
+    "tank": ["分身出现先保护治疗，找到真身后接回来。", "Peel illusions off the healer and reclaim the original."],
+    "dps": ["分身前记住她的血量。分身一出，核对名字和剩余血量，认准真身再开爆发。", "Note her health before the split. Save burst for the real target."],
+    "heal": ["及时解坦克的血之诅咒，分身多时控制治疗仇恨。", "Arrange a quick decurse on the tank and watch threat during splits."],
+    "focus": [
+      ["召唤幻象", "Summon Illusions"],
+      ["血之诅咒", "Curse of Blood"]
+    ],
+    "sources": ["d2804", "w-scholomance"]
+  },
+  "2811": {
+    "tank": ["先清楼梯下的退路，背靠墙接住傀儡和随从，把正面转离队伍。", "Catch both with your back to the wall. Face Rattlegore away."],
+    "dps": ["先杀跟出来的随从。被击退后看一眼仇恨，等坦克接稳再开火。", "Focus the add. Check threat after a knockback."],
+    "heal": ["躲开战争践踏的范围，提前读大治疗。", "Stand outside War Stomp and start big heals early."],
+    "focus": [
+      ["战争践踏", "War Stomp"]
+    ],
+    "sources": ["d2811", "w-scholomance"]
+  },
+  "2809": {
+    "tank": ["正面朝外，别把光环带到法系脚下。", "Face Cleave away. Keep the aura off casters."],
+    "dps": ["暗影之盾会反伤近战。能驱就驱，驱不掉时近战停手，远程继续打。", "Purge the shield or pause melee attacks until it falls."],
+    "heal": ["保持距离，盾出现时留意近战掉血。", "Stay at range and watch melee health during the shield."],
+    "focus": [
+      ["暗影之盾", "Shadow Shield"],
+      ["污染光环", "Defiling Aura"],
+      ["顺劈斩", "Cleave"],
+      ["暗影箭雨", "Shadow Bolt Volley"]
+    ],
+    "sources": ["d2809", "w-scholomance"]
+  },
+  "2813": {
+    "tank": ["把维克图斯带出火区，不要贴着治疗走。", "Pull Vectus out of fire without crossing the healer."],
+    "dps": ["先断烈焰风暴。漏断就走出火圈，地上的火会再烧一阵，别急着回原位。", "Kick Flamestrike or get off the fire immediately."],
+    "heal": ["站远躲冲击波，跟着坦克转移。", "Stay beyond Blast Wave and move as the tank moves."],
+    "focus": [
+      ["冲击波", "Blast Wave"]
+    ],
+    "sources": ["d2813", "w-scholomance"]
+  },
+  "3055": {
+    "tank": ["在霜语的房间召唤。把骷髅聚到首领身边，先拦住跑去找治疗的那几只。", "Summon in Ras’s room. Kill skeletal mages first. Bone Shield can reflect melee hits. Gather skeletons by Kormok and protect the healer first."],
+    "dps": ["骨盾在时近战先停手。能驱盾就驱，其他人转火骷髅法师。", "Pause melee into Bone Shield. Purge it or switch to skeletal mages."],
+    "heal": ["骷髅多的时候别跑出坦克视线，留团疗给暗影箭雨。", "Keep sight of the tank during waves. Save group heals for the volley."],
+    "status": "summon",
+    "focus": [
+      ["白骨之盾", "Bone Shield"],
+      ["召唤白骨爪牙", "Summon Bone Minions"],
+      ["召唤白骨法师", "Summon Bone Mages"],
+      ["暗影箭雨", "Shadow Bolt Volley"]
+    ],
+    "sources": ["d3055", "w-scholomance", "set2"]
+  },
+  "2810": {
+    "tank": ["固定位置，给远程留出躲冰环的空间。", "Keep Ras still so ranged have space outside Chill Nova."],
+    "dps": ["两人轮流断寒冰箭雨。轮到你时被冻住就请队友补断，有余力再管恐惧。", "Hold kicks for the volley. Spend extras on Fear."],
+    "heal": ["先解负责打断的人，漏掉箭雨再补团血。", "Free the next kicker first. Heal the group if a volley lands."],
+    "focus": [
+      ["冰冻新星", "Chill Nova"]
+    ],
+    "sources": ["d2810", "w-scholomance"]
+  },
+  "2803": {
+    "tank": ["把她留在近战能稳定打断的位置。", "Keep Malicia in reach of both interrupts."],
+    "dps": ["一人断治疗术，另一人留给快速治疗。看到她身上有恢复，能驱就驱。", "Watch her cast bar and avoid double kicks on a single heal."],
+    "heal": ["照顾中腐蚀术的人，能驱恢复就顺手驱。", "Watch Corruption targets and purge Renew if able."],
+    "focus": [
+      ["快速治疗", "Flash Heal"],
+      ["恢复", "Renew"],
+      ["火焰的召唤", "Call of the Grave"]
+    ],
+    "sources": ["d2803", "w-scholomance"]
+  },
+  "2802": {
+    "tank": ["背靠墙接反手一击，狂怒时开减伤。", "Brace for Backhand and mitigate Enrage."],
+    "dps": ["绕背输出，给狂怒留一轮爆发。", "Attack from behind and keep a cooldown for Enrage."],
+    "heal": ["反手一击把坦克打退后，撕裂还会跳。留些蓝，狂怒时把治疗接紧。", "Keep healing Rend through the knockback."],
+    "focus": [
+      ["撕裂", "Rend"],
+      ["反手一击", "Backhand"]
+    ],
+    "sources": ["d2802", "w-scholomance"]
+  },
+  "2808": {
+    "tank": ["把首领固定在房间一侧，给中病的人留出口。", "Hold one side of the room so infected players can leave."],
+    "dps": ["能断就断传染。自己染病先走出人群，等病解掉再回来。", "Kick the infection if possible. Keep clear of carriers with low nature resistance."],
+    "heal": ["传染要祛病，坦克被腐蚀护甲时要解魔法。先看清效果再出手。", "Cure the infection first. The tank’s Corrosive Acid needs a magic dispel."],
+    "focus": [
+      ["快速传染", "Volatile Infection"],
+      ["毒害之灾", "Noxious Catalyst"],
+      ["腐蚀酸液", "Corrosive Acid"]
+    ],
+    "sources": ["d2808", "w-scholomance"]
+  },
+  "2812": {
+    "tank": ["背靠墙让顺劈朝外，防止击退后转向队伍。破甲叠高时开减伤。", "Brace and mitigate as armor drops."],
+    "dps": ["从背后打，首领转向时先挪脚。", "Attack from behind. Adjust if the boss turns."],
+    "heal": ["看破甲层数提前抬血，站远避开践踏。", "Pre-heal high stacks from outside Trample."],
+    "focus": [
+      ["破甲顺劈", "Sundering Cleave"],
+      ["践踏", "Trample"]
+    ],
+    "sources": ["d2812", "w-scholomance"]
+  },
+  "2807": {
+    "tank": ["把领主拉离被控的怪和远程。", "Pull Alexei away from controlled guards and casters."],
+    "dps": ["先处理没控住的随从，有解诅咒就帮坦克解。", "Kill loose guards and help decurse the tank."],
+    "heal": ["站在邪恶光环外。坦克中了暗影之雾，先解减疗诅咒，再给大治疗。", "Call for the healing penalty to be removed before spending a big heal."],
+    "focus": [
+      ["邪恶光环", "Unholy Aura"],
+      ["献祭", "Immolate"]
+    ],
+    "sources": ["d2807", "w-scholomance"]
+  },
+  "2806": {
+    "tank": ["拉离治疗，心控或恐惧结束后接稳。", "Pull away from the healer and stabilize after fear or mind control."],
+    "dps": ["先断心控，再断恐惧。留个短控给被支配的队友，别把他当成集火目标。", "Kick domination first, then Fear. Remove Curse of Agony if able."],
+    "heal": ["站远防沉默，队友恢复控制后补血。", "Heal outside Silence. Top allies when control returns."],
+    "focus": [
+      ["统御意志", "Dominate Mind"],
+      ["沉默", "Silence"],
+      ["痛苦诅咒", "Curse of Agony"]
+    ],
+    "sources": ["d2806", "w-scholomance"]
+  },
+  "2801": {
+    "tank": ["最后一间教室清完就接院长。守在中央，等小房间里的队友回来，别把首领拖走。", "If portaled away, kill the room guards to open the door and return. Stay central and wait for separated players to return."],
+    "dps": ["进房间先杀守卫。在外面就帮忙驱暗影之盾、解诅咒。", "Kill the guards if sent away. Outside, purge the shield or remove curses."],
+    "heal": ["自己被传走立刻喊自保，打完房间赶紧归队。", "Call for personals if isolated and clear your room quickly."],
+    "focus": [
+      ["暗影之门", "Shadow Portal"],
+      ["黑暗主宰诅咒", "Curse of the Darkmaster"],
+      ["奥术飞弹", "Arcane Missiles"],
+      ["暗影之盾", "Shadow Shield"]
+    ],
+    "sources": ["d2801", "w-scholomance"]
+  },
+  "3498": {
+    "tank": ["先清山壁边的巡逻怪，再背靠山壁接击退，给恐惧留出一段安全的路。", "Brace against the hillside for Mighty Blow."],
+    "dps": ["等首领走进空地再打，别追到旁边怪群。", "Wait for the patrol to reach clear ground before engaging."],
+    "heal": ["离开近身击退范围，恐惧结束先看坦。", "Stay clear of the knockback. Check the tank after fear."],
+    "focus": [
+      ["恐惧", "Fear"]
+    ],
+    "sources": ["d3498", "w-shapers-terrace", "m-shapers-terrace"]
+  },
+  "3499": {
+    "tank": ["两只都要稳住，爪击叠高时开减伤。", "Hold both and mitigate high talon stacks."],
+    "dps": ["两只一起拉，先集火红色的托雷尔。火龙倒下再转冰龙，别过早碰到冰甲。", "Focus fire first to delay the melee penalty from Frost Armor."],
+    "heal": ["驱散叠起来的火焰爪击，冰霜减速不用反复解。", "Dispel stacking Fiery Talons. Leave Chilled alone."],
+    "focus": [
+      ["炽热利爪", "Fiery Talons"]
+    ],
+    "sources": ["d3499", "w-shapers-terrace", "m-shapers-terrace"]
+  },
+  "3500": {
+    "tank": ["把雷蹄拉出雷云，别把近战带到治疗身边。", "Move Thunderhoof out of the cloud and away from the healer."],
+    "dps": ["和队友轮流断闪电链。雷云落到脚下就挪，给治疗留出距离。", "Save interrupts for lightning. Keep gaps while dodging clouds."],
+    "heal": ["坦克血量尽量抬高，防闪电接震击。", "Keep the tank healthy before a bolt and Shock land together."],
+    "focus": [
+      ["闪电链", "Chain Lightning"]
+    ],
+    "sources": ["d3500", "w-shapers-terrace", "m-shapers-terrace"]
+  },
+  "3501": {
+    "tank": ["拉离焦油池旁的怪，等全队到齐再开。", "Pull clear of the tar pit packs once everyone is ready."],
+    "dps": ["有解毒能力就分担一两个人，尽快结束战斗。", "Help with poison removal and shorten the fight."],
+    "heal": ["有清毒图腾就提前放。毒箭之雨后先解血少的人，来不及解就先抬团血。", "Cure low players first or prepare group healing through the poison."],
+    "focus": [
+      ["毒箭之雨", "Poison Bolt Volley"]
+    ],
+    "sources": ["d3501", "w-shapers-terrace", "m-shapers-terrace"]
+  },
+  "3507": {
+    "tank": ["固定朝向，刺破叠高时开减伤。", "Hold a steady facing. Cover high Puncture stacks."],
+    "dps": ["站在恐角龙的侧腹，正面有冲锋，身后有扫尾。趁刺破还没叠高开爆发。", "Burst from the flank before too many stacks build up."],
+    "heal": ["站侧面，刺破越高越要盯紧坦克。", "Heal from the side and watch the tank as Puncture stacks."],
+    "focus": [
+      ["刺破", "Puncture"],
+      ["三角冲锋", "Trihorn Charge"]
+    ],
+    "sources": ["d3507", "w-shapers-terrace", "m-shapers-terrace"]
+  },
+  "3503": {
+    "tank": ["西侧山上交 15 个红色能量水晶。先清火元素，中了燃烧会换目标，恢复行动马上接回。", "Turn in 15 red crystals in the western hills. Conflagration can send Cinder after second threat. Build threat before control and pick Cinder up on release."],
+    "dps": ["站远打，轮到自己被追就朝空地跑。", "Stay at range. If chased, run through cleared ground."],
+    "heal": ["坦克中了燃烧就看仇恨第二的人，烈火会转去追他。", "Follow target changes during Conflagration."],
+    "focus": [
+      ["燃烧", "Conflagration"]
+    ],
+    "sources": ["m-shapers-terrace", "w-shapers-terrace"]
+  },
+  "3504": {
+    "tank": ["白猩猩是顺路找的稀有。等巡逻走远再拉，没遇到就继续开控制台，不耽误召唤娜娜亚。", "Look for the rare white gorilla on the route. Nanaya does not require this kill. Let patrols pass before pulling."],
+    "dps": ["先标记稀有，别隔着怪群抢开。", "Mark the rare. Avoid pulling through other packs."],
+    "heal": ["等队伍回到视野内再接战。", "Keep the group in sight before starting."],
+    "status": "route",
+    "sources": ["king", "w-shapers-terrace"]
+  },
+  "3597": {
+    "tank": ["到西北瀑布后交 15 个蓝色能量水晶。让雪爪面朝墙壁，冰环时稳住方向。", "Use 15 blue crystals behind the northwest waterfall. Avoid being rooted in front. Aim at the wall. Keep the cone steady during Frost Nova."],
+    "dps": ["从背后打，别为躲冰环跑到头前。", "Attack from behind and stay there during Nova."],
+    "heal": ["站侧后，优先救被冻在冰锥范围的人。", "Stand off the front. Rescue anyone rooted in the cone."],
+    "focus": [
+      ["冰霜新星", "Frost Nova"],
+      ["冰锥术", "Cone of Cold"]
+    ],
+    "sources": ["m-shapers-terrace", "w-shapers-terrace"]
+  },
+  "3505": {
+    "tank": ["黄色控制台交 15 个黄水晶。把霹雳拉在台边，让近战和远程分开，避免闪电链连跳。", "Use 15 yellow crystals at the panel. Keep Chain Lightning away from the healer. Hold Bolt by the panel, away from ranged."],
+    "dps": ["远程站出近战圈，近战别挤在坦克一侧。", "Ranged stay out of melee. Melee keep off the tank’s side."],
+    "heal": ["雷霆一击后先稳血，再解减速。", "Stabilize the party after Thunderclap, then clear the slow."],
+    "focus": [
+      ["闪电链", "Chain Lightning"],
+      ["雷霆一击", "Thunderclap"]
+    ],
+    "sources": ["d3505", "w-shapers-terrace", "m-shapers-terrace"]
+  },
+  "3600": {
+    "tank": ["在北侧洞里交 15 个绿水晶。毒性震击打得重，开场就留好减伤。", "Use 15 green crystals in the northern cave. Top the tank before Poison Shock. Have a defensive ready early. Avoid taking a shock at low health."],
+    "dps": ["能解毒先帮忙解，爆发留给首领。", "Help clear poison and commit burst on Vitrix."],
+    "heal": ["毒性震击前抬满坦克，空下来就解吸血毒药。", "Keep the tank near full and clear Leech Poison when safe."],
+    "focus": [
+      ["毒性震击", "Poison Shock"]
+    ],
+    "sources": ["d3600", "w-shapers-terrace", "m-shapers-terrace"]
+  },
+  "3502": {
+    "tank": ["开完四座控制台再回中央。让尖啸朝外，地上出毒池或暴风雪时带首领挪开。", "Return to the center after four panels. Leave green poison and blue snow, back out on red, spread on yellow. Face Screech away and drag Nanaya onto clean ground."],
+    "dps": ["看水晶换站位。绿躲毒池，蓝躲暴风雪，红色近战后退，黄色分散。", "Green means poison pools, blue means Blizzard. Back out of melee on red and spread out on yellow."],
+    "heal": ["转黄前抬稳队伍，转绿留解毒。", "Top the party for yellow and keep poison removal ready on green."],
+    "focus": [
+      ["闪电链", "Chain Lightning"],
+      ["暴风雪", "Blizzard"],
+      ["冲击波", "Blast Wave"]
+    ],
+    "sources": ["d3502", "w-shapers-terrace", "m-shapers-terrace"]
+  },
+  "3315": {
+    "tank": ["先清洞内空地，免得恐惧引到下一群。把枯颌留在这里，蛆虫一出就聚起来。", "Hold clear ground in the cave and gather the maggots."],
+    "dps": ["留一轮群攻清蛆虫，别等它们散开。", "Hold area damage for the swarm before it spreads."],
+    "heal": ["恐惧结束先稳坦，虫群靠近就往坦克走。", "Check the tank after fear. Bring loose maggots in."],
+    "focus": [
+      ["蠕动团块", "Writhing Mass"]
+    ],
+    "sources": ["d3315", "w-blackmaw-hold"]
+  },
+  "3316": {
+    "tank": ["把首领和能拉动的小鬼聚在一起。", "Stack the boss with any imps you can move."],
+    "dps": ["三只小鬼都打掉，首领才会正常掉血。打小鬼时留一人盯着首领的暗影箭。", "Swap to imps at once. Hold boss cooldowns until they die."],
+    "heal": ["留意坦克吃箭和全队被恐惧的时机。", "Watch tank damage from bolts and prepare for fear."],
+    "focus": [
+      ["无形鬼暗影箭", "Impalpable Shadowbolt"]
+    ],
+    "sources": ["d3316", "w-blackmaw-hold"]
+  },
+  "3327": {
+    "tank": ["清完信徒再开怪。两只狼魂一出现就一起接，拉稳再让队友群攻。", "Pick up both spirits before calling for damage."],
+    "dps": ["闪电链优先断，等坦接好双狼再开群攻。", "Kick Chain Lightning. Cleave wolves after the pickup."],
+    "heal": ["离近战远一点，注意坦克身上的增益被净化。", "Stay clear of melee and watch the tank for purged buffs."],
+    "focus": [
+      ["闪电链", "Chain Lightning"]
+    ],
+    "sources": ["d3327", "w-blackmaw-hold"]
+  },
+  "3322": {
+    "tank": ["避开白骨之吻的巡逻线，先拉走四个仪式师。确认护盾消失再接首领。", "Avoid Bonesnout on patrol. Kill four ritualists to drop the shield. Pull the ritualists off the patrol route. Engage Bonesnout once the shield drops."],
+    "dps": ["有盾就找漏掉的仪式师，别浪费技能。", "If the shield remains, look for a missed ritualist."],
+    "heal": ["站在践踏范围外，看好近战血量。", "Heal from outside Stomp range and cover melee."],
+    "focus": [
+      ["亵渎壁垒", "Profane Bulwark"]
+    ],
+    "sources": ["d3322", "w-blackmaw-hold"]
+  },
+  "3334": {
+    "tank": ["靠墙拉，爆炸后沿边挪一段，留出中场。", "Start at the edge and move along the wall after each blast."],
+    "dps": ["有人被拽向首领，先离开落点。分好打断，一人看恐惧，一人盯暗影箭雨。", "Back off before the target arrives. Keep kicks ready for group casts."],
+    "heal": ["先抬被拽的人，挪位置时别踩旧黑圈。", "Top the pulled player. Watch old pools as you move."],
+    "focus": [
+      ["恐惧", "Fear"],
+      ["暗影箭雨", "Shadow Bolt Volley"]
+    ],
+    "sources": ["d3334", "w-blackmaw-hold"]
+  },
+  "3323": {
+    "tank": ["拉稳巨兽，旋风斩时给近战留路。", "Hold the Behemoth and leave room to exit Whirlwind."],
+    "dps": ["先打萨满，打断野性咆哮。吞食会让巨兽回满血，等它吞完再转火，改断雷霆咆哮。", "Push Clawbert first. Back out of Whirlwind."],
+    "heal": ["吞食后留意群体眩晕，提前抬稳全队。", "Top the group before a possible stun in the second phase."],
+    "focus": [
+      ["简易武器", "Improvised Weapon"],
+      ["野性咆哮", "Bestial Roar"],
+      ["雷霆咆哮", "Thunder Roar"]
+    ],
+    "sources": ["d3323", "w-blackmaw-hold"]
+  },
+  "3336": {
+    "tank": ["把来袭的怪从长者旁边拉走。", "Talk to the elder. Attack only the totem he is channeling on, three in all. Peel incoming enemies off the elder."],
+    "dps": ["跟着长者的引导打图腾，一次只打一根。三根全倒再转本体，留好打断给火球术。", "Hit the vulnerable totem only. Kick Fireball in the final phase."],
+    "heal": ["跟队伍换图腾，注意坦克别跑出范围。", "Move between totems with the group and keep the tank in range."],
+    "focus": [
+      ["火球术", "Fireball"]
+    ],
+    "sources": ["d3336", "w-blackmaw-hold"]
+  },
+  "343": {
+    "tank": ["拉在祭坛附近，别挡住治疗的视线。", "Keep the fight near the altar with a clear healing lane."],
+    "dps": ["献祭优先断，远程离开近身伤害范围。", "Kick Sacrifice first. Ranged stay outside Intense Pain."],
+    "heal": ["站到能看见祭坛的位置。祭坛一亮就看谁被拉了上去，先用快疗稳住他。", "As soon as someone is pulled up, use a fast heal."],
+    "focus": [
+      ["献祭", "Sacrifice"],
+      ["剧烈痛楚", "Intense Pain"]
+    ],
+    "sources": ["d343", "w-dire-maul-east"]
+  },
+  "344": {
+    "tank": ["留群体仇恨接小水，别让它们追治疗。", "Hold area threat for the Hydrolings. Keep them off the healer."],
+    "dps": ["小水元素追你就往坦克身边带。和队友约好先清小水还是直接打首领，火力放在一起。", "Follow the add call so damage stays focused."],
+    "heal": ["能驱就解坦克身上的激流，小水多时留意全队。", "Dispel Riptide on the tank and watch the group during spawns."],
+    "focus": [
+      ["激流", "Riptide"],
+      ["淹没", "Submersion"],
+      ["喷液", "Hydrojet"],
+      ["召唤水浪幼崽", "Summon Hydroling"]
+    ],
+    "sources": ["d344", "w-dire-maul-east"]
+  },
+  "345": {
+    "tank": ["把两个都接住，别把冲击波带到远程。", "Hold both enemies away from ranged."],
+    "dps": ["先杀小鬼匹姆吉布，免得火焰易伤越叠越高。把蕾瑟塔蒂丝设为焦点，打断虚空箭。", "Kill the imp and focus-kick Void Bolt on the boss."],
+    "heal": ["留意火焰易伤，语言诅咒中了就喊解。", "Watch fire vulnerability. Ask for a decurse on Tongues."],
+    "focus": [
+      ["虚空箭", "Void Bolt"]
+    ],
+    "sources": ["d345", "w-dire-maul-east"]
+  },
+  "2792": {
+    "tank": ["聚好小鬼，让远程离冲击波远点。", "At the last stop, clear the imps. Pause direct spells during reflection. Collect imps and keep Blast Wave off ranged."],
+    "dps": ["追到最后一站先清小鬼。普希林开反射时停直接法术，用武器的队友继续打。", "Weapon attacks can continue through Spirit of Runn Tum."],
+    "heal": ["反射期间看好还在施法的队友。", "Watch anyone still casting during the reflect."],
+    "focus": [
+      ["火球术", "Fireball"],
+      ["火焰冲击", "Fire Blast"],
+      ["冲击波", "Blast Wave"],
+      ["洛恩塔姆之魂", "Spirit of Runn Tum"]
+    ],
+    "sources": ["d2792", "w-dire-maul-east"]
+  },
+  "346": {
+    "tank": ["背后留空防击退，变狼时稳住朝向。", "Leave room for the knockback. Keep the wolf facing steady."],
+    "dps": ["打断野性回复，漏断就试着驱掉。荆棘在时注意反伤。", "Kick Wild Regeneration or purge it. Watch for Thorns."],
+    "heal": ["先解自己身上的抽蓝效果，再解坦克的枯萎。奥兹恩换形态时注意坦克血量。", "Clear Enervate from yourself and Wither from the tank."],
+    "focus": [
+      ["弱化", "Enervate"],
+      ["枯萎", "Wither"],
+      ["野性回复", "Wild Regeneration"],
+      ["缴械", "Disarm"],
+      ["割碎", "Mangle"]
+    ],
+    "sources": ["d346", "w-dire-maul-east"]
+  },
+  "3759": {
+    "tank": ["打完奥兹恩，等治疗回好蓝再点火盆。角鹰兽一落地就接住。", "Summon where Alzzin fell. The hippogryph is the first priority. Catch the hippogryph before it reaches the healer."],
+    "dps": ["先杀角鹰兽，同时盯住伊萨莉恩的愈合，给它留打断。", "Keep a kick on Regrowth while focusing the hippogryph."],
+    "heal": ["兼顾远程掉血，召唤物出来时靠近坦克。", "Watch ranged health and stand near the tank for the spawn."],
+    "status": "summon",
+    "focus": [
+      ["愈合", "Regrowth"]
+    ],
+    "sources": ["isa", "w-dire-maul-east", "set2"]
+  },
+  "350": {
+    "tank": ["找一面前方开阔的墙，背靠墙接上钩拳。别带着首领走向治疗，免得藤蔓把他也缠住。", "Brace for Uppercut and keep Tendris away from heals."],
+    "dps": ["远程站出近战圈，近战留心践踏。", "Cast from outside melee. Watch for Trample up close."],
+    "heal": ["站远躲藤蔓，优先照顾被缠住的人。", "Stay out of Grasping Vines and cover rooted players."],
+    "focus": [
+      ["缠绕之藤", "Grasping Vines"],
+      ["纠缠", "Entangle"],
+      ["上钩拳", "Uppercut"],
+      ["践踏", "Trample"]
+    ],
+    "sources": ["d350", "w-dire-maul-west"]
+  },
+  "347": {
+    "tank": ["控不住宠物就两只一起接，拉离陷阱。", "Hold both if the pet cannot be controlled. Move off traps."],
+    "dps": ["先控住宠物，关掉顺劈再打伊琳娜。躲箭雨时看好脚下的献祭陷阱。", "Focus the hunter. Avoid cleaving a sleeping pet."],
+    "heal": ["跟着队伍换安全点，别沿直线踩进陷阱。", "Follow the group to clear ground and check your path."],
+    "focus": [
+      ["乱射", "Volley"],
+      ["献祭陷阱", "Immolation Trap"],
+      ["震荡射击", "Concussive Shot"],
+      ["冲锋", "Charge"]
+    ],
+    "sources": ["d347", "w-dire-maul-west"]
+  },
+  "348": {
+    "tank": ["拉离队友，自己能断就帮补。", "Pull clear of the group and back up kicks."],
+    "dps": ["轮流打断精神鞭笞和心灵震爆，留一个短控给被心控的队友。", "Stop Mind Flay first. Use spare interrupts on Mind Blast."],
+    "heal": ["及时驱暗言术：痛，暗影形态多照顾被集火的人。", "Dispel Pain promptly and spot heal during Shadowform."],
+    "focus": [
+      ["精神鞭笞", "Mind Flay"],
+      ["心灵震爆", "Mind Blast"],
+      ["暗言术：痛", "Shadow Word: Pain"]
+    ],
+    "sources": ["d348", "w-dire-maul-west"]
+  },
+  "349": {
+    "tank": ["传送结束先看首领追谁，重新接回。", "On return, check the boss’s target and reclaim threat."],
+    "dps": ["远程看到眼球马上转火。坦克被传走时停打首领，等他回来接稳再继续。", "Ranged switch to eyes. Hold threat while the tank is away."],
+    "heal": ["清掉感染撕咬，看好传送后临时挨打的人。", "Cure Infected Bite and cover the temporary target."],
+    "focus": [
+      ["伊莫塔尔之眼", "Eye of Immol'thar"],
+      ["伊莫塔尔传送门", "Portal of Immol'thar"],
+      ["感染撕咬", "Infected Bite"],
+      ["践踏", "Trample"]
+    ],
+    "sources": ["d349", "w-dire-maul-west"]
+  },
+  "361": {
+    "tank": ["背贴图书馆的墙接奥术冲击，留减伤扛连击。被击退后先稳住王子的朝向。", "Brace for Arcane Blast and cover Thrash with mitigation."],
+    "dps": ["旋风斩停了再贴回，坦被击退时先收手。", "Return after the spin. Ease off if the tank goes flying."],
+    "heal": ["站在旋风斩外，防反制提前把血抬高。", "Heal outside Whirlwind and top the tank before Counterspell."],
+    "focus": [
+      ["旋风斩", "Whirlwind"]
+    ],
+    "sources": ["d361", "w-dire-maul-west"]
+  },
+  "362": {
+    "tank": ["走贡品路线先确认内门怎么开，再绕过摩尔达。普通路线清空入口，背靠墙接击退。", "Bypass Mol’dar for tribute. On a normal run clear the entrance first. If fighting, brace for knockback and keep charges off nearby packs."],
+    "dps": ["走贡品路线收宠物，普通路线狂怒后集中压血。", "Recall pets for tribute. Otherwise burn through Enrage."],
+    "heal": ["站在清过的地面，远离盾击。", "Stay on cleared ground outside Shield Bash."],
+    "focus": [
+      ["盾击", "Shield Bash"],
+      ["盾牌冲锋", "Shield Charge"]
+    ],
+    "sources": ["d362", "w-dire-maul-north"]
+  },
+  "363": {
+    "tank": ["走贡品路线就绕开克雷格。要打就把喷酒朝墙，转圈时别往队友那边走。", "Skip Kreeg for tribute. Otherwise get behind him for Booze Spit. Aim the spit at a wall and keep spins off the party."],
+    "dps": ["贴背打，转起来就撤。", "Attack his back and leave when he spins."],
+    "heal": ["远离战争践踏，旋风斩后补近战。", "Stand outside War Stomp. Heal melee after Whirlwind."],
+    "focus": [
+      ["旋风斩", "Whirlwind"]
+    ],
+    "sources": ["d363", "w-dire-maul-north"]
+  },
+  "364": {
+    "tank": ["要打就拉到清过的墙边，别被击退到巡逻线上。", "For tribute, wait for Fengus to patrol away before looting the courtyard key. If fighting, use a cleared wall away from the patrol route."],
+    "dps": ["走贡品路线先收宠物。等芬古斯走远，派一人开箱拿庭院钥匙，拿到再一起走。", "Recall pets and regroup after the key is looted."],
+    "heal": ["离开盾击距离，狂怒时预读治疗。", "Avoid Shield Bash range. Pre-heal Enrage."],
+    "focus": [
+      ["盾击", "Shield Bash"],
+      ["盾牌冲锋", "Shield Charge"]
+    ],
+    "sources": ["d364", "w-dire-maul-north"]
+  },
+  "365": {
+    "tank": ["不要提前接怪。正常打就避开没清的门口。", "Bring Frost Oil and a Thorium Widget. Assign the repair. Stay clear of his patrol. If fighting, keep charges off uncleared doors."],
+    "dps": ["贡品路线备好冰霜之油和瑟银零件，修好陷阱等斯里基克走进去。停掉会打到他的群攻。", "Repair the trap with Frost Oil and a Thorium Widget. Let Slip’kik walk in. Stop all area attacks near him."],
+    "heal": ["过陷阱时和队伍一起移动，别引到巡逻。", "Cross with the group after he is trapped."],
+    "focus": [
+      ["盾击", "Shield Bash"],
+      ["盾牌冲锋", "Shield Charge"]
+    ],
+    "sources": ["d365", "w-dire-maul-north"]
+  },
+  "366": {
+    "tank": ["贡品路线让一人穿食人魔装对话。要打就把正面朝外，致死顺劈期间开减伤。", "For tribute, speak to him in the ogre suit. In combat watch for fear and Retaliation. If fighting, face him away and mitigate Mortal Cleave."],
+    "dps": ["伪装的队友上前时收好宠物。开战后避开正面反击，增援来了先控。", "Avoid frontal attacks during Retaliation and control reinforcements."],
+    "heal": ["减疗前抬稳坦克，远离恐惧范围。", "Top the tank ahead of reduced healing and keep clear of fear."],
+    "focus": [
+      ["致死顺劈", "Mortal Cleave"],
+      ["破胆怒吼", "Intimidating Shout"],
+      ["反击风暴", "Retaliation"],
+      ["召唤劫掠者", "Call Reavers"]
+    ],
+    "sources": ["d366", "w-dire-maul-north"]
+  },
+  "367": {
+    "tank": ["接住观察者，别让他一直打治疗。", "Keep Cho’Rush alive for tribute. Hold him until the king falls. Pick up the observer and keep him off heals."],
+    "dps": ["走贡品路线要留观察者活到大王倒下。打断他给大王的治疗，别用顺劈误杀。", "Stop heals on the king. Avoid cleaving the observer down."],
+    "heal": ["留意恐惧或冰环，注意两边坦克的距离。", "Watch for fear or roots and keep both tanks in range."],
+    "focus": [
+      ["治疗术", "Heal"],
+      ["治疗波", "Healing Wave"]
+    ],
+    "sources": ["d367", "w-dire-maul-north"]
+  },
+  "368": {
+    "tank": ["叠高破甲后开减伤，冲锋结束接回。", "Mitigate high Sunder stacks. Regain the king after charges."],
+    "dps": ["打大王，看到观察者读治疗就帮补断。", "Focus the king and back up kicks on the observer’s heals."],
+    "heal": ["破甲叠高以后，赶在致死打击前抬满坦血。远离大王，别一起被战争践踏晕住。", "Top the tank ahead of Mortal Strike. Stay outside War Stomp."],
+    "focus": [
+      ["致死打击", "Mortal Strike"]
+    ],
+    "sources": ["d368", "w-dire-maul-north"]
+  },
+  "2793": {
+    "tank": ["清空监牢再让术士开始仪式。背靠墙接击退，把首领拉离仪式的位置。", "This is a warlock ritual summon. Clear Sleep from the ritual operator first. Brace against a wall and keep the boss away from ritual controls."],
+    "dps": ["能断就断暗影之雾，帮忙看术士周围的怪。", "Kick Veil of Shadow and peel adds off the warlock."],
+    "heal": ["先解减疗诅咒再抬大血，优先叫醒仪式操作人。", "Arrange a decurse before big heals. Wake the operator first."],
+    "focus": [
+      ["暗言术：痛", "Shadow Word: Pain"]
+    ],
+    "sources": ["d2793", "w-dire-maul-west"]
+  },
+  "2794": {
+    "tank": ["始终面朝苏斯，凿击结束及时接回。", "Keep facing her and recover threat after Gouge."],
+    "dps": ["治疗被致盲时开自保，能补血就先帮忙。别背对苏斯往坡下跑。", "Peel while the healer is blinded and watch threat."],
+    "heal": ["被致盲就报，留瞬发接背刺后的掉血。", "Call Blind and keep an instant heal for Backstab."],
+    "focus": [
+      ["致盲", "Blind"],
+      ["背刺", "Backstab"]
+    ],
+    "sources": ["d2794", "w-dire-maul-west"]
+  },
+  "227": {
+    "tank": ["先清牢房周围，留出一片空地。恐惧结束就把格斯塔恩接回来。", "Clear the cells before fear can pull more enemies. Keep her on cleared ground. Recover threat after the scream."],
+    "dps": ["法力燃烧一读就踢，有余力驱暗影之盾。", "Stop Mana Burn and purge Shadow Shield if possible."],
+    "heal": ["退到安全处，有空驱暗言术：痛。", "Stand back and remove Pain when safe."],
+    "focus": [
+      ["法力燃烧", "Mana Burn"],
+      ["心灵尖啸", "Psychic Scream"]
+    ],
+    "sources": ["d227", "w-blackrock-depths"]
+  },
+  "228": {
+    "tank": ["等洛考尔巡逻到清过的路段再拉。守住竞技场外圈的退路，让治疗一直看得见你。", "Hold open ground in sight of heals."],
+    "dps": ["近战留意震地，法系退远输出。", "Melee watch the tremor. Casters stand back."],
+    "heal": ["地震术会打断施法，坦血低时优先用瞬发。", "Earth Shock can interrupt. Keep an instant for low tank health."],
+    "focus": [
+      ["地震术", "Earth Shock"]
+    ],
+    "sources": ["d228", "w-blackrock-depths"]
+  },
+  "229": {
+    "tank": ["清掉两侧的狗，等格雷布玛尔巡逻过来再单拉回入口。嗜血时开减伤。", "Clear both dog packs before pulling Grebmar on his patrol. Bring him back toward the entrance. Mitigate Bloodlust."],
+    "dps": ["嗜血能驱就驱，驱不掉就集中打完。", "Purge Bloodlust if possible or burn through it."],
+    "heal": ["站出拳击距离，嗜血后提前读治疗。", "Stay out of Pummel range. Pre-heal when he speeds up."],
+    "focus": [
+      ["嗜血术", "Bloodlust"]
+    ],
+    "sources": ["d229", "w-blackrock-depths"]
+  },
+  "230": {
+    "tank": ["贴边接怪，熊的顺劈朝外。", "The champion varies. Leave Whirlwind and pause spells into Anti-Magic Shield. Pick up at the edge. Face the bear’s cleave away."],
+    "dps": ["看对手出招。食人魔法师读条就断，戈洛什转起来就退，反魔法盾亮了先停法术。", "Kick the ogre mage and back out of Gorosh’s spin."],
+    "heal": ["遇到法系优先解羊，遇到蜘蛛留解毒。", "Remove Polymorph on the caster fight and keep poison removal for the spider."],
+    "focus": [
+      ["旋风斩", "Whirlwind"],
+      ["变形术", "Polymorph"]
+    ],
+    "sources": ["d230", "w-blackrock-depths"]
+  },
+  "3758": {
+    "tank": ["插挑衅旗会换成五人角斗队。对面随时会换目标，先拦住冲向治疗的人。", "The banner calls a gladiator team. Expect target changes. Peel attackers off your healer and pin the focus target."],
+    "dps": ["看清对面阵容。有治疗就先标出来，轮流打断，逐个集火，别碰已经控住的对手。", "Follow marks, stop heals and avoid breaking control."],
+    "heal": ["被追就报，边走边保自己，别离开队友。", "Call for help when chased and stay near allies."],
+    "status": "summon",
+    "sources": ["w-blackrock-depths", "set2"]
+  },
+  "231": {
+    "tank": ["拉离图腾，让远程有地方站。", "Pull away from the totem to free space."],
+    "dps": ["远程先点掉灼热图腾，留打断给熔火爆裂。罗格雷恩有火焰防护时换一种伤害打。", "Switch from fire during Fire Ward and kick Molten Blast."],
+    "heal": ["火焰震击能驱就驱，靠近图腾的人重点看。", "Clear Flame Shock if possible. Watch anyone near the totem."],
+    "focus": [
+      ["火焰震击", "Flame Shock"],
+      ["熔火爆裂", "Molten Blast"]
+    ],
+    "sources": ["d231", "w-blackrock-depths"]
+  },
+  "232": {
+    "tank": ["背后留出大半个平台接击退。躲火焰风暴时往里走，别贴着熔岩跑。", "Keep plenty of platform behind you for Mighty Blow."],
+    "dps": ["有打断优先给火焰风暴，脚下出火就移。", "Stop Fire Storm when possible. Move if fire lands."],
+    "heal": ["站在安全侧，队友被击退先看有没有掉下去。", "Heal from the safe side. Check displaced allies first."],
+    "focus": [
+      ["火焰风暴", "Fire Storm"],
+      ["火焰爆发", "Fiery Burst"],
+      ["全力一击", "Mighty Blow"]
+    ],
+    "sources": ["d232", "w-blackrock-depths"]
+  },
+  "233": {
+    "tank": ["两只一起接时注意诅咒后的近战伤害。", "If holding both, mitigate melee hits while cursed."],
+    "dps": ["控住狗，集中打典狱官，打断寒冰箭。留心顺劈，别把狗打醒。", "Kick Frostbolt. Keep damage off a controlled hound."],
+    "heal": ["站远避开冰环，坦克中诅咒就提醒队友解。", "Stay outside Frost Nova and call for a tank decurse."],
+    "focus": [
+      ["冰霜新星", "Frost Nova"],
+      ["寒冰箭", "Frostbolt"]
+    ],
+    "sources": ["d233", "w-blackrock-depths"]
+  },
+  "234": {
+    "tank": ["在清过的通道固定位置，给队友留打断距离。", "Hold a cleared corridor within reach of your kickers."],
+    "dps": ["等达克维尔被拉回通道再动手。轮流断圣光术，有进攻驱散再清他的圣印。", "Reserve interrupts for Holy Light. Purge the seal if able."],
+    "heal": ["远离脚踢，注意坦克的神圣伤害。", "Stay outside Kick range and watch Holy Strike."],
+    "focus": [
+      ["圣光术", "Holy Light"]
+    ],
+    "sources": ["d234", "w-blackrock-depths"]
+  },
+  "235": {
+    "tank": ["把贝尔加带离小怪出生点。", "Move Bael’Gar away from the spawn point."],
+    "dps": ["小火元素出现时先离开出生点，再用群攻清掉，打完才回贝尔加。", "Switch to each spawn before returning to the boss."],
+    "heal": ["先补出生点附近的队友，别站在火堆里。", "Spot heal nearby allies from clear ground."],
+    "focus": [
+      ["召唤贝尔加的产物", "Summon Spawn of Bael'Gar"]
+    ],
+    "sources": ["d235", "w-blackrock-depths"]
+  },
+  "236": {
+    "tank": ["清出上层平台再开怪。留群体技能接援军，破甲叠高就开减伤。", "Reserve area threat for reinforcements and mitigate armor loss."],
+    "dps": ["援军一到就找出会治疗的那只，盯住它的读条。其余小怪先控，别让它们追治疗。", "Stop the medics’ heals and control spare adds."],
+    "heal": ["靠平台内侧站，刷怪时别把怪风筝下楼。", "Stay on the landing. Avoid dragging adds downstairs."],
+    "focus": [
+      ["破甲攻击", "Sunder Armor"]
+    ],
+    "sources": ["d236", "w-blackrock-depths"]
+  },
+  "237": {
+    "tank": ["先处理周围的傀儡，再接阿格曼奇和跟过来的构造体。给远程留出分散的地方。", "Collect any constructs that join. Keep them away from ranged."],
+    "dps": ["和队友分开站，轮流断闪电链。能驱掉闪电盾就先驱，近战少吃反伤。", "Stop the chain and purge the shield promptly."],
+    "heal": ["闪电链漏断先救最后被弹到的人。", "If a chain lands, check the last player hit first."],
+    "focus": [
+      ["闪电链", "Chain Lightning"],
+      ["闪电之盾", "Lightning Shield"]
+    ],
+    "sources": ["d237", "w-blackrock-depths"]
+  },
+  "238": {
+    "tank": ["把吐息朝凹墙里带，醉怒后开减伤。", "Aim into the alcove. Mitigate Drunken Rage."],
+    "dps": ["控住跟班再集火霍尔雷。站在侧后方避开吐息，先收起会打破控制的群攻。", "Watch for breath and keep area attacks off controlled adds."],
+    "heal": ["绕开正面，攻速变快时提前抬坦血。", "Heal from the side. Start early when his swings speed up."],
+    "focus": [
+      ["火焰吐息", "Breath of Fire"]
+    ],
+    "sources": ["d238", "w-blackrock-depths"]
+  },
+  "239": {
+    "tank": ["在酒吧出口找一处墙角，背贴墙接重击。队友被打飞时守住出口，别跟着跑进酒吧。", "Brace against the wall for Mighty Blow."],
+    "dps": ["从侧面打，留意雷霆一击的范围。", "Attack the flank and watch Thunderclap range."],
+    "heal": ["火球连发后补团血，下一拳前先抬坦。", "Cover the volley, then top the tank before the next blow."],
+    "focus": [
+      ["雷霆一击", "Thunderclap"]
+    ],
+    "sources": ["d239", "w-blackrock-depths"]
+  },
+  "240": {
+    "tank": ["对话前选好角落，中了断筋很难再挪。先接没控住的跟班，凿击结束确认雷布里在打谁。", "Catch loose enemies and recover after Gouge."],
+    "dps": ["跟标记打，队友被追先帮控。", "Stick to the mark and peel loose adds."],
+    "heal": ["坦克被凿击时留意谁接了仇恨。", "Watch for a target change when the tank is gouged."],
+    "focus": [
+      ["凿击", "Gouge"],
+      ["断筋", "Hamstring"]
+    ],
+    "sources": ["d240", "w-blackrock-depths"]
+  },
+  "241": {
+    "tank": ["买完东西再决定要不要动手。普拉格一死，酒客也会翻脸，先给队伍留好退路。", "Attacking Plugger can turn the bar hostile. Agree on the pull first. Choose a quiet corner away from other patrons."],
+    "dps": ["帮治疗解语言诅咒，集中火力尽快打完。", "Decurse Tongues on the healer and focus damage."],
+    "heal": ["找好能看见全队的位置，提前防连续暗影箭。", "Keep sight of the group and prepare for repeated Shadow Bolts."],
+    "focus": [
+      ["语言诅咒", "Curse of Tongues"],
+      ["暗影箭", "Shadow Bolt"]
+    ],
+    "sources": ["d241", "w-blackrock-depths"]
+  },
+  "2791": {
+    "tank": ["最后几个柜子交给一个人开。守卫和构造体一出现就接住，破甲叠高再开减伤。", "Stop opening coffers when the guards wake. Pick up the watchman and constructs. Cover armor loss."],
+    "dps": ["守卫喝药回血也继续集火，不要转头开箱。", "Stay on Doomgrip through his potion. Leave the remaining coffers alone."],
+    "heal": ["盯住破甲层数，别让坦克在角落卡视野。", "Watch armor stacks and keep the tank in sight among the alcoves."],
+    "focus": [
+      ["破甲攻击", "Sunder Armor"]
+    ],
+    "sources": ["d2791", "w-blackrock-depths"]
+  },
+  "242": {
+    "tank": ["把首领带离正在靠近的小火。", "Move away from incoming summons."],
+    "dps": ["左右各留人盯小火元素，先杀最靠近大使的那只。它一碰到大使就会强化他，不能等聚齐再打。", "Kill the closest summon first. Do not wait for a stack."],
+    "heal": ["漏了几只就准备加大治疗，注意坦克血线。", "Expect higher damage if any reach the boss."],
+    "focus": [
+      ["燃灵术", "Burning Spirit"]
+    ],
+    "sources": ["d242", "w-blackrock-depths"]
+  },
+  "243": {
+    "tank": ["把新来的接到中间，顺劈朝外。", "Catch each spirit in the middle and aim cleaves away."],
+    "dps": ["七个矮人会接连上场，专留一次打断给治疗祷言。单体治疗排在后面，有余力再驱盾。", "Kick Prayer before single-target heals. Purge shields when able."],
+    "heal": ["多只同场时盯坦克，见到减疗及时提醒开减伤。", "Watch tank health during overlaps. Call for mitigation with reduced healing."],
+    "focus": [
+      ["治疗祷言", "Prayer of Healing"],
+      ["治疗术", "Heal"]
+    ],
+    "sources": ["d243", "w-blackrock-depths"]
+  },
+  "244": {
+    "tank": ["开怪前看两边喷火口，找一处火焰扫不到的墙角，把玛格姆斯拉进去，让近战也能站稳。", "Bring Magmus to one side. Leave safe ground for melee."],
+    "dps": ["跟着安全区移动，别贴在喷火口贪输出。", "Move between safe spots. Give the flame jets space."],
+    "heal": ["站出践踏范围，补血时别穿过火线。", "Stand beyond War Stomp and heal without crossing fire."],
+    "focus": [
+      ["战争践踏", "War Stomp"]
+    ],
+    "sources": ["d244", "w-blackrock-depths"]
+  },
+  "2789": {
+    "tank": ["让两人分开，给盯公主的队友留位置。", "For the rescue, keep Moira alive. Stop her heals and damage the Emperor. Separate the pair. Leave the watcher room to work."],
+    "dps": ["做救公主任务就收宠、关顺劈。用焦点打断茉艾拉的治疗，驱掉恢复，把伤害留给大帝。", "Focus-kick Moira’s heals and purge Renew. Keep her alive."],
+    "heal": ["兼顾看守公主的人，注意暗言术：痛。", "Cover the watcher and check for Pain."],
+    "focus": [
+      ["治疗术", "Heal"],
+      ["恢复", "Renew"]
+    ],
+    "sources": ["d2789", "w-blackrock-depths"]
+  },
+  "2790": {
+    "tank": ["把大帝拉离公主，尽量在眩晕前开减伤。", "Keep Dagran apart from Moira. Mitigate before a stun when possible."],
+    "dps": ["大帝开火焰化身，停攻击法术，物理继续打。要救公主就只打断她的治疗，别误伤她。", "Use physical damage during Avatar. Keep stopping Moira’s heals."],
+    "heal": ["让坦克保持高血量，眩晕期间连续补。", "Top the tank and chain heals through the stun."],
+    "focus": [
+      ["烈焰化身", "Avatar of Flame"],
+      ["索瑞森之手", "Hand of Thaurissan"]
+    ],
+    "sources": ["d2790", "w-blackrock-depths"]
+  },
+  "3582": {
+    "tank": ["让队友操作神像，自己在中央等阿塔拉利恩。接到后背靠石墙，把正面转离队伍。", "The guardian appears in the center after the statue puzzle. Clear his front. Pick up in the middle and brace against stone for the slam."],
+    "dps": ["绕背打，击退后等坦克重新拉住。", "Attack from behind. Pause until the tank recovers."],
+    "heal": ["站出震地的范围，坦克飞出去时保持视野。", "Stand outside Ground Tremor and maintain sight after a knockback."],
+    "focus": [
+      ["大地震颤", "Ground Tremor"]
+    ],
+    "sources": ["d3582", "w-sunken-temple"]
+  },
+  "3583": {
+    "tank": ["召唤时聚好小怪，化身出现后马上接住。", "Finish the ritual. Control anyone driven insane without killing them. Collect ritual adds and pick up the Avatar on spawn."],
+    "dps": ["开始召唤前确认带齐任务物品。队友发狂先控住，停掉附近的群攻，再转火哈卡的化身。", "Control the affected player and keep cleave off them."],
+    "heal": ["中了语言诅咒立刻喊解，接好被控队友的血量。", "Call for a decurse on Tongues and cover controlled allies."],
+    "focus": [
+      ["语言诅咒", "Curse of Tongues"]
+    ],
+    "sources": ["d3583", "w-sunken-temple"]
+  },
+  "3584": {
+    "tank": ["开战前清完神庙里的龙人。龙头朝外，沉睡时让第二仇恨接手，醒来再把龙接回。", "Clear remaining dragonkin. Someone must cover a sleeping tank. Face the breath away and check the target as soon as you wake."],
+    "dps": ["能断沉睡就断，换目标时收一下仇恨。", "Stop Slumber if possible and ease off during a target change."],
+    "heal": ["远离践踏，看见主坦睡着就切到接怪的人。", "Stay beyond Stomp and switch heals to the backup during sleep."],
+    "focus": [
+      ["酸性吐息", "Acid Breath"],
+      ["战争践踏", "War Stomp"]
+    ],
+    "sources": ["d3584", "w-sunken-temple"]
+  },
+  "3585": {
+    "tank": ["等南边的摩弗拉斯走远再单拉哈扎斯。背靠墙接翅膀击退，吐息朝外。", "Watch for Morphaz in the southern hall. Pull separately when possible. Brace against a wall and face the breath out."],
+    "dps": ["等目标进位再打，远程别引到旁边那只。", "Wait for positioning. Avoid pulling the other drake."],
+    "heal": ["站侧面，别为了追坦克穿过另一个龙头。", "Heal from the side without crossing a second breath cone."],
+    "focus": [
+      ["酸性吐息", "Acid Breath"]
+    ],
+    "sources": ["d3585", "w-sunken-temple"]
+  },
+  "3586": {
+    "tank": ["在南侧石墙旁接摩弗拉斯。哈扎斯一起过来时，让两个龙头朝不同方向，别让吐息交叉。", "Track Hazzas. Keep breath cones apart if both join. Use the south wall and keep a flank clear."],
+    "dps": ["靠侧面打指定目标，别站在另一个龙头前。", "Attack the marked flank. Stay clear of the other drake’s head."],
+    "heal": ["找能看见两边的位置，先救吃到双吐息的人。", "Find sight to both sides and cover anyone caught by both breaths."],
+    "focus": [
+      ["酸性吐息", "Acid Breath"]
+    ],
+    "sources": ["d3586", "w-sunken-temple"]
+  },
+  "3587": {
+    "tank": ["迦玛兰倒下后回大厅，等德姆塞卡尔走远，再把德拉维沃尔带到外墙，龙头朝外。", "Check both patrols when returning to the hall after Jammal’an. Hold the outer wall. Aim the breath away from the other group."],
+    "dps": ["等它离开巡逻线再开打。", "Wait for the drake to leave its patrol path."],
+    "heal": ["站侧面躲吐息，别让击退把你和坦克隔开。", "Stay on a flank with room to follow a knockback."],
+    "focus": [
+      ["酸性吐息", "Acid Breath"]
+    ],
+    "sources": ["d3587", "w-sunken-temple"]
+  },
+  "3588": {
+    "tank": ["从大厅外圈单拉德姆塞卡尔，避开德拉维沃尔的巡逻线。背靠墙接击退，吐息朝空地。", "Pull Dreamscythe to the rim of the hall. Avoid chasing through the center. Use the outer wall and aim the breath into empty space."],
+    "dps": ["从侧后方打，击退后先看龙头。", "Attack the flank. Recheck facing after a knockback."],
+    "heal": ["治疗位别站在坦克身后，会一起吃吐息。", "Stand off the tank’s line to avoid Acid Breath."],
+    "focus": [
+      ["酸性吐息", "Acid Breath"]
+    ],
+    "sources": ["d3588", "w-sunken-temple"]
+  },
+  "3589": {
+    "tank": ["把两只拉出火区，及时换到干净地面。", "Bring both out of fire and move to fresh ground."],
+    "dps": ["先杀奥戈姆，焦点盯住迦玛兰的治疗波。地缚图腾一出就拆，给躲烈焰风暴的人让路。", "Kill Ogom first, swap to totems and stop Healing Wave."],
+    "heal": ["两只都在时盯坦血，小心脚下的火。", "Watch tank health while both are active. Check your feet."],
+    "focus": [
+      ["治疗波", "Healing Wave"],
+      ["烈焰风暴", "Flamestrike"]
+    ],
+    "sources": ["d3589", "w-sunken-temple"]
+  },
+  "3403": {
+    "tank": ["等雷克斯巡远，把三个侧间和中间的怪分批拉回入口。清完再单拉，致死打击期间开减伤。", "Leave Wrex on patrol until the three side rooms and center are clear. Stragglers join him. Face him away from the group. Mitigate Mortal Strike."],
+    "dps": ["确认房间清空再开，别在正面吃顺劈。", "Check each room first. Stay clear of Cleave."],
+    "heal": ["减疗前先补满坦克，留意狗带来的疾病。", "Top the tank before reduced healing and watch for diseases."],
+    "focus": [
+      ["致死打击", "Mortal Strike"],
+      ["顺劈斩", "Cleave"],
+      ["狂犬病", "Rabies"]
+    ],
+    "sources": ["d3403", "w-alcaz-island-prison"]
+  },
+  "3410": {
+    "tank": ["尽量稳在一处，暴风雪时给近战让路。", "Keep a steady position and leave melee a way out."],
+    "dps": ["先控好随从，两人轮流断寒冰箭雨。暴风雪落地就走，被冰环定在里面马上请人解。", "Stop Frostbolt Volley first. Ranged stay outside melee."],
+    "heal": ["先救冻在雪里的人，解控后再抬团血。", "Free and heal anyone frozen in the storm before topping the group."],
+    "focus": [
+      ["连发寒冰箭", "Frostbolt Volley"],
+      ["寒冰箭雨", "Frostbolt Volley"],
+      ["冰霜新星", "Frost Nova"],
+      ["暴风雪", "Blizzard"],
+      ["变形术", "Polymorph"]
+    ],
+    "sources": ["d3410", "w-alcaz-island-prison"]
+  },
+  "3418": {
+    "tank": ["接好没被控的怪，毒叠起来就喊解。", "Cover uncontrolled adds and call for poison removal."],
+    "dps": ["先控住一名牧师，打断另一名的治疗，逐个杀掉。中了重伤锁喉就往治疗靠，血低先喝药。", "Focus marked chaplains and stop heals. A potion can help clear Garrote."],
+    "heal": ["锁喉目标先刷过 90% 让流血停下，再处理坦克的致命毒药。", "Heal Garrote above 90% to end the bleed. Cure Deadly Poison on the tank."],
+    "focus": [
+      ["重伤锁喉", "Grievous Garrote"],
+      ["致命毒药", "Deadly Poison"],
+      ["治疗术", "Heal"]
+    ],
+    "sources": ["d3418", "w-alcaz-island-prison"]
+  },
+  "3415": {
+    "tank": ["把屋里的小怪拉出来分批清掉，再单接质问者。正面朝外，中了撕裂开减伤。", "Face away and cover Rend with a defensive."],
+    "dps": ["打断吸取生命，漏断就尝试驱掉。", "Stop Drain Life or dispel it if it lands."],
+    "heal": ["撕裂期间持续补坦，队友身上的痛能解就解。", "Keep healing Rend and clear Pain from allies."],
+    "focus": [
+      ["吸取生命", "Drain Life"],
+      ["撕裂", "Rend"],
+      ["暗言术：痛", "Shadow Word: Pain"]
+    ],
+    "sources": ["d3415", "w-alcaz-island-prison"]
+  },
+  "3409": {
+    "tank": ["变身后调转龙头，防连击开减伤。", "Dodge Flamestrike in mage form. At about 30%, move off the dragon’s front. Turn the dragon away and cover Thrash."],
+    "dps": ["法师形态断火球术，躲开烈焰风暴。约三成血时会变龙，绕到侧面再开爆发。", "Kick Fireball early. Burn the dragon from the side."],
+    "heal": ["恐惧前稳住全队，变龙后留团疗应对灼热鳞片。", "Top everyone before fear. Save group heals for Searing Scales."],
+    "focus": [
+      ["显露形态", "Reveal Form"],
+      ["烈焰风暴", "Flamestrike"],
+      ["火息术", "Flame Breath"],
+      ["恐惧", "Fear"],
+      ["灼热鳞片", "Searing Scales"]
+    ],
+    "sources": ["d3409", "w-alcaz-island-prison"]
+  },
+  "422": {
+    "tank": ["把本体拉上岸，分裂后先接靠近治疗的小水。", "Bring Noxxion ashore and catch spawns near the healer first."],
+    "dps": ["分裂时回到岸边集合，等小水元素靠拢再用群攻。别追一只落单的跑进水里。", "Focus the grouped spawns, then return to Noxxion."],
+    "heal": ["箭雨后解毒，下一次分裂前稳住全队。", "Clear poison after the volley and stabilize before the split."],
+    "focus": [
+      ["毒性箭雨", "Toxic Volley"],
+      ["召唤诺克赛恩产物", "Summon Noxxion's Spawns"],
+      ["上钩拳", "Uppercut"]
+    ],
+    "sources": ["d422", "w-maraudon", "m-maraudon"]
+  },
+  "423": {
+    "tank": ["把鞭笞者拉到路边，让顺劈朝外，给近战留出绕背的位置。刺破后小心下一次平砍。", "Hold facing and cover the next swing after Puncture."],
+    "dps": ["绕背打，别在坦克身边找位置。", "Work from behind. Keep off the tank’s shoulder."],
+    "heal": ["流血期间别断治疗，尤其是紧接着的普攻。", "Keep heals rolling through the bleed and the next melee hit."],
+    "focus": [
+      ["顺劈斩", "Cleave"],
+      ["刺破", "Puncture"]
+    ],
+    "sources": ["d423", "w-maraudon", "m-maraudon"]
+  },
+  "427": {
+    "tank": ["把龙枪朝空地，别边跑边转向队伍。", "Aim the gun into open space. Avoid sweeping the party."],
+    "dps": ["分开站，避开炸弹和正面喷火。宠物中了闪光弹就收回来，免得引到坡上的怪。", "Use the rear flank and recall wandering pets."],
+    "heal": ["站侧面，炸弹后照顾被波及的远程。", "Heal from a flank and check ranged after a bomb."],
+    "focus": [
+      ["炸弹", "Bomb"]
+    ],
+    "sources": ["d427", "w-maraudon", "m-maraudon"]
+  },
+  "424": {
+    "tank": ["开场控一名随从，另一名和维利塔恩一起接。他闪现后先看落点，绕开烟雾再跟上去。", "Hold loose guards. Follow the boss after Blink."],
+    "dps": ["集中打首领，别追进没清的房间。", "Focus the boss without chasing into uncleared rooms."],
+    "heal": ["远离烟雾弹，换位保证看得见坦克。", "Stay out of smoke and keep sight of the tank."],
+    "focus": [
+      ["烟雾弹", "Smoke Bomb"],
+      ["闪现术", "Blink"]
+    ],
+    "sources": ["d424", "w-maraudon", "m-maraudon"]
+  },
+  "425": {
+    "tank": ["接住树人，给远程留空地躲技能。", "Gather the treants and leave ranged room to move."],
+    "dps": ["打断扭曲宁静，剩余打断给愤怒。", "Kick Twisted Tranquility. Use extra kicks on Wrath."],
+    "heal": ["被树根定在伤害区的人先解。树人追你就往坦克靠，别带着它们绕远。", "Free players stuck in damaging ground first."],
+    "focus": [
+      ["纠缠根须", "Entangling Roots"],
+      ["愤怒", "Wrath"],
+      ["堕落自然之力", "Corrupt Forces of Nature"]
+    ],
+    "sources": ["d425", "w-maraudon", "m-maraudon"]
+  },
+  "426": {
+    "tank": ["背靠岩壁，别把悬崖留在身后。碎片出现时可能被晕，醒来马上把它们聚到一起。", "Brace for knockback and gather shards as soon as the stun ends."],
+    "dps": ["站侧面，给碎片留群攻。", "Attack from the side and save area damage for shards."],
+    "heal": ["召唤前抬高全队血量，留意晕后的小怪。", "Top the group ahead of the summon and watch loose adds."],
+    "focus": [
+      ["击退", "Knock Away"],
+      ["践踏", "Trample"],
+      ["召唤碎片", "Summon Shardlings"]
+    ],
+    "sources": ["d426", "w-maraudon", "m-maraudon"]
+  },
+  "428": {
+    "tank": ["等治疗站稳，把鳄鱼引到岸边队友都能打到的位置。中了刺破就配合治疗开减伤。", "Hold steady and cover Puncture with a defensive."],
+    "dps": ["保持输出，尽快打掉它靠撕咬回来的血量。", "Maintain pressure to overcome healing from Fatal Bite."],
+    "heal": ["注意刺破的持续流血，别等坦克残血。", "Watch the bleed between melee swings."],
+    "focus": [
+      ["刺破", "Puncture"]
+    ],
+    "sources": ["d428", "w-maraudon", "m-maraudon"]
+  },
+  "429": {
+    "tank": ["选背后安全的位置，击退后别让治疗丢视野。", "Pick a safe knockback lane and stay in sight of heals."],
+    "dps": ["灰尘力场一开，近战先退，等力场消失再回去。远程在圈外继续打。", "Wait out the field. One extra swing can cost several ticks."],
+    "heal": ["站远一点，盯住没来得及退的近战。", "Keep your distance and cover anyone caught in melee."],
+    "focus": [
+      ["灰尘力场", "Dust Field"],
+      ["投石", "Boulder"],
+      ["憎恨怒视", "Repulsive Gaze"]
+    ],
+    "sources": ["d429", "w-maraudon", "m-maraudon"]
+  },
+  "593": {
+    "tank": ["用墙角把她拉出施法位。", "Use a corner to bring her out of casting position."],
+    "dps": ["打断先留给治疗波，多出来的再给暗影箭雨。结界一出现就转火。", "Kick heals and destroy wards as they appear."],
+    "heal": ["漏掉箭雨时先稳低血队友。", "Cover low allies after a volley gets through."],
+    "focus": [
+      ["暗影箭", "Shadow Bolt"],
+      ["暗影箭雨", "Shadow Bolt Volley"],
+      ["祖穆拉恩结界", "Ward of Zum'rah"]
+    ],
+    "sources": ["d593", "w-zulfarrak"]
+  },
+  "594": {
+    "tank": ["敲锣前先清池边。找面墙再接加兹瑞拉，看好被打飞后的落点。", "Clear the pool before ringing the gong. Check where you might land. Use a wall to keep knockbacks away from patrols."],
+    "dps": ["别站在容易飞出平台的位置，落地后再追。", "Choose a safe landing and regroup after the launch."],
+    "heal": ["队友落地还会吃摔伤，起飞前尽量抬高血量，落地先补残血的人。", "Top everyone before the slam and clear Freeze Solid."],
+    "focus": [
+      ["加兹瑞拉猛击", "Gahz'rilla Slam"],
+      ["冰霜凝固", "Freeze Solid"],
+      ["冰柱", "Icicle"]
+    ],
+    "sources": ["d594", "w-zulfarrak"]
+  },
+  "595": {
+    "tank": ["门口接住小蜥蜴，尽量和首领拉在一起。", "Catch the small basilisks at the cave mouth and stack them."],
+    "dps": ["远程先打治疗结界，脚下被定住就找陷地图腾。留一个人盯着安图苏尔的治疗波。", "Prioritize the ward, then the totem. Stop the heal."],
+    "heal": ["闪电链伤害来时看全队，自己被定就报。", "Watch the group during lightning and call roots."],
+    "focus": [
+      ["治疗结界", "Healing Ward"],
+      ["陷地图腾", "Earthgrab Totem"],
+      ["安图苏尔的治疗波", "Healing Wave of Antu'sul"],
+      ["闪电链", "Chain Lightning"]
+    ],
+    "sources": ["d595", "w-zulfarrak"]
+  },
+  "596": {
+    "tank": ["提前拉稳，变形时别让怪转去找法系。", "Build threat before the change so casters stay safe."],
+    "dps": ["物理和暗影伤害在变形前打足。变形后这两类都打不动，能换其他法术就换。", "Use physical and shadow cooldowns early. Switch schools after the change."],
+    "heal": ["有解疾病就清热疫，留心变形后的坦克。", "Cure Fevered Plague and keep the tank stable through the change."],
+    "focus": [
+      ["热疫", "Fevered Plague"]
+    ],
+    "sources": ["d596", "w-zulfarrak"]
+  },
+  "597": {
+    "tank": ["守住刷怪位置，先捞走追治疗的小怪。", "Pick up the undead before they reach the healer."],
+    "dps": ["远程先拆结界，近战断治疗波，有余力再断暗影箭雨。别为了追怪靠近没清过的坟堆。", "Destroy the ward, stop Healing Wave and kick spare volleys."],
+    "heal": ["小怪出来别往坟地退，留团疗给箭雨。", "Stay out of the graves and save group healing for volleys."],
+    "focus": [
+      ["祖穆拉恩结界", "Ward of Zum'rah"],
+      ["治疗波", "Healing Wave"],
+      ["暗影箭雨", "Shadow Bolt Volley"]
+    ],
+    "sources": ["d597", "w-zulfarrak"]
+  },
+  "598": {
+    "tank": ["先接近战怪，远离没清的台阶下方。", "Two enemies finish the stairs event. Focus Nekrum while watching the priest. Pick up the melee threat clear of the remaining packs."],
+    "dps": ["台阶最后一波先打耐克鲁姆。负责断疗的人把塞瑟斯设为焦点，别跟着一起切掉。", "Focus the mark while keeping a separate healing interrupt."],
+    "heal": ["消掉热疫，别站在祭司的恐惧范围。", "Cure the plague and stay outside the priest’s fear."],
+    "focus": [
+      ["热疫", "Fevered Plague"],
+      ["狂怒", "Enrage"]
+    ],
+    "sources": ["d598", "w-zulfarrak"]
+  },
+  "599": {
+    "tank": ["把祭司留在打断范围，别拖进治疗人群。", "Keep the priest in kick range and away from your healer."],
+    "dps": ["打耐克鲁姆时也要盯住塞瑟斯。一个人专断治疗术，另一个人驱掉恢复，留心心灵尖啸。", "Kick Heal and purge Renew when possible."],
+    "heal": ["站远防恐惧，注意法力燃烧。", "Heal from a distance. Watch Mana Burn."],
+    "focus": [
+      ["治疗术", "Heal"],
+      ["恢复", "Renew"],
+      ["心灵尖啸", "Psychic Scream"],
+      ["法力燃烧", "Mana Burn"]
+    ],
+    "sources": ["d599", "w-zulfarrak"]
+  },
+  "600": {
+    "tank": ["把两个目标都转出去，掉到低血前开减伤。", "Face both away and mitigate before reaching low health."],
+    "dps": ["先打鲁兹鲁，再绕背打乌克兹。正面挥砍范围很大，等坦克转好方向再靠近。", "Focus the mark, then attack Ukorz from behind."],
+    "heal": ["别让坦克掉进斩杀线，狂怒后提前读治疗。", "Keep the tank out of Execute range. Pre-heal Enrage."],
+    "focus": [
+      ["挥砍", "Wide Slash"],
+      ["顺劈斩", "Cleave"]
+    ],
+    "sources": ["d600", "w-zulfarrak"]
+  },
+  "547": {
+    "tank": ["两只随从一起接，让远程能分开站。", "Pick up both adds. Leave room for ranged to spread."],
+    "dps": ["和队友分开站，打断先给闪电链，余下的给闪电箭。打完记得拿法杖部件。", "Kick Chain Lightning before Lightning Bolt."],
+    "heal": ["闪电链漏断先看被连到的人。", "Check everyone hit by a chain."],
+    "focus": [
+      ["闪电链", "Chain Lightning"],
+      ["闪电箭", "Lightning Bolt"]
+    ],
+    "sources": ["d547", "w-uldaman", "m-uldaman"]
+  },
+  "548": {
+    "tank": ["拉住拿盾的奥拉夫，眩晕后及时接怪。", "Only Horde fight this trio. Peel charges off the back line. Hold the shield bearer and recover after stuns."],
+    "dps": ["部落打这三人时先选一个集火。后排频繁被冲就先杀埃瑞克，坦克吃力就先打奥拉夫。", "Stick to the mark and cut their numbers quickly."],
+    "heal": ["和远程错开，照顾被冲锋的人。", "Stand apart from ranged and watch charge targets."],
+    "focus": [
+      ["盾牌猛击", "Shield Slam"]
+    ],
+    "sources": ["d548", "w-uldaman", "m-uldaman"]
+  },
+  "549": {
+    "tank": ["让同一人拿齐两段法杖，合成后操作模型。门一开就接住艾隆纳亚，让扇形重击朝墙。", "Let the tank engage after opening the seal with the staff. Stand behind Ironaya. Aim Arcing Smash into a wall."],
+    "dps": ["绕背打，优先用直接伤害。", "Attack from behind and favor direct hits."],
+    "heal": ["站出践踏范围，保持坦血稳定。", "Heal from beyond War Stomp and keep tank health steady."],
+    "focus": [
+      ["战争践踏", "War Stomp"]
+    ],
+    "sources": ["d549", "w-uldaman", "m-uldaman"]
+  },
+  "1887": {
+    "tank": ["和队友约好集合点。哨兵每次碎裂都把碎片接过来，先捞走治疗身边的那几只。", "Hold the sentinel and pick up new shards."],
+    "dps": ["先打新出的碎片，清光再打哨兵。", "Clear fresh shards before returning to the sentinel."],
+    "heal": ["碎片出现就朝坦克靠，别独自往后跑。", "Move toward the tank on each split."],
+    "focus": [
+      ["召唤黑曜石碎片", "Summon Obsidian Shard"],
+      ["黑曜石破碎", "Splintered Obsidian"]
+    ],
+    "sources": ["d1887", "w-uldaman", "m-uldaman"]
+  },
+  "551": {
+    "tank": ["带首领走出沙暴，给近战留下脚点。", "Lead the keeper out of sand with room for melee."],
+    "dps": ["起沙暴就跟着队伍往同一边挪。远程也要走出上一片沙暴再停下来读条。", "Follow the tank or relocate before casting."],
+    "heal": ["站在下一块安全地，保证换位时看得见坦。", "Stand near the next safe spot to maintain sight."],
+    "focus": [
+      ["沙尘风暴", "Sand Storms"]
+    ],
+    "sources": ["d551", "w-uldaman", "m-uldaman"]
+  },
+  "552": {
+    "tank": ["把没控住的怪和加加恩一起拉稳。", "Hold Galgann and any loose geologist."],
+    "dps": ["两名地质学家先控一名、杀一名。打断火焰法术，法系站到火焰新星外。", "Kill escorts and stop fire casts whenever possible."],
+    "heal": ["坦克身上火焰易伤及时解，防连着吃火伤。", "Remove fire vulnerability before the next fire hit."],
+    "focus": [
+      ["火焰新星", "Fire Nova"],
+      ["火焰震击", "Flame Shock"]
+    ],
+    "sources": ["d552", "w-uldaman", "m-uldaman"]
+  },
+  "553": {
+    "tank": ["把没控的随从拉开，防止顺劈破控。", "Separate loose enemies from controlled ones."],
+    "dps": ["先打掉战栗图腾，再控随从。分开站，留打断给格瑞姆洛克的连锁法术。", "Swap to totems and purge Bloodlust if possible."],
+    "heal": ["盯住被连锁法术打到的远程。", "Check ranged players caught by a chain."],
+    "focus": [
+      ["战栗图腾", "Tremor Totem"],
+      ["闪电箭", "Lightning Bolt"],
+      ["嗜血术", "Bloodlust"]
+    ],
+    "sources": ["d553", "w-uldaman", "m-uldaman"]
+  },
+  "554": {
+    "tank": ["守住大厅中间，先接冲向治疗的怪。", "Statues awaken in waves. Bring them to the tank without circling the hall. Hold the middle and catch anything heading for the healer."],
+    "dps": ["石像分批醒来，先把小的带到坦克身边再清。后半段的大石像要留一轮爆发。", "Clear statues threatening the healer, then follow the boss call."],
+    "heal": ["远离震地，留蓝应对后面的大怪。", "Stay outside Ground Tremor and keep mana for late waves."],
+    "focus": [
+      ["大地震颤", "Ground Tremor"],
+      ["唤醒地灵矮人", "Awaken Earthen Dwarf"],
+      ["唤醒地灵守护者", "Awaken Earthen Guardians"],
+      ["唤醒地灵宝库守卫", "Awaken Vault Warder"]
+    ],
+    "sources": ["d554", "w-uldaman", "m-uldaman"]
+  },
+  "3450": {
+    "tank": ["先清接战点旁的囚犯，把格罗克斯带到空地。强迫屈从叫来的帮手先接住。", "Face Grox away. Have mitigation ready for Knockdown."],
+    "dps": ["强迫屈从一出就转火帮手，能驱散的人及时清掉嗜血。", "Kill called prisoners first and watch for Bloodlust."],
+    "heal": ["坦克倒地时持续补血，防连续近战。", "Keep healing the prone tank through follow-up swings."],
+    "focus": [
+      ["强迫屈从", "Force Compliance"],
+      ["嗜血术", "Bloodlust"],
+      ["顺劈斩", "Cleave"],
+      ["击倒", "Knockdown"]
+    ],
+    "sources": ["d3450", "w-kroldok-stronghold", "m-kroldok-stronghold"]
+  },
+  "3452": {
+    "tank": ["扎尔莫克巡远时先清步兵，接战前再看一眼巡逻线。最后三成血留减伤应付狂怒。", "Clear grunts between patrols. Watch the spin in melee and Enrage at 30%. Stay steady. Mitigate Strike during Enrage and keep spins off ranged."],
+    "dps": ["近战看到剑刃风暴就退。最后三成血再开爆发，缩短狂怒时间。", "Ranged spread. Melee back out during Bladestorm."],
+    "heal": ["先稳坦克，旋风后再补近战。", "Cover the tank first, then patch up melee after the spin."],
+    "focus": [
+      ["撕裂旋风", "Rending Whirl"],
+      ["剑刃风暴", "Bladestorm"],
+      ["狂怒", "Enrage"]
+    ],
+    "sources": ["d3452", "w-kroldok-stronghold", "m-kroldok-stronghold"]
+  },
+  "3453": {
+    "tank": ["起手接三只，命令结束后马上接回宠物。", "Open on all three and recover pets after the command."],
+    "dps": ["起手先打两只野兽，和队友错开昏迷。自己被追就往坦克身边跑，别往外带。", "Stun and focus one beast before switching to the other."],
+    "heal": ["留意野兽正在追谁。被盯住的布甲队友撑不住时，能给保护祝福就给。", "Watch Command targets. Protection can save a caster."],
+    "focus": [
+      ["命令：杀戮！", "Command: Kill!"],
+      ["恐惧嚎叫", "Howl of Terror"],
+      ["撕裂", "Rend"]
+    ],
+    "sources": ["d3453", "w-kroldok-stronghold", "m-kroldok-stronghold"]
+  },
+  "3449": {
+    "tank": ["拉离被控小怪，脚下火雨就挪。", "Separate the boss from controlled adds. Leave Rain of Fire."],
+    "dps": ["队友被策反，用小伤害把他打到半血，脱控立刻停手。先收宠物，别用斩杀。", "Save burst for enemies. Interrupt Shadow Bolt Volley."],
+    "heal": ["箭雨后补全队，心控刚解除就抬人。", "Recover after the volley and top freed allies."],
+    "focus": [
+      ["策反", "Convert"],
+      ["暗影箭雨", "Shadow Bolt Volley"],
+      ["火焰之雨", "Rain of Fire"],
+      ["语言诅咒", "Curse of Tongues"]
+    ],
+    "sources": ["d3449", "w-kroldok-stronghold", "m-kroldok-stronghold"]
+  },
+  "3451": {
+    "tank": ["稳住三只，莫格之怒期间分开用保命技能。", "Hold all three. Stagger defensives through Mugg’s Fury."],
+    "dps": ["先集中打掉两名百夫长。远程分开站，莫格跳过来时往空处让，别挤到治疗身边。", "Focus marked centurions. Stay away from edges when spread."],
+    "heal": ["跳砸后救落点的人，换武器时优先保坦。", "Cover the landing, then watch the tank on weapon changes."],
+    "focus": [
+      ["莫格之怒", "Mugg's Fury"],
+      ["碾压重击", "Crushing Slam"],
+      ["双锤", "Set of Maces"],
+      ["双槌", "Set of Mauls"]
+    ],
+    "sources": ["d3451", "w-kroldok-stronghold", "m-kroldok-stronghold"]
+  },
+  "2780": {
+    "tank": ["前两次敲锣先接蜘蛛，每波清完看一眼治疗的蓝。第三次接图特卡什，把蛛网朝外。", "Two spider waves precede the boss on the third gong. Avoid frontal webs. Gather spiders and face the boss away on arrival."],
+    "dps": ["站背后输出，能解诅咒就先帮治疗。", "Attack from behind and help decurse the healer."],
+    "heal": ["优先让队友解掉自己身上的诅咒，再照顾中毒者。", "Get the healer curse cleared first, then attend to poison."],
+    "focus": [
+      ["蛛网喷射", "Web Spray"],
+      ["图特卡什的诅咒", "Curse of Tuten'kash"],
+      ["恶性毒药", "Virulent Poison"]
+    ],
+    "sources": ["d2780", "w-razorfen-downs", "m-razorfen-downs"]
+  },
+  "2781": {
+    "tank": ["接住首领，别让它贴着护送目标。", "Plaguemaw ends the escort. Keep casters clear of the stench. Hold the boss away from the escort."],
+    "dps": ["站出恶臭范围，把剩下的小怪清干净。", "Leave the stench and finish lingering enemies."],
+    "heal": ["前几波给护送的最后一场留点蓝。站在恶臭范围外，及时驱掉会抽蓝的枯萎之触。", "Cure Withered Touch to stop the mana drain."],
+    "focus": [
+      ["腐烂恶臭", "Putrid Stench"],
+      ["枯萎之触", "Withered Touch"]
+    ],
+    "sources": ["d2781", "w-razorfen-downs", "m-razorfen-downs"]
+  },
+  "2782": {
+    "tank": ["先接骷髅，利用打断让首领靠近。", "Collect skeletons and use a kick to bring the caster in."],
+    "dps": ["留一人盯火球术。骷髅聚好再用群攻，法系站远些，避开火焰新星。", "Stop Fireball and cleave the gathered skeletons."],
+    "heal": ["群怪没拉稳前靠近坦克，稳定后退到远处。", "Stay near the tank during pickup, then back out."],
+    "focus": [
+      ["火球术", "Fireball"],
+      ["火焰新星", "Fire Nova"]
+    ],
+    "sources": ["d2782", "w-razorfen-downs", "m-razorfen-downs"]
+  },
+  "2783": {
+    "tank": ["把它留在打断范围内，及时保护治疗。", "Keep the boss in kick range and protect the healer."],
+    "dps": ["见到这只稀有怪，留打断给治疗和心控。漏掉心控就先控住被支配的队友。", "Avoid spending every kick on bolts. Control charmed allies safely."],
+    "heal": ["队友脱控马上抬血，别被暗影箭打倒。", "Top freed allies before a bolt lands."],
+    "focus": [
+      ["治疗术", "Heal"],
+      ["支配心智", "Dominate Mind"],
+      ["暗影箭", "Shadow Bolt"]
+    ],
+    "sources": ["d2783", "w-razorfen-downs", "m-razorfen-downs"]
+  },
+  "2784": {
+    "tank": ["拉稳别拖到后排，狂怒时开减伤。", "Keep Glutton away from the back line and mitigate Enrage."],
+    "dps": ["远程站在疾病之云外，近战给治疗留好视野。最后一轮爆发留给狂怒。", "Stay at range or step out of the cloud when low."],
+    "heal": ["站在云外，先看坦克再补近战。", "Heal outside the cloud, tank first and then melee."],
+    "focus": [
+      ["疾病之云", "Disease Cloud"],
+      ["狂怒", "Enrage"]
+    ],
+    "sources": ["d2784", "w-razorfen-downs", "m-razorfen-downs"]
+  },
+  "2785": {
+    "tank": ["先找好背后有遮挡的位置，别让击退把你送下平台。把追队友的幽灵一起接过来。", "Brace against solid stone and cover the healer."],
+    "dps": ["打断寒冰箭，及时处理离治疗最近的幽灵。", "Kick Frostbolt and clear spectres near the healer."],
+    "heal": ["击退前看好自己的落点，冰环后照顾被困队友。", "Check your landing and cover allies rooted by Frost Nova."],
+    "focus": [
+      ["寒冰箭", "Frostbolt"],
+      ["冰霜新星", "Frost Nova"]
+    ],
+    "sources": ["d2785", "w-razorfen-downs", "m-razorfen-downs"]
+  },
+  "3474": {
+    "tank": ["重击前撤开，后半段轮流开减伤。", "Step out for Slam and stagger late defensives."],
+    "dps": ["重击读条就撤出近战位。最后三成血攻速变快，看到誓言就开爆发，趁早压过回血。", "Dodge first and burst through Undying Oath."],
+    "heal": ["低血阶段别停治疗，防止连着挨打。", "Keep heals rolling through the faster swings."],
+    "focus": [
+      ["骇人猛击", "Monstrous Slam"],
+      ["不朽誓言", "Undying Oath"]
+    ],
+    "sources": ["d3474", "w-the-drowned-city", "m-the-drowned-city"]
+  },
+  "3475": {
+    "tank": ["借楼梯旁的柱子把两名祭司卡出来，别带上两侧的怪。让顺劈朝墙。", "Face away and hold any loose priestess."],
+    "dps": ["先杀两名祭司。鱼叉把你拉到面前时，立刻绕到背后避开顺劈。", "Control one priestess. Kill the other and interrupt Healing Wave."],
+    "heal": ["被拉走后先找安全角度，再恢复读条。", "If pulled in, get clear before resuming casts."],
+    "focus": [
+      ["治疗波", "Healing Wave"],
+      ["顺劈斩", "Cleave"]
+    ],
+    "sources": ["d3475", "w-the-drowned-city", "m-the-drowned-city"]
+  },
+  "3476": {
+    "tank": ["保持位置，让近战也能转火水泡。", "Hold steady so melee can reach bubbles."],
+    "dps": ["水泡里的人会溺水，远程马上选中水泡打破。留一人盯着船长，打断水箭连射。", "Switch off the captain to break bubbles and resume the kick rotation."],
+    "heal": ["自己进泡立刻喊人，水箭漏断后补全队。", "Call if trapped. Cover the group if a volley lands."],
+    "focus": [
+      ["盐水禁锢", "Embrine"],
+      ["水箭连射", "Waterbolt Volley"]
+    ],
+    "sources": ["d3476", "w-the-drowned-city", "m-the-drowned-city"]
+  },
+  "3478": {
+    "tank": ["聚住增援，盾击会晕人，留减伤。", "Collect reinforcements and cover the shield stun."],
+    "dps": ["第一波先杀拿盾的守护者，清完就转火首领。小怪还会来，场上太多再帮坦克清一波。", "Kill guards to increase boss damage taken, then burn and kick Bloodbolt."],
+    "heal": ["被晕前抬稳坦克，自己有怪就带回去。", "Top the tank before a stun. Bring loose adds back."],
+    "focus": [
+      ["毒血", "Poisoned Blood"],
+      ["血箭", "Bloodbolt"],
+      ["火球术", "Fireball"]
+    ],
+    "sources": ["d3478", "w-the-drowned-city", "m-the-drowned-city"]
+  },
+  "3511": {
+    "tank": ["先清水下祭品再接战。找好头顶的换气口，没有水下呼吸就提前上浮，别等气用尽。", "Kill all offerings underwater. Without water breathing, surface directly above before air runs low. Pick up after the last offering. Stay near the air pocket."],
+    "dps": ["氧气快没了就先上浮，别贪读条。", "Surface early instead of finishing one more cast."],
+    "heal": ["注意队友上下游动时的治疗距离。", "Check range as players swim up and down."],
+    "focus": [
+      ["冻结之水", "Freeze Water"]
+    ],
+    "sources": ["d3511", "w-the-drowned-city", "m-the-drowned-city"]
+  },
+  "3479": {
+    "tank": ["巨魔阶段每次重击前看血量，变蛇后重新拉稳。", "The troll becomes a full-health serpent near death. Save resources for a second health bar. Watch health before Drench and secure the serpent on transition."],
+    "dps": ["巨魔快死时会变蛇并回满血。把爆发留给蛇形态，留打断给恐惧。", "Hold a kick for Fear. Help cure poison immediately."],
+    "heal": ["洪水先稳坦再补全队。变蛇前放好战栗图腾，变蛇后优先解毒。", "Top the tank between Drenches, heal Deluge, then prioritize poison removal."],
+    "focus": [
+      ["恐惧", "Fear"]
+    ],
+    "sources": ["d3479", "w-the-drowned-city", "m-the-drowned-city"]
+  },
+  "444": {
+    "tank": ["把审讯员拉回清过的位置。", "Bring Vishas back to cleared ground."],
+    "dps": ["点到自己别跑出治疗视线。", "Stay in sight of heals when targeted."],
+    "heal": ["及时驱散暗言术：痛。韦沙斯倒下后再看一眼队伍，等持续伤害结束再往前走。", "Dispel Pain or heal through its remaining ticks."],
+    "focus": [
+      ["暗言术：痛", "Shadow Word: Pain"]
+    ],
+    "sources": ["d444", "w-scarlet-monastery-graveyard"]
+  },
+  "2779": {
+    "tank": ["避开烧起来的地面，别带首领贴治疗。", "Move off burning ground and keep Thalnos off the healer."],
+    "dps": ["远程分站墓室两侧，打断火柱。脚下起火就横移，别退进火焰新星的范围。", "Stop Flame Spike and spend spare kicks on Shadow Bolt."],
+    "heal": ["站在新星外，清火焰震击。", "Heal outside the nova. Clear Flame Shock."],
+    "focus": [
+      ["火焰新星", "Fire Nova"],
+      ["暗影箭", "Shadow Bolt"],
+      ["火焰震击", "Flame Shock"]
+    ],
+    "sources": ["d2779", "w-scarlet-monastery-graveyard"]
+  },
+  "446": {
+    "tank": ["接住没控的猎犬，嗜血没驱掉就减伤。", "Hold loose hounds and mitigate unpurged Bloodlust."],
+    "dps": ["先控多余的猎犬，照标记逐只打。哪只身上亮起嗜血，就先驱哪只。", "Follow marks or burn an enraged hound if the buff stays."],
+    "heal": ["开场怪多，提前给坦克上持续治疗。", "Prepare sustained tank healing for the pull."],
+    "focus": [
+      ["嗜血术", "Bloodlust"]
+    ],
+    "sources": ["d446", "w-scarlet-monastery-library"]
+  },
+  "447": {
+    "tank": ["别拉太深，提前给近战留撤离距离。", "Keep a short exit route for melee."],
+    "dps": ["提前看好门口。杜安一开护盾就跑出房门，绕到墙后挡引爆，炸完再进去。", "Stop attacking on the bubble and break sight around the corner."],
+    "heal": ["站门边，沉默前补好坦克，变羊及时解。", "Stand near the door. Top the tank before Silence and dispel sheep."],
+    "focus": [
+      ["变形术", "Polymorph"],
+      ["沉默", "Silence"],
+      ["引爆", "Detonation"]
+    ],
+    "sources": ["d447", "w-scarlet-monastery-library"]
+  },
+  "448": {
+    "tank": ["拉在场中，旋风斩结束接回原位。", "Hold the middle and reclaim Herod after the spin."],
+    "dps": ["赫洛德转圈时人和宠物一起撤，停了再回去。留一轮群攻清他倒下后冲进来的学员。", "Herod is magic immune while spinning. Pause spells and recall pets."],
+    "heal": ["离开旋风范围，盯没及时撤的近战。", "Heal from outside the spin and cover late melee."],
+    "focus": [
+      ["旋风斩", "Whirlwind"]
+    ],
+    "sources": ["d448", "w-scarlet-monastery-armory"]
+  },
+  "449": {
+    "tank": ["让他留在近战范围，被诅咒时注意减伤。", "Hold him close and mitigate while cursed."],
+    "dps": ["法尔班克斯开盾后还会读治疗，打断留给那一口。能解诅咒就帮队友解血之诅咒。", "Break the shield and interrupt Heal."],
+    "heal": ["催队友解坦克的诅咒，优先保住坦血。", "Call for a tank decurse and stabilize health."],
+    "focus": [
+      ["治疗术", "Heal"],
+      ["真言术：盾", "Power Word: Shield"]
+    ],
+    "sources": ["d449", "w-scarlet-monastery-cathedral"]
+  },
+  "450": {
+    "tank": ["醒来接住两只，让它们背对队伍。", "Kill Mograine first. After the sleep and resurrection, focus Whitemane. Pick up both on waking and face them away."],
+    "dps": ["先打莫格莱尼。全队沉睡后他会复活，醒来马上转火怀特迈恩，轮流断她的治疗。", "Save kicks for heals. Switch to Whitemane when you wake."],
+    "heal": ["沉睡前先抬满全队，醒后优先保坦克。", "Top everyone before sleep. Stabilize the tank afterward."],
+    "focus": [
+      ["治疗术", "Heal"],
+      ["真言术：盾", "Power Word: Shield"]
+    ],
+    "sources": ["d450", "w-scarlet-monastery-cathedral"]
+  },
+  "2773": {
+    "tank": ["土元素出现就接过来，拉离治疗。已经控住的那只先别碰。", "Keep the summon near Roogug for quick swaps."],
+    "dps": ["打断闪电箭，控好元素再回本体。", "Kick Lightning Bolt and secure the elemental before returning."],
+    "heal": ["被土元素盯上就往坦克靠。", "Bring the elemental to the tank if targeted."],
+    "focus": [
+      ["闪电箭", "Lightning Bolt"]
+    ],
+    "sources": ["d2773", "w-razorfen-kraul", "m-razorfen-kraul"]
+  },
+  "2774": {
+    "tank": ["接住野猪之魂，别让它绕到后排。", "Collect the spirit before it reaches ranged."],
+    "dps": ["野猪之魂出现就先清。把阿格姆设为焦点，转火时也能看到治疗链，及时打断。", "Stop Chain Heal and switch to the summon."],
+    "heal": ["野猪出现注意两边同时掉血。", "Watch for split damage when a spirit appears."],
+    "focus": [
+      ["治疗链", "Chain Heal"]
+    ],
+    "sources": ["d2774", "w-razorfen-kraul", "m-razorfen-kraul"]
+  },
+  "2775": {
+    "tank": ["接好随从，让打断手能贴住首领。", "Hold the escort and keep the boss within kick range."],
+    "dps": ["打断优先给心控，剩下的再断暗影箭。", "Reserve a kick for domination before Shadow Bolt."],
+    "heal": ["队友被心控先解魔法。自己中招就请队友短控，别用伤害硬打。", "Dispel missed controls and cover the freed player."],
+    "focus": [
+      ["支配心智", "Dominate Mind"],
+      ["暗影箭", "Shadow Bolt"]
+    ],
+    "sources": ["d2775", "w-razorfen-kraul", "m-razorfen-kraul"]
+  },
+  "2776": {
+    "tank": ["把主宰和未控护卫接住，别拖到治疗脚下。", "Hold Ramtusk and the loose guard away from heals."],
+    "dps": ["控住一名护卫，集火另一名。趁战斗怒吼还没强化整群，先把两名护卫清掉。", "Follow marks one at a time. Avoid breaking control."],
+    "heal": ["站远躲雷霆一击，开场多看坦克。", "Stay outside Thunderclap and focus the tank early."],
+    "focus": [
+      ["战斗怒吼", "Battle Shout"],
+      ["雷霆一击", "Thunderclap"]
+    ],
+    "sources": ["d2776", "w-razorfen-kraul", "m-razorfen-kraul"]
+  },
+  "2777": {
+    "tank": ["等治疗回好蓝再进场。贴住阿迦赛罗斯，冲锋后原地接回，别追着野猪满场跑。", "Stay in reach. Use mitigation or a stone during spikes."],
+    "dps": ["仇恨稳了再开爆发，别把它拉离坦克。", "Wait for threat before bursting. Avoid pulling it off the tank."],
+    "heal": ["远离暴走范围，优先保坦克。", "Stay outside Rampage and prioritize tank health."],
+    "focus": [
+      ["急速冲锋", "Rushing Charge"]
+    ],
+    "sources": ["d2777", "w-razorfen-kraul", "m-razorfen-kraul"]
+  },
+  "2778": {
+    "tank": ["拉稳，别跟着远程跑去抱团。", "Hold position away from the ranged group."],
+    "dps": ["分散站，轮流断连锁法术。净化保护期间先留爆发，能驱掉恢复就驱。", "Stop Chain Bolt. Wait for Purity to fall before bursting."],
+    "heal": ["留意法力消耗，能驱就去掉首领的恢复。", "Watch mana and purge Renew if available."],
+    "focus": [
+      ["恢复", "Renew"]
+    ],
+    "sources": ["d2778", "w-razorfen-kraul", "m-razorfen-kraul"]
+  },
+  "2768": {
+    "tank": ["堵在洞口接住两只，别让第二只跑向治疗。", "Catch both at the tunnel mouth before either runs to the healer."],
+    "dps": ["最后一波格鲁比斯和咀嚼者一起出洞。先集火咀嚼者，打完再回头打格鲁比斯。", "Spend your opener on Chomper before switching to Grubbis."],
+    "heal": ["两只同时打坦克时就要加紧治疗。", "Expect the most tank damage while both are alive."],
+    "sources": ["d2768", "w-gnomeregan", "m-gnomeregan"]
+  },
+  "2769": {
+    "tank": ["先清宿舍底层的辐射怪，等最后一名队友下坡再拉，给队伍留一块空地。", "Meet on the Dormitory floor and clear space for the pull. Bring the boss onto cleared ground away from the packs."],
+    "dps": ["别从走道抢开，等首领进空地。", "Hold fire on the walkway. Start once the boss is in position."],
+    "heal": ["跟坦克一起下楼，先试一下视野。", "Go downstairs with the tank and check line of sight."],
+    "sources": ["d2769", "w-gnomeregan", "m-gnomeregan"]
+  },
+  "2770": {
+    "tank": ["让高压电朝空处打，首领转向时先摆正。", "Aim Megavolt into empty space and correct any turn."],
+    "dps": ["远程分站两侧，近战绕背。正面留给坦克，彼此拉开距离，少让闪电连跳。", "Melee get behind the boss. Ranged leave space between players."],
+    "heal": ["正面读条照看坦克，连锁闪电后补被跳到的人。", "Watch the tank for Megavolt, then top off Chain Bolt targets."],
+    "focus": [
+      ["百万伏特", "Megavolt"],
+      ["闪电链", "Chain Bolt"]
+    ],
+    "sources": ["d2770", "w-gnomeregan", "m-gnomeregan"]
+  },
+  "2771": {
+    "tank": ["让正面远离大队，挪位置时沿同一方向后退。", "Face the boss away and back up in a straight line when moving."],
+    "dps": ["近战从背后打，避开顺劈。远程站在重击范围外，给坦克留一条后撤的路。", "Melee stay behind. Casters keep out of Crowd Pummel."],
+    "heal": ["站远加血，进近身范围前先补好坦克。", "Heal from range and top up the tank before stepping close."],
+    "focus": [
+      ["群体打击", "Crowd Pummel"],
+      ["践踏", "Trample"]
+    ],
+    "sources": ["d2771", "w-gnomeregan", "m-gnomeregan"]
+  },
+  "2772": {
+    "tank": ["把首领稳在中间，被击退就带回来。", "Press the button beside the active dispenser. Bombs already on the floor still need killing. Hold the middle and return after each knockback."],
+    "dps": ["看到哪台机器出炸弹就去按旁边的按钮。已经走出来的炸弹不会消失，留人专打。", "Kill walking bombs first. On button duty, follow the active dispenser."],
+    "heal": ["站在能奶到中场和跑按钮队友的位置。", "Stay within reach of both the middle and the button runner."],
+    "focus": [
+      ["击退", "Knock Away"]
+    ],
+    "sources": ["d2772", "w-gnomeregan", "m-gnomeregan"]
+  },
+  "3298": {
+    "tank": ["给两侧留路，躲完光束再把首领拉稳。", "Keep both sides open and settle the boss after each dodge."],
+    "dps": ["和队友轮流断奥术箭。光束亮起来就横移，沿着光束往后退仍然会被打中。", "Kick Arcane Bolt when possible. Strafe clear of Focal Blast."],
+    "heal": ["看奥术箭有没有漏，边躲光束边补坦克。", "Cover any Arcane Bolt that gets through while moving out of the beam."],
+    "focus": [
+      ["奥术箭", "Arcane Bolt"],
+      ["聚焦冲击", "Focal Blast"]
+    ],
+    "sources": ["d3298", "w-city-of-dalaran", "m-city-of-dalaran"]
+  },
+  "3299": {
+    "tank": ["把古树拖出毒雾，给近战留块干净地面。", "Move the Ancient off the fumes so melee have safe footing."],
+    "dps": ["绕开藤蔓和残留的雾，有解定身的技能就帮队友脱困。", "Avoid the lingering cloud. Use root breaks to free trapped players."],
+    "heal": ["藤蔓落地后还会留下毒雾，先解被定在雾里的队友。自己被困就马上报位置。", "Cover rooted players in the fumes first and set up on clear ground."],
+    "focus": [
+      ["纠缠", "Entangle"],
+      ["邪能原木", "Fel Timbers"]
+    ],
+    "sources": ["d3299", "w-city-of-dalaran", "m-city-of-dalaran"]
+  },
+  "3300": {
+    "tank": ["被吸生命时交减伤，尤其是撞上全队掉血那轮。", "Mitigate Drain Vitality, especially when it overlaps group damage."],
+    "dps": ["第一轮就开爆发，别把蓝留到被抽空。", "Use cooldowns early before repeated drains empty your mana bar."],
+    "heal": ["回满蓝再开怪。衰弱会同时打掉血和蓝，趁两轮之间把队友血量补上来。", "Top off mana users early and dispel the tank's drain if you can."],
+    "focus": [
+      ["吸取活力", "Drain Vitality"],
+      ["衰弱", "Debilitate"]
+    ],
+    "sources": ["d3300", "w-city-of-dalaran", "m-city-of-dalaran"]
+  },
+  "3301": {
+    "tank": ["把首领带离治疗，接住新刷的小怪。治疗被控时开减伤。", "Keep the boss away from the healer. Pick up manalings and mitigate during healer control."],
+    "dps": ["先清小法力怪，远离近身沉默。治疗被变形时，能驱散的队友优先解他。", "Kill the Mana Burn escorts first, then switch to summoned manalings."],
+    "heal": ["站远加血，及时驱散变形。自己被控就喊替补。", "Heal from range and dispel Manamorph. Call the backup if you get hit."],
+    "focus": [
+      ["法力变形者", "Manamorph"],
+      ["沉默", "Silence"],
+      ["召唤法力怨灵", "Summon Manaling"]
+    ],
+    "sources": ["d3301", "w-city-of-dalaran", "m-city-of-dalaran"]
+  },
+  "3302": {
+    "tank": ["朝外接怪，故障时带队拉开，回位再把正面摆好。", "Face out, make room during Malfunction and reset the frontal on return."],
+    "dps": ["平时站侧后方。哨兵一故障就和队伍一起撤出脉冲区，等最后一跳过去再回来。", "Back off for the pulses and return around the side."],
+    "heal": ["和近战错开站，准备补撤慢的人。", "Stay apart from melee and catch players clipped on the way out."],
+    "focus": [
+      ["故障", "Malfunction"]
+    ],
+    "sources": ["d3302", "w-city-of-dalaran", "m-city-of-dalaran"]
+  },
+  "3310": {
+    "tank": ["第一时间接亡灵，带着反伤诅咒时别在低血量硬打。", "Catch the undead and stop attacking at low health if the curse is still up."],
+    "dps": ["中荆棘诅咒时血低就先停手。能解诅咒先解坦克，亡灵出来时帮忙拦住追治疗的那只。", "Decurse the tank if able and intercept undead heading for the back line."],
+    "heal": ["暗影箭雨要补全队，尤其留意带诅咒的坦克。", "Heal the volley across the party and watch for thorns damage on the tank."],
+    "focus": [
+      ["暗影箭雨", "Shadow Bolt Volley"],
+      ["荆棘诅咒", "Curse of Thorns"]
+    ],
+    "sources": ["d3310", "w-city-of-dalaran", "m-city-of-dalaran"]
+  },
+  "3311": {
+    "tank": ["先清周围再拉骑士。狂乱没人能驱就开减伤，被缴械时盯住仇恨，别让首领转头。", "Use mitigation if Frenzy overlaps Disarm and pick up raised undead."],
+    "dps": ["能驱进攻魔法就盯狂乱，缴械时别抢仇恨。", "Strip Unholy Frenzy if able and watch threat while the tank is disarmed."],
+    "heal": ["狂乱后坦克掉血变快，提前补到安全血量。", "Top the tank early before the faster swings land."],
+    "focus": [
+      ["缴械", "Disarm"],
+      ["痛击", "Thrash"]
+    ],
+    "sources": ["d3311", "w-city-of-dalaran", "m-city-of-dalaran"]
+  },
+  "3312": {
+    "tank": ["清出一段能让治疗看见你的路。第一次接怪把减伤留在手里，先看它如何出招。", "Pull the boss into clear space, watch for threat drops or random targeting, and keep a defensive ready."],
+    "dps": ["技能还没核实。和队友错开打断，记下哪些读条可以打断，下一次就有把握了。", "Test which casts can be interrupted, hold crowd control and defensives ready, and avoid pulling threat early."],
+    "heal": ["找一处能看见全队的位置。遇到陌生的减益，先看类型和掉血速度，再决定怎么解。", "Stay at range with clear line of sight, watch for sudden group damage or dispellable debuffs, and keep mana in reserve."],
+    "status": "unverified",
+    "sources": ["wraith", "chest"]
+  },
+  "3303": {
+    "tank": ["别把首领拉回球路上，奥爆结束再接近。", "Keep the Shade off the return path and close again after the explosion."],
+    "dps": ["法力球飞出去还会原路折返。躲过回程接着往外跑，别赶着回去吃奥爆。", "Hold off after the second dodge and go back in once the explosion ends."],
+    "heal": ["移动时照看坦克，首领空蓝前先抬好全队，防群体变形。", "Cover the tank on the move and top the party before low mana leads to Mass Polymorph."],
+    "focus": [
+      ["奥术箭", "Arcane Bolt"],
+      ["弹跳法力", "Bounding Mana"],
+      ["魔爆术", "Arcane Explosion"],
+      ["群体变形", "Mass Polymorph"],
+      ["唤醒", "Evocation"]
+    ],
+    "sources": ["d3303", "w-city-of-dalaran", "m-city-of-dalaran"]
+  },
+  "3480": {
+    "tank": ["把它单独拉到岸边，趁还能走先站好。", "Pull Saltspine alone and get into position before Tendon Rip."],
+    "dps": ["沙尘里容易打空，先走到干净的湖岸，等视野恢复再开爆发。", "Shoot from outside the dust. Ease off if the tank keeps missing."],
+    "heal": ["队友中裂筋减速就主动靠过去，别等他追你。", "Move closer to anyone slowed by Tendon Rip to keep them in range."],
+    "focus": [
+      ["尘暴", "Dust Storm"],
+      ["裂筋", "Tendon Rip"]
+    ],
+    "sources": ["d3480", "w-excavation-site-wetlands", "m-excavation-site-wetlands"]
+  },
+  "3481": {
+    "tank": ["清掉草丛里的怪，给恐惧留出空地。暗齿激怒时，身上还有撕裂就开减伤。", "Pull onto clear ground and watch for Rend during Enrage."],
+    "dps": ["能解恐惧就留一次。恢复控制先看有没有带到怪。", "Save a fear break if available. Check for extra enemies after each fear."],
+    "heal": ["恐惧前给坦克补血，撕裂结束前别漏看。", "Top the tank before the roar and keep covering Rend."],
+    "focus": [
+      ["恐惧怒吼", "Terrifying Roar"],
+      ["撕裂", "Rend"]
+    ],
+    "sources": ["d3481", "w-excavation-site-wetlands", "m-excavation-site-wetlands"]
+  },
+  "3644": {
+    "tank": ["让首领留在能打断的位置，自己被缠住就喊。", "Keep the boss in interrupt range and call if roots pin you down."],
+    "dps": ["一人断野性回复，另一人留进攻驱散。两手都没拦住，就用留下的爆发把回的血打掉。", "Save a kick for the heal. If it lands, purge it or burn through it together."],
+    "heal": ["先解需要走位的人，再处理其他定身。", "Free anyone who needs to move first, then clear other roots."],
+    "focus": [
+      ["纠缠根须", "Entangling Roots"],
+      ["野性回复", "Wild Regeneration"]
+    ],
+    "sources": ["d3644", "w-excavation-site-wetlands", "m-excavation-site-wetlands"]
+  },
+  "3482": {
+    "tank": ["背靠墙接击退，正面朝空地。把两侧留给近战，别让顺劈扫到队友。", "Brace against a wall and face the cleave away after every knockback."],
+    "dps": ["从侧后方打，首领转身就让开正面。", "Attack from the flank or rear and move with each turn."],
+    "heal": ["站远躲践踏，坦克被击退时随时跟上。", "Heal beyond the stomp and follow the tank after a knockback."],
+    "focus": [
+      ["战争践踏", "War Stomp"]
+    ],
+    "sources": ["d3482", "w-excavation-site-wetlands", "m-excavation-site-wetlands"]
+  },
+  "2756": {
+    "tank": ["拉到门口，连击撞上激怒时开减伤。", "Hold the doorway and mitigate if Thrash overlaps Enrage."],
+    "dps": ["先按标记控住牢房里的囚犯，再逐个集火。停掉附近的群攻，别让他们同时围住坦克。", "Follow control marks and keep area attacks off disabled prisoners."],
+    "heal": ["连击会让坦克突然掉一截血，别等血线见底。", "Thrash can take a chunk off the tank. Leave a health buffer."],
+    "focus": [
+      ["痛击", "Thrash"]
+    ],
+    "sources": ["d2756", "w-the-stockade", "m-the-stockade"]
+  },
+  "2757": {
+    "tank": ["把背面留给队友，盾击前尽量开好主动减伤。", "Expose his back and have mitigation running before Shield Slam."],
+    "dps": ["卡姆正面格挡多，等朝向固定再绕背。坦克吃盾击时先收手，别把仇恨抢过来。", "Spend burst behind him, away from the shield."],
+    "heal": ["坦克被盾击打晕时优先补他。", "Cover the tank while Shield Slam has them stunned."],
+    "focus": [
+      ["盾牌猛击", "Shield Slam"],
+      ["强化格挡", "Improved Blocking"]
+    ],
+    "sources": ["d2757", "w-the-stockade", "m-the-stockade"]
+  },
+  "2758": {
+    "tank": ["把没控住的囚犯拉离后排，盯紧带嗜血的那个。", "Gather loose prisoners away from the back line. Watch the buffed one."],
+    "dps": ["分散站，和队友轮流打断闪电链。看到囚犯突然变大，那就是中了嗜血，先把他控住。", "Kick Chain Lightning first. Purge Bloodlust or control its target."],
+    "heal": ["和远程分开站，闪电链漏断就补被跳到的人。", "Leave space around ranged players and patch up anyone hit by a bounce."],
+    "focus": [
+      ["闪电链", "Chain Lightning"],
+      ["嗜血", "Bloodlust"]
+    ],
+    "sources": ["d2758", "w-the-stockade", "m-the-stockade"]
+  },
+  "2759": {
+    "tank": ["先清相邻牢房，把瓦德拉回身后干净的走廊。恐惧结束后等队友归队，再往前走。", "Pull back down the hall and check the healer after each fear."],
+    "dps": ["恐惧后先看身后，带到新怪就往坦克跑。", "Check behind you after fear and bring any extra enemies to the tank."],
+    "heal": ["吼叫前补满坦克，恢复行动先确认距离。", "Top the tank before the shout and check range as soon as you regain control."],
+    "focus": [
+      ["破胆怒吼", "Intimidating Shout"]
+    ],
+    "sources": ["d2759", "w-the-stockade", "m-the-stockade"]
+  },
+  "2760": {
+    "tank": ["把首领留在治疗视野里，别把烟带到后排。", "Keep the boss in sight of the healer and the smoke away from ranged."],
+    "dps": ["远程拉开，近战被晕后先看仇恨再继续打。", "Cast from range. If stunned in melee, check threat on recovery."],
+    "heal": ["站在门外能看见坦克的地方，和远程错开。别让一颗烟雾弹把你和坦克一起晕住。", "Stay out of melee and give the tank a cushion before the stun."],
+    "focus": [
+      ["烟雾弹", "Smoke Bomb"]
+    ],
+    "sources": ["d2760", "w-the-stockade", "m-the-stockade"]
+  },
+  "2916": {
+    "tank": ["把加摩拉定在原地，别拖着它去找远程。", "Hold Ghamoo-ra still and away from the casters."],
+    "dps": ["远程站在践踏范围外。近战掉血时往治疗那侧退，别绕到加摩拉另一边去。", "Attack at range if possible. Back out to recover if low in melee."],
+    "heal": ["践踏一落先看近战和坦克，自己站远。", "Check melee and the tank after Trample while healing from outside it."],
+    "focus": [
+      ["践踏", "Trample"]
+    ],
+    "sources": ["d2916", "w-blackfathom-deeps", "m-blackfathom-deeps"]
+  },
+  "2915": {
+    "tank": ["让她背对队友，正面有人被冻住就转开。", "Face her away. Turn the cone aside if anyone is frozen in front."],
+    "dps": ["绕到侧后方打，留好打断给叉状闪电。被冰环定在正面就立刻报位置。", "Stay on a flank and interrupt Forked Lightning."],
+    "heal": ["冰环后先解冻在正面的人，让他有时间躲开叉状闪电。", "Free players rooted in the cone first, then heal lightning damage."],
+    "focus": [
+      ["叉状闪电", "Forked Lightning"],
+      ["冰霜新星", "Frost Nova"]
+    ],
+    "sources": ["d2915", "w-blackfathom-deeps", "m-blackfathom-deeps"]
+  },
+  "2914": {
+    "tank": ["开怪前沿岸走一圈，把巡逻的鱼人也清掉。开战后会被网住，别指望临时换地方。", "Bring the boss onto the cleared bank before Net goes out."],
+    "dps": ["清完鱼人再碰首领，被网住时别远打旁边的怪。", "Finish the murlocs first and avoid tagging nearby packs while netted."],
+    "heal": ["提前选好能看到全队的位置，被网住也能加到。", "Choose a spot that covers everyone even while rooted."],
+    "focus": [
+      ["投网", "Net"]
+    ],
+    "sources": ["d2914", "w-blackfathom-deeps", "m-blackfathom-deeps"]
+  },
+  "2913": {
+    "tank": ["把首领稳在打断范围内，盾还在时留意自身血量。", "Keep Jett within kick range and watch your health while the shield is up."],
+    "dps": ["一人盯闪电箭，另一人驱闪电之盾。没人能驱时，近战等盾消了再开爆发。", "Kick Lightning Bolt and save fast attacks until the shield drops."],
+    "heal": ["盯着近战的反伤，能驱盾就及时驱掉。", "Cover reflected damage on melee and strip the shield if able."],
+    "focus": [
+      ["闪电箭", "Lightning Bolt"]
+    ],
+    "sources": ["d2913", "w-blackfathom-deeps", "m-blackfathom-deeps"]
+  },
+  "2912": {
+    "tank": ["先找好大家都能上浮的换气点，把瑟拉吉斯留在水面附近。换气时别游出治疗范围。", "Keep the boss shallow enough for quick trips up for air."],
+    "dps": ["气息见底前就上浮，回来沿原路找坦克。", "Surface before your breath runs out and return along the same path."],
+    "heal": ["自己先看好气息条，盯着正在上浮的队友。", "Watch your own breath and track swimmers heading up."],
+    "sources": ["d2912", "w-blackfathom-deeps", "m-blackfathom-deeps"]
+  },
+  "2911": {
+    "tank": ["被睡就报，醒来先把目标拉回身边。", "Call when asleep and pick the boss back up on waking."],
+    "dps": ["打断心灵震爆，能驱魔法就帮忙叫醒治疗。", "Kick Mind Blast and help dispel the healer if you can."],
+    "heal": ["睡眠点到坦克马上驱。开怪前请队友帮忙看着你，你睡着时由他补驱散。", "Dispel Sleep on the tank first, then heal the Mind Blast target."],
+    "focus": [
+      ["心灵震爆", "Mind Blast"]
+    ],
+    "sources": ["d2911", "w-blackfathom-deeps", "m-blackfathom-deeps"]
+  },
+  "2910": {
+    "tank": ["让毒云远离后排，别带着首领跑出解毒范围。给狂暴怒气留一次减伤。", "Keep the hydra away from the back line and mitigate as Frenzied Rage starts."],
+    "dps": ["远程保持距离，近战中毒就往治疗这侧靠。", "Shoot from range. If poisoned in melee, move toward your healer."],
+    "heal": ["自己站远，给中毒的人解毒，同时照顾狂暴怒气时的坦克。", "Stay back, cure poison and cover the tank during the frenzy."],
+    "focus": [
+      ["狂暴怒气", "Frenzied Rage"]
+    ],
+    "sources": ["d2910", "w-blackfathom-deeps", "m-blackfathom-deeps"]
+  },
+  "2748": {
+    "tank": ["清完狼再接雷希戈尔。有人被抽魂定住时，把他身边剩下的小怪拉走。", "Pick up worgs near the healer and isolate Rethilgore."],
+    "dps": ["先清狼，队友动不了就帮忙控住贴过去的怪。", "Finish worgs and peel enemies away from anyone rooted."],
+    "heal": ["灵魂消耗点谁就补谁，必要时驱散定身。", "Heal the Soul Drain target and dispel the root when needed."],
+    "focus": [
+      ["灵魂消耗", "Soul Drain"]
+    ],
+    "sources": ["d2748", "w-shadowfang-keep", "m-shadowfang-keep"]
+  },
+  "2749": {
+    "tank": ["屠夫的攻击会抽蓝。队里有两人能扛，就让不用蓝的来接，别让他追上治疗和法系。", "Secure threat early to keep Butcher Drain on you."],
+    "dps": ["等坦克拉住再开爆发，法系尤其别抢仇恨。", "Let the tank establish threat before bursting, especially as a caster."],
+    "heal": ["和首领拉开距离，被追就向坦克靠。", "Keep your distance and lead him to the tank if chased."],
+    "focus": [
+      ["屠夫吸取", "Butcher Drain"]
+    ],
+    "sources": ["d2749", "w-shadowfang-keep", "m-shadowfang-keep"]
+  },
+  "2750": {
+    "tank": ["带着诅咒掉血时交减伤，别指望大治疗硬抬。", "Mitigate while cursed because heals restore much less."],
+    "dps": ["会解诅咒就盯坦克头像，别等治疗喊。", "If you can decurse, watch the tank's frame and act on application."],
+    "heal": ["暗影之雾会压低治疗量，先解诅咒再给大治疗。没人能解就提前提醒坦克开减伤。", "Decurse first if possible. Otherwise call for mitigation early."],
+    "focus": [
+      ["暗影之雾", "Veil of Shadow"]
+    ],
+    "sources": ["d2750", "w-shadowfang-keep", "m-shadowfang-keep"]
+  },
+  "2751": {
+    "tank": ["把首领留在打断范围，自己被晕就喊替补。", "Keep the boss in kick range and call for backup if stunned."],
+    "dps": ["和队友轮流断圣光术。轮到你时被制裁就请人补断，等圣盾消失再开爆发。", "Reserve an interrupt for Holy Light and wait out the shield."],
+    "heal": ["制裁之锤期间照顾坦克，圣盾时趁机补血。", "Cover the tank through the stun and recover during Divine Shield."],
+    "focus": [
+      ["圣光术", "Holy Light"],
+      ["制裁之锤", "Hammer of Justice"],
+      ["圣盾术", "Divine Shield"]
+    ],
+    "sources": ["d2751", "w-shadowfang-keep", "m-shadowfang-keep"]
+  },
+  "2752": {
+    "tank": ["开场一起接住，蝙蝠没死就怒吼时开减伤。", "Gather them all. Mitigate if Rage catches surviving bats."],
+    "dps": ["两只蝙蝠按标记逐只打掉。怒吼前清得越快，坦克就越少挨几下重击。", "Focus the marked bat and switch to Odo after both die."],
+    "heal": ["蝙蝠还在时最危险，提前补稳坦克。", "Front-load tank healing while the bats are still alive."],
+    "focus": [
+      ["嚎叫之怒", "Howling Rage"]
+    ],
+    "sources": ["d2752", "w-shadowfang-keep", "m-shadowfang-keep"]
+  },
+  "2753": {
+    "tank": ["稳住仇恨，中毒没解时开减伤。", "Keep threat stable and mitigate if the poison stays up."],
+    "dps": ["有解毒就帮忙，尤其留意用蓝的队友。", "Help cure poison, especially on mana users."],
+    "heal": ["毒性唾液会同时掉血和掉蓝。能解就尽快解，没人能解时留够蓝照看中毒的人。", "Cure early before the mana drain cuts into your healing."],
+    "focus": [
+      ["毒性唾液", "Toxic Saliva"]
+    ],
+    "sources": ["d2753", "w-shadowfang-keep", "m-shadowfang-keep"]
+  },
+  "2754": {
+    "tank": ["留个接怪技能给每次召狼，拉回首领旁边打。", "Save a pickup for each call and gather worgs beside Nandos."],
+    "dps": ["狼一出现就转火，别等它扑到治疗身上。打完回头看一眼后排，有没有漏掉的狼。", "Leave the boss to kill any worg headed for the back line."],
+    "heal": ["狼朝你跑就往坦克靠，别绕柱拉远。", "Bring chasing worgs to the tank and stay in sight."],
+    "focus": [
+      ["召唤灰色座狼", "Call Bleak Worg"],
+      ["召唤被奴役的座狼", "Call Slavering Worg"],
+      ["召唤暗牙恐狼", "Call Lupine Horror"]
+    ],
+    "sources": ["d2754", "w-shadowfang-keep", "m-shadowfang-keep"]
+  },
+  "2755": {
+    "tank": ["追传送别跑出治疗范围，队友被控时挪开首领。", "Chase only within healing range and move the boss away from controlled allies."],
+    "dps": ["阿鲁高传送后，先看治疗能否跟上再换平台。留控制给被魅惑的队友，别集火他。", "Stop area attacks near charmed allies and get in position to kick Void Bolt."],
+    "heal": ["站在近身雷击外，传送后先补正在吃虚空箭的人。", "Stay outside Thundershock and cover the Void Bolt target after each teleport."],
+    "focus": [
+      ["虚空箭", "Void Bolt"],
+      ["雷霆震荡", "Thundershock"],
+      ["阿鲁高的诅咒", "Arugal's Curse"],
+      ["暗影传送", "Shadow Port"]
+    ],
+    "sources": ["d2755", "w-shadowfang-keep", "m-shadowfang-keep"]
+  },
+  "2741": {
+    "tank": ["重击会把你打晕，提前开减伤。手里没有减伤时，先请治疗把血补满。", "Get mitigation up before the stun locks you out."],
+    "dps": ["坦克被晕时注意仇恨，别把首领拉向后排。", "Watch threat during the stun and keep the boss off ranged."],
+    "heal": ["重击前抬满，读个治疗接在伤害后面。", "Top the tank and time a heal to land just after the slam."],
+    "focus": [
+      ["拉克佐猛击", "Rhahk'Zor Slam"]
+    ],
+    "sources": ["d2741", "w-the-deadmines", "m-the-deadmines"]
+  },
+  "2742": {
+    "tank": ["清好被恐惧后可能跑到的地方。伐木机倒下，立刻接住跳出来的斯尼德。", "The pilot jumps out when the shredder dies. Let the tank catch him. Pick up Sneed on ejection and secure threat before Disarm."],
+    "dps": ["伐木机快倒时留一轮技能，等坦克接稳驾驶员再开火。", "Wait for the pickup and watch threat during Disarm."],
+    "heal": ["机甲最后一点血就开始补坦克，别急着坐下喝水。", "Top off the tank as the shredder dies. Save the drink for later."],
+    "focus": [
+      ["恐吓", "Terrify"],
+      ["扰乱之痛", "Distracting Pain"],
+      ["弹出斯尼德", "Eject Sneed"],
+      ["缴械", "Disarm"]
+    ],
+    "sources": ["d2742", "w-the-deadmines", "m-the-deadmines"]
+  },
+  "3676": {
+    "tank": ["约翰森可以跳过。要打就先清矿道里的其他矿工，免得破甲后还得扛一群。", "Pierce Armor makes extra miners dangerous. Clear them first. Pull him alone and mitigate once armor drops."],
+    "dps": ["等首领离开矿工群再动手，别顺劈到旁边的怪。", "Wait for separation before using cleave."],
+    "heal": ["坦克被破甲后普攻更疼，提前续好治疗。", "Expect larger swings after Pierce Armor and keep heals rolling."],
+    "focus": [
+      ["刺穿护甲", "Pierce Armor"]
+    ],
+    "sources": ["d3676", "w-the-deadmines", "m-the-deadmines"]
+  },
+  "2743": {
+    "tank": ["先清熔炉附近，找块宽敞的地面再拉。中了熔铁之水会减速，给队友留好退路。", "Pull Gilnid away from workers and hold him still through the slow."],
+    "dps": ["等首领到空地再开打，别往没清的路上退。", "Start on cleared ground and avoid backing into fresh packs."],
+    "heal": ["站在全队都够得着的位置，别让减速的人追你。", "Keep everyone in range so slowed players can reach you."],
+    "focus": [
+      ["熔铁之水", "Molten Metal"]
+    ],
+    "sources": ["d2743", "w-the-deadmines", "m-the-deadmines"]
+  },
+  "2744": {
+    "tank": ["让船长朝空处，别让近战贴着自己。", "Aim Greenskin into open space with nobody beside you."],
+    "dps": ["从船长背后打，避开顺劈。中了毒鱼叉就报一声，留在能解毒的队友身边。", "Stay behind and away from the tank. Help cure poison if able."],
+    "heal": ["先看毒鱼叉点了谁，能解毒就尽快解。", "Track the harpoon target and cure the poison quickly."],
+    "focus": [
+      ["顺劈斩", "Cleave"],
+      ["毒性鱼叉", "Poisoned Harpoon"]
+    ],
+    "sources": ["d2744", "w-the-deadmines", "m-the-deadmines"]
+  },
+  "2745": {
+    "tank": ["他回来前准备好减伤，防重击和连击。", "Prepare mitigation for a slam or extra swings as he returns."],
+    "dps": ["招架高时物理爆发先留着，法术照打。", "Hold melee burst during Nimble Reflexes. Spells can keep landing."],
+    "heal": ["每次换武器前先抬满坦克的血。等重拳先生拿起新武器回来，第一口治疗就要跟上。", "Top the tank before each stun and check them first as it ends."],
+    "focus": [
+      ["重拳先生践踏", "Smite Stomp"],
+      ["重拳猛击", "Smite Slam"],
+      ["痛击", "Thrash"],
+      ["迅捷反射", "Nimble Reflexes"]
+    ],
+    "sources": ["d2745", "w-the-deadmines", "m-the-deadmines"]
+  },
+  "2746": {
+    "tank": ["把曲奇留在打断范围，别靠近远程。", "Keep Cookie in kick range and away from casters."],
+    "dps": ["做饭能给曲奇回血，两人轮流打断。远程退到酸液飞溅范围外再读条。", "Save your interrupt for Cooking and cast from range."],
+    "heal": ["站远避开酸液，补被溅到的近战。", "Heal outside the splash and patch up melee caught in it."],
+    "focus": [
+      ["烹制甜点", "Cookie's Cooking"],
+      ["酸液溅射", "Acid Splash"]
+    ],
+    "sources": ["d2746", "w-the-deadmines", "m-the-deadmines"]
+  },
+  "2747": {
+    "tank": ["每次叫人都留个接怪技能，防连击和护卫伤害撞在一起。", "Save a pickup for each group and mitigate when guards overlap Thrash."],
+    "dps": ["新护卫出来先等坦克接住。只要后排安全就继续打范克里夫，护卫追人再转火。", "Keep burning the boss while guards are secure. Control any that reach ranged."],
+    "heal": ["新护卫出现时向坦克靠近，准备给坦克大治疗。", "Move toward the tank on new spawns and prepare a large heal."],
+    "focus": [
+      ["范克里夫的盟友", "VanCleef's Allies"],
+      ["痛击", "Thrash"]
+    ],
+    "sources": ["d2747", "w-the-deadmines", "m-the-deadmines"]
+  },
+  "585": {
+    "tank": ["拉到队友够得着的位置，治疗被睡就开减伤。", "Stay in reach of both kickers and mitigate if the healer falls asleep."],
+    "dps": ["一人断睡眠，一人断治疗之触。两边都有人看，再把多余的打断交给闪电箭。", "Stick to your cast assignment and avoid doubling up on the first kick."],
+    "heal": ["留意荆棘反伤，近战普遍掉血时及时补。", "Watch melee for steady damage from Thorns."],
+    "focus": [
+      ["睡眠", "Sleep"],
+      ["治疗之触", "Healing Touch"],
+      ["闪电箭", "Lightning Bolt"]
+    ],
+    "sources": ["d585", "w-wailing-caverns", "m-wailing-caverns"]
+  },
+  "586": {
+    "tank": ["变蛇后稳住位置，中毒叠上普攻时用减伤。", "Hold position in serpent form and mitigate swings during poison."],
+    "dps": ["先断沉睡，尤其别让治疗睡着。再留一人看治疗之触，变蛇后帮忙解坦克的毒。", "Stop Druid's Slumber and save the next kick for Healing Touch."],
+    "heal": ["被睡及时喊人解，蛇形态优先照顾中毒的坦克。", "Call for a dispel if asleep. Cover the poisoned tank in serpent form."],
+    "focus": [
+      ["治疗之触", "Healing Touch"],
+      ["闪电箭", "Lightning Bolt"]
+    ],
+    "sources": ["d586", "w-wailing-caverns", "m-wailing-caverns"]
+  },
+  "587": {
+    "tank": ["克雷什沿溪水巡逻，可以绕过。要打就等它游近，单独拉到岸上。", "Kresh patrols the stream. Pull the turtle alone onto a clear bank. Wait near a clear stretch of shore until Kresh swims close."],
+    "dps": ["龟壳护甲高，法系可以多出力。", "The turtle has high armor. Spell damage works well here."],
+    "heal": ["站岸边保持视野，别跟着下水引怪。", "Stay on the bank with line of sight to avoid pulling extra enemies."],
+    "sources": ["d587", "w-wailing-caverns", "m-wailing-caverns"]
+  },
+  "588": {
+    "tank": ["让首领远离后排，接住没被控的随从。", "Keep Pythas away from ranged and gather any uncontrolled escorts."],
+    "dps": ["皮萨斯和身边的德鲁伊都会睡人。一人盯首领，另一人先控住或打断德鲁伊。", "Cover your target before helping stop the other caster's heal."],
+    "heal": ["站在雷霆一击范围外，治疗被睡前提醒队友打断。", "Stand outside Thunderclap and flag incoming Sleep to the kickers."],
+    "focus": [
+      ["睡眠", "Sleep"],
+      ["治疗之触", "Healing Touch"],
+      ["雷霆一击", "Thunderclap"]
+    ],
+    "sources": ["d588", "w-wailing-caverns", "m-wailing-caverns"]
+  },
+  "589": {
+    "tank": ["定点拉住，给近战留位置和后排拉开。", "Hold still and give melee room away from ranged."],
+    "dps": ["远程分站两侧，近战留好打断给闪电链。第一下没断到，下一位立刻补。", "Kick Chained Bolt and call a miss so the backup can step in."],
+    "heal": ["和其他远程隔开，漏断后先补最危险的目标。", "Keep space around you and triage low targets if a bolt gets through."],
+    "focus": [
+      ["闪电链", "Chained Bolt"]
+    ],
+    "sources": ["d589", "w-wailing-caverns", "m-wailing-caverns"]
+  },
+  "590": {
+    "tank": ["等瑟芬迪斯离开沃尔丹再拉，停在近战能贴住打断的位置。", "Pull back along the cleared path to give the party a safe side."],
+    "dps": ["一人盯睡眠，另一人盯治疗，别把两个打断交在同一次读条上。", "Check Verdan is clear before using area attacks. Cover your assigned cast first."],
+    "heal": ["能驱睡眠就帮忙，留意坦克拉回时的距离。", "Dispel Sleep if possible and follow the tank on the pull back."],
+    "focus": [
+      ["睡眠", "Sleep"],
+      ["治疗之触", "Healing Touch"]
+    ],
+    "sources": ["d590", "w-wailing-caverns", "m-wailing-caverns"]
+  },
+  "591": {
+    "tank": ["把沃尔丹固定在远离后排的位置，倒地前留好血量。", "Hold Verdan away from the back line and stay healthy before knockdowns."],
+    "dps": ["远程别靠近。近战倒地后血少就等抬稳再上。", "Stay out at range. If low after a knockdown, recover before going back in."],
+    "heal": ["藤蔓会把附近的人击倒并缠住。站在外圈照看坦克，别跟着近战一起进圈。", "Stay outside the vines and cover pinned melee and the tank."],
+    "focus": [
+      ["缠绕之藤", "Grasping Vines"]
+    ],
+    "sources": ["d591", "w-wailing-caverns", "m-wailing-caverns"]
+  },
+  "592": {
+    "tank": ["首领一出就拉离后排，治疗被睡时开减伤。", "Pick up Mutanus away from ranged and mitigate if the healer is asleep."],
+    "dps": ["留一断给噩梦，读条职业站远避开雷击。", "Save a kick for Nightmare and cast beyond Thundercrack."],
+    "heal": ["前几波小怪省点蓝。穆坦努斯现身前约好谁来解睡眠，自己中了噩梦就提醒他。", "Stay outside the stun and keep mana to recover after fear or sleep."],
+    "focus": [
+      ["纳拉雷克斯的梦魇", "Naralex's Nightmare"],
+      ["恐吓", "Terrify"],
+      ["雷霆震裂", "Thundercrack"]
+    ],
+    "sources": ["d592", "w-wailing-caverns", "m-wailing-caverns"]
+  },
+  "3353": {
+    "tank": ["先清附近的小蜘蛛，等枯牙和剩下的蜘蛛分开再单拉。临时引来的小怪也要接住。", "Isolate Witherfang on patrol and collect broodlings if they follow."],
+    "dps": ["跟着标记集火，漏去找治疗的小蜘蛛先控住。", "Focus the marked target and control any spiders headed for the healer."],
+    "heal": ["吸血毒会给枯牙回血，优先解毒，再补中毒的人。", "Cure early to reduce both damage and healing to the boss."],
+    "focus": [
+      ["吸血毒药", "Leech Poison"]
+    ],
+    "sources": ["d3353", "w-the-ruins-of-lordaeron", "m-ruins-of-lordaeron"]
+  },
+  "3357": {
+    "tank": ["雕像事件结束及时接怪，别把冰环带进后排。", "The boss appears after the statue waves. Stun as soon as Life Drain starts. Pick up the boss as the event ends and keep Frost Nova away from ranged."],
+    "dps": ["雕像旁的小怪清完，首领才会出现。把昏迷留给生命吸取，第一人没晕住再补。", "Hold a stun through the final wave and spend it on Life Drain."],
+    "heal": ["离开冰环范围，专看被吸血的人。", "Stay clear of Frost Nova and cover the drain target."],
+    "focus": [
+      ["冰霜新星", "Frost Nova"],
+      ["生命吸取", "Life Drain"]
+    ],
+    "sources": ["d3357", "w-the-ruins-of-lordaeron", "m-ruins-of-lordaeron"]
+  },
+  "3355": {
+    "tank": ["看到场上的「男爵」就到墙边接，正面别站队友。被晕时他会转火，醒来马上接回。", "The Baron is the Butcher. Brace against a wall for the knockback and regain threat when the stun ends."],
+    "dps": ["绕背打，被追就减仇恨或在空地绕一下。", "Stand behind him. Drop threat or kite on cleared ground if chased."],
+    "heal": ["坦克被晕时看首领转向，及时补被追的人。", "Watch who the boss turns to while the tank is stunned and cover that player."],
+    "focus": [
+      ["击昏", "Knockout"]
+    ],
+    "sources": ["d3355", "w-the-ruins-of-lordaeron", "m-ruins-of-lordaeron", "baron"]
+  },
+  "3408": {
+    "tank": ["上尉是路上的稀有，没遇到就继续走。看见他先等巡逻离开，再单拉到清过的地方。", "Isolate the captain on cleared ground facing away from allies, and watch for target switches or charges."],
+    "dps": ["等上尉走出怪群再打。第一次碰见他，先试试读条能否打断，别隔着巡逻怪追。", "Watch for enemy casts to interrupt and manage threat carefully without pulling nearby packs."],
+    "heal": ["站到能看见整段退路的位置。具体技能还有待核实，先看队友中了哪一类减益再驱散。", "Keep range and line of sight, reacting with spot heals or dispels as actual damage and debuffs appear."],
+    "status": "route",
+    "sources": ["captain", "d3408"]
+  },
+  "3411": {
+    "tank": ["波次之间看住后排，最后一波打完马上接首领。", "The chimney event comes in waves. Save mana for Viktor at the end. Check the back line between waves and pick up Viktor as the last one ends."],
+    "dps": ["小怪分批清，留一轮爆发给首领。", "Handle each wave and hold one burst window for Viktor."],
+    "heal": ["壁炉事件要连打几波。别在第一波把蓝用完，留足法力给最后登场的维克多，随时准备解毒。", "Keep mana for the finish and clear Leech Poison promptly."],
+    "focus": [
+      ["吸血毒药", "Leech Poison"]
+    ],
+    "sources": ["d3411", "w-the-ruins-of-lordaeron", "m-ruins-of-lordaeron"]
+  },
+  "3412": {
+    "tank": ["把比约克带离其余亡灵，盾在时盯紧仇恨。", "Pull Bjork away from the undead and watch threat during the shield."],
+    "dps": ["反魔法盾亮起时，物理照常打，法系等护盾消失再开爆发。", "Save mana while shielded. Physical attacks can continue."],
+    "heal": ["法系停手时继续照顾坦克，有余力就补全队。", "Keep covering the tank and use the lull to top off the group."],
+    "focus": [
+      ["反魔法盾", "Anti-Magic Shield"]
+    ],
+    "sources": ["d3412", "w-the-ruins-of-lordaeron", "m-ruins-of-lordaeron"]
+  },
+  "3354": {
+    "tank": ["把首领带出火区，给近战腾块干净地面。", "Pull the boss out of fire to give melee safe ground."],
+    "dps": ["烈焰风暴一落地就走，沿清过的墓地挪，别踩回余火。留一次昏迷帮忙打断施法。", "Stun casts if possible. If one lands, get clear before resuming."],
+    "heal": ["站开躲火，边移动边补跑慢的人。", "Stand apart and cover late movers while avoiding fire."],
+    "focus": [
+      ["烈焰风暴", "Flamestrike"]
+    ],
+    "sources": ["d3354", "w-the-ruins-of-lordaeron", "m-ruins-of-lordaeron"]
+  },
+  "3493": {
+    "tank": ["把首领留在打断范围，治疗被诅咒时补减伤。", "Stay in kick range and mitigate if the healer is cursed."],
+    "dps": ["优先断心灵震爆。能解诅咒先解治疗，免得他每次读条都慢一拍。", "Rotate kicks on Mind Blast and decurse the healer if able."],
+    "heal": ["被诅咒就喊，解掉前提前起手读治疗。", "Call for a decurse and start heals early until it's gone."],
+    "focus": [
+      ["心灵震爆", "Mind Blast"]
+    ],
+    "sources": ["d3493", "w-hall-of-thanes", "m-hall-of-thanes"]
+  },
+  "3495": {
+    "tank": ["让近战区远离后排，别把新星带给治疗。", "Keep melee away from the back line so the nova misses the healer."],
+    "dps": ["远程退到火焰新星外。轮流盯自燃读条，上一人没断到就及时补。", "Kick Combust. Step out of nova range if still burning at low health."],
+    "heal": ["站远补自燃目标，留意同时吃到新星的近战。", "Heal the burn target from range and check melee caught by both effects."],
+    "focus": [
+      ["火焰新星", "Fire Nova"],
+      ["自燃", "Combust"]
+    ],
+    "sources": ["d3495", "w-hall-of-thanes", "m-hall-of-thanes"]
+  },
+  "3494": {
+    "tank": ["选清过的墙角，背靠墙接击退。落地先稳住劫掠者，别追到下一群怪里。", "Brace against the wall or corner and reestablish position after each knockback."],
+    "dps": ["别站坦克和墙之间，等首领归位再交爆发。", "Stay clear of the tank's landing spot and burst once the boss settles."],
+    "heal": ["站在看得见墙角的位置，坦克飞出去时及时跟上。", "Keep the corner in sight and follow the tank if knocked away."],
+    "focus": [
+      ["击退", "Knock Away"]
+    ],
+    "sources": ["d3494", "w-hall-of-thanes", "m-hall-of-thanes"]
+  },
+  "3496": {
+    "tank": ["清空宝库再拉杜根，给恐惧留出安全的退路。治疗被恐惧时留好自保。", "Pull onto clear ground and mitigate if Rend overlaps Fear."],
+    "dps": ["优先断恐惧，漏断回来先检查有没有带怪。", "Kick Fear and check for adds if a cast gets through."],
+    "heal": ["撕裂还在就提前补坦克，别等恐惧结束才加。", "Top the bleeding tank before fear takes control away."],
+    "focus": [
+      ["恐惧术", "Fear"],
+      ["撕裂", "Rend"]
+    ],
+    "sources": ["d3496", "w-hall-of-thanes", "m-hall-of-thanes"]
+  },
+  "2732": {
+    "tank": ["独占正面，和最近的近战隔开。", "Stand alone in front with space to the nearest melee player."],
+    "dps": ["顺劈会扫到坦克身边的人。等奥格弗林特站稳，近战分到左右两侧，别和坦克挤在一起。", "Spread behind the boss and keep clear of the tank."],
+    "heal": ["站远加血，注意有没有近战和坦克一起掉血。", "Heal from range and check if a melee player takes damage with the tank."],
+    "focus": [
+      ["顺劈斩", "Cleave"]
+    ],
+    "sources": ["d2732", "w-ragefire-chasm", "m-ragefire-chasm"]
+  },
+  "2733": {
+    "tank": ["先看好上勾拳会把你打向哪里。背后留一段实地，别把岩浆当成落脚点。", "Take Uppercut with safe ground at your back and reset after landing."],
+    "dps": ["远程站远，近战绕到不会被打进岩浆的一侧。", "Shoot from range. Melee choose the side with a safe landing."],
+    "heal": ["站到新星外，坦克落点也要在治疗范围里。", "Stand outside the nova with the tank's landing spot in range."],
+    "focus": [
+      ["火焰新星", "Fire Nova"]
+    ],
+    "sources": ["d2733", "w-ragefire-chasm", "m-ragefire-chasm"]
+  },
+  "2734": {
+    "tank": ["拉到近战能打断的位置，漏断及时喊。", "Keep the caster in melee kick range and call any missed cast."],
+    "dps": ["两人轮流断献祭。能解虚弱诅咒时，先帮靠物理攻击打伤害的队友解。", "Watch for Immolate and help decurse melee if possible."],
+    "heal": ["献祭读出来先看持续掉血的人，能解诅咒再帮物理职业。", "Cover lingering fire damage and remove Curse of Weakness from physical attackers if able."],
+    "focus": [
+      ["献祭", "Immolate"],
+      ["虚弱诅咒", "Curse of Weakness"]
+    ],
+    "sources": ["d2734", "w-ragefire-chasm", "m-ragefire-chasm"]
+  },
+  "2735": {
+    "tank": ["毒还没解又连续挨打时交减伤，别拖着首领跑。", "Mitigate when strikes overlap poison and hold the boss steady."],
+    "dps": ["能解毒就帮坦克，别为了多打一刀拖到下一轮。", "Use a poison cure on the tank as soon as you can."],
+    "heal": ["邪恶攻击和毒伤撞在一起，坦克掉血很快。先给坦克解毒，解不了就提醒他开减伤。", "Remove Deadly Poison and top the tank before another strike."],
+    "focus": [
+      ["邪恶攻击", "Sinister Strike"],
+      ["致命毒药", "Deadly Poison"]
+    ],
+    "sources": ["d2735", "w-ragefire-chasm", "m-ragefire-chasm"]
+  }
+}

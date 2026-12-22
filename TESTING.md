@@ -1,0 +1,172 @@
+# Testing · 测试说明
+
+Run tests from a clean Windows x64 checkout in a short directory path—no real combat logs, game installation, external AI service, or GitHub token are required. Never point automated tests at a personal game, Electron, or browser profile. Desktop suites launch with a temporary user-data directory and hidden windows, model tests talk to a local loopback mock, and browser checks default to Microsoft Edge (set `FL_BROWSER` to use another local Chromium binary).
+
+建议在 Windows x64 的短路径下使用全新检出执行测试。所有常规测试均使用合成日志与独立临时目录，模型测试仅访问本地模拟服务，切勿将真实日志放进测试目录。以下命令基于 PowerShell、Node.js 24 LTS、npm、Python 3.11+ 和 Git。
+
+The same suites run on an Apple silicon Mac. See [macOS (Apple silicon)](#macos-apple-silicon) for the commands and for what a Mac cannot check. 同一套测试也能在 Apple 芯片的 Mac 上运行，命令和限制见下文。
+
+## Standard sequence · 常规测试顺序
+
+```powershell
+$env:FOREVERLENS_PROFILE = 'full'
+npm.cmd ci
+node.exe node_modules/electron/install.js
+npm.cmd audit
+npm.cmd run check
+npm.cmd test
+npm.cmd run build
+npm.cmd run smoke
+npm.cmd run workflow
+npm.cmd run appearance
+node.exe tests/appearance.mjs --dark
+node.exe tests/appearance.mjs --en
+node.exe tests/appearance.mjs --tw
+node.exe tests/appearance.mjs --tw --dark
+npm.cmd run test:languages
+npm.cmd run screenshots -- --tw
+```
+
+Verify each step exits cleanly before continuing. `.npmrc` keeps packaging scoped to the Windows NSIS toolchain—avoid editing `package-lock.json` by hand. Tests rely on Node's built-in TypeScript stripping (`--experimental-strip-types`).
+
+| Command | What it verifies |
+| --- | --- |
+| `check`, `test` | TypeScript types, parser edge cases and malformed lines, localized catalog, boss/alias matching, pet attribution, score-free stats, deaths, auras, search, replay, timeline phases, guide constraints, consumable tracking, recurrence metrics, manual rulings, and privacy redaction. `pretest` also regenerates addon data and textures. |
+| `loot:audit`, `test:languages` | Check item references, the three offline tooltip languages, all 28 sets, native name cache validation, hover, keyboard, touch, and the last visible line in a short viewport. |
+| `smoke` | Launches the offline build, navigates fights, filters events, inspects player reports and supplies, runs local quick answers, confirms/undoes a ruling, seeks in replay, compares pulls, switches languages, tests a mock AI endpoint, and checks save/export/restore. |
+| `workflow` | Simulates an append-only combat log, installs the addon into a mock client folder, watches a live pull arrive, inspects deaths and casts, keeps rulings intact across incoming events, pauses/rescans, and verifies zero unexpected network calls. On a Mac it also checks the menu bar, the Dock note and the ⌘ shortcut list. Set `FL_KEY_TEST=1` to register both global shortcuts with the system for real. |
+| `appearance` | Checks all three interface languages and both themes with the extra commands above across 1500, 1024, 768, and 412 px widths—validating image loads, item counts, layout overflow, and banner text contrast. Full accessibility testing remains a separate pass. |
+
+After a clean Full Art build, run `npm.cmd run screenshots` to refresh the [twelve desktop screenshots](docs/screenshots) (home, overview, supplies, review, and journal in Simplified Chinese and English). The script runs completely offline in a fresh browser profile and verifies every image, the art profile, and the exact synthetic demo before capturing.
+
+## Addon harness · 游戏插件测试
+
+```powershell
+python.exe -m venv .venv
+& .\.venv\Scripts\python.exe -m pip install "lupa==2.9"
+$env:PATH = "$PWD\.venv\Scripts;$env:PATH"
+$env:PYTHONUTF8 = '1'
+npm.cmd run test:addon
+npm.cmd run preview:addon -- --docs
+node.exe tests/addonPreview.mjs --locales
+npm.cmd run test:addon:layout
+```
+
+The harness builds the addon and runs [`tests/addon/spec.lua`](tests/addon/spec.lua) under both Lua 5.1 and Lua 5.4, testing the client/project gate, mock frames, login inside an instance, log ownership across UI reloads, throttling, minimap drawers and delayed libraries, the six report pages, the fight list, the glance card and its three modes, loot paging and the gated chat link, the desktop link, combat lockdown rules, encounter matching, themes, guides/alerts, post-combat stats, incomplete death recaps, and rejection of three unsupported project IDs. It forces `LC_CTYPE=C` so Lua's `%c` pattern operates byte-wise instead of tripping over UTF-8 Chinese characters on macOS. Keep in mind that mocked APIs cannot replace testing Blizzard's protected fields, font rendering, or live client event ordering in game.
+
+The [addon preview](tests/addonPreview.mjs) collects real Lua frame positions from the [mock client](tests/addon/preview.py), reads the generated TGA files, and renders 14 scenes in Simplified Chinese and English in both themes, or 280 views across ten locales with `--locales`, under `test-results/addon/`. Set `PYTHON` to the interpreter containing Lupa and `FL_BROWSER` to your local Chromium executable if needed. The optional `--docs` flag refreshes the two addon previews alongside the twelve desktop captures. All use synthetic fixtures. Real WoW typography, protected APIs, minimap drawers and combat behavior require in-game checks.
+
+## Submission kit · 独立上架包
+
+In a clean working copy with the Lua and browser dependencies above, run the following once per version. The script refuses to overwrite an existing kit. Keep this run separate from the combined release build.
+
+```powershell
+npm.cmd run submission:kit -- --all-locales
+npm.cmd run test:submission
+```
+
+- The Store ZIP is unpacked and tested under Lua 5.1 and 5.4. The internal desktop-link test is excluded. Both versions verify the displayed role and alert text against the six complete translation tables plus Latin American Spanish fallback, and verify three unsupported locale aliases or fallbacks.
+- `test:addon:layout` exercises every guide, long names, restricted states, history, roster and empty context at 70%, 100% and 135%. Before any text is measured it checks three rules on every view: a text box stays inside the window, no two text boxes share space, and no click target shares space with another frame of its own level that takes the pointer. The mock calls a button's script directly, so only this last rule can tell when a control sits under a row that would take its click in the game. The full submission check repeats it against the Store ZIP and renders all 280 scenes with an offline preview caption. Font measurements approximate the client.
+- `test:submission` checks four platform panels, copy with and without clipboard access, three languages, 24 images, nine viewport widths, local links, the Store checksum and absence of network requests. No real account or clipboard is used.
+
+## Packaged installer · 安装包验证
+
+```powershell
+npm.cmd run preflight
+npm.cmd run package
+npm.cmd run verify:desktop
+python.exe scripts/release.py --verify-only
+```
+
+`package` re-runs type, unit, smoke, and workflow suites, builds the NSIS installer, and verifies packaged files, demo data, notices, and version strings. `verify:desktop` runs smoke and workflow checks against the unpacked executable. `release.py --verify-only` inspects the embedded 7z payload against unpacked files (pass `--sevenzip <path>` if needed). See [`docs/RELEASE.md`](docs/RELEASE.md).
+
+To prepare a GitHub release, `python scripts/release.py --submission` builds and verifies the complete kit in a fresh release directory. The optional name checker ships as `ForeverLens-Probe-0.13.2.zip` with its own instructions and license. Check its hash against `BUILD-INFO.json`. Only the Store ZIP goes to addon platforms.
+
+## macOS (Apple silicon)
+
+A Mac runs the unit, browser, addon and desktop suites and builds a local app. It does not build or run the Windows installer, and `release:full` stays a Windows command. Only Apple silicon is supported.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install "lupa==2.9"
+export PYTHON="$PWD/.venv/bin/python"
+export FL_BROWSER="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+npm ci
+node node_modules/electron/install.js
+npm run check
+npm test
+npm run build
+npm run smoke
+npm run workflow
+npm run appearance
+npm run test:addon
+npm run test:addon:layout
+npm run preview:addon
+npm run package:mac
+npm run verify:desktop:mac
+```
+
+- `PYTHON` names the interpreter that has Lupa. Every script that needs Python reads it, and falls back to `python` when it is unset.
+- `FL_BROWSER` names a local Chromium for the browser suites, which otherwise look for Microsoft Edge.
+- `package:mac` builds `release/mac-arm64/ForeverLens.app` from the Electron runtime under `node_modules` and signs it ad hoc. `verify:package:mac` checks the bundle layout, identity, version, icon, locked runtime version, arm64 binaries, the exact resource list and the signature. The app is for the machine that built it. It is not notarized.
+- A Windows build on a Mac needs a Windows x64 Electron runtime in `.cache/electron/win32-x64`, or wherever `FL_ELECTRON_WIN` points. Fetch and verify it yourself. Nothing here downloads it.
+
+Check these by hand on a Mac, because no script can:
+
+- Close the main window: the app stays in the Dock and keeps watching logs. Click the Dock icon to bring the window back. `⌘Q` quits.
+- Press `⌥⌘9` and `⌥⌘0` from another app, including the game. Hiding the last window hands focus back to the app you were in.
+- Open the quick review over the game in windowed, borderless and full-screen modes. Note whether it stays above a full-screen game.
+- Save an AI key with the keychain option. macOS may ask to allow access once.
+- Choose the log folder under `World of Warcraft/_forever_/Logs`, install the addon from **Logs & shortcuts** and confirm the files land in `_forever_/Interface/AddOns/ForeverLens`.
+- Start the game client on the Mac and run the in-game checks below. `/fl lab` lists what that client offers.
+
+## Regression checks for 1.0.0 · 公开发布验收
+
+- Check `/fl logs` in the Store ZIP for local instructions. In the companion ZIP, check the link in `/fl desktop` points to the public repository. Never install the two variants side by side.
+- Match README and TOC versions to the installer, tag and offline demo. Rebuild previews from the synthetic seed. Check the public source archive against the release tree and verify the hashes of downloaded assets.
+- Test a real boss encounter with logging enabled and the desktop closed. After combat, verify the encounter selection and missing-data messages, then import the file locally. Mark this as pending until tested in WoW.
+- Check the public landing page, the installation instructions, the issue tracker and the private vulnerability channel without publishing any player data.
+
+## Regression checks for 0.13.2 · 复测要点
+
+- Run `node --experimental-strip-types --test tests/playerNames.test.ts` for two-part names, duplicate names, hidden labels, localization and assistant redaction. Check the roster, member details, replay and quick review with long names. Search by either part, then repeat with names hidden.
+- 检查成员表和战后速览中的完整姓名，确认中英文切换保持原字。隐藏角色姓名后，姓名搜索不得暴露成员。确认机制复盘、倒坦建议和游戏内阵亡详情显示「如何提升」。
+
+## Regression checks for 0.13.1 · 复测要点
+
+- Run `node --experimental-strip-types --test tests/sonya.test.ts` for the dedicated encounter rules. Compare a full import with incremental parsing of the same file. Each pull should have matching spirit counts, sphere damage and immunities, control windows, tank recaps and mechanic flags.
+- In the overview and wipe review, check the pre-death filter, replay and return, player anonymity, light/dark themes and all three desktop languages. Check a pull that never reaches the Avatar phase as well as a long wipe.
+- In the addon harness, check a late session, a previous attempt with the same duration, ambiguous names, a current-only snapshot and restricted fields. In game, compare the Blizzard meter with `/fl status` after leaving combat and open a row in the glance card.
+
+## Regression checks for 0.13.0 · 复测要点
+
+- Open `/fl demo` and walk the six report tabs at 70%, 100% and 135%. Every icon is square and whole, every border is one crisp pixel, and no label is cut. Repeat in the light theme.
+- Open `/fl lab` in the game and compare the three icon rows, the two rows of borders and the call list. Send a screenshot when a mask row is clipped or the bottom borders differ.
+- Finish a boss fight. The glance card appears at the right once the stats arrive, stays 15 seconds, stays longer under the pointer and does not appear for trash or while the panel is open. Try the three settings: after boss fights, after wipes only, off.
+- Open **All fights**. Boss pulls group by instance, trash folds into one line, and the three filters work. `/fl home`, `/fl raids` and `/fl fights` all land here. `/fl review` opens the overview.
+- On **Interrupts & dispels**, expand a member and scroll each half on its own. The member stays expanded when late numbers arrive or after **Refresh**. After a fight with a key cast, check whether the line about the cast having damaged you appears, and compare with `/fl lab`.
+- In **Settings**, click Resume log, the two zoom buttons and Reset position: each responds on the first click. Click outside the settings, the fight list and the instance list in turn: each closes and the control that opened it loses its highlight. Switch to the light theme and type in the guide search: the text is dark and readable.
+- On **Loot**, page through `/fl guide 3349`, hover for the native tooltip and Shift-click an item with the chat box open. The hint about Shift-click only shows when the client offers a link call.
+- Desktop: the fight list, the quick review and the results say 未击杀 for a pull that was not a kill and 团灭 for a full wipe. The statistics tabs read damage, healing, damage taken, interrupts, dispels, deaths. The review page keeps the death sequence inside the summary card and the counts beside the tabs.
+
+- Run `npm run art:audit` and `npm run loot:audit`. Verify 4,135 source files, 1,715 items, 786 icons and 3,844 links. Verify the hidden client row and the language coverage in [the journal notes](docs/LOOT.md).
+- Check filters with `/fl guide 227` and page through `/fl guide 3349`. Confirm `/fl guide 3312` returns to the instance grid. Search for Mana Wraith in all supported locales and check that City of Dalaran ends with Shade of the Archmage at 8/8. Change boss during a slow item request. Test cold and warm client caches, hover tooltips, locale changes and closing in combat.
+- Search the installed app and offline build by item name and `item:278427`. Exercise all three languages at narrow and wide widths. Test a mismatched cache, missing translations and a matching `ForeverLensProbe.lua` export. Check that even a simulated 3312 kill never changes the journal or unlocks a guide. Close and reopen to check the imported names are gone.
+- Verify all 24 listing images from the extracted Store addon. Check the image dialog, keyboard focus, arrow keys, Escape, copy and download behavior. Compare Store and companion textures byte for byte.
+
+- `test:languages` covers fresh browser settings, script and region fallback, old overrides, inaccessible storage and retaining a filtered selection when switching languages. Verify that `自然侵攻合剂`, `自然侵略精煉藥劑`, `自然轻功合剂` and `Flask of Natural Aggression` find the same `#1293741` evidence. Inspect raw player names separately.
+- Run smoke and workflow against a local mock. Changing a preview or model must clear permission to send. Confirm no request before review and no retained permission after it. Verify the desktop tray and post-combat window follow a manual language change.
+
+
+- Open the demo hunter in Supplies. Expect ten members, six direct flask snapshots, one inference and three unobserved. Verify `#1293741` matches the same evidence in Supplies, Auras, the offline assistant and a filtered CSV. The single pre-pull flask cast occurred at −47 seconds. Hiding pre-pull uses retains the opening evidence.
+- Exercise dual-wield swings, delayed landed packets, amount corrections without a new kill alert, stack decreases, incomplete sources and same-millisecond deaths. See [parser](tests/parser.test.ts), [supplies](tests/supplies.test.ts), [live follow](tests/live.test.ts) and [insights](tests/insights.test.ts).
+- Check both keyboard and pointer navigation across the sidebar, compact layout, top bar, phone menu and replay return. Open the fight list, Loot and Guides in the addon. Verify search, page changes, tooltips, sparse data, per-character options and combat restrictions.
+
+## Manual acceptance · 真机验收清单
+
+- Start from the built-in demo in a fresh profile, check both themes and the supported locales, open boss guide `#3341` without a recorded pull, and walk through the consumable examples in [`docs/DATA.md`](docs/DATA.md).
+- Inside WoW Forever, enable Advanced Combat Logging, enter a dungeon, check `/fl status`, and confirm that a manually started log stays active when leaving. Test a login inside a raid, `/reload` and an exit. Verify the addon never starts logging in a city or battleground. Check `/fl icon` with and without a drawer, then `/fl desktop`, `/fl demo`, `/fl guide 3341`, `/fl review`, `/fl home` and `/fl lab`, then exit demo mode and confirm protected stats remain locked during combat.
+- Play a real pull with group consent, reopen the raw log locally, and compare recorded outcomes, deaths, and pull snapshots against what happened in game—covering a missing snapshot, death, resurrection, intentional soak, and interrupted cast. Never commit real logs, saved reviews, personal HTML, or real-team screenshots.
+- Test install and uninstall under a disposable Windows account before distributing, confirming original combat logs, other addons, `SavedVariables`, and user preferences survive intact.
+
+0.12.1 一轮另在本机读取 6 份原始日志，共 148 场战斗，包含 49 次首领战与 99 场小怪。逐场交叉核对总览、目标、成员与分析汇总，并独立复算首领战的伤害、承伤、有效治疗和吸收。原始记录、角色信息与个人战报均留在本机。自动化与离线预览无法替代 Windows 安装和游戏内验收，也没有覆盖所有首领、分支、难度与后续热修。

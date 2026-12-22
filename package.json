@@ -1,0 +1,80 @@
+{
+  "name": "foreverlens",
+  "version": "1.0.0",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NickyLi37/ForeverLens-WoW.git"
+  },
+  "homepage": "https://github.com/NickyLi37/ForeverLens-WoW#readme",
+  "type": "module",
+  "description": "无限战纪 ·《魔兽世界：无限》本地战斗日志复盘、实时监控与站位回放",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc --noEmit",
+    "addon": "node addon-catalog.mjs && node addon-icon.mjs && node addon-faces.mjs",
+    "locales": "node scripts/locales.mjs",
+    "test:languages": "node tests/languages.mjs && node tests/journal.mjs && node tests/lootTooltip.mjs",
+    "test:submission": "node tests/submission.mjs",
+    "test:addon:layout": "node tests/measureAddon.mjs",
+    "submission": "node scripts/python.mjs scripts/submission.py --test",
+    "submission:kit": "node scripts/python.mjs scripts/submission.py --test --previews",
+    "gamedata": "node scripts/gamedata.mjs",
+    "art:audit": "node scripts/media.mjs",
+    "loot:audit": "node scripts/loot.mjs",
+    "loot:review": "node --experimental-strip-types scripts/loot-review.mjs",
+    "pretest": "npm run addon",
+    "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs",
+    "appearance": "node tests/appearance.mjs && node tests/appearance.mjs --en --dark",
+    "screenshots": "node tests/screenshots.mjs",
+    "desktop": "electron .",
+    "smoke": "node --experimental-strip-types tests/smoke.mjs",
+    "package": "npm run check && npm test && npm run build && npm run smoke && npm run workflow && node package.mjs && npm run verify:package",
+    "preflight": "node scripts/preflight.mjs",
+    "package:mac": "npm run check && npm test && npm run build && npm run smoke && npm run workflow && node package.mjs --mac && npm run verify:package:mac",
+    "verify:package": "node scripts/verify-package.mjs",
+    "verify:package:mac": "node scripts/verify-package.mjs --mac",
+    "verify:desktop": "node --experimental-strip-types tests/smoke.mjs release/win-unpacked/ForeverLens.exe && node --experimental-strip-types tests/workflow.mjs release/win-unpacked/ForeverLens.exe",
+    "verify:desktop:mac": "node --experimental-strip-types tests/smoke.mjs release/mac-arm64/ForeverLens.app/Contents/MacOS/ForeverLens && node --experimental-strip-types tests/workflow.mjs release/mac-arm64/ForeverLens.app/Contents/MacOS/ForeverLens",
+    "release:full": "node scripts/python.mjs scripts/release.py",
+    "workflow": "node --experimental-strip-types tests/workflow.mjs",
+    "pretest:addon": "npm run addon",
+    "test:addon": "node scripts/python.mjs tests/addon/run.py && node scripts/python.mjs tests/addon/probe.py",
+    "preview:addon": "npm run addon && node tests/addonPreview.mjs"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "lucide-react": "0.562.0",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3"
+  },
+  "devDependencies": {
+    "@jsquash/webp": "1.5.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0",
+    "png-to-ico": "^3.0.1",
+    "pngjs": "7.0.0",
+    "typescript": "~5.9.3"
+  },
+  "main": "desktop/main.cjs",
+  "author": "ForeverLens contributors",
+  "license": "MIT",
+  "overrides": {
+    "@electron/asar": "4.3.4",
+    "@electron/universal": "3.0.6",
+    "tar": "8.1.9",
+    "app-builder-lib": {
+      "minimatch": "11.0.18",
+      "semver": "7.8.6"
+    },
+    "plist": "5.0.1"
+  }
+}

@@ -1,0 +1,1301 @@
+.chooseFight {
+  color: var(--secondary);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  height: 39px;
+  margin-right: var(--space-1);
+}
+.chooseFight b {
+  font-weight: 500;
+  color: var(--gold);
+}
+.chooseFight:hover {
+  border-color: var(--gold);
+}
+@media (max-width: 600px) {
+  .chooseFight {
+    padding: 0 var(--space-3);
+  }
+  .chooseFight b,
+  .chooseFight svg {
+    display: none;
+  }
+}
+.realm-deep {
+  --jewel: var(--accent);
+}
+.realm-hyjal {
+  --jewel: var(--green);
+}
+.realm-onyxia {
+  --jewel: var(--red);
+}
+.realm-neutral {
+  --jewel: var(--power);
+}
+.app {
+  min-height: 100vh;
+}
+.raid-banner {
+  position: relative;
+}
+.raid-banner:after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+}
+.metalEdge {
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--gold) 26%, transparent);
+  border-radius: var(--radius-xs);
+}
+.metalEdge:before,
+.metalEdge:after {
+  position: absolute;
+  content: '';
+  width: 32px;
+  height: 100%;
+  top: 0;
+  left: 0;
+  background:
+    linear-gradient(
+      135deg,
+      var(--gold) 0 4px,
+      var(--control-edge) 4px 6px,
+      var(--brand) 6px 7px,
+      transparent 7px
+    ),
+    linear-gradient(
+      45deg,
+      var(--gold) 0 4px,
+      var(--control-edge) 4px 6px,
+      var(--brand) 6px 7px,
+      transparent 7px
+    );
+}
+.metalEdge:after {
+  right: 0;
+  left: auto;
+  transform: scaleX(-1);
+}
+.banner-content {
+  display: flex;
+  align-items: center;
+  min-height: 154px;
+  gap: var(--space-9);
+  padding: var(--space-7) 34px var(--space-7) var(--space-11);
+}
+.boss-medal {
+  width: 137px;
+  aspect-ratio: 148/122;
+  position: relative;
+  flex: none;
+  filter: drop-shadow(0 3px 6px var(--shade-deep));
+}
+.wing {
+  position: absolute;
+  inset: 0;
+}
+.boss-medal span {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 13.9%;
+  left: 21%;
+  width: 58%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--gold);
+  color: var(--gold);
+}
+.boss-medal span img {
+  width: 100%;
+  height: 100%;
+  image-rendering: auto;
+}
+.boss-medal span svg {
+  width: 55%;
+  height: 55%;
+}
+.raid-name {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  text-shadow: 0 1px 4px var(--art-scrim);
+}
+.raid-crumb,
+.when,
+.when span,
+.boss-name,
+.raid-result,
+.pullPicker {
+  display: flex;
+  align-items: center;
+}
+.raid-crumb {
+  gap: var(--space-5);
+  font-size: 13px;
+  font-weight: 500;
+}
+.raid-crumb .chooseFight {
+  background: none;
+  border: 0;
+  margin: 0;
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  gap: var(--space-3);
+}
+.raid-crumb .chooseFight:hover,
+.pullPicker:hover {
+  color: var(--text);
+}
+.raid-crumb .chooseFight b {
+  color: inherit;
+}
+.raid-crumb i {
+  height: 3px;
+  width: 3px;
+  background: var(--gold);
+  border-radius: 50%;
+}
+.raid-crumb > svg {
+  width: 13px;
+  height: 14px;
+}
+.raid-crumb em {
+  display: inline-block;
+  color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 14%, var(--ground));
+  font-style: normal;
+  font-size: 11px;
+  padding: 0 var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--gold) 43%, transparent);
+  border-radius: var(--radius-xs);
+}
+.boss-name {
+  gap: var(--space-7);
+  min-width: 0;
+}
+.boss-name button {
+  min-width: 0;
+}
+.boss-name h1 {
+  font-family: var(--font-book);
+  font-weight: bold;
+  font-size: clamp(27px, 2.35vw, 40px);
+  text-shadow:
+    0 2px 6px var(--art-scrim),
+    0 1px 1px var(--art-scrim);
+  color: var(--art-cream);
+  letter-spacing: 1.7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.boss-name h1:hover {
+  color: var(--gold);
+}
+.raid-result {
+  border: 1px solid color-mix(in srgb, var(--bronze) 63%, transparent);
+  padding: var(--space-1) var(--space-4) var(--space-1);
+  gap: var(--space-2);
+  font-size: 12px;
+}
+.raid-result svg {
+  height: 14px;
+  width: 14px;
+  stroke-width: 2.4;
+}
+.when {
+  gap: var(--space-9);
+  font-size: 13px;
+}
+.when span,
+.pullPicker {
+  gap: var(--space-3);
+}
+.when svg {
+  width: 15px;
+  height: 15px;
+}
+.pullPicker {
+  color: var(--art-cream);
+  position: relative;
+  border-bottom: 1px dashed color-mix(in srgb, var(--gold) 48%, transparent);
+}
+.pullPicker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+.pullPicker:focus-within {
+  outline: 1px solid var(--gold);
+}
+.replay-cta {
+  font-size: 15px;
+  letter-spacing: 0.6px;
+  height: 43px;
+  min-width: 136px;
+}
+.small-banner {
+  margin-block: var(--space-6);
+}
+.small-banner .banner-content {
+  padding: var(--space-4) var(--space-9);
+}
+.small-banner h1 {
+  font-size: 24px;
+}
+.raid-home {
+  display: grid;
+  grid-template-columns: clamp(211px, 18.8vw, 291px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-8);
+}
+.raid-home.in-detail {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+.raid-board {
+  min-width: 0;
+  overflow: hidden;
+}
+.raid-switch,
+.to-all {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  font-size: 16px;
+  gap: var(--space-5);
+  min-height: 49px;
+  padding: 0 var(--space-8);
+  border-bottom: 1px solid var(--edge);
+}
+.raid-switch:hover,
+.to-all:hover {
+  color: var(--gold);
+  background-color: var(--spot);
+}
+.raid-options {
+  position: absolute;
+  z-index: 4;
+  padding: var(--space-2);
+  top: 100%;
+  left: 0;
+  border-radius: var(--radius-sm);
+  background: var(--ground);
+  border: 1px solid var(--bronze);
+  box-shadow: 0 8px 24px var(--shade-deep);
+  width: max(100%, 260px);
+  overflow: auto;
+}
+.raid-options button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: var(--space-7) var(--space-6);
+  text-shadow: 0 1px 3px var(--art-scrim);
+  border: 1px solid transparent;
+  font-weight: 600;
+}
+.raid-options button:hover {
+  border-color: var(--gold);
+}
+.boss-meta,
+.progress-gems {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+  margin: var(--space-6) var(--space-8) var(--space-3);
+}
+.boss-meta b {
+  color: var(--gold);
+}
+.progress-gems {
+  margin: 0 var(--space-8) var(--space-6);
+  gap: var(--space-1);
+}
+.progress-gems .done {
+  background: linear-gradient(var(--gold), var(--brand));
+}
+.boss-pick {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  color: var(--secondary);
+  border: 1px solid transparent;
+}
+.boss-pick:hover {
+  background: var(--wash);
+}
+.boss-pick.current {
+  color: var(--gold);
+}
+.boss-pick .boss-image,
+.boss-pick > svg:first-child,
+.miniBoss {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--bronze);
+  box-shadow: 0 0 0 1px var(--ground);
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  flex: none;
+}
+.boss-pick > span {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.boss-pick strong,
+.boss-pick small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.not-clear {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--red);
+  margin: 0 var(--space-2);
+}
+.to-all {
+  border-top: 1px solid var(--edge);
+  border-bottom: 0;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  min-height: 43px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.miniBoss {
+  width: 26px;
+  height: 26px;
+  margin-right: var(--space-4);
+  vertical-align: middle;
+}
+.record-tabs {
+  display: flex;
+}
+.record-tabs button {
+  position: relative;
+  flex: 1;
+  padding: 0 var(--space-4);
+  isolation: isolate;
+  color: var(--secondary);
+  min-height: 48px;
+  font-weight: 600;
+  gap: var(--space-3);
+}
+.record-tabs button:hover {
+  color: var(--text);
+  background: var(--wash);
+}
+.record-tabs button b {
+  font-family: var(--numeric);
+  font-size: 12px;
+  padding: 0px var(--space-2);
+  color: var(--secondary);
+  background: var(--wash);
+  border: 0;
+  border-radius: var(--radius-xs);
+}
+.record-tabs .selected b,
+.record-tabs .selected small {
+  color: inherit;
+}
+.record-tabs .heal svg {
+  color: var(--green);
+}
+.record-tabs .taken svg {
+  color: var(--power);
+}
+.record-tabs .death svg {
+  color: var(--red);
+}
+.record-tabs .interrupt svg {
+  color: var(--gold);
+}
+.record-tabs .dispel svg {
+  color: var(--teal);
+}
+.team-trend {
+  display: grid;
+  position: relative;
+  align-items: center;
+  grid-template-columns: clamp(175px, 15%, 240px) minmax(0, 1fr);
+  min-height: 119px;
+  padding: var(--space-7) var(--space-11);
+  border-bottom: 1px solid var(--hair);
+  background:
+    linear-gradient(100deg, var(--wash), transparent),
+    color-mix(in srgb, var(--ground) 40%, transparent);
+}
+.team-stat span {
+  font-size: 12px;
+  letter-spacing: 0.7px;
+}
+.team-stat strong {
+  display: block;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  line-height: 1.5;
+}
+.team-trend.is-heal .team-stat strong,
+.team-trend.is-heal .graph {
+  color: var(--green);
+}
+.team-trend.is-taken .team-stat strong,
+.team-trend.is-taken .graph {
+  color: var(--power);
+}
+.team-trend .graph {
+  width: auto;
+  border: none;
+  background: transparent;
+  margin: 1px var(--space-3) var(--space-9);
+  position: relative;
+  height: 68px;
+  color: var(--gold);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.trend-seek {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  cursor: crosshair;
+  touch-action: pan-y;
+  border-radius: var(--radius-xs);
+}
+.graph > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.axis-ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-2);
+}
+.axis-ticks small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.loss-tick,
+.cross {
+  position: absolute;
+  inset-block: 0 0;
+  min-height: 0;
+  transform: translateX(-50%);
+  width: 1px;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--red) 50%, transparent));
+  z-index: 1;
+}
+.loss-tick svg {
+  position: absolute;
+  bottom: -3px;
+  height: 16px;
+  width: 16px;
+  padding: 1px;
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 12%, var(--ground));
+  stroke-width: 2.1;
+  border-radius: 50%;
+}
+.cross {
+  pointer-events: none;
+  background: color-mix(in srgb, var(--text) 50%, transparent);
+}
+.cross span {
+  position: absolute;
+  top: 30%;
+  background: var(--panel);
+  color: var(--text);
+  border-radius: var(--radius-xs);
+  padding: var(--space-3) var(--space-6);
+  white-space: nowrap;
+  border: 1px solid var(--edge);
+  font-size: 13px;
+}
+.roster-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 46px;
+  padding: var(--space-3) var(--space-10);
+}
+.roster-toolbar h2 {
+  font-size: 15px;
+}
+.roster-toolbar h2 small {
+  color: var(--muted);
+}
+.roster-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+  min-height: 31px;
+  border: 1px solid var(--line);
+}
+.roster-search svg {
+  width: 14px;
+  height: 14px;
+}
+.roster-search input {
+  font-size: 12px;
+  padding: 0;
+  width: 140px;
+  outline: 0;
+  border: 0;
+  background: none;
+}
+.roster-search:focus-within {
+  border-color: var(--bronze);
+}
+.raid-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns:
+    clamp(136px, 50% - 196px, 218px) minmax(118px, 2fr) minmax(77px, 0.85fr) minmax(76px, 0.77fr)
+    minmax(62px, 0.68fr) minmax(70px, 0.7fr) 14px;
+  align-items: center;
+  gap: clamp(6px, 1.2vw, 22px);
+  padding: 0 var(--space-10);
+  text-align: right;
+  font-size: 14px;
+  border-bottom: 1px solid var(--wash);
+}
+.raid-row > * {
+  min-width: 0;
+}
+.raid-row > *:nth-child(-n + 2) {
+  text-align: left;
+}
+.raid-label {
+  min-height: 30px;
+  font-size: 12px;
+  border-top: 1px solid var(--wash);
+}
+.raid-label button {
+  justify-content: flex-end;
+  min-height: 34px;
+  white-space: normal;
+  text-align: right;
+  gap: var(--space-1);
+  line-height: 1.25;
+}
+.roster-scale {
+  font-size: 12px;
+  color: var(--muted);
+}
+.board-note .roster-scale {
+  display: none;
+}
+@container (max-width: 735px) {
+  .roster-toolbar .roster-scale { display: none }
+  .board-note .roster-scale { display: block }
+}
+@container (max-width: 500px) {
+  .cross span {
+    top: auto;
+    bottom: 8px;
+    white-space: normal;
+    width: min(120px, 42cqi);
+    font-size: 12px;
+    padding: 4px 6px;
+  }
+  .axis-ticks small:not(:first-child, :last-child) { display: none }
+}
+@container (max-width: 350px) {
+  .app .raid-row {
+    grid-template-columns: minmax(72px, 1.1fr) minmax(55px, 1fr) 57px 66px 9px;
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .raid-contrib { gap: 4px }
+  .roster-toolbar h2 { flex-wrap: wrap }
+  .app .team-trend { grid-template-columns: 102px minmax(0, 1fr) }
+}
+.raid-label button.accent,
+.raid-label button:hover {
+  color: var(--accent);
+}
+.raid-label svg {
+  width: 13px;
+}
+.raid-member {
+  min-height: clamp(36px, 4.3vh, 48px);
+}
+.raid-member:hover {
+  box-shadow: inset 2px 0 var(--ink);
+}
+.raid-member:active:not(:disabled) {
+  transform: none;
+}
+.raider {
+  display: flex;
+  gap: var(--space-5);
+  align-items: center;
+}
+.raider img {
+  width: 26px;
+  height: 26px;
+  object-fit: cover;
+  border: 1px solid color-mix(in srgb, var(--ink), var(--ground) 30%);
+  border-radius: var(--radius-xs);
+  box-shadow: 0 0 0 1px var(--ground);
+}
+.raider b {
+  color: color-mix(in srgb, var(--ink), var(--text) 15%);
+  font-size: 14px;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.raid-member strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+.raid-member > svg {
+  color: var(--faint);
+  width: 14px;
+}
+.raid-member:hover > svg {
+  color: var(--gold);
+}
+.raid-contrib {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.raid-contrib > span {
+  flex: 1;
+  border-radius: 1px;
+  height: 8px;
+  background: var(--wash);
+  box-shadow: none;
+}
+.raid-contrib i {
+  display: block;
+  background:
+    linear-gradient(
+      var(--veil-strong),
+      transparent 54%,
+      var(--shade-soft)
+    ),
+    var(--ink);
+  height: 100%;
+  border-radius: 1px;
+  box-shadow: inset 0 1px var(--veil-strong);
+}
+.raid-contrib small {
+  text-align: right;
+  min-width: 43px;
+}
+.board-note {
+  padding: var(--space-6) var(--space-10);
+  font-size: 12px;
+}
+@media (max-width: 1250px) {
+  .record-tabs button {
+    font-size: 13px;
+  }
+  .raid-row {
+    padding-inline: var(--space-6);
+    gap: var(--space-4);
+  }
+  .roster-toolbar {
+    padding-inline: var(--space-7);
+  }
+  .raid-home {
+    gap: var(--space-6);
+  }
+}
+@media (max-width: 1110px) {
+  .raid-row {
+    font-size: 13px;
+  }
+  .record-tabs button {
+    padding-inline: var(--space-2);
+  }
+  .boss-medal {
+    width: 115px;
+  }
+  .when {
+    gap: var(--space-5);
+  }
+  .banner-content {
+    padding-inline: var(--space-7);
+    min-height: 132px;
+  }
+}
+@media (max-width: 955px) {
+  .raid-home {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .raid-switch {
+    min-height: 54px;
+    border: 0;
+  }
+  .boss-pick > svg:last-child {
+    display: none;
+  }
+  .record-tabs button {
+    font-size: 12px;
+  }
+  .banner-content {
+    min-height: 115px;
+    gap: var(--space-5);
+  }
+  .boss-medal {
+    width: 95px;
+  }
+  .boss-name h1 {
+    font-size: 24px;
+  }
+  .replay-cta {
+    min-width: 106px;
+    font-size: 13px;
+  }
+  .raid-crumb {
+    gap: var(--space-2);
+    font-size: 12px;
+  }
+  .when {
+    font-size: 12px;
+  }
+  .roster-search input {
+    width: 116px;
+  }
+}
+@media (max-width: 735px) {
+  .raid-member > :nth-child(4),
+  .raid-label > :nth-child(4),
+  .raid-row > :nth-child(5),
+  .record-tabs small,
+  .record-tabs svg,
+  .raid-crumb > span:last-of-type,
+  .raid-crumb > i,
+  .boss-medal,
+  .replay-cta,
+  .when svg {
+    display: none;
+  }
+  .raid-row {
+    grid-template-columns: minmax(85px, 1fr) minmax(74px, 1fr) 69px 66px 11px;
+    gap: var(--space-3);
+    padding-inline: var(--space-4);
+    font-size: 12px;
+  }
+  .raid-member strong,
+  .raider b {
+    font-size: 12px;
+  }
+  .raider {
+    gap: var(--space-3);
+  }
+  .raider img {
+    width: 21px;
+    height: 21px;
+  }
+  .when {
+    font-size: 12px;
+    flex-wrap: wrap;
+  }
+  .team-trend {
+    grid-template-columns: 119px minmax(0, 1fr);
+    padding: var(--space-3) var(--space-6);
+  }
+  .team-stat strong {
+    font-size: 21px;
+  }
+  .team-stat small {
+    font-size: 12px;
+  }
+  .axis-ticks small:nth-child(even) {
+    display: none;
+  }
+  .record-tabs {
+    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .raid-name {
+    max-width: 100%;
+  }
+  .boss-name h1 {
+    font-size: 20px;
+  }
+  .boss-name {
+    gap: var(--space-3);
+  }
+  .roster-toolbar h2 {
+    font-size: 13px;
+  }
+  .raid-contrib small {
+    font-size: 12px;
+    min-width: 31px;
+  }
+  .raid-contrib {
+    gap: var(--space-1);
+  }
+  .roster-search input {
+    width: 82px;
+  }
+}
+@media (max-width: 480px) {
+  .app .raid-row {
+    grid-template-columns: minmax(0, 1fr) 52px 59px 62px 10px;
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .raid-contrib {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 3px;
+  }
+  .raid-contrib > span {
+    flex: none;
+    height: 3px;
+  }
+  .raid-contrib small,
+  .raid-label > span:nth-child(2) {
+    text-align: center;
+  }
+}
+.summary-back {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gold);
+  gap: var(--space-3);
+  border: 1px solid var(--bronze);
+  border-radius: var(--radius-xs);
+  background: var(--glass);
+  min-height: 32px;
+  padding-inline: var(--space-6);
+}
+.summary-back:hover {
+  background: color-mix(in srgb, var(--gold) 14%, var(--ground));
+}
+.summary-back svg {
+  width: 15px;
+}
+@media (max-width: 735px) {
+  .summary-back {
+    padding-inline: var(--space-3);
+    font-size: 11px;
+  }
+  .summary-back svg {
+    display: none;
+  }
+}
+.raid-banner {
+  border: 0;
+  box-shadow: none;
+  margin: var(--space-10) 0 var(--space-9);
+  border-radius: var(--radius-xl);
+}
+.raid-banner .banner-content {
+  min-height: 145px;
+  padding: var(--space-8) var(--space-14);
+  gap: var(--space-11);
+}
+.raid-banner .boss-medal {
+  width: 86px;
+  aspect-ratio: 1;
+  filter: none;
+}
+.raid-banner .boss-medal span {
+  inset: 0;
+  width: 100%;
+}
+.raid-banner .boss-name {
+  gap: var(--space-6);
+  min-width: 0;
+}
+.raid-banner .boss-name button {
+  min-width: 0;
+  max-width: 100%;
+}
+.raid-banner .boss-name h1 {
+  font: 720 clamp(25px, 2.25vw, 36px) / 1.36 var(--heading);
+  color: var(--text);
+  letter-spacing: 0.015em;
+  text-shadow: 0 2px 7px color-mix(in srgb, var(--art-scrim) 45%, transparent);
+}
+:lang(en) .raid-banner .boss-name h1 {
+  letter-spacing: -0.024em;
+  font-weight: 720;
+}
+.raid-banner .raid-name {
+  gap: var(--space-3);
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--art-scrim) 33%, transparent);
+}
+.raid-result {
+  background: color-mix(in srgb, var(--panel) 74%, transparent);
+  box-shadow: none;
+  letter-spacing: 0.1px;
+  flex: none;
+  border-radius: var(--radius-sm);
+}
+.raid-result.kill {
+  color: color-mix(in srgb, var(--green) 55%, var(--text));
+  border-color: color-mix(in srgb, var(--green) 38%, transparent);
+  background: color-mix(in srgb, var(--green) 22%, var(--art-scrim));
+}
+.raid-result.wipe {
+  color: color-mix(in srgb, var(--red) 55%, var(--text));
+  border-color: color-mix(in srgb, var(--red) 40%, transparent);
+  background: color-mix(in srgb, var(--red) 28%, var(--art-scrim));
+}
+.raid-banner.small-banner {
+  margin-block: var(--space-7);
+}
+.small-banner .banner-content {
+  min-height: 95px;
+  padding-block: var(--space-5);
+  gap: var(--space-8);
+}
+.small-banner .boss-medal {
+  width: 57px;
+}
+.small-banner .raid-name {
+  gap: var(--space-1);
+}
+.small-banner .boss-name h1 {
+  font-size: 22px;
+}
+.small-banner .raid-crumb,
+.small-banner .when {
+  font-size: 12px;
+}
+.record-tabs button.selected {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 -2px var(--accent);
+  font-weight: 650;
+}
+button.raid-member:hover {
+  background: var(--wash);
+}
+.raid-row.raid-label {
+  color: var(--muted);
+  background: var(--wash);
+}
+.raid-member strong,
+.roster-toolbar h2 {
+  color: var(--text);
+}
+.raid-contrib > span > i {
+  background: var(--ink);
+  box-shadow: none;
+}
+.raid-member .raider b {
+  font-weight: 600;
+}
+html[data-theme='light'] .raid-contrib > span > i {
+  box-shadow: inset 0 0 0 1px var(--veil-strong);
+}
+html[data-theme='light'] .team-trend.is-damage .graph {
+  color: var(--gold);
+}
+html[data-theme='light'] .team-trend.is-heal :is(.team-stat strong, .graph) {
+  color: var(--green);
+}
+html[data-theme='light'] .team-trend.is-taken :is(.team-stat strong, .graph) {
+  color: var(--red);
+}
+html[data-theme='light'] .roster-toolbar h2 small {
+  color: var(--muted);
+}
+html[data-theme='light'] .raid-label button {
+  color: var(--secondary);
+}
+html[data-theme='light'] .raid-label button:hover,
+html[data-theme='light'] .raid-label .accent {
+  color: var(--accent);
+}
+html[data-theme='light'] .raid-member > svg {
+  color: var(--muted);
+}
+html[data-theme='light'] .raid-banner :is(.chooseFight, .raid-crumb, .when, .pullPicker) {
+  color: var(--art-cream);
+}
+:lang(en) .record-tabs button {
+  font-size: 13px;
+  gap: var(--space-3);
+}
+:lang(en) .record-tabs button small {
+  display: none;
+}
+@media (max-width: 1240px) {
+  .record-tabs button {
+    font-size: 13px;
+  }
+  .raid-banner .banner-content {
+    padding-inline: var(--space-11);
+  }
+  .raid-banner.wide-banner .boss-medal {
+    width: 72px;
+  }
+}
+@media (max-width: 1080px) {
+  .record-tabs button {
+    gap: var(--space-2);
+  }
+  :lang(en) .record-tabs svg {
+    display: none;
+  }
+}
+@media (max-width: 985px) {
+  .raid-banner .boss-medal {
+    width: 52px;
+  }
+  .raid-banner .banner-content {
+    gap: var(--space-7);
+    min-height: 100px;
+    padding: var(--space-6) var(--space-8);
+  }
+  .raid-crumb {
+    font-size: 12px;
+  }
+  .raid-banner .boss-name h1 {
+    font-size: 22px;
+  }
+  .raid-banner .raid-name {
+    gap: var(--space-1);
+  }
+}
+@media (max-width: 735px) {
+  .raid-banner .boss-name h1 {
+    font-size: 19px;
+  }
+  .raid-banner .banner-content {
+    padding-inline: var(--space-6);
+  }
+  .raid-banner .replay-cta {
+    display: inline-flex;
+    position: absolute;
+    right: 10px;
+    bottom: 8px;
+    min-height: 25px;
+    height: 26px;
+    min-width: 34px;
+    padding: 0 var(--space-4);
+    font-size: 0;
+    gap: 0;
+  }
+  .record-tabs button {
+    min-height: 34px;
+  }
+  .small-banner .summary-back {
+    position: absolute;
+    right: 8px;
+    bottom: 7px;
+    font-size: 12px;
+    min-height: 28px;
+  }
+  .raid-banner .raid-name {
+    width: 100%;
+  }
+  .raid-banner .raid-crumb {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+.record-tabs button.aura {
+  flex: 1.12;
+}
+@media (max-width: 1190px) {
+  .record-tabs .aura svg {
+    display: none;
+  }
+}
+@media (max-width: 1020px) {
+  .record-tabs button small {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .record-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .record-tabs button.aura {
+    grid-column: span 2;
+  }
+}
+.raid-banner .when,
+.raid-banner .raid-crumb,
+.raid-banner .boss-name {
+  text-shadow: 0 1px 5px color-mix(in srgb, var(--art-scrim) 67%, transparent);
+}
+.raid-banner .raid-result.kill {
+  background: color-mix(in srgb, var(--green) 22%, var(--art-scrim));
+  color: color-mix(in srgb, var(--green) 55%, var(--text));
+}
+.raid-banner .raid-result.wipe {
+  background: color-mix(in srgb, var(--red) 28%, var(--art-scrim));
+  color: color-mix(in srgb, var(--red) 55%, var(--text));
+}
+.raid-banner .raid-result.partial {
+  background: var(--surface);
+  color: var(--text);
+}
+@media (max-width: 955px) {
+  .raid-banner:after {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--art-scrim) 95%, transparent), color-mix(in srgb, var(--art-scrim) 67%, transparent) 45%, color-mix(in srgb, var(--art-scrim) 21%, transparent) 84%, color-mix(in srgb, var(--art-scrim) 41%, transparent));
+  }
+}
+@media (max-width: 680px) {
+  .raid-banner:after {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--art-scrim) 91%, transparent), color-mix(in srgb, var(--art-scrim) 72%, transparent) 60%, color-mix(in srgb, var(--art-scrim) 51%, transparent));
+  }
+}
+.record-tabs button.damage svg {
+  color: var(--damage-stroke);
+}
+.record-tabs button.heal svg {
+  color: var(--heal-stroke);
+}
+.record-tabs button.taken svg {
+  color: var(--power);
+}
+.record-tabs button.death svg {
+  color: var(--taken-stroke);
+}
+.record-tabs button.interrupt svg {
+  color: var(--brand);
+}
+.record-tabs button.dispel svg {
+  color: var(--teal);
+}
+.record-tabs button.aura svg {
+  color: var(--accent-hover);
+}
+html[data-theme='light'] .app .raid-member:hover {
+  background: var(--wash);
+}
+html[data-theme='light']
+  .app
+  :is(
+    .raid-label,
+    .roster-toolbar h2 small,
+    .raid-contrib small,
+    .team-stat span,
+    .team-stat small
+  ) {
+  color: var(--muted);
+}
+.record-tabs button.selected b {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+html[data-theme='light'] .app :is(.raid-member, .pr-unit, .is-rowname, .rv-person) {
+  font-weight: 550;
+}
+html[data-theme='light'] .app .raid-member strong {
+  font-weight: 700;
+}
+html[data-theme='light'] .app .raid-crumb .chooseFight:hover {
+  color: var(--gold);
+}
+html[data-theme='light'] .app .raid-crumb em {
+  background: color-mix(in srgb, var(--gold) 14%, var(--ground));
+  color: var(--gold);
+}
+html[data-theme='light'] .app .raid-result {
+  font-weight: 600;
+}
+html[data-theme='light'] .app .raid-banner :is(.when, .chooseFight, .pullPicker) {
+  color: var(--art-cream);
+}
+html[data-theme='light'] .app .raid-banner .pullPicker option {
+  color: var(--text);
+  background: var(--panel);
+}
+
+.damage-focus {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px clamp(8px, 2vw, 20px);
+  border-bottom: 1px solid var(--hair);
+}
+.damage-focus button {
+  --ink: var(--gold);
+  position: relative;
+  font-size: 12px;
+  gap: 7px;
+  min-width: 0;
+  min-height: 33px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  color: var(--secondary);
+  background: var(--wash);
+  overflow: hidden;
+}
+.damage-focus [data-target='add'] { --ink: var(--power) }
+.damage-focus [data-target] { flex: 1 0 auto; max-width: 100% }
+.damage-focus [aria-pressed='true'],
+.damage-focus button:hover {
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 70%, var(--line));
+}
+.damage-focus span, .boss-recovery button span {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  min-width: 0;
+}
+.damage-focus b { color: var(--ink); margin-left: auto; font-weight: 650 }
+.damage-focus i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--ink);
+}
+.damage-focus svg, .boss-recovery svg { width: 14px; height: 14px }
+.boss-recovery {
+  background: var(--wash);
+  border-bottom: 1px solid var(--hair);
+  font-size: 13px;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.boss-recovery summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  padding: 9px clamp(8px, 2vw, 20px);
+  align-items: center;
+  list-style: none;
+  cursor: pointer;
+}
+.boss-recovery b { margin-left: 4px; color: var(--text) }
+.boss-recovery summary svg { margin-left: auto }
+.boss-recovery[open] summary svg { transform: rotate(90deg) }
+.boss-recovery summary:hover, .boss-recovery button:hover { background: var(--spot) }
+.boss-recovery p { margin: 0 20px 7px; font-size: 12px; color: var(--muted) }
+.boss-recovery > div { max-height: 220px; overflow: auto }
+.boss-recovery button { width: 100%; min-height: 34px; gap: 13px; padding: 5px 20px; justify-content: flex-start }
+.boss-recovery button strong { margin-left: auto }
+.boss-recovery strong, .boss-recovery summary span:first-child b { color: var(--green) }

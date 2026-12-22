@@ -1,0 +1,92 @@
+/* Focus, placeholder and light theme contrast fixes. They load late so they win over
+   the page rules. */
+.app :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.app button:focus-visible {
+  outline-offset: -2px;
+}
+.app .record-tabs button:hover,
+.app .record-tabs button:focus-visible {
+  color: var(--text);
+}
+.app .record-tabs button.selected {
+  color: var(--accent);
+}
+html[data-theme='light']
+  .app
+  :is(
+    .is-filterline select,
+    .is-searchbox,
+    .pr-tabs,
+    .at-switch,
+    .rv-query,
+    .fl-auras-top select,
+    .transport select,
+    .stats select,
+    .findbar,
+    .conditions input,
+    .conditions select
+  ) {
+  background-color: var(--ground);
+  color: var(--text);
+  border-color: var(--line);
+}
+html[data-theme='light'] .app .pr-top,
+html[data-theme='light'] .app .pr-head {
+  background: var(--ground);
+}
+html[data-theme='light'] .app .raid-contrib > span {
+  background: var(--surface);
+}
+html[data-theme='light'] .app .team-trend {
+  background: var(--panel);
+}
+html[data-theme='light'] .app .raid-label {
+  background: var(--ground);
+}
+/* Give the two halves of a Forever name their own line before breaking a
+   long word. Keep the icons and numeric columns at their intended sizes. */
+.app :is(
+  .raider b,
+  .su-name b,
+  .lo-who b,
+  .co-person b,
+  .pr-selector label b,
+  .pr-unit > .pr-character,
+  .rv-cards button:first-child b,
+  .rv-event > span:nth-child(3) small,
+  .rv-evidence button > span:nth-child(3),
+  .stats .person strong,
+  .fl-span b,
+  .fl-lane-name b,
+  .is-rowname > .is-character,
+  .is-pair > span,
+  .frow > span:nth-child(3),
+  .frow > span:nth-child(5)
+) {
+  min-width: 0;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  line-height: 1.26;
+}
+.app :is(.raider, .su-name, .co-person, .rv-person) > img {
+  flex: none;
+}
+.app .dashboard .stats .person {
+  min-height: max-content;
+  max-height: none;
+}
+.app button.frow {
+  height: auto;
+  min-height: 43px;
+  padding-block: var(--space-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .app button:active:not(:disabled) {
+    transform: none;
+  }
+}

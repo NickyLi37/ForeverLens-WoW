@@ -1,0 +1,209 @@
+// Static inputs only. Fresh clients and installed addons need no database service.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { clientCatalog, hiddenFromJournal } from '../src/catalog.ts'
+import { lootData } from '../src/lootData.ts'
+import { lootFacts } from '../src/lootDetails.ts'
+import languages from '../src/gear/lootLocales.json' with { type: 'json' }
+import sources from './loot-sources.json' with { type: 'json' }
+
+const q = JSON.stringify
+const keys = (obj) => Object.keys(obj).map(Number).sort((a, b) => a - b)
+const locales = ['deDE', 'frFR', 'esES', 'esMX', 'koKR', 'ptBR', 'ruRU']
+const positive = (id) => Number.isSafeInteger(id) && id > 0
+const categories = new Set(['token', 'tribute', 'event', 'chest', 'quest', 'alliance', 'horde',
+  'hunter', 'hordeOnly', 'hunterBook', 'shard', 'mount', 'blueprint', 'recipe', 'book', 'key', 'other'])
+function name(text, id) {
+  assert.ok(typeof text === 'string' && text.trim() === text && text.length > 0, 'Missing name ' + id)
+  assert.doesNotMatch(text, /[\x00-\x1f\x7f|<>\\]|https?:|^\[|^#|^UNUSED/i, String(id))
+}
+export function validateLoot(data = lootData, refs = sources, localized = languages) {
+  const artwork = JSON.parse(readFileSync(new URL('../art/manifest.json', import.meta.url)))
+  assert.equal(data.build, '1.60.1.71542')
+  assert.equal(data.build, refs.build)
+  assert.equal(data.date, refs.date)
+  assert.match(refs.cache, /^[0-9a-f]{64}$/)
+  assert.deepEqual(keys(data.bosses), clientCatalog.map((b) => b.encounter).sort((a, b) => a - b))
+  assert.deepEqual(keys(refs.bosses), keys(data.bosses))
+  assert.deepEqual(Object.keys(localized).sort(), [...locales].sort())
+  assert.deepEqual(Object.keys(refs.locales).sort(), [...locales].sort())
+  const ids = new Set(), seen = new Set(), icons = new Map()
+  let prev = 0, links = 0
+  for (const row of data.items) {
+    const [id, zh, en, tw, quality, level, slot, file, key, kind, sub] = row
+    assert.ok(positive(id) && id > prev, 'Unsorted or duplicate item ' + id)
+    prev = id
+    assert.equal(row.length, 11)
+    assert.equal(refs.items[id]?.length, 3, 'Missing language references ' + id)
+    for (const [i, text] of [zh, en, tw].entries()) {
+      const [origin, record] = refs.items[id][i]
+      if (origin === 'u') {
+        assert.ok(i !== 1 && text === null && record === 0, 'Unverified name ' + id)
+        continue
+      }
+      assert.ok((origin === 'b' && record === 0)
+        || (i === 1 && origin === 'd' && positive(record))
+        || (i !== 1 && ['n', 's', 'r'].includes(origin) && positive(record))
+        || (i !== 1 && ['c', 't'].includes(origin) && record === id), 'Bad reference ' + id)
+      name(text, id)
+      if (i !== 1) assert.match(text, /\p{Script=Han}/u, String(id))
+    }
+    assert.doesNotMatch(en, /\p{Script=Han}/u, String(id))
+    assert.ok([quality, level, slot, kind, sub].every((v) => Number.isInteger(v) && v >= 0))
+    assert.ok(quality <= 7 && slot <= 28 && positive(file), 'Invalid item attributes ' + id)
+    assert.match(key, /^[a-z0-9_-]+$/)
+    const asset = 'spell/' + key
+    assert.ok(Object.hasOwn(artwork.urls, asset), 'Missing item image ' + id + ' ' + key)
+    if (artwork.textures[asset]) assert.equal(artwork.textures[asset], file, 'FileDataID ' + id)
+    if (icons.has(file)) assert.equal(icons.get(file), key, 'Inconsistent icon ' + file)
+    icons.set(file, key)
+    ids.add(id)
+  }
+  assert.deepEqual(keys(refs.items), [...ids])
+  for (const [code, dict] of Object.entries(localized)) {
+    const receipt = refs.locales[code]
+    assert.equal(receipt.length, data.items.length)
+    assert.match(receipt, /^[bnsrctu]+$/)
+    data.items.forEach(([id], i) => {
+      assert.equal(Object.hasOwn(dict, id), receipt[i] !== 'u', code + ' missing name ' + id)
+    })
+    for (const [id, text] of Object.entries(dict)) {
+      assert.ok(ids.has(+id), code + ' unknown item ' + id)
+      name(text, id)
+    }
+  }
+  for (const boss of clientCatalog) {
+    const id = boss.encounter
+    const list = data.bosses[id]
+    assert.equal(new Set(list).size, list.length, 'Duplicate loot for ' + id)
+    assert.deepEqual(keys(refs.bosses[id]), [...list].sort((a, b) => a - b))
+    for (const item of list) {
+      assert.ok(ids.has(item), 'Undeclared item ' + item + ' for ' + id)
+      assert.match(refs.bosses[id][item], /^[FWRMCSQD]+$/)
+      seen.add(item)
+      links++
+    }
+  }
+  for (const id of keys(data.sources)) for (const key of keys(data.sources[id])) {
+    assert.ok(data.bosses[id]?.includes(key), 'Unlinked loot category ' + key)
+    assert.ok(categories.has(data.sources[id][key]), 'Unknown reward type for ' + key)
+  }
+  assert.equal(ids.size, seen.size, 'Orphaned item')
+  return { items: ids.size, icons: icons.size, links,
+    encounters: Object.values(data.bosses).filter((v) => v.length).length }
+}
+// The game owns its native tooltip. The offline viewer must resolve every
+// reference without a network request or any HTML supplied by a database.
+export function validateDetails(data = lootFacts) {
+  assert.equal(data.build, lootData.build)
+  assert.deepEqual(keys(data.items), lootData.items.map(([id]) => id))
+  const effects = new Set(), sets = new Set(), limits = new Set()
+  let gear = 0, weapons = 0, shields = 0, setItems = 0
+  function translated(labels, id) {
+    assert.equal(labels.length, 3, String(id))
+    labels.forEach((text, i) => {
+      name(text, id)
+      assert.doesNotMatch(text, i === 1 ? /[\u3400-\u9fff]/ : /[A-Za-z]/, String(id))
+    })
+  }
+  for (const [id, , , , , , slot, , , kind] of lootData.items) {
+    const row = data.items[id]
+    assert.ok(row && Object.keys(row).length, 'Missing tooltip ' + id)
+    if (slot && (kind === 2 || kind === 4)) {
+      gear++
+      assert.ok(row.weapon || row.armor || row.effects?.length || row.random || Object.keys(row.stats ?? {}).length, String(id))
+    }
+    assert.equal(!!row.weapon, kind === 2, 'Weapon stats ' + id)
+    assert.equal(!!row.block, slot === 14, 'Shield block ' + id)
+    assert.equal(row.ammoDps != null, kind === 6, 'Projectile damage ' + id)
+    if (kind === 6) assert.ok(Number.isFinite(row.ammoDps) && row.ammoDps > 0, String(id))
+    if (row.weaponModifier != null) assert.ok(row.weapon && Number.isFinite(row.weaponModifier), String(id))
+    if (row.weapon) {
+      const [low, high, speed, dps] = row.weapon
+      assert.ok(positive(low) && high >= low && positive(high) && speed > 0, String(id))
+      // Three weapons retain a fraction of ItemSparse.QualityModifier in
+      // their tooltip DPS even though their displayed damage is integral.
+      const shift = (row.weaponModifier ?? 0) * speed
+      const total = low + high + (shift - Math.round(shift))
+      assert.ok(Math.abs(total / 2 / speed - dps) < .00501, 'Rounded DPS for ' + id)
+      weapons++
+    }
+    if (row.block) shields++
+    for (const [key, value] of Object.entries(row.stats ?? {})) {
+      assert.ok(Number.isFinite(value) && value !== 0, 'Stat ' + key + ' on ' + id)
+    }
+    for (const [trigger, spell, cd, charges] of row.effects ?? []) {
+      assert.ok([0, 1, 2].includes(trigger) && positive(spell) && Number.isSafeInteger(cd) && cd >= 0, String(id))
+      assert.ok(charges == null || positive(charges), String(id))
+      effects.add(spell)
+    }
+    if (row.set != null) {
+      assert.ok(positive(row.set), 'Set ID for ' + id)
+      sets.add(row.set)
+      setItems++
+    }
+    if (row.limit) limits.add(row.limit)
+  }
+  for (const [referenced, table] of [[sets, data.sets], [effects, data.descriptions], [limits, data.limits]]) {
+    assert.deepEqual([...referenced].sort((a,b) => a - b), keys(table))
+  }
+  for (const id of limits) translated(data.limits[id], id)
+  for (const id of effects) translated(data.descriptions[id], id)
+  for (const id of sets) {
+    const set = data.sets[id]
+    translated(set.name, id)
+    let prev = 0
+    assert.ok(positive(set.count) && set.bonuses.length)
+    for (const [pieces, ...labels] of set.bonuses) {
+      assert.ok(positive(pieces) && pieces > prev && pieces <= set.count, 'Set bonus ' + id)
+      translated(labels, id)
+      prev = pieces
+    }
+  }
+  return { gear, weapons, shields, sets: sets.size, setItems, effects: effects.size }
+}
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const totals = validateLoot()
+  const main = Object.fromEntries(['zhCN', 'enUS', 'zhTW'].map((code, i) =>
+    [code, lootData.items.filter((row) => row[i + 1]).length]))
+  const extra = Object.fromEntries(locales.map((key) => [key, keys(languages[key]).length]))
+  console.log('WoW Forever', lootData.build, totals)
+  console.log('Tooltip coverage', validateDetails())
+  console.log('Offline item names', { ...main, ...extra })
+}
+export function lootLua() {
+  validateLoot()
+  const lines = [
+    '-- Generated by addon-catalog.mjs from the shared WoW Forever ' + lootData.build + ' journal.',
+    'local _, F = ...',
+    'if not F.active then return end',
+    'F.loot = {',
+  ]
+  for (const [id, list] of Object.entries(lootData.bosses)) {
+    if (hiddenFromJournal(+id)) continue
+    lines.push('    [' + id + ']={' + list.join(',') + '},')
+  }
+  lines.push('}', 'F.lootSource = {')
+  for (const [id, tags] of Object.entries(lootData.sources)) {
+    if (hiddenFromJournal(+id)) continue
+    const items = Object.entries(tags).map(([item, tag]) => '[' + item + ']=' + q(tag))
+    lines.push('    [' + id + ']={' + items.join(',') + '},')
+  }
+  lines.push('}', 'F.items = {')
+  for (const [id, cn, en, tw, quality, level, slot, file, , kind] of lootData.items) {
+    const equipment = slot > 0 && (kind === 2 || kind === 4)
+    const fields = [file, quality, cn ? q(cn) : 'nil', q(en), tw ? q(tw) : 'nil', 'nil', 'nil',
+      equipment ? level : 0, slot]
+    lines.push('    [' + id + ']={' + fields.join(',') + '},')
+  }
+  lines.push('}', 'local names')
+  for (const code of locales) {
+    lines.push('if F.locale == ' + q(code) + ' then', '    names={')
+    for (const [id, text] of Object.entries(languages[code]))
+      lines.push('        [' + id + ']=' + q(text) + ',')
+    lines.push('    }', 'end')
+  }
+  lines.push('if names then for id, text in pairs(names) do F.items[id][6]=text end end')
+  return lines.join('\n') + '\n'
+}

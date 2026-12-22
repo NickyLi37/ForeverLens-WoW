@@ -1,0 +1,678 @@
+import { atOrBefore, type Roster } from './analysis.ts'
+import { guideFor } from './guidebook.ts'
+import { SONYA, sonyaReport } from './sonya.ts'
+import { englishTerm } from './locale.ts'
+import type { Fight, LogEvent } from './model.ts'
+import { contributor, deathPacket } from './playerStats.ts'
+
+/** Attribution follows events, never guessed team roles. See docs/REVIEW.md for thresholds. */
+export type Cause = 'position' | 'interrupt' | 'spread' | 'dispel' | 'raid' | 'death'
+
+type Pair = [string, string]
+/**
+ * A spell the review recognises in one encounter. Its advice is the `how` of the guide card
+ * that lists the spell, so the review and the journal cannot say different things. `card`
+ * names another spell on that card for an ID that sits on none. `advice` is written here
+ * only where the encounter has no card for the spell.
+ */
+type Rule = {
+  fight: number
+  label: string
+  min?: number
+  span?: number
+  card?: number
+  advice?: Pair
+}
+// Avoidable damage. `min` hits within `span` seconds count as one exposure.
+const hazards: Record<number, Rule> = {
+  1269532: { fight: 3349, label: 'Assimilation', span: 2.2 },
+  1269877: { fight: 3349, label: 'Savage Slam' },
+  1297588: { fight: 1084, label: 'Breath' },
+  1294728: { fight: 3341, label: 'Starfall' },
+  1297898: { fight: 3487, label: 'Inexorable Advance' },
+  1297905: { fight: 3487, label: 'Overflowing Mana' },
+  1305343: { fight: 3490, label: 'Shadow Pool' },
+  1310753: { fight: 3490, label: 'Mark of the Raven', min: 2, span: 2.6 },
+  1302846: { fight: 3491, label: 'Snowlder Toss' },
+  1272606: { fight: 3340, label: 'Rain of Arrows', min: 2 },
+  1263738: { fight: 3345, label: 'Rotting Spit', min: 2, span: 3.2 },
+  1304936: { fight: 3491, label: 'Furious Smash' },
+  1295641: { fight: 3487, label: 'Arcane Cascade', min: 2, span: 2.2 },
+  1305053: { fight: 3490, label: 'Shadow Barrage' },
+  1313148: { fight: 3339, label: 'Fel Fire', min: 2 },
+  1271394: {
+    fight: 3410,
+    label: 'Blizzard',
+    min: 2,
+    span: 3.1,
+    advice: [
+      '暴风雪一出就离开近战圈。先查是否被冰霜新星定住，再看解控和治疗能否接上。',
+      'Step out of melee when Blizzard starts. Check for Frost Nova roots before reviewing root breaks and healing.',
+    ],
+  },
+  15847: { fight: 1084, label: 'Tail Sweep' },
+  21868: {
+    fight: 429,
+    label: 'Dust Field',
+    min: 2,
+    advice: [
+      '灰尘力场期间非坦克退出近战范围，脉冲结束再靠近。坦克检查击退路径与治疗视野。',
+      'Non-tanks can step out of melee until Dust Field ends. Tanks should check knockback direction and healer line of sight.',
+    ],
+  },
+}
+// Debuffs that have to be removed in time.
+const curseTips: Record<number, Rule> = {
+  1269624: { fight: 3349, label: 'Malignancy' },
+  1258971: { fight: 3344, label: 'Mycosis' },
+  1271351: { fight: 3341, label: 'Lunar Mark' },
+  1271352: { fight: 3341, label: 'Umbral Mark' },
+  1289435: { fight: 3346, label: 'Tortured Mind' },
+}
+// Casts that are always worth an interrupt.
+const kickTips: Record<number, Rule> = {
+  1269546: { fight: 3346, label: 'Shriek' },
+  17274: {
+    fight: 477,
+    label: 'Pyroblast',
+    advice: [
+      '为炎爆术留好打断；若主断超出距离或被控，立刻喊补断接手。',
+      'Reserve an interrupt for Pyroblast; call for a backup if the primary kicker is out of range or controlled.',
+    ],
+  },
+  8398: {
+    fight: 3410,
+    label: 'Frostbolt Volley',
+    advice: [
+      '寒冰箭雨安排两人轮断；近战被冻或躲暴风雪时，由远程补断。',
+      'Rotate two interrupts on Frostbolt Volley; have ranged cover whenever melee are frozen or dodging Blizzard.',
+    ],
+  },
+  15493: {
+    fight: 476,
+    label: 'Holy Light',
+    advice: [
+      '为圣光术留好打断并安排补位，核对当时距离与其他打断任务。',
+      'Save an interrupt for Holy Light with a backup assigned, checking range and competing kicks.',
+    ],
+  },
+}
+// A carrier's debuff that hit a teammate.
+const splashes: Record<number, Rule> = {
+  1269557: { fight: 3346, label: 'Fractured Soul' },
+  1298630: { fight: 3345, label: 'Reeking Miasma' },
+}
+// Shared hits need group context. Do not attribute a frontal cone to its targets.
+const blasts: Record<number, Rule> = {
+  1292396: { fight: SONYA, label: 'Fan of Knives' },
+  18435: { fight: 1084, label: 'Flame Breath' },
+  1297881: { fight: 3487, label: 'Arcane Orb' },
+}
+// A killing blow from one of these is answered by its card as well.
+const fatal: Record<number, Rule> = {
+  1269603: { fight: 3349, label: 'Dire Laceration' },
+  1269185: { fight: 3349, label: 'Dreamfall' },
+  18435: { fight: 1084, label: 'Flame Breath' },
+  1291088: { fight: 3339, label: 'Boulder Toss' },
+  1291152: { fight: 3339, label: 'Prismatic Aegis' },
+}
+const tables = {
+  position: hazards,
+  interrupt: kickTips,
+  dispel: curseTips,
+  spread: splashes,
+  raid: blasts,
+  death: fatal,
+}
+/**
+ * Killing blows the card does not answer. These say how to read the death, so they stay
+ * here even though the spell sits on a guide card.
+ */
+const deathNotes: Record<number, { fight: number; text: Pair }> = {
+  // The raid-wide tick of the darkness. Its card is about leaving Shadow Barrage.
+  1293002: {
+    fight: 3490,
+    text: [
+      '检查暗影渐深与其他伤害的重叠时间，提前安排持续治疗和个人减伤，在下一轮伤害前恢复血量。',
+      'Check what overlapped with Deepening Shadows and plan sustained healing plus defensives before the next wave.',
+    ],
+  },
+  // Damage on application. Quoting the decurse card here would blame a decurse nobody missed.
+  1289435: {
+    fight: 3346,
+    text: [
+      '受折磨的心智施加瞬间就会造成伤害，请先核对点名前血量与团减覆盖，瞬间倒地不能据此断定漏驱。',
+      'Tortured Mind deals damage immediately on application—check pre-hit health and raid mitigation first; an instant death does not establish a missed decurse.',
+    ],
+  },
+}
+const otherSkills: Record<number, string> = {
+  16104: 'Crystallize',
+  16785: 'Flamebreak',
+  1269555: 'Soul Rip',
+  1289434: 'Madness',
+  1298627: 'Reeking Miasma',
+  1295764: 'Arcane Orb',
+  1298674: 'Arcane Vulnerability',
+  1295659: 'Runic Tempest',
+  1293002: 'Deepening Shadows',
+  1292396: 'Fan of Knives',
+}
+export const skillName = (e: LogEvent, en: boolean) => {
+  if (!en) return e.spell
+  const id = e.spellId || 0
+  return (
+    Object.values(tables).find((table) => table[id])?.[id].label ||
+    otherSkills[id] ||
+    (
+      {
+        死亡: 'Death',
+        近战攻击: 'Melee',
+        '演示·回响': 'Echo (demo)',
+        '演示·裂地': 'Ground slam (demo)',
+      } as Record<string, string>
+    )[e.spell] ||
+    englishTerm(e.spell)
+  )
+}
+export type Cast = { start: LogEvent; end: LogEvent; by?: string }
+export type Finding = {
+  kind: Cause
+  event: LogEvent
+  // Player involved. A carrier is only identified by an explicit player source.
+  focus?: string
+  affected: string[]
+  evidence: LogEvent[]
+  hits: LogEvent[]
+  deaths: LogEvent[]
+  rotation?: Cast[]
+  attempts?: LogEvent[]
+  prior?: LogEvent[]
+}
+type Death = ReturnType<typeof deathPacket>
+const unique = <T>(xs: T[]) => [...new Set(xs)]
+const sorted = (xs: LogEvent[]) => unique(xs).sort((a, b) => a.t - b.t)
+const didDamage = (e: LogEvent) =>
+  e.kind === 'damage' && ((e.amount || 0) > 0 || e.extra === '即死')
+// Only compare fresh, recorded points. The client does not identify intent or a safe radius.
+export function movementEvidence(r: Roster, i: Finding) {
+  if (!i.focus || !['spread', 'position'].includes(i.kind)) return
+  const points = r.actors.get(i.focus)?.samples || []
+  const when = i.event.t
+  const now = points[atOrBefore(points, when)]
+  if (!now || when - now.t > 0.6) return
+  const before = points[atOrBefore(points, when - 2)]
+  const net =
+    before && when - 2 - before.t <= 0.6
+      ? Math.hypot(now.x - before.x, now.y - before.y)
+      : undefined
+  const nearby =
+    i.kind === 'spread'
+      ? i.affected
+          .flatMap((id) => {
+            const target = r.actors.get(id)?.samples || []
+            const at = target[atOrBefore(target, when)]
+            if (!at || when - at.t > 0.6 || Math.abs(now.t - at.t) > 0.35) return []
+            return [{ id, yards: Math.hypot(now.x - at.x, now.y - at.y) }]
+          })
+          .sort((a, b) => a.yards - b.yards)[0]
+      : undefined
+  return {
+    nearby,
+    change: net !== undefined && net <= 38 ? { yards: net, seconds: now.t - before.t } : undefined,
+  }
+}
+function windowEvents(f: Fight, from: number, to: number) {
+  const end = atOrBefore(f.events, to)
+  let i = end
+  while (i >= 0 && f.events[i].t >= from) i--
+  return f.events.slice(i + 1, end + 1)
+}
+function visibleFinalHit(d: Death) {
+  return d.last && d.death.t - d.last.t <= 1 && didDamage(d.last) ? d.last : undefined
+}
+function collapse(f: Fight, r: Roster, packets: Death[]) {
+  if (f.result !== 'wipe' || !packets.length) return
+  const need = Math.max(2, Math.ceil(r.team.length * 0.15))
+  // Find the FIRST cluster. A late cleanup or reset is often much denser.
+  let cluster: Death[] = []
+  for (let i = 0; i < packets.length; i++) {
+    const seen = new Set<string>()
+    const batch: Death[] = []
+    for (let j = i; j < packets.length && packets[j].death.t - packets[i].death.t <= 8; j++) {
+      const d = packets[j]
+      if (!seen.has(d.death.dst)) {
+        batch.push(d)
+        seen.add(d.death.dst)
+      }
+    }
+    if (batch.length >= need) {
+      cluster = batch
+      break
+    }
+  }
+  const lastHits = new Map<string, LogEvent[]>()
+  for (const d of cluster) {
+    const hit = visibleFinalHit(d)
+    if (!hit) continue
+    const k = String(hit.spellId || hit.spell)
+    if (!lastHits.has(k)) lastHits.set(k, [])
+    lastHits.get(k)!.push(hit)
+  }
+  const groups = [...lastHits.values()].sort((a, b) => b.length - a.length)
+  const common =
+    groups[0]?.length >= 2 && groups[0].length > (groups[1]?.length || 0) ? groups[0] : []
+  return { first: packets[0], cluster, common }
+}
+
+// Team positioning checks in both Blackrock Spire wings. Tanks can be intended
+// targets, so do not consider a single hit a positioning failure.
+const spire: Record<number, { spell: number | RegExp; tip: [string, string] }> = {
+  269: {
+    spell: /^(顺劈斩|順劈斬|Cleave)$/i,
+    tip: [
+      '检查指挥官沃恩朝向。坦克让首领背对队伍，近战转到侧后方，换位时避免穿过正面。',
+      'Face Voone away from the group. Melee should stay behind or on the flanks and avoid crossing the front during a turn.',
+    ],
+  },
+  270: {
+    spell: 16104,
+    tip: [
+      '烟网蛛后的结晶是正面锥形控制。由坦克固定朝向，近战移至背后，确保治疗与坦克不在同一方向。',
+      'Crystallize stuns in front of Mother Smolderweb. Face her away from the group, keep melee behind her and healers clear of the tank’s side.',
+    ],
+  },
+  3063: {
+    spell: /^(旋风斩|旋風斬|Whirlwind)$/i,
+    tip: [
+      '雷德开始旋风斩时，非坦克先退开。等旋风结束再近身，避免穿过首领正面。',
+      'Step away from Rend during Whirlwind unless assigned to tank. Return after it ends without crossing his front.',
+    ],
+  },
+  3068: {
+    spell: 16785,
+    tip: [
+      '比斯巨兽的火焰突变会伤害并击退附近队员。坦克背靠墙，远程与治疗保持安全距离，近战退开时留意避开其他小怪。',
+      'Flamebreak damages and knocks back nearby players. Tank with your back to a wall, keep ranged and healers at safe distance, and leave melee a clear escape.',
+    ],
+  },
+}
+function castRounds(f: Fight, r: Roster) {
+  const active = new Map<string, LogEvent>()
+  const rows = new Map<string, Cast[]>()
+  for (const e of f.events) {
+    if (e.kind !== 'start' && e.kind !== 'cast' && e.kind !== 'interrupt') continue
+    const kick = e.kind === 'interrupt'
+    const id = kick ? e.dst : e.src
+    const target = r.actors.get(id)
+    if (!target || !['boss', 'enemy'].includes(target.kind)) continue
+    if (e.kind === 'start') {
+      active.set(id, e)
+      continue
+    }
+    const start = active.get(id)
+    if (!start) continue
+    const spellId = kick ? e.extraId : e.spellId,
+      name = kick ? e.extra : e.spell
+    if (start.spellId && spellId ? start.spellId !== spellId : start.spell !== name) continue
+    active.delete(id)
+    if (e.t - start.t < 0.15 || e.t - start.t > 20) continue
+    const by = kick ? contributor(r, e.src) : undefined
+    if (kick && !by) continue
+    // Use the exact caster, avoiding accidental merging of parallel pulls or clones.
+    const key = id + '|' + (start.spellId || start.spell)
+    if (!rows.has(key)) rows.set(key, [])
+    rows.get(key)!.push({ start, end: e, by })
+  }
+  return [...rows.values()].filter(
+    (rounds) =>
+      rounds.some((c) => c.by) || kickTips[rounds[0].start.spellId || 0]?.fight === f.encounter,
+  )
+}
+function interruptAttempts(f: Fight, r: Roster, start: LogEvent, cast: LogEvent) {
+  // Only display possible attempts explicitly targeting this caster. Do not infer a cooldown.
+  const tools = new Set([
+    72, 1766, 1767, 1768, 1769, 2139, 6552, 6554, 19647, 8042, 8044, 8045, 8046, 10412, 10413,
+    10414,
+  ])
+  for (const e of r.tools)
+    if (e.kind === 'interrupt' && contributor(r, e.src) && e.spellId) tools.add(e.spellId)
+  return windowEvents(f, start.t, cast.t).filter(
+    (e) =>
+      e.dst === cast.src &&
+      contributor(r, e.src) &&
+      tools.has(e.spellId || 0) &&
+      (e.kind === 'cast' || e.kind === 'miss'),
+  )
+}
+
+export function reviewFight(f: Fight, r: Roster) {
+  const packets = r.deaths.map((e) => deathPacket(f, e))
+  const last = new Map<LogEvent, LogEvent>()
+  for (const d of packets) {
+    const h = visibleFinalHit(d)
+    if (h) last.set(h, d.death)
+  }
+  const issues: Finding[] = []
+  function add(
+    kind: Cause,
+    event: LogEvent,
+    focus: string | undefined,
+    hits: LogEvent[],
+    more: LogEvent[] = [],
+    other: Partial<Finding> = {},
+  ) {
+    const deaths = unique(hits.map((e) => last.get(e)).filter((d): d is LogEvent => !!d))
+    const evidence = sorted([...more, ...hits, ...deaths, event])
+    const row: Finding = {
+      kind,
+      event,
+      focus,
+      affected: unique(hits.map((h) => h.dst)),
+      evidence,
+      hits,
+      deaths,
+      ...other,
+    }
+    issues.push(row)
+    return row
+  }
+  const kicks = castRounds(f, r)
+  for (const rotation of kicks)
+    for (const { start, end, by } of rotation) {
+      if (by) continue
+      const effects = windowEvents(f, end.t, end.t + 1).filter(
+        (e) =>
+          e.src === end.src &&
+          (didDamage(e) || e.kind === 'interrupt') &&
+          e.spellId === end.spellId &&
+          e.spell === end.spell &&
+          r.actors.get(e.dst)?.kind === 'player',
+      )
+      const attempts = interruptAttempts(f, r, start, end)
+      const hits = effects.filter(didDamage)
+      add(
+        'interrupt',
+        end,
+        undefined,
+        hits,
+        [start, ...attempts, ...effects.filter((e) => e.kind === 'interrupt')],
+        { rotation, attempts, affected: unique(effects.map((e) => e.dst)) },
+      )
+    }
+  const exposure = new Map<string, LogEvent[]>()
+  const pending = new Map<string, LogEvent>()
+  const bursts: LogEvent[][] = []
+  const spireRule = spire[f.encounter]
+  const shared: LogEvent[][] = []
+  const splash = new Map<string, LogEvent[]>()
+  const player = (id: string) => r.actors.get(id)?.kind === 'player'
+  for (const e of f.events) {
+    const id = e.spellId || 0
+    if (!player(e.dst)) continue
+    const matchesSpire =
+      spireRule &&
+      (typeof spireRule.spell === 'number'
+        ? e.spellId === spireRule.spell
+        : spireRule.spell.test(e.spell))
+    if (
+      (matchesSpire || (f.encounter === 1084 && id === 18435)) &&
+      r.isBoss(e.src) &&
+      (f.encounter === 270 ? !e.stackDown && e.kind === 'debuff' && !e.extra : didDamage(e))
+    ) {
+      const batch = shared.at(-1)
+      if (
+        !batch ||
+        e.src !== batch[0].src ||
+        e.spellId !== batch[0].spellId ||
+        e.t - batch[0].t > 0.25
+      )
+        shared.push([e])
+      else batch.push(e)
+    }
+    if (!e.stackDown && e.kind === 'debuff' && id === 1289435) pending.set(e.dst, e)
+    if (!e.stackDown && e.kind === 'debuff' && f.encounter === 3346 && id === 1289434) {
+      const applied = pending.get(e.dst)
+      if (applied && e.t - applied.t >= 8 && e.t - applied.t <= 16) {
+        const intervened = windowEvents(f, applied.t, e.t).some(
+          (x) =>
+            x.dst === e.dst &&
+            ((x.kind === 'dispel' && (x.extraId === 1289435 || x.extra === applied.spell)) ||
+              x.kind === 'death' ||
+              (x.kind === 'remove' && x.spellId === 1289435 && x.t < e.t - 0.2)),
+        )
+        if (!intervened) add('dispel', applied, e.dst, [], [e], { affected: [e.dst] })
+      }
+    }
+    if (!didDamage(e)) continue
+    if (f.encounter === 3487 && id === 1297881) {
+      const group = bursts[bursts.length - 1]
+      if (!group || e.t - group[0].t > 0.25) bursts.push([e])
+      else group.push(e)
+    }
+    // This pool's periodic damage is logged as a self hit. Merely getting
+    // the aura, or being named as a source of boss healing, is not a hit.
+    const pool = f.encounter === 3349 && id === 1269532 && e.src === e.dst
+    // Mark of the Raven needs separate volleys for simultaneous effigies.
+    if (
+      id !== 1310753 &&
+      hazards[id]?.fight === f.encounter &&
+      (pool || (e.src !== e.dst && !player(e.src)))
+    ) {
+      const key = e.dst + '|' + id
+      const bucket = exposure.get(key)
+      const prev = bucket?.at(-1)
+      if (!bucket || !prev || e.t - prev.t > (hazards[id].span || 2.1)) exposure.set(key, [e])
+      else bucket.push(e)
+      const rows = exposure.get(key)!
+      if (rows.length === (hazards[id].min || 1)) add('position', rows[0], e.dst, rows)
+    }
+    if (e.src !== e.dst && player(e.src) && splashes[id]?.fight === f.encounter) {
+      const key = e.src + '|' + id
+      const group = splash.get(key)
+      if (!group || e.t - group.at(-1)!.t > 2) {
+        const aura = id === 1269557 ? [1269555, 1286298, 1286299] : [1298627]
+        const prior = windowEvents(f, e.t - 8, e.t).filter(
+          (x) =>
+            x.dst === e.src && !x.stackDown && x.kind === 'debuff' && aura.includes(x.spellId || 0),
+        )
+        const row = [e]
+        add('spread', e, e.src, row, prior)
+        splash.set(key, row)
+      } else group.push(e)
+    }
+  }
+  const sonya = sonyaReport(f)
+  if (sonya) {
+    for (const wave of sonya.multi) add('raid', wave.hits[0], undefined, wave.hits)
+    for (const beam of sonya.repeated) {
+      for (const who of beam.repeats) {
+        const hits = beam.hits.filter((e) => e.dst === who && didDamage(e))
+        add('position', hits[0], who, hits)
+      }
+    }
+  }
+  // Hits can grow as later pulses arrive. Finalize after all groups have closed.
+  for (const issue of issues)
+    if (issue.kind === 'position' || issue.kind === 'spread') {
+      issue.affected = unique(issue.hits.map((h) => h.dst))
+      issue.deaths = unique(issue.hits.flatMap((h) => last.get(h) || []))
+      issue.evidence = sorted([...issue.evidence, ...issue.hits, ...issue.deaths])
+    }
+  for (const group of shared) {
+    if (unique(group.map((e) => e.dst)).length >= 2) add('raid', group[0], undefined, group)
+  }
+  for (const [i, hits] of bursts.entries()) {
+    if (hits.length < 2) continue
+    const t = hits[0].t
+    const prior = windowEvents(
+      f,
+      Math.max(t - 10, (bursts[i - 1]?.[0]?.t ?? -1) + 0.25),
+      t + 0.05,
+    ).filter(
+      (e) =>
+        player(e.dst) &&
+        e.src === hits[0].src &&
+        e.spellId === 1295764 &&
+        (e.kind === 'damage' || e.kind === 'miss'),
+    )
+    // Only highlight high impact detonations, never flag the interceptor as at fault.
+    if (prior.length < 4 || hits.some((h) => last.has(h)))
+      add('raid', hits[0], undefined, hits, prior, { prior })
+  }
+  for (const d of packets) {
+    const h = visibleFinalHit(d)
+    if (h && curseTips[h.spellId || 0]?.fight === f.encounter && h.spellId !== 1289435) {
+      // Malignancy can kill on the fifth tick, twelve seconds after the
+      // application. Keep the ordinary death summary at eight seconds.
+      const entries = windowEvents(
+        f,
+        Math.max(0, d.death.t - (h.spellId === 1269624 ? 16 : 8)),
+        d.death.t,
+      ).filter((e) => e.dst === h.dst)
+      const begin = entries
+        .filter((e) => e.kind === 'debuff' && !e.extra && !e.stackDown && e.spellId === h.spellId)
+        .at(-1)
+      if (
+        begin &&
+        h.t - begin.t >= 1 &&
+        !entries.some(
+          (e) =>
+            e.t >= begin.t &&
+            ((e.kind === 'dispel' && (e.extraId === h.spellId || e.extra === h.spell)) ||
+              (e.kind === 'death' && e !== d.death) ||
+              e.kind === 'resurrect' ||
+              // v22 can remove the aura a millisecond before the lethal tick.
+              (e.kind === 'remove' && e.spellId === h.spellId && e.t < h.t - 0.2)),
+        )
+      ) {
+        const hits = entries.filter(
+          (e) => e.spellId === h.spellId && e.t >= begin.t && didDamage(e),
+        )
+        add('dispel', begin, h.dst, hits)
+      }
+    }
+    const useful = d.entries.filter(
+      (e) => e.kind === 'damage' || e.kind === 'heal' || e.kind === 'absorb' || e.kind === 'dispel',
+    )
+    add('death', d.death, d.death.dst, [], useful, { deaths: [d.death], affected: [d.death.dst] })
+  }
+  issues.sort((a, b) => a.event.t - b.event.t)
+  const cause = collapse(f, r, packets)
+  const important = cause?.common.length
+    ? cause.common
+    : cause?.cluster.length
+      ? cause.cluster.flatMap((d) => visibleFinalHit(d) || [])
+      : []
+  const lead =
+    issues.find((row) => row.hits.some((h) => important.includes(h))) ||
+    issues.find((row) => row.kind === 'death' && important.some((h) => row.evidence.includes(h))) ||
+    issues.find((row) => row.kind !== 'death' && row.deaths.length) ||
+    issues.find((row) => row.kind !== 'death') ||
+    issues[0]
+  return { issues, cause, packets, kicks, lead }
+}
+
+/** A guide card quoted as advice: where it is in the journal and what it is called. */
+export type AdviceCard = { encounter: number; index: number; name: Pair }
+type Advice = { text: Pair; card?: AdviceCard }
+/** The guide card that lists `spell` for this encounter. A spell sits on one card at most. */
+export function cardFor(encounter: number, spell?: number) {
+  const cards = guideFor(encounter)?.mechanics
+  const index = spell && cards ? cards.findIndex((m) => m.ids?.includes(spell)) : -1
+  return index < 0 ? undefined : { encounter, index, card: cards![index] }
+}
+/** The card behind a rule: by its alias when it has one, otherwise by the spell itself. */
+export function ruleCard(rule: Pick<Rule, 'fight' | 'card'>, spell: number) {
+  return cardFor(rule.fight, rule.card ?? spell)
+}
+const cite = (found: ReturnType<typeof cardFor>): Advice | undefined =>
+  found && {
+    text: found.card.how,
+    card: { encounter: found.encounter, index: found.index, name: found.card.name },
+  }
+const quote = (rule: Rule, spell: number): Advice | undefined =>
+  cite(ruleCard(rule, spell)) || (rule.advice && { text: rule.advice })
+/** Every spell with its own advice and where that advice comes from. Read by the tests. */
+export function adviceSources() {
+  return Object.entries(tables).flatMap(([kind, table]) =>
+    Object.entries(table).map(([key, rule]) => ({
+      kind: kind as Cause,
+      spell: +key,
+      fight: rule.fight,
+      label: rule.label,
+      alias: rule.card,
+      card: ruleCard(rule, +key)?.card,
+      literal: rule.advice,
+    })),
+  )
+}
+const general: Pair = [
+  '对照阵亡前的伤害、治疗和护盾记录。若伤害集中在短时间内，提前开启减伤。若持续受到伤害，检查站位和治疗距离。',
+  'Check hit timing, healing, and absorbs before death: mitigate sudden bursts earlier, or verify positioning and healer range for sustained damage.',
+]
+function advise(issue: Finding, f: Fight): Advice {
+  const { event: e, kind } = issue
+  const id = e.spellId || 0
+  const known = (table: Record<number, Rule>, spell = id) =>
+    table[spell]?.fight === f.encounter ? quote(table[spell], spell) : undefined
+  if (kind === 'position') return known(hazards) || { text: general }
+  if (kind === 'spread') return known(splashes) || { text: general }
+  if (kind === 'interrupt')
+    return (
+      known(kickTips) ||
+      // Not a listed kick, yet the guide has a card for this very cast.
+      cite(cardFor(f.encounter, id)) || {
+        text: [
+          '本场曾成功打断同一目标的这项技能。先确认本轮是否需要打断，再核对打断顺序、距离和补位安排。',
+          'This caster was interrupted on this spell earlier in the pull—confirm whether this cast was a priority, then check kick order, range, and backups.',
+        ],
+      }
+    )
+  if (kind === 'raid')
+    return spire[f.encounter]
+      ? { text: spire[f.encounter].tip }
+      : known(blasts) || { text: general }
+  if (kind === 'dispel') return known(curseTips) || { text: general }
+  const h = issue.evidence.filter(didDamage).at(-1),
+    skill = h?.spellId || 0
+  if (h && e.t - h.t <= 1) {
+    if (deathNotes[skill]?.fight === f.encounter) return { text: deathNotes[skill].text }
+    const cause =
+      known(hazards, skill) ||
+      known(fatal, skill) ||
+      known(curseTips, skill) ||
+      known(kickTips, skill)
+    if (cause) return cause
+    if (['近战攻击', 'Melee'].includes(h.spell))
+      return {
+        text: [
+          '回看首领目标和换坦时机，检查连续普攻期间的治疗视野和减伤覆盖。确认仇恨转移原因后再调整分工。',
+          'Verify the boss target and tank-swap timing, checking consecutive swings, healer line of sight, and defensives in replay before inferring a threat loss.',
+        ],
+      }
+  }
+  return { text: general }
+}
+/** How to improve. A guide card's own words wherever one covers the spell. */
+export function adviceFor(issue: Finding, f: Fight, en: boolean) {
+  return advise(issue, f).text[en ? 1 : 0]
+}
+/** The guide card `adviceFor` quotes for this finding, if it quotes one. */
+export function adviceCard(issue: Finding, f: Fight) {
+  return advise(issue, f).card
+}
+/**
+ * The advice as plain text for copied reminders and exports. It names the card when the
+ * card is filed under another ability than the one the finding is titled with.
+ */
+export function adviceText(issue: Finding, f: Fight, en: boolean) {
+  const { text, card } = advise(issue, f)
+  const name = card && (card.name[en ? 1 : 0] || card.name[0])
+  // A death is titled with the hit that killed, as the review and the brief show it.
+  const subject =
+    (issue.kind === 'death' && issue.evidence.filter((x) => x.kind === 'damage').at(-1)) ||
+    issue.event
+  if (!name || name === skillName(subject, en)) return text[en ? 1 : 0]
+  return text[en ? 1 : 0] + (en ? ' (Guide card: ' + name + ')' : '（技能卡：' + name + '）')
+}

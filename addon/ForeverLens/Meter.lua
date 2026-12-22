@@ -1,0 +1,274 @@
+-- Read only Blizzard's post-combat session API. No combat log event hooks.
+local _, F = ...
+if not F.active then return end
+local read, num, str, call, T = F.read, F.number, F.text, F.call, F.T
+-- Lua's length operator can stop before a hole (e.g. 1,2,3,nil,5,6).
+-- Inspect only the keys of this bounded list. Read each item via F.read.
+local function extent(t,cap)
+    local highest,visited=0,0
+    for key in next,t do
+        visited=visited+1
+        if visited>cap then return cap+1 end
+        local i=num(key)
+        if i and i>highest and i%1==0 then
+            if i>cap then return cap+1 end
+            highest=i
+        end
+    end
+    return highest
+end
+local function list(t, cap, metric)
+    -- An unreadable source between two visible members is not an end marker.
+    -- Keep the remaining rows, but never advertise a complete team total.
+    local n=type(t)=="table" and num(call(extent,t,cap)) or nil
+    if metric and (not n or n>cap) then metric.partial=true end
+    local i, limit = 0, math.min(n or 0,cap)
+    return function()
+        while i<limit do
+            i = i + 1
+            local v = read(t, i)
+            if type(v) == "table" then return i, v end
+            if metric then metric.partial=true end
+        end
+    end
+end
+local function meterType(key)
+    local types = Enum and Enum.DamageMeterType
+    if types then return num(types[key]) end
+    return F.metric[key].index
+end
+function F.available()
+    if F.locked() then return nil, T("脱战后更新", "Updates after combat") end
+    local api = C_DamageMeter
+    if not api or not api.GetAvailableCombatSessions then
+        return nil, T("此客户端没有战斗统计接口", "Meter API unavailable")
+    end
+    if api.IsDamageMeterAvailable then
+        local ok, enabled, reason = pcall(api.IsDamageMeterAvailable)
+        if not ok or not F.plain(enabled) then
+            return nil, str(reason) or T("客户端暂未开放统计", "Meter unavailable")
+        end
+    end
+    local raw = call(api.GetAvailableCombatSessions)
+    if type(raw) ~= "table" then return nil, T("战斗分段暂不可读", "Sessions not ready") end
+    local result = {}
+    for _, item in list(raw, 200) do
+        local id = num(read(item, "sessionID"))
+        if id then
+            result[#result + 1] = {
+                id = id, name = str(read(item, "name")) or T("战斗", "Fight"),
+                duration = num(read(item, "durationSeconds"))
+            }
+        end
+    end
+    table.sort(result, function(a, b) return a.id > b.id end)
+    return result
+end
+
+local function recap(id)
+    local entries, last = {}, nil
+    if not id or id <= 0 or not C_DeathRecap then return entries end
+    local raw = call(C_DeathRecap.GetRecapEvents, id)
+    for i, ev in list(raw, 128) do
+        local ts, amount = num(read(ev, "timestamp")), num(read(ev, "amount"))
+        local kind = str(read(ev, "event")) or ""
+        local heal = kind:find("HEAL", 1, true) ~= nil
+        local hit = kind:find("DAMAGE", 1, true) ~= nil
+        local spell = num(read(ev, "spellId")) or num(read(ev, "spellID"))
+        local name, icon = F.spell(spell, str(read(ev, "spellName")), kind == "SWING_DAMAGE")
+        local hp, over = num(read(ev, "currentHP")), num(read(ev, "overkill"))
+        if ts and (not last or ts > last) then last = ts end
+        if amount or spell or kind ~= "" then
+            entries[#entries + 1] = {
+                ts = ts, index = i, heal = heal, hit = hit, amount = amount,
+                name = name, spell = spell, icon = icon, hp = hp, over = over,
+                fatal = hit and (hp == 0 or (over and over > 0)) or false,
+            }
+        end
+    end
+    -- A recap can include healing and absorbs. Never label the last heal as a killing blow.
+    for _, e in ipairs(entries) do
+        if e.ts and last then e.delta = last - e.ts end
+    end
+    table.sort(entries, function(a, b)
+        if a.ts == b.ts then return a.index < b.index end
+        return (a.ts or -1) > (b.ts or -1)
+    end)
+    return entries
+end
+local function spells(snap, key, row)
+    local result, sum = {}, 0
+    local api = C_DamageMeter
+    if not api or not (row.guid or row.cid) then return result end
+    local detail
+    if snap.currentType then
+        detail=call(api.GetCombatSessionSourceFromType,snap.currentType,meterType(key),row.guid,row.cid)
+    else
+        detail=call(api.GetCombatSessionSourceFromID,snap.id,meterType(key),row.guid,row.cid)
+    end
+    for _, e in list(read(detail, "combatSpells"), 500) do
+        local id, amount = num(read(e, "spellID")), num(read(e, "totalAmount"))
+        if amount and amount > 0 then
+            sum=sum+amount
+            local melee = id == 0 and (key == "DamageDone" or key == "DamageTaken")
+            local name, icon = F.spell(id, nil, melee)
+            result[#result+1] = {
+                spell = id, name = name, icon = icon, amount = amount,
+                rate = num(read(e, "amountPerSecond")),
+                avoidable = read(e, "isAvoidable") == true, deadly = read(e, "isDeadly") == true,
+            }
+        end
+    end
+    table.sort(result, function(a,b)
+        if a.amount == b.amount then return a.name < b.name end
+        return a.amount > b.amount
+    end)
+    -- Some clients group pets or sub-spells differently from the source.
+    -- Leave raw spell figures inspectable without claiming shares over 100%.
+    row.conflictingSpells=sum>row.amount
+    if sum>0 and sum<row.amount then row.spellSubtotal=sum end
+    return result
+end
+function F.details(snap, key, row)
+    -- Spell breakdowns for a raid can be costly. Read only the selected row.
+    if row.entries then return row.entries end
+    if F.locked() or snap.demo or not (snap.id or snap.currentType) or snap.expired then return {} end
+    row.entries = spells(snap, key, row)
+    return row.entries
+end
+
+local function readMetric(snap, meta)
+    local key, id, api = meta.key, meterType(meta.key), C_DamageMeter
+    local data = {rows = {}, total = 0, known = false}
+    snap.stats[key] = data
+    if not id or not api then return end
+    local raw
+    if snap.currentType then raw=call(api.GetCombatSessionFromType,snap.currentType,id)
+    else raw=call(api.GetCombatSessionFromID,snap.id,id) end
+    local sources = read(raw, "combatSources")
+    if type(sources) ~= "table" then return end
+    data.known = true
+    local duration = num(read(raw, "durationSeconds"))
+    if not snap.duration and duration and duration>0 then snap.duration=duration end
+    local deaths = key == "Deaths"
+    local seen = {}
+    for i, src in list(sources, 250, data) do
+        local guid, name = str(read(src, "sourceGUID")), str(read(src, "name"))
+        local rid, t = num(read(src, "deathRecapID")), num(read(src, "deathTimeSeconds"))
+        local amount = num(read(src, "totalAmount"))
+        local mine = read(src, "isLocalPlayer") == true
+        local cid = num(read(src, "sourceCreatureID"))
+        local keyID = guid or name or (mine and "$me") or nil
+        local hasRecap = rid and rid > 0
+        local deathKey = hasRecap and rid or (keyID and t and t > 0 and (keyID .. "/" .. t))
+        local validDeath = deaths and deathKey and not seen[deathKey]
+        if validDeath or (not deaths and amount and amount > 0) then
+            if validDeath then
+                seen[deathKey] = true
+                if not hasRecap or not t then data.partial = true end
+            end
+            local row = {
+                guid = guid, cid = cid, mine = mine, person = keyID, order = i,
+                name = name, class = str(read(src, "classFilename")), time = deaths and t or nil,
+                amount = deaths and 1 or amount, rate = meta.rate and num(read(src, "amountPerSecond")) or nil,
+                rid = deaths and hasRecap and rid or nil,
+            }
+            if keyID and not snap.alias[keyID] then
+                snap.people = snap.people + 1
+                snap.alias[keyID] = snap.people
+            end
+            if validDeath then
+                row.entries = recap(row.rid)
+                local recent
+                for _, e in ipairs(row.entries) do
+                    if e.hit and e.fatal then row.lastHit = e; break end
+                    if e.hit and e.delta and e.delta <= 1 and not recent then recent = e end
+                end
+                row.lastHit = row.lastHit or recent
+                -- A meter death row alone can include a hunter's Feign Death.
+                -- Retain the record, but require a fatal hit for that class
+                -- before using it in a death cluster or calling out a mechanic.
+                if not hasRecap or (row.class == "HUNTER" and not (row.lastHit and row.lastHit.fatal)) then
+                    row.unconfirmed = true
+                    data.pending = (data.pending or 0) + 1
+                    data.partial = true
+                end
+            end
+            data.rows[#data.rows+1] = row
+            if not row.unconfirmed then data.total = data.total + row.amount end
+        elseif not deaths and not amount then
+            data.partial = true
+        elseif deaths and (not rid or rid <= 0) then
+            data.partial = true
+        end
+    end
+    if not deaths then
+        local total = num(read(raw, "totalAmount"))
+        if total and total~=data.total then
+            data.reported, data.partial = total, true
+        end
+    end
+end
+local function rank(snap,meta)
+    local data=snap.stats[meta.key]
+    local deaths=meta.key=="Deaths"
+    -- Use a single positive session duration across all fallback rates. A
+    -- late metric may be the first one that exposes durationSeconds.
+    if meta.rate then
+        data.byAmount=true
+        for _,row in ipairs(data.rows) do
+            if not row.rate or row.rate==0 then
+                row.rate=snap.duration and row.amount/snap.duration or nil
+            end
+            if row.rate then data.byAmount=false end
+        end
+    end
+    table.sort(data.rows, function(a,b)
+        if deaths then
+            if a.time == b.time then return a.order < b.order end
+            return (a.time or math.huge) < (b.time or math.huge)
+        end
+        local x,y=a.amount,b.amount
+        if meta.rate and not data.byAmount then
+            x,y=a.rate or -1,b.rate or -1
+        end
+        if x == y then return a.order < b.order end
+        return x > y
+    end)
+end
+function F.snapshot(info)
+    if F.locked() or not info or not (info.id or info.currentType) then return end
+    local s = {
+        id = info.id, name = info.name, result = info.result, encounter = info.encounter, currentType=info.currentType,
+        duration = info.duration and info.duration>0 and info.duration or nil,
+        size = info.size, stats = {}, alias = {}, people = 0,
+        at = F.text(F.call(date, "%H:%M")),
+    }
+    for _, meta in ipairs(F.metrics) do readMetric(s, meta) end
+    for _, meta in ipairs(F.metrics) do rank(s,meta) end
+    F.review(s)
+    return s
+end
+
+function F.hasMeterRows(s)
+    return s and s.stats and #s.stats.DamageDone.rows+#s.stats.HealingDone.rows+#s.stats.DamageTaken.rows>0
+end
+-- Current is a volatile, independent view. Never use Overall, synthesize
+-- a session ID or attach a result to a segment based only on its duration.
+function F.peekCurrent(p)
+    local key = Enum and Enum.DamageMeterSessionType and num(Enum.DamageMeterSessionType.Current)
+    if not key or F.locked() or F.hint or not C_DamageMeter or not C_DamageMeter.GetCombatSessionFromType
+        or not p.duration or p.duration<5 then return end
+    local s=F.snapshot({currentType=key,name=T("当前统计 · 未关联","Current meter · Unlinked")})
+    if not s or not s.duration or math.abs(s.duration-p.duration)>math.max(4,p.duration*.05) then return end
+    if F.hasMeterRows(s) then return s end
+end
+
+function F.displayName(s, row)
+    if not row then return "—" end
+    if row.check then return row.label end
+    if row.mine and (F.db.hideNames or not row.name) then return F.me end
+    if row.name and not F.db.hideNames then return row.name end
+    local alias = row.person and s.alias[row.person]
+    return alias and (T("成员 ", "Member ") .. alias) or T("身份未提供", "Unidentified")
+end

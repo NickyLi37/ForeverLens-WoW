@@ -1,0 +1,122 @@
+// All t and duration fields are in seconds from the beginning of this pull.
+export type Metric = 'damage' | 'heal' | 'taken'
+export type Sample = {
+  t: number
+  x: number
+  y: number
+  hp: number
+  max: number
+  facing: number
+  power?: number
+  cap?: number
+  resource?: number
+  level?: number
+}
+export type Actor = {
+  id: string
+  name: string
+  kind: 'player' | 'boss' | 'enemy' | 'pet' | 'other'
+  owner?: string
+  spec?: number
+  /** Snapshot only. An empty array and a missing COMBATANT_INFO block are distinct. */
+  opening?: { spell: number; stacks: number; caster?: string }[]
+  /** Earlier observations, separate from the raw snapshot. Times are relative to pull. */
+  flaskAtPull?: {
+    spell: number
+    origin: 'aura' | 'previous'
+    seen: number
+    until: number
+    caster?: string
+  }
+  /** Successful casts before the encounter marker, including earlier lines at t = 0. */
+  prep?: { t: number; spell: number; end?: number }[]
+  /** Nineteen slots in log order. `enchant` is permanent, `temp` an oil, stone or poison. */
+  gear?: { id: number; ilvl: number; enchant?: number; temp?: number }[]
+  attributes?: {
+    strength: number
+    agility: number
+    stamina: number
+    intellect: number
+    spirit: number
+    armor: number
+  }
+  talents?: { node: number; rank: number }[]
+  samples: Sample[]
+}
+export type EventKind =
+  | 'damage'
+  | 'heal'
+  | 'absorb'
+  | 'cast'
+  | 'start'
+  | 'death'
+  | 'interrupt'
+  | 'dispel'
+  | 'buff'
+  | 'debuff'
+  | 'remove'
+  | 'resurrect'
+  | 'miss'
+export type LogEvent = {
+  t: number
+  kind: EventKind
+  src: string
+  dst: string
+  spell: string
+  spellId?: number
+  aura?: 'buff' | 'debuff'
+  stackDown?: boolean
+  periodic?: boolean
+  raw?: number
+  blocked?: number
+  resisted?: number
+  amount?: number
+  excess?: number
+  crit?: boolean
+  extra?: string
+  extraId?: number
+  // The client can emit UNIT_DIED well after a priest's fatal hit.
+  loggedAt?: number
+  // For effective team totals, record the credited player's id in each applicable field.
+  damage?: string
+  heal?: string
+  taken?: string
+}
+export type Fight = {
+  id: string
+  file: string
+  zone: string
+  mapId?: number
+  subzone?: string
+  markers?: { t: number; icon: number; x: number; y: number; end?: number }[]
+  encounter: number
+  name: string
+  started: string // local YYYY-MM-DDTHH:mm:ss.SSS
+  duration: number
+  difficulty: number
+  size: number
+  result: 'kill' | 'wipe' | 'partial' | 'pack'
+  actors: Actor[]
+  events: LogEvent[]
+  /** Consumable power effects do not count as casts, heals or damage. */
+  restores?: {
+    t: number
+    who: string
+    spell: number
+    amount: number
+    waste: number
+    power: number
+  }[]
+  advanced: boolean
+  /** Mixed v22 streams with individual swings lacking a matching landed event. */
+  meleeFallback?: number
+}
+export type RecordingGap = { from: string; to: string; mapId: number }
+export type Parsed = {
+  project?: number
+  fights: Fight[]
+  version: number
+  lines: number
+  warnings: string[]
+  gaps?: RecordingGap[]
+}

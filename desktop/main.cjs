@@ -1,0 +1,97 @@
+const { app, BrowserWindow, ipcMain, session, safeStorage, shell } = require('electron')
+const { pathToFileURL } = require('node:url')
+const path = require('node:path')
+const { assistant } = require('./assistant.cjs')
+const { referenceURL } = require('./guide-links.cjs')
+const { desktop } = require('./host.cjs')
+const home = path.join(__dirname, '../dist/ForeverLens.html')
+const sites = {
+  wowhead: 'https://www.wowhead.com/forever',
+  wow: 'https://worldofwarcraft.blizzard.com/en-us/forever',
+  wcl: 'https://forever.warcraftlogs.com/',
+}
+app.setName('ForeverLens')
+app.setAppUserModelId('org.foreverlens.desktop')
+let win
+function main() {
+  const ai = assistant(app.getPath('userData'), safeStorage)
+  const actions = {
+    settings: ai.status,
+    configure: ai.configure,
+    forget: ai.clear,
+    ask: ai.query,
+    cancel: ai.cancel,
+    reference: async (key) => {
+      const reference = referenceURL(key)
+      if (reference) {
+        await shell.openExternal(reference)
+        return
+      }
+      if (typeof key === 'string' && /^(item|spell)=[1-9][0-9]{0,8}$/.test(key)) {
+        await shell.openExternal('https://www.wowhead.com/forever/' + key)
+        return
+      }
+      if (typeof key !== 'string' || !Object.hasOwn(sites, key)) throw Error('未知资料地址')
+      await shell.openExternal(sites[key])
+    },
+  }
+  createWindow()
+  Object.assign(actions, desktop(win, ai.cancel))
+  for (const [name, fn] of Object.entries(actions))
+    ipcMain.handle(name, async (e, arg) => {
+      if (
+        !win || win.isDestroyed() ||
+        e.sender !== win.webContents ||
+        e.senderFrame !== win.webContents.mainFrame ||
+        e.senderFrame?.url !== pathToFileURL(home).href
+      )
+        return { ok: false, error: '来源无效' }
+      try {
+        return { ok: true, data: await fn(arg) }
+      } catch (error) {
+        if (error?.syscall || error?.path)
+          return { ok: false, error: '请检查本机文件与访问权限 / Check local files and permissions.' }
+        return { ok: false, error: String(error.message || '操作失败').slice(0, 400) }
+      }
+    })
+  win.on('closed', () => ai.cancel())
+  win.loadFile(home)
+}
+function createWindow() {
+  session.defaultSession.setPermissionRequestHandler((_w, _p, done) => done(false))
+  session.defaultSession.setPermissionCheckHandler(() => false)
+  session.defaultSession.on('will-download', (_e, item) => {
+    if (!item.getURL().startsWith('blob:')) item.cancel()
+  })
+  win = new BrowserWindow({
+    width: 1510,
+    height: 986,
+    minWidth: 1040,
+    minHeight: 720,
+    backgroundColor: '#0e1116',
+    title: '无限战纪 · ForeverLens',
+    icon: path.join(__dirname, 'brand.ico'),
+    show: false,
+    webPreferences: {
+      additionalArguments: [
+        '--fl-languages=' + app.getPreferredSystemLanguages().filter((s) => /^[a-z0-9_-]+$/i.test(s)).join(','),
+      ],
+      backgroundThrottling: !process.argv.includes('--test-hidden'),
+      sandbox: true,
+      nodeIntegration: false,
+      contextIsolation: true,
+      webSecurity: true,
+      spellcheck: false,
+      webviewTag: false,
+      preload: path.join(__dirname, 'preload.cjs'),
+    },
+  })
+  win.setMenu(null)
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', (e) => e.preventDefault())
+  win.webContents.on('will-attach-webview', (e) => e.preventDefault())
+  if (!process.argv.includes('--test-hidden')) win.once('ready-to-show', () => win.show())
+}
+if (!app.requestSingleInstanceLock()) app.quit()
+else app.whenReady().then(main)
+app.on('window-all-closed', () => app.quit())

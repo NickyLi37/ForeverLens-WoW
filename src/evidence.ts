@@ -1,0 +1,383 @@
+import { clock, kinds, describe, roster, fmt, summarize } from './analysis.ts'
+import type { Fight, LogEvent } from './model.ts'
+import { findEvents, type Query } from './finder.ts'
+import { maskMentions } from './playerNames.ts'
+import { language, t, spellAlias, englishTerm } from './locale.ts'
+import { reviewFight, adviceText } from './reviewRules.ts'
+import { supplyAnswer } from './supplyReport.ts'
+import { deathPacket } from './playerStats.ts'
+import type { Roster } from './analysis.ts'
+
+function wipeReport(f: Fight, r: Roster) {
+  const en = language()
+  if (f.result !== 'wipe')
+    return en
+      ? 'This pull was not logged as a wipe. Select a failed attempt first.'
+      : '本场不是团灭记录，请先选择一次未击杀的尝试。'
+  const { cause, lead } = reviewFight(f, r)
+  if (!cause)
+    return en
+      ? 'No recorded deaths—the boss may have reset early or the log may be incomplete.'
+      : '没有阵亡记录（可能提前脱战重置或日志不完整），无法判定团灭原因。'
+  const { first, cluster, common } = cause
+  const lines = [
+    clock(first.death.t, true) +
+      ' · ' +
+      (en ? 'First death was ' : '首次阵亡 · ') +
+      r.name(first.death.dst),
+  ]
+  if (cluster.length) {
+    lines.push(
+      clock(cluster[0].death.t, true) +
+        ' · ' +
+        (en
+          ? cluster.length + ' players died within 8 seconds.'
+          : '8 秒内有 ' + cluster.length + ' 人阵亡。'),
+    )
+    if (common.length) {
+      const skill = en ? englishTerm(common[0].spell) : common[0].spell
+      lines.push(
+        en
+          ? skill + ' was the last recorded hit on ' + common.length + ' players.'
+          : common.length + ' 人阵亡前的最后一击来自「' + skill + '」。',
+      )
+    }
+  } else lines.push(en ? 'There was no clear cluster of deaths.' : '未出现集中减员。')
+  if (lead && lead.kind !== 'death' && lead.deaths.length) {
+    const skill = en ? englishTerm(lead.event.spell) : lead.event.spell
+    lines.push(
+      clock(lead.event.t, true) +
+        ' · ' +
+        (en ? 'Check ' : '优先核对 ') +
+        skill +
+        (lead.kind === 'interrupt'
+          ? en
+            ? ' completed without a matched interrupt.'
+            : ' 漏断，未匹配到成功打断。'
+          : ''),
+    )
+    lines.push(adviceText(lead, f, en))
+  }
+  lines.push(
+    en
+      ? 'A last hit is only a starting point—verify the timeline and assignments in Wipe Review.'
+      : '请在「机制复盘」中对照时间轴和战术分工，核对阵亡原因。',
+  )
+  return lines.join('\n')
+}
+const wipeQuestion = (q: string) =>
+  /灭团|团灭|灭了|灭的|灭队|抓战犯|机制复盘|機制復盤|滅團|團滅|滅了|滅的|滅隊|抓戰犯|\bwip(?:e|ed|es|ing)\b/i.test(q)
+
+export function evidence(f: Fight, q: Query, question: string, hidden = false) {
+  const en = language()
+  const r = roster(f, true),
+    plain = roster(f, false)
+  const filter = findEvents(f, hidden ? r : plain, q)
+  const deaths = r.deaths.map((d) => {
+    const packet = deathPacket(f, d)
+    return {
+      time: clock(d.t, true),
+      who: r.name(d.dst),
+      taken: packet.damage,
+      healing: packet.heal,
+      absorb: packet.absorb,
+      last: packet.entries
+        .filter((e) => e.kind === 'damage' || e.kind === 'heal')
+        .slice(-6)
+        .map(row),
+    }
+  })
+  function row(e: LogEvent) {
+    if (!en) return clock(e.t, true) + ' ' + describe(e, r)
+    if (e.kind === 'death') return clock(e.t, true) + ' ' + r.name(e.dst) + ' died'
+    return [
+      clock(e.t, true),
+      r.name(e.src),
+      englishTerm(kinds[e.kind]),
+      englishTerm(e.spell),
+      e.extra && englishTerm(e.extra),
+      e.dst && r.name(e.dst) !== '—' ? '→ ' + r.name(e.dst) : '',
+      e.amount != null ? fmt(e.amount) : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+  }
+  const bySpell = new Map<
+    string,
+    { amount: number; hits: number; max: number; time: string; players: Set<string> }
+  >()
+  for (const e of filter)
+    if (e.taken) {
+      const item = bySpell.get(e.spell) ?? {
+        amount: 0,
+        hits: 0,
+        max: 0,
+        time: '',
+        players: new Set<string>(),
+      }
+      item.amount += e.amount || 0
+      item.hits++
+      item.players.add(e.dst)
+      if ((e.amount || 0) > item.max) {
+        item.max = e.amount!
+        item.time = clock(e.t, true)
+      }
+      bySpell.set(e.spell, item)
+    }
+  const hits = [...bySpell]
+    .sort((a, b) => b[1].amount - a[1].amount)
+    .slice(0, 20)
+    .map(([spell, x]) => ({
+      spell: en ? englishTerm(spell) : spell,
+      ...x,
+      players: x.players.size,
+    }))
+  const { safe, mentioned } = maskMentions(question, f.actors, plain.name, r.name, en)
+  const selected = f.actors.filter(
+    (a) =>
+      a.kind === 'player' &&
+      ((!hidden && mentioned.has(a.id)) ||
+        question.includes(r.name(a.id)) ||
+        a.id === q.credit ||
+        a.id === q.who ||
+        a.id === q.src ||
+        a.id === q.dst),
+  )
+  const focus = selected.length
+    ? filter.filter((e) =>
+        selected.some((a) => [e.src, e.dst, e.damage, e.heal, e.taken].includes(a.id)),
+      )
+    : filter
+  const group = (key: 'damage' | 'heal' | 'taken') => {
+    const by = new Map<string, { sum: number; count: number; at: number; peak: number }>()
+    for (const e of focus)
+      if (e[key] && (!selected.length || selected.some((a) => a.id === e[key]))) {
+        const name =
+          (en ? englishTerm(e.spell) : e.spell) + ' ' + (e.spellId ? '#' + e.spellId : '')
+        const value = by.get(name) ?? { sum: 0, count: 0, at: e.t, peak: 0 }
+        value.sum += e.amount || 0
+        value.count++
+        if ((e.amount || 0) > value.peak) {
+          value.peak = e.amount || 0
+          value.at = e.t
+        }
+        by.set(name, value)
+      }
+    return [...by]
+      .sort((a, b) => b[1].sum - a[1].sum)
+      .slice(0, 12)
+      .map(([name, x]) => ({
+        name,
+        sum: x.sum,
+        count: x.count,
+        peak: x.peak,
+        time: clock(x.at, true),
+      }))
+  }
+  const output = group('damage'),
+    healing = group('heal'),
+    taken = group('taken')
+  const overall = summarize(f)
+  const context = {
+    副本: f.zone,
+    首领: f.name,
+    时长秒: f.duration,
+    结果: f.result,
+    整场合计: overall.total,
+    涉及成员整场: selected.map((a) => ({ 成员: r.name(a.id), ...overall.rows.get(a.id) })),
+    筛选时间秒: [q.from || 0, q.to ?? f.duration],
+    已筛选条数: filter.length,
+    涉及成员匹配条数: focus.length,
+    筛选内输出前12项: output,
+    筛选内有效治疗前12项: healing,
+    筛选内承伤前12项: taken,
+    匹配承伤按技能降序: hits,
+    整场阵亡前8秒: deaths.slice(0, 10),
+    整场首领技能前50条: r.spells.slice(0, 50).map(row),
+    打断驱散复活前30条: r.tools.slice(0, 30).map(row),
+    筛选样本前35条: focus.slice(0, 35).map(row),
+  }
+  const report = wipeQuestion(question)
+    ? wipeReport(f, r)
+    : supplyAnswer(
+        f,
+        r,
+        question,
+        selected.map((a) => a.id),
+        q,
+        en,
+      )
+  const summary = en
+    ? {
+        instance: englishTerm(f.zone),
+        boss: englishTerm(f.name),
+        seconds: f.duration,
+        result: f.result,
+        total: overall.total,
+        selectedPlayers: selected.map((a) => ({ player: r.name(a.id), ...overall.rows.get(a.id) })),
+        rangeSeconds: [q.from || 0, q.to ?? f.duration],
+        filtered: filter.length,
+        selectedEvents: focus.length,
+        topDamage: output,
+        topEffectiveHealing: healing,
+        topDamageTaken: taken,
+        incomingBySpell: hits,
+        first10DeathsWithPrior8s: deaths.slice(0, 10),
+        first50BossCasts: context.整场首领技能前50条,
+        first30InterruptsDispelsAndResurrections: context.打断驱散复活前30条,
+        first35Matches: context.筛选样本前35条,
+      }
+    : context
+  const preview =
+    (en ? 'Question\n' : '问题：') +
+    safe +
+    (en
+      ? '\nSelected log evidence. Long lists are truncated.\n'
+      : '\n以下为本场数据，技能与事件列表按注明的条数截取。\n') +
+    (report ? report + '\n' : '') +
+    JSON.stringify(summary, null, 2).slice(0, 35000)
+  return { preview, deaths, hits, r, output, healing, taken, selected, focus, report, row }
+}
+export function tips(f: Fight, q: Query, s: string, hidden = false) {
+  const en = language()
+  const { r, deaths, hits, output, healing, taken, selected, focus, report, row } = evidence(
+    f,
+    q,
+    s,
+    hidden,
+  )
+  if (report) return report
+  const members = selected.map((a) => r.name(a.id)).join(en ? ', ' : '、')
+  const stats = (rows: typeof output, label: string) =>
+    en
+      ? (members || 'Team') +
+        ' · ' +
+        englishTerm(label) +
+        ' · Top 12 matching abilities\n' +
+        (rows
+          .map(
+            (x) =>
+              x.time +
+              '  ' +
+              x.name +
+              '  ' +
+              fmt(x.sum) +
+              ' total, ' +
+              x.count +
+              ' events, ' +
+              fmt(x.peak) +
+              ' peak',
+          )
+          .join('\n') || 'No results.')
+      : (members || '团队') +
+        ' · 当前筛选内' +
+        label +
+        '（前 12 项）\n' +
+        (rows
+          .map(
+            (x) =>
+              x.time +
+              '　' +
+              x.name +
+              '　合计 ' +
+              fmt(x.sum) +
+              '，' +
+              x.count +
+              ' 次，峰值 ' +
+              fmt(x.peak),
+          )
+          .join('\n') || '无匹配记录。')
+  if (/死|阵亡|倒地|倒了|died|death|dead/i.test(s))
+    return deaths.length
+      ? deaths
+          .map((d) =>
+            en
+              ? d.time +
+                '  ' +
+                d.who +
+                ' died. Previous 8 seconds included ' +
+                fmt(d.taken) +
+                ' damage taken, ' +
+                fmt(d.healing) +
+                ' healing and ' +
+                fmt(d.absorb) +
+                ' absorbed.\n' +
+                d.last.join('\n')
+              : d.time +
+                '　' +
+                d.who +
+                ' 阵亡。前 8 秒受伤 ' +
+                fmt(d.taken) +
+                '，获得治疗 ' +
+                fmt(d.healing) +
+                '，吸收 ' +
+                fmt(d.absorb) +
+                '。\n' +
+                d.last.join('\n'),
+          )
+          .join('\n\n')
+      : t('整场没有记录到成员阵亡。')
+  if (/打断|驱散|复活|interrupt|dispel|resurrect/i.test(s))
+    return (
+      r.tools.map(row).join('\n') ||
+      (en ? 'No interrupts, dispels or resurrections recorded.' : '没有打断、驱散或复活记录。')
+    )
+  if (/治疗|加血|奶量|hps|healing/i.test(s)) return stats(healing, '有效治疗')
+  if (/输出|打了多少|dps|damage done/i.test(s) || (/伤害/.test(s) && !/承伤|受到|受伤/.test(s)))
+    return stats(output, '伤害输出')
+  if (members && /承伤|受伤|受到|damage taken/i.test(s)) return stats(taken, '承伤')
+  if (/伤害|承伤|受伤|damage/i.test(s))
+    return (
+      hits
+        .slice(0, 8)
+        .map((h) =>
+          en
+            ? h.time +
+              '  ' +
+              h.spell +
+              '  ' +
+              fmt(h.amount) +
+              ' total, ' +
+              h.hits +
+              ' hits on ' +
+              h.players +
+              ' players, ' +
+              fmt(h.max) +
+              ' peak.'
+            : h.time +
+              '　' +
+              h.spell +
+              ' 合计 ' +
+              fmt(h.amount) +
+              '，' +
+              h.hits +
+              ' 次命中 ' +
+              h.players +
+              ' 人，单次峰值 ' +
+              fmt(h.max) +
+              '。',
+        )
+        .join('\n') || t('当前筛选下没有成员承伤。')
+    )
+  if (!/首领|boss/i.test(s)) {
+    const question = s.toLowerCase()
+    const lines = focus.filter((e) =>
+      [e.spell, e.extra].some(
+        (name) =>
+          name &&
+          [name, spellAlias(name)].some((term) => term && question.includes(term.toLowerCase())),
+      ),
+    )
+    if (lines.length)
+      return (
+        (en
+          ? lines.length + ' matches. Showing up to 40 events.\n'
+          : '在筛选范围内找到 ' + lines.length + ' 条记录，最多列出 40 条。\n') +
+        lines.slice(0, 40).map(row).join('\n')
+      )
+    return t(
+      '本地速查支持合剂、药水、符文、技能全名、阵亡、承伤、输出、治疗、首领施法和打断驱散。复杂问题可以发送给自己配置的模型。',
+    )
+  }
+  return r.spells.slice(0, 40).map(row).join('\n') || t('没有首领施法记录。')
+}

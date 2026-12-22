@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import { catalog, zoneArtKey } from '../src/catalog.ts'
+import { classes } from '../src/analysis.ts'
+import { profile } from '../art/profile.mjs'
+import supplies from '../src/consumables.json' with { type: 'json' }
+
+test('构建只使用完整版美术，职业与已知消耗品都有实图', () => {
+  assert.equal(profile, 'full')
+  const { urls, spells } = JSON.parse(readFileSync('art/manifest.json'))
+  for (const key of Object.keys(classes)) assert.ok(urls['class/' + key])
+  for (const id of Object.keys(supplies)) assert.ok(urls['spell/' + spells[id]], id)
+})
+
+test('插件版本与许可证匹配，团本肖像与完整原图集一致', () => {
+  const pkg = JSON.parse(readFileSync('package.json'))
+  const addon = 'addon/ForeverLens/'
+  assert.equal(readFileSync(addon + 'LICENSE', 'utf8'), readFileSync('LICENSE', 'utf8'))
+  assert.ok(readFileSync(addon + 'Core.lua', 'utf8').includes('F.version = "' + pkg.version + '"'))
+  assert.ok(readFileSync(addon + 'ForeverLens.toc', 'utf8').includes('## Version: ' + pkg.version))
+  const atlas = readFileSync(addon + 'RaidFaces.tga')
+  assert.equal(atlas.length, 18 + 512 * 256 * 4)
+  assert.deepEqual(atlas, readFileSync('art/raid-faces.tga'))
+  assert.match(readFileSync(addon + 'NOTICE', 'utf8'), /Blizzard/)
+})
+
+test('插件安装清单覆盖 32 组场景、全部肖像与指标图标，每个纹理格都有有效图像', async () => {
+  const { default: addon } = await import('../desktop/addon.cjs')
+  const { entries } = addon.readPayload('addon/ForeverLens')
+  const files = new Map(entries)
+  assert.equal(files.size, entries.length)
+  const texture = (name, width, height) => {
+    const buf = files.get(name + '.tga')
+    assert.ok(buf, name)
+    assert.equal(buf.length, 18 + width * height * 4, name)
+    assert.equal(buf[2], 2)
+    assert.equal(buf.readUInt16LE(12), width)
+    assert.equal(buf.readUInt16LE(14), height)
+    assert.equal(buf[16], 32)
+    assert.equal(buf[17], 0x28)
+    return buf.subarray(18)
+  }
+  const zones = new Map(catalog.map((b) => [zoneArtKey(b.zone), b.raid]))
+  assert.equal(zones.size, 32)
+  for (const [key, raid] of zones) {
+    const art = texture('Scene' + key, 512, raid ? 256 : 128)
+    assert.ok(
+      art.some((value, i) => i % 4 === 3 && value > 127),
+      key,
+    )
+    assert.ok(
+      art.some((value, i) => i % 4 === 0 && value !== art[0]),
+      key,
+    )
+  }
+  const checkCell = (buf, i, size) => {
+    const cols = 512 / size
+    const colors = new Set()
+    let visible = 0
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const j = ((Math.floor(i / cols) * size + y) * 512 + (i % cols) * size + x) * 4
+        if (buf[j + 3] > 64) visible++
+        colors.add(buf.readUInt32LE(j))
+      }
+    assert.ok(
+      visible > 15 && colors.size > (buf.length === 512 * 64 * 4 ? 1 : 4),
+      'Empty image at tile ' + i,
+    )
+  }
+  const dungeons = [texture('DungeonFaces1', 512, 256), texture('DungeonFaces2', 512, 256)]
+  for (let i = 0; i < catalog.filter((b) => !b.raid).length; i++)
+    checkCell(dungeons[Math.floor(i / 128)], i % 128, 32)
+  const bosses = texture('RaidFaces', 512, 256)
+  for (let i = 0; i < catalog.filter((b) => b.raid).length; i++) checkCell(bosses, i, 64)
+  const icons = texture('Glyphs', 512, 64)
+  for (let i = 0; i < 32; i++) checkCell(icons, i, 32)
+  const shapes = texture('Shapes', 128, 64)
+  const alpha = shapes.filter((_, i) => i % 4 === 3)
+  assert.ok(alpha.includes(0) && alpha.includes(255), 'Missing transparent or filled regions')
+  assert.ok(
+    alpha.some((v) => v > 0 && v < 255),
+    'Missing antialiased edges',
+  )
+})

@@ -1,0 +1,203 @@
+-- Small WoW surface for testing the real TOC and UI outside the client.
+UIObjects, Chats, Subscriptions, Queued = {}, {}, {}, {}
+Clock, Combat, Restriction, Logging, LogWrites, ApiCalls, Violations = 200, false, false, false, {}, 0, 0
+Zone, InstanceID, Advanced, WallClock = "none", 0, "1", "21:42"
+Sessions, Data, Details, Recaps, Available = {}, {}, {}, {}, true
+Enum = {DamageMeterType={DamageDone=0,HealingDone=2,Absorbs=4,Interrupts=5,Dispels=6,DamageTaken=7,AvoidableDamageTaken=8,Deaths=9},
+    AddOnRestrictionType={Combat=1,Encounter=2}}
+WOW_PROJECT_CAMELOT = 18
+UISpecialFrames, SlashCmdList = {}, {}
+RAID_CLASS_COLORS = {MAGE={r=.25,g=.78,b=.92},PRIEST={r=1,g=1,b=1},WARRIOR={r=.78,g=.61,b=.43},
+  DRUID={r=1,g=.49,b=.04},ROGUE={r=1,g=.96,b=.41},HUNTER={r=.67,g=.83,b=.45}}
+function print(msg) Chats[#Chats+1] = msg end
+function GetLocale() return LOCALE end
+function GetTime() return Clock end
+function date() return WallClock end
+function InCombatLockdown() return Combat end
+function UnitAffectingCombat() return Combat end
+function IsEncounterInProgress() return false end
+function GetInstanceInfo() return "Test",Zone,nil,nil,nil,nil,nil,InstanceID end
+function LoggingCombat(...)
+    if select("#",...)>0 then
+        if Combat then Violations=Violations+1 end
+        Logging = (...) and true or false
+        LogWrites[#LogWrites+1] = Logging
+    end
+    return Logging
+end
+local function poison() Violations=Violations+1; error("secret data used") end
+SECRET = setmetatable({}, {__tostring=poison,__index=poison,__add=poison,__concat=poison,__lt=poison,__le=poison,__eq=poison})
+function issecretvalue(v) return rawequal(v,SECRET) end
+C_CVar = {GetCVar=function(key) assert(key=="advancedCombatLogging"); return Advanced end}
+C_RestrictedActions = {IsAddOnRestrictionActive=function() return Restriction end}
+C_Timer = {After=function(delay, fn) Queued[#Queued+1] = {t=Clock+delay,fn=fn} end}
+function advance(seconds)
+    local untilTime = Clock+seconds
+    local total = 0
+    while true do
+        local idx, t = 0, math.huge
+        for i, item in ipairs(Queued) do if item.t<t then t=item.t; idx=i end end
+        if idx==0 or t>untilTime then break end
+        Clock = t
+        local job = table.remove(Queued,idx)
+        total = total+1; assert(total<100, "timer loop")
+        job.fn()
+    end
+    Clock = untilTime
+end
+local function checkApi()
+    ApiCalls=ApiCalls+1
+    if Combat or Restriction or F.encounter then Violations=Violations+1; error("in combat") end
+end
+C_DamageMeter = {
+    IsDamageMeterAvailable=function() checkApi(); return Available, "Unavailable" end,
+    GetAvailableCombatSessions=function() checkApi(); return Sessions end,
+    GetCombatSessionFromID=function(sid,k)
+        checkApi()
+        if BrokenMetric==k then error("read failed") end
+        return Data[sid] and Data[sid][k]
+    end,
+    GetCombatSessionSourceFromID=function(sid,k,g,c)
+        checkApi()
+        return Details[sid] and Details[sid][k] and Details[sid][k][g]
+    end,
+}
+C_Spell = {GetSpellName=function(id)
+    return id==1294728 and "星辰坠落" or "Spell " .. id
+end, GetSpellTexture=function(id) return 12000+id end}
+C_DeathRecap = {GetRecapEvents=function(r) checkApi();return Recaps[r] end}
+
+local obj = {}
+local function object(kind, parent, name, strata)
+    local t = setmetatable({kind=kind, parent=parent, scripts={}, shown=true, enabled=true,
+        nameID=name, layer=strata, scale=1, w=0,h=0,x=0,y=0, id=#UIObjects+1}, {__index=obj})
+    if name then _G[name]=t end
+    UIObjects[#UIObjects+1]=t
+    return t
+end
+function obj:RegisterEvent(e) Subscriptions[e] = self end
+function obj:UnregisterEvent(e) if Subscriptions[e]==self then Subscriptions[e]=nil end end
+function obj:SetScript(k,fn) self.scripts[k]=fn end
+function obj:Show() self.shown=true end
+function obj:Hide() self.shown=false; if self.scripts.OnHide then self.scripts.OnHide(self) end end
+function obj:SetShown(shown)
+    if self.shown and not shown and self.scripts.OnHide then self.scripts.OnHide(self) end
+    self.shown=shown
+end
+function obj:IsShown() return self.shown end
+function obj:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
+function obj:SetSize(w,h) self.w,self.h=w,h end
+function obj:SetScale(s) self.scale=s end
+function obj:GetScale() return self.scale end
+function obj:SetWidth(w) self.w=w end
+function obj:SetHeight(h) self.h=h end
+function obj:GetWidth() return self.w end
+function obj:GetHeight() return self.h end
+function obj:GetCenter() return self.w/2,self.h/2 end
+function obj:GetFrameLevel() return self.level or 1 end
+function obj:SetFrameLevel(level) self.level=level end
+function obj:SetPoint(at,rel,point,x,y) self.at,self.x,self.y=at,x,-y end
+function obj:CreateFontString(_,layer) return object("text",self,nil,layer) end
+function obj:CreateTexture(_,layer) return object("texture",self,nil,layer) end
+function obj:CreateMaskTexture() return object("mask",self) end
+function obj:AddMaskTexture(mask) self.mask=mask end
+function obj:SetAllPoints(relative)
+    self.x,self.y,self.w,self.h=relative.x,relative.y,relative.w,relative.h
+    if relative==self.parent then self.x,self.y=0,0 end
+end
+function obj:SetColorTexture(r,g,b,a) self.fill={r,g,b,a} end
+function obj:SetTextColor(r,g,b) self.color={r,g,b} end
+function obj:SetTexture(id) self.iconID=id end
+function obj:SetTexCoord(...) self.uv={...} end
+function obj:SetDesaturated(v) self.desaturated=v end
+function obj:SetVertexColor(r,g,b,a) self.vertex={r,g,b,a} end
+function obj:SetAutoFocus(value) self.autoFocus=value end
+function obj:SetFocus() self.focused=true end
+function obj:ClearFocus() self.focused=false end
+function obj:HighlightText() self.selected=self.text end
+function obj:SetText(text)
+    assert(not issecretvalue(text))
+    local old=self.text
+    self.text=tostring(text)
+    if old~=self.text and self.scripts.OnTextChanged then self.scripts.OnTextChanged(self,false) end
+end
+function obj:GetText() return self.text or "" end
+function obj:SetMaxLetters(n) self.limit=n end
+function obj:SetFont(face,size) self.size=size end
+function obj:GetFont() return "Font",12,"" end
+function obj:SetJustifyH(horizontal) self.align=horizontal end
+function obj:SetJustifyV(vertical) self.valign=vertical end
+function obj:SetMaxLines(lines) self.maxLines=lines end
+function obj:SetWordWrap(wrap) self.wrap=wrap end
+function obj:SetEnabled(enabled) self.enabled=enabled end
+function obj:IsEnabled() return self.enabled end
+function obj:SetAlpha(a) self.alpha=a end
+function obj:SetOwner(owner) self.owner=owner end
+function obj:IsOwned(owner) return self.shown and self.owner==owner end
+function obj:GetOwner() return self.owner end
+function obj:EnableMouse(enabled) self.mouseEnabled=enabled end
+for _, method in ipairs({"RegisterForDrag","SetFrameStrata","SetClampedToScreen","SetMovable",
+    "EnableMouseWheel","ClearAllPoints","RegisterForClicks",
+    "StartMoving","StopMovingOrSizing","AddLine"}) do obj[method]=function() end end
+function CreateFrame(kind,name,parent) return object(kind,parent,name) end
+GameFontNormal, GameTooltip, UIParent, Minimap=object("font"),object("tooltip"),object("frame"),object("map")
+UIParent:SetSize(1280,720)
+function fire(event,...)
+    local f=assert(Subscriptions[event],event)
+    f.scripts.OnEvent(f,event,...)
+end
+function click(button,mouse)
+    assert(button.enabled and button.shown, "button disabled")
+    button.scripts.OnClick(button,mouse or "LeftButton")
+end
+-- Shorthands for the panel's own controls.
+function tab(key) click(F.ui.report.tabs[key]) end
+function variant(key,i) click(F.ui.report.variants[key].items[i]) end
+function wheel(frame,notches) frame.scripts.OnMouseWheel(frame,notches) end
+function setup()
+    fire("ADDON_LOADED","OtherAddon")
+    assert(not F.db)
+    fire("ADDON_LOADED","ForeverLens")
+    fire("PLAYER_LOGIN")
+    fire("PLAYER_ENTERING_WORLD")
+    advance(7)
+end
+function session(sid,name,duration,size)
+    Sessions[#Sessions+1]={sessionID=sid,name=name,durationSeconds=duration}
+    Data[sid],Details[sid]={},{}
+    for _, meta in ipairs(F.metrics) do
+        local k = meta.index
+        local src = {}
+        Data[sid][k] = {durationSeconds=duration,combatSources=src}
+        Details[sid][k]={}
+        for i=1,(k==9 and 3 or size) do
+            local who,amount="A"..i,(size-i+1)*1000
+            local row = {sourceGUID=who, name="Test"..i, classFilename="MAGE",isLocalPlayer=i==2,
+                totalAmount=amount,amountPerSecond=amount/duration,specIconID=SECRET}
+            if k==9 then
+                row.deathRecapID=i
+                row.deathTimeSeconds=60+i*2
+                Recaps[i]={
+                    {event="SPELL_HEAL",timestamp=99.2,spellName="Heal",amount=100,currentHP=90},
+                    {event="SPELL_DAMAGE",timestamp=100,spellId=1294728,spellName="Starfall",amount=90,currentHP=0},
+                    {event="SWING_DAMAGE",timestamp=95.3,amount=130,currentHP=30},
+                }
+            end
+            src[#src+1]=row
+            Details[sid][k][who] = {combatSpells={
+                {spellID=k==0 and 0 or 1294728,totalAmount=amount*.6},
+                {spellID=123,totalAmount=amount*.4, isAvoidable=(k==8)}
+            }}
+        end
+    end
+end
+function start(name)
+    Combat=true
+    fire("PLAYER_REGEN_DISABLED")
+    fire("ENCOUNTER_START",3341,name,242,20)
+end
+function finish(name,success)
+    fire("ENCOUNTER_END",3341,name,242,20,success)
+    Combat=false
+    fire("PLAYER_REGEN_ENABLED")
+end

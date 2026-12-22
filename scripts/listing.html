@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN" data-art-profile="full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>ForeverLens · 插件上架资料</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#141418;--panel:#1e1f24;--border:#37373f;--soft:#b8b6c5;--ink:#f7f5f2;--active:#c8abff;--tint:#352b48;--field:#18181e}
+body{margin:0;background:var(--bg);font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif;color:var(--ink)}
+h1,h2,h3,p{margin:0}
+header{display:flex;align-items:center;gap:14px;padding:18px 4%;border-bottom:1px solid var(--border)}
+header img{width:39px;height:39px}
+header strong{font-size:18px}header span,small{color:var(--soft)}
+header .state{margin-left:auto;line-height:1.5;text-align:right}
+header b{font-weight:500;color:#ffce83}
+main{width:min(1380px,94%);margin:32px auto 60px;display:grid;gap:32px;grid-template-columns:174px minmax(0,1fr) minmax(300px,35%);align-items:start}
+a{color:var(--active);text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:27px;letter-spacing:-.5px;font-weight:650;line-height:1.28}
+h2{font-size:16px;line-height:1.5}
+h3,nav strong{font-size:12px;line-height:1.5;letter-spacing:.05em;color:var(--soft);font-weight:550}
+button,a.action{cursor:pointer;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;min-height:34px;font:inherit;line-height:1.35;border-radius:5px;background:var(--panel);border:1px solid var(--border)}
+button:hover,a.action:hover{background:var(--border);text-decoration:none}
+:focus-visible{outline:2px solid var(--active);outline-offset:3px}
+button[aria-pressed=true]{background:var(--tint);color:var(--active);border-color:#604d79}
+nav{display:grid;gap:5px;position:sticky;top:18px}
+nav strong{padding:0 10px;margin:0 0 8px}
+nav button{background:none;border-color:transparent;justify-content:flex-start;font-weight:520;padding:10px}
+nav button[aria-pressed=true]{border-color:transparent}
+nav div{margin:20px 0 10px;border-top:1px solid var(--border)}
+nav a{padding:4px 10px;color:var(--soft)}
+.line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#flow{color:var(--soft);line-height:1.9;margin:12px 0 16px}
+#entry{white-space:nowrap}
+#entry::after{content:'↗'}
+.notice{background:var(--tint);color:#e2d2fd;border-left:3px solid var(--active);padding:11px 15px;margin-bottom:26px}
+section{min-width:0}
+.tabs{display:flex;gap:5px;flex-wrap:wrap}
+.tabs button{font-size:13px}
+.field{border-bottom:1px solid var(--border);padding:21px 0}
+.field button{color:var(--active);font-size:12px;padding:4px 12px;min-height:29px}
+.field p{margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.77}
+aside{display:grid;gap:20px}
+.panel{padding:18px;border:1px solid var(--border);background:var(--panel);border-radius:8px}
+.panel small{display:block;margin:9px 0}
+a.primary{background:var(--active);color:#21182a;width:100%;text-align:center;font-weight:650;margin-top:12px;padding:10px 7px;overflow-wrap:anywhere}
+a.primary:hover{background:#dcc7ff}
+#hash{overflow-wrap:anywhere;display:block;color:var(--soft);font:12px/1.65 ui-monospace,monospace;margin:8px 0}
+#copyHash{font-size:12px;margin-left:auto}
+.brand{display:flex;align-items:center;gap:15px;border-top:1px solid var(--border);padding-top:14px;margin-top:18px}
+.brand img{width:62px;height:62px}
+.brand a{margin-right:10px;font-size:13px}
+.preview{padding:13px}
+.preview img{display:block;width:100%;margin:12px 0;border-radius:4px}
+.preview h2,.preview small{padding:0 4px}
+.preview .tabs button{font-size:12px;padding:5px 8px;min-height:30px}
+.preview .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0}
+.preview .tabs button{min-width:0;padding:6px 2px}
+.preview{order:-1}
+#zoom{display:block;cursor:zoom-in}
+#picture{aspect-ratio:1230/831;background:var(--bg);object-fit:contain}
+#photo{padding:0;background:var(--bg);color:var(--ink);width:min(96vw,1700px);max-width:none;max-height:96dvh;border:1px solid var(--border);border-radius:6px}
+#photo::backdrop{background:#000b}
+#frame{position:relative;width:min(100%,calc((96dvh - 122px)*1230/831));margin:auto}
+#imagePlane{position:relative}
+#large{display:block;width:100%;height:auto;aspect-ratio:1230/831}
+#items button{position:absolute;background:transparent;border:1px solid transparent;min-height:0;padding:0;cursor:help;outline-offset:-2px}
+#items button:hover,#items button[aria-describedby]{background:#c3a4ff12;border-color:var(--active);border-radius:3px}
+#facts{position:absolute;z-index:2;left:62.5%;top:14%;width:36%;max-height:80%;overflow:auto;overscroll-behavior:contain;background:#1e1f24;box-shadow:0 8px 26px #0006;border:1px solid #62616d;border-radius:5px;padding:14px 16px;font-size:14px;line-height:1.55}
+#facts h3{font-size:16px;color:#d6a3ff;overflow-wrap:anywhere}
+#facts small{display:block;font-size:13px;border-bottom:1px solid var(--border);padding-bottom:8px;margin:3px 0 9px}
+#facts [data-tone=green]{color:#61e5c2}
+#facts [data-tone=muted]{color:var(--soft)}
+#facts [data-tone=gold]{color:#ffce83}
+#facts .gap{margin-top:8px}
+@media(max-width:840px),(max-height:680px){
+ #photo:has(#items button){top:2dvh;bottom:auto;margin:0 auto}
+ #frame:has(#items button){--width:min(96vw - 2px,max(320px,(60dvh - 132px)*1230/831));width:var(--width)}
+ #facts{position:relative;top:auto;left:auto;margin:4px auto 0;width:100%;max-height:clamp(130px,96dvh - var(--width)*831/1230 - 132px,450px);border-inline:0;border-radius:0;padding:10px 14px}
+}
+#photo .line{padding:10px 14px;flex-wrap:wrap}
+#photo .tools{display:flex;gap:8px;align-items:center}
+#photo button,#photo a{font-size:13px}
+#photo small{font-variant-numeric:tabular-nums}
+body:has(dialog[open]){overflow:hidden}
+.preview a{font-size:13px}
+.foot{color:var(--soft);font-size:13px}
+#result{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#2b2639;color:#efe5ff;border-radius:5px;padding:9px 16px;border:1px solid #624f77;box-shadow:0 3px 18px #08081444}
+#result:empty{display:none}
+@media(max-width:1060px){
+ main{grid-template-columns:minmax(0,1fr) minmax(280px,37%);gap:22px}
+ nav{grid-column:1/-1;position:static;display:flex;align-items:center;flex-wrap:wrap}
+ nav div,nav strong{display:none}nav button,nav a{padding:6px 10px}
+}
+@media(max-width:750px){
+ header{padding:12px 4%;gap:9px}header strong{font-size:16px}.sub{display:none}
+ main{display:flex;flex-direction:column;width:92%;margin-top:18px;gap:22px}
+ aside{order:2;width:100%}section{order:1;width:100%}h1{font-size:21px}.line{flex-wrap:wrap}
+ .field{padding:16px 0}.brand a{display:inline-block}.preview img{max-height:60vh;object-fit:contain}
+}
+</style>
+</head>
+<body>
+<header><img src="ForeverLens-512.png" alt=""><strong>无限战纪</strong><span class="sub">ForeverLens　/　插件上架资料</span><span class="state"><b>未提交</b>　v@@VERSION@@<br><small>WoW Forever 1.60.1</small></span></header>
+<main>
+<nav aria-label="选择分发平台" id="platforms">
+<strong>分发渠道</strong>
+<button data-id="0">CurseForge</button><button data-id="1">新手盒子</button>
+<button data-id="2">黑盒工坊</button><button data-id="3">网易 DD</button>
+<div></div><strong>本地文档</strong>
+<a href="SUBMISSION.md">提交与验收清单</a>
+<a href="CHINA.md">国内作者流程</a>
+<a href="LOCALIZATION.md">支持的语言</a>
+<a href="LOOT.md">掉落数据说明</a>
+<a href="LISTING.md">全部上架文案</a>
+<a href="SHA256SUMS" download>文件校验值</a>
+</nav>
+<section>
+<div class="line"><h1 id="heading"></h1><a id="entry" class="action" target="_blank" rel="noreferrer noopener">打开官网</a></div>
+<p id="flow"></p>
+<div class="notice" id="note"></div>
+<div class="line"><h2>项目文案</h2><div class="tabs" id="language" aria-label="选择文案语言"><button data-id="0">English</button><button data-id="1">简体中文</button><button data-id="2">繁體中文</button></div></div>
+<div id="fields"></div>
+</section>
+<aside>
+<div class="panel">
+<h2>插件安装文件</h2>
+<a class="action primary" id="package" href="@@ZIP@@" download>@@ZIP@@</a>
+<small>只上传这一份 ZIP。包含单体插件、完整美术和许可说明。解压后只有一个 ForeverLens 文件夹。</small>
+<div class="line"><h3>SHA-256</h3><button id="copyHash">复制校验值</button></div><code id="hash">@@HASH@@</code>
+<div class="brand"><img src="ForeverLens-512.png" alt="项目图标"><div><h2>项目图标</h2><a download href="ForeverLens-512.png">512 px PNG</a><a download href="ForeverLens-400.png">400 px PNG</a></div></div>
+</div>
+<div class="panel preview">
+<div class="line"><h2>插件预览</h2><a id="full" target="_blank" rel="noopener">查看原图 ↗</a></div>
+<a id="zoom" target="_blank" rel="noopener" aria-label="放大预览，使用方向键切换画面" aria-haspopup="dialog"><img id="picture" alt="插件演示预览"></a>
+<div class="tabs" id="scenes" role="group" aria-label="选择预览画面"></div>
+<small id="caption"></small>
+</div>
+<p class="foot">这份材料只在本机运行。打开官网后再登录、核对作品归属和上传要求。预览不含真实战斗记录。</p>
+</aside>
+</main>
+<dialog id="photo" aria-labelledby="photoTitle">
+  <div class="line"><h2 id="photoTitle"></h2><div class="tools"><a id="download" download>下载原图</a><button id="close" type="button" aria-label="关闭预览" autofocus>关闭</button></div></div>
+  <div id="frame">
+    <div id="imagePlane"><img id="large" alt=""><div id="items"></div></div>
+    <div id="facts" role="tooltip" hidden></div>
+  </div>
+  <div class="line"><button id="prev" type="button">← 上一张</button><small id="count" aria-live="polite"></small><button id="next" type="button">下一张 →</button></div>
+</dialog>
+<div id="result" role="status" aria-live="polite"></div>
+<script type="application/json" id="data">@@FIELDS@@</script>
+<script>
+const data=JSON.parse(document.getElementById('data').textContent)
+const get=(id)=>document.getElementById(id)
+const platforms=[
+  ['CurseForge','https://authors.curseforge.com/#/projects/create/choose-game','进入作者中心','登录作者中心，选择 World of Warcraft 的 Addons 类型。建项目后在 Files 上传，选择 Forever 1.60.1，填写更新说明并核对发布类型。','选 400 × 400 图标，英文名、摘要和介绍放在最前。完成真实客户端验收后再发布 Release 文件，只有 Beta 的项目还不能同步至客户端。'],
+  ['新手盒子','https://www.wclbox.com/creator','打开作者中心','头像进入作者认证。客户端的魔兽世界插件库中先发布基础资料，再到「我发布的」选择「发布新版」上传首个版本。','若没有发布按钮，先向平台申请插件上传权限。选择无限服并核对实际支持的游戏版本。'],
+  ['小黑盒 · 黑盒工坊','https://workshop.xiaoheihe.cn/','打开工坊官网','在工坊的无限服插件库搜索 ForeverLens 和无限战纪，已有作品先核实归属。官网已列明对无限服的支持。','新作者直传、认领和同步方式仍待官方确认。请先使用下方问询模板。'],
+  ['网易 DD','https://dd.163.com/wow/plugin','打开插件库','进入魔兽插件库，选择无限服，核对「用户发布」中现有作品与作者信息。','「用户发布」是筛选项。首次申请、上传权限和上游同步流程仍需向官方确认。']
+]
+const headings=[
+  ['Project name','Summary','Description','Changelog','Preview caption','Reviewer note'],
+  ['插件名','一句话简介','详细介绍','版本更新','预览图注','中文审核备注','问题反馈模板'],
+  ['外掛名稱','簡介','功能說明']
+]
+const twCaptions=['外掛名稱','簡介','功能說明']
+const captions=['名称','摘要','介绍','版本更新','预览图注','审核说明','反馈模板']
+let platform=0,lang=0,scene=0,timer
+function active(nav,index){
+ for(const b of get(nav).querySelectorAll('button')) b.setAttribute('aria-pressed',String(Number(b.dataset.id)===index))
+}
+async function copy(text,source){
+ const selection=window.getSelection(),range=document.createRange()
+ range.selectNodeContents(source);selection.removeAllRanges();selection.addRange(range)
+ let ok=false
+ try{await navigator.clipboard.writeText(text);ok=true}catch{}
+ if(ok)selection.removeAllRanges()
+ clearTimeout(timer)
+ get('result').textContent=ok?'已复制':'已选中文字，请按 Ctrl+C 或 ⌘C'
+ timer=setTimeout(()=>{get('result').textContent=''},2400)
+}
+function field(title,text){
+ const div=document.createElement('div'),line=document.createElement('div'),h=document.createElement('h3')
+ const p=document.createElement('p'),b=document.createElement('button')
+ div.className='field';line.className='line';h.textContent=title;p.textContent=text;b.textContent='复制'
+ b.setAttribute('aria-label','复制'+title);b.onclick=()=>copy(text,p)
+ line.append(h,b);div.append(line,p);get('fields').append(div)
+}
+const shots=Object.entries(data.scenes)
+const photo=get('photo')
+const facts=get('facts'),buttons=get('items')
+let selected,hideTimer
+function resetTip(){
+ clearTimeout(hideTimer)
+ selected?.removeAttribute('aria-describedby')
+ selected=null
+ facts.hidden=true
+}
+function showTip(button,item){
+ clearTimeout(hideTimer)
+ // Over the picture the details cover the other column of rows. Under a hovering pointer they
+ // let it through to those rows, as the game's own tooltip does. A click or focus pins them.
+ const floating=getComputedStyle(facts).position==='absolute'
+ facts.style.pointerEvents=floating&&document.activeElement!==button?'none':''
+ if(selected===button)return
+ selected?.removeAttribute('aria-describedby')
+ selected=button
+ const heading=document.createElement('h3'),meta=document.createElement('small')
+ heading.textContent=item.name
+ meta.textContent=[item.slot,['Item level ','物品等级 ','物品等級 '][lang]+item.level,'#'+item.id].join(' · ')
+ facts.lang=['en','zh-CN','zh-TW'][lang]
+ facts.replaceChildren(heading,meta)
+ for(const {text,right,tone,gap} of item.lines){
+  const row=document.createElement('p')
+  row.textContent=right?text+' · '+right:text
+  if(tone)row.dataset.tone=tone
+  if(gap)row.className='gap'
+  facts.append(row)
+ }
+ facts.hidden=false
+ facts.scrollTop=0
+ if(floating){
+  const pane=get('imagePlane').getBoundingClientRect()
+  const row=button.getBoundingClientRect()
+  facts.style.top=Math.max(12,Math.min(row.top-pane.top+(row.height-facts.offsetHeight)/2,pane.height-facts.offsetHeight-12))+'px'
+  // Two columns of items: the details open over the other one.
+  facts.style.left=(item.x>.5?25.5:62.5)+'%'
+ }else{facts.style.removeProperty('top');facts.style.removeProperty('left')}
+ selected.setAttribute('aria-describedby','facts')
+}
+function itemRows(loot){
+ resetTip()
+ buttons.replaceChildren()
+ for(const item of loot){
+  const b=document.createElement('button')
+  b.type='button'
+  b.dataset.item=item.id
+  b.lang=['en','zh-CN','zh-TW'][lang]
+  b.setAttribute('aria-label',item.name+' #'+item.id)
+  Object.assign(b.style,{left:item.x*100+'%',top:item.y*100+'%',width:item.w*100+'%',height:item.h*100+'%'})
+  b.onpointerenter=e=>{if(e.pointerType==='mouse')showTip(b,item)}
+  b.onpointerleave=e=>{
+   if(e.pointerType==='mouse'&&document.activeElement!==b)hideTimer=setTimeout(resetTip,200)
+  }
+  b.onfocus=b.onclick=()=>showTip(b,item)
+  b.onblur=()=>{if(selected===b)resetTip()}
+  buttons.append(b)
+ }
+}
+facts.onpointerenter=()=>clearTimeout(hideTimer)
+facts.onpointerleave=()=>{if(selected!==document.activeElement)resetTip()}
+window.addEventListener('resize',resetTip)
+photo.addEventListener('close',resetTip)
+shots.forEach(([,label],i)=>{
+ const button=document.createElement('button')
+ button.type='button';button.dataset.id=String(i);button.textContent=label
+ get('scenes').append(button)
+})
+function preview(){
+ active('scenes',scene)
+ const [key,label]=shots[scene]
+ const path='Preview-'+['en','zh','zhTW'][lang]+'-'+key+'.png'
+ const title=['英文','简体中文','繁體中文'][lang]+' · '+label
+ get('picture').src=path;get('picture').alt=title
+ get('full').href=path;get('zoom').href=path;get('download').href=path
+ const loot=key==='dark-loot'
+ get('caption').textContent=title+'。'+(loot?'放大后，悬停或点按物品可查看离线属性。':'')+'使用完整美术、实际插件布局与演示数据离线渲染。如需实拍，请在游戏中用 /fl demo 截图。'
+ itemRows(loot?data.loot[lang]:[])
+ get('large').src=path;get('large').alt=title
+ get('photoTitle').textContent=title;get('count').textContent=(scene+1)+' / '+shots.length
+}
+function step(n){scene=(scene+n+shots.length)%shots.length;preview()}
+get('zoom').onclick=e=>{
+ if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
+ e.preventDefault();photo.showModal()
+}
+get('close').onclick=()=>photo.close()
+get('prev').onclick=()=>step(-1)
+get('next').onclick=()=>step(1)
+photo.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&selected){e.preventDefault();resetTip();return}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}
+})
+photo.addEventListener('click',e=>{
+ const r=photo.getBoundingClientRect()
+ if(e.target===photo && (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))photo.close()
+})
+function render(){
+ active('platforms',platform);active('language',lang)
+ const [heading,url,cta,flow,note]=platforms[platform]
+ get('heading').textContent=heading;get('entry').href=url;get('entry').textContent=cta
+ get('flow').textContent=flow;get('note').textContent=note
+ get('fields').replaceChildren()
+ if(platform&&lang===1)field('平台问询模板',data.queries[platform-1])
+ headings[lang].forEach((key,index)=>field(lang===0?key:(lang===2?twCaptions:captions)[index],data.fields[key]))
+ preview()
+}
+for(const id of ['platforms','language','scenes']) get(id).addEventListener('click',e=>{
+ const n=e.target.dataset.id
+ if(n==null)return
+ if(id==='platforms'){platform=Number(n);lang=platform?1:0}
+ if(id==='language')lang=Number(n)
+ if(id==='scenes'){scene=Number(n);preview();return}
+ render()
+})
+get('copyHash').onclick=()=>copy(get('hash').textContent,get('hash'))
+render()
+</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+import { tips, evidence } from '../src/evidence.ts'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { setFightLocale, language, theme, t, preferences, spellAlias } from '../src/locale.ts'
+import { parseLog } from '../src/parser.ts'
+import { roster, describe } from '../src/analysis.ts'
+import { findEvents } from '../src/finder.ts'
+import { raidLog } from './fixture.ts'
+
+test('切换英语与亮色相互独立，角色与原始事件名称保留', () => {
+  const f = parseLog(raidLog(), 'locale.txt').fights[0]
+  const a = f.actors.find((x) => x.kind === 'player')!
+  a.name = '暗影箭-试验'
+  const e = { ...f.events[0], spellId: 172, spell: '腐蚀术' }
+  f.events = [e]
+  setFightLocale(f)
+  try {
+    preferences(true, false)
+    assert.equal(language(), true)
+    assert.equal(theme(), false)
+    assert.equal(t('抓战犯'), 'Wipe Review')
+    assert.equal(t('暗影箭'), '暗影箭')
+    assert.equal(t(a.name), a.name)
+    assert.equal(t(e.spell), 'Corruption')
+    const r = roster(f, false)
+    for (const query of [
+      { free: 'corruption' },
+      { spell: 'Corruption' },
+      { spell: '腐蚀术' },
+      { spell: '172' },
+    ])
+      assert.deepEqual(findEvents(f, r, query), [e])
+    preferences(false, true)
+    assert.equal(theme(), true)
+    assert.equal(t(e.spell), '腐蚀术')
+    assert.equal(t('抓战犯'), '抓战犯')
+    assert.equal(e.spell, '腐蚀术')
+  } finally {
+    setFightLocale()
+    preferences(false, false)
+  }
+})
+
+test('同名不同技能在同一次战斗出现时，避免将两者混译，切换尝试时清除映射', () => {
+  const f = parseLog(raidLog(), 'locale.txt').fights[0]
+  const e = { ...f.events[0], spellId: 1943, spell: '割裂' }
+  f.events = [e]
+  setFightLocale(f)
+  try {
+    assert.equal(spellAlias('割裂'), 'Rupture')
+    f.events.push({ ...e, spellId: 1289141 })
+    setFightLocale(f)
+    assert.equal(spellAlias('割裂'), '')
+    f.events.shift()
+    setFightLocale(f)
+    assert.equal(spellAlias('割裂'), 'Rip')
+  } finally {
+    setFightLocale()
+  }
+})
+
+test('团灭问答仅适用于未击杀的尝试，区分提前重置与阵亡并保留匿名预览', () => {
+  const [wipe, kill] = parseLog(raidLog(), 'locale.txt').fights
+  assert.equal(wipe.result, 'wipe')
+  assert.equal(kill.result, 'kill')
+  assert.match(tips(wipe, {}, '抓战犯'), /首次阵亡/)
+  assert.match(tips(wipe, {}, '这把为什么灭了？'), /首次阵亡/)
+  assert.match(tips(kill, {}, '为什么灭团'), /先选择/)
+  try {
+    preferences(true, true)
+    const name = wipe.actors.find((x) => x.kind === 'player')!
+    name.name = 'LocalHero-Realm'
+    const { preview, report } = evidence(wipe, {}, 'Why did we wipe? Localhero-Realm')
+    assert.match(report, /First death was Player/)
+    assert.ok(preview.includes(report))
+    assert.ok(!/localhero/i.test(preview))
+    assert.match(tips(wipe, {}, 'Who died?'), /Previous 8 seconds/)
+    assert.match(tips(wipe, {}, 'Healing'), /Top 12 matching/)
+    assert.match(tips({ ...wipe, events: [] }, {}, 'Why did we wipe?'), /No recorded deaths/)
+    assert.match(tips(kill, {}, 'Why did we wipe?'), /not logged as a wipe/)
+  } finally {
+    preferences(false, false)
+  }
+})
+
+test('事件上下文逐项翻译含标点的技能名，保持原始记录不变', () => {
+  const f = parseLog(raidLog(), 'synthetic.txt').fights[0]
+  const cast = { ...f.events.find((x) => x.kind === 'interrupt')!, extra: '演示·回响' }
+  const raw = JSON.stringify(cast)
+  try {
+    preferences(true, false)
+    setFightLocale(f)
+    assert.match(describe(cast, roster(f, true)), /Demo · Echo/)
+    assert.doesNotMatch(describe(cast, roster(f, true)), /演示·回响/)
+    assert.match(describe(f.events.find((x) => x.kind === 'death')!, roster(f, true)), /died$/)
+  } finally {
+    preferences(false, false)
+    setFightLocale()
+  }
+  assert.equal(JSON.stringify(cast), raw)
+})

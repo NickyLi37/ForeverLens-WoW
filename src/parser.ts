@@ -1,0 +1,1051 @@
+import type { Actor, EventKind, Fight, LogEvent, Parsed, Sample } from './model.ts'
+import {
+  canUseItem,
+  flaskSeconds,
+  isFlask,
+  isFlaskActivation,
+  prepSeconds,
+} from './supplyCatalog.ts'
+
+// WoW Infinite, log version 22. Indices in this file include the event type at [0].
+const damageTypes = new Set([
+  'SPELL_DAMAGE',
+  'SPELL_PERIODIC_DAMAGE',
+  'RANGE_DAMAGE',
+  'DAMAGE_SHIELD',
+  'DAMAGE_SPLIT',
+  'ENVIRONMENTAL_DAMAGE',
+  'SWING_DAMAGE',
+  'SWING_DAMAGE_LANDED',
+])
+const kinds = new Map<string, EventKind>([
+  ['SPELL_HEAL', 'heal'],
+  ['SPELL_PERIODIC_HEAL', 'heal'],
+  ['SPELL_CAST_SUCCESS', 'cast'],
+  ['SPELL_CAST_START', 'start'],
+  ['SPELL_INTERRUPT', 'interrupt'],
+  ['SPELL_DISPEL', 'dispel'],
+  ['SPELL_STOLEN', 'dispel'],
+  ['SPELL_RESURRECT', 'resurrect'],
+  ['UNIT_DIED', 'death'],
+  ['SPELL_AURA_REMOVED', 'remove'],
+  ['SPELL_AURA_BROKEN', 'remove'],
+  ['SPELL_AURA_BROKEN_SPELL', 'remove'],
+])
+const missed = new Map(
+  Object.entries({
+    ABSORB: '吸收',
+    DODGE: '躲闪',
+    BLOCK: '格挡',
+    PARRY: '招架',
+    MISS: '未命中',
+    IMMUNE: '免疫',
+    RESIST: '抵抗',
+    REFLECT: '反射',
+    EVADE: '闪避',
+  }),
+)
+// Some zhCN encounter names differ from the actual unit names.
+const aliases = new Map([
+  [3403, '监工雷克斯'],
+  [3451, '霸主莫格'],
+  [3453, '战争驯兽师阿什卡'],
+])
+// Confirmed v22 NPC IDs. The encounter label may be a group name or a title.
+// Keep lookalike summons (for example the priestess's mirror images) separate.
+const encounterUnits = new Map<number, number[]>([
+  [478, [10812, 10813]], // 巴纳扎尔 / 大十字军战士达索汉
+  [1084, [10184]], // 奥妮克希亚
+  [3063, [10429, 10339]], // 雷德·黑手与盖斯
+  [3760, [16101, 16102]], // 亚雷恩和索托斯
+  [3484, [259907]], // 阿梅斯拉克斯
+  [3491, [259867]], // 寒嚎
+  [3486, [259904]], // 长者纠爪
+  [3489, [259902, 271308]], // 恐网者卡利斯、织巢者阿拉克丝
+  [3483, [259866]], // 悲伤之井
+  [3485, [259905, 259906]], // 萨亚德的折磨
+  [3487, [259911]], // 德利纳尔·歌木
+  [3488, [259913]], // 翁布里诺斯
+  [3490, [259912]], // 索尼娅·暗影之谷
+  [3337, [249790]], // 班达拉尔
+  [3338, [250070]], // 老暮暗潜伏者
+  [3345, [250075]], // 深渊者加拉里斯 (Vehicle)
+  [3346, [250077]], // 卡斯里斯
+  [3344, [250076]], // 腐朽古树
+  [3339, [250080, 250081, 261790]], // 迷时军团
+  [3340, [257638, 250071]], // 希尔维斯翠丝与风暴怨灵
+  [3341, [249787]], // 月蚀女祭司
+  [3342, [253861, 250073, 254160, 254161]], // 阿拉罗的复苏
+  [3343, [250074]], // 追踪者静风
+  [3347, [250082, 250083, 250084, 250085]], // 荆棘议会
+  [3348, [250078]], // 缚梦者尼苏斯
+  [3349, [250079]], // 荒野之王
+])
+const raidZones = new Map([
+  [2981, '海加尔峰'],
+  [3052, '深穴'],
+])
+const PACK_GAP = 10000
+const TAIL = 100
+const isPlayer = (id: string) => id.startsWith('Player-')
+const guid = (s: string) => (!s || s === 'nil' || s === '0000000000000000' ? '' : s)
+const inGroup = (flags: number) => Boolean(flags & 0x7) // mine, party or raid
+const hostile = (flags: number) => Boolean(flags & 0x40)
+
+/** Keep commas and doubled quotes inside names. COMBATANT_INFO has its own nested tail. */
+function csv(row: string): string[] {
+  const result: string[] = []
+  let i = 0
+  while (i < row.length) {
+    if (row[i] === '"') {
+      let value = ''
+      for (;;) {
+        const end = row.indexOf('"', i + 1)
+        if (end < 0) return []
+        value += row.slice(i + 1, end)
+        i = end + 1
+        if (row[i] !== '"') break
+        value += '"'
+      }
+      result.push(value)
+      i++
+    } else {
+      const end = row.indexOf(',', i)
+      if (end < 0) {
+        result.push(row.slice(i))
+        break
+      }
+      result.push(row.slice(i, end))
+      i = end + 1
+    }
+  }
+  return result
+}
+
+// Treat the logged date as wall time. UTC arithmetic avoids browser time-zone and DST shifts.
+const timestamp = /^\uFEFF?(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d\d):(\d\d)\.(\d{1,3})\d*\s+/
+function readTime(m: RegExpExecArray) {
+  return Date.UTC(+m[3], +m[1] - 1, +m[2], +m[4], +m[5], +m[6], +m[7].padEnd(3, '0'))
+}
+
+type Row = {
+  time: number
+  src: string
+  dst: string
+  srcName: string
+  dstName: string
+  srcFlags: number
+  dstFlags: number
+  snapId?: string
+  snap?: Omit<Sample, 't'>
+  event?: Omit<LogEvent, 't'>
+  restore?: Omit<NonNullable<Fight['restores']>[number], 't'>
+  swing: boolean
+  landed: boolean
+}
+
+function decode(f: string[], time: number, owners: Map<string, string>): Row | undefined {
+  const type = f[0]
+  const src = guid(f[1]),
+    dst = guid(f[5])
+  const row: Row = {
+    time,
+    src,
+    dst,
+    srcName: f[2],
+    dstName: f[6],
+    srcFlags: +f[3],
+    dstFlags: +f[7],
+    swing: type === 'SWING_DAMAGE',
+    landed: type === 'SWING_DAMAGE_LANDED',
+  }
+  if (type === 'SPELL_SUMMON' && src && dst && !isPlayer(dst)) owners.set(dst, src)
+  // The last field is 1 for feign death. Keep its aura and cast, not a fatality.
+  if (type === 'UNIT_DIED' && f[9] === '1') return row
+  if (type === 'SPELL_INSTAKILL' && f[10]) {
+    // No HP delta is reported. Provide evidence for death review without
+    // inventing damage or creating an additional UNIT_DIED event.
+    row.event = { src, dst, kind: 'damage', spell: f[10], spellId: +f[9], extra: '即死', amount: 0 }
+    return row
+  }
+  if (type === 'SPELL_ABSORBED') {
+    // A spell hit has a three-field spell prefix before the shield caster.
+    // The shield amount is a separate event and must never inflate healing.
+    const base = Number.isFinite(+f[9]) ? 12 : 9
+    const amount = +f[base + 7]
+    if (!f[base + 5] || !Number.isFinite(amount) || amount < 0) return
+    row.src = guid(f[base])
+    row.srcName = f[base + 1]
+    row.srcFlags = +f[base + 2]
+    row.event = {
+      src: row.src,
+      dst,
+      kind: 'absorb',
+      amount,
+      spell: f[base + 5],
+      spellId: +f[base + 4],
+      extra: base === 12 ? f[10] : '近战攻击',
+    }
+    return row
+  }
+  const env = type === 'ENVIRONMENTAL_DAMAGE'
+  const melee = type.startsWith('SWING_')
+  let i = melee || env ? 9 : 12
+  // The 19-field advanced block describes exactly one GUID, sometimes the attacker
+  // and sometimes the target. Its owner is also useful before a pull begins.
+  if (f.length >= i + 19 && (f[i] === src || f[i] === dst) && guid(f[i])) {
+    const id = f[i],
+      owner = guid(f[i + 1])
+    if (owner && id !== owner && !isPlayer(id)) owners.set(id, owner)
+    const hp = +f[i + 2],
+      max = +f[i + 3],
+      x = +f[i + 14],
+      y = +f[i + 15],
+      facing = +f[i + 17]
+    if (max > 0 && hp >= 0 && [hp, max, x, y, facing].every(Number.isFinite)) {
+      row.snapId = id
+      row.snap = { x, y, hp, max, facing }
+      if (isPlayer(id)) {
+        if (+f[i + 12] > 0 && Number.isFinite(+f[i + 11]))
+          Object.assign(row.snap, { resource: +f[i + 10], power: +f[i + 11], cap: +f[i + 12] })
+        if (+f[i + 18] > 0) row.snap.level = +f[i + 18]
+      }
+    }
+    i += 19
+  }
+  if (
+    type === 'SPELL_ENERGIZE' &&
+    isPlayer(dst) &&
+    (!src || src === dst) &&
+    canUseItem(+f[9]) &&
+    !isFlask(+f[9])
+  ) {
+    // v22 records the gained amount and the discarded amount separately.
+    const amount = +f[i],
+      waste = +f[i + 1],
+      power = +f[i + 2]
+    if (
+      f[i] &&
+      f[i + 1] &&
+      f[i + 2] &&
+      Number.isFinite(amount) &&
+      amount >= 0 &&
+      Number.isFinite(waste) &&
+      waste >= 0 &&
+      Number.isInteger(power) &&
+      power >= 0
+    )
+      row.restore = { who: dst, spell: +f[9], amount, waste, power }
+  }
+  let kind = damageTypes.has(type) ? ('damage' as const) : kinds.get(type)
+  if (type.endsWith('_MISSED')) kind = 'miss'
+  if (
+    type === 'SPELL_AURA_APPLIED' ||
+    type === 'SPELL_AURA_APPLIED_DOSE' ||
+    type === 'SPELL_AURA_REMOVED_DOSE' ||
+    type === 'SPELL_AURA_REFRESH'
+  ) {
+    kind = f[12] === 'DEBUFF' ? 'debuff' : 'buff'
+  }
+  if (!kind) return row
+  const spell = melee ? '近战攻击' : env ? f[i++] : kind === 'death' ? '死亡' : f[10]
+  if (!spell) return
+  const e: Omit<LogEvent, 't'> = { src, dst, kind, spell }
+  if (kind === 'remove' || kind === 'buff' || kind === 'debuff') {
+    const aura = f[type === 'SPELL_AURA_BROKEN_SPELL' ? 15 : 12]
+    if (aura === 'BUFF' || aura === 'DEBUFF') e.aura = aura === 'BUFF' ? 'buff' : 'debuff'
+  }
+  if (type.includes('_PERIODIC_')) e.periodic = true
+  if (kind === 'damage') {
+    if (+f[i + 1] > 0) e.raw = +f[i + 1]
+    if (+f[i + 4] > 0) e.resisted = +f[i + 4]
+    if (+f[i + 5] > 0) e.blocked = +f[i + 5]
+  }
+  if (!melee && !env && kind !== 'death' && +f[9] > 0) e.spellId = +f[9]
+  if (kind === 'damage' || kind === 'heal') {
+    // amount, unmitigated/original amount, overkill/overheal. Absorb is separate.
+    const amount = +f[i],
+      excess = Math.max(0, +f[i + 2])
+    if (!Number.isFinite(amount) || !Number.isFinite(excess) || amount < 0) return
+    e.amount = Math.max(0, amount - excess)
+    if (excess) e.excess = excess
+    if (f[i + (kind === 'heal' ? 4 : 7)] === '1') e.crit = true
+  } else if (kind === 'interrupt' || kind === 'dispel') {
+    e.extra = f[13]
+    if (+f[12] > 0) e.extraId = +f[12]
+    if (f[15] === 'BUFF' || f[15] === 'DEBUFF') e.aura = f[15] === 'BUFF' ? 'buff' : 'debuff'
+  } else if (kind === 'miss') e.extra = missed.get(f[i]) ?? f[i]
+  else if (type === 'SPELL_AURA_APPLIED_DOSE' || type === 'SPELL_AURA_REMOVED_DOSE') {
+    if (type === 'SPELL_AURA_REMOVED_DOSE') e.stackDown = true
+    if (/^\d+$/.test(f[13])) e.extra = f[13] + (e.stackDown ? ' 层 · 降层' : ' 层')
+  } else if (type === 'SPELL_AURA_REFRESH') e.extra = '刷新'
+  row.event = e
+  return row
+}
+
+type Flask = NonNullable<Actor['flaskAtPull']>
+type Prepared = { who: string; spell: number; time: number; end?: number }
+
+// Some v22 builds omit the Natural flasks from COMBATANT_INFO entirely.
+// Keep a cast (use) independent from an observed aura (possible coverage).
+// Durations are capped at the original cast even if zoning emits APPLIED
+// repeatedly. Absolute milliseconds here, relative seconds in the saved fight.
+function flaskHistory() {
+  const active = new Map<string, Flask & { activation?: number }>()
+  const casts = new Map<string, { spell: number; time: number }>()
+  const lifetime = flaskSeconds * 1000
+  function observe(
+    who: string,
+    spell: number,
+    time: number,
+    origin: Flask['origin'],
+    caster?: string,
+  ) {
+    const cast = casts.get(who)
+    const previous = active.get(who)
+    if (cast && cast.spell !== spell) casts.delete(who)
+    const until =
+      cast?.spell === spell
+        ? cast.time + lifetime
+        : previous?.spell === spell
+          ? previous.until
+          : time + lifetime
+    // A pull marker and snapshot can land between an activation and the
+    // matching successful cast. Keep that packet time only in parser state.
+    const activation =
+      origin === 'aura' ? time : previous?.spell === spell ? previous.activation : undefined
+    active.set(who, { spell, seen: time, origin, until, caster, activation })
+  }
+  function record(e: Omit<LogEvent, 't'>, time: number) {
+    const { kind, src, dst, spellId: spell } = e
+    if (kind === 'dispel' && e.aura === 'buff' && isFlask(e.extraId)) {
+      if (active.get(dst)?.spell === e.extraId) active.delete(dst)
+      if (casts.get(dst)?.spell === e.extraId) casts.delete(dst)
+      return
+    }
+    if (!spell || !isFlask(spell)) return
+    if (kind === 'cast' && isPlayer(src) && (!dst || dst === src)) {
+      const previous = active.get(src)
+      if (previous && previous.spell !== spell) active.delete(src)
+      // An APPLIED or REFRESH packet can precede CAST_SUCCESS by a few ms.
+      else if (
+        previous?.activation != null &&
+        previous.activation <= time &&
+        time - previous.activation <= 750
+      )
+        active.set(src, { ...previous, until: time + lifetime })
+      casts.set(src, { spell, time })
+    } else if (isPlayer(dst) && kind === 'remove' && e.aura !== 'debuff') {
+      if (active.get(dst)?.spell === spell) active.delete(dst)
+      if (casts.get(dst)?.spell === spell) casts.delete(dst)
+    } else if (kind === 'buff' && isPlayer(dst) && isFlaskActivation(e))
+      observe(dst, spell, time, 'aura', src)
+  }
+  function atPull(time: number) {
+    const evidence = new Map<string, Flask>()
+    for (const [who, item] of active) {
+      if (item.seen > time || item.until <= time) continue
+      evidence.set(who, {
+        spell: item.spell,
+        origin: item.origin,
+        caster: item.caster,
+        seen: (item.seen - time) / 1000,
+        until: (item.until - time) / 1000,
+      })
+    }
+    return evidence
+  }
+  function clear() {
+    active.clear()
+    casts.clear()
+  }
+  return { observe, record, atPull, clear }
+}
+
+type Pull = {
+  fight: Fight
+  start: number
+  byId: Map<string, Actor>
+  roster: Set<string>
+  hostileUnits: Set<string>
+  fatalHits: Map<string, number[]>
+  melee: Map<string, { source: LogEvent[]; landed: LogEvent[] }>
+  flasks: Map<string, Flask>
+  prep: Map<string, NonNullable<Actor['prep']>>
+  lastHit: number
+  hits: number
+  end?: number
+}
+
+function actor(p: Pull, id: string, name: string, flags: number) {
+  const player = isPlayer(id)
+  const npc = id.startsWith('Creature-') || id.startsWith('Vehicle-')
+  const enemy = hostile(flags) || (npc && !inGroup(flags) && !(flags & 0x10))
+  // A hostile add spawned by a debuff may carry a player's owner GUID.
+  // Keep pets/guardians distinct from hostile NPCs (e.g. 破碎之魂).
+  if (npc && hostile(flags) && !inGroup(flags) && !(flags & 0x3000)) p.hostileUnits.add(id)
+  let a = p.byId.get(id)
+  if (!a) {
+    a = {
+      id,
+      name: name && name !== 'nil' ? name : '未知单位',
+      samples: [],
+      kind:
+        player && inGroup(flags)
+          ? 'player'
+          : id.startsWith('Pet-')
+            ? 'pet'
+            : enemy
+              ? 'enemy'
+              : 'other',
+    }
+    p.byId.set(id, a)
+  } else {
+    if (name && name !== 'nil') a.name = name
+    if (player && inGroup(flags)) a.kind = 'player'
+    else if (a.kind === 'other' && enemy) a.kind = 'enemy'
+  }
+  return a
+}
+
+function record(p: Pull, row: Row) {
+  const t = Math.max(0, (Math.min(p.end ?? row.time, row.time) - p.start) / 1000)
+  if (row.src) actor(p, row.src, row.srcName, row.srcFlags)
+  if (row.dst) actor(p, row.dst, row.dstName, row.dstFlags)
+  if (row.snap && row.snapId) {
+    const samples = p.byId.get(row.snapId)!.samples
+    const sample = { t, ...row.snap }
+    if (samples.length && samples[samples.length - 1].t === t) samples[samples.length - 1] = sample
+    else samples.push(sample)
+    p.fight.advanced = true
+  }
+  if (row.restore) (p.fight.restores ??= []).push({ t, ...row.restore })
+  if (!row.event) return
+  if (
+    isPlayer(row.dst) &&
+    row.event.kind === 'damage' &&
+    (row.event.extra === '即死' || (row.snapId === row.dst && row.snap?.hp === 0))
+  ) {
+    const times = p.fatalHits.get(row.dst) ?? []
+    if (times.at(-1) !== t) times.push(t)
+    p.fatalHits.set(row.dst, times)
+  }
+  const event = { t, ...row.event }
+  p.fight.events.push(event)
+  if (row.swing || row.landed) {
+    const key = row.src + '>' + row.dst
+    const pair = p.melee.get(key) ?? { source: [], landed: [] }
+    if (row.swing) pair.source.push(event)
+    else pair.landed.push(event)
+    p.melee.set(key, pair)
+  }
+}
+
+// The v22 source and target streams can each disappear mid-fight. Match
+// individual hits in either order, preferring the target's damage after
+// mitigation. Keep the original order of unmatched swings at the same time
+// as a death. A single landed packet cannot suppress an entire dual wield.
+function reconcileMelee(p: Pull) {
+  const f = p.fight
+  const mirrored = new Set<LogEvent>()
+  const window = 0.150001 // 150 ms plus floating-point tolerance
+  let fallback = 0,
+    hasLanded = false
+  for (const pair of p.melee.values()) {
+    const source = pair.source.filter((e) => e.t <= f.duration).sort((a, b) => a.t - b.t)
+    const landed = pair.landed.filter((e) => e.t <= f.duration).sort((a, b) => a.t - b.t)
+    hasLanded ||= landed.length > 0
+    fallback += source.length
+    if (!landed.length || !source.length) continue
+    const consumed = new Set<LogEvent>()
+    // Match equal amounts first. Hits close together may have the same
+    // timestamp, but only one hand may have a visible landed record.
+    for (const exact of [true, false]) {
+      let left = 0
+      for (const hit of landed) {
+        if (consumed.has(hit)) continue
+        while (left < source.length && source[left].t < hit.t - window) left++
+        let match: LogEvent | undefined
+        for (let i = left; i < source.length && source[i].t <= hit.t + window; i++) {
+          const e = source[i]
+          if (mirrored.has(e) || (exact && hit.amount !== e.amount)) continue
+          if (!match || Math.abs(e.t - hit.t) < Math.abs(match.t - hit.t)) match = e
+        }
+        if (match) {
+          mirrored.add(match)
+          consumed.add(hit)
+          fallback--
+        }
+      }
+    }
+  }
+  if (fallback && hasLanded) f.meleeFallback = fallback
+  if (mirrored.size) f.events = f.events.filter((e) => !mirrored.has(e))
+}
+
+function ownerOf(id: string, owners: Map<string, string>) {
+  for (let depth = 0; depth < 8; depth++) {
+    if (isPlayer(id)) return id
+    const parent = owners.get(id)
+    if (!parent) break
+    id = parent
+  }
+}
+
+function isBoss(f: Fight, name: string, id: string) {
+  const npcIds = encounterUnits.get(f.encounter)
+  const npc = npcIds && Number(id.split('-')[5])
+  if (npc && npcIds) return npcIds.includes(npc)
+  return f.name === name || aliases.get(f.encounter) === name
+}
+
+// A priest can have one marker at the fatal hit and another as the spirit
+// ends, or only the latter. Correct only when the hit is explicit in the log.
+// Do not infer a death from missing samples or from inactivity alone.
+function reconcileDeaths(p: Pull) {
+  const lastDeath = new Map<string, number>()
+  const f = p.fight
+  f.events = f.events.filter((e) => {
+    if (e.kind === 'resurrect') lastDeath.delete(e.dst)
+    if (e.kind !== 'death' || p.byId.get(e.dst)?.spec !== 1487) return true
+    const prior = lastDeath.get(e.dst)
+    const lastHit = p.fatalHits
+      .get(e.dst)
+      ?.filter((t) => t <= e.t && e.t - t <= 15.5)
+      .at(-1)
+    if (prior != null && e.t - prior <= 15.5 && (lastHit == null || lastHit <= prior)) return false
+    if (lastHit != null && e.t - lastHit > 0.2 && (prior == null || lastHit > prior)) {
+      e.loggedAt = e.t
+      e.t = lastHit
+      e.extra = '按归零或即死事件定位'
+    }
+    lastDeath.set(e.dst, e.t)
+    return true
+  })
+  f.events.sort((a, b) => a.t - b.t)
+}
+
+function complete(p: Pull, end: number, owners: Map<string, string>, names: Map<string, string>) {
+  const f = p.fight
+  const pack = f.result === 'pack'
+  f.duration = Math.max(0, (end - p.start) / 1000)
+  if (pack && (f.duration < 4 || p.hits < 4)) return
+  reconcileMelee(p)
+  f.events = f.events.filter((e) => e.t <= f.duration).sort((a, b) => a.t - b.t)
+  if (f.restores) f.restores = f.restores.filter((e) => e.t <= f.duration)
+  if (p.fatalHits.size) reconcileDeaths(p)
+  if (f.markers)
+    f.markers = f.markers.filter((m) => m.t <= f.duration && (m.end == null || m.end > m.t))
+  const units = p.byId
+  for (const a of units.values()) {
+    if (isPlayer(a.id)) {
+      if (names.has(a.id)) a.name = names.get(a.id)!
+      if (p.roster.size && !p.roster.has(a.id)) a.kind = 'other'
+      if (a.kind === 'player') {
+        const flask = p.flasks.get(a.id)
+        const prep = p.prep.get(a.id)
+        if (flask) a.flaskAtPull = flask
+        if (prep) a.prep = prep
+      }
+    } else {
+      const owner = ownerOf(a.id, owners)
+      if (owner && !p.hostileUnits.has(a.id)) {
+        a.owner = owner
+        a.kind = 'pet'
+      } else if (!pack && isBoss(f, a.name, a.id)) a.kind = 'boss'
+    }
+    a.samples = a.samples.filter((s) => s.t <= f.duration).sort((a, b) => a.t - b.t)
+    f.actors.push(a)
+  }
+  const bosses = f.actors.filter((a) => a.kind === 'boss')
+  if (bosses.length > 1) {
+    // After a reset the old GUID can still emit aura removals. Do not put this
+    // stale instance next to an active boss, but retain genuine same-name units.
+    const active = new Set<string>()
+    for (const e of f.events)
+      if (e.kind !== 'remove') {
+        active.add(e.src)
+        active.add(e.dst)
+      }
+    if (bosses.some((a) => a.samples.length || active.has(a.id))) {
+      for (const a of bosses) if (!a.samples.length && !active.has(a.id)) a.kind = 'other'
+    }
+  }
+  if (!pack && !bosses.length) {
+    // New multi-unit encounters can have no same-named NPC. Pick the largest hostile unit.
+    let largest: Actor | undefined
+    let max = 0
+    for (const a of f.actors) {
+      if (a.kind !== 'enemy') continue
+      for (const s of a.samples)
+        if (s.max > max) {
+          largest = a
+          max = s.max
+        }
+    }
+    if (largest) largest.kind = 'boss'
+  }
+  const team = (a?: Actor) =>
+    a?.kind === 'player'
+      ? a.id
+      : a?.owner && units.get(a.owner)?.kind === 'player'
+        ? a.owner
+        : undefined
+  const enemies = new Map<Actor, number>()
+  // Resolve ownership after the pull. Its first explicit snapshot can arrive after a pet's hit.
+  for (const e of f.events) {
+    const src = units.get(e.src),
+      dst = units.get(e.dst)
+    const credit = team(src)
+    if (e.kind === 'damage') {
+      if (dst?.kind === 'player') e.taken = dst.id
+      if (credit && dst && (dst.kind === 'enemy' || dst.kind === 'boss')) e.damage = credit
+      if (pack && e.damage && dst) enemies.set(dst, (enemies.get(dst) ?? 0) + (e.amount ?? 0))
+    }
+    if (e.kind === 'heal' && credit && team(dst)) e.heal = credit
+  }
+  if (pack) {
+    const target = [...enemies].sort((a, b) => b[1] - a[1])[0]
+    if (!target || target[1] <= 0) return
+    f.name = target[0].name + (enemies.size > 1 ? ' 等 ' + enemies.size + ' 个目标' : '')
+    f.size = f.actors.filter((a) => a.kind === 'player').length
+  }
+  return f
+}
+
+/** Stateful line parser for browser workers. No filesystem or network dependencies. */
+export function createParser(file: string, onEnd?: (id: string) => void) {
+  const result: Parsed = { fights: [], lines: 0, warnings: [], version: 0 }
+  const open = new Map<number, Pull>()
+  const pending: Pull[] = []
+  // Disk writes can pause immediately after ENCOUNTER_END. Publish a copy
+  // after an idle period but keep the unmodified kill until log time moves
+  // past its 100ms tail. A late killing blow corrects the same fight once.
+  const published = new WeakSet<Pull>()
+  const flasks = flaskHistory()
+  let prepared: Prepared[] = []
+  const markers = new Map<number, { map: number; x: number; y: number }>()
+  const names = new Map<string, string>(),
+    specs = new Map<string, number>(),
+    owners = new Map<string, string>()
+  // GUIDs and realm-qualified names repeat in nearly every line. Copy them once
+  // so retained substrings do not pin whole input buffers in the worker.
+  const strings = new Map<string, string>()
+  function intern(s: string) {
+    const match = strings.get(s)
+    if (match !== undefined) return match
+    const detached = s.split('').join('')
+    if (strings.size < 32768) strings.set(detached, detached)
+    return detached
+  }
+  let pack: Pull | undefined
+  let zone = '未知区域',
+    mapId = 0,
+    difficulty = 0,
+    last = 0,
+    invalid = 0,
+    overlap = false
+
+  function begin(time: number, id = 0, name = '', level = difficulty, size = 0, map = mapId): Pull {
+    const started = new Date(time).toISOString().slice(0, -1)
+    const area = raidZones.get(map) || zone
+    const visible = [...markers].filter(([, m]) => m.map === map)
+    const prep: Pull['prep'] = new Map()
+    if (id) {
+      // Attribute each out-of-combat use only to the next boss. Attach it to
+      // observed players on close, even if no COMBATANT_INFO block arrived.
+      for (const v of prepared) {
+        const t = (v.time - time) / 1000
+        // At a shared millisecond the line order relative to ENCOUNTER_START
+        // distinguishes preparation from a zero-second in-combat cast.
+        if (t > 0 || t < -prepSeconds(v.spell)) continue
+        const list = prep.get(v.who) ?? []
+        if (!list.some((x) => x.t === t && x.spell === v.spell))
+          list.push({
+            t,
+            spell: v.spell,
+            ...(v.end != null && v.end <= time ? { end: (v.end - time) / 1000 } : {}),
+          })
+        prep.set(v.who, list)
+      }
+      prepared.length = 0
+    }
+    return {
+      start: time,
+      flasks: flasks.atPull(time),
+      prep,
+      byId: new Map(),
+      roster: new Set(),
+      hostileUnits: new Set(),
+      fatalHits: new Map(),
+      lastHit: time,
+      hits: 0,
+      melee: new Map(),
+      fight: {
+        file,
+        id: [file, started, id, result.lines].join('|'),
+        encounter: id,
+        zone: area,
+        mapId: map,
+        ...(area !== zone && zone !== '未知区域' ? { subzone: zone } : {}),
+        ...(visible.length
+          ? { markers: visible.map(([icon, m]) => ({ t: 0, icon, x: m.x, y: m.y })) }
+          : {}),
+        name,
+        started,
+        difficulty: level,
+        size,
+        result: id ? 'partial' : 'pack',
+        actors: [],
+        events: [],
+        duration: 0,
+        advanced: false,
+      },
+    }
+  }
+  function close(p: Pull, end: number) {
+    if (published.has(p)) return
+    const fight = complete(p, end, owners, names)
+    if (!fight) return
+    // A pack is kept only after the last hit and minimum size are known.
+    // Do not also count its casts as preparation for the following boss.
+    if (fight.result === 'pack' && prepared.length) {
+      const casts = new Set<string>()
+      for (const e of fight.events)
+        if (e.kind === 'cast' && (!e.dst || e.dst === e.src) && canUseItem(e.spellId))
+          casts.add([e.src, e.spellId, p.start + Math.round(e.t * 1000)].join('|'))
+      prepared = prepared.filter(
+        (v) =>
+          p.byId.get(v.who)?.kind !== 'player' || !casts.has([v.who, v.spell, v.time].join('|')),
+      )
+    }
+    result.fights.push(fight)
+  }
+  function endPack() {
+    if (pack) {
+      close(pack, pack.lastHit)
+      pack = undefined
+    }
+  }
+  function flush(time: number, zoning = false) {
+    for (const p of open.values()) close(p, time)
+    open.clear()
+    for (const p of pending) close(p, p.end!)
+    pending.length = 0
+    endPack()
+    if (zoning) prepared = prepared.filter((v) => isFlask(v.spell))
+    else {
+      prepared.length = 0
+      flasks.clear()
+    }
+    owners.clear()
+    strings.clear()
+  }
+
+  function push(line: string) {
+    if (!line) return
+    result.lines++
+    const m = timestamp.exec(line)
+    if (!m) {
+      invalid++
+      return
+    }
+    const time = readTime(m)
+    if (!Number.isFinite(time)) {
+      invalid++
+      return
+    }
+    const prior = last
+    last = time
+    // Do not bridge a recording interruption even if the new header is lost.
+    if (prior && (time - prior >= 15 * 60000 || time < prior - 1000)) {
+      flasks.clear()
+      prepared.length = 0
+    }
+    while (pending.length && time > pending[0].end! + TAIL) {
+      const p = pending.shift()!
+      close(p, p.end!)
+    }
+    if (pack && time - pack.lastHit > PACK_GAP) endPack()
+    const row = line.slice(m[0].length).trimEnd()
+    if (row.startsWith('COMBATANT_INFO,')) {
+      const f = row.split(',', 26)
+      if (!f[1] || !isPlayer(f[1])) {
+        invalid++
+        return
+      }
+      f[1] = intern(f[1])
+      if (+f[25] > 0) specs.set(f[1], +f[25])
+      for (const p of open.values()) {
+        p.roster.add(f[1])
+        const a = actor(p, f[1], names.get(f[1]) ?? '', 1)
+        if (specs.has(f[1])) a.spec = specs.get(f[1])
+        const stats = [f[3], f[4], f[5], f[6], f[7], f[24]].map(Number)
+        if (stats.every(Number.isFinite)) {
+          const [strength, agility, stamina, intellect, spirit, armor] = stats
+          a.attributes = { strength, agility, stamina, intellect, spirit, armor }
+        }
+        const blocks = row.match(/\[[^\]]*\]/g)
+        if (blocks?.[2] && result.version === 22) {
+          // The third list is flat caster GUID, spell ID, stack count triples.
+          // Never try to parse equipment or truncated lists as auras.
+          const items = blocks[2] === '[]' ? [] : blocks[2].slice(1, -1).split(',')
+          if (items.length % 3 === 0 && items.length <= 1536) {
+            const snapshot = new Map<number, NonNullable<Actor['opening']>[number]>()
+            let valid = true
+            for (let j = 0; j < items.length; j += 3) {
+              if (
+                !/^\d{1,9}$/.test(items[j + 1]) ||
+                +items[j + 1] === 0 ||
+                !/^\d{1,9}$/.test(items[j + 2])
+              ) {
+                valid = false
+                break
+              }
+              const spell = +items[j + 1]
+              const caster = guid(items[j])
+              snapshot.set(spell, {
+                spell,
+                stacks: +items[j + 2],
+                ...(caster ? { caster: intern(caster) } : {}),
+              })
+            }
+            if (valid) {
+              a.opening = [...snapshot.values()]
+              for (const { spell, caster } of a.opening)
+                if (isFlask(spell) && (!caster || caster === a.id))
+                  flasks.observe(a.id, spell, time, 'previous', caster)
+            }
+          }
+        }
+        if (blocks && blocks.length >= 2) {
+          // Each slot is (item, level, (permanent, temporary, unused), (bonus), (gems)).
+          a.gear = Array.from(blocks[1].matchAll(/\((\d+),(\d+),\((\d*)(?:,(\d+))?/g), (m) => ({
+            id: +m[1],
+            ilvl: +m[2],
+            ...(+m[3] > 0 ? { enchant: +m[3] } : {}),
+            ...(+m[4] > 0 ? { temp: +m[4] } : {}),
+          })).slice(0, 19)
+          a.talents = Array.from(blocks[0].matchAll(/\((\d+),\d+,(\d+)\)/g), (m) => ({
+            node: +m[1],
+            rank: +m[2],
+          }))
+        }
+      }
+      return
+    }
+    const f = csv(row)
+    for (let i = 1; i < f.length; i++)
+      if (f[i].length >= 13 && f[i].length < 512) f[i] = intern(f[i])
+    const type = f[0]
+    if (type === 'COMBAT_LOG_VERSION') {
+      // A new file header is a recording boundary. A pause before it is
+      // not part of a truncated pull, and does not prove a missing kill.
+      if (difficulty > 0 && mapId && prior && time - prior >= 15 * 60000) {
+        result.gaps ??= []
+        result.gaps.push({
+          from: new Date(prior).toISOString().slice(0, -1),
+          to: new Date(time).toISOString().slice(0, -1),
+          mapId,
+        })
+      }
+      flush(prior || time)
+      markers.clear()
+      result.version = +f[1] || 0
+      const project = f.indexOf('PROJECT_ID')
+      if (project >= 0) {
+        if (+f[project + 1] !== 18)
+          throw Error('仅支持魔兽世界无限 PROJECT_ID 18，请从 _forever_ 目录选择。')
+        result.project = 18
+      }
+      zone = '未知区域'
+      mapId = 0
+      difficulty = 0
+      return
+    }
+    if (type === 'ZONE_CHANGE') {
+      // Crossing between a raid and a named subzone emits another ZONE_CHANGE
+      // for the same instance. Keep the encounter, summons and floor marks.
+      if (+f[1] !== mapId || +f[3] !== difficulty || !(difficulty > 0)) {
+        flush(time, true)
+        for (const [icon, m] of markers) if (m.map !== +f[1]) markers.delete(icon)
+      }
+      mapId = +f[1] || 0
+      zone = f[2] || '未知区域'
+      difficulty = +f[3] || 0
+      return
+    }
+    if (type === 'MAP_CHANGE') return
+    if (type === 'WORLD_MARKER_PLACED' || type === 'WORLD_MARKER_REMOVED') {
+      const placed = type === 'WORLD_MARKER_PLACED'
+      const icon = +f[placed ? 2 : 1]
+      const point = placed ? { map: +f[1], x: +f[3], y: +f[4] } : undefined
+      if (
+        !Number.isInteger(icon) ||
+        icon < 0 ||
+        icon > 7 ||
+        (point && !Object.values(point).every(Number.isFinite))
+      ) {
+        invalid++
+        return
+      }
+      if (point) markers.set(icon, point)
+      else markers.delete(icon)
+      for (const p of pack ? [...open.values(), pack] : open.values()) {
+        const t = Math.max(0, (time - p.start) / 1000)
+        const lastMark = p.fight.markers?.find((m) => m.icon === icon && m.end == null)
+        if (lastMark) lastMark.end = t
+        if (point && point.map === p.fight.mapId)
+          (p.fight.markers ??= []).push({ t, icon, x: point.x, y: point.y })
+      }
+      return
+    }
+    if (type === 'ENCOUNTER_START') {
+      if (!(+f[1] > 0) || !f[2]) {
+        invalid++
+        return
+      }
+      endPack()
+      const previous = open.get(+f[1])
+      if (previous) {
+        close(previous, time)
+        open.delete(+f[1])
+      }
+      if (open.size) overlap = true
+      open.set(+f[1], begin(time, +f[1], f[2], +f[3] || difficulty, +f[4] || 0, +f[5] || mapId))
+      return
+    }
+    if (type === 'ENCOUNTER_END') {
+      const p = open.get(+f[1])
+      if (!p) return
+      p.end = time
+      prepared.length = 0
+      p.fight.result = f[5] === '1' ? 'kill' : f[5] === '0' ? 'wipe' : 'partial'
+      open.delete(+f[1])
+      pending.push(p)
+      onEnd?.(p.fight.id)
+      return
+    }
+    if (f.length < 9) {
+      invalid++
+      return
+    }
+    const r = decode(f, time, owners)
+    if (!r) {
+      invalid++
+      return
+    }
+    if (isPlayer(r.src) && r.srcName !== 'nil') names.set(r.src, r.srcName)
+    if (isPlayer(r.dst) && r.dstName !== 'nil') names.set(r.dst, r.dstName)
+    if (!r.snap && !r.event && !r.restore) return
+    if (r.event && ['cast', 'buff', 'remove', 'dispel'].includes(r.event.kind))
+      flasks.record(r.event, time)
+    if (
+      !open.size &&
+      r.event?.kind === 'cast' &&
+      isPlayer(r.src) &&
+      (!r.dst || r.dst === r.src) &&
+      canUseItem(r.event.spellId)
+    ) {
+      prepared = prepared.filter((v) => time - v.time <= prepSeconds(v.spell) * 1000)
+      if (prepared.length >= 256) prepared.shift()
+      prepared.push({ who: r.src, spell: r.event.spellId!, time })
+    } else if (!open.size && prepared.length && r.event?.aura === 'buff') {
+      const id =
+        r.event.kind === 'remove'
+          ? r.event.spellId
+          : r.event.kind === 'dispel'
+            ? r.event.extraId
+            : undefined
+      if (id && canUseItem(id)) {
+        for (let i = prepared.length - 1; i >= 0; i--) {
+          const v = prepared[i]
+          if (v.who !== r.dst || v.spell !== id || v.time > time) continue
+          v.end ??= time
+          break
+        }
+      }
+    }
+    // The client writes ENCOUNTER_END before the killing blow and UNIT_DIED.
+    // Only accept the defeated boss's own tail, without admitting post-pull healing etc.
+    let tail = false
+    if (r.event?.kind === 'damage' || r.event?.kind === 'death') {
+      for (const p of pending) {
+        if (p.fight.result === 'kill' && isBoss(p.fight, r.dstName, r.dst)) {
+          record(p, r)
+          published.delete(p)
+          tail = true
+        }
+      }
+    }
+    if (open.size) {
+      for (const p of open.values()) record(p, r)
+      return
+    }
+    if (tail || difficulty <= 0) return
+    const contact =
+      r.event?.kind === 'damage' &&
+      ((inGroup(r.srcFlags) && hostile(r.dstFlags)) || (hostile(r.srcFlags) && inGroup(r.dstFlags)))
+    if (contact) {
+      pack ??= begin(time)
+      pack.hits++
+      pack.lastHit = time
+    }
+    if (pack) {
+      record(pack, r)
+      if (r.event?.kind === 'death' && time - pack.lastHit <= TAIL) pack.lastHit = time
+    }
+  }
+
+  // A file at EOF may still be in combat. Only a full import or a true file
+  // rotation may close an encounter for which no END marker has arrived.
+  function drain(quietMs = 0): Parsed {
+    if (quietMs >= 1800) {
+      for (let i = pending.length - 1; i >= 0; i--) {
+        const p = pending[i]
+        if (published.has(p)) continue
+        if (p.fight.result === 'kill') {
+          close(structuredClone(p), p.end!)
+          published.add(p)
+        } else {
+          close(p, p.end!)
+          pending.splice(i, 1)
+        }
+      }
+    }
+    if (quietMs >= PACK_GAP + 1500) endPack()
+    const batch: Parsed = { ...result, fights: result.fights.splice(0), warnings: [] }
+    if (batch.gaps) batch.gaps = batch.gaps.slice()
+    return seal(batch)
+  }
+  const progress = () => ({
+    lines: result.lines,
+    open: open.size,
+    pending: pending.filter((p) => !published.has(p)).length,
+    pack: !!pack,
+  })
+  function seal(result: Parsed) {
+    result.fights.sort((a, b) => a.started.localeCompare(b.started))
+    for (const fight of result.fights)
+      for (const a of fight.actors) {
+        if (a.kind === 'player' && !a.spec && specs.has(a.id)) a.spec = specs.get(a.id)
+      }
+    if (invalid) result.warnings.push('跳过格式异常的行数 ' + invalid)
+    if (result.version !== 22) result.warnings.push('未识别到 v22 日志头，请核对统计口径')
+    if (overlap) result.warnings.push('存在时间重叠的首领战，分别保留各自时段，数据请勿相加')
+    if (result.fights.some((f) => f.result === 'partial'))
+      result.warnings.push('部分战斗缺少结束标记，已保留可用片段')
+    return result
+  }
+  function finish(): Parsed {
+    flush(last)
+    return drain()
+  }
+  return { push, finish, drain, progress }
+}
+
+export function parseLog(text: string, file: string): Parsed {
+  const parser = createParser(file)
+  for (const line of text.split(/\r?\n/)) parser.push(line)
+  return parser.finish()
+}

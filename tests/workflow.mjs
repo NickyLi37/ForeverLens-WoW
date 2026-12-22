@@ -1,0 +1,377 @@
+// Exercise the real Electron IPC and watch worker on synthetic, private temp paths.
+import electronPath from 'electron'
+import { _electron } from 'playwright-core'
+import { raidLog } from './fixture.ts'
+import { mkdtemp, mkdir, readFile, writeFile, appendFile, rename, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import assert from 'node:assert/strict'
+const temp = await mkdtemp(path.join(tmpdir(), 'ForeverLens-follow-'))
+const game = path.join(temp, '_forever_')
+const folder = path.join(game, 'Logs')
+const profile = path.join(temp, 'profile')
+const file = path.join(folder, 'WoWCombatLog-010126_235945.txt')
+const exe = process.argv[2]
+// The program follows the system it runs on: where the game keeps its program,
+// which shortcuts exist, and what closing the window does.
+const mac = process.platform === 'darwin'
+const hotkeys = mac ? ['Command+Alt+9', 'Command+Alt+0'] : ['Control+Shift+F9', 'Control+Shift+F10']
+const executablePath = path.resolve(exe || electronPath)
+const args = [...(exe ? [] : [process.cwd()]), '--test-hidden', '--user-data-dir=' + profile]
+if (process.env.FL_KEY_TEST === '1') args.push('--test-keys')
+let app, main, pocket
+const errors = []
+function observe(p) {
+  p.on('pageerror', (e) => errors.push(e.message))
+  p.on('request', (r) => {
+    if (/^https?:/.test(r.url())) errors.push('Network request')
+  })
+  p.setDefaultTimeout(20000)
+}
+const el = (s, p = main) => p.locator(s).first()
+async function click(s, p = main) {
+  const locator = el(s, p)
+  await locator.waitFor()
+  await locator.dispatchEvent('click')
+}
+const wait = (s, p = main) => el(s, p).waitFor()
+const ss = async (n, p = main) => {
+  if (!process.env.FL_TEST_SHOTS) return
+  await app.evaluate(
+    ({ BrowserWindow }, url) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => w.webContents.getURL() === url)
+        .webContents.invalidate(),
+    p.url(),
+  )
+  await new Promise((resolve) => setTimeout(resolve, 260))
+  const content = await app.evaluate(async ({ BrowserWindow }, url) => {
+    const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === url)
+    const capture = () =>
+      win.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })
+    await capture()
+    await new Promise((resolve) => setTimeout(resolve, 270))
+    await capture()
+    const image = await capture()
+    return image.toPNG().toString('base64')
+  }, p.url())
+  if (content)
+    await writeFile(
+      path.join(process.env.FL_TEST_SHOTS, n + '.png'),
+      Buffer.from(content, 'base64'),
+    )
+}
+try {
+  await mkdir(folder, { recursive: true })
+  await mkdir(profile)
+  if (mac) await mkdir(path.join(game, 'World of Warcraft.app'))
+  else await writeFile(path.join(game, 'Wow.exe'), 'TEST (non-executable)')
+  await writeFile(
+    path.join(profile, 'desktop-v5.json'),
+    JSON.stringify({ enabled: true, directory: folder, autoPop: true }),
+  )
+  app = await _electron.launch({ executablePath, args, timeout: 40000 })
+  main = await app.firstWindow()
+  observe(main)
+  await el('.lang-btn').selectOption('zh-CN')
+  await wait('.live-state:has-text("等待新日志")')
+  const options = await main.evaluate(async () => {
+    const { options } = await window.lens.desktopSettings({ directory: 'ignored' })
+    return options
+  })
+  assert.equal(options.directory, folder)
+  await assert.rejects(
+    main.evaluate(() => window.lens.desktopSettings({ mainKey: 'F10' })),
+    /Invalid shortcut/,
+  )
+  await click('.desktop-config')
+  await wait('.desktop-body')
+  await wait('[data-addon=missing]')
+  await click('.addon-install')
+  await wait('[data-addon=current]')
+  const target = path.join(game, 'Interface', 'AddOns', 'ForeverLens')
+  const toc = await readFile(path.join(target, 'ForeverLens.toc'), 'utf8')
+  assert.match(toc, /^## Interface: 16001/m)
+  assert.match(toc, /Guides\.lua\r?\nLoot\.lua\r?\nDirectory\.lua/)
+  assert.ok((await readFile(path.join(target, 'Loot.lua'))).length)
+  const notice = path.join(target, 'NOTICE')
+  assert.ok((await readFile(notice, 'utf8')).trim())
+  // The previous bundle had no NOTICE. Exercise the preserve-and-recheck
+  // path without making any changes outside the synthetic client.
+  const savedNotice = path.join(temp, 'old-notice')
+  await rename(notice, savedNotice)
+  await click('.addon-check')
+  await wait('[data-addon=different]')
+  await rename(savedNotice, notice)
+  await assert.rejects(
+    main.evaluate(() => window.lens.addonAction('install')),
+    /Existing addon preserved/,
+  )
+  await assert.rejects(
+    main.evaluate(() => window.lens.addonAction('..')),
+    /folder unavailable/,
+  )
+  assert.equal(await readFile(path.join(target, 'ForeverLens.toc'), 'utf8'), toc)
+  await click('.addon-check')
+  await wait('[data-addon=current]')
+  console.log('PASS explicit user action creates just the Forever addon once in a test client')
+  await main.locator('.addon-controls').evaluate((el) => el.scrollIntoView({ block: 'nearest' }))
+  await ss('settings')
+  assert.equal(await el('[data-option=autoPop]').isChecked(), true)
+  if (mac) {
+    // macOS keeps the program in the Dock, so the tray choice gives way to a note,
+    // and the menu bar and the Dock carry the commands.
+    assert.equal(await main.locator('[data-option=tray]').count(), 0)
+    assert.match(await el('.dock-note').innerText(), /程序坞.*⌘Q/)
+    const menus = await app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu().items.map((menu) => ({
+        label: menu.label,
+        roles: menu.submenu.items.map((item) => item.role || item.type),
+        keys: menu.submenu.items.map((item) => item.accelerator).filter(Boolean),
+      })),
+    )
+    assert.equal(menus.length, 3)
+    assert.deepEqual(menus[0].roles.filter((role) => role !== 'separator' && role !== 'normal'), [
+      'about', 'hide', 'hideothers', 'unhide', 'quit',
+    ])
+    assert.ok(menus[0].keys.includes('Command+,'))
+    assert.deepEqual(
+      menus.slice(1).map((menu) => [menu.label, menu.roles.filter((role) => role !== 'separator')]),
+      [
+        ['编辑', ['undo', 'redo', 'cut', 'copy', 'paste', 'selectall']],
+        ['窗口', ['minimize', 'zoom', 'close', 'front']],
+      ],
+    )
+    assert.deepEqual(await main.locator('[data-key=briefKey] option').evaluateAll((list) =>
+      [list.length, list[1].value, list[1].textContent, list.find((o) => o.selected).textContent]),
+      [64, 'Command+Alt+1', '⌥⌘1', '⌥⌘9'],
+    )
+    console.log('PASS macOS menu bar, Dock note and ⌘ shortcuts')
+  } else assert.equal(await el('[data-option=tray]').isChecked(), false)
+  if (process.env.FL_KEY_TEST === '1') {
+    const keys = await app.evaluate(
+      ({ globalShortcut }, list) => list.map((k) => globalShortcut.isRegistered(k)),
+      hotkeys,
+    )
+    assert.deepEqual(keys, [true, true])
+    console.log('PASS native registration of both global shortcuts')
+  }
+  await click('.dialogHead button')
+  const list = raidLog().split('\r\n')
+  const stop = list.findIndex((l) => l.includes('ENCOUNTER_END'))
+  const toWrite = list.slice(0, stop).join('\r\n') + '\r\n'
+  const end = list[stop] + '\r\n'
+  const rest = list.slice(stop + 1).join('\r\n') + '\r\n'
+  const bytes = Buffer.from(toWrite)
+  const split = bytes.indexOf('模拟首领') + 1
+  await writeFile(file, bytes.subarray(0, split))
+  await wait('.live-state:has-text("实时监控中")')
+  await appendFile(file, bytes.subarray(split))
+  await wait('.live-state:has-text("战斗记录中")')
+  assert.equal(app.windows().length, 1)
+  const nextPanel = app.waitForEvent('window')
+  await appendFile(file, end)
+  await wait('.raid-result.wipe')
+  await wait('.rv-overview')
+  pocket = await nextPanel
+  observe(pocket)
+  await wait('.cause', pocket)
+  await wait('.loss button', pocket)
+  assert.equal(await el('.tip b', pocket).innerText(), '如何提升')
+  assert.match(await el('.loss button', pocket).innerText(), /队员20-测试甲/)
+  assert.match(await el('h1', pocket).innerText(), /模拟首领/)
+  assert.equal(await el('.chooseFight b').innerText(), '1')
+  assert.equal(await pocket.evaluate(() => typeof window.lens), 'undefined')
+  assert.equal(await main.evaluate(() => typeof window.pocket), 'undefined')
+  await ss('wipe-mini', pocket)
+  await ss('wipe-desktop')
+  console.log('PASS end marker → new wipe, review and isolated quick window')
+  await click('nav button:nth-child(2)', pocket)
+  await wait('.players', pocket)
+  assert.equal(await pocket.locator('.players>button').count(), 20)
+  await el('.quick-search', pocket).fill('队员17')
+  assert.equal(await pocket.locator('.players>button').count(), 1)
+  assert.equal(await el('.players > button span', pocket).innerText(), '队员17-测试甲')
+  await el('.quick-search', pocket).fill('测试乙')
+  assert.equal(await pocket.locator('.players>button').count(), 1)
+  assert.equal(await el('.players > button span', pocket).innerText(), '同名-测试乙')
+  await el('.quick-search', pocket).fill('')
+  // Only an allowlisted summary section on the active pull reaches the main
+  // window. Check the rejected requests together with the next valid delivery.
+  await main.evaluate(() => {
+    window.briefLinks = []
+    window.stopBriefLinks = window.lens.onLink((link) => window.briefLinks.push(link))
+    window.briefSelections = []
+    window.stopBriefSelections = window.lens.onSelect((value) => window.briefSelections.push(value))
+  })
+  await assert.rejects(
+    main.evaluate(() => window.lens.brief({ data: { id: 'incomplete' }, notify: false })),
+    /Invalid brief/,
+  )
+  const id = await pocket.evaluate(async () => {
+    const { brief } = await window.pocket.command({ type: 'ready' })
+    await window.pocket.command({ type: 'select', id: brief.id + '-stale' })
+    const valid = { id: brief.id, page: 'summary', section: 'supplies' }
+    for (const invalid of [
+      { id: brief.id + '-stale' },
+      { member: -1 },
+      { member: brief.team.length },
+      { section: 'unknown' },
+      { section: ['supplies'] },
+      { page: 'battle', section: undefined, time: brief.duration + 1 },
+      { time: 0 },
+      { page: 'battle' },
+      { page: 'supplies' },
+    ]) {
+      await window.pocket.command({ type: 'open', link: { ...valid, ...invalid } })
+    }
+    return brief.id
+  })
+  await click('[data-section=supplies]', pocket)
+  await wait('.record-tabs .supplies[aria-pressed=true]')
+  await wait('.su-person')
+  const links = await main.evaluate(() => {
+    window.stopBriefLinks()
+    window.stopBriefSelections()
+    return window.briefLinks.map(({ id, page, section }) => ({ id, page, section }))
+  })
+  assert.deepEqual(links, [{ id, page: 'summary', section: 'supplies' }])
+  assert.deepEqual(await main.evaluate(() => window.briefSelections), [])
+  console.log('PASS quick review opens supplies on the active fight and rejects invalid links')
+  await click('[data-section=aura]', pocket)
+  await wait('.fl-effect-list button')
+  await click('.totals button:nth-child(2)', pocket)
+  await ss('brief-stats', pocket)
+  const leader = await el('.players>button span', pocket).innerText()
+  await click('.players>button', pocket)
+  await wait('.pr-report')
+  await wait('.pr-top .pr-tabs [aria-pressed=true]:has-text("有效治疗")')
+  assert.equal(await el('.pr-selector b').innerText(), leader)
+  for (const name of ['interrupt', 'dispel', 'death']) {
+    await click('[data-section=' + name + ']', pocket)
+    await wait('.record-tabs .' + name + '[aria-pressed=true]')
+    await wait('.pr-logrow')
+  }
+  console.log('PASS quick window → healer details, interrupts, dispels and deaths')
+  await click('header button[aria-pressed=true]', pocket)
+  await wait('header button[aria-pressed=false]', pocket)
+  assert.equal(
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => w.webContents.getURL().endsWith('Brief.html'))
+        .isAlwaysOnTop(),
+    ),
+    false,
+  )
+  await click('nav button:nth-child(1)', pocket)
+  await click('.loss button', pocket)
+  await wait('.transport time[title="00:12.350"]')
+  const camera = await el('[aria-label="回放镜头"]').inputValue()
+  assert.ok(camera.startsWith('Player-'))
+  await appendFile(file, rest)
+  await wait('.latest-pull')
+  await wait('.raid-result.wipe')
+  assert.equal(await el('.transport time').getAttribute('title'), '00:12.350')
+  await click('.latest-pull')
+  await wait('.raid-result.kill')
+  await wait('.raid-member')
+  assert.equal(await el('.chooseFight b').innerText(), '2')
+  console.log('PASS stats, pin, death −5s, preserving replay on a new kill')
+  await click('.desktop-config')
+  await click('[data-option=enabled]')
+  await wait('.live-state:has-text("监控已暂停")')
+  await el('[data-key=briefKey]').selectOption('')
+  await main.waitForFunction(() => document.querySelector('[data-key=briefKey]')?.value === '')
+  if (process.env.FL_KEY_TEST === '1')
+    assert.equal(
+      await app.evaluate(({ globalShortcut }, key) => globalShortcut.isRegistered(key), hotkeys[0]),
+      false,
+    )
+  await click('.dialogHead button')
+  await el('.lang-btn').selectOption('zh-TW')
+  await main.waitForFunction(async () => (await window.lens.desktop()).options.locale === 'zh-TW')
+  await pocket.waitForFunction(() => document.documentElement.lang === 'zh-TW' && document.title.includes('戰後速覽'))
+  assert.equal((await el('.quick-pull span',pocket).innerText()).trim(), '2/2')
+  await el('.lang-btn').selectOption('en')
+  await click('.theme-btn')
+  await wait('.live-state:has-text("Paused")')
+  await click('.open-brief')
+  await wait('html[lang=en][data-theme=light] .team', pocket)
+  await wait('.quick-pull span:text-is("2/2")', pocket)
+  await ss('light-stats', pocket)
+  await click('.quick-pull button:first-child', pocket)
+  await wait('.quick-pull span:text-is("1/2")', pocket)
+  await wait('.cause', pocket)
+  assert.equal(await el('.raid-result.kill').count(), 1)
+  await click('.quick-pull button:last-child', pocket)
+  await wait('.quick-pull span:text-is("2/2")', pocket)
+  await wait('.team', pocket)
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().endsWith('Brief.html'))
+      .setContentSize(380, 410),
+  )
+  await pocket.waitForFunction(() => innerWidth <= 390 && innerHeight <= 420)
+  await ss('compact-stats', pocket)
+  const overflow = await pocket.evaluate(() =>
+    [
+      ...document.querySelectorAll(
+        'header, .lead, .subline, .utilities, .totals, .players, .players>button, .roster-filter, nav, footer',
+      ),
+    ]
+      .filter((e) => e.scrollWidth > e.clientWidth + 2)
+      .map((e) => e.className),
+  )
+  assert.deepEqual(overflow, [])
+  console.log(
+    'PASS independent pull selection, player search, aura jump and compact English layout',
+  )
+  await main.reload()
+  await wait('.live-state:has-text("Paused")')
+  await click('.desktop-config')
+  await click('[data-option=enabled]')
+  await wait('.live-state:has-text("Live")')
+  await click('.dialogHead button')
+  await wait('.home-resume:has-text("模拟首领")')
+  await click('.home-resume')
+  await wait('.raid-result.kill')
+  await wait('.chooseFight b:text-is("2")')
+  await click('.desktop-config')
+  await click('.rescan')
+  await click('.dialogHead button')
+  await wait('.live-state:has-text("Live")')
+  assert.equal(await el('.chooseFight b').innerText(), '2')
+  assert.equal(await readFile(file, 'utf8'), toWrite + end + rest)
+  assert.deepEqual(errors, [])
+  console.log('PASS pause, persisted preferences, rescan without duplicates and no HTTP')
+} catch (e) {
+  console.log('Errors', errors)
+  if (main)
+    console.log(
+      'Main',
+      (
+        await main
+          .locator('body')
+          .innerText({ timeout: 1800 })
+          .catch(() => '')
+      ).slice(0, 380),
+    )
+  if (pocket)
+    console.log(
+      'Brief',
+      (
+        await pocket
+          .locator('body')
+          .innerText({ timeout: 1800 })
+          .catch(() => '')
+      ).slice(0, 250),
+    )
+  throw e
+} finally {
+  if (app) await app.close()
+  if (
+    path.dirname(temp) === path.resolve(tmpdir()) &&
+    path.basename(temp).startsWith('ForeverLens-follow-')
+  )
+    await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }).catch(() => {})
+}

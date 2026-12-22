@@ -1,0 +1,11 @@
+{
+  "Log dungeons and raids on entry or login. Stop only logs started here.": "Registra al entrar o conectar en calabozos y bandas. Al salir, solo detiene lo que inició.",
+  "Dungeons": "Calabozos",
+  "GitHub Releases  ·  Press Ctrl+C to copy the link and paste it into your browser.": "GitHub Releases  ·  Presiona Ctrl+C para copiar el enlace y pégalo en el navegador.",
+  "Logging starts in dungeons and raids. Use the advanced log on desktop to replay positions and events.": "El registro se inicia en calabozos y bandas. Usa el registro avanzado en la app de escritorio para ver posiciones y eventos.",
+  "No fights yet. Finish a raid or dungeon pull and leave combat.": "Aún no hay combates. Termina un intento en banda o calabozo y sal de combate.",
+  "Enter a dungeon or raid, then review after combat": "Entra en un calabozo o banda. Revisa los datos al salir de combate",
+  "With automatic logging on, recording starts when you enter a dungeon or raid. Check the current status before starting a manual log.": "Con el registro automático, se empieza a grabar al entrar en un calabozo o banda. Comprueba el estado antes de iniciarlo a mano.",
+  "Logging starts in dungeons and raids. Open Log files in settings to find your combat log.": "El registro se inicia en calabozos y bandas. Abre Archivos de registro en los ajustes para localizarlo.",
+  "Open a combat log on your computer to inspect damage, healing and movement.": "Abre un registro de combate en tu computadora para ver el daño, la sanación y los movimientos."
+}

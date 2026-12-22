@@ -1,0 +1,250 @@
+// Validate only the staged Git blobs, including the reviewed game artwork.
+import { execFileSync } from 'node:child_process'
+import { posix } from 'node:path'
+import { createHash } from 'node:crypto'
+import { TextDecoder } from 'node:util'
+import assert from 'node:assert/strict'
+import { artFile, checkImage, checkLibrary } from './artwork.mjs'
+
+function git(args, input) {
+  return execFileSync('git', args, { input, maxBuffer: 64 * 1024 * 1024, windowsHide: true })
+}
+const allow = [
+  /^(?:\.gitignore|\.gitattributes|\.npmrc|LICENSE|package(?:-lock)?\.json|tsconfig\.json)$/,
+  /^(?:README(?:\.zh-CN)?|CHANGELOG|CONTRIBUTING|SECURITY|TESTING)\.md$/,
+  /^(?:addon-(?:catalog|faces|icon|art)|build|demo|icon|package)\.mjs$/,
+  /^demo\.d\.mts$/,
+  /^\.github\/(?:ISSUE_TEMPLATE\/(?:bug_report|guide|loot)|pull_request_template)\.md$/,
+  /^src\/(?:desktop\.d\.ts|[A-Za-z][A-Za-z0-9_-]*\.(?:tsx?|mjs|css)|(?:abilities|consumables|en|spellVariants)\.json|guides\/(?:raids|dungeons|sources)\.json|gear\/(?:items|enchants|talents|loot|lootLocales|lootDetails)\.json)$/,
+  /^src\/locales\/(?:(?:raids-|dungeons-)?(?:deDE|esES|esMX|frFR|koKR|ptBR|ruRU)|zhTW|encounters|spells|guide-esMX)\.json$/,
+  /^tests\/(?:[A-Za-z][\w-]*(?:\.test)?\.(?:ts|mjs)|addon\/(?:(?:run|preview|measure|probe)\.py|(?:mock|spec)\.lua))$/,
+  /^scripts\/(?:addon-locales\.mjs|locales\.mjs|loot\.mjs|loot-review\.mjs|loot-sources\.json|submission\.py|listing\.html|artwork\.mjs|gamedata\.mjs|gear-icons\.json|media\.mjs|preflight\.mjs|python\.mjs|verify-package\.mjs|release\.py)$/,
+  /^desktop\/(?:[\w-]+\.(?:ts|cjs|mjs)|mark\.svg)$/,
+  /^addon\/ForeverLens\/(?:[A-Z][A-Za-z]*\.lua|ForeverLens\.toc|LICENSE|NOTICE)$/,
+  /^addon\/ForeverLensProbe\/(?:Probe\.lua|ForeverLensProbe\.toc)$/,
+  /^art\/(?:profile\.mjs|manifest\.json|checksums\.json|banners\/(?:index|prompts)\.json|maps\/sources\.json)$/,
+  artFile,
+  /^licenses\/(?:ASSETS\.md|THIRD_PARTY\.md|WoWSims-MIT)$/,
+  /^docs\/(?:[A-Z]+\.md|screenshots\/(?:addon|home|guide|loot|overview|member|replay|review|supplies)-(?:en|zh)\.png)$/,
+]
+const checks = [
+  [
+    'personal path',
+    /(?:[a-z]:[\\/]+Users[\\/]+|\/(?:Users|home)\/[a-z0-9_]+\/|file:\/\/\/[A-Z]:)/i,
+  ],
+  ['report link', /warcraftlogs\.com\/reports\/[a-z\d]{8,}/i],
+  ['private key', /-----BEGIN (?:\w+ )*PRIVATE KEY-----/],
+  [
+    'credential',
+    /\b(?:github_pat_[a-zA-Z\d_]{20,}|gh[pousr]_[\w]{20,}|sk-(?:proj-)?[\w-]{20,}|AKIA[A-Z0-9]{16})\b/,
+  ],
+  ['embedded auth', /https?:\/\/[^\s@/]+:[^\s@/]+@[^/\s]+/i],
+  ['non-fixture player identifier', /\bPlayer-(?!(?:9001|9002|9900|0000)-)\d{2,}-[0-9a-f]{6,}\b/i],
+  ['personal log file', /WoWCombatLog-(?!(?:010126_235945|010226_000056)\.txt)\d{6}_\d{6}/i],
+  ['encoded payload', /[a-zA-Z0-9+/=]{2048}/],
+  ['local snapshot', /data-mode=["']private["']>[a-zA-Z0-9+/=]{16,}/],
+]
+// New styles take their colours from src/tokens.css. Older style sheets still
+// spell some out. Each has a ceiling here, and a ceiling only ever comes down.
+const spelledColours = {
+  'src/assistant.css': 2,
+  'src/attempts.css': 22,
+  'src/auras.css': 2,
+  'src/brief.css': 18,
+  'src/controls.css': 3,
+  'src/directory.css': 34,
+  'src/finder.css': 4,
+  'src/home.css': 68,
+  'src/insights.css': 35,
+  'src/journal.css': 24,
+  'src/lens.css': 12,
+  'src/loadout.css': 30,
+  'src/modern.css': 7,
+  'src/playerReport.css': 94,
+  'src/strategy.css': 13,
+  'src/supplies.css': 4,
+  'src/timeline.css': 6,
+  'src/workspace.css': 1,
+}
+const colour = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b/gi
+const decoder = new TextDecoder('utf8', { fatal: true })
+const files = new Map()
+const rows = git(['ls-files', '--stage', '-z'])
+  .toString('utf8')
+  .split('\0')
+  .filter(Boolean)
+  .map((line) => {
+    const m = /^100644 ([a-f0-9]+) 0\t(.+)$/.exec(line)
+    if (!m || !allow.some((r) => r.test(m[2])) || /\/(?:Guides|Locales|Loot)\.lua$/.test(m[2]))
+      throw Error(
+        'Unexpected Git mode or path. Review the allowlist for ' + (m?.[2] || 'the staged tree'),
+      )
+    return { sha: m[1], file: m[2] }
+  })
+assert.ok(rows.length, 'No tracked files')
+assert.equal(
+  new Set(rows.map((x) => x.file.toLowerCase())).size,
+  rows.length,
+  'Case-insensitive file collision',
+)
+const batch = git(['cat-file', '--batch'], rows.map((x) => x.sha + '\n').join(''))
+let pos = 0,
+  bytes = 0
+for (const { sha, file } of rows) {
+  const end = batch.indexOf(10, pos)
+  const [id, type, size] = batch.toString('ascii', pos, end).split(' ')
+  assert.ok(
+    id === sha && type === 'blob' && Number(size) > 0 && Number(size) <= 2 * 1024 * 1024,
+    'Unexpected Git object for ' + file,
+  )
+  const data = batch.subarray(end + 1, end + 1 + Number(size))
+  assert.equal(data.length, Number(size))
+  bytes += data.length
+  pos = end + 2 + data.length
+  if (artFile.test(file)) {
+    files.set(file, checkImage(file, data))
+    continue
+  }
+  if (file.endsWith('.png')) {
+    assert.equal(data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+    const addon = file.startsWith('docs/screenshots/addon-')
+    // The addon panel is 820 by 520 and its previews are captured at 1.5x.
+    assert.equal(data.readUInt32BE(16), addon ? 1230 : 1440, file)
+    const height = data.readUInt32BE(20)
+    assert.ok(addon ? height === 780 : height >= 924 && height <= 1600, file)
+    let index = 8,
+      last = ''
+    while (index < data.length) {
+      last = data.toString('ascii', index + 4, index + 8)
+      if (!['IHDR', 'IDAT', 'IEND', 'sRGB', 'gAMA', 'cHRM', 'pHYs'].includes(last))
+        throw Error('Unreviewed PNG metadata in ' + file + ' ' + last)
+      index += 12 + data.readUInt32BE(index)
+    }
+    assert.equal(last, 'IEND')
+    assert.equal(index, data.length)
+    files.set(file, createHash('sha256').update(data).digest('hex'))
+    continue
+  }
+  const text = decoder.decode(data)
+  if (text.includes('\0')) throw Error('Binary text in ' + file)
+  for (const [name, pattern] of checks)
+    if (pattern.test(text)) throw Error('Check ' + name + ' in ' + file)
+  if (file.endsWith('.json')) JSON.parse(text)
+  if (file.endsWith('.css') && file !== 'src/tokens.css') {
+    const found = text.match(colour)?.length || 0
+    const ceiling = spelledColours[file] || 0
+    if (found > ceiling)
+      throw Error(
+        file + ' spells out ' + found + ' colours and may hold ' + ceiling +
+          '. Use the variables in src/tokens.css',
+      )
+    if (found < ceiling)
+      throw Error('Lower the colour ceiling for ' + file + ' to ' + found + ' in scripts/preflight.mjs')
+  }
+  files.set(file, text)
+}
+assert.equal(pos, batch.length)
+const media = checkLibrary(files)
+for (const [lang, file] of [
+  ['zh', 'README.zh-CN.md'],
+  ['en', 'README.md'],
+]) {
+  const doc = files.get(file)
+  for (const key of ['addon', 'home', 'overview', 'member', 'replay', 'supplies', 'review', 'guide', 'loot']) {
+    const path = 'docs/screenshots/' + key + '-' + lang + '.png'
+    assert.ok(files.has(path) && doc.includes('](' + path + ')'), 'Missing preview ' + path)
+  }
+}
+console.log('PASS', media, 'reviewed game images and atlas, 18 full-art previews')
+for (const file of [
+  'LICENSE',
+  'addon/ForeverLens/NOTICE',
+  'README.md',
+  'README.zh-CN.md',
+  'SECURITY.md',
+  'CONTRIBUTING.md',
+  'TESTING.md',
+  'CHANGELOG.md',
+  'docs/RELEASE.md',
+  'docs/LOCALIZATION.md',
+  'docs/SUBMISSION.md',
+  'docs/CHINA.md',
+  'docs/LISTING.md',
+  'scripts/listing.html',
+  'scripts/submission.py',
+  'tests/submission.mjs',
+  'docs/DATA.md',
+  'docs/LOOT.md',
+  'docs/OPENSOURCE.md',
+  'scripts/loot-sources.json',
+  'src/gear/loot.json',
+  'src/gear/lootDetails.json',
+  'src/gear/lootLocales.json',
+  'src/LootTooltip.tsx',
+  'tests/lootTooltip.mjs',
+  'scripts/gear-icons.json',
+  'tests/loot.test.mjs',
+  'art/checksums.json',
+  'licenses/ASSETS.md',
+  'licenses/THIRD_PARTY.md',
+  'licenses/WoWSims-MIT',
+  'tests/screenshots.mjs',
+  'tests/addonPreview.mjs',
+  'tests/addon/preview.py',
+  'addon/ForeverLens/ForeverLens.toc',
+]) {
+  assert.ok(files.has(file), 'Missing ' + file)
+}
+assert.equal(files.get('LICENSE'), files.get('addon/ForeverLens/LICENSE'))
+assert.ok(files.get('addon/ForeverLens/NOTICE').includes(files.get('licenses/WoWSims-MIT').trim()))
+assert.match(files.get('LICENSE'), /^MIT License/)
+assert.equal(
+  files
+    .get('.npmrc')
+    .split('\n')
+    .filter((x) => x.trim() && !x.startsWith('#'))
+    .join('\n'),
+  'legacy-peer-deps=true',
+)
+const pkg = JSON.parse(files.get('package.json'))
+const lock = JSON.parse(files.get('package-lock.json'))
+// This prevents accidental npm publication. GitHub access is managed separately.
+assert.equal(pkg.private, true)
+assert.equal(pkg.homepage, 'https://github.com/NickyLi37/ForeverLens-WoW#readme')
+assert.equal(pkg.repository.url, 'git+https://github.com/NickyLi37/ForeverLens-WoW.git')
+assert.ok(files.get('addon/ForeverLensProbe/ForeverLensProbe.toc').includes('## Version: ' + pkg.version))
+assert.ok(files.get('addon/ForeverLens/Copy.lua').includes('https://github.com/NickyLi37/ForeverLens-WoW/releases'))
+assert.equal(pkg.license, 'MIT')
+assert.equal(lock.version, pkg.version)
+assert.equal(lock.packages[''].version, pkg.version)
+assert.ok(files.get('addon/ForeverLens/ForeverLens.toc').includes('## Version: ' + pkg.version))
+assert.ok(files.get('addon/ForeverLens/Core.lua').includes('"' + pkg.version + '"'))
+for (const path of ['CHANGELOG.md', 'README.md', 'README.zh-CN.md', 'docs/SUBMISSION.md', 'docs/LISTING.md', 'docs/CHINA.md'])
+  assert.ok(files.get(path).includes(pkg.version), 'Update version in ' + path)
+for (const [name, item] of Object.entries(lock.packages))
+  if (name) {
+    if (
+      !item.resolved?.startsWith('https://registry.npmjs.org/') ||
+      !item.integrity?.startsWith('sha512-')
+    )
+      throw Error('Review origin or integrity for ' + name)
+  }
+for (const [file, content] of files) {
+  if (!file.endsWith('.md')) continue
+  for (const [, url] of content.matchAll(/\]\(([^)\s]+)\)/g)) {
+    if (url.startsWith('https://') || url.startsWith('#')) continue
+    const target = posix.join(posix.dirname(file), url.split('#')[0])
+    if (files.has(target) || [...files.keys()].some((path) => path.startsWith(target + '/')))
+      continue
+    throw Error(file + ' has broken or external link ' + target)
+  }
+}
+console.log(
+  'PASS staged source',
+  pkg.version,
+  files.size,
+  'paths',
+  bytes,
+  'bytes, allowlist, links, registry, notices and privacy patterns',
+)
+console.log('Tree', git(['write-tree']).toString('utf8').trim())

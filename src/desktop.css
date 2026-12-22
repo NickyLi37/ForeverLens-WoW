@@ -1,0 +1,280 @@
+.live-bar {
+  background: color-mix(in srgb, var(--panel) 54%, var(--ground));
+  border-bottom: 1px solid var(--hair);
+  color: var(--muted);
+  font-size: 12px;
+}
+.live-bar .wrap,
+.live-bar button,
+.ctrl-heading,
+.log-path,
+.desktop-toggle,
+.key-control,
+.key-control small {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.live-bar .wrap {
+  min-height: 37px;
+  gap: var(--space-6);
+}
+.live-bar button {
+  padding: var(--space-1) 0;
+  background: none;
+  border: none;
+  color: var(--secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.live-bar button:hover {
+  color: var(--text);
+}
+.live-bar svg,
+.desktop-body svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.live-bar .live-state {
+  color: var(--green);
+  font-weight: 600;
+}
+.live-state.paused {
+  color: var(--muted);
+}
+.live-state.alert {
+  color: var(--red);
+}
+.read-progress {
+  width: 66px;
+  height: 4px;
+  background: var(--line);
+  border-radius: 1px;
+  overflow: hidden;
+}
+.read-progress i {
+  height: 100%;
+  display: block;
+  background: currentColor;
+}
+.live-source {
+  font-variant-numeric: tabular-nums;
+}
+.live-bar .latest-pull {
+  color: var(--accent);
+  max-width: 34%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-bar .desktop-config {
+  border-left: 1px solid var(--line);
+  padding-left: var(--space-7);
+  border-radius: 0;
+}
+.live-bar kbd {
+  font: 12px var(--numeric);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-xs);
+  padding: 1px var(--space-2);
+  background: var(--wash);
+  color: var(--muted);
+}
+.desktop-body {
+  overflow-y: auto;
+  padding: 0 var(--space-11) var(--space-9);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.desktop-body section {
+  border-top: 1px solid var(--line);
+  padding: var(--space-8) 0 var(--space-5);
+}
+.desktop-body section:first-child {
+  border: 0;
+}
+.desktop-body .ctrl-heading {
+  font-weight: 650;
+  color: var(--accent);
+  font-size: 14px;
+  margin-bottom: var(--space-4);
+}
+.ctrl-heading b {
+  margin-left: auto;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 600;
+}
+.log-path {
+  padding: var(--space-6);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--wash);
+  margin-bottom: var(--space-2);
+}
+.log-path > div {
+  flex: 1;
+  min-width: 0;
+}
+.log-path strong {
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.log-path span,
+.desktop-toggle small,
+.key-control small,
+.desktop-body p {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.desktop-body p {
+  margin: var(--space-3) 0;
+}
+.log-path button,
+.desktop-body .detect-path {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3) var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 12px;
+}
+.log-path button:hover,
+.desktop-body .detect-path:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.desktop-body .desktop-toggle,
+.key-control {
+  cursor: pointer;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: var(--space-3) 0;
+  line-height: 1.6;
+}
+.desktop-body input[role='switch'] {
+  cursor: pointer;
+  position: relative;
+  appearance: none;
+  width: 35px;
+  height: 20px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--control-edge);
+  padding: 0;
+  margin: 0;
+  flex: none;
+}
+.desktop-body input[role='switch']:checked {
+  background: var(--accent);
+}
+.desktop-body input[role='switch']:after {
+  content: '';
+  display: block;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-xs);
+  background: var(--ground);
+  transition: transform 0.15s;
+}
+.desktop-body input[role='switch']:checked:after {
+  transform: translateX(15px);
+  background: var(--on-accent);
+}
+.key-control span {
+  flex: 1;
+}
+.key-control select {
+  width: 164px;
+  font-size: 13px;
+  padding: var(--space-3);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+}
+.key-control small {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 72px;
+  color: var(--green);
+}
+.hotkey-fail,
+.desktop-body .warn-status,
+.key-control small.hotkey-fail {
+  color: var(--red);
+}
+@media (max-width: 1160px) {
+  .live-bar .live-source {
+    display: none;
+  }
+}
+@media (max-width: 780px) {
+  .live-bar kbd,
+  .read-progress {
+    display: none;
+  }
+  .live-bar .wrap {
+    gap: var(--space-4);
+  }
+  .live-bar .latest-pull {
+    max-width: 28%;
+  }
+  .live-bar .desktop-config {
+    font-size: 0;
+    gap: 0;
+    padding-left: var(--space-4);
+  }
+  .key-control {
+    flex-wrap: wrap;
+  }
+  .key-control small {
+    min-width: 0;
+  }
+}
+.ctrl-heading .idle {
+  color: var(--muted);
+}
+.addon-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-top: var(--space-5);
+}
+.addon-actions .addon-check {
+  gap: var(--space-3);
+}
+.addon-actions .addon-check svg {
+  width: 14px;
+  height: 14px;
+}
+.addon-actions .detect-path.addon-install {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.addon-actions .detect-path.addon-install:hover {
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.desktop-body [role='alert'] {
+  position: sticky;
+  bottom: 0;
+  padding: var(--space-5);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop-body input[role='switch']:after { transition: none }
+}

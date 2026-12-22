@@ -1,0 +1,220 @@
+import type { Fight, Metric } from './model.ts'
+import type { Roster } from './analysis.ts'
+import { raidName, raidTheme } from './art.ts'
+import { catalog, identifyBoss, raidZones, type CatalogEntry } from './catalog.ts'
+
+/** A bookmark into a private offline report never needs a file name or player GUID. */
+export function reportLocation(fights: Fight[], hash: string) {
+  if (!hash.startsWith('#')) return
+  const params = new URLSearchParams(hash.slice(1))
+  const started = params.get('fight')
+  const view = params.get('view') || 'summary'
+  if (!started || params.getAll('fight').length !== 1 || params.getAll('view').length > 1) return
+  const matches = fights.filter((f) => f.started === started)
+  if (matches.length !== 1) return
+  const f = matches[0]
+  if (view === 'supplies') {
+    const raw = params.get('member')
+    let who: string | undefined
+    if (raw !== null) {
+      if (!/^[1-9]\d?$/.test(raw) || params.getAll('member').length !== 1) return
+      who = f.actors.filter((a) => a.kind === 'player')[Number(raw) - 1]?.id
+      if (!who) return
+    }
+    return { id: f.id, view: 'summary', section: 'supplies', who, time: undefined } as const
+  }
+  if (view !== 'summary' && view !== 'battle' && view !== 'compare' && view !== 'review') return
+  const t = params.get('at')
+  const time =
+    view === 'battle' && t && /^\d+(?:\.\d+)?$/.test(t) && Number.isFinite(Number(t))
+      ? Math.min(f.duration, Number(t))
+      : undefined
+  return { id: f.id, view, time } as const
+}
+
+export function chooseDefault(list: Fight[]) {
+  const byTime = [...list].sort((a, b) => b.started.localeCompare(a.started))
+  const raid = byTime.filter((f) => raidTheme(f) !== 'neutral')
+  return (
+    raid.find((f) => f.result === 'kill') ||
+    byTime.find((f) => f.result === 'kill') ||
+    byTime.find((f) => f.result !== 'pack' && f.duration > 2) ||
+    byTime[0]
+  )
+}
+export function groupsFor(f: Fight, all: Fight[]) {
+  const groups = new Map<string, Fight[]>()
+  const zone = raidName(f)
+  for (const x of all) {
+    if (x.result === 'pack' || raidName(x) !== zone) continue
+    const key = String(identifyBoss(x)?.encounter || x.encounter || x.name)
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(x)
+  }
+  return Array.from(groups.values(), (group) =>
+    [...group].sort((a, b) => a.started.localeCompare(b.started)),
+  ).sort((a, b) => a[0].started.localeCompare(b[0].started))
+}
+export type BossRow = {
+  boss?: CatalogEntry
+  pulls: Fight[]
+  state: 'kill' | 'wipe' | 'partial' | 'untried'
+}
+
+// Catalog slots are presentation only. Never synthesize a fight for an empty slot.
+// Retain unrecognized log entries without changing a known raid's denominator.
+export function bossDirectory(zone: string, fights: Fight[]) {
+  const inZone = fights.filter((f) => raidName(f) === zone)
+  const groups = inZone.length ? groupsFor(inZone[0], inZone) : []
+  const raid = raidZones.includes(zone)
+  const byId = new Map<number, Fight[]>()
+  const other: BossRow[] = []
+  function row(pulls: Fight[], boss?: CatalogEntry): BossRow {
+    const state = !pulls.length
+      ? 'untried'
+      : pulls.some((p) => p.result === 'kill')
+        ? 'kill'
+        : pulls.some((p) => p.result === 'wipe')
+          ? 'wipe'
+          : 'partial'
+    return { boss, pulls, state }
+  }
+  for (const g of groups) {
+    const boss = identifyBoss(g[0])
+    if (raid && boss?.zone === zone) byId.set(boss.encounter, g)
+    else other.push(row(g, boss))
+  }
+  const rows = raid
+    ? catalog.filter((b) => b.zone === zone).map((b) => row(byId.get(b.encounter) || [], b))
+    : other
+  const wins = rows.filter((r) => r.state === 'kill').length
+  const tried = rows.filter((r) => r.state !== 'untried').length
+  return {
+    zone,
+    raid,
+    rows,
+    other: raid ? other : [],
+    wins,
+    tried,
+    chosen: inZone.length ? chooseDefault(inZone) : undefined,
+  }
+}
+
+export function instanceDirectory(all: Fight[]) {
+  const zones = new Map<string, Fight[]>(raidZones.map((name) => [name, []]))
+  for (const f of all) {
+    const name = raidName(f)
+    if (!zones.has(name)) zones.set(name, [])
+    zones.get(name)!.push(f)
+  }
+  return Array.from(zones, ([name, fights]) => bossDirectory(name, fights))
+}
+export type DamageTarget = {
+  key: string
+  name: string
+  boss: boolean
+  ids: Set<string>
+  total: number
+  hits: number
+  first: number
+}
+
+/** Group repeated spawns, without merging a boss and an add that share a name. */
+export function damageTargets(f: Fight, r: Roster, to = f.duration) {
+  const groups = new Map<string, DamageTarget>()
+  const byId = new Map<string, DamageTarget>()
+  let total = 0
+  for (const e of f.events) {
+    if (e.t > to) break
+    // A fully absorbed hit still contributes to the hit/crit denominator.
+    // An instant-kill marker has no damage roll at all.
+    if (!e.damage || e.amount == null || e.extra === '即死') continue
+    let target = byId.get(e.dst)
+    if (!target) {
+      const npc = /^(?:Creature|Vehicle)-/.test(e.dst) && e.dst.split('-')[5]
+      const boss = r.isBoss(e.dst)
+      const key = (boss ? 'boss:' : 'add:') + (npc || r.actors.get(e.dst)?.name || e.dst)
+      target = groups.get(key) || {
+        key,
+        name: r.name(e.dst),
+        boss,
+        ids: new Set(),
+        total: 0,
+        hits: 0,
+        first: e.t,
+      }
+      target.ids.add(e.dst)
+      groups.set(key, target)
+      byId.set(e.dst, target)
+    }
+    target.total += e.amount
+    target.hits++
+    total += e.amount
+  }
+  return { total, groups: [...groups.values()].sort((a, b) => b.total - a.total) }
+}
+
+/** Effective healing received by the boss can be attributed to a player in the log.
+ * It must never count towards the player's raid healing. */
+export function bossHealth(f: Fight, r: Roster, to = f.duration) {
+  let damage = 0,
+    healed = 0
+  const events: Fight['events'] = []
+  for (const e of f.events) {
+    if (e.t > to) break
+    if (!e.amount || !r.isBoss(e.dst)) continue
+    if (e.damage) damage += e.amount
+    if (e.kind === 'heal') {
+      events.push(e)
+      healed += e.amount
+    }
+  }
+  return { damage, healed, net: damage - healed, events }
+}
+
+export function teamProfile(f: Fight, r: Roster, m: Metric, target?: DamageTarget) {
+  const duration = Math.max(0.001, f.duration)
+  // Use equal intervals of at least two seconds when possible so a cast cadence is not mistaken for repeated downtime.
+  const size = Math.min(130, Math.max(1, Math.floor(duration / 2)))
+  const step = duration / size
+  const samples = Array(size).fill(0) as number[]
+  const rows = r.team.map((actor) => ({
+    actor,
+    total: 0,
+    crits: 0,
+    hits: 0,
+    boss: 0,
+    excess: 0,
+    peak: 0,
+    shield: 0,
+    pet: 0,
+  }))
+  const byId = new Map(rows.map((a) => [a.actor.id, a]))
+  let total = 0
+  for (const e of f.events) {
+    if (m === 'heal' && e.kind === 'absorb') {
+      const a = r.actors.get(e.src)
+      const target = r.actors.get(e.dst)
+      const who = byId.get(a?.owner || e.src)
+      if (who && (target?.kind === 'player' || byId.has(target?.owner || '')))
+        who.shield += e.amount || 0
+    }
+    const id = e[m]
+    if (!id) continue
+    if (m === 'damage' && target && !target.ids.has(e.dst)) continue
+    const row = byId.get(id)
+    if (!row) continue
+    const value = e.amount || 0
+    total += value
+    row.total += value
+    if (e.extra !== '即死') row.hits++
+    row.crits += Number(!!e.crit)
+    if (m === 'damage' && e.src !== id) row.pet += value
+    if (r.isBoss(e.dst)) row.boss += value
+    row.excess += e.excess || 0
+    row.peak = Math.max(row.peak, value)
+    samples[Math.max(0, Math.min(samples.length - 1, Math.floor(e.t / step)))] += value
+  }
+  const buckets = samples.map((x) => x / step)
+  return { rows: rows.sort((a, b) => b.total - a.total), total, step, buckets, duration }
+}

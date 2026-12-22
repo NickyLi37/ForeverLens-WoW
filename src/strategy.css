@@ -1,0 +1,722 @@
+.journal-columns {
+  grid-template-columns: clamp(236px, 31%, 345px) minmax(0, 1fr);
+  margin-top: var(--space-6);
+}
+.journal .journal-info {
+  padding: var(--space-8) var(--space-10);
+  container-type: inline-size;
+}
+.journal-main .journal-picks {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+}
+.journal .journal-columns {
+  overflow: visible;
+}
+.journal-picks .journal-boss {
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+}
+.journal-boss span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.journal .journal-map {
+  height: clamp(130px, 16vh, 190px);
+  margin-top: var(--space-7);
+}
+.strat {
+  min-width: 0;
+  margin: var(--space-7) 0 var(--space-3);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--hair);
+  color: var(--text);
+}
+.st-top,
+.st-tabs,
+.st-top b,
+.st-row b,
+.st-events,
+.st-refs summary,
+.st-refs > div,
+.st-refs a,
+.st-tabs button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.st-top {
+  justify-content: space-between;
+}
+.st-top b {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--gold);
+}
+.st-top svg,
+.st-row svg,
+.st-tabs svg,
+.st-refs summary svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.strat .st-copy {
+  padding: var(--space-2) var(--space-5);
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  color: var(--secondary);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+}
+.strat .st-copy svg {
+  width: 14px;
+}
+.strat textarea {
+  width: 100%;
+  min-height: 100px;
+  font: inherit;
+  color: var(--text);
+  border: 1px solid var(--edge);
+  background: var(--surface);
+}
+.st-note {
+  color: var(--gold);
+  display: block;
+  margin-top: var(--space-3);
+  font-size: 12px;
+}
+.st-tabs {
+  margin-top: var(--space-6);
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: var(--space-1);
+  gap: var(--space-1);
+}
+.st-tabs button {
+  border-radius: var(--radius-sm);
+  min-width: 0;
+  min-height: 33px;
+  font-size: 13px;
+  color: var(--secondary);
+  font-weight: 600;
+  flex: 1;
+  padding: 0 var(--space-3);
+  justify-content: center;
+}
+.st-tabs button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--panel);
+  box-shadow: 0 1px 4px #0002;
+}
+.strat [data-role='tank'] {
+  --ink: light-dark(#2862a6, #8ac5ff);
+}
+.strat [data-role='heal'] {
+  --ink: var(--green);
+}
+.strat [data-role='dps'] {
+  --ink: var(--red);
+}
+.st-tabs button svg,
+.st-row b {
+  color: var(--ink, var(--brand));
+}
+.st-tips {
+  margin-top: var(--space-3);
+}
+.st-row {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-3);
+  border-left: 2px solid color-mix(in srgb, var(--ink) 65%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 7%, transparent), transparent 80%);
+}
+.st-row + .st-row {
+  border-top: 1px solid var(--hair);
+}
+.st-row b {
+  font-size: 13px;
+  line-height: 1.6;
+  font-weight: 650;
+  align-self: start;
+  margin-top: 1px;
+}
+.strat .st-row p {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text);
+  margin: 0;
+  text-wrap: pretty;
+}
+.st-events {
+  flex-wrap: wrap;
+  margin: var(--space-4) 0 var(--space-6);
+  gap: var(--space-3);
+}
+.st-events b {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.st-events button {
+  padding: var(--space-2) var(--space-4);
+  max-width: 100%;
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  min-height: 33px;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: 13px;
+  flex-wrap: wrap;
+  white-space: normal;
+}
+.st-events button span {
+  overflow-wrap: anywhere;
+}
+.st-events button time {
+  font-size: 12px;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.st-events button > svg {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+.st-refs {
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--hair);
+  font-size: 12px;
+}
+.st-refs summary {
+  color: var(--secondary);
+  cursor: pointer;
+  padding: var(--space-4) 0 1px;
+}
+.st-refs summary time {
+  margin-left: auto;
+  color: var(--muted);
+}
+.st-refs[open] summary svg {
+  transform: rotate(180deg);
+}
+.st-refs > div {
+  flex-wrap: wrap;
+  margin-top: var(--space-4);
+}
+.st-refs button,
+.st-refs a {
+  color: var(--gold);
+  font-size: 13px;
+  gap: var(--space-2);
+  text-decoration: none;
+  min-height: 29px;
+  white-space: normal;
+  padding: 0 var(--space-1);
+}
+.st-refs button svg,
+.st-refs a svg {
+  width: 14px;
+  height: 14px;
+}
+.st-refs button:hover,
+.st-refs a:hover {
+  text-decoration: underline;
+}
+.strat button:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: var(--spot);
+}
+@container (max-width:439px) {
+  .st-tabs button {
+    gap: var(--space-2);
+  }
+  .st-tabs button svg {
+    width: 14px;
+  }
+  .st-row {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+  .st-row b {
+    gap: var(--space-2);
+  }
+  .strat .st-row p {
+    font-size: 13px;
+  }
+}
+@container (max-width:360px) {
+  .st-tabs button svg {
+    display: none;
+  }
+  .st-tabs button {
+    font-size: 12px;
+  }
+  .st-refs summary time {
+    font-size: 11px;
+  }
+  .st-row {
+    grid-template-columns: 58px minmax(0, 1fr);
+  }
+  .st-row b {
+    gap: 0;
+  }
+  .st-row b svg {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .journal .journal-info {
+    padding: var(--space-7) var(--space-8);
+  }
+}
+@container report (max-width: 920px) {
+  .journal-grid .journal-columns {
+    grid-template-columns: clamp(214px, 30%, 258px) minmax(0, 1fr);
+  }
+
+}
+@media (max-width: 720px) {
+  .journal-grid .journal-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .journal-main .journal-picks {
+    position: static;
+    max-height: 226px;
+  }
+  .journal .journal-info {
+    padding: var(--space-7) var(--space-6);
+  }
+  .journal .journal-map {
+    height: 145px;
+  }
+} /* Alerts, mechanic cards, phases and setup. */
+.strat,
+.gs,
+.journal-pulls {
+  --st-warn: light-dark(#a04a05, #ffb454);
+  --st-blue: light-dark(#17599d, #82c4ff);
+  --st-violet: light-dark(#7546a8, #ceacff);
+}
+.st-alerts {
+  margin: var(--space-1) 0 var(--space-7);
+  padding: var(--space-5) var(--space-7) var(--space-6);
+  border-radius: var(--radius-lg);
+  border: 1px solid color-mix(in srgb, var(--st-warn) 45%, var(--edge));
+  background: color-mix(in srgb, var(--st-warn) 8%, transparent);
+}
+.st-alerts b,
+.st-prep b,
+.st-mechs h4,
+.st-phases h4,
+.st-mech header,
+.st-seen,
+.st-refs summary em {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.st-alerts b {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--st-warn);
+}
+.st-alerts svg,
+.st-prep svg,
+.st-mechs h4 svg,
+.st-phases h4 svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.st-alerts ol {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: alert;
+  display: grid;
+  gap: var(--space-3);
+}
+.st-alerts li {
+  counter-increment: alert;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: var(--space-4);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+  text-wrap: pretty;
+}
+.st-alerts li::before {
+  content: counter(alert);
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+  font: 700 11.5px/1 var(--numeric);
+  color: light-dark(#fff, #1b1204);
+  background: var(--st-warn);
+}
+.st-prep {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+  margin-top: var(--space-1);
+  padding: var(--space-4) 0 var(--space-1);
+  border-top: 1px solid var(--hair);
+}
+.st-prep b {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--secondary);
+  white-space: nowrap;
+  align-self: start;
+  margin-top: var(--space-1);
+}
+.strat .st-prep p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text);
+  text-wrap: pretty;
+}
+.st-mechs,
+.st-phases {
+  margin-top: var(--space-7);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--hair);
+}
+.st-mechs h4,
+.st-phases h4 {
+  margin: 0 0 var(--space-4);
+  font: 650 14.5px/1.4 var(--heading);
+  color: var(--gold);
+}
+.st-mechs h4 small {
+  font: 400 12px/1.4 var(--numeric);
+  color: var(--muted);
+}
+.st-mech {
+  padding: var(--space-5) var(--space-6) var(--space-5);
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-lg);
+  background: var(--wash);
+}
+.st-mech + .st-mech {
+  margin-top: var(--space-4);
+}
+.st-mech header {
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+}
+.st-mech header > b {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--text);
+  margin-right: var(--space-1);
+}
+.st-who,
+.st-tag {
+  padding: 1px var(--space-4);
+  border-radius: var(--radius-xs);
+  font-size: 11.5px;
+  line-height: 1.6;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--secondary);
+  border: 1px solid var(--edge);
+}
+.st-who {
+  color: var(--text);
+  background: var(--surface);
+}
+.st-tag:is(.st-interrupt, .st-control, .st-los) {
+  color: var(--st-blue);
+  border-color: color-mix(in srgb, var(--st-blue) 45%, transparent);
+}
+.st-tag:is(.st-dispel, .st-heal, .st-defensive) {
+  color: var(--green);
+  border-color: color-mix(in srgb, var(--green) 45%, transparent);
+}
+.st-tag:is(.st-move, .st-spread, .st-stack, .st-soak, .st-kite, .st-positioning) {
+  color: var(--st-warn);
+  border-color: color-mix(in srgb, var(--st-warn) 45%, transparent);
+}
+.st-tag:is(.st-adds, .st-burst) {
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 45%, transparent);
+}
+.st-tag.st-swap {
+  color: var(--st-violet);
+  border-color: color-mix(in srgb, var(--st-violet) 45%, transparent);
+}
+.strat .st-seen {
+  margin-left: auto;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+.st-seen svg {
+  width: 13px;
+  height: 13px;
+}
+.st-seen time {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.st-mech dl {
+  margin: var(--space-4) 0 0;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+}
+.st-mech dt {
+  font-size: 12px;
+  line-height: 1.85;
+  font-weight: 650;
+  color: var(--muted);
+}
+.st-mech dd {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--secondary);
+  text-wrap: pretty;
+}
+.st-mech dd:last-of-type {
+  color: var(--text);
+}
+.st-mech dt:last-of-type {
+  color: var(--gold);
+}
+.st-quiet {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.st-phases ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0;
+}
+.st-phases li {
+  position: relative;
+  padding: 0 0 var(--space-6) var(--space-10);
+  border-left: 2px solid var(--edge);
+  margin-left: var(--space-3);
+}
+.st-phases li:last-child {
+  padding-bottom: var(--space-1);
+  border-left-color: transparent;
+}
+.st-phases li::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 2px solid var(--gold);
+}
+.st-phases li b {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--text);
+}
+.st-phases .st-when {
+  /* When the phase began in the selected pull (see phases.ts). */
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  margin-left: var(--space-4);
+  font-size: 12px;
+  color: var(--muted);
+  vertical-align: baseline;
+}
+.st-when time {
+  color: var(--secondary);
+}
+.strat .st-phases li p {
+  margin: var(--space-1) 0 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--secondary);
+  text-wrap: pretty;
+}
+.st-refs summary em {
+  gap: var(--space-2);
+  font-style: normal;
+  color: var(--green);
+  margin-left: var(--space-4);
+}
+.st-refs summary em svg {
+  width: 14px;
+  height: 14px;
+}
+@container (max-width:439px) {
+  .st-mech dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .st-mech dt {
+    margin-top: var(--space-2);
+  }
+  .strat .st-seen {
+    margin-left: 0;
+  }
+  .st-refs summary em {
+    display: none;
+  }
+} /* Recorded pulls sit above the guide now that the guide is long. */
+.journal-pulls {
+  margin-top: var(--space-7);
+  padding: var(--space-6) var(--space-7) var(--space-7);
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-lg);
+  background: var(--wash);
+}
+.journal-info .journal-pulls h3 {
+  margin: 0 0 var(--space-3);
+  font-size: 14px;
+}
+.journal-pulls .journal-history {
+  max-height: 132px;
+}
+.journal-pulls .journal-history button {
+  padding: var(--space-3) var(--space-5);
+}
+.journal-pulls .journal-actions {
+  margin-top: var(--space-5);
+} /* Alerts strip on the overview page. One line until opened. */
+.gs {
+  border-bottom: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--st-warn) 6%, transparent);
+}
+.gs-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-3) var(--space-10);
+  text-align: left;
+  font-size: 13px;
+  color: var(--text);
+}
+.gs-head:hover {
+  background: color-mix(in srgb, var(--st-warn) 7%, transparent);
+}
+.gs-head svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--st-warn);
+}
+.gs-head > svg:last-child {
+  color: var(--muted);
+  transition: rotate 0.16s ease;
+}
+.gs-open .gs-head > svg:last-child {
+  rotate: 180deg;
+}
+.gs-head b {
+  flex: none;
+  font-weight: 650;
+  color: var(--st-warn);
+}
+.gs-head span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gs-open .gs-head span {
+  white-space: normal;
+  line-height: 1.6;
+}
+.gs-head small {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.gs-body {
+  padding: 0 var(--space-10) var(--space-6) 44px;
+}
+.gs-body ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: gs;
+  display: grid;
+  gap: var(--space-2);
+}
+.gs-body li {
+  counter-increment: gs;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: baseline;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text);
+}
+.gs-body li::before {
+  content: counter(gs);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--st-warn);
+  color: light-dark(#fff, #1b1407);
+}
+.gs-more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--gold);
+}
+.gs-more:hover {
+  text-decoration: underline;
+}
+.gs-more svg {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 720px) {
+  .gs-head {
+    padding-inline: var(--space-6);
+  }
+  .gs-body {
+    padding: 0 var(--space-6) var(--space-6) var(--space-6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gs-head > svg:last-child {
+    transition: none;
+  }
+}

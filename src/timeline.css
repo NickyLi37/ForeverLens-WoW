@@ -1,0 +1,116 @@
+/* The boss timeline under the replay: lanes, markers, axis and the guide phase band. */
+.legends button[aria-pressed='false'] {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+.ruler span:first-child { transform: none }
+.ruler span:last-child { transform: translateX(-100%) }
+.rulerTitle {
+  border-bottom: 1px solid var(--line);
+}
+.laneLabel span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lane {
+  background: light-dark(#191d2202, #ffffff02);
+}
+.lane:nth-child(odd) {
+  background: light-dark(#f0f6fe55, #10141a55);
+}
+.pin:active:not(:disabled) {
+  transform: translateX(-50%);
+}
+.pin.start:after,
+.pin.death:after {
+  display: none;
+}
+.hoverline {
+  background: light-dark(#191d224d, #ffffff4d);
+  top: 30px;
+  z-index: 2;
+}
+.axisNote {
+  min-height: 43px;
+} /* ── Guide phases on the boss timeline (Timeline.tsx) ─────────────────────────
+   A band under the ruler: one segment per phase occurrence, a boundary line down
+   the lanes, and a tooltip with the guide text. Keep this block together.
+   Its colours are light-dark(light, dark) pairs written with rgb(), so they hold
+   with or without the build step that derives light values from hex literals. */
+.timeline:has(.phaseBand) {
+  /* The tooltip may reach past the panel: above it, or below when a pull has few lanes. */
+  overflow: clip visible;
+}
+:is(.phase, .phaseEdge, .phaseTip)[data-tone='1'] {
+  --tone: light-dark(rgb(84 74 146), rgb(179 164 238));
+}
+:is(.phase, .phaseEdge, .phaseTip)[data-tone='2'] {
+  --tone: light-dark(rgb(31 89 147), rgb(127 181 234));
+}
+:is(.phase, .phaseEdge, .phaseTip)[data-tone='3'] {
+  --tone: light-dark(rgb(116 63 100), rgb(226 163 198));
+}
+.phaseEdge:before {
+  /* The tick that ties the segment to the ruler above it. */
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -1px;
+  width: 2px;
+  height: 8px;
+  background: var(--tone);
+}
+.axis:has(.phaseBand) .hoverline span {
+  /* The chart readout starts under the band instead of covering it. */
+  top: 28px;
+}
+@media (max-width: 1199px) {
+  .axisGrid {
+    grid-template-columns: 122px 1fr;
+  }
+  .axisLeft {
+    min-width: 0;
+  }
+}
+@media (max-width: 850px) {
+  .axisGrid {
+    grid-template-columns: 108px minmax(0, 1fr);
+  }
+}
+@media (max-width: 690px) {
+  .timeline .legends {
+    margin: 0;
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .axisGrid {
+    grid-template-columns: 88px minmax(0, 1fr);
+    padding-right: var(--space-4);
+  }
+  .laneLabel {
+    gap: var(--space-2);
+    font-size: 12px;
+  }
+  .laneLabel i,
+  .laneLabel i img {
+    width: 16px;
+    height: 16px;
+  }
+  .axisNote {
+    gap: var(--space-6);
+    font-size: 0;
+  }
+  .axisNote span {
+    font-size: 12px;
+  }
+}
+
+@container report (max-width: 370px) {
+  .timeline .legends {
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .timeline .legends button { min-height: 32px }
+}

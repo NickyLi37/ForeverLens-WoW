@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  bossDirectory,
+  damageTargets,
+  bossHealth,
+  chooseDefault,
+  groupsFor,
+  instanceDirectory,
+  reportLocation,
+  teamProfile,
+} from '../src/summary.ts'
+import { raidName, raidTheme } from '../src/art.ts'
+import { roster, summarize, metrics } from '../src/analysis.ts'
+import { analyze, defaults } from '../src/insights.ts'
+import { playerStats } from '../src/playerStats.ts'
+import { parseLog } from '../src/parser.ts'
+import { raidLog } from './fixture.ts'
+
+const [lost, won] = parseLog(raidLog(20), 'raid.txt').fights
+const first = { ...lost, mapId: 2981 }
+const kill = { ...won, mapId: 2981 }
+const late = { ...first, started: '2026-01-02T00:10:00.000' }
+const other = { ...won, mapId: 3052, started: '2025-12-28T12:00:00.000' }
+const dungeon = { ...won, mapId: 329, difficulty: 1, started: '2026-01-03T00:00:00.000' }
+test('私人复盘可按本地开战时间定位，重复场次或无效页面不跳转', () => {
+  const hash = '#fight=' + late.started
+  const bookmark = (params: string) => reportLocation([first, late], hash + params)
+  assert.deepEqual(bookmark('&view=battle&at=0'), { id: late.id, view: 'battle', time: 0 })
+  assert.equal(bookmark('&view=battle&at=1.25')?.time, 1.25)
+  assert.equal(bookmark('&view=battle&at=999999')?.time, late.duration)
+  for (const at of ['-2', 'NaN', 'Infinity', '', '2s'])
+    assert.equal(bookmark('&view=battle&at=' + at)?.time, undefined)
+  assert.equal(bookmark('&view=compare&at=9')?.time, undefined)
+  assert.equal(bookmark('&view=compare')?.view, 'compare')
+  const supplies = bookmark('&view=supplies&member=1')
+  assert.equal(supplies?.view, 'summary')
+  assert.equal(supplies?.section, 'supplies')
+  assert.equal(supplies?.who, roster(late, true).team[0].id)
+  assert.equal(bookmark('&view=supplies')?.who, undefined)
+  for (const input of ['0', '21', '1.5', '1&member=2', 'Player-1', '1&view=battle'])
+    assert.equal(bookmark('&view=supplies&member=' + input), undefined)
+  assert.equal(bookmark('')?.view, 'summary')
+  assert.equal(bookmark('&view=save'), undefined)
+  assert.equal(bookmark('&fight=' + late.started), undefined)
+  assert.equal(reportLocation([first], hash), undefined)
+  assert.equal(reportLocation([late, late], hash), undefined)
+})
+test('空日志仍列三团本全部首领，灰态条目没有生成任何战斗', () => {
+  const raids = instanceDirectory([])
+  assert.deepEqual(
+    raids.map((r) => [r.zone, r.rows.length, r.wins, r.tried]),
+    [
+      ['深穴', 9, 0, 0],
+      ['海加尔峰', 13, 0, 0],
+      ['奥妮克希亚的巢穴', 1, 0, 0],
+    ],
+  )
+  for (const raid of raids) {
+    assert.equal(raid.chosen, undefined)
+    assert.ok(raid.rows.every((r) => r.state === 'untried' && !r.pulls.length))
+  }
+  assert.equal(raids[0].rows.at(-1)?.boss?.encounter, 3488)
+})
+test('按遭遇编号合并别名，多次击杀仅计一个，团灭、日志截断、小怪和未识别记录分开显示', () => {
+  const a = { ...first, id: 'a', encounter: 3341, name: '月蚀女祭司' }
+  const b = { ...kill, id: 'b', encounter: 0, name: 'Anara Chillwind' }
+  const c = { ...late, id: 'c', encounter: 3341, name: '阿娜拉·寒风' }
+  const truncated = { ...b, id: 'd', encounter: 3342, result: 'partial' as const }
+  const wipe = { ...a, id: 'e', encounter: 3346 }
+  const extra = { ...b, id: 'f', name: '未知测试', encounter: 9999 }
+  const trash = { ...b, id: 'g', encounter: 3349, result: 'pack' as const }
+  const victory = { ...b, id: 'h', encounter: 3341, started: '2026-01-03T02:00:00.000' }
+  const all = [c, b, a, truncated, wipe, extra, trash, victory]
+  const group = bossDirectory('海加尔峰', all)
+  assert.deepEqual(group.rows[4].pulls, [a, b, c, victory])
+  assert.equal(group.rows[4].state, 'kill')
+  assert.equal(group.rows[5].state, 'partial')
+  assert.equal(group.rows[9].state, 'wipe')
+  assert.equal(group.rows[12].state, 'untried')
+  assert.equal(group.tried, 3)
+  assert.equal(group.wins, 1)
+  assert.equal(group.chosen, victory)
+  assert.deepEqual(
+    group.other.map((r) => r.pulls),
+    [[extra]],
+  )
+  assert.equal(group.rows.length, 13)
+  assert.equal(all[0], c)
+})
+test('仅小怪不改变团本分母，地下城仅列本次记录内的首领', () => {
+  const pack = { ...other, encounter: 3490, result: 'pack' as const }
+  const raid = bossDirectory('深穴', [pack])
+  assert.equal(raid.tried, 0)
+  assert.equal(raid.chosen, pack)
+  const trial = { ...dungeon, encounter: 473, name: '弗雷斯特恩' }
+  const result = instanceDirectory([pack, trial])
+  assert.equal(result.length, 4)
+  assert.deepEqual([result[3].zone, result[3].rows.length, result[3].wins], ['斯坦索姆', 1, 1])
+  assert.equal(result[3].rows[0].boss?.encounter, 473)
+})
+test('首屏优先最近的团本击杀，晚些时候的团灭与小队记录不挤掉击杀场', () => {
+  const group = [late, dungeon, first, other, kill]
+  assert.equal(chooseDefault(group), kill)
+  assert.equal(chooseDefault([late, first]), late)
+  assert.equal(chooseDefault([first, dungeon]), dungeon)
+  assert.deepEqual(groupsFor(first, group), [[first, kill, late]])
+  assert.equal(group[0], late)
+})
+test('按地图、首领或日志区名切换团本外观，小队不套用团队美术', () => {
+  assert.equal(raidName(kill), '海加尔峰')
+  assert.equal(raidTheme(other), 'deep')
+  assert.equal(raidTheme(dungeon), 'neutral')
+  assert.equal(raidTheme({ ...dungeon, zone: '海加尔山' }), 'hyjal')
+  assert.equal(raidTheme({ ...dungeon, encounter: 1084 }), 'onyxia')
+})
+test('团队趋势图、分项和全场口径一致，匿名不改变统计，零输出成员仍出现', () => {
+  for (const f of [first, kill]) {
+    const all = summarize(f)
+    for (const m of metrics) {
+      const data = teamProfile(f, roster(f, true), m)
+      assert.equal(data.rows.length, 20)
+      assert.equal(data.total, all.total[m])
+      assert.ok(Math.abs(data.buckets.reduce((s, v) => s + v * data.step, 0) - data.total) < 1e-5)
+      data.rows.forEach((row, i) => {
+        assert.equal(row.total, all.rows.get(row.actor.id)?.[m] || 0)
+        if (i > 0) assert.ok(row.total <= data.rows[i - 1].total)
+      })
+    }
+  }
+})
+test('瞬间重置与末帧命中均只计一次', () => {
+  const actor = roster(kill, false).team[0]
+  const event = kill.events.find((e) => e.damage)!
+  for (const duration of [0, 0.75, 200]) {
+    const f = {
+      ...kill,
+      duration,
+      events: [{ ...event, t: duration, amount: 355, damage: actor.id }],
+    }
+    const data = teamProfile(f, roster(f, false), 'damage')
+    assert.equal(data.total, 355)
+    assert.ok(data.buckets.every(Number.isFinite))
+    assert.ok(Math.abs(data.buckets.at(-1)! * data.step - 355) < 0.000001)
+  }
+})
+
+test('多次召唤按 NPC 归组，分目标占比和曲线使用同一批归属伤害', () => {
+  const boss = first.actors.find((a) => a.kind === 'boss')!
+  const person = first.actors.find((a) => a.kind === 'player')!
+  const spirits = ['1', '2'].map((key) => ({
+    ...boss,
+    kind: 'enemy' as const,
+    id: 'Creature-0-1-2-3-321-' + key,
+  }))
+  const strike = first.events.find((e) => e.damage)!
+  const f = {
+    ...first,
+    actors: [...first.actors, ...spirits],
+    events: [
+      { ...strike, t: 2, dst: boss.id, amount: 600 },
+      ...spirits.map((s, i) => ({
+        ...strike,
+        src: 'pet',
+        t: 3 + i,
+        dst: s.id,
+        amount: 30,
+        damage: person.id,
+      })),
+    ],
+  }
+  const r = roster(f, true)
+  const { total, groups } = damageTargets(f, r)
+  assert.equal(total, 660)
+  assert.equal(groups.length, 2)
+  assert.equal(groups[1].ids.size, 2)
+  const filtered = teamProfile(f, r, 'damage', groups[1])
+  assert.equal(filtered.rows[0].actor.id, person.id)
+  assert.equal(filtered.rows[0].pet, 60)
+  assert.equal(filtered.total, 60)
+  assert.equal(filtered.duration, first.duration)
+  assert.ok(Math.abs(filtered.buckets.reduce((a, b) => a + b, 0) * filtered.step - 60) < 0.01)
+  assert.equal(bossHealth(f, r).damage, 600)
+})
+
+test('全额吸收的攻击计一次命中，即死只留事件证据，各视图的次数与有效量一致', () => {
+  const strike = first.events.find((e) => e.damage)!
+  const f = {
+    ...first,
+    events: [
+      { ...strike, t: 0, amount: 0, crit: true },
+      { ...strike, t: 1, amount: 250, crit: false },
+      { ...strike, t: 2, amount: 0, crit: false, extra: '即死' },
+    ],
+  }
+  const r = roster(f, true)
+  const [target] = damageTargets(f, r).groups
+  const profile = teamProfile(f, r, 'damage', target)
+  const insight = analyze(f, r, defaults(f))
+  const member = playerStats(f, r, strike.damage!, 'damage', [0, f.duration], 'skill')
+  assert.equal(target.first, 0)
+  assert.equal(target.total, 250)
+  assert.equal(target.hits, 2)
+  assert.equal(profile.rows[0].hits, target.hits)
+  assert.equal(profile.rows[0].crits, 1)
+  assert.equal(insight.total.hits, member.count)
+  assert.equal(insight.total.crit, member.crit)
+  assert.equal(insight.total.value, profile.total)
+  assert.equal(member.entries.length, 3)
+})

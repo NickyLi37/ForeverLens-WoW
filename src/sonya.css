@@ -1,0 +1,566 @@
+.sy-desk {
+  container-type: inline-size;
+  color: var(--text);
+  background: var(--panel);
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  min-width: 0;
+  max-width: 100%;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.sy-desk.sy-review {
+  border: 1px solid var(--line);
+  margin-bottom: 14px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.sy-desk * {
+  box-sizing: border-box;
+}
+.sy-desk button {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  width: auto;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+  outline-offset: 2px;
+}
+.sy-desk button:not(:disabled):hover {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+.sy-desk button:disabled {
+  cursor: default;
+}
+.sy-desk :is(button, summary):focus-visible {
+  outline: 2px solid var(--focus);
+}
+.sy-desk svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  stroke-width: 1.8;
+}
+.sy-heading,
+.sy-caption,
+.sy-key,
+.sy-desk h4,
+.sy-options,
+.sy-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.sy-desk .sy-heading {
+  gap: 4px 10px;
+  padding: 9px 14px 6px;
+  background: linear-gradient(100deg, var(--accent-soft), transparent);
+  font-size: 12px;
+  color: var(--secondary);
+}
+.sy-heading strong {
+  color: var(--text);
+  font-size: 13px;
+}
+.sy-heading strong span {
+  color: var(--accent);
+  padding: 0 4px;
+}
+.sy-desk :is(.sy-first, .sy-name, .sy-time, .sy-close, .sy-spell, .sy-go, .sy-person) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+}
+.sy-desk .sy-first {
+  margin-left: auto;
+  color: var(--muted);
+}
+.sy-desk .sy-close {
+  color: var(--accent);
+}
+.sy-first + .sy-close {
+  margin-left: 0;
+}
+.sy-heading .sy-close:last-child:not(.sy-first + .sy-close) {
+  margin-left: auto;
+}
+.sy-name,
+.sy-spell {
+  white-space: nowrap;
+}
+.sy-name img {
+  width: 16px;
+  height: 16px;
+  object-fit: cover;
+  border-radius: 3px;
+}
+.sy-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.16fr 1.48fr 1fr;
+  padding: 4px 9px 8px;
+  gap: 4px;
+}
+.sy-tabs button {
+  position: relative;
+  text-align: left;
+  padding: 6px 8px;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 1px;
+  color: var(--secondary);
+}
+.sy-tabs button > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  white-space: normal;
+}
+.sy-tabs button > span svg {
+  color: var(--accent);
+}
+.sy-tabs button[data-sy='tank'] > span svg {
+  color: var(--red);
+}
+.sy-tabs button[data-sy='control'] > span svg {
+  color: var(--green);
+}
+.sy-tabs button[data-sy='move'] > span svg {
+  color: var(--gold);
+}
+.sy-tabs button > b {
+  font-size: 17px;
+  letter-spacing: -0.2px;
+  font-weight: 650;
+  color: var(--text);
+}
+.sy-tabs button > svg {
+  width: 13px;
+  height: 13px;
+  position: absolute;
+  right: 6px;
+  bottom: 11px;
+  color: var(--muted);
+}
+.sy-tabs button[aria-expanded='true'],
+.sy-options button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 -2px var(--accent);
+  color: var(--accent-hover);
+}
+.sy-tabs button:disabled {
+  opacity: 0.64;
+}
+.sy-body {
+  padding: 13px 15px 16px;
+  border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--wash), transparent 80px);
+  min-width: 0;
+}
+.sy-desk .sy-body h4 {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+  margin: 15px 0 8px;
+  color: var(--text);
+}
+.sy-desk .sy-body h4:first-child {
+  margin-top: 0;
+}
+.sy-body small,
+.sy-note,
+.sy-caption,
+.sy-key {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.sy-note,
+.sy-advice {
+  line-height: 1.65;
+  margin: 9px 0;
+  overflow-wrap: anywhere;
+}
+.sy-body > :last-child {
+  margin-bottom: 0;
+}
+.sy-caption b {
+  color: var(--text);
+  font-size: 13px;
+}
+.sy-caption .sy-options {
+  margin-left: auto;
+}
+.sy-desk .sy-go,
+.sy-desk .sy-time {
+  color: var(--accent);
+  white-space: nowrap;
+  padding: 2px 3px;
+  line-height: 1.45;
+  font-weight: 550;
+}
+.sy-desk .sy-time svg {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+  stroke: none;
+}
+.sy-desk .sy-go:disabled {
+  color: var(--text);
+}
+.sy-desk .sy-person {
+  padding: 3px;
+  white-space: nowrap;
+}
+.sy-desk .sy-ok {
+  color: var(--green);
+}
+.sy-desk .sy-bad {
+  color: var(--red);
+}
+.sy-options {
+  gap: 3px;
+}
+.sy-options button {
+  padding: 5px 10px;
+  background: var(--wash);
+  font-size: 12px;
+  color: var(--secondary);
+}
+.sy-options button:disabled {
+  opacity: 0.6;
+}
+.sy-desk .sy-fatal {
+  margin: 10px 0;
+}
+.sy-desk details {
+  margin: 10px 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+}
+.sy-desk summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.sy-scroll {
+  overflow: auto;
+  max-height: 340px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  max-width: 100%;
+  margin: 8px 0;
+  scrollbar-width: thin;
+}
+.sy-desk details .sy-scroll {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.sy-desk table {
+  display: table;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;
+  white-space: nowrap;
+  line-height: 1.5;
+  font-size: 12px;
+  color: var(--secondary);
+  text-align: left;
+}
+.sy-desk :is(td, th) {
+  font-size: inherit;
+  padding: 7px 9px;
+  height: auto;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  background: none;
+  vertical-align: middle;
+  color: inherit;
+  white-space: nowrap;
+}
+.sy-desk :is(td, th):last-child {
+  text-align: right;
+}
+.sy-desk th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--muted);
+  font-weight: 500;
+  background: var(--surface);
+}
+.sy-desk tbody tr:last-child td {
+  border-bottom: 0;
+}
+.sy-desk tbody tr:hover {
+  background: var(--wash);
+}
+.sy-desk tr.sy-active {
+  background: var(--accent-soft);
+}
+.sy-desk td.sy-wrap {
+  white-space: normal;
+  min-width: 134px;
+}
+.sy-desk .sy-bar {
+  position: relative;
+  isolation: isolate;
+}
+.sy-bar i {
+  position: absolute;
+  top: 14%;
+  bottom: 14%;
+  left: 0;
+  background: color-mix(in srgb, var(--red) 15%, transparent);
+  z-index: -1;
+  border-radius: 2px;
+}
+.sy-casters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 6px;
+}
+.sy-casters > div {
+  padding: 8px;
+  background: var(--wash);
+  border-radius: 5px;
+}
+.sy-casters b {
+  float: right;
+  color: var(--green);
+}
+.sy-casters small {
+  display: block;
+  margin-top: 5px;
+}
+.sy-chips {
+  gap: 4px 8px;
+  max-height: 182px;
+  overflow: auto;
+  background: var(--wash);
+  border-radius: 6px;
+  padding: 9px;
+  font-size: 12px;
+}
+.sy-hist {
+  padding: 8px 10px 4px;
+  background: var(--ground);
+  border-radius: 6px;
+  margin: 8px 0;
+}
+.sy-bars {
+  display: flex;
+  gap: 2px;
+  align-items: stretch;
+  height: 68px;
+  border-bottom: 1px solid var(--edge);
+  margin: 5px 0 3px;
+}
+.sy-bars button {
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+  flex-direction: column;
+}
+.sy-bars i {
+  display: block;
+  width: 100%;
+  background: var(--green);
+}
+.sy-bars i + i {
+  background: var(--red);
+}
+.sy-track {
+  margin: 10px 0;
+  padding: 4px 12px 8px 8px;
+  border-radius: 6px;
+  background: var(--ground);
+  border: 1px solid var(--hair);
+}
+.sy-track > div {
+  display: grid;
+  grid-template-columns: 95px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-height: 22px;
+}
+.sy-track b {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.sy-track > div > div:not(.sy-clock) {
+  position: relative;
+  height: 11px;
+  background: var(--surface);
+  border-radius: 2px;
+}
+.sy-clock {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+}
+.sy-track .sy-spirit {
+  --mark: var(--accent);
+}
+.sy-track .sy-stun {
+  --mark: var(--green);
+}
+.sy-track .sy-protect {
+  --mark: var(--power);
+}
+.sy-track .sy-loss {
+  --mark: var(--red);
+}
+.sy-track button {
+  position: absolute;
+  background: var(--mark);
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  min-width: 3px;
+  border-radius: 2px;
+}
+.sy-track button::before {
+  content: '';
+  position: absolute;
+  inset: -5px -3px;
+}
+.sy-track button:not(:disabled):hover {
+  background: var(--mark);
+  box-shadow: 0 0 0 2px var(--text);
+}
+.sy-loss button {
+  width: 8px;
+  transform: translateX(-4px) rotate(45deg);
+  height: 8px;
+  top: 1.5px;
+}
+.sy-advice {
+  padding: 9px 12px;
+  background: var(--accent-soft);
+  border-left: 2px solid var(--accent);
+  border-radius: 0 5px 5px 0;
+  color: var(--secondary);
+}
+.sy-advice b {
+  font-size: 13px;
+  color: var(--text);
+}
+.sy-desk .sy-advice p {
+  font-size: 13px;
+  margin: 4px 0 0;
+  color: inherit;
+  white-space: normal;
+}
+.sy-health {
+  display: flex;
+  border-radius: 3px;
+  height: 7px;
+  margin: 10px 0 6px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.sy-key span::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  margin-right: 5px;
+}
+.sy-health i:nth-child(1),
+.sy-key span:nth-child(1)::before {
+  background: var(--gold);
+}
+.sy-health i:nth-child(2),
+.sy-key span:nth-child(2)::before {
+  background: var(--red);
+}
+.sy-health i:nth-child(3),
+.sy-key span:nth-child(3)::before {
+  background: var(--accent);
+}
+.sy-health i:nth-child(4),
+.sy-key span:nth-child(4)::before {
+  background: var(--muted);
+}
+@container (max-width:680px) {
+  .sy-tabs {
+    gap: 1px;
+    padding: 3px 4px 6px;
+  }
+  .sy-tabs button {
+    padding: 5px 4px;
+  }
+  .sy-tabs button > b {
+    font-size: 15px;
+  }
+  .sy-tabs button > svg {
+    display: none;
+  }
+  .sy-tabs button > span {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .sy-tabs button > span svg {
+    width: 13px;
+    height: 13px;
+  }
+  .sy-body {
+    padding: 10px;
+  }
+  .sy-track > div {
+    grid-template-columns: 75px minmax(0, 1fr);
+  }
+}
+@container (max-width:535px) {
+  .sy-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sy-tabs button:nth-child(4) {
+    grid-column: span 2;
+  }
+  .sy-tabs button {
+    background: var(--wash);
+    padding: 6px;
+  }
+  .sy-tabs button > span {
+    font-size: 11px;
+  }
+  .sy-desk .sy-heading {
+    padding: 8px;
+  }
+  .sy-desk .sy-first,
+  .sy-caption .sy-options {
+    margin-left: 0;
+  }
+  .sy-body .sy-caption {
+    gap: 6px 10px;
+  }
+  .sy-body h4 small {
+    display: block;
+    width: 100%;
+  }
+}

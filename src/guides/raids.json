@@ -1,0 +1,2024 @@
+{
+  "3491": {
+    "tank": ["沿墙放积雪，给大团留出跑道。白霜猛击后看两边的刺骨寒意层数换坦。寒冷风暴一起，你也要撤出 20 码。", "Keep the ice along the edge. Tanks also run out 20 yards during Frigid Squall. Compare Bitter Cold stacks after each Rime Slam and swap before the next hit gets dangerous."],
+    "dps": ["雪球点你，等落点锁定再横移 5 码。寒冷风暴开始就往外跑，等暴怒打击砸完再回近战位。", "When Snowlder Toss targets you, step 5 yards off that spot once the cast ends. Melee also run out during the pull and return after the smash. Stay off Snowdrift."],
+    "heal": ["白霜猛击后先补当前坦。寒冷风暴持续 10 秒，撤退时用瞬发抬团血，留一手救被石笋顶起的人。", "Heal through Blizzard while the raid runs out for 10 seconds. Stalagmite Upheaval always hits its targets, so keep people topped. Cover the active tank after each Rime Slam."],
+    "alerts": [
+      ["寒冷风暴一吸人就往外跑。等看到暴怒打击读条，离落锤只剩 1 秒。", "Start running out as soon as Frigid Squall pulls you in. By the time Furious Smash starts casting, you have just 1 second left."],
+      ["雪球读完才锁定落点。横移 5 码，别让击退把你送回积雪里。", "Snowlder Toss locks its landing point at the end of the cast. Sidestep 5 yards and keep the knockback away from snow."],
+      ["彼此留出 5 码，石笋顶起一个人就够了。", "Stay 5 yards apart so Stalagmite Upheaval only hits its target."],
+      ["积雪每 2 秒造成一次伤害。脚下没地站，沿墙换下一块空地。", "Snowdrift deals damage every 2 seconds. Follow the wall to the next clear patch as the ground fills up."]
+    ],
+    "mechanics": [
+      {
+        "name": ["暴怒打击", "Furious Smash"],
+        "ids": [1304936],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["寒冷风暴一结束就读条 1 秒，重击首领 20 码内所有人，并留下一片积雪。", "Cast for 1 second the moment Frigid Squall ends. Hits everyone within 20 yards of the boss and leaves a Snowdrift patch."],
+        "how": ["风暴一起就往外跑，别等读条。砸完再回位，坦克把首领带到干净地面。", "Run out as soon as the Squall starts, not when the cast appears. Return after it lands; tanks move the boss to clean floor."]
+      },
+      {
+        "name": ["寒冷风暴", "Frigid Squall"],
+        "ids": [1302882],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["首领原地不动 10 秒，持续将约 35 码内的玩家拉向自己，同时区域内降下暴风雪。", "The boss stands still for 10 seconds, pulling players within roughly 35 yards toward him while Blizzard falls across the same area."],
+        "how": ["背对首领持续外跑，正常移速即可跑赢吸力。注意绕开地上的旧积雪。", "Keep running away from the boss; normal run speed beats the pull. Steer clear of old Snowdrift patches."]
+      },
+      {
+        "name": ["雪球投掷", "Snowlder Toss"],
+        "ids": [1302770, 1302766, 1302846],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["读条 1.5 秒，朝一名玩家的位置砸雪球：落点 5 码内所有人受高额冰霜伤害并被击退。", "1.5-second cast at one player's position. Everyone within 5 yards of the landing spot takes heavy Frost damage and is knocked back."],
+        "how": ["读条结束后离开原地 5 码。平时别扎堆，别让雪球落进人群。", "Once the cast finishes, move 5 yards off that spot. Stay spread so the snowball never lands on a group."]
+      },
+      {
+        "name": ["石笋隆起", "Stalagmite Upheaval"],
+        "ids": [1302987, 1302989, 1305105],
+        "tags": ["spread", "heal"],
+        "who": "all",
+        "what": ["每次点两名玩家，石笋从脚下隆起，目标和他 5 码内的人都受冰霜伤害。", "Each cast picks two players. A stalagmite erupts under each one and the target plus everyone within 5 yards takes Frost damage."],
+        "how": ["被点的人躲不掉，只能靠散开 5 码不连带别人。治疗保持全团血线。", "The target cannot dodge it. Stay 5 yards apart so it never splashes, and keep the whole raid topped."]
+      },
+      {
+        "name": ["白霜猛击", "Rime Slam"],
+        "ids": [1302623, 1302609],
+        "tags": ["swap", "defensive"],
+        "who": "tank",
+        "what": ["读条 1 秒，重击当前目标。刺骨寒意每层让白霜猛击伤害提高 2%，没有持续时间，不可驱散。", "1-second cast, heavy Frost hit on the current target. Each Bitter Cold stack adds 2% to Rime Slam damage, has no duration and cannot be dispelled."],
+        "how": ["两个坦克轮流拉，层数高的一方交出去。高层时猛击读条就开减伤。", "Two tanks alternate; the one with more stacks hands the boss over. At high stacks use a defensive on the Rime Slam cast."]
+      },
+      {
+        "name": ["暴风雪", "Blizzard"],
+        "ids": [1311628],
+        "tags": ["heal"],
+        "who": "heal",
+        "what": ["寒冷风暴期间持续 10 秒，范围内所有人每 2 秒受一次冰霜伤害，是团血压力的主要来源之一。", "Lasts 10 seconds during Frigid Squall. Everyone in the area takes Frost damage every 2 seconds. One of the largest sources of raid damage in the fight."],
+        "how": ["治疗边跑边刷全团。远程和治疗可以跑出范围不吃，但会断输出和治疗距离。", "Healers raid-heal on the move. Ranged and healers can leave the area to avoid it, at the cost of damage and healing range."]
+      },
+      {
+        "name": ["积雪", "Snowdrift"],
+        "ids": [1305338],
+        "tags": ["positioning"],
+        "who": "all",
+        "what": ["暴怒打击留下的雪地，站在上面每 2 秒受一次冰霜伤害，留到战斗结束。", "The patch left by Furious Smash. Standing on it deals Frost damage every 2 seconds, and it stays until the fight ends."],
+        "how": ["坦克贴墙拉，每次砸完沿墙换到干净地面，把场中留给远程散开。", "Tank along the wall and shift to clean floor after each smash, leaving the middle free for ranged to spread."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["常规阶段", "Normal window"],
+        "when": { "cast": 1302623 },
+        "text": ["白霜猛击和石笋隆起轮番出现，中间穿插雪球投掷。全团散开 5 码，坦克按刺骨寒意换手。", "Rime Slam and Stalagmite Upheaval keep coming, with Snowlder Toss in between. Stay 5 yards apart; tanks swap on Bitter Cold."]
+      },
+      {
+        "name": ["寒冷风暴", "Frigid Squall"],
+        "when": { "cast": 1302882 },
+        "text": ["10 秒吸人加暴风雪，这段时间首领不放白霜猛击。全员往外跑，治疗边跑边抬。", "10 seconds of pull plus Blizzard, with no Rime Slam during it. Everyone runs out and healers heal on the move."]
+      },
+      {
+        "name": ["暴怒打击之后", "After the smash"],
+        "when": { "cast": 1304936 },
+        "text": ["风暴结束立刻砸地并留下积雪。坦克把首领带到干净地面，全团重新散开，回到常规阶段。", "Furious Smash lands the moment the Squall ends and leaves Snowdrift. Tanks move the boss to clean floor, the raid spreads again and the cycle repeats."]
+      }
+    ],
+    "prep": ["带两坦两治疗，开怪前先清空房间。首领靠墙角拉，让积雪沿墙排。每人留出 5 码，提前看好下一块落脚的空地。", "Use two tanks and two healers. Clear the room first. Start near a corner so snow stays along the wall. Leave 5 yards between players and pick the next clear spot before pulling."],
+    "focus": [
+      ["寒冷风暴", "Frigid Squall"],
+      ["暴怒打击", "Furious Smash"],
+      ["雪球投掷", "Snowlder Toss"],
+      ["石笋隆起", "Stalagmite Upheaval"],
+      ["白霜猛击", "Rime Slam"]
+    ],
+    "evidence": "log",
+    "sources": ["m3491", "w3491", "cbd", "hotfix"]
+  },
+  "3483": {
+    "tank": ["始终留一人在井边近战位。腐化之泪冲向治疗时先拦住，水流重压撞上小怪前开减伤。", "Never leave melee empty or Violent Swell hits the whole raid. Pick up the Corrupted Tears before they reach healers and use a defensive when they overlap Hydraulic Press."],
+    "dps": ["借势不可挡的急速打首领。腐化之泪分开杀，给队友多留几处绿水消层。", "Use the haste while you can. Cleave the Tears down in different spots to spread the pools."],
+    "heal": ["无情洪水读条时抬团血。势不可挡层数高的队友先补，提醒他去踩绿水。自己带效果时施法不耗蓝。", "Top the group during Merciless Flood. Call high stacks to a pool before you fall behind. With Power Overwhelming on yourself, spam your big heals: they cost no mana."],
+    "alerts": [
+      ["井边一旦没人贴身，狂暴巨浪就会接连打向全团。", "Keep someone in melee range of the Well. If everyone leaves, Violent Swell keeps hitting the raid."],
+      ["带着势不可挡时，和队友隔开 8 码。每隔 3 秒，你身边都会炸一次。", "Stay 8 yards from others with Power Overwhelming. You pulse damage around you every 3 seconds."],
+      ["势不可挡每 3 秒多一层。提前看好最近的绿水，血线撑不住就去消层。", "Power Overwhelming gains a stack every 3 seconds. Find the nearest green pool early and use it before the next tick becomes dangerous."],
+      ["腐化之泪一出先接住，别让它们一路冲进远程堆。", "Pick up Corrupted Tears as they spawn so they stay away from the back line."]
+    ],
+    "mechanics": [
+      {
+        "name": ["势不可挡", "Power Overwhelming"],
+        "ids": [1311134, 1293537, 1311137],
+        "tags": ["spread", "burst"],
+        "who": "all",
+        "what": ["读条 3 秒点 3 人，技能不耗蓝、怒气和能量，每层急速 +3%。每 3 秒叠一层并伤害自己和 8 码内队友。", "3-second cast on 3 players: abilities cost no mana, rage or energy and each stack adds 3% haste. Every 3 seconds it adds a stack and damages you and players within 8 yards."],
+        "how": ["中了就离人 8 码全力打。它没有持续时间，也驱散不掉，扛不住了去踩绿水清层。", "Move 8 yards from everyone and go all out. It has no duration and cannot be dispelled; step into a green pool when the damage gets too high."]
+      },
+      {
+        "name": ["狂暴巨浪", "Violent Swell"],
+        "ids": [1293604],
+        "tags": ["positioning"],
+        "who": "tank",
+        "what": ["近战范围内没有玩家时，首领会连续对全团施放冰霜伤害。", "When nobody stands in melee range, the boss repeatedly blasts the whole raid with Frost damage."],
+        "how": ["坦克始终贴着井。坦克倒了或被迫离开时，最近的近战立刻补位。", "The tank never leaves the Well. If the tank dies or has to move, the nearest melee steps in at once."]
+      },
+      {
+        "name": ["邪能浸透", "Fel Drenched"],
+        "ids": [1311670, 1293383],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["腐化之泪死后留下一滩绿水。踩进去清掉势不可挡，并且 30 秒内不会再中。", "A dead Corrupted Tear leaves a green pool. Stepping in removes Power Overwhelming and makes you immune to it for 30 seconds."],
+        "how": ["层数高了及时去踩水。每滩绿水通常仅供一人清层，别把几只腐化之泪全杀在同一点。", "Step in when your stacks climb too high. Each pool only clears one player, so spread the Corrupted Tears out as you kill them."]
+      },
+      {
+        "name": ["无情洪水", "Merciless Flood"],
+        "ids": [1293569],
+        "tags": ["heal"],
+        "who": "heal",
+        "what": ["读条 2 秒，对全团造成冰霜伤害，躲不掉。", "2-second cast that deals Frost damage to the whole raid. It cannot be avoided."],
+        "how": ["读条前把高层队友血线抬满，残血及时交自保或喝药。堆冰霜抗性可明显减伤。", "Top high-stack players before it lands and use defensives or potions if low. Frost Resistance helps reduce the hit."]
+      },
+      {
+        "name": ["召唤眼泪", "Summon Tears"],
+        "ids": [1293400, 1293401],
+        "tags": ["adds"],
+        "who": "tank",
+        "what": ["每波召唤 3 只腐化之泪，会去平砍坦克以外的人，死后各留一滩绿水。", "Summons 3 Corrupted Tears per wave. They go and melee non-tanks, and each leaves a green pool when it dies."],
+        "how": ["坦克第一时间接住，输出顺劈击杀，按近战、远程分开位置杀。", "The tank picks them up at once. Cleave them down and kill them in separate spots for melee and ranged."]
+      },
+      {
+        "name": ["水流重压", "Hydraulic Press"],
+        "ids": [1293599],
+        "tags": ["defensive", "heal"],
+        "who": "tank",
+        "what": ["瞬发，对当前目标造成高额冰霜伤害，没有读条可以预判。", "Instant, heavy Frost damage to the current target. There is no cast bar to react to."],
+        "how": ["治疗随时准备补坦。腐化之泪在身上时把坦克血线抬高，必要时开减伤或喝药。", "Healers stay ready to spot-heal the tank. Keep the tank high while Tears are on him and use a defensive or a potion if needed."]
+      }
+    ],
+    "prep": ["单坦配两名治疗，副坦可以换输出。全团绕井散开 8 码。近战和远程各挑一处杀腐化之泪，方便之后就近踩绿水消层。", "Use one tank and two healers. Spread 8 yards apart around the well. Pick separate melee and ranged spots to kill the tears so each group has a nearby pool for clearing stacks."],
+    "focus": [
+      ["势不可挡", "Power Overwhelming"],
+      ["无情洪水", "Merciless Flood"],
+      ["召唤眼泪", "Summon Tears"],
+      ["水流重压", "Hydraulic Press"],
+      ["狂暴巨浪", "Violent Swell"]
+    ],
+    "evidence": "log",
+    "sources": ["m3483", "w3483", "cbd", "hotfix"]
+  },
+  "3484": {
+    "tank": ["背靠墙，正面朝外。水晶破坏者每一击都会清仇恨，两坦轮流接，打完一下就换。", "Back to the wall for the knockback. Each Crystal Breaker adds Jagged Wounds and wipes threat: alternate every hit, taunt at once and keep the cone facing away from the raid."],
+    "dps": ["绕背转场，避开紫水晶。等接手的坦克拉稳再开爆发，别从首领正面抄近路。", "Give the new tank a beat to take threat. Relocate behind the boss, away from the Unstable Amethyst and out of the next cone."],
+    "heal": ["晶簇脉冲连放两次，每次还有 5 秒持续伤害。第一发后就抬团血，三连击时跟着换坦切目标。", "Geode Pulse comes in pairs and each one leaves a 5-second DoT. Get everyone full before the second, then follow the tank swaps through the triple hit."],
+    "alerts": [
+      ["每层锯齿创伤都会让下一击多打 50%。两坦轮流接水晶破坏者。", "Each Jagged Wounds stack makes the next hit deal 50% more damage. Alternate tanks for Crystal Breaker."],
+      ["水晶破坏者会清仇恨，接手的人要马上嘲讽，别让首领转向大团。", "Crystal Breaker wipes threat. Taunt immediately to keep the boss facing away from the group."],
+      ["不稳定的紫水晶不会消失，转场前先看清下一处落脚点。", "Unstable Amethyst stays on the ground. Find the next clear spot before moving the boss."],
+      ["第二次晶簇脉冲会撞上第一轮的持续伤害。第一发过后就开始抬血。", "The second Geode Pulse overlaps damage from the first. Start healing as soon as the first pulse hits."]
+    ],
+    "mechanics": [
+      {
+        "name": ["水晶破坏者", "Crystal Breaker"],
+        "ids": [1322304],
+        "tags": ["swap", "positioning"],
+        "who": "tank",
+        "what": ["1 秒读条，正面 45 度锥形高额物理伤害并击退，连续施放三次，每次命中都会清空当前目标仇恨。", "1-second cast: heavy Physical damage and knockback in a 45-degree frontal cone, cast three times in a row. Each hit wipes the target's threat."],
+        "how": ["当前坦背靠墙。两坦一人一下轮流接（第 1、3 下同一人），另一坦立刻嘲讽。其他人不站正面。", "Active tank keeps his back to the wall. Tanks alternate every hit (the same tank takes 1 and 3) and the other taunts at once. Nobody else stands in front."]
+      },
+      {
+        "name": ["锯齿创伤", "Jagged Wounds"],
+        "ids": [1303673],
+        "tags": ["swap", "defensive"],
+        "who": "tank",
+        "what": ["水晶破坏者命中后叠加，每层使受到的水晶破坏者伤害提高 50%，持续 15 秒。", "Applied by Crystal Breaker: each stack increases Crystal Breaker damage taken by 50% for 15 seconds."],
+        "how": ["身上有层数就别接下一发。接第 3 下前看第 1 下的层数掉了没有，没掉就开减伤，治疗预读。", "Never take the next Breaker with a stack on you. Before the third, check that the stack from the first has dropped; if it has not, use a defensive and have healers pre-cast."]
+      },
+      {
+        "name": ["晶簇脉冲", "Geode Pulse"],
+        "ids": [1305867],
+        "tags": ["heal"],
+        "who": "heal",
+        "what": ["读条 1.9 秒，全团奥术伤害，之后 5 秒内每秒再跳一次。连放两次，躲不掉也驱散不掉。", "1.9-second cast: Arcane damage to the whole raid, then a tick every second for 5 seconds. Cast twice in a row; it cannot be outranged or dispelled."],
+        "how": ["第一发后马上群刷，第二发前全团回满。残血的人开自保或喝药。", "Raid-heal right after the first pulse so everyone is full before the second. Low players use a defensive or a potion."]
+      },
+      {
+        "name": ["不稳定的紫水晶", "Unstable Amethyst"],
+        "ids": [1306262],
+        "tags": ["move", "positioning"],
+        "who": "all",
+        "what": ["紫晶调和和紫水晶爆发各生成一块大水晶，靠近的人每秒受奥术伤害。水晶留到战斗结束。", "Amethyst Attunement and Amethyst Expulsion each create one large crystal. Anyone near it takes Arcane damage every second. Crystals stay until the fight ends."],
+        "how": ["水晶一出，坦克沿墙把首领朝约定方向带开，全团跟着走。场地用完就是软狂暴。", "When one appears, the tank drags the boss along the wall in the agreed direction and the raid follows. Running out of floor is the soft enrage."]
+      },
+      {
+        "name": ["紫晶调和", "Amethyst Attunement"],
+        "ids": [1304518],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["两发晶簇脉冲之后读条 3 秒，把场上的小水晶吸向首领，生成一块不稳定的紫水晶。", "3-second cast after the two Geode Pulses. Pulls the small crystals in toward the boss and creates an Unstable Amethyst."],
+        "how": ["读条时提前准备转场，注意别站在小水晶飞向首领的路径上，避免被途经的水晶擦伤。", "Prepare to relocate during the cast and stay out of the small crystals' flight paths toward the boss."]
+      },
+      {
+        "name": ["紫水晶爆发", "Amethyst Expulsion"],
+        "ids": [1305127, 1305128],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["第三发水晶破坏者之后紧接着读条 3 秒，小水晶炸向全场，再生成一块不稳定的紫水晶。", "3-second cast right after the third Crystal Breaker. Small crystals burst out across the room and another Unstable Amethyst is created."],
+        "how": ["第三下击退完别回原位，直接去下一个位置，然后准备接两发晶簇脉冲。", "After the third knockback do not walk back to the old spot. Move on to the next position and get ready for two Geode Pulses."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["晶簇脉冲两连", "Two Geode Pulses"],
+        "when": { "cast": 1305867 },
+        "text": ["每轮循环从两发晶簇脉冲开始，是全团掉血最多的一段。两发之间把血抬满。", "Each cycle opens with two Geode Pulses, the heaviest raid damage of the fight. Heal everyone up between the two."]
+      },
+      {
+        "name": ["紫晶调和", "Amethyst Attunement"],
+        "when": { "cast": 1304518 },
+        "text": ["读条 3 秒后出现一块不稳定的紫水晶。坦克带首领沿墙转场，背靠墙站好等三连。", "A 3-second cast that leaves an Unstable Amethyst. The tank moves the boss along the wall and sets up with his back to the wall for the triple hit."]
+      },
+      {
+        "name": ["水晶破坏者三连", "Three Crystal Breakers"],
+        "when": { "cast": 1322304 },
+        "text": ["三发正面重击加击退。两坦一人一下轮流接，每下之后立刻嘲讽，其他人待在首领背后。", "Three frontal hits with knockback. Tanks take one each in turn and taunt after every hit while everyone else stays behind the boss."]
+      },
+      {
+        "name": ["紫水晶爆发", "Amethyst Expulsion"],
+        "when": { "cast": 1305127 },
+        "text": ["第三下后立刻读条 3 秒，再出一块水晶。转场后回到晶簇脉冲，循环到击杀为止。", "A 3-second cast right after the third hit leaves another crystal. Relocate, then the cycle returns to Geode Pulse and repeats until the kill."]
+      }
+    ],
+    "prep": ["先清场，再用两坦两治疗沿场边开怪。当前坦克背靠墙，队伍绕到首领背后。第一块紫水晶落地前就说好沿墙往哪边走。", "Clear the room first. Use two tanks and two healers. Start at the edge with the tank against the wall and the group behind the boss. Pick a direction along the wall before the first crystal lands."],
+    "focus": [
+      ["晶簇脉冲", "Geode Pulse"],
+      ["水晶破坏者", "Crystal Breaker"],
+      ["紫晶调和", "Amethyst Attunement"],
+      ["紫水晶爆发", "Amethyst Expulsion"],
+      ["不稳定的紫水晶", "Unstable Amethyst"]
+    ],
+    "evidence": "log",
+    "sources": ["m3484", "w3484", "cbd", "hotfix"]
+  },
+  "3489": {
+    "tank": ["拉稳阿拉克丝，别挡住队友风筝卡利斯的路。恐怖穿刺只有 2 秒读条，起手就开减伤。", "Hold Arrax still and leave a clear kite path. Dreadful Pierce is a 2-second cast: use a defensive when you see it."],
+    "dps": ["给卡利斯续减速。有人被盘绕的绞架裹住，先破网再散开。两只血量差得多就转火血多的那只。", "Keep Khalith slowed. If Coiled Gallows webs someone, kill the web first and then get away from her. Cleave only when both spiders are in reach."],
+    "heal": ["毁灭凋零先稳团血再解毒。恐怖穿刺过后补坦，站在能看见风筝队友的位置。", "On Ruinous Blight heal the raid first, then cure the poison. Cover the tank after Dreadful Pierce and keep the runner in range."],
+    "alerts": [
+      ["卡利斯切换凝视只用 1 秒。提前和它拉开距离，等被点名才跑就晚了。", "Stay ahead of Khalith. Fixate changes targets in just 1 second, leaving little time to react."],
+      ["被追上会先中麻痹毒液，昏迷 10 秒，接着被蛛网裹住。队友要尽快破网。", "Getting caught means a 10-second stun from Paralyzing Venom followed by a web. Break the web quickly."],
+      ["毁灭凋零的毒持续 15 秒，每 3 秒跳一次。团血稳住就解毒。", "Ruinous Blight poisons players for 15 seconds and ticks every 3 seconds. Cure it once the group is stable."],
+      ["一只倒下，另一只就会激怒或狂暴。看着两条血量打，尽量同时收掉。", "The surviving boss enrages when the other dies. Watch both health bars and finish them together."]
+    ],
+    "mechanics": [
+      {
+        "name": ["毁灭凋零", "Ruinous Blight"],
+        "ids": [1292328],
+        "tags": ["dispel", "heal"],
+        "who": "heal",
+        "what": ["阿拉克丝瞬发：全团自然伤害，并留下每 3 秒一跳、持续 15 秒的中毒。全场最大的伤害来源。", "Instant cast by Arrax: Nature damage to the whole raid plus a poison that ticks every 3 seconds for 15 seconds. The largest source of damage in the fight."],
+        "how": ["先群刷抬血，再解毒，先解残血和脆皮。能解毒的输出也帮忙。", "Raid-heal first, then cure the poison, lowest and squishiest players first. Damage dealers who can cure poison help."]
+      },
+      {
+        "name": ["凝视", "Fixate"],
+        "ids": [1308207],
+        "tags": ["kite"],
+        "who": "all",
+        "what": ["卡利斯读条 1 秒，无视仇恨盯住一名玩家追击 20 秒，结束后立即重新点名。", "1-second cast: Khalith ignores threat and chases one player for 20 seconds, then immediately picks a new target."],
+        "how": ["被点的人绕着阿拉克丝跑，全程给卡利斯挂减速。凝视快到时间时，她身边别留人。", "The target runs circles around Arrax while Khalith is kept slowed the whole time. Clear away from her as each Fixate runs out."]
+      },
+      {
+        "name": ["盘绕的绞架", "Coiled Gallows"],
+        "ids": [1308194, 1292098, 1292119],
+        "tags": ["burst", "adds"],
+        "who": "dps",
+        "what": ["追上目标后读条 4 秒，把他裹进蛛网：不能移动、攻击和施法，每秒掉血，直到蛛网被打掉。", "4-second cast once she reaches her target. The player is webbed: cannot move, attack or cast and takes damage every second until the web is destroyed."],
+        "how": ["所有人转火蛛网救人。救完立刻从卡利斯身边散开，她马上凝视下一个。", "Everyone switches to the web to free them. Then get away from Khalith at once, because she fixates a new target immediately."]
+      },
+      {
+        "name": ["麻痹毒液", "Paralyzing Venom"],
+        "ids": [1308190],
+        "tags": ["kite"],
+        "who": "all",
+        "what": ["卡利斯追到凝视目标 8 码内就让他昏迷 10 秒，随后开始读盘绕的绞架。", "When Khalith gets within 8 yards of her Fixate target she stuns them for 10 seconds, then starts casting Coiled Gallows."],
+        "how": ["别被追上，减速不断，沿内圈跑，别踩蛛网。有解除昏迷的技能可以解掉再跑开。", "Do not get caught: keep the slow up, run the inner ring and stay off the webs. A stun-break ends it so you can run again."]
+      },
+      {
+        "name": ["恐怖穿刺", "Dreadful Pierce"],
+        "ids": [1292327],
+        "tags": ["defensive"],
+        "who": "tank",
+        "what": ["阿拉克丝读条 2 秒，对当前目标造成高额物理伤害。", "2-second cast by Arrax: heavy Physical damage to the current target."],
+        "how": ["读条时开减伤。它可能和毁灭凋零撞在一起，治疗提前给坦克预读。", "Use a defensive during the cast. It can line up with Ruinous Blight, so healers pre-cast on the tank."]
+      },
+      {
+        "name": ["激怒", "Enrage"],
+        "ids": [1311115, 1289125],
+        "tags": ["burst"],
+        "who": "all",
+        "what": ["阿拉克丝先死，卡利斯激怒：攻速 +500%、移速 +200%。卡利斯先死，阿拉克丝狂暴：攻速 +150%，伤害大幅提高。", "If Arrax dies first Khalith enrages: +500% attack speed and +200% movement speed. If Khalith dies first Arrax goes berserk: +150% attack speed and much higher damage."],
+        "how": ["两只血量压齐同时击杀最稳。若来不及同时打死，优先收掉阿拉克丝更容易处理。", "Keep both health bars even and kill them together. If one must die first, finishing Arrax first is safer to handle."]
+      },
+      {
+        "name": ["束缚之网", "Binding Webs"],
+        "ids": [1310530],
+        "tags": ["positioning"],
+        "who": "all",
+        "what": ["房间外圈铺满蛛网，踩上去移动速度降低 30%。", "Webs cover the outer ring of the room, slowing movement speed by 30% to anyone standing on them."],
+        "how": ["阿拉克丝拉在房间中间，风筝走内圈。被凝视的人尤其不能踩网。", "Tank Arrax in the middle of the room and kite on the inner ring. The Fixate target above all must stay off the webs."]
+      }
+    ],
+    "prep": ["单坦把阿拉克丝拉到房间中央，配两名治疗。圣骑士、德鲁伊或萨满负责解毒。约好谁先减速、谁在减速断档时补上。", "Use one tank on Arrax in the middle of the room and two healers. Have a paladin, druid or shaman cover poison cures. Pick a primary slow and a backup."],
+    "focus": [
+      ["凝视", "Fixate"],
+      ["毁灭凋零", "Ruinous Blight"],
+      ["盘绕的绞架", "Coiled Gallows"],
+      ["恐怖穿刺", "Dreadful Pierce"]
+    ],
+    "evidence": "log",
+    "sources": ["m3489", "w3489", "cbd", "hotfix"]
+  },
+  "3486": {
+    "tank": ["大地图腾一出就去接暴怒奔岩者。轻风图腾还在时，首领攻速会越来越快，把减伤留给这段。", "While the Wind Totem is up Furious Assault speeds up every swing, so keep a defensive ready. Pick up the Raging Rumblers from the Earth Totem before they reach healers."],
+    "dps": ["先破水泡救人，再用单体技能依次点掉火焰、轻风、水之、大地图腾。群攻打不到图腾。", "Free bubbled players first, then single-target the totems: Fire, Wind, Water, Earth. Area damage does not hit totems."],
+    "heal": ["火焰图腾在场时准备团刷，轻风图腾在场时盯紧坦克。另一名治疗进了水泡，先接手他的目标。", "Flame Nova hits harder with every pulse while the Fire Totem lives, so heal the raid. Watch the tank while the Wind Totem is up. Call it at once if the other healer is bubbled."],
+    "alerts": [
+      ["压进 30% 前先看场上。火焰和轻风图腾还活着，图腾复苏就会把它们回满。", "Kill any Fire or Wind Totem before pushing the boss to 30%. Totemic Resurgence heals surviving totems to full."],
+      ["火焰图腾每放一次烈焰新星，下一次伤害就高 20%。", "Each Flame Nova makes the next one hit 20% harder. Switch to the Fire Totem quickly."],
+      ["怒涛碾压会把人困在水泡里。先救治疗，水泡不破人就出不来。", "Break the bubbles from Crushing Waters, starting with trapped healers. Players cannot escape on their own."],
+      ["轻风图腾在场时，首领每次平砍都会再加 10% 攻速。", "While the Wind Totem stands, each melee swing gives the boss another 10% attack speed."]
+    ],
+    "mechanics": [
+      {
+        "name": ["图腾复苏", "Totemic Resurgence"],
+        "ids": [1302496],
+        "tags": ["burst", "adds"],
+        "who": "all",
+        "what": ["首领约 30% 血量时施放一次，补齐未在场的全部图腾，并将已在场图腾回满血。", "Cast once around 30% boss health: summons any missing elemental totems and heals active totems to full."],
+        "how": ["压到 30% 前先清掉火焰和轻风图腾。四种同时在场时开爆发，仍按火焰、轻风、水之、大地点。", "Kill Fire and Wind Totems before pushing to 30%. With all four up, use cooldowns and still go Fire, Wind, Water, Earth."]
+      },
+      {
+        "name": ["烈焰新星", "Flame Nova"],
+        "ids": [1298920, 1298921],
+        "tags": ["burst", "heal"],
+        "who": "all",
+        "what": ["火焰图腾反复对全团造成火焰伤害。每次新星给图腾叠一层引火烈焰：新星伤害 +20%，持续 1 分钟。", "The Fire Totem keeps pulsing Fire damage to the whole raid. Each pulse gives the totem a stack of Kindling Flame: +20% Flame Nova damage for 1 minute."],
+        "how": ["图腾里第一个点掉。它活着的时候治疗抬全团。", "First totem to die. Healers keep the whole raid up while it lives."]
+      },
+      {
+        "name": ["狂暴突袭", "Furious Assault"],
+        "ids": [1298962, 1299004],
+        "tags": ["defensive", "burst"],
+        "who": "tank",
+        "what": ["轻风图腾在场时，首领每次近战攻击攻速提高 10%，最多叠 50 层。图腾被毁，层数清零。", "While the Wind Totem is up, each boss melee attack raises his attack speed by 10%, stacking up to 50. Destroying the totem resets the stacks."],
+        "how": ["第二个点掉轻风图腾。层数高时坦克开减伤，治疗盯坦。", "The Wind Totem dies second. At high stacks the tank uses a defensive and healers focus the tank."]
+      },
+      {
+        "name": ["怒涛碾压", "Crushing Waters"],
+        "ids": [1301177],
+        "tags": ["burst", "control"],
+        "who": "dps",
+        "what": ["水之图腾把一名玩家裹进水泡：瘫痪并每 1.5 秒受自然伤害，直到水泡被打破，最长 90 秒。", "The Water Totem encases one player in a bubble: incapacitated and taking Nature damage every 1.5 seconds until the bubble is destroyed, 90 seconds at most."],
+        "how": ["选中名叫怒涛碾压的水泡，用单体技能打破。治疗和近战被关最优先。", "Target the bubble (the unit is named Crushing Waters) and break it with single-target attacks. Healers and melee come out first."]
+      },
+      {
+        "name": ["闪电链", "Chain Lightning"],
+        "ids": [1302131],
+        "tags": ["spread"],
+        "who": "all",
+        "what": ["读条 3 秒，命中一名目标后在附近的人之间弹跳，最多打 5 人。", "3-second cast. Hits one target, then jumps between nearby players, up to 5 targets."],
+        "how": ["全程保持至少 5 码分散站位，跑去打破水泡救人时也别扎堆。", "Stay at least 5 yards apart throughout the fight, and avoid clumping up when moving in to break bubbles."]
+      },
+      {
+        "name": ["大地呼唤", "Call of the Earth"],
+        "ids": [1299020],
+        "tags": ["adds"],
+        "who": "tank",
+        "what": ["大地图腾先召 4 只暴怒奔岩者，之后每 5 秒再召 1 只，直到图腾被毁。", "The Earth Totem summons 4 Raging Rumblers, then one more every 5 seconds until the totem is destroyed."],
+        "how": ["坦克接住小怪，别让它们打治疗。图腾排最后打，但拖得越久小怪越多。", "The tank picks the adds up before they reach healers. The totem is last in the order, but the adds keep piling up while it lives."]
+      },
+      {
+        "name": ["召唤图腾", "Summon Totem"],
+        "ids": [1298801],
+        "tags": ["adds", "burst"],
+        "who": "dps",
+        "what": ["每次随机召唤 2 根图腾（火焰、轻风、水之、大地），所有图腾免疫范围伤害。", "Summons 2 random totems (Fire, Wind, Water, or Earth). Totems are immune to area-of-effect damage."],
+        "how": ["图腾一出立刻转火，顺序：火焰、轻风、水之、大地。爆发留给图腾。", "Switch as soon as totems appear, in the order Fire, Wind, Water, Earth. Burst belongs on totems."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["30% 之前", "Before 30%"],
+        "text": ["首领每隔一段时间召 2 根随机图腾。图腾一出就转火，全程散开，水泡随出随破。", "The boss summons 2 random totems at intervals. Switch to totems as they appear, stay spread and break bubbles as they come."]
+      },
+      {
+        "name": ["图腾复苏", "Totemic Resurgence"],
+        "when": { "cast": 1302496 },
+        "text": ["30% 时四种图腾同时在场，原本在场的回满血。开爆发按火焰、轻风、水之、大地清，坦克开减伤。", "At 30% all four totems are up at once and any that were already up are healed to full. Use cooldowns on Fire, Wind, Water, Earth in that order; the tank uses a defensive."]
+      },
+      {
+        "name": ["复苏之后", "After Resurgence"],
+        "when": { "cast": 1298801 },
+        "text": ["恢复成每次召 2 根图腾，处理方式不变，直到击杀。", "The boss goes back to 2 totems per summon. Handle them the same way until the kill."]
+      }
+    ],
+    "prep": ["带两名治疗。单坦能打，多一坦接小怪更轻松。开怪就散开，近战也留点空隙。约好先打哪根图腾，给转火留单体爆发。", "Bring two healers. One tank can handle the boss, and a second helps with adds. Spread on the pull, including melee. Call the first totem target and save single-target burst for switches."],
+    "focus": [
+      ["怒涛碾压", "Crushing Waters"],
+      ["烈焰新星", "Flame Nova"],
+      ["闪电链", "Chain Lightning"],
+      ["图腾复苏", "Totemic Resurgence"],
+      ["狂暴突袭", "Furious Assault"]
+    ],
+    "evidence": "log",
+    "sources": ["m3486", "w3486", "cbd", "hotfix"]
+  },
+  "3485": {
+    "tank": ["两边保持 30 码以上。迷醉读条只有 2 秒，提前留好减伤，别让两次激情新星都打进大团。", "Keep the pair over 30 yards apart to avoid overlapping Passion Novas. Ravish is a 2 sec cast: mitigate every one."],
+    "dps": ["队友被魅惑就先控住，打到半血即停，别挂持续伤害。两只共血，救完人就近打。", "Save roots, slows and stuns for charmed players and hit them to half health to free them, without damage-over-time. The bosses share health, so resume on the one nearest you."],
+    "heal": ["照看好单独拉怪的坦克。激情新星前抬团血，中爆炸谢幕的人去墙边时，留在射程内补他。", "Cover the isolated tank. Top the group for Passion Nova and stay out of the Wicked Discharge pools left by bombs."],
+    "alerts": [
+      ["原始吸引会让队友走向首领。在他进 15 码前控住，打到半血解除魅惑。", "Primal Attraction draws a player toward the boss. Control them before they reach 15 yards, then damage them to half health to break the charm."],
+      ["迷醉读条只有 2 秒，坦克每轮都要有减伤。", "Ravish takes only 2 seconds to cast. Tanks need a defensive ready for each one."],
+      ["爆炸谢幕 6 秒后引爆。把水池留在墙边，给下一次跑位留路。", "Out With a Bang detonates after 6 seconds. Leave the pool by the wall and keep the next escape route clear."],
+      ["两只拉开 30 码以上，大团就能避开另一侧的激情新星。", "Keep the bosses over 30 yards apart so each group stays clear of the other side’s Passion Nova."]
+    ],
+    "mechanics": [
+      {
+        "name": ["原始吸引", "Primal Attraction"],
+        "ids": [1292375, 1292376, 1308991, 1309016],
+        "tags": ["control", "burst"],
+        "who": "all",
+        "what": ["两个首领同时各魅惑一人并牵引其走向自己，不可驱散。走到 15 码内会被心碎直接秒杀。", "Both bosses charm one player each and pull them in. Cannot be dispelled; getting within 15 yards kills them outright via Heartbreak."],
+        "how": ["用定身、减速、昏迷或恐惧拦住，再打到半血解控（别挂持续伤害）。每边安排一人站最远当引诱目标。", "Root, slow, stun, or fear them and damage them to half health to break the charm (no DoTs). Assign one bait player farthest from each boss."]
+      },
+      {
+        "name": ["迷醉", "Ravish"],
+        "ids": [1292465],
+        "tags": ["defensive"],
+        "who": "tank",
+        "what": ["2 秒读条，对当前目标造成高额物理伤害，两个首领各放各的。打在非坦克身上基本就是秒杀。", "2 sec cast, heavy Physical damage to the caster's current target; each boss casts its own. On a non-tank it is close to a one-shot."],
+        "how": ["一坦一个首领，全程稳住仇恨。每次读条开减伤，治疗预读。坦克危险时叫外部减伤。", "One tank per boss, holding threat all fight. Use a defensive on each cast and pre-heal; call for an external when a tank is low."]
+      },
+      {
+        "name": ["爆炸谢幕", "Out With a Bang"],
+        "ids": [1292397, 1292407, 1292406],
+        "tags": ["move", "positioning"],
+        "who": "all",
+        "what": ["两个首领同时各点一人，6 秒后爆炸，伤害附近玩家，并在脚下留下邪恶释放水池。", "Both bosses mark one player each at the same time. After 6 sec the player explodes, damaging nearby players and leaving a Wicked Discharge pool underfoot."],
+        "how": ["被点立刻离开人群，6 秒内跑到墙边，离队友 15 码以上再炸。水池沿墙依次排开，别留在场地中间。", "Leave the group at once and reach the wall within 6 sec, at least 15 yards from anyone. Line the pools up along the wall, never in the middle of the room."]
+      },
+      {
+        "name": ["邪恶释放", "Wicked Discharge"],
+        "ids": [1292412],
+        "tags": ["move", "positioning"],
+        "who": "all",
+        "what": ["爆炸谢幕留下的暗影水池，站在里面每 1 秒受到暗影伤害。整场战斗不消失。", "The Shadow pool left by Out With a Bang. Deals Shadow damage every 1 sec to anyone inside and lasts for the rest of the fight."],
+        "how": ["别站别穿。墙边被水占满后，两个坦克一起把首领往干净处挪，仍保持 30 码以上间距。", "Never stand in or run through it. When the wall fills up, both tanks move their bosses to clean floor together, still over 30 yards apart."]
+      },
+      {
+        "name": ["激情新星", "Passion Nova"],
+        "ids": [1293180],
+        "tags": ["heal", "positioning"],
+        "who": "heal",
+        "what": ["2 秒读条，对施法首领 30 码内的所有玩家造成暗影伤害。两个首领各放各的。", "2 sec cast, Shadow damage to every player within 30 yards of the casting boss. Each boss casts its own."],
+        "how": ["两个首领相距 30 码以上，团队只站一个首领身边，只吃一边的新星。读条时提前抬血。", "Keep the bosses over 30 yards apart and the raid at one of them, so it only takes one nova. Pre-heal during the cast."]
+      }
+    ],
+    "prep": ["两坦各接一只，靠后场拉开 30 码以上。两边各留一人站最远接原始吸引，别用坦克或主治疗。先排好控制，墙边留给爆炸谢幕。", "Tank one boss on each side at the back, over 30 yards apart. Pick a farthest player on each side to bait Primal Attraction, sparing tanks and main healers. Assign control and leave the walls clear."],
+    "focus": [
+      ["原始吸引", "Primal Attraction"],
+      ["心碎", "Heartbreak"],
+      ["爆炸谢幕", "Out With a Bang"],
+      ["迷醉", "Ravish"],
+      ["激情新星", "Passion Nova"]
+    ],
+    "evidence": "log",
+    "sources": ["k3485", "u3485", "f3485", "hotfix"]
+  },
+  "3487": {
+    "tank": ["被点名就后退，给挡球的队友让路。球炸完换坦，奥术影像闪到身边时带首领离开。", "Back up to make room for the soak and swap after impact. Move the boss away from incoming Arcane Images."],
+    "dps": ["只挡分给自己的球。影像落地就离开它身边 8 码，推进时绕过去，别停下来打影像。", "Only intercept your group's orb. Leave the 8 yards of Arcane Cascade as images land and do not attack the images. Outrun the advancing line, never cross it."],
+    "heal": ["符文风暴点名的人离队后继续补他。每次炸球后抬团血，首领到 10% 前尽量抬满，接下来会昏迷 12 秒。", "Spot heal the Runic Tempest target as they move out. Recover the raid after each orb hits. Top everyone before 10%: Time Stop stuns the raid for 12 sec."],
+    "alerts": [
+      ["每颗奥术宝珠分三人依次挡，别让它带着 4 层炸进大团。", "Send three players in turn to intercept each Arcane Orb. A missed orb hits the group with all four charges."],
+      ["挡过球会有 30 秒奥术易伤。再挡一次要多吃 500% 伤害。", "Arcane Vulnerability lasts 30 seconds after a soak. A second hit during that time deals 500% extra damage."],
+      ["第二颗球炸完就朝对面墙跑，和传送过来的首领及影像保持 10 码。", "After the second orb bursts, run toward the opposite wall. Stay 10 yards clear of the boss and images as they teleport."],
+      ["影像身边 8 码内每 2 秒就有一次奥术瀑流。它一闪现，附近的人就挪位。", "Arcane Cascade pulses every 2 seconds within 8 yards of an image. Step away as soon as one appears."]
+    ],
+    "mechanics": [
+      {
+        "name": ["奥术宝珠", "Arcane Orb"],
+        "ids": [1295752, 1295764, 1297881],
+        "tags": ["soak"],
+        "who": "all",
+        "what": ["3.5 秒读条，带 4 层充能的宝珠飞向当前坦克。路上每撞一人减一层（最少剩 1 层），到达后按剩余层数炸全团。", "3.5 sec cast. An orb with 4 charges flies at the current tank. Each player it hits removes a charge, to a minimum of 1; on arrival it erupts on the whole raid once per remaining charge."],
+        "how": ["轮到的组出三个人站到球和坦克之间各撞一下。第四个人挡了没用，只多一个易伤。坦克后退留出位置。", "Three players from the group on duty stand between the orb and the tank. A fourth soaker changes nothing and only gains the debuff. The tank steps back to make room."]
+      },
+      {
+        "name": ["奥术易伤", "Arcane Vulnerability"],
+        "ids": [1298674],
+        "tags": ["soak", "swap"],
+        "who": "all",
+        "what": ["被宝珠撞到的人和被点的坦克获得，持续 30 秒，受到奥术宝珠的伤害提高 500%，不可驱散。", "Applied to everyone the orb hits and to its target tank for 30 seconds: 500% more damage taken from Arcane Orb. Cannot be dispelled."],
+        "how": ["两组轮流挡球，带易伤的人离开球的飞行路线。减益没掉之前不要再挡。", "Two groups take orbs in turn; anyone with the debuff stays out of the orb's path and does not soak again until it has expired."]
+      },
+      {
+        "name": ["无情推进", "Inexorable Advance"],
+        "ids": [1296945, 1297898, 1297905],
+        "tags": ["move", "positioning"],
+        "who": "all",
+        "what": ["首领带四个奥术影像传送到一面墙边，随后横穿房间连放数轮冲击，打首领或影像 10 码内的人，并留下溢出法力水池 6 秒。", "The boss and his four Arcane Images teleport to one wall, then sweep across the room in several blasts that hit players within 10 yards of him or an image and leave Overflowing Mana pools for 6 sec."],
+        "how": ["第二个球后全团先回场地中间，看清他落在哪面墙，一起跑向对面墙。别穿过影像，别踩水，冲击停了再回中间。", "After the second orb gather in the middle, see which wall he lands on and run together to the opposite wall. Never cross between images or stand in pools; return to the middle once the blasts stop."]
+      },
+      {
+        "name": ["奥术瀑流", "Arcane Cascade"],
+        "ids": [1295636, 1295641, 1297871],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["四个奥术影像各引导 24 秒，每 2 秒伤害自身 8 码内的玩家，引导完闪到一名玩家身边再放。影像免疫伤害。", "Each of the four Arcane Images channels for 24 sec, hitting players within 8 yards every 2 sec, then blinks to a player and channels again. The images are immune to damage."],
+        "how": ["离每个影像 8 码以上，影像闪到身边立刻走开。不要打影像。坦克把首领带到离影像远的位置。", "Stay 8 yards from every image and walk away at once when one blinks to you. Do not attack them. Tanks keep the boss clear of the images."]
+      },
+      {
+        "name": ["符文风暴", "Runic Tempest"],
+        "ids": [1296873, 1295651, 1295659],
+        "tags": ["spread"],
+        "who": "all",
+        "what": ["点名一名玩家，12 秒内持续对其周围 5 码内队友造成奥术伤害，不可驱散。", "Marks one player; for 12 seconds it pulses Arcane damage on allies within 5 yards. Cannot be dispelled."],
+        "how": ["被点的人立刻离开人群 5 码以上，站到效果结束。治疗单体跟上。", "The marked player moves at least 5 yards from everyone and stays out until it ends. Healers spot heal them."]
+      },
+      {
+        "name": ["时间停止", "Time Stop"],
+        "ids": [1297966, 1297971],
+        "tags": ["heal"],
+        "who": "all",
+        "what": ["首领血量到 10% 时使全体玩家昏迷 12 秒，然后读条 5 秒开启传送门离开，战斗以击杀结束。", "At 10% health the boss stuns every player for 12 sec, then casts Open Portal (5 sec) and leaves; the encounter ends as a kill."],
+        "how": ["快到 10% 时先把全团血抬满，离开水池和影像再压血线。昏迷期间什么都做不了。", "Near 10%, top the raid and get clear of pools and images before pushing him over. Nothing can be done during the stun."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["主循环", "Main loop"],
+        "text": ["两个奥术宝珠（两组各挡一个），第二个炸完首领立刻传送放无情推进，结束后回场地中间。符文风暴和影像的奥术瀑流穿插全程。", "Two Arcane Orbs, one per group; right after the second erupts the boss teleports for Inexorable Advance, then everyone regroups in the middle. Runic Tempest and Arcane Cascade run throughout."]
+      },
+      {
+        "name": ["10% 收尾", "10% finish"],
+        "when": { "cast": 1297966, "final": true },
+        "text": ["首领到 10% 放时间停止，全团昏迷 12 秒，随后开启传送门离开，战斗以击杀结束。之前抬满血、站干净位置。", "At 10% the boss casts Time Stop (12 sec raid stun), then Open Portal and leaves: the fight ends as a kill. Be topped up and standing on clean floor before it."]
+      }
+    ],
+    "prep": ["首领拉在中场，单坦或双坦轮换都能打。分两组轮流挡球，每组三人。四面墙各放一个标记，无情推进时照着标记报方向。", "Tank near the center with one tank or two rotating tanks. Alternate two groups of three for orb soaks. Mark all four walls so everyone can call a direction for Inexorable Advance."],
+    "focus": [
+      ["奥术宝珠", "Arcane Orb"],
+      ["奥术易伤", "Arcane Vulnerability"],
+      ["无情推进", "Inexorable Advance"],
+      ["奥术瀑流", "Arcane Cascade"],
+      ["符文风暴", "Runic Tempest"]
+    ],
+    "evidence": "log",
+    "sources": ["m3487", "cbd", "k3487", "u3487", "hotfix"]
+  },
+  "3490": {
+    "tank": ["背靠墙接击退，暗影打击后马上换坦。最后一阶段一人接一只，换坦时一起交换目标。", "Back up to a wall for the kick and swap after Shadow Strike. When the Avatar spawns, hold one enemy each and trade targets together."],
+    "dps": ["渡鸦印记点你就把光线带向空地。复仇化身出现后优先打掉，等它倒下再回头打索尼娅。", "Lead the Mark of the Raven beam into open space without sweeping the group. Switch to the Avatar of Vengeance immediately."],
+    "heal": ["刀扇后盯住流血的人。天黑转场用瞬发边走边补，复仇化身出现后两个坦都得有人看。", "Track the bleeds after Fan of Knives. Heal on the move in the dark and cover both tanks once the Avatar arrives."],
+    "alerts": [
+      ["复仇化身在场时，索尼娅减伤 99%，每 5 秒还会多一只复仇之魂。先杀化身。", "Focus the Avatar of Vengeance. While it lives, Sonya takes 99% less damage and another spirit appears every 5 seconds."],
+      ["暗影打击削掉 95% 护甲，持续 14 秒。副坦看到效果就嘲讽。", "Shadow Strike cuts armor by 95% for 14 seconds. The off-tank taunts as soon as it lands."],
+      ["天黑后索尼娅会闪进人群。趁暗影弹幕读条的 3 秒，大家往同一侧撤出 10 码。", "She blinks into the raid during darkness. Move 10 yards together during the 3-second Shadow Barrage cast."],
+      ["渡鸦印记的光线会扫到沿途的人。带着光线往外走，别横穿队伍。", "Mark of the Raven hits everyone in the beam’s path. Take it outward around the group."]
+    ],
+    "mechanics": [
+      {
+        "name": ["复仇化身", "Avatar of Vengeance"],
+        "ids": [1295565, 1292836, 1285610, 1285606, 1292587, 1292596, 1292604, 1292828, 1292832],
+        "tags": ["adds", "burst"],
+        "who": "all",
+        "what": ["第三次天黑后召出复仇化身。它活着时索尼娅受到的伤害降低 99%，并每 5 秒多一个无敌的复仇之魂，向最近的人放暗影法球。", "Summoned after the third darkness. While it lives Sonya takes 99% less damage and an invulnerable Spirit of Vengeance spawns every 5 sec, each firing Shadow Sphere at the closest player."],
+        "how": ["爆发留到这里，全团立刻转火化身，副坦接住，别打复仇之魂。化身死后索尼娅昏迷 10 秒并多承受 15% 伤害，趁机收尾。", "Save cooldowns for it: everyone switches at once, the second tank picks it up, ignore the spirits. When it dies Sonya is stunned for 10 sec and takes 15% more damage: finish her."]
+      },
+      {
+        "name": ["暗影打击", "Shadow Strike"],
+        "ids": [1292753, 1292387],
+        "tags": ["swap", "positioning"],
+        "who": "tank",
+        "what": ["先以强力踢击踢飞坦克，紧接暗影打击：14 秒内每 2 秒造成暗影伤害，减速 25%、护甲降低 95%，不可驱散。", "Forceful Kick knocks the tank back, followed by Shadow Strike: Shadow damage every 2 seconds, 25% slow, and 95% less armor for 14 seconds. Cannot be dispelled."],
+        "how": ["坦克背靠墙站，身后别留暗影之池。暗影打击一中另一坦立刻嘲讽，带减益的坦克等 14 秒结束再接。", "Tank with your back to a wall and no Shadow Pool behind you. The other tank taunts the instant Shadow Strike lands; the debuffed tank waits out the 14 sec before taking her back."]
+      },
+      {
+        "name": ["暗影弹幕", "Shadow Barrage"],
+        "ids": [1292989, 1293002, 1305053, 1305343, 1305327],
+        "tags": ["move", "stack"],
+        "who": "all",
+        "what": ["75%、50%、25% 各天黑 22 秒，全团每秒掉血。她三次闪到玩家身边读 3 秒暗影弹幕：10 码内重伤、击退，并留下暗影之池。", "At 75%, 50% and 25%: 22 sec of darkness, damaging everyone each second. Three times she blinks to a player and casts Shadow Barrage (3 sec): big hit and knockback within 10 yards, plus a Shadow Pool."],
+        "how": ["全团在外圈标记处集合引她，她一出现就同向离开 10 码再集合，共三次。暗影之池不消失，下次天黑换下一个标记。", "Stack on an outer-ring marker to bait her; when she appears everyone moves the same way out of 10 yards, then restacks, three times. Shadow Pools never fade: use the next marker for the next darkness."]
+      },
+      {
+        "name": ["黑夜陷阱", "Trap of Night"],
+        "ids": [1295482, 1305350],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["天黑时场地上刷出陷阱，地面有发光符文。踩中后自己和 2 码内的队友一起定身 6 秒。", "Traps appear around the room during the darkness, shown as glowing runes. Stepping on one roots you and allies within 2 yards for 6 sec."],
+        "how": ["跑位时看清脚下绕开符文，别重叠走位。陷阱偶尔会刷在墙根或柱子边，尽量别贴墙贴柱。", "Watch the floor and route around runes without stacking on teammates. Avoid hugging walls or pillars where traps can clip out of sight."]
+      },
+      {
+        "name": ["渡鸦印记", "Mark of the Raven"],
+        "ids": [1308915, 1310753, 1308908],
+        "tags": ["kite", "los"],
+        "who": "all",
+        "what": ["第一次天黑后，守卫雕像读条 3 秒点一名玩家，放出跟着他的光线，站在光线里每秒受奥术伤害。第二次天黑后两座雕像同时点人。", "After the first darkness a Guardian Effigy casts 3 sec on a player, then a beam follows them and deals Arcane damage every second to anyone in it. After the second darkness two effigies cast at once."],
+        "how": ["被点名者把光线带往空地，切勿横穿人群。绕到柱子后卡视野可以甩掉光线。", "Lead the beam into open ground without sweeping allies. Breaking line of sight behind a pillar drops the beam."]
+      },
+      {
+        "name": ["刀扇", "Fan of Knives"],
+        "ids": [1292467, 1292396],
+        "tags": ["spread", "heal"],
+        "who": "all",
+        "what": ["她闪现到一名玩家身边，读条 0.5 秒放刀扇：周围的人受物理伤害并流血 15 秒，每 3 秒一跳。流血不能驱散。", "She blinks to a player and casts Fan of Knives (0.5 sec cast): Physical damage to players around her plus a 15 sec bleed ticking every 3 sec. The bleed cannot be dispelled."],
+        "how": ["亮着的时候所有非近战互相散开，她闪到你旁边的人身上就走开。治疗盯住流血的人。", "While the room is lit, everyone outside melee stays spread and steps away if she blinks to a neighbour. Healers keep the bleeding players up."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["开场到 75%", "Pull to 75%"],
+        "text": ["强力踢击接暗影打击（换坦），闪现术接刀扇（分散）。", "Forceful Kick into Shadow Strike (tank swap), Blink into Fan of Knives (stay spread)."]
+      },
+      {
+        "name": ["天黑 75/50/25%", "Darkness 75/50/25%"],
+        "when": { "cast": 1292989, "for": 25 },
+        "text": ["笼罩之影后天黑 22 秒：全团每秒掉血，三次暗影弹幕，黑夜陷阱。每次换一片没有暗影之池的场地。", "Enveloping Shadows, then 22 sec of darkness: damage every second, three Shadow Barrages and Traps of Night. Use a part of the room without Shadow Pools each time."]
+      },
+      {
+        "name": ["75% 以后", "After 75%"],
+        "when": { "hp": 75 },
+        "text": ["多出守卫雕像的渡鸦印记：第一次天黑后一座雕像，第二次天黑后两座。其余技能不变。", "Guardian Effigies add Mark of the Raven: one effigy after the first darkness, two after the second. Everything else stays the same."]
+      },
+      {
+        "name": ["复仇化身", "Avatar of Vengeance"],
+        "when": { "cast": [1295565, 1285606, 1285610, 1292836] },
+        "text": ["第三次天黑后出复仇化身，索尼娅减伤 99%，复仇之魂越来越多。杀掉化身后她昏迷并易伤，全力收尾。", "After the third darkness the Avatar of Vengeance appears: Sonya takes 99% less damage and spirits keep multiplying. Kill it, then finish her while she is stunned and vulnerable."]
+      }
+    ],
+    "prep": ["两坦两治疗。坦克离墙几步，身后避开水池。外圈放三个标记，每次天黑依次挪到下一个。爆发留给复仇化身。", "Bring two tanks and two healers. Tank a few steps off the wall with no pool behind you. Mark three spots around the edge, one per blackout. Save burst for the avatar."],
+    "focus": [
+      ["刀扇", "Fan of Knives"],
+      ["暗影弹幕", "Shadow Barrage"],
+      ["渡鸦印记", "Mark of the Raven"],
+      ["暗影打击", "Shadow Strike"],
+      ["复仇化身", "Avatar of Vengeance"]
+    ],
+    "evidence": "log",
+    "sources": ["m3490", "cbd", "k3490", "u3490", "f3490", "hotfix"]
+  },
+  "3488": {
+    "tank": ["沿场边把首领带出火区，正面朝向当轮分摊组。末段攻速变快，提前留一轮减伤。", "Move along the edge out of fire. Keep the front clear for the next group and never take Infernal Slash alone. Hold a defensive for the faster swings at the end."],
+    "dps": ["轮到自己分摊再去正面。邪能小鬼先控住，优先击杀正在给首领施放邪能灌注的目标。", "Step in front only on your turn. On add duty, stun imps and kill first any add casting Fel Infusion on the boss."],
+    "heal": ["狱火挥砍前抬满分摊组。末日印记等目标离人群 3 码再解诅咒，必须赶在 10 秒内。", "Mark of Doom is a curse: remove it once the target is 3 yards clear, before its 10 sec run out. Top the next soak group before the slash."],
+    "alerts": [
+      ["末日印记点你就离开人群 3 码，等解咒。10 秒到期会致死。", "If you get Mark of Doom, move 3 yards from others for a decurse. It kills you if it expires after 10 seconds."],
+      ["狱火挥砍轮流分摊。20 秒内再接一次，伤害会高 50%。", "Rotate groups for Infernal Slash. Soaking again within 20 seconds deals 50% more damage."],
+      ["混乱之雨每半秒烧一次，持续 6 秒。落地先出圈，别等读条结束。", "Rain of Chaos burns every half second for 6 seconds. Leave the circle as soon as it lands."],
+      ["邪能小鬼闪进人群后只读 1.5 秒就炸，范围 10 码。提前控住它。", "Fel imps explode within 10 yards just 1.5 seconds after blinking into the group. Control them early."]
+    ],
+    "mechanics": [
+      {
+        "name": ["末日印记", "Mark of Doom"],
+        "ids": [1296016, 1295704, 1295713],
+        "tags": ["dispel", "move"],
+        "who": "all",
+        "what": ["军团印记同时点两人，其中一人中末日印记：诅咒，持续 10 秒。到期会杀死目标和 3 码内的队友。被解除时爆炸，伤害 3 码内的队友。", "Marks of the Legion marks two players; one gets Mark of Doom, a curse lasting 10 sec. If it expires it kills the target and allies within 3 yards; when removed it bursts on allies within 3 yards."],
+        "how": ["中了立刻离开人群 3 码以上，站定喊解诅咒。提前指定解诅咒的人，10 秒内必须解掉。", "Step at least 3 yards from everyone at once, stop and call for the curse removal. Assign the removers before the pull: it must be gone within 10 sec."]
+      },
+      {
+        "name": ["狱火挥砍", "Infernal Slash"],
+        "ids": [1295903, 1295687],
+        "tags": ["soak", "swap"],
+        "who": "all",
+        "what": ["1.5 秒读条，正面 60 度、25 码内的火焰伤害由命中的人均摊。命中者 20 秒内受到的狱火挥砍伤害提高 50%，可叠加。", "1.5 sec cast. Fire damage split among players in a 60 degree cone within 25 yards in front. Everyone hit takes 50% more from Infernal Slash for 20 sec, stacking."],
+        "how": ["近战、远程分两组，轮流站到正面标记处一起分摊，另一组和带印记的人离开正面。坦克不能单吃。", "Split into melee and ranged groups that take turns stacking on the frontal marker; the other group and marked players stay out of the front. The tank must never take it alone."]
+      },
+      {
+        "name": ["混乱之雨", "Rain of Chaos"],
+        "ids": [1295719, 1295722],
+        "tags": ["move", "heal"],
+        "who": "all",
+        "what": ["0.5 秒读条，在区域内降下持续 6 秒的火雨，每 0.5 秒造成一次火焰伤害，是全场主要的团伤来源。", "0.5-second cast: rains fire onto an area for 6 seconds, dealing Fire damage every 0.5 seconds. Major source of raid damage."],
+        "how": ["火雨一落地全团同方向走出去，出了火再回正面分摊。火焰抗性有用。", "As it lands everyone steps out the same way, then returns to the front for the next soak. Fire resistance helps."]
+      },
+      {
+        "name": ["混沌标记", "Mark of Chaos"],
+        "ids": [1295767, 1295808, 1295809, 1295874, 1295875],
+        "tags": ["move", "positioning"],
+        "who": "all",
+        "what": ["军团印记的另一人中混沌标记 10 秒：每 1 秒在脚下留一片军团烈焰，结束时原地召唤地狱火，其地狱烈焰每 3 秒烧 10 码内的人。", "The other marked player gets Mark of Chaos for 10 sec: a Legion Flame under them every 1 sec, then an Infernal lands where they stand. Its Hellfire burns players within 10 yards every 3 sec."],
+        "how": ["中了马上离队往场边走，别穿过人群，把火和地狱火留在边上。所有人离地狱火 10 码以上。", "Leave the group at once and walk to the edge without crossing the raid, so the flames and the Infernal stay there. Everyone keeps 10 yards from each Infernal."]
+      },
+      {
+        "name": ["虚空撕裂", "Nether Tear"],
+        "ids": [1295984, 1296468, 1296469, 1296665, 1296689, 1296695],
+        "tags": ["adds", "control"],
+        "who": "dps",
+        "what": ["约 80%、60%、40%、20% 血量依次开启传送门：邪能小鬼、暴怒的恶魔卫士（近战回血）、四只地狱猎犬，20% 时三种齐出。", "Portals open around 80%, 60%, 40%, and 20%: Fel Imps, an Enraged Felguard (heals on melee), four Felhunters, and all three at 20%."],
+        "how": ["指定的人处理小怪，其余人不离开首领。恶魔卫士连续昏迷打死。对首领放邪能灌注的怪立刻杀：它让首领减伤 15% 并持续回血。", "Only the assigned players take the adds; the rest stay on the boss. Chain-stun the Felguard. Kill at once any add casting Fel Infusion: the boss takes 15% less damage and keeps healing."]
+      },
+      {
+        "name": ["相位爆炸", "Phase Explosion"],
+        "ids": [1296422, 1296424, 1296425],
+        "tags": ["adds", "move"],
+        "who": "all",
+        "what": ["邪能小鬼读条 2 秒魔能冲击打当前目标，并会相位闪现。每次闪现后读条 1.5 秒相位爆炸，伤害 10 码内的人。", "Fel Imps cast Fel Blast (2 sec) at their target and phase-blink; each blink is followed by Phase Explosion (1.5 sec cast) on everyone within 10 yards."],
+        "how": ["别把小鬼带进人群，小鬼闪到身边就离开 10 码。聚在一起时用范围昏迷和范围伤害清掉。", "Keep imps out of the group and move 10 yards away when one blinks next to you. When they are bunched, use area stuns and area damage to clear them."]
+      },
+      {
+        "name": ["军团力量", "Might of the Legion"],
+        "ids": [1295981, 1295983],
+        "tags": ["defensive", "burst"],
+        "who": "all",
+        "what": ["约 20% 血量起攻速提高 15%，三个传送门同时开启，并读条 4 秒施放塌方昏迷全团 2 秒。约 8 分半狂暴。", "Below ~20%: attacks 15% faster, opens all three portals at once, and casts Cave In (4-second cast, 2-second raid stun). Enrages around 8:30."],
+        "how": ["坦克减伤留到这里，治疗在塌方读条时抬满全团。不再清小怪，所有爆发和炸药打首领。", "Tank defensives go here and healers top the raid during the Cave In cast. Stop killing adds: every cooldown and explosive goes into the boss."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["100% 到 80%", "100% to 80%"],
+        "text": ["狱火挥砍两组轮流分摊，混乱之雨及时躲火，军团印记两人出人群。约 8 分半狂暴，全程注意压榨输出。", "Alternate two groups on Infernal Slash, step out of Rain of Chaos, and run both Legion marks out. Enrages around 8:30, so keep DPS tight."]
+      },
+      {
+        "name": ["80/60/40% 虚空撕裂", "80% / 60% / 40%: Nether Tear"],
+        "when": { "hp": 80, "approx": true },
+        "text": ["约 80%、60%、40% 各开一次虚空撕裂：依次刷出邪能小鬼、暴怒的恶魔卫士和四只地狱猎犬，每波都需清理。", "Nether Tear opens around 80% (Fel Imps), 60% (Enraged Felguard), and 40% (four Felhunters). Clear each wave promptly."]
+      },
+      {
+        "name": ["20% 以后", "Below 20%"],
+        "when": { "hp": 20, "approx": true },
+        "text": ["约 20% 进入斩杀阶段：军团力量提速、三门齐开，塌方昏迷全团 2 秒。放弃小怪，全力轰杀首领。", "Around 20%: Might of the Legion speeds up swings, all three portals open, and Cave In stuns the raid for 2 seconds. Ignore adds and burn the boss."]
+      }
+    ],
+    "prep": ["建议单坦配三名治疗。近战、远程各一组，轮流分摊挥砍。先定好谁解末日印记、谁接小怪控制，再检查火抗。", "Try one tank and three healers. Alternate melee and ranged groups for the cleave. Assign curse removal for the mark and a control order for adds. Check fire resistance."],
+    "focus": [
+      ["末日印记", "Mark of Doom"],
+      ["混乱之雨", "Rain of Chaos"],
+      ["狱火挥砍", "Infernal Slash"],
+      ["虚空撕裂", "Nether Tear"]
+    ],
+    "evidence": "sources",
+    "sources": ["k3488", "f3488", "u3488", "hotfix"]
+  },
+  "3337": {
+    "tank": ["主坦让狂野挥砍朝外，别回头接树人。副坦把每波 7 只树人聚到首领身边，方便队友顺劈。", "Main tank faces Wild Slash away from the raid and never turns for adds. The off-tank gathers each wave of 7 treants beside the boss for cleave."],
+    "dps": ["树人聚齐就转火清掉。荆棘光环期间，近战血低先停手，或改打树人。", "Switch to the treants once they are gathered on the boss. If Thorns Aura is eating your health, stop hitting the boss or stay on the treants."],
+    "heal": ["优先驱散同时中了纠缠根须和苍穹之怒的人。狂野挥砍前抬满主坦，树人刚到时转看副坦。", "Dispel Entangling Roots at once, marked players first. Top the main tank before each Wild Slash and cover the off-tank as treants arrive. Thorns Aura keeps melee losing health."],
+    "alerts": [
+      ["同时被根须定住、又中苍穹之怒的人最急。先解他的根须，给他时间跑出去。", "Free anyone caught in Entangling Roots with Heaven’s Wrath first. They need time to get clear."],
+      ["苍穹之怒一次点 3 人，各往一边走，别把两个落点叠在一起。", "Heaven’s Wrath targets three players at once. Take separate routes so the impacts land apart."],
+      ["荆棘光环每次近战命中都会反伤。血量见底就停手，或者改打树人。", "Thorns Aura reflects damage on each melee hit. Stop swinging at low health or switch to a treant."],
+      ["每波有 7 只树人，在下一次自然之力前清完。", "Seven treants spawn per wave. Kill them before the next Force of Nature."]
+    ],
+    "mechanics": [
+      {
+        "name": ["苍穹之怒", "Heaven's Wrath"],
+        "ids": [1250387, 1250396],
+        "tags": ["spread", "move"],
+        "who": "all",
+        "what": ["2 秒读条点 3 人，6 秒后爆炸，对自己和 10 码内的队友造成自然伤害。不能驱散。", "2-second cast marking 3 players. After 6 seconds each explodes for Nature damage to themselves and allies within 10 yards. It cannot be dispelled."],
+        "how": ["被点的人各自跑到空地，离人群和其他被点的人 10 码以上，炸完再回来。", "Marked players each run to open ground, more than 10 yards from the raid and from the other marked players, and return after the blast."]
+      },
+      {
+        "name": ["纠缠根须", "Entangling Roots"],
+        "ids": [1250381],
+        "tags": ["dispel"],
+        "who": "heal",
+        "what": ["3 秒读条，最多 5 人被定身 9 秒（魔法效果）。读完后紧接苍穹之怒。", "3-second cast that roots up to 5 players for 9 seconds (Magic). Heaven's Wrath follows immediately after it."],
+        "how": ["立刻驱散魔法，先解同时被苍穹之怒点名的人，再解其他人。", "Dispel Magic at once, starting with anyone who is also marked by Heaven's Wrath, then the rest."]
+      },
+      {
+        "name": ["狂野挥砍", "Wild Slash"],
+        "ids": [1250494],
+        "tags": ["positioning", "heal"],
+        "who": "tank",
+        "what": ["1 秒读条，对正面 60 度、15 码锥形范围内所有人造成高额自然伤害。", "1-second cast dealing heavy Nature damage to everyone in a 60-degree, 15-yard cone in front of him."],
+        "how": ["主坦把首领背对人群并固定朝向，其他人只站侧后。挥砍前把主坦血量抬满。", "The main tank faces him away from the raid and holds that facing; everyone else stays to the side or behind. Top the tank before each cast."]
+      },
+      {
+        "name": ["自然之力", "Force of Nature"],
+        "ids": [1250316, 1250320, 1250350],
+        "tags": ["adds"],
+        "who": "tank",
+        "what": ["每次在约 10 秒内陆续召来 7 只树人，从场地四周走进来。", "Each cast summons 7 treants over about 10 seconds; they walk in from around the arena."],
+        "how": ["副坦全部接住并聚到首领身边，全团顺劈和范围技能清掉，别拖到下一波。", "The off-tank picks them all up and gathers them on the boss. The raid cleaves and AoEs them down before the next wave."]
+      },
+      {
+        "name": ["荆棘光环", "Thorns Aura"],
+        "ids": [1330887],
+        "tags": ["heal"],
+        "who": "melee",
+        "what": ["首领身上常驻：每次被近战攻击，都会对攻击者造成自然伤害。", "Always active on the boss: every melee attack against him deals Nature damage back to the attacker."],
+        "how": ["治疗持续照看近战组。近战血量危险就停手或改打树人，等血抬起来再打。", "Healers keep steady healing on the melee group. Melee at dangerous health stop attacking or hit treants until healed."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["树人波", "Treant wave"],
+        "when": { "cast": 1250316 },
+        "text": ["单阶段循环，约每分钟一轮。先是自然之力：7 只树人陆续进场，副坦聚到首领旁，全团清掉。", "One phase on a loop of about a minute. First Force of Nature: 7 treants walk in, the off-tank gathers them on the boss and the raid kills them."]
+      },
+      {
+        "name": ["根须接苍穹之怒", "Roots into Wrath"],
+        "when": { "cast": 1250381 },
+        "text": ["树人波之后是纠缠根须（3 秒读条），读完紧接苍穹之怒（2 秒读条，6 秒后爆炸）。先驱散，被点的跑开。狂野挥砍全程都有。", "After the wave comes Entangling Roots (3 s cast), then Heaven's Wrath right behind it (2 s cast, explodes after 6 s). Dispel first, marked players run out. Wild Slash continues throughout."]
+      }
+    ],
+    "prep": ["主坦让首领背对人群，副坦接树人。开荒时可以多留一坦帮忙。牧师和圣骑士分好驱散，远程与治疗散开，有自然抗性就开。", "Face the boss away. One tank picks up treants, with a second on progression if needed. Split dispels between priests and paladins. Ranged and healers spread out. Use Nature Resistance if available."],
+    "focus": [
+      ["狂野挥砍", "Wild Slash"],
+      ["纠缠根须", "Entangling Roots"],
+      ["苍穹之怒", "Heaven's Wrath"],
+      ["自然之力", "Force of Nature"],
+      ["荆棘光环", "Thorns Aura"]
+    ],
+    "evidence": "log",
+    "sources": ["m3337", "w3337", "forg3337", "is3337", "fc3337", "chj", "hotfix"]
+  },
+  "3338": {
+    "tank": ["背靠树或石头。悲哀之击会击退并清仇恨，落地就嘲讽。恐魔出现后，把首领拉到离它 30 码外。", "Tank with your back to a rock or tree. Mournful Blow knocks you back and zeroes your threat: taunt back at once. Keep the boss 30 yards from any Horror or Renewing Fog heals it."],
+    "dps": ["远程分头找恐魔，看到标记就一起打，打完再回首领。浓雾潜伏者可以绕过。", "Ranged search for the Horror first. On the marker call everyone kills it, then returns to the boss. Never attack the Foglurker. Do not scatter in the fog."],
+    "heal": ["跟着找恐魔的人别掉队，留守的治疗看住两坦。扭曲折磨和阴森哀嚎撞在一起时开团体治疗。", "Healers with the Horror team keep up; those who stay watch both tanks. While a Horror lives, Writhing Agony stacks with Gruesome Wail, so use group heals."],
+    "alerts": [
+      ["恐魔活着，扭曲折磨就一直打全团。看到第一只先报位置，别拖到第二只出来。", "Writhing Agony hits the raid while a Horror is alive. Call out the first one as soon as you spot it and kill it before the next appears."],
+      ["恐魔离首领不到 30 码时，复苏之雾每秒给它回 10% 生命。先拉开再打。", "Pull each Horror over 30 yards from the boss. Inside that range, Renewing Fog heals it for 10% of its health every second."],
+      ["悲哀之击会清空仇恨。坦克被打飞时，先停手，等他接回首领。", "Mournful Blow wipes threat. Pause damage while the tank gets back in position and picks up the boss."],
+      ["浓雾潜伏者血厚，也不必杀。穿过雾去找恐魔。", "Leave the Foglurker to its tank. Go through the fog and find the Horror."]
+    ],
+    "mechanics": [
+      {
+        "name": ["祈求迷雾", "Beseech the Mists"],
+        "ids": [1315307, 1271853],
+        "tags": ["adds", "burst"],
+        "who": "dps",
+        "what": ["3 秒读条，在首领 50 码内的随机位置召唤一只遗忘迷雾恐魔。恐魔原地不动，不需要坦克。", "3-second cast that summons a Mist-Forgotten Horror at a random spot within 50 yards of the boss. The Horror never moves and needs no tank."],
+        "how": ["读条一出就去找，谁先发现就用标记报点。输出全部转火打掉，再回首领。", "Start searching as the cast begins. Whoever finds it calls the nearest marker; all damage dealers kill it, then return to the boss."]
+      },
+      {
+        "name": ["扭曲折磨", "Writhing Agony"],
+        "ids": [1271866, 1271867, 1271868],
+        "tags": ["heal"],
+        "who": "heal",
+        "what": ["只要有恐魔活着，全团每 3 秒受到一次自然伤害，不受距离限制。", "While any Horror is alive, the whole raid takes Nature damage every 3 seconds regardless of distance."],
+        "how": ["恐魔死得越快掉血越少。治疗在恐魔存活期间用群体治疗抬住团血。", "The faster the Horror dies, the less the raid loses. Healers use group healing for as long as one is alive."]
+      },
+      {
+        "name": ["复苏之雾", "Renewing Fog"],
+        "ids": [1289927, 1271864, 1271865],
+        "tags": ["positioning"],
+        "who": "tank",
+        "what": ["老暮暗潜伏者在恐魔 30 码内时，恐魔每秒恢复 10% 最大生命值。", "While Old Gloomlurker is within 30 yards of a Horror, the Horror heals 10% of its maximum health every second."],
+        "how": ["恐魔刷在首领附近时，坦克先把首领拉开 30 码以上，输出再开打。", "If a Horror spawns near the boss, the tank drags the boss more than 30 yards away before damage dealers commit."]
+      },
+      {
+        "name": ["悲哀之击", "Mournful Blow"],
+        "ids": [1306438],
+        "tags": ["swap", "positioning"],
+        "who": "tank",
+        "what": ["击退当前坦克，并把他的仇恨降为零。", "Knocks the current tank back and reduces their threat to zero."],
+        "how": ["背靠石头或树缩短击退距离。被击退的坦克立刻嘲讽拉回。首领转向别人时由浓雾潜伏者坦克接手。", "Stand with your back to a rock or tree to shorten the knockback. The hit tank taunts back at once; if the boss turns elsewhere, the Foglurker tank takes him."]
+      },
+      {
+        "name": ["阴森哀嚎", "Gruesome Wail"],
+        "ids": [1271848],
+        "tags": ["heal"],
+        "who": "heal",
+        "what": ["瞬发，对首领 30 码内所有玩家造成物理伤害，间隔不固定。", "Instant Physical damage to every player within 30 yards of the boss, at irregular intervals."],
+        "how": ["迷雾里只看得到 23 码，站到 30 码外就看不见首领：正常站位硬吃，治疗随时把团血抬满。", "The mist limits sight to 23 yards, so from beyond 30 yards you cannot see the boss: take it in normal positions and keep the raid topped up."]
+      },
+      {
+        "name": ["胆颤迷雾", "Unnerving Mist"],
+        "ids": [1271816],
+        "tags": ["positioning"],
+        "who": "all",
+        "what": ["全程存在：只能看到 23 码内的单位，更远的队友和敌人都看不见。", "Lasts the whole fight: you only see units within 23 yards. Allies and enemies beyond that are hidden."],
+        "how": ["开打前沿场边放好标记，用标记和信号报恐魔位置。大团始终贴近首领。", "Place markers around the arena before the pull and call the Horror by marker or ping. The raid stays close to the boss."]
+      }
+    ],
+    "prep": ["一坦接首领，另一坦全程拖住浓雾潜伏者。场边标好方向，找恐魔和留守的两队各带治疗。别跑出水域，首领会重置。", "Use one tank for the boss and one to hold the Foglurker. Mark the edges and send a healer with each group, including the one staying behind. Stay in the water to avoid a reset."],
+    "focus": [
+      ["祈求迷雾", "Beseech the Mists"],
+      ["悲哀之击", "Mournful Blow"],
+      ["扭曲折磨", "Writhing Agony"],
+      ["阴森哀嚎", "Gruesome Wail"],
+      ["复苏之雾", "Renewing Fog"]
+    ],
+    "evidence": "log",
+    "sources": ["m3338", "w3338", "forg3338", "fc3338", "is3338", "chj", "hotfix"]
+  },
+  "3339": {
+    "tank": ["空闲的坦克接援军，换将时先接新指挥官。中混沌烙印沿墙放火，恶魔变形结束时留好嘲讽。", "The free tank gathers the adds and grabs each incoming commander at once. Walk Chaos Brand along the edge. Be ready to taunt as Metamorphosis ends."],
+    "dps": ["援军聚齐再顺劈。能解山脉诅咒的人在 5 秒内解掉。棱彩神盾出现就转火破盾，给奥术球让路。", "Cleave the adds once they are gathered on the boss. Remove Curse of the Mountain within 5 seconds. Burn Prismatic Aegis the moment it is up and dodge the arcane orbs."],
+    "heal": ["邪能薪火立刻驱散，奥术绽放等人离队再解。雪崩之浪和棱彩神盾期间抬团血，换将时盯紧接怪的坦克。", "Dispel Fel Kindling at once. Never dispel Arcane Bloom inside the group. Hold the raid through Avalanche Wave and Prismatic Aegis, and watch the tank picking up each new commander."],
+    "alerts": [
+      ["上一名指挥官快倒时，空闲坦克提前就位，接住新指挥官和援军。", "As each commander nears death, the free tank moves into position for the next commander and reinforcements."],
+      ["棱彩神盾每 2 秒打出一发奥术飞弹，溅射 6 码。分散站，集中打盾。", "Break Prismatic Aegis together. It fires a missile every 2 seconds, with a 6-yard splash. Spread out."],
+      ["相位撕裂到期时全团会吃一次奥术伤害，提前补起残血的人。", "Top off anyone at low health before Phasic Rend expires. The burst hits the entire raid."],
+      ["弓箭手和树妖会一直点人。援军到齐后尽快清掉。", "Kill the archers and dryads as the wave arrives. Both keep targeting players until they die."]
+    ],
+    "mechanics": [
+      {
+        "name": ["棱彩神盾", "Prismatic Aegis"],
+        "ids": [1291148, 1291149, 1291152],
+        "tags": ["burst", "spread"],
+        "who": "all",
+        "what": ["阿斯特蕾亚获得吸收盾并免疫打断。盾在期间每 2 秒向玩家发射奥术飞弹，命中点 6 码内都受伤。", "Astraea gains an absorb shield and is immune to interrupts. While it holds, an arcane missile fires at a player every 2 seconds and hits everyone within 6 yards of the impact."],
+        "how": ["全团立刻全力打盾，爆发留给它。保持分散，躲开飞来的奥术球，治疗抬住团血。", "Everyone burns the shield at once and saves cooldowns for it. Stay spread, dodge the incoming arcane orbs, and healers hold the raid up."]
+      },
+      {
+        "name": ["投掷巨石", "Boulder Toss"],
+        "ids": [1291080, 1291082, 1291084, 1291088],
+        "tags": ["move", "positioning"],
+        "who": "all",
+        "what": ["巴萨图斯 2 秒读条，沿他的面向滚出一颗巨石，撞到的人受到物理伤害并被击飞。", "Basaltus casts for 2 seconds and rolls a boulder along his facing. Anyone it touches takes Physical damage and is launched backwards."],
+        "how": ["任何时候都别站在他正面的直线上。看到读条就横移，别直线后退。坦克让他面向空地。", "Never stand in the line in front of him. Sidestep when the cast starts instead of backing straight up. The tank keeps him facing an empty side."]
+      },
+      {
+        "name": ["恶魔变形", "Metamorphosis"],
+        "ids": [1291019, 1294051, 1294592],
+        "tags": ["spread", "defensive"],
+        "who": "all",
+        "what": ["瓦洛里安 3 秒读条变身 20 秒，期间约每 1.5 秒向随机玩家发射混沌攻击，溅射约 8 码。", "Vaelorian casts for 3 seconds and transforms for 20 seconds, firing Chaotic Attack at a random player about every 1.5 seconds with a splash of about 8 yards."],
+        "how": ["全团保持 10 码间距，别扎堆。他的坦克开减伤，变身结束时准备嘲讽。", "Keep 10 yards between players and never clump. His tank uses a defensive and is ready to taunt as the form ends."]
+      },
+      {
+        "name": ["邪能薪火", "Fel Kindling"],
+        "ids": [1290729, 1313151],
+        "tags": ["dispel"],
+        "who": "heal",
+        "what": ["瓦洛里安 1.5 秒读条点 5 人，魔法减益持续 20 秒：每秒灼烧自己和 5 码内的队友。", "Vaelorian casts for 1.5 seconds and marks 5 players with a 20-second Magic debuff that burns them and allies within 5 yards every second."],
+        "how": ["立刻驱散魔法，一个都别漏。中了的人先离开人堆。", "Dispel every one at once. Marked players step away from others until it is gone."]
+      },
+      {
+        "name": ["山脉诅咒", "Curse of the Mountain"],
+        "ids": [1313152, 1313153],
+        "tags": ["dispel"],
+        "who": "all",
+        "what": ["巴萨图斯的诅咒：5 秒预警后，目标和 10 码内的人被定身 10 秒并持续受到暗影伤害。", "A Curse from Basaltus: after a 5-second warning the target and players within 10 yards are rooted for 10 seconds and take Shadow damage over time."],
+        "how": ["法师、德鲁伊在 5 秒内解诅咒。已经定身的也要解，别让人定在巨石路线上。", "Mages and druids remove the curse within 5 seconds. Remove the root too if it lands, so nobody is stuck in a boulder's path."]
+      },
+      {
+        "name": ["奥术绽放", "Arcane Bloom"],
+        "ids": [1313321, 1313330, 1291143, 1291144],
+        "tags": ["move", "dispel"],
+        "who": "all",
+        "what": ["阿斯特蕾亚点 1 人，魔法减益 5 秒。到期或被驱散时爆炸，10 码内受奥术伤害，目标被击飞，原地留下奥术水池。", "Astraea marks 1 player with a 5-second Magic debuff. When it expires or is dispelled it explodes for Arcane damage within 10 yards, launches the target and leaves an arcane pool."],
+        "how": ["中了立刻跑到没人的场边，别堵通道。到空地再驱散，或等 5 秒自己炸。绝不在人群里驱散。", "Run to an empty edge at once and keep it off walkways. Dispel there or let the 5 seconds run out. Never dispel it inside the group."]
+      },
+      {
+        "name": ["混沌烙印", "Chaos Brand"],
+        "ids": [1290793, 1290792, 1313148],
+        "tags": ["kite", "positioning"],
+        "who": "tank",
+        "what": ["瓦洛里安点当前坦克 8 秒：每秒火焰伤害，并在走过的地方留下邪能火焰，火焰持续 40 秒。", "Vaelorian brands his current tank for 8 seconds: Fire damage every second and Fel Fire patches wherever they walk. The patches last 40 seconds."],
+        "how": ["带着首领沿场边走，把火留在没人的一侧。也可由另一坦嘲讽，中烙印的坦克自己把火带走。其他人不踩火。", "Walk the boss along the edge so the fire stays on an empty side, or let the other tank taunt while the branded tank carries the fire away. Nobody stands in the patches."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["瓦洛里安", "Vaelorian"],
+        "text": ["混沌烙印点当前坦克并留下邪能火焰。邪能薪火点 5 人，要驱散。恶魔变形 20 秒里混沌攻击乱射，全团分散。约 50% 时巴萨图斯上场。", "Chaos Brand marks the current tank and leaves Fel Fire. Fel Kindling hits 5 players: dispel it. During the 20 s Metamorphosis, Chaotic Attack hits random players: stay spread. Basaltus joins near 50%."]
+      },
+      {
+        "name": ["巴萨图斯", "Basaltus"],
+        "when": { "unit": 250080 },
+        "text": ["投掷巨石沿他的面向滚出。山脉诅咒 5 秒内解诅咒。雪崩之浪 4 秒读条，全团伤害并击飞，一次比一次疼。约 50% 时阿斯特蕾亚上场。", "Boulder Toss rolls along his facing. Remove Curse of the Mountain within 5 s. Avalanche Wave (4 s cast) hits and launches the whole raid, harder each time. Astraea joins at about 50%."]
+      },
+      {
+        "name": ["阿斯特蕾亚", "Astraea"],
+        "when": { "unit": 261790 },
+        "text": ["相位撕裂叠在坦克身上，到期全团奥术伤害。奥术绽放 5 秒内带出人群。棱彩神盾一出全力破盾。约 50% 时瓦洛里安回场。", "Phasic Rend stacks on the tank and bursts the whole raid when it expires. Carry Arcane Bloom out within 5 s. Burn Prismatic Aegis as soon as it appears. Vaelorian returns at about 50%."]
+      },
+      {
+        "name": ["第二轮", "Second round"],
+        "when": { "hp": 50, "unit": 261790 },
+        "text": ["三人按原顺序带着剩余血量回场，技能不变，逐个打死。回场的指挥官带着旧仇恨，坦克第一时间嘲讽。上一位快死时下一位就出来。", "All three return one at a time in the same order with their remaining health and abilities. A returning commander keeps its old threat list: taunt at once. The next comes as the current one is dying."]
+      }
+    ],
+    "prep": ["带 2 到 3 坦。一人接当前指挥官，其余人接援军和下一位。牧师、圣骑士解魔法，法师、德鲁伊解咒，另留人解毒。分散站，援军约每分钟一波。", "Bring 2–3 tanks. One holds the commander, the others cover reinforcements and the next commander. Assign magic, curse and poison dispels. Spread out and expect reinforcements about once a minute."],
+    "focus": [
+      ["混沌烙印", "Chaos Brand"],
+      ["投掷巨石", "Boulder Toss"],
+      ["奥术绽放", "Arcane Bloom"],
+      ["棱彩神盾", "Prismatic Aegis"],
+      ["山脉诅咒", "Curse of the Mountain"]
+    ],
+    "evidence": "log",
+    "sources": ["m3339", "w3339", "forg3339", "um3339", "fc3339", "is3339", "chj", "hotfix"]
+  },
+  "3340": {
+    "tank": ["充能射击读条时，被瞄准的人背靠柱子开减伤，另一坦嘲讽。两只同场后各接一只，每轮射击互换。", "Charged Shot is a 4-second cast: the target uses a defensive with their back to a pillar while the other tank taunts mid-cast. With both active, take one each and swap on each cast."],
+    "dps": ["法师和德鲁伊先解陨灭。近战分站两侧，避开风暴怨灵正面。风暴之跃点你就和队友拉开 10 码。", "Mages and druids decurse Ruination at once and never let it expire. Melee split into two groups, out of Stormwraith's front. Storm Leap hits 10 yards around its target: do not bunch up."],
+    "heal": ["充能射击读条时预读治疗给被瞄准的人。两只同场后留团刷接弹射和闪电光环，德鲁伊帮忙解陨灭。", "Pre-heal the current target during each Charged Shot cast. Once both are active Shoot, Ricochet and Lightning Aura overlap, so keep the raid topped up. Druids help decurse Ruination."],
+    "alerts": [
+      ["陨灭一次点 5 人。分好解咒目标，15 秒内全部解掉。", "Ruination hits five players. Divide the targets and remove all five curses within 15 seconds."],
+      ["两只同场时射击、弹射和闪电光环会接连到。治疗把团刷留到这时。", "Save group healing for the overlap. Shots, Ricochet and Lightning Aura can land back to back while both enemies are up."],
+      ["充能射击瞄准当前目标。两坦交接要快，别让下一箭瞄上其他人。", "Charged Shot aims at the current target. Swap quickly so the next arrow stays on a tank."],
+      ["站得太近，弹射就会连跳。风暴之跃落点 10 码内的人还会被减速。", "Spread to limit Ricochet bounces. Storm Leap also slows everyone within 10 yards of the landing spot."]
+    ],
+    "mechanics": [
+      {
+        "name": ["陨灭", "Ruination"],
+        "ids": [1272973],
+        "tags": ["dispel"],
+        "who": "all",
+        "what": ["风暴怨灵给 5 名玩家上诅咒，15 秒后到期时造成高额暗影伤害。从风暴怨灵参战起一直有。", "Stormwraith curses 5 players. When the curse expires after 15 seconds it deals heavy Shadow damage. It keeps coming from the moment Stormwraith joins."],
+        "how": ["法师、德鲁伊按区域分工，每一个都在到期前解诅咒。解诅咒的人要能覆盖全场。", "Mages and druids split the room and remove every curse before it expires. Decursers must be able to reach the whole raid."]
+      },
+      {
+        "name": ["充能射击", "Charged Shot"],
+        "ids": [1272771],
+        "tags": ["swap", "defensive"],
+        "who": "tank",
+        "what": ["希尔维斯翠丝 4 秒读条，对当前目标造成高额物理伤害并击退。", "Sylvestris casts for 4 seconds, then deals heavy Physical damage to her current target and knocks them back."],
+        "how": ["目标坦克开减伤、背靠柱子。另一坦在读条时嘲讽接手，别让她转向其他人。", "The target tank uses a defensive with their back to a pillar. The other tank taunts during the cast so she never turns to anyone else."]
+      },
+      {
+        "name": ["弹射", "Ricochet"],
+        "ids": [1272758],
+        "tags": ["spread"],
+        "who": "all",
+        "what": ["希尔维斯翠丝 2 秒读条射出一箭，命中后弹向附近的人，最多波及 20 人。", "Sylvestris casts for 2 seconds and fires an arrow that bounces to nearby players, up to 20 targets."],
+        "how": ["远程和治疗保持 10 码间距。近战分成左右两组、站在最远近战距离，减少连跳。", "Ranged and healers keep 10 yards apart. Melee split into two groups at maximum melee range to cut the chain short."]
+      },
+      {
+        "name": ["风暴之跃", "Storm Leap"],
+        "ids": [1272959, 1272962],
+        "tags": ["spread"],
+        "who": "all",
+        "what": ["风暴怨灵跃向一名随机玩家，对落点 10 码内造成自然伤害并减速 30%，持续 10 秒。", "Stormwraith leaps to a random player, dealing Nature damage and a 30% slow for 10 seconds to everyone within 10 yards."],
+        "how": ["保持 10 码分散，让它每次只砸到一个人。它跳走后坦克把它拉回原位。", "Stay 10 yards apart so each leap catches only one player. Its tank brings it back into position after every leap."]
+      },
+      {
+        "name": ["箭雨", "Rain of Arrows"],
+        "ids": [1272606],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["在随机玩家脚下降下箭雨区域，站在里面每秒受到物理伤害。后期一次会落多片。", "Arrows rain on random players' positions and deal Physical damage every second to anyone inside. Later volleys drop several zones at once."],
+        "how": ["脚下出现就走出去，别往人堆里躲。落在近战或坦克身上时，坦克带首领挪开。", "Step out as soon as it lands on you, and not into other players. If it lands on melee or the tanks, the tanks move the boss."]
+      },
+      {
+        "name": ["割裂", "Rupture"],
+        "ids": [1272982],
+        "tags": ["swap", "positioning"],
+        "who": "tank",
+        "what": ["风暴怨灵正面 60 度顺劈，最多命中 3 人，造成 10 秒流血，最多叠 5 层。", "Stormwraith cleaves a 60-degree frontal cone, hitting up to 3 players with a 10-second bleed that stacks up to 5 times."],
+        "how": ["只有坦克站它正面，近战站侧后。层数叠高就换坦，两只同场时随充能射击互换即可。", "Only the tank stands in front; melee stay to the side or behind. Swap when stacks climb, or simply swap bosses on each Charged Shot once both are active."]
+      },
+      {
+        "name": ["闪电光环", "Lightning Aura"],
+        "ids": [1307007, 1307008],
+        "tags": ["heal", "positioning"],
+        "who": "melee",
+        "what": ["两只同场后风暴怨灵带上闪电光环：每 0.2 秒电击身边 10 码内的随机位置，造成自然伤害。", "Once both are active Stormwraith gains Lightning Aura: every 0.2 seconds lightning strikes a random spot within 10 yards for Nature damage."],
+        "how": ["远程和治疗站到风暴怨灵 10 码外。近战会持续掉血，治疗要一直照看。", "Ranged and healers stay more than 10 yards from Stormwraith. Melee take steady damage and need constant healing."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["希尔维斯翠丝", "Sylvestris"],
+        "text": ["100% 到 80%：只打希尔维斯翠丝。风暴怨灵有艾露恩的赐福，受到的伤害降低 99%，不参战。技能：充能射击、弹射、箭雨。", "100% to 80%: attack Sylvestris only. Stormwraith has Elune's Grace (99% less damage taken) and stays out. Abilities: Charged Shot, Ricochet, Rain of Arrows."]
+      },
+      {
+        "name": ["风暴怨灵", "Stormwraith"],
+        "when": { "cast": 1272794 },
+        "text": ["80% 到 60%：艾露恩的赐福转到希尔维斯翠丝身上，她停手。全团转火风暴怨灵。技能：割裂、风暴之跃、陨灭。", "80% to 60%: Elune's Grace moves to Sylvestris and she stops attacking. Everyone switches to Stormwraith. Abilities: Rupture, Storm Leap, Ruination."]
+      },
+      {
+        "name": ["两只同场", "Both active"],
+        "when": { "cast": 1307007 },
+        "text": ["60% 以下：两只都没有赐福，两边技能全开，风暴怨灵再加闪电光环。两只共享生命，叠在一起打到死。", "Below 60%: neither has the Grace and both kits run at once, with Lightning Aura added on Stormwraith. They share one health pool, so keep them stacked and cleave to the end."]
+      }
+    ],
+    "prep": ["两坦把希尔维斯翠丝带到柱子旁。近战分左右，远程和治疗相隔 10 码。法师、德鲁伊各看一片，房间两头都要有人能解咒。", "Use two tanks near a pillar. Split melee left and right. Ranged and healers leave 10 yards between players. Give mages and druids sections of the room so both ends have curse coverage."],
+    "focus": [
+      ["充能射击", "Charged Shot"],
+      ["艾露恩的赐福", "Elune's Grace"],
+      ["陨灭", "Ruination"],
+      ["箭雨", "Rain of Arrows"],
+      ["弹射", "Ricochet"]
+    ],
+    "evidence": "log",
+    "sources": ["m3340", "w3340", "forg3340", "fc3340", "um3340", "is3340", "chj", "hotfix"]
+  },
+  "3341": {
+    "tank": ["中月光之火或黯影之火就换坦。带火的人先跑到人群 20 码外，再请治疗驱散。", "Swap on every Lunar Fire or Umbral Fire. The tank carrying it gets 20 yards from the raid before calling for the dispel, so Lunar Expulsion hits nobody."],
+    "dps": ["星辰坠落读完再跟队伍同向挪。中印记先离队，奇点读条就往外跑，结束后留心下一轮月光印记。", "Stay put until the Starfall cast ends and the markers lock, then move off with the raid. If marked, leave at once. Run outward on the Singularity cast: the next Lunar Mark lands as it ends."],
+    "heal": ["印记目标一离队就驱散，月光印记每秒都在掉血。坦克身上的火要多等一步，确认他跑远了再解。", "Marks: dispel the moment the player is clear of the group, never inside it and never late, because Lunar Mark ticks every second. Dispel the tank's fire only once they are far out."],
+    "alerts": [
+      ["月光印记不会自行消失。中印记的人马上离队，治疗看到他站开就解。", "Lunar Mark lasts until dispelled. Leave the group immediately and call for a dispel once clear."],
+      ["月光之火驱散时会炸到周围 10 码的人，先让坦克跑远。", "Dispelling Lunar Fire hits everyone within 10 yards. Let the tank get clear first."],
+      ["奇点结束后紧跟月光印记和星辰坠落。先散开，给被点名的人让路。", "Lunar Mark and Starfall follow Singularity. Spread as it ends to give marked players a way out."],
+      ["星辰坠落读完才锁定落点，约 3 秒后砸下。跟队伍朝同一侧走。", "Starfall locks its target positions at the end of the cast. Move together to one side before the stars land about 3 seconds later."]
+    ],
+    "mechanics": [
+      {
+        "name": ["月光印记", "Lunar Mark"],
+        "ids": [1271351, 1271357, 1271414],
+        "tags": ["dispel", "move"],
+        "who": "all",
+        "what": ["1.5 秒读条点 3 人（魔法）：每秒奥术伤害，直到被驱散。移除时原地留下坍缩之星：减速 10% 并持续伤害，存在 3 分钟。", "1.5-second cast on 3 players (Magic): Arcane damage every second until dispelled. On removal it leaves a Collapsing Star that slows by 10% and damages anyone inside for 3 minutes."],
+        "how": ["立刻走出人群到指定的一侧，一出人群马上驱散。星都留在同一侧，别留在大团要走的路上。", "Step out of the group to the assigned side at once and get dispelled as soon as you are clear. Keep all stars on one side, off the path the raid will walk."]
+      },
+      {
+        "name": ["星辰坠落", "Starfall"],
+        "ids": [1286114, 1294728],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["2.5 秒读条，读完时锁定若干玩家的位置并显示落点，约 3 秒后每个落点 3 码内受到高额奥术伤害。只在月光阶段有。", "2.5-second cast. When it ends, several players' positions are locked and marked on the ground; about 3 seconds later each spot deals heavy Arcane damage within 3 yards. Lunar phase only."],
+        "how": ["读条结束全团朝同一方向挪出落点，不折返，也别踩进别人的圈。治疗提前把团血抬满。", "As the cast ends the whole raid steps the same direction out of the markers, never doubling back or into another circle. Healers top everyone up beforehand."]
+      },
+      {
+        "name": ["月光之火", "Lunar Fire"],
+        "ids": [1270650, 1271100, 1270830, 1270651, 1271047, 1271008],
+        "tags": ["swap", "dispel"],
+        "who": "tank",
+        "what": ["点当前坦克 20 秒（魔法）：每 4 秒向 20 码内脉冲伤害，结束或被驱散时炸周围 10 码。晦暗阶段换成黯影之火，效果相同。", "20-second Magic debuff on the current tank: pulses damage within 20 yards every 4 seconds and blasts 10 yards around them when it ends or is dispelled. Umbral Fire is the same in the Umbral phase."],
+        "how": ["另一坦立刻嘲讽。带火的坦克马上离开人群 20 码以上，到位再驱散，然后回来待命。", "The other tank taunts at once. The debuffed tank gets more than 20 yards from the raid, is dispelled there, then returns as the off-tank."]
+      },
+      {
+        "name": ["奇点", "Singularity"],
+        "ids": [1293989, 1293991, 1294928],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["2 秒读条，在她的位置生成奇点 15 秒：把附近的人拉向中心并持续造成暗影伤害，掉进去立即死亡。", "2-second cast creating a singularity at her position for 15 seconds: it pulls nearby players toward the centre with ticking Shadow damage, and falling in kills instantly."],
+        "how": ["读条时就离开中场，15 秒内一直背对中心往外跑，避开场边的幽影虚空和坍缩之星。", "Leave the middle during the cast and keep running outward for the full 15 seconds, steering clear of Umbral Voids and Collapsing Stars near the edge."]
+      },
+      {
+        "name": ["晦暗印记", "Umbral Mark"],
+        "ids": [1271352, 1271567, 1294914],
+        "tags": ["dispel", "move"],
+        "who": "all",
+        "what": ["1.5 秒读条点 3 人（魔法）：每 3 秒暗影伤害，直到被驱散。移除时生成幽影虚空：20 码内减速、掉血并被拉向它，碰到即死。", "1.5-second cast on 3 players (Magic): Shadow damage every 3 seconds until dispelled. On removal an Umbral Void forms: within 20 yards it slows, damages and pulls players in, and touching it kills."],
+        "how": ["走到远离大团的场边再驱散，虚空都放在同一侧。驱散后立刻往外走，别被吸回去。", "Walk to an edge far from the raid before the dispel and keep all voids on one side. Step away right after the dispel so it cannot pull you back in."]
+      },
+      {
+        "name": ["月神瀑流", "Lunar Cascade"],
+        "ids": [1288388, 1288389, 1294848],
+        "tags": ["heal", "los"],
+        "who": "all",
+        "what": ["星界壁垒读完紧接着来，1 秒读条，9 秒内每 3 秒一波，共 3 波全团奥术伤害并击退。", "Comes right after she casts Astral Bulwark: a 1-second cast, then 3 waves of raid-wide Arcane damage with knockback over 9 seconds, one every 3 seconds."],
+        "how": ["提前抬满团血。注意击退方向，别被推进幽影虚空或坍缩之星。也可以躲到石桥下卡视角。", "Top the raid beforehand and mind the knockback so nobody is pushed into a void or star. Hiding under the stone bridge to break line of sight also works."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["月光阶段", "Lunar phase"],
+        "when": { "cast": [1270650, 1271351] },
+        "text": ["开战到约 1 分钟：月光之火点坦克，月光印记和星辰坠落轮流来，全是奥术伤害。", "From the pull to about 1 minute: Lunar Fire on the tank, with Lunar Mark and Starfall alternating. All damage is Arcane."]
+      },
+      {
+        "name": ["月神瀑流", "Lunar Cascade"],
+        "when": { "cast": [1271632, 1288388] },
+        "text": ["约 1 分钟：她到中场读星界壁垒，紧接月神瀑流，3 波全团伤害加击退。之后进入晦暗阶段。", "At about 1 minute she moves to the middle, casts Astral Bulwark and then Lunar Cascade: 3 raid-wide hits with knockback. The Umbral phase follows."]
+      },
+      {
+        "name": ["晦暗阶段", "Umbral phase"],
+        "when": { "cast": [1271352, 1270651] },
+        "text": ["月神瀑流之后到约 2 分 20 秒：晦暗印记和黯影之火，暗影伤害，没有星辰坠落。幽影虚空碰到即死。", "From Lunar Cascade until about 2:20: Umbral Mark and Umbral Fire, Shadow damage, no Starfall. Touching an Umbral Void kills."]
+      },
+      {
+        "name": ["奇点后循环", "Singularity, then repeat"],
+        "when": { "cast": 1293989 },
+        "text": ["约 2 分 20 秒读奇点，吸人 15 秒。还没结束新一轮月光之火和月光印记就来了，随后整套重复。按时间走，不看血量。", "Singularity is cast at about 2:20 and pulls for 15 seconds. Lunar Fire and Lunar Mark return before it ends, then the whole cycle repeats. It runs on a timer, not boss health."]
+      }
+    ],
+    "prep": ["先标好月光印记、晦暗印记和坦克驱散的三个位置。两坦轮换，别把她带出场地。牧师和圣骑士提前认好自己负责驱散的人。", "Mark separate spots for each type of mark and a third for the tank dispel. Rotate two tanks and keep her inside the arena. Priests and paladins agree on dispel assignments before the pull."],
+    "focus": [
+      ["星辰坠落", "Starfall"],
+      ["月光印记", "Lunar Mark"],
+      ["晦暗印记", "Umbral Mark"],
+      ["奇点", "Singularity"],
+      ["月光爆破", "Lunar Expulsion"]
+    ],
+    "evidence": "log",
+    "sources": ["m3341", "w3341", "forg3341", "fc3341", "is3341", "um3341", "chj", "hotfix"]
+  },
+  "3342": {
+    "tank": ["两名女猎手分开拉，接住黑棘哨兵，带利爪德鲁伊绕场。二阶段每次精灵之火都换坦，让旋风朝外。", "Tank the Huntresses apart, pick up Blackthorne Sentinels and kite Druids of the Claw so they never reach you. In phase two swap on every Faerie Fire and face Minderel away for Cyclone."],
+    "dps": ["先控杀利爪德鲁伊。女猎手读月神之怒就退开，改打另一只。二阶段躲过旋风后，记得它还会回来。", "Kill Druids of the Claw first: slow, stun and kite them. When a Huntress casts Lunar Rage, back off and swap to the other one. In phase two dodge Cyclone on its way out and on its way back."],
+    "heal": ["一人把阿拉罗设为焦点，另一人保坦。二阶段月火术一次点 7 人，只能靠治疗抬血。棱彩苦痛按类型分人解。", "Focus Ala'ro and split bear and tank healing. Phase two: Moonfire hits 7 players, cannot be dispelled, heal through it. Assign poison, disease and curse removal for Prismatic Affliction."],
+    "alerts": [
+      ["利爪德鲁伊带着狂暴。先减速、再接昏迷，让它一路追不上人。", "The Druid of the Claw starts with Berserk. Slow it first, then stun it before it catches anyone."],
+      ["旋风来回各扫一次。被扫到会昏迷 6 秒，受到的治疗降低 75%。", "Cyclone sweeps out and back. A hit stuns you for 6 seconds and cuts healing received by 75%."],
+      ["棱彩苦痛同时要解毒、祛病、解诅咒。能解的人一起帮忙。", "Prismatic Affliction needs poison, disease and curse removal. Help with whichever one you can clear."],
+      ["一阶段长者有荆棘光环，减伤 99% 还会反伤。先清场上的敌人。", "In phase one, Thorns Aura reflects damage and reduces damage to the elder by 99%. Clear the other enemies first."]
+    ],
+    "mechanics": [
+      {
+        "name": ["狂暴", "Berserk"],
+        "ids": [1331089],
+        "tags": ["kite", "control"],
+        "who": "all",
+        "what": ["利爪德鲁伊（熊形态）的增益：攻击速度提高 200%，伤害提高 500%，持续 10 秒，会追杀仇恨最高的目标。", "A 10-second buff on Druids of the Claw (Bear Form) granting +200% attack speed and +500% damage. They chase their highest-threat target."],
+        "how": ["刷出即减速、昏迷并由坦克风筝，全团优先集火，近战切勿抢仇恨。该效果属于激怒类，猎人可用宁神射击尝试驱散。", "Slow, stun, and have a tank kite it while DPS focus it down; melee must hold threat. It is a Frenzy effect, so Hunters can try Tranquilizing Shot."]
+      },
+      {
+        "name": ["旋风", "Cyclone"],
+        "ids": [1289916, 1289914, 1289941],
+        "tags": ["move", "positioning"],
+        "who": "all",
+        "what": ["读条 2 秒，朝首领面对的方向放出旋风，推出去再折返。扫中的人昏迷 6 秒，受到的治疗降低 75%，并受到自然伤害。", "A 2-second cast that sends a cyclone the way Minderel is facing; it travels out and then returns. Anyone it touches is stunned for 6 seconds, takes 75% less healing and suffers Nature damage."],
+        "how": ["坦克让首领背对人群。读条时离开他正面，旋风回程时别站在它和首领之间的路线上。", "The tank keeps Minderel facing away from the raid. Leave his front during the cast and stay off the line between the cyclone and the boss while it returns."]
+      },
+      {
+        "name": ["棱彩苦痛", "Prismatic Affliction"],
+        "ids": [1286043, 1288607, 1288559, 1288560, 1288558, 1290040],
+        "tags": ["dispel"],
+        "who": "all",
+        "what": ["读条 2 秒，同时给数名玩家分别上三种减益：绽放是中毒，枯萎是疾病，能量衰弱是诅咒。", "A 2-second cast that puts three different debuffs on several players each: Bloom is a Poison, Wither a Disease and Enfeeble a Curse."],
+        "how": ["先解诅咒：能量衰弱 10 秒后爆暗影伤害并降低 25% 伤害。再解毒：绽放每秒自然伤害 30 秒。枯萎只减速 30%，最后祛病。能解的都上。", "Decurse Enfeeble first: after 10 seconds it bursts for Shadow damage and cuts damage dealt by 25%. Then cure Bloom, a 30-second Nature DoT. Wither is only a 30% slow, so it goes last. Everyone helps."]
+      },
+      {
+        "name": ["月火术", "Moonfire"],
+        "ids": [1331079],
+        "tags": ["heal"],
+        "who": "heal",
+        "what": ["一次点名 7 人造成奥术伤害，随后每 3 秒一跳持续 12 秒，不可驱散。", "Hits 7 players with Arcane damage plus a 12-second DoT ticking every 3 seconds. Cannot be dispelled."],
+        "how": ["解不掉，只能硬抬。治疗给 7 个目标都挂上持续治疗，血线低的先加。", "It cannot be removed, only healed through. Healers put heal-over-time effects on all 7 targets and take the lowest ones first."]
+      },
+      {
+        "name": ["精灵之火", "Faerie Fire"],
+        "ids": [1288561],
+        "tags": ["swap"],
+        "who": "tank",
+        "what": ["对当前坦克施放，护甲和抗性降低，持续 25 秒，无法驱散。", "Cast on the current tank: armor and resistances are reduced for 25 seconds. It cannot be dispelled."],
+        "how": ["每次精灵之火后另一个坦克嘲讽接首领，带减益的坦克去管小怪，25 秒过了再换回。", "The other tank taunts the boss after every Faerie Fire. The debuffed tank handles adds and trades back once the 25 seconds are up."]
+      },
+      {
+        "name": ["月神之怒", "Lunar Rage"],
+        "ids": [1306794, 1306811],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["女猎手血量到 50% 时读条 5 秒，随后 15 秒内每秒对 12 码内所有人造成奥术伤害。", "At 50% health a Huntress casts for 5 seconds, then deals Arcane damage every second for 15 seconds to everyone within 12 yards."],
+        "how": ["读条时全员退到 12 码外，输出转火另一只女猎手。15 秒结束坦克马上把她接回，两只继续分开拉。", "Everyone moves out of 12 yards during the cast and DPS swap to the other Huntress. When the 15 seconds end, her tank picks her up again and keeps the two apart."]
+      },
+      {
+        "name": ["衰弱", "Debilitate"],
+        "ids": [1307882, 1288447],
+        "tags": ["adds"],
+        "who": "ranged",
+        "what": ["猛禽德鲁伊在两侧浮冰平台上对阿拉罗引导，每 3 秒抽他一次血。二阶段他们改打玩家。", "Druids of the Talon on the two floating ice platforms channel it on Ala'ro, draining his health every 3 seconds. In phase two they attack players instead."],
+        "how": ["远程站后排两侧，刷出来就点掉，别让奶熊白奶。二阶段由坦克接住他们。", "Ranged stand at the back on both sides and kill them as they appear so the bear healing is not wasted. In phase two a tank picks them up."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["一阶段：治疗阿拉罗", "Phase 1: heal Ala'ro"],
+        "text": ["长者有荆棘光环，打不动。坦克拉住两名女猎手和不断刷新的利爪德鲁伊、猛禽德鲁伊、黑棘哨兵，治疗把阿拉罗奶到满血。", "Minderel is protected by Thorns Aura. Tanks hold the two Huntresses and the waves of Druids of the Claw, Druids of the Talon and Blackthorne Sentinels while healers bring Ala'ro to full health."]
+      },
+      {
+        "name": ["二阶段：长者敏德雷尔", "Phase 2: Elder Minderel"],
+        "text": ["阿拉罗满血后打碎荆棘光环，长者加入。小怪继续刷，先清小怪再打首领。阿拉罗定时读条晶化：长者和小怪昏迷 10 秒，受到的火焰伤害提高 25%。", "Once full, Ala'ro shatters Thorns Aura and Minderel joins. Adds keep coming; kill them first. Ala'ro's periodic Crystallize stuns Minderel and the adds for 10 seconds; they take 25% more Fire damage."]
+      }
+    ],
+    "prep": ["准备 2 到 3 坦、4 到 5 治疗。说好谁奶熊、谁保坦，谁控利爪德鲁伊。解毒、祛病、解咒都要有人，萨满备清毒和祛病图腾。", "Bring 2–3 tanks and 4–5 healers. Split healing between the bear and tanks. Assign druid control, poison and disease cures, and decurses. Shamans prepare both cleansing totems."],
+    "focus": [
+      ["精灵之火", "Faerie Fire"],
+      ["月火术", "Moonfire"],
+      ["棱彩苦痛", "Prismatic Affliction"],
+      ["旋风", "Cyclone"],
+      ["月神之怒", "Lunar Rage"]
+    ],
+    "evidence": "sources",
+    "sources": ["m3342", "chj", "w3342", "iv3342", "hotfix"]
+  },
+  "3343": {
+    "tank": ["刺穿护甲削甲 75%，持续 15 秒，中了就换坦。正面朝外，冰冻之箭落地后立刻把首领带离陷阱。", "Swap on every Pierce Armor: it cuts armor by 75% for 15 sec. Face him away from the raid: Burning Blade splashes 5 yards around the tank. Move the boss when Freezing Arrow lands."],
+    "dps": ["贴近背后打，离坦克至少 5 码。多重射击引导 4 秒，等它结束再回原位，身上有流血更要早走。", "Stay close to the boss but never on the tank or in front of him. Multi-Shot is a 4 sec channel: return only when it ends. With a Serrated Barb bleed on you, a Multi-Shot hit can kill."],
+    "heal": ["锯齿钩刺一次点 5 人，流血持续 15 秒，无法驱散。燃烧之刃期间盯坦，起风前补齐团血。", "Serrated Barb hits 5 players with a 15 sec bleed that cannot be dispelled: top each one up. Watch the tank during Burning Blade and have the raid full before Howling Wind."],
+    "alerts": [
+      ["呼嚎之风一起就逆风跑。被推出入口或掉下平台都会死。", "Run into Howling Wind as soon as it starts. Crossing the entrance or falling off the platform is lethal."],
+      ["冰冻之箭落地 3 秒后陷阱启动，踩中会昏迷 6 秒。", "Freezing Arrow arms a trap 3 seconds after landing. Anyone who triggers it is stunned for 6 seconds."],
+      ["中了锯齿钩刺，先走出多重射击的扇形，再继续输出。", "If Serrated Barb pulls you in, get out of the Multi-Shot cone before attacking again."],
+      ["燃烧之刃会溅射坦克周围 5 码。近战留在首领背后。", "Burning Blade splashes within 5 yards of the tank. Melee stay behind the boss."]
+    ],
+    "mechanics": [
+      {
+        "name": ["呼嚎之风", "Howling Wind"],
+        "ids": [1285990, 1286338, 1286358],
+        "tags": ["move", "positioning"],
+        "who": "all",
+        "what": ["读条 3 秒后把全团往一个方向推，先弱后强。被推下平台或推出入口会直接死亡。", "After a 3 sec cast the whole raid is pushed in one direction, lightly at first and then hard. Anyone pushed off the platform or out through the entrance dies."],
+        "how": ["他的鸟出现在场边哪一侧，风就从哪边来，朝那侧逆风跑，身后留足空间。站在已触发陷阱的冰面上被推得更少。", "His bird appears at the edge the wind will blow from: run toward that side, against the wind, with room behind you. Standing on the ice of a triggered trap reduces the push."]
+      },
+      {
+        "name": ["冰冻之箭", "Freezing Arrow"],
+        "ids": [1288845, 1288847, 1288850, 1288849, 1288851, 1288852, 1294351, 1294353, 1294444],
+        "tags": ["move", "positioning"],
+        "who": "all",
+        "what": ["向数名玩家脚下射出陷阱，3 秒后启动：踩中昏迷 6 秒并留下减速 35% 的冰面。没人踩的陷阱一直留在场上。", "Fires traps under several players that arm after 3 sec. Stepping on one stuns for 6 sec and leaves an ice patch that slows by 35%. Untriggered traps stay on the floor."],
+        "how": ["箭一落地全团一起挪开，坦克先走，之后起风和躲射击时别退进陷阱。有的团让副坦提前踩一个，留冰面抗风。", "Move off as a group when the arrows land, tank first, and never back into a trap during the wind or Multi-Shot. Some raids have the off-tank trigger one on purpose to leave ice for the wind."]
+      },
+      {
+        "name": ["多重射击", "Multi-Shot"],
+        "ids": [1288961, 1289053, 1289055, 1293958],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["转向一名随机玩家的位置，0.5 秒预读后引导 4 秒，每秒对正面 45 度、40 码锥形内所有人造成物理伤害。", "He turns to a random player's position, pre-casts for 0.5 sec, then channels for 4 sec, hitting everyone in a 45 degree, 40 yard frontal cone with Physical damage every second."],
+        "how": ["全团贴近首领站，他一转身就向两侧横移出锥形，引导结束再回位。站太远来不及出。", "Stand close to the boss, sidestep out of the cone the moment he turns, and return when the channel ends. From far away you cannot get out in time."]
+      },
+      {
+        "name": ["锯齿钩刺", "Serrated Barb"],
+        "ids": [1287976],
+        "tags": ["heal"],
+        "who": "heal",
+        "what": ["0.5 秒读条射中 5 名玩家，造成一次物理伤害并附加 15 秒流血（每 3 秒一跳），不可驱散。", "0.5-second cast hitting 5 players for Physical damage plus a 15-second bleed ticking every 3 seconds. Cannot be dispelled."],
+        "how": ["治疗把中的人立刻抬满，盯到流血结束。带流血的人躲多重射击不能失误。", "Healers top the targets at once and watch them until the bleed ends. Players with the bleed must not get clipped by Multi-Shot."]
+      },
+      {
+        "name": ["刺穿护甲", "Pierce Armor"],
+        "ids": [1288908],
+        "tags": ["swap"],
+        "who": "tank",
+        "what": ["劈砍当前坦克，护甲降低 75%，持续 15 秒，最多叠 5 层。", "Hacks the current tank and cuts armor by 75% for 15 sec, stacking up to 5 times."],
+        "how": ["一中就嘲讽换坦，等减益消失再接回。接手的坦克同样让首领背对人群。", "Taunt as soon as it lands and take the boss back only after the debuff expires. The tank taking over also keeps him faced away from the raid."]
+      },
+      {
+        "name": ["燃烧之刃", "Burning Blade"],
+        "ids": [1294269, 1294270],
+        "tags": ["positioning", "defensive"],
+        "who": "tank",
+        "what": ["火焰武装期间攻击有几率附加火焰伤害，并溅射当前坦克周围 5 码内所有目标。", "During Fiery Armaments, attacks can deal bonus Fire damage that splashes everyone within 5 yards of the active tank."],
+        "how": ["首领始终背对人群，近战站背后。坦克留减伤，治疗这段时间盯坦。", "Keep him faced away from the raid with melee behind him. Tanks keep a defensive ready and healers focus the tank."]
+      },
+      {
+        "name": ["寒冰之刃", "Chilling Blade"],
+        "ids": [1294273, 1294274],
+        "tags": ["swap", "heal"],
+        "who": "tank",
+        "what": ["冰霜武装期间他的攻击有几率给坦克叠寒冰之刃：每 2 秒冰霜伤害并减速 5%，持续 15 秒，可叠层。", "While Frosted Armaments is up his attacks can apply Chilling Blade to the tank: Frost damage every 2 sec and a 5% slow for 15 sec, stacking."],
+        "how": ["跟着刺穿护甲换坦，层数自然断掉。治疗补上持续伤害，坦克带点冰霜抗性更稳。", "Swapping on Pierce Armor lets the stacks drop. Healers cover the ticking damage, and some Frost resistance helps the tanks."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["火焰武装", "Fiery Armaments"],
+        "when": { "time": 90, "every": 90, "approx": true },
+        "text": ["开场就是。多重射击在这一段，坦克吃燃烧之刃。全团贴近首领，避开坦克和正面，随时准备横移。锯齿钩刺两段都有。", "The fight opens with it. Multi-Shot comes here, with Burning Blade on the tank. Stay close to the boss, off the tank and out of his front, ready to sidestep. Serrated Barb comes in both imbues."]
+      },
+      {
+        "name": ["冰霜武装", "Frosted Armaments"],
+        "when": { "time": 45, "every": 90, "approx": true },
+        "text": ["冰冻之箭布陷阱，随后呼嚎之风推人。刺穿护甲换坦，坦克叠寒冰之刃。两种武装约每 45 秒轮换一次，持续到结束。", "Freezing Arrow lays traps followed by Howling Wind; swap on Pierce Armor while Chilling Blade stacks. Both armaments swap roughly every 45 seconds."]
+      },
+      {
+        "name": ["末段激怒", "Late enrage"],
+        "text": ["约 15% 到 20% 血量进入激怒，攻速提高 15% 且物理伤害大增。整场约 4 分 30 秒狂暴，留好爆发收尾。", "Enrages around 15% to 20% health (+15% attack speed and higher Physical damage), with a hard berserk around 4:30. Hold cooldowns for the finish."]
+      }
+    ],
+    "prep": ["首领拉到平台中央，两坦轮流接刺穿护甲。其他人贴着首领侧后方站，给当前坦克留出正面。爆发和减伤都留一轮应对最后的激怒。", "Tank in the middle of the platform. Swap on Pierce Armor. Group close to the flanks or back and leave the front to the active tank. Hold burst and defensives for the final enrage."],
+    "focus": [
+      ["多重射击", "Multi-Shot"],
+      ["锯齿钩刺", "Serrated Barb"],
+      ["冰冻之箭", "Freezing Arrow"],
+      ["刺穿护甲", "Pierce Armor"],
+      ["呼嚎之风", "Howling Wind"]
+    ],
+    "evidence": "sources",
+    "sources": ["m3343", "chj", "u3343", "forg3343", "fc3343", "hotfix"]
+  },
+  "3344": {
+    "tank": ["让腐烂吐息朝外，叠到 1 至 2 层就换坦。沿干净的地面带首领走，别让接手的人踩进蘑菇地块。", "Face Rotting Breath away and swap at 1 to 2 stacks. Don't take Putrid Strike with the healing cut on you. Move the boss along clean ground, away from the patches."],
+    "dps": ["腐烂开始后跟着小组往前挪，蘑菇 5 秒后会炸。中真菌感染就从侧面离队，绕开近战。", "During Putrefaction mushrooms spawn under you and cast Spore Explosion after 5 seconds. Move with your stack and don't double back. With Mycosis, leave by the side, not through melee."],
+    "heal": ["等真菌感染的队友站到路边再祛病。吐息后坦克身上有减疗，赶在腐烂打击前把血补上。", "Cleanse Mycosis only once the player is in position, never inside the group. Top the tank off while Rotting Breath cuts healing, before Putrid Strike follows."],
+    "alerts": [
+      ["腐烂吐息会降低治疗效果。换坦要赶在下一次腐烂打击之前。", "Rotting Breath reduces healing received. Swap before the next Putrid Strike."],
+      ["真菌感染在哪儿解，蘑菇就留在哪儿。避开人群和队伍接下来要走的路。", "Curing Mycosis leaves a mushroom on that spot. Keep it clear of the group and its next move."],
+      ["腐烂时跟小组同向挪，刚走过的地方还有蘑菇，别回头。", "Move the same way as your group during Putrefaction. Mushrooms cover the ground behind you."],
+      ["真菌感染不会自行消失。离队站好后报位置，让队友祛病。", "Mycosis lasts until cured. Move to the drop spot and call for disease removal."]
+    ],
+    "mechanics": [
+      {
+        "name": ["真菌感染", "Mycosis"],
+        "ids": [1258747, 1258971, 1258775, 1258772],
+        "tags": ["dispel", "positioning"],
+        "who": "all",
+        "what": ["随机点名，疾病，每秒自然伤害，持续 5 分钟。被祛病后原地留下蘑菇地块，同样存在 5 分钟，踩上去再次感染。", "Random players get a Disease that deals Nature damage every second for 5 minutes. Cleansing it leaves a mushroom patch on that spot for 5 minutes, and stepping on a patch re-applies Mycosis."],
+        "how": ["带着它走到指定祛病区再喊解，别在人群和行进路线上解。地块绕着走，祛病职业看到人到位就解。", "Carry it to the assigned cleanse area, then call for the cleanse. Never cleanse in the group or on the travel path. Walk around patches. Cleansers act as soon as the player is in position."]
+      },
+      {
+        "name": ["腐烂打击", "Putrid Strike"],
+        "ids": [1258277],
+        "tags": ["defensive", "heal"],
+        "who": "tank",
+        "what": ["对当前坦克的瞬发物理重击，开怪后很快就来第一下。单吃不致命，带着腐烂吐息的减疗时最容易倒坦。", "An instant Physical hit on the current tank; the first one comes very soon after the pull. Survivable alone, it kills tanks who are carrying the Rotting Breath healing reduction."],
+        "how": ["开怪就要有治疗盯住坦克。吐息之后坦克交减伤，治疗提前抬满，层数一高立刻换坦。", "Have a healer on the tank from the first second of the pull. After a breath the tank uses a defensive and healers top them off early. Swap as soon as stacks build."]
+      },
+      {
+        "name": ["腐烂吐息", "Rotting Breath"],
+        "ids": [1258572],
+        "tags": ["swap", "positioning"],
+        "who": "tank",
+        "what": ["正面 120 度 15 码锥形，自然伤害。命中者受到的治疗降低 25%，可叠 4 层，持续 30 秒，无法驱散。", "A 120-degree, 15-yard frontal cone of Nature damage. Everyone hit takes 25% less healing per stack, up to 4 stacks, for 30 seconds. It cannot be dispelled."],
+        "how": ["首领始终背对人群，只让当前坦克吃。坦克 1 到 2 层就嘲讽交换，等 30 秒减疗掉了再接回来。", "Keep the boss faced away so only the current tank is hit. Tanks taunt at 1 to 2 stacks and take the boss back once the 30-second debuff has dropped."]
+      },
+      {
+        "name": ["腐烂", "Putrefaction"],
+        "ids": [1258973, 1258974, 1259290, 1259678, 1315449],
+        "tags": ["move", "stack"],
+        "who": "all",
+        "what": ["首领引导 8 秒，每秒在数名玩家脚下召唤蘑菇。每个蘑菇读条 5 秒后施放孢子爆炸，然后消失。", "The boss channels for 8 seconds and every second spawns mushrooms under several players. Each mushroom casts Spore Explosion after 5 seconds and then despawns."],
+        "how": ["近战、远程各自抱团，朝约定方向一起小步挪，把蘑菇甩在身后。别散开，别回头，最后一批炸完再回位。", "Melee and ranged each stay stacked and shuffle together in the agreed direction, leaving the mushrooms behind. Don't scatter or double back, and return only after the last ones explode."]
+      },
+      {
+        "name": ["孢子爆炸", "Spore Explosion"],
+        "ids": [1315458],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["腐烂召出的蘑菇读条 5 秒后爆炸，对 5 码内造成自然伤害。孢子留痕层数越高吃得越疼。", "Each mushroom from Putrefaction explodes after a 5-second cast, dealing Nature damage within 5 yards. Spore-Scarred stacks make it hit harder."],
+        "how": ["脚下出蘑菇立刻撤离 5 码以上，等炸完消失再回位。多个蘑菇同时引爆只计一次伤害。", "Step at least 5 yards off any mushroom until it explodes and vanishes. Multiple mushrooms detonating at once only deal a single hit."]
+      },
+      {
+        "name": ["孢子留痕", "Spore-Scarred"],
+        "ids": [1258753],
+        "tags": ["positioning", "swap"],
+        "who": "all",
+        "what": ["受到的自然伤害提高 20%，可叠加，持续 5 分钟，无法驱散。来源是真菌感染被解除后留下的蘑菇地块。", "Nature damage taken is increased by 20% per stack for 5 minutes and cannot be removed. It comes from the mushroom patches left when Mycosis is cleansed."],
+        "how": ["别踩地块，别反复感染。坦克层数高了吐息会更疼，备一个第三坦克轮换。", "Stay off the patches and avoid getting infected again. Tanks with high stacks take much bigger breaths, so keep a third tank ready to rotate in."]
+      }
+    ],
+    "prep": ["带 2 到 3 坦、4 到 5 治疗。每组认好谁祛病，开打前沿集合点走一遍，定好蘑菇留在哪边、队伍往哪边走。有自然抗性就带上。", "Bring 2–3 tanks and 4–5 healers. Assign a disease dispeller to each group. Pick a mushroom drop area and a direction for the raid to move. Bring Nature Resistance if available."],
+    "focus": [
+      ["真菌感染", "Mycosis"],
+      ["腐烂", "Putrefaction"],
+      ["腐烂吐息", "Rotting Breath"],
+      ["腐烂打击", "Putrid Strike"],
+      ["孢子爆炸", "Spore Explosion"]
+    ],
+    "evidence": "log",
+    "sources": ["m3344", "w3344", "iv3344", "hotfix"]
+  },
+  "3345": {
+    "tank": ["靠水边拉，恶毒之咬后换坦。中恶臭瘴气先交接再下水。卡斯里斯现身时，空闲坦克在尸体旁接住。", "Tank near the water and swap after every Vicious Bite. Hand off before washing Reeking Miasma. The free tank picks up Kathris and holds her by the corpse of Gharalis."],
+    "dps": ["分散站，离腐烂喷吐落点 10 码，给下水的人留一条路。卡斯里斯现身就转火开爆发。", "Stay spread, get 10 yards clear of each Rotting Spit landing and keep pools off the routes to the water. Swap to Kathris and use cooldowns the moment she appears."],
+    "heal": ["沸腾尖啸读条 2 秒，之后全团持续掉血 30 秒，无法驱散。先看带恶毒之咬的坦克和正要下水的人。", "Boiling Scream is a 2-second cast, then 30 seconds of raid-wide ticking damage that cannot be dispelled. Keep raid healing rolling and watch the Vicious Bite tank and anyone carrying Miasma."],
+    "alerts": [
+      ["沸腾尖啸读条时先拉起残血，尤其是带瘴气或刚踩过水洼的人。", "Top off low players while Boiling Scream casts. Check anyone carrying miasma or coming out of a puddle first."],
+      ["恶臭瘴气会伤到身边 8 码内的人。沿预留的路线下水，别穿过队伍。", "Reeking Miasma hurts allies within 8 yards. Take the clear path to the water around the group."],
+      ["恶毒之咬会流血 20 秒，咬完就换坦，别让下一口落在同一个人身上。", "Swap after each Vicious Bite. The bleed lasts 20 seconds, and another bite refreshes it."],
+      ["卡斯里斯现身时集中火力。每多打一轮，加拉里斯的伤害就再高 5%。", "Focus Kathris while she is exposed. Gharalis deals 5% more damage with each extra round."]
+    ],
+    "mechanics": [
+      {
+        "name": ["沸腾尖啸", "Boiling Scream"],
+        "ids": [1263086],
+        "tags": ["heal", "defensive"],
+        "who": "all",
+        "what": ["读条 2 秒，对 60 码内所有人造成物理伤害，之后每 2 秒掉一次血，持续 30 秒。无法驱散，也躲不掉。", "A 2-second cast that hits everyone within 60 yards for Physical damage, then ticks every 2 seconds for 30 seconds. It cannot be dispelled or avoided."],
+        "how": ["读条的 2 秒里先把残血的人抬起来，之后全程刷团血。瘴气马上去洗，水洼马上出来，残血自己交减伤。", "Use the 2-second cast to top up anyone low, then keep raid healing rolling. Don't stack other damage on top: wash Miasma at once, step out of pools, and use a personal defensive when low."]
+      },
+      {
+        "name": ["恶臭瘴气", "Reeking Miasma"],
+        "ids": [1298627, 1298630],
+        "tags": ["move", "spread"],
+        "who": "all",
+        "what": ["一次点 3 人，移动速度降低 30%，每 2 秒对自己和 8 码内的人造成自然伤害。不会自己消失，无法驱散，只能下水洗掉。", "Hits 3 players at a time: 30% slower movement, and Nature damage to the carrier and everyone within 8 yards every 2 seconds. It never expires and cannot be dispelled; only the water removes it."],
+        "how": ["马上就近下水，路上别贴人，洗掉就回来。全团平时站在离水不远的位置，下水的路留空。", "Go straight to the nearest water without passing close to others, then come back. Everyone stands a short run from the water and keeps the routes to it open."]
+      },
+      {
+        "name": ["恶毒之咬", "Vicious Bite"],
+        "ids": [1263129],
+        "tags": ["swap"],
+        "who": "tank",
+        "what": ["瞬发咬当前坦克，高额物理伤害，并使其流血 20 秒，每秒一跳。", "An instant bite on the current tank for heavy Physical damage, plus a bleed that ticks every second for 20 seconds."],
+        "how": ["每咬一口就嘲讽换坦，别让流血续在同一个人身上。被咬的坦克流血期间治疗盯紧。", "Taunt after every bite so the bleed is never refreshed on the same tank. Healers stay on the bitten tank while the bleed runs."]
+      },
+      {
+        "name": ["腐烂喷吐", "Rotting Spit"],
+        "ids": [1263726, 1263733, 1263738],
+        "tags": ["spread", "move"],
+        "who": "all",
+        "what": ["读条 3 秒吐出三团，落点 10 码内受到暗影伤害，并留下存在 40 秒的水洼，站在里面每秒受到自然伤害。", "A 3-second cast launches three globs. Each deals Shadow damage within 10 yards of where it lands and leaves a pool for 40 seconds that deals Nature damage every second to anyone inside."],
+        "how": ["分散站，读条时看准落点走开。水洼别放在下水路线和坦克位上，踩到马上出来。", "Stay spread and walk out of the landing spots during the cast. Keep pools away from the water routes and the tank spot, and step out at once if you are in one."]
+      },
+      {
+        "name": ["不稳定附身", "Unstable Possession"],
+        "ids": [1287664],
+        "tags": ["burst", "defensive"],
+        "who": "all",
+        "what": ["卡斯里斯每次钻回尸体复活加拉里斯，他就叠一层：造成的伤害提高 5%，受到的伤害提高 20%。", "Every time Kathris re-enters the corpse and revives Gharalis he gains a stack: 5% more damage dealt and 20% more damage taken."],
+        "how": ["爆发留给卡斯里斯的窗口，少打一轮是一轮。后面几轮加拉里斯死得更快也更疼，团队减伤往后留。", "Save cooldowns for the Kathris window to cut the number of rounds. Later rounds of Gharalis die faster but hit harder, so hold raid defensives for them."]
+      },
+      {
+        "name": ["沸水", "Boiling Water"],
+        "ids": [1328846],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["湖水瞬间沸腾，身处其中的玩家每 0.5 秒受到物理伤害，常与沸腾尖啸相伴出现。", "The water boils, dealing Physical damage every 0.5 seconds to anyone standing in it, typically accompanying Boiling Scream."],
+        "how": ["下水仅用于洗掉恶臭瘴气，洗完立刻上岸。沸腾尖啸读条或水面沸腾时暂缓下水。", "Enter the water only to wash off Reeking Miasma and climb right back out. Hold off during Boiling Scream casts or while the water is boiling."]
+      },
+      {
+        "name": ["穿透哀嚎", "Piercing Wail"],
+        "ids": [1287735],
+        "tags": ["heal"],
+        "who": "all",
+        "what": ["卡斯里斯被打到 40% 血量时施放，全团昏迷 8 秒，随后她逃走，战斗结束。", "Kathris casts it when she reaches 40% health, stunning the whole raid for 8 seconds. She then flees and the fight ends."],
+        "how": ["她快到 40% 时先把团血抬满，身上的瘴气洗掉，别带着持续伤害进昏迷。", "As she nears 40%, top the raid off and wash off any Miasma so nobody enters the stun with damage ticking on them."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["加拉里斯", "Gharalis"],
+        "when": { "cast": 1287664 },
+        "text": ["打到 0 血他倒下，卡斯里斯从尸体里出来。之后每次复活都是满血，并多一层不稳定附身。", "At 0 health he collapses and Kathris leaves the corpse. Every later revive brings him back at full health with one more stack of Unstable Possession."]
+      },
+      {
+        "name": ["卡斯里斯现身", "Kathris exposed"],
+        "when": { "hp": 0 },
+        "text": ["窗口约 30 秒，她只会平砍坦克。时间一到她钻回尸体，加拉里斯复活，回到上一阶段。", "The window lasts about 30 seconds and she only melees the tank. When it ends she re-enters the corpse, Gharalis revives and the cycle repeats."]
+      },
+      {
+        "name": ["结束", "Ending"],
+        "when": { "cast": 1287735, "final": true },
+        "text": ["卡斯里斯的血量跨窗口累计，打到 40% 时她放穿透哀嚎，全团昏迷 8 秒，然后逃走，加拉里斯彻底死亡。", "Damage to Kathris carries over between windows. At 40% health she casts Piercing Wail, stunning the raid for 8 seconds, then flees and Gharalis stays dead."]
+      }
+    ],
+    "prep": ["先捞齐水底的 4 颗艾露恩之珠。德鲁伊水栖形态游得快，避开暗暮狂鱼。准备 2 坦、4 到 5 治疗，给中瘴气的人留条下水的路。", "Collect all four Pearls of Elune underwater before the pull. Druids can use Aquatic Form to avoid the fish. Bring two tanks and 4–5 healers. Leave a path to the water for players with the miasma."],
+    "focus": [
+      ["沸腾尖啸", "Boiling Scream"],
+      ["恶臭瘴气", "Reeking Miasma"],
+      ["恶毒之咬", "Vicious Bite"],
+      ["腐烂喷吐", "Rotting Spit"],
+      ["不稳定附身", "Unstable Possession"]
+    ],
+    "evidence": "log",
+    "sources": ["m3345", "w3345", "iv3345", "hotfix"]
+  },
+  "3346": {
+    "tank": ["笼罩之箭的易伤还在就换坦。灵魂束缚引导时离开首领脚下，空闲坦克去晕破碎之魂。", "Swap whenever the Shrouding Bolt debuff is still on you; the bolt also jumps to two more players. Stay off Kathris during Soul Tether and help stun Fragmented Souls when free."],
+    "dps": ["打断留给尖啸。中夺魂就到约好的落点，和别人隔开 5 码。破碎之魂先晕再打，引导结束前清完。", "Save your kick for your Shriek turn. With Soul Rip, run to the drop area and stay 5 yards from others. Stun and focus the Fragmented Souls and kill them all before the channel ends."],
+    "heal": ["鬼影缠身引导时照看全团。受折磨的心智要在 12 秒内解咒。笼罩之箭还会弹到两个人，记得补他们。", "Heal the raid through Haunt. Tortured Mind is a curse: remove it within 12 seconds or the player is mind controlled. Shrouding Bolt also jumps to non-tanks, so top them up."],
+    "alerts": [
+      ["尖啸漏断会让全团沉默 6 秒。轮到你时留好打断，下一位准备补。", "A missed Shriek silences everyone for 6 seconds. Keep your interrupt ready and have the next player cover a miss."],
+      ["破碎之魂一旦碰到首领，或活到引导结束，全团都会叠疾病。先控住再集火。", "Control and kill each Fragmented Soul. The raid gains a disease stack if it reaches the boss or lives through the channel."],
+      ["夺魂 5 秒后爆炸。各去自己的落点，和队友隔开 5 码。", "Soul Rip explodes after 5 seconds. Move to your assigned spot at least 5 yards from others."],
+      ["受折磨的心智持续 12 秒，到期就会被心控。能解诅咒的人帮忙解。", "Remove Tortured Mind before it expires. After 12 seconds the target is mind controlled."]
+    ],
+    "mechanics": [
+      {
+        "name": ["尖啸", "Shriek"],
+        "ids": [1269546],
+        "tags": ["interrupt"],
+        "who": "all",
+        "what": ["读条 2 秒，可以打断。放出来会对全团造成暗影伤害，并沉默 6 秒。", "A 2-second cast that can be interrupted. If it goes off, it deals Shadow damage to the whole raid and silences everyone for 6 seconds."],
+        "how": ["固定打断顺序加替补，每一发都断。断完的人报冷却，下一个人提前切好目标等读条。", "Run a fixed kick order with backups and stop every cast. Call your cooldown after kicking; the next player is already on target, waiting for the cast."]
+      },
+      {
+        "name": ["疾病", "Malady"],
+        "ids": [1270427],
+        "tags": ["adds", "burst"],
+        "who": "all",
+        "what": ["破碎之魂摸到卡斯里斯，或引导结束时还活着，就给全团上疾病：每秒暗影伤害持续 5 秒，可叠 10 层，无法驱散。", "Any Fragmented Soul that reaches Kathris, or is still alive when her channel ends, applies Malady to the raid: Shadow damage every second for 5 seconds, stacking up to 10. It cannot be dispelled."],
+        "how": ["破碎之魂一出先群晕，再集火，一个都别放过。漏一个就很伤，一次漏几个直接团灭。", "Stun the Fragmented Souls as they spawn, then focus them down and let none through. One leak already hurts badly; several at once is a wipe."]
+      },
+      {
+        "name": ["夺魂", "Soul Rip"],
+        "ids": [1269555, 1286298, 1286299, 1286301, 1269557],
+        "tags": ["spread", "move"],
+        "who": "all",
+        "what": ["三次转场依次点 5、8、10 人。5 秒内每秒伤害自己和 5 码内的人，到期昏迷 2 秒并炸 5 码内的人，原地生成破碎之魂和暗影喷发。", "Hits 5, 8, then 10 players. It damages the carrier and anyone within 5 yards for 5 seconds, then stuns the carrier for 2 seconds, blasts the same area and leaves a Fragmented Soul and a Shadow Vent."],
+        "how": ["立刻跑到远离首领的指定落点，彼此隔开 5 码，但别散太开，方便群晕群杀。昏迷结束马上走出脚下的暗影喷发。", "Run to the assigned drop area far from Kathris and settle 5 yards apart, still close enough for the souls to be stunned and cleaved together. Walk out of the Shadow Vent under you once the stun ends."]
+      },
+      {
+        "name": ["受折磨的心智", "Tortured Mind"],
+        "ids": [1289435, 1289434],
+        "tags": ["dispel"],
+        "who": "all",
+        "what": ["诅咒，一次点 5 人，上身时造成暗影伤害，持续 12 秒。到期没解掉就陷入疯狂，被心控去打队友。", "A Curse on 5 players that deals Shadow damage when applied and lasts 12 seconds. If it expires, the player gains Cause Insanity and is mind controlled into attacking the raid."],
+        "how": ["能解诅咒的职业全部动手，按小队分工，12 秒内全部解掉。解诅咒优先于输出。", "Everyone who can remove curses helps, split by group, and clears all of them within 12 seconds. Decursing comes before damage."]
+      },
+      {
+        "name": ["笼罩之箭", "Shrouding Bolt"],
+        "ids": [1269404],
+        "tags": ["swap", "heal"],
+        "who": "tank",
+        "what": ["读条 1.5 秒打当前坦克，高额暗影伤害，并弹到另外两人。主目标每层易伤让下一发笼罩之箭伤害提高 100%，持续 15 秒。", "A 1.5-second cast on the current tank for heavy Shadow damage that also jumps to two more players. Each stack on the main target makes the next Shrouding Bolt hit 100% harder, for 15 seconds."],
+        "how": ["下一发读条时易伤还在身上，就让另一个坦克嘲讽接。治疗在读条时把坦克和血少的人抬满。", "If the debuff is still on you when the next bolt is being cast, the other tank taunts. Healers top up the tank and anyone low during the cast."]
+      },
+      {
+        "name": ["鬼影缠身", "Haunt"],
+        "ids": [1269872, 1269554],
+        "tags": ["heal"],
+        "who": "heal",
+        "what": ["读条 1.5 秒后引导 5 秒，每秒对随机 10 人造成暗影伤害。每生成一个破碎之魂，她的暗影伤害永久提高 2%。", "A 1.5-second cast, then a 5-second channel that hits 10 random players with Shadow damage each second. Every Fragmented Soul spawned permanently raises her Shadow damage by 2%."],
+        "how": ["躲不掉，治疗硬抬。别让它和漏掉的尖啸、没解的受折磨的心智叠在一起。越往后越疼，团队减伤留给后面。", "It cannot be avoided, so heal through it. Never let it overlap a missed Shriek or an uncleansed Tortured Mind. It hits harder after each intermission, so hold raid cooldowns for late in the fight."]
+      },
+      {
+        "name": ["灵魂束缚", "Soul Tether"],
+        "ids": [1270498, 1294620],
+        "tags": ["positioning", "adds"],
+        "who": "all",
+        "what": ["30%、20%、10% 血量时她传送到场地中央，读条 3 秒后引导 30 秒并点出夺魂。引导时站在她脚下会被恐惧光环恐惧 3 秒。", "At 30%, 20% and 10% health she teleports to the centre, casts for 3 seconds, then channels for 30 and applies Soul Rip. While she channels, Aura of Fear fears anyone standing on her for 3 seconds."],
+        "how": ["快到血线时坦克先把她拉到场地边，她传送后全团已经离得远。引导期间所有人离开她脚下，全力处理破碎之魂。", "Just before each threshold the tank drags her to the edge, so the raid is already far away when she teleports. Nobody stands on her during the channel; everyone deals with the Fragmented Souls."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["常规阶段", "Main phase"],
+        "text": ["她以 40% 血量开场。尖啸、笼罩之箭、鬼影缠身、受折磨的心智轮流出，打到 30%、20%、10% 各进一次转场。", "She starts the fight at 40% health. Shriek, Shrouding Bolt, Haunt and Tortured Mind rotate until 30%, 20% and 10%, each of which starts an intermission."]
+      },
+      {
+        "name": ["灵魂束缚转场", "Soul Tether"],
+        "when": { "cast": 1270498, "for": 33 },
+        "text": ["她传送到中央，读条 3 秒后引导 30 秒。夺魂依次点 5、8、10 人，5 秒后各出一个破碎之魂走向她，引导结束前必须杀光。", "She teleports to the centre, casts for 3 seconds and channels for 30. Soul Rip hits 5, 8, then 10 players; 5 seconds later each leaves a Fragmented Soul that walks to her. Kill them all in time."]
+      },
+      {
+        "name": ["10% 最后一轮", "Final round at 10%"],
+        "when": { "hp": 10, "final": true },
+        "text": ["10 只破碎之魂，照常全部清掉最稳妥。团队输出充足时，也可只让夺魂目标出人群，其余人全爆发在疾病叠高前强杀首领。", "Ten Fragmented Souls—clearing all of them is safest. With strong raid DPS, only Soul Rip targets run out while everyone else burns Kathris before Malady stacks."]
+      }
+    ],
+    "prep": ["两坦四治疗。定好尖啸的打断顺序，留一个人补断。各组分好解咒，提前认准夺魂落点和群晕轮次。能带就带暗抗、战栗图腾和防护恐惧结界。", "Use two tanks and four healers. Set a Shriek kick order and a backup. Split decurses, mark soul drops and rotate AoE stuns. Shadow Resistance, Tremor Totem and Fear Ward help."],
+    "focus": [
+      ["尖啸", "Shriek"],
+      ["夺魂", "Soul Rip"],
+      ["疾病", "Malady"],
+      ["受折磨的心智", "Tortured Mind"],
+      ["笼罩之箭", "Shrouding Bolt"]
+    ],
+    "evidence": "log",
+    "sources": ["m3346", "w3346", "iv3346", "hotfix"]
+  },
+  "3347": {
+    "tank": ["议员彼此拉开 20 码，留在前厅内。把贝林拉到柱后挡强化怒吼，熊形态重殴前开减伤。星歌夫人的法术挡不住。", "Keep members over 20 yards apart, inside the room. Tank Baelin behind a pillar to block Empowering Roar and use defensives for his Maul. Lady Starsong's spells ignore line of sight."],
+    "dps": ["留打断给宁静。目标开树皮术就转火树人或其他议员。贝林退出熊形态会昏迷 10 秒，趁这时集火。", "Interrupt Tranquility on sight. Switch off the Barkskin target to Treants or another member. Baelin is stunned for 10 sec after bear form: focus him then."],
+    "heal": ["分别照看拉贝林和星歌夫人的坦克。驱散月火术后提醒坦克离开水洼，群体虫群要解毒。", "Assign healers to Baelin's tank and to Lady Starsong's tank for Starsurge. Dispel Moonfire, then call the tank out of the pool. Cure the Mass Insect Swarm poison."],
+    "alerts": [
+      ["宁静只读 1.5 秒，漏断就会给所有议员回血。排好轮次，再留一人补断。", "Tranquility takes just 1.5 seconds to cast and heals the council. Set an interrupt rotation with a backup."],
+      ["议员离开翡翠前厅就会重置，拉位和风筝都别过门。", "Keep every council member inside the Emerald Antechamber. Taking even one past the door resets the encounter."],
+      ["贝林开猛虎之怒时，猎人立刻用宁神射击。", "Hunters use Tranquilizing Shot as soon as Baelin gains Tiger’s Fury."],
+      ["飓风只点长者森达瑞尔 40 码内的人。远程退到圈外，被点的人马上离开落点。", "Hurricane only picks players within 40 yards of Elder Sendariel. Ranged stay outside that radius. Step out if targeted."]
+    ],
+    "mechanics": [
+      {
+        "name": ["宁静", "Tranquility"],
+        "ids": [1280634],
+        "tags": ["interrupt"],
+        "who": "all",
+        "what": ["梅芙 1.5 秒读条，10 秒内每 2 秒治疗附近所有议员。血量共用，漏一次等于整个议会回血。", "Mave casts it in 1.5 sec, then heals all nearby council members every 2 sec for 10 sec. Health is shared, so one missed cast heals the whole council."],
+        "how": ["每次都要断：指定主打断加补断，战士坦克拉她最省事。她的回春术是魔法效果，可以驱散掉。", "Interrupt every cast: an assigned interrupter plus a backup, most easily a Warrior tank on her. Her Rejuvenation is a Magic effect and can be dispelled off the council."]
+      },
+      {
+        "name": ["飓风", "Hurricane"],
+        "ids": [1289129, 1289130],
+        "tags": ["move", "positioning"],
+        "who": "all",
+        "what": ["长者森达瑞尔读条 3 秒，在 40 码内一名玩家脚下制造 30 秒风暴，每 3 秒造成自然伤害并减速。", "Elder Sendariel casts for 3 seconds, dropping a 30-second storm under a player within 40 yards that deals Nature damage every 3 seconds and slows."],
+        "how": ["中了立刻走出去。大团站在他 40 码外，飓风就只会落在他那一组。他的坦克和治疗随时准备挪位。", "Walk out at once. Keep the main raid more than 40 yards from him so it can only land on his own group; his tank and healers stay ready to move."]
+      },
+      {
+        "name": ["自然之力", "Force of Nature"],
+        "ids": [1281765, 1281778, 1281782],
+        "tags": ["adds"],
+        "who": "all",
+        "what": ["长者森达瑞尔种下一颗种子，5 秒后绽放并陆续召出数只树人。", "Elder Sendariel plants a seed that blooms after 5 seconds and spawns a wave of Treants."],
+        "how": ["他的坦克接住树人（圣骑士奉献最方便），他那组用冰霜新星、陷阱控住并 AOE 杀掉，别让树人冲到治疗身上。", "His tank picks the Treants up (a Paladin's Consecration is easiest) while his group holds them with Frost Nova and traps and AoEs them down. Do not let them reach the healers."]
+      },
+      {
+        "name": ["树皮术", "Barkskin"],
+        "ids": [1289128],
+        "tags": ["swap"],
+        "who": "dps",
+        "what": ["长者森达瑞尔给一名友方套上（自己、别的议员或树人都可能），受到的伤害降低 75%，持续 30 秒。", "Elder Sendariel puts it on one ally (himself, another council member or a Treant): damage taken is reduced by 75% for 30 sec."],
+        "how": ["立刻停手换目标：有树人打树人，没有就打另一名议员。血量共用，打谁都算。", "Stop and switch at once: kill Treants if any are up, otherwise hit another council member. Health is shared, so damage anywhere counts."]
+      },
+      {
+        "name": ["重殴", "Maul"],
+        "ids": [1289144],
+        "tags": ["defensive", "los"],
+        "who": "tank",
+        "what": ["贝林巨熊形态 30 秒内反复重殴，下一击大幅加伤。强化怒吼给视野内的议员叠伤害加成。", "For 30 sec in Dire Bear Form Baelin keeps using Maul, which greatly boosts his next hit. Empowering Roar stacks a damage buff on council members in line of sight."],
+        "how": ["把贝林拉到柱子后挡住怒吼。每次重殴前血量抬满，减伤轮着开。退熊后他昏迷 10 秒并易伤。", "Tank Baelin behind a pillar to block the roar. Be near full health for each Maul and rotate defensives. After bear form he is stunned for 10 sec and takes extra damage."]
+      },
+      {
+        "name": ["猛虎之怒", "Tiger's Fury"],
+        "ids": [1289238],
+        "tags": ["dispel"],
+        "who": "all",
+        "what": ["贝林在凶猛猎豹形态下使用，物理伤害提高 30%，持续 30 秒。属于疯狂效果，不是魔法，驱散不掉。", "Baelin uses it in Dire Cat Form: Physical damage done is up 30% for 30 sec. It is a Frenzy effect, not Magic, so a Magic dispel does nothing."],
+        "how": ["指定猎人第一时间宁神射击解掉。没解掉时坦克开减伤，治疗加大。", "An assigned Hunter removes it at once with Tranquilizing Shot. If it stays up, the tank uses a defensive and healers step up."]
+      },
+      {
+        "name": ["月火术", "Moonfire"],
+        "ids": [1280468, 1335345],
+        "tags": ["dispel", "move"],
+        "who": "all",
+        "what": ["星歌夫人打在当前坦克身上，魔法效果，21 秒内每 3 秒奥术伤害。结束或被驱散时脚下留下奥术虚弱水洼。", "Lady Starsong puts it on her current tank: a Magic effect dealing Arcane damage every 3 sec for 21 sec. When it ends or is dispelled it leaves an Arcane Weakness pool underfoot."],
+        "how": ["治疗驱散魔法，坦克马上带她走出水洼（池内奥术易伤 25%），再接 3 秒读条的星涌术。", "Healers dispel it and the tank moves her out of the pool at once (25% more Arcane damage taken inside) before the next 3 sec Starsurge cast."]
+      }
+    ],
+    "prep": ["四坦在前厅各接一人。森达瑞尔单独拉开，大团离他 40 码以上，离星歌夫人 20 码以上。给梅芙排打断，留猎人盯贝林的猛虎之怒。", "Use four tanks in the hall. Stay over 40 yards from Elder Sendariel and over 20 from Lady Starsong. Rotate kicks on Mave. Assign a hunter to use Tranquilizing Shot on Baelin."],
+    "focus": [
+      ["宁静", "Tranquility"],
+      ["树皮术", "Barkskin"],
+      ["月火术", "Moonfire"],
+      ["星涌术", "Starsurge"],
+      ["飓风", "Hurricane"]
+    ],
+    "evidence": "sources",
+    "sources": ["m3347", "chj", "forg3347", "fc3347", "is3347", "hotfix"]
+  },
+  "3348": {
+    "tank": ["把龙头转离大团。凋零吐息每层增加 60% 自然易伤，最迟两层换坦。被缠就报位置，自己也打荆棘。", "Face him away from the raid. Each Breath of Decay stack adds 60% Nature damage taken: swap at 2 stacks at the latest. If rooted, call your position and hit your own bramble."],
+    "dps": ["荆棘一出先救人，别漏了远处的队友。接翡翠闪电的人独自站最远，其他人靠里。爆发留给无梦苏醒。", "Brambles come before the boss, even on players far from the group. Whoever takes Emerald Lightning stands alone at the far edge: stay away from them. Save burst for Dreamless Waking."],
+    "heal": ["根缚折磨期间全团持续掉血，优先照顾被缠和接翡翠闪电的人。不稳定的梦境持续 30 秒，回蓝快，可以多用大治疗。", "Rootbound Agony ticks on the whole raid all fight. Heal rooted players and Emerald Lightning targets first. Mana regeneration soars for the 30 sec of Unstable Dream: heal freely."],
+    "alerts": [
+      ["荆棘绞缚读完，被缠的人就会死。只有 25 秒，立即转火救人。", "Switch immediately to free the trapped player. Crushing Embrace kills them when the 25-second channel ends."],
+      ["碾压荆棘免疫昏迷，靠集火打断绞缚。", "Crushing Brambles are immune to stuns. Focus them down to stop the channel."],
+      ["凋零吐息每层增加 60% 自然易伤，正面只留当前坦克。", "Each Breath of Decay stack adds 60% Nature damage taken. Only the active tank stands in front."],
+      ["翡翠闪电最多连跳 20 人。留一个人站最远，给他让出一片空地。", "Emerald Lightning can chain through 20 players. Leave the farthest player a clear patch away from the group."]
+    ],
+    "mechanics": [
+      {
+        "name": ["碾压荆棘", "Crushing Brambles"],
+        "ids": [1270998, 1271000, 1271001, 1271002],
+        "tags": ["adds", "burst"],
+        "who": "all",
+        "what": ["3 秒读条，缠住 5 名玩家（坦克也会中）：无法移动，每 1.5 秒自然伤害，每人身上一根可攻击的荆棘。", "3 sec cast that roots 5 players, tanks included: they cannot move and take Nature damage every 1.5 sec. Each is held by an attackable bramble."],
+        "how": ["全团集中站，荆棘落在一起方便 AOE。一出就转火，把人全救出来再回首领。被缠的人打自己那根，远处的由指定远程负责。", "Stack as a raid so the brambles land together for AoE. Switch at once and free everyone before going back to the boss. Rooted players attack their own bramble; assigned ranged cover outliers."]
+      },
+      {
+        "name": ["荆棘绞缚", "Crushing Embrace"],
+        "ids": [1331365, 1334278],
+        "tags": ["burst"],
+        "who": "dps",
+        "what": ["每根荆棘对被缠者读条 25 秒，读完直接秒杀目标，且荆棘免疫昏迷。", "Each bramble casts a 25-second spell that kills its victim on completion. Brambles are immune to stuns."],
+        "how": ["唯有击杀荆棘才能打断读条。治疗全程保住被缠者血线，直到成功解救。", "Only killing the bramble stops the cast. Healers keep rooted players topped until they are freed."]
+      },
+      {
+        "name": ["凋零吐息", "Breath of Decay"],
+        "ids": [1315237],
+        "tags": ["swap", "positioning"],
+        "who": "tank",
+        "what": ["3 秒读条，正面 40 码锥形自然伤害。命中者受到的自然伤害提高 60%，持续 30 秒，可叠加。", "3 sec cast, Nature damage in a 40 yard frontal cone. Targets take 60% more Nature damage for 30 sec, and it stacks."],
+        "how": ["首领拉到一侧背对人群，只让当前坦克吃。一两层就换坦，最迟 2 层，层数消了再接。", "Tank him to one side facing away so only the active tank is hit. Swap at 1 or 2 stacks, never later, and take him back when your stacks have dropped."]
+      },
+      {
+        "name": ["翡翠闪电", "Emerald Lightning"],
+        "ids": [1270262, 1296416],
+        "tags": ["spread", "positioning"],
+        "who": "all",
+        "what": ["2 秒读条的连锁闪电，优先命中离首领最远的玩家，并在相邻队友间最多弹跳 20 个目标。", "2-second cast chain lightning that favors the player farthest from the boss and arcs across up to 20 nearby targets."],
+        "how": ["指定 1 到 2 名远程单独站在最远处接，其他人集中站、别靠近他们。不设专人时就两三人一组，组间留空。", "Assign 1 or 2 ranged to stand alone at the far edge and take it while everyone else stacks away from them. Without assigned players, stand in groups of two or three with gaps between."]
+      },
+      {
+        "name": ["根缚折磨", "Rootbound Agony"],
+        "ids": [1270257, 1270260, 1334241, 1334244],
+        "tags": ["heal"],
+        "who": "heal",
+        "what": ["从开战到结束，每 2 秒对所有玩家造成自然伤害，无法规避。带凋零吐息层数的人吃得更重。", "From pull to end it deals Nature damage to every player every 2 sec and cannot be avoided. Players with Breath of Decay stacks take more."],
+        "how": ["持续团刷，别让团血长期偏低。自然抗性图腾和野性守护保持常驻。", "Keep raid healing rolling so the raid never sits low. Keep Nature Resistance Totem and Aspect of the Wild up."]
+      },
+      {
+        "name": ["不稳定的梦境", "Unstable Dream"],
+        "ids": [1270643, 1270810],
+        "tags": ["heal"],
+        "who": "all",
+        "what": ["首领法力满时读条 5 秒并击退全团。之后 30 秒全团法力回复提高 1000%、急速提高，但受到的伤害也提高 15%。", "At full mana he casts for 5 sec and knocks the raid back. For the next 30 sec players get 1000% mana regeneration and haste, but also take 15% more damage."],
+        "how": ["趁这 30 秒放开泄蓝并抬满团血。通常整场战斗仅触发一次，别指望第二轮回蓝。", "Spend mana freely during these 30 seconds to stabilize the raid. It usually occurs only once per fight, so do not bank on a second refill."]
+      },
+      {
+        "name": ["无梦苏醒", "Dreamless Waking"],
+        "ids": [1270648],
+        "tags": ["burst"],
+        "who": "dps",
+        "what": ["不稳定的梦境结束后，首领昏迷 10 秒，受到的伤害提高 100%。", "When Unstable Dream ends he is stunned for 10 sec and takes 100% more damage."],
+        "how": ["爆发技能和饰品都留给这 10 秒。这时如果有人被缠，先救人。", "Save cooldowns and trinkets for these 10 sec. If players are rooted at that moment, free them first."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["常态", "Normal"],
+        "text": ["根缚折磨全程，凋零吐息和翡翠闪电不断，碾压荆棘一波波出现。首领法力涨满就进入不稳定的梦境。", "Rootbound Agony all fight, Breath of Decay and Emerald Lightning throughout, Crushing Brambles in waves. When his mana fills, Unstable Dream begins."]
+      },
+      {
+        "name": ["不稳定的梦境", "Unstable Dream"],
+        "text": ["30 秒全团高回蓝但更易受伤。结束时首领无梦苏醒：昏迷 10 秒、承伤翻倍，常常正撞上一波荆棘。", "30 sec of huge mana regeneration and more damage taken. It ends in Dreamless Waking: 10 sec stunned with double damage taken, often overlapping a bramble wave."]
+      },
+      {
+        "name": ["打到 10% 结束", "Ends at 10%"],
+        "text": ["无需击杀至空血：血量压到 10% 时战斗即告胜利，索莱瑞昂会转为友方。", "He does not need to hit zero health: bringing him down to 10% ends the encounter in a victory as he turns friendly."]
+      }
+    ],
+    "prep": ["两坦把首领拉到侧边，背对人群，凋零吐息后换坦。其余人靠拢，留 1 到 2 名远程在最外侧接翡翠闪电。多带治疗，保持自然抗性。", "Use two tanks and face the boss away along one side. Swap after Breath of Decay. Stack except for one or two ranged players baiting lightning at the edge. Bring extra healing and Nature Resistance."],
+    "focus": [
+      ["碾压荆棘", "Crushing Brambles"],
+      ["荆棘绞缚", "Crushing Embrace"],
+      ["翡翠闪电", "Emerald Lightning"],
+      ["根缚折磨", "Rootbound Agony"],
+      ["凋零吐息", "Breath of Decay"]
+    ],
+    "evidence": "sources",
+    "sources": ["m3348", "chj", "u3348", "forg3348", "fc3348", "hotfix"]
+  },
+  "3349": {
+    "tank": ["重度撕裂会让治疗效果减半，中了就换坦。闪电链从坦克起跳，和人群拉开。脚下出同化水池，立刻带首领挪开。", "Swap on Dire Laceration. It halves healing received. Keep Chain Lightning away from the raid, and move the boss the moment a pool forms underfoot."],
+    "dps": ["荒野之灵一出就转火。被盯上，带它穿过首领，别往人群跑。蜘蛛形态靠拢破网，蜥蜴冲锋后撤出 15 码。", "Focus Wild Spirits. Kite yours through the boss, clear of the group. Stack to break tombs in spider form. Move 15 yards from the lizard’s charge."],
+    "heal": ["恶毒一上就解，别等下一跳。梦境陨落后全团一直掉血，换下来的坦也要补。野性形态留人专看毒和恐惧。", "Cure Malignancy before the next tick. Heal the off-tank through the bleed. Save mana for Wild Form and split poison and fear dispels."],
+    "alerts": [
+      ["同化水池会给首领回血。脚下出池立刻走，坦克也要挪。", "Assimilation pools heal the boss. Step out immediately, even while tanking."],
+      ["荒野之灵追上目标会炸到周围 10 码。被盯的人跑，远程先杀灵。", "A spirit explodes within 10 yards when it catches its target. Kite it while ranged switch to it."],
+      ["恶毒约每 3 秒跳一次，和梦境陨落一起掉血很快。中毒就靠近治疗、报位置。", "Malignancy ticks about every 3 seconds on top of Dreamfall. Move toward a healer and call for a cure as soon as it lands."],
+      ["蜘蛛形态靠拢，尽快打破丝质坟墓。切到蜥蜴或野性形态就散开，远离坦克。", "Stack for Silken Tomb in spider form and break the webs. Spread away from the tanks in lizard and wild forms."]
+    ],
+    "mechanics": [
+      {
+        "name": ["万灵之召", "Convoke the Spirits"],
+        "ids": [1269047, 1269509, 1269510, 1269910, 1269507, 1269508],
+        "tags": ["adds", "kite"],
+        "who": "all",
+        "what": ["万灵之召后约每 8 秒出现一只荒野之灵。它会追着一名玩家，贴身时引爆，伤到周围 10 码的人。", "Once active it summons a Wild Spirit every 8 sec until the end. Each fixates a player, closes in and detonates on arrival, hitting everyone within 10 yards with Nature damage."],
+        "how": ["被盯的人带它穿过首领，让近战顺劈。远程看到灵就转火，赶在它追上人前打掉。", "The fixated player kites it through the boss for cleave while ranged hit it the moment it spawns. It must die before it arrives. Never run it into the raid."]
+      },
+      {
+        "name": ["恶毒", "Malignancy"],
+        "ids": [1269624],
+        "tags": ["dispel", "heal"],
+        "who": "all",
+        "what": ["中毒时会先掉一截血，此后约每 3 秒再掉一次。梦境陨落还在跳，连续两轮就可能让原本安全的血量见底。", "Malignancy hits on application, then about every 3 seconds. Dreamfall keeps ticking at the same time."],
+        "how": ["中毒就报位置，留在治疗范围内。能解毒的人尽量赶在下一跳前解掉，来不及就先补血或开自保。", "Call for a cure and stay in range. Try to cleanse before the next tick. Cover the target with a heal or a personal defensive if a cure will be late."]
+      },
+      {
+        "name": ["梦境陨落", "Dreamfall"],
+        "ids": [1269045, 1269185, 1269931, 1327341],
+        "tags": ["heal"],
+        "who": "heal",
+        "what": ["梦境陨落生效后，全团约每 2 秒受到一次自然伤害，一直持续到战斗结束。", "Once cast it deals Nature damage to every player every 2 sec for the rest of the fight. It is the constant healing load of the encounter."],
+        "how": ["提前补好自然抗性，错开团体治疗技能。有人中恶毒时，留意两种伤害接连落下的那几秒。", "Keep Nature Resistance Totem and Aspect of the Wild up. Healers rotate raid cooldowns and hold mana for Wild Form."]
+      },
+      {
+        "name": ["丝质坟墓", "Silken Tomb"],
+        "ids": [1269632, 1269767, 1269770, 1269772],
+        "tags": ["stack", "adds"],
+        "who": "all",
+        "what": ["蜘蛛形态读条 3 秒后，5 名队友会被蛛网裹住，无法行动，每 1.5 秒受到一次伤害，直到蛛网被打破。", "A 3 sec cast in Spider Form wraps 5 players in webbing: they cannot move or act and take damage every 1.5 sec until the tomb is destroyed."],
+        "how": ["读条时靠拢，让坟墓落在一处。近战用群攻破网，远程别漏了还在追人的荒野之灵。", "Stack as a raid in Spider Form so the tombs stand together and AoE them down. Be even faster when a Wild Spirit is out."]
+      },
+      {
+        "name": ["闪电链", "Chain Lightning"],
+        "ids": [1269904],
+        "tags": ["spread", "positioning"],
+        "who": "all",
+        "what": ["雷霆蜥蜴形态和野性形态施放，从坦克起跳，在相邻玩家间连跳，最多 15 个目标。", "Cast in Thunder Lizard Form and Wild Form. It starts on the tank and arcs between nearby players, up to 15 targets."],
+        "how": ["让坦克单独站一侧，其余人绕到另一侧。萨满可以给坦克组放根基图腾。", "The tank stands apart from the raid and nobody hugs the tank. Shamans drop Grounding Totem in the tank's group to absorb it."]
+      },
+      {
+        "name": ["同化", "Assimilation"],
+        "ids": [1269048, 1269525, 1269526, 1269532, 1269558, 1269573, 1269933],
+        "tags": ["move"],
+        "who": "all",
+        "what": ["同化水池会伤到池内的人，也会给首领回血。实战中一次普通回血约为首领生命上限的 3%，暴击约 4.5%。", "Pools damage players and heal the boss. In recorded pulls, one normal heal restored about 3% of his maximum health, a critical heal about 4.5%."],
+        "how": ["脚下出池立刻走，坦克带首领往干净的地面挪。复盘看首领收到的治疗，别用玩家承伤估算回血。", "Leave the pool at once. Tanks move the boss onto clear floor. Check actual healing received by the boss separately from player damage taken."]
+      },
+      {
+        "name": ["重度撕裂", "Dire Laceration"],
+        "ids": [1269603],
+        "tags": ["swap"],
+        "who": "tank",
+        "what": ["恐惧渡鸦和野性形态下，当前坦克会中持续 30 秒的流血。每 2 秒跳一次，受到的治疗减半，还能叠加。", "In Dread Raven Form and Wild Form he puts a bleed on the current tank: Physical damage every 2 sec and 50% less healing received for 30 sec. It stacks."],
+        "how": ["一中就换坦，流血结束再接回。治疗继续补换下来的坦克。", "Swap as soon as it lands and take the boss back when the bleed ends. Healers keep healing the tank who swapped out."]
+      },
+      {
+        "name": ["野蛮猛击", "Savage Slam"],
+        "ids": [1269868, 1269877, 1269864, 1269865, 1269874],
+        "tags": ["move", "spread"],
+        "who": "all",
+        "what": ["雷霆蜥蜴形态冲向一名玩家，然后读条 3 秒，对 15 码内所有人造成物理伤害并昏迷 4 秒。", "In Thunder Lizard Form he charges a player, then casts for 3 sec and hits everyone within 15 yards with Physical damage and a 4 sec stun."],
+        "how": ["蜥蜴形态提前散开。看清冲锋落点，趁读条的 3 秒撤出 15 码，砸完再回去。", "Spread in Thunder Lizard Form. Wherever he lands, everyone nearby gets 15 yards away within the 3 sec cast; melee return once the spot is safe."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["三形态轮换", "Form cycle"],
+        "text": ["看这次变成什么。蜘蛛形态集合破网，雷霆蜥蜴形态散开躲猛击，恐惧渡鸦形态驱散恐惧、换坦。", "Watch the current form. Stack to break webs in spider form, spread for slams in lizard form, then dispel fears and swap tanks in raven form."]
+      },
+      {
+        "name": ["梦境陨落", "Dreamfall"],
+        "when": { "cast": 1269045 },
+        "text": ["梦境陨落一开，团血就开始每 2 秒往下掉。趁队伍还在一起，先补齐自然抗性。", "Dreamfall starts a raid-wide pulse every 2 seconds. Keep Nature resistance up."]
+      },
+      {
+        "name": ["万灵之召", "Convoke the Spirits"],
+        "when": { "cast": 1269047 },
+        "text": ["形态仍会轮换，场上开始出现荒野之灵。远程先找灵，被盯上的人带它穿过首领。", "Forms keep rotating as Wild Spirits appear. Ranged switch to spirits. The fixated player kites through the boss."]
+      },
+      {
+        "name": ["野性形态", "Wild Form"],
+        "when": { "cast": 1269150, "final": true },
+        "text": ["从野性形态开始读条算起，约 15 秒后变形。此后不再轮换形态，仍有毒、恐惧、撕裂和闪电链，脚下还会出同化水池。", "The Wild Form cast starts a 15-second transition. Forms stop rotating, but poison, fear, bleeds and Chain Lightning remain. Watch for new Assimilation pools."]
+      }
+    ],
+    "prep": ["两坦约好重度撕裂后的交接位置。解毒和驱散恐惧各留一名替补。坦克组放根基图腾，猎人和萨满商量好谁补自然抗性。", "Pick a swap spot for Dire Laceration. Name backups for poison and fear dispels. Put Grounding Totem in the tank group. Hunters and shamans agree on Nature Resistance coverage."],
+    "focus": [
+      ["丝质坟墓", "Silken Tomb"],
+      ["重度撕裂", "Dire Laceration"],
+      ["同化", "Assimilation"],
+      ["梦境陨落", "Dreamfall"],
+      ["万灵之召", "Convoke the Spirits"],
+      ["恶毒", "Malignancy"],
+      ["野性形态", "Wild Form"],
+      ["惊惧尖啸", "Dreadful Screech"]
+    ],
+    "evidence": "log",
+    "sources": ["wild", "wk", "chj", "u3349", "forg3349", "fc3349", "hotfix"]
+  },
+  "1084": {
+    "tank": ["主坦背靠墙，让龙头朝外。副坦分开接守卫，正面避开队伍。落地就嘲讽接龙，恐惧结束先确认龙头方向。", "Brace against a wall. Off-tanks separate Lair Guards facing outward. Pick Onyxia up right on landing—she is tauntable in Forever."],
+    "dps": ["站龙身两侧，避开头尾。上天后远程继续打龙，近战清雏龙和守卫，冲击新星读条就撤。落地先等坦克接稳。", "Melee help clear guards and whelps and run out of Blast Nova. Ranged keep hitting the dragon. Never stand in Tail Sweep behind her. Let the tank settle her facing on landing."],
+    "heal": ["空中阶段照看守卫坦和火球术目标。落地前先补满团血，低沉咆哮前站在龙身侧面，恐惧一结束先看龙头和脚下。", "Cover guard tanks and Fireball targets in the air phase. Top everyone before landing and dodge fissures after each Bellowing Roar fear."],
+    "alerts": [
+      ["深呼吸读条 5 秒。看她面朝哪边，朝飞行路线的两侧跑。", "Deep Breath takes 5 seconds to cast. Check which way Onyxia is facing and run sideways out of her flight path."],
+      ["龙尾扫击和恐惧都可能把你送进蛋洞。站在龙身两侧，给洞口留出距离。", "Fight at her flanks. Leave room between you and the egg caves in case Tail Sweep or fear sends you toward them."],
+      ["落地前先停手，等主坦接稳、龙头朝外再打。", "Stop attacking before she lands. Wait for the tank to get her attention and turn her away from the raid."],
+      ["低沉咆哮会恐惧 35 码内的人 4 秒。恐惧前就避开正面，结束后火息术可能马上到。", "Bellowing Roar fears players within 35 yards for 4 seconds. Get clear of her front early. Flame Breath can land just as fear wears off."]
+    ],
+    "mechanics": [
+      {
+        "name": ["吐息", "Breath"],
+        "ids": [17086, 18351, 18564, 18576, 18584, 18596, 18609, 18617, 1297588, 1335338, 1297517, 1297589],
+        "tags": ["move", "positioning"],
+        "who": "all",
+        "what": ["空中阶段的深呼吸。系统提示她深吸一口气，读条 5 秒后沿直线飞到对面，从悬停点穿过场地中央烧出一整条火线。", "The air-phase Deep Breath. After the deep-breath emote she casts Breath for 5 sec, then flies straight to the opposite side, burning a lane from her hover spot through the middle of the room."],
+        "how": ["专人盯她悬停的位置并报火线，读条结束前离开那条线往两侧站。空中阶段别站场地正中。", "One caller tracks where she hovers and calls the lane; be out of it to the sides before the cast ends. Do not stand in the middle of the room during the air phase."]
+      },
+      {
+        "name": ["火球术", "Fireball"],
+        "ids": [18392, 1335330],
+        "tags": ["spread", "heal"],
+        "who": "all",
+        "what": ["空中阶段 3 秒读条砸向当前最高仇恨目标，对落点 8 码内造成火焰伤害并清空该目标仇恨，是空中阶段主要减员点。", "Air phase: 3-second cast at the top-threat player, dealing Fire damage within 8 yards and wiping their threat—the main air-phase danger."],
+        "how": ["全团保持 8 码以上分散站位，被点的人别往人堆里走，治疗及时补上。空中阶段别当仇恨第一。", "Stay spread more than 8 yards apart; the target keeps away from others and gets healed quickly. Avoid being top threat during the air phase."]
+      },
+      {
+        "name": ["冲击新星", "Blast Nova"],
+        "ids": [1298427, 1298428, 1298437, 1298438],
+        "tags": ["adds", "move"],
+        "who": "melee",
+        "what": ["升空时从入口来 2 到 3 只精英巢穴守卫。冲击新星读条 5 秒，伤害 12 码内所有人。点燃武器 10 秒内每次近战攻击溅射目标 5 码。", "As she takes off, 2-3 elite Lair Guards arrive from the entrance. Blast Nova: 5 sec cast, hits everyone within 12 yards. Ignite Weapon: for 10 sec their melee swings splash 5 yards around the target."],
+        "how": ["副坦一人一只分开拉到远离团队的位置，面朝外。近战按标记逐只击杀，冲击新星一读条就跑出 12 码。守卫可以缴械。", "One off-tank per guard, held apart, away from the raid and faced out. Melee kill them one at a time by marker and run 12 yards out when Blast Nova starts. They can be disarmed."]
+      },
+      {
+        "name": ["低沉咆哮", "Bellowing Roar"],
+        "ids": [22686, 1297001, 1296959, 1297431],
+        "tags": ["defensive", "positioning"],
+        "who": "all",
+        "what": ["落地阶段 1.5 秒读条，恐惧 35 码内所有玩家 4 秒（不可驱散），随后地面裂缝喷发熔岩。", "Final phase: 1.5-second cast fearing everyone within 35 yards for 4 seconds (cannot be dispelled), followed by lava erupting from floor cracks."],
+        "how": ["主坦提前准备防恐惧结界、战栗图腾或狂暴之怒。其他人在咆哮前就站到龙身两侧，避开裂缝，恐惧一结束先看龙头。", "Prepare fear protection on the tank. Take the flank between cracks before Roar and check which way she faces as fear ends."]
+      },
+      {
+        "name": ["龙尾扫击", "Tail Sweep"],
+        "ids": [15847],
+        "tags": ["positioning"],
+        "who": "all",
+        "what": ["对她身后 30 码锥形范围内的人造成伤害并强力击退，能把人扫进两侧蛋洞。靠近蛋洞会孵出雏龙。", "Damages and knocks back everyone in a cone 30 yards behind her, far enough to land in the egg caves at the sides. Getting close to the caves hatches whelps."],
+        "how": ["任何时候都不站她身后，近战站身侧。全程远离两侧洞口。", "Never stand behind her; melee attack from her flank. Stay away from both cave mouths all fight."]
+      },
+      {
+        "name": ["火息术", "Flame Breath"],
+        "ids": [18435, 19983, 18500, 19633],
+        "tags": ["positioning", "swap"],
+        "who": "tank",
+        "what": ["地面阶段的火息术读条 2 秒，会扫到正面 45 码。顺劈最多打 10 人，龙翼攻击会击退，坦克被击退还会掉仇恨。", "Ground-phase frontal attacks: Flame Breath (2 sec cast, 45 yard cone), Cleave (up to 10 targets), Wing Buffet (frontal knockback) and Knock Away, which throws the tank back and lowers their threat."],
+        "how": ["主坦背靠墙，副坦保持第二仇恨，龙头转向队伍就接回。火息术可能在恐惧期间开始读条，提前站到龙身侧面。", "The main tank braces against a wall, with a backup second on threat. Stay on the flank before a fear. The next breath can start while you are still feared."]
+      },
+      {
+        "name": ["召唤奥妮克希亚雏龙", "Summon Onyxia Whelp"],
+        "ids": [17646],
+        "tags": ["adds"],
+        "who": "dps",
+        "what": ["升空时两侧蛋洞涌出大批奥妮克希亚雏龙，之后还有小波，落地后仍会来。每只雏龙存在 2 分钟。", "As she takes off, packs of Onyxian Whelps pour from the egg caves on both sides, with smaller waves after and a few more once she lands. Each whelp lasts 2 min."],
+        "how": ["每侧一名坦克在洞口拢住雏龙，等仇恨稳了再用范围伤害清掉。每侧配一名治疗。", "One tank at each cave mouth gathers them; wait for threat, then clear with area damage. Assign a healer to each side."]
+      }
+    ],
+    "phases": [
+      {
+        "name": ["地面 100% 到 65%", "Ground, 100% to 65%"],
+        "text": ["主坦先进场，背靠北墙拉住她，让龙头朝墙。其他人等拉稳再从两侧进场。站身侧输出，开场压住仇恨。", "The main tank goes in first and holds her with their back to the north wall, so she faces the wall; everyone else comes in at her flanks once she is set. Hold damage back at the start."]
+      },
+      {
+        "name": ["空中 65% 到 40%", "Air, 65% to 40%"],
+        "when": { "hp": 65, "approx": true },
+        "text": ["她升空放火球术和吐息。两侧出雏龙，入口来巢穴守卫。远程分散打龙，近战和副坦处理守卫和雏龙。", "She flies, casting Fireball and Breath. Whelps hatch on both sides and Lair Guards come from the entrance. Ranged spread and damage her; melee and off-tanks handle guards and whelps."]
+      },
+      {
+        "name": ["落地 40% 到 0%", "Ground, 40% to 0%"],
+        "when": { "hp": 40, "approx": true },
+        "text": ["拉回北墙。低沉咆哮恐惧全团并引发裂缝的熔岩喷射，地面技能全部回归，还有少量雏龙。狂暴计时 12 分钟。", "Back to the north wall. Bellowing Roar fears the raid and sets off Lava Eruption from the cracks; all ground abilities return and a few whelps keep coming. The enrage timer is 12 minutes."]
+      }
+    ],
+    "prep": ["40 人团可带 3 到 5 坦。主坦接龙头，副坦分守两边蛋洞和巢穴守卫。轮换防护恐惧结界，主坦组放战栗图腾。带火抗装和强效火焰防护药水。", "For a 40-player group, bring 3–5 tanks. Off-tanks split the guards and whelps. Rotate Fear Ward and put Tremor Totem in the main tank group. Bring fire resistance and Greater Fire Protection Potions."],
+    "focus": [
+      ["吐息", "Breath"],
+      ["火球术", "Fireball"],
+      ["低沉咆哮", "Bellowing Roar"],
+      ["龙尾扫击", "Tail Sweep"],
+      ["冲击新星", "Blast Nova"]
+    ],
+    "evidence": "log",
+    "sources": ["w-onyxias-lair", "on", "co", "m1084", "k1084", "u1084", "f1084", "hotfix"]
+  }
+}

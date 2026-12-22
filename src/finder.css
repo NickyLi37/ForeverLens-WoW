@@ -1,0 +1,137 @@
+/* Event finder. */
+.findbar {
+  height: 65px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--space-8);
+}
+.findbar:focus-within {
+  border-color: var(--accent);
+}
+.findbar .lensAi {
+  margin: 0 0 0 var(--space-3);
+}
+.conditions select {
+  padding: 0 var(--space-2);
+}
+.resultLayout .panelhead {
+  min-height: 56px;
+}
+.resultLayout .more {
+  margin-left: var(--space-4);
+}
+.fhead {
+  background: var(--ground);
+  color: var(--muted);
+}
+.ftable {
+  max-height: clamp(285px, 43vh, 600px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.frow b,
+.frow span:last-child {
+  text-align: right;
+}
+.frow > svg,
+.frow time {
+  color: var(--muted);
+  width: 13px;
+}
+.frow time {
+  width: auto;
+  font-size: 12px;
+}
+.frow span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.frow.chosen {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+}
+button.frow:hover,
+.nearList button:hover {
+  background: light-dark(#191d2207, #ffffff07);
+}
+.eventCard {
+  min-height: 250px;
+}
+.eventCard .panelhead {
+  flex-wrap: wrap;
+}
+.eventCard h2 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.eventCard p {
+  color: var(--secondary);
+  padding: 0 var(--space-10);
+  line-height: 1.7;
+  font-size: 13px;
+}
+.eventCard .gold {
+  margin: 0 var(--space-10);
+  width: calc(100% - 40px);
+}
+.nearList {
+  max-height: clamp(220px, 31vh, 490px);
+  overflow: auto;
+  position: relative;
+  padding-bottom: var(--space-6);
+}
+.nearList .current {
+  background: light-dark(#693d0010, #efbf6e10);
+}
+.nearList time {
+  font-size: 11px;
+  flex-shrink: 0;
+}
+@container report (max-width: 1130px) {
+  .conditions {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@container report (max-width: 980px) {
+  .resultLayout {
+    grid-template-columns: minmax(0, 1fr) 270px;
+  }
+}
+@container report (max-width: 860px) {
+  .resultLayout {
+    grid-template-columns: 1fr;
+  }
+  .conditions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .frow > :nth-child(2),
+  .frow > :nth-child(4) {
+    display: none;
+  }
+  .findbar > button {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 600px) {
+  .frow {
+    font-size: 12px;
+    padding: 0 var(--space-2);
+    gap: 4px;
+    grid-template-columns: 66px repeat(3, minmax(0, 1fr)) 56px;
+  }
+  .frow time {
+    font-size: 12px;
+  }
+  .resultLayout .panelhead small {
+    display: none;
+  }
+  .conditions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.eventCard .panelhead h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

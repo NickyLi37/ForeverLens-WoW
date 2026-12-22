@@ -1,0 +1,595 @@
+const {
+  app,
+  BrowserWindow,
+  globalShortcut,
+  ipcMain,
+  dialog,
+  Menu,
+  Tray,
+  screen,
+  shell,
+} = require('electron')
+const companion = require('./addon.cjs')
+const { Worker } = require('node:worker_threads')
+const path = require('node:path')
+const fs = require('node:fs')
+const { pathToFileURL } = require('node:url')
+const {
+  options, settings, keys, logsWithin, detectDirectory, keyLabel, staysOpen,
+} = require('./preferences.cjs')
+const pocketPage = path.join(__dirname, '../dist/Brief.html')
+const testing = process.argv.includes('--test-hidden')
+const mac = process.platform === 'darwin'
+const icon = path.join(__dirname, 'brand.ico')
+const blank = (state) => ({
+  state,
+  file: '',
+  read: 0,
+  total: 0,
+  lines: 0,
+  advanced: null,
+  changed: 0,
+})
+
+function desktop(win, cancelRequest) {
+  const dir = app.getPath('userData')
+  const prefs = settings(dir, testing)
+  const posFile = path.join(dir, 'brief-position.json')
+  let config = prefs.get(),
+    registered = {},
+    info = blank('off'),
+    worker,
+    generation = 0
+  let panel,
+    tray,
+    exiting = false,
+    brief = null,
+    initialized = false,
+    isClosing = false,
+    displayRequested
+  let lastPopped = '',
+    pendingTimer
+  function canSend() {
+    return !exiting && !win.isDestroyed() && !win.webContents.isDestroyed()
+  }
+  const send = (name, ...values) => {
+    if (canSend()) win.webContents.send(name, ...values)
+  }
+  const bundle = app.isPackaged
+    ? path.join(process.resourcesPath, 'AddOns', 'ForeverLens')
+    : path.join(__dirname, '../addon/ForeverLens')
+  const addonInstalled = () => companion.status(config.directory, bundle)
+  let addon = addonInstalled()
+  const state = () => ({ options: { ...config, ...registered, addon }, generation, info })
+  const emit = (compressed) => send('desktop-update', { ...state(), compressed })
+  const infoPanel = () => ({
+    brief,
+    pinned: config.pinned,
+    watch: info.state,
+    en: config.locale === 'en',
+    locale: config.locale,
+  })
+  const updatePanel = () => {
+    if (panel && !panel.isDestroyed() && !panel.webContents.isLoadingMainFrame())
+      panel.webContents.send('brief-update', infoPanel())
+  }
+  function showMain() {
+    if (!canSend() || testing) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+  }
+  const panelShown = () => !!panel && !panel.isDestroyed() && panel.isVisible()
+  // macOS leaves a program in front after its last window hides, so the game
+  // would not get the keyboard back. Hiding the program hands it over.
+  function stepAside() {
+    if (mac && !testing && !exiting && !win.isVisible() && !panelShown()) app.hide()
+  }
+  function toggleMain() {
+    if (win.isVisible() && win.isFocused() && !win.isMinimized()) {
+      win.hide()
+      stepAside()
+    } else showMain()
+  }
+  function setPanelBounds() {
+    const target = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
+    let saved = {}
+    try {
+      saved = JSON.parse(fs.readFileSync(posFile, 'utf8'))
+      if (![saved.x, saved.y, saved.width, saved.height].every(Number.isFinite)) saved = {}
+      else if (
+        !screen
+          .getAllDisplays()
+          .some(
+            ({ workArea: r }) =>
+              saved.x + 64 >= r.x &&
+              saved.x + 64 <= r.x + r.width &&
+              saved.y >= r.y &&
+              saved.y + 64 <= r.y + r.height,
+          )
+      )
+        saved = {}
+    } catch {
+      saved = {}
+    }
+    const width = Math.max(380, Math.min(saved.width || 460, 760, target.width))
+    const height = Math.max(410, Math.min(saved.height || 584, 920, target.height - 24))
+    return {
+      width,
+      height,
+      x: saved.x ?? target.x + target.width - width - 24,
+      y: saved.y ?? target.y + Math.round((target.height - height) / 2),
+    }
+  }
+  function rememberBounds() {
+    if (!panel || panel.isDestroyed() || panel.isMaximized() || panel.isMinimized()) return
+    try {
+      fs.writeFileSync(posFile, JSON.stringify(panel.getBounds()))
+    } catch {}
+  }
+  function openPanel(active = true) {
+    if (exiting) return
+    displayRequested = active ? 'focus' : 'silent'
+    function display() {
+      if (exiting || !panel || panel.isDestroyed() || !displayRequested) return
+      updatePanel()
+      if (testing) {
+        displayRequested = undefined
+        return
+      }
+      if (panel.isMinimized()) panel.restore()
+      if (displayRequested === 'focus') {
+        panel.show()
+        panel.focus()
+      } else if (!panel.isVisible()) panel.showInactive()
+      displayRequested = undefined
+    }
+    if (panel && !panel.isDestroyed()) {
+      if (!panel.webContents.isLoadingMainFrame()) display()
+      return
+    }
+    panel = new BrowserWindow({
+      ...setPanelBounds(),
+      minWidth: 380,
+      minHeight: 410,
+      maxWidth: 760,
+      maxHeight: 920,
+      title: '无限战纪 · 战后速览',
+      backgroundColor: '#121822',
+      frame: false,
+      show: false,
+      icon,
+      alwaysOnTop: config.pinned,
+      fullscreenable: false,
+      maximizable: false,
+      webPreferences: {
+        backgroundThrottling: !testing,
+        sandbox: true,
+        webSecurity: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        webviewTag: false,
+        spellcheck: false,
+        preload: path.join(__dirname, 'brief-preload.cjs'),
+      },
+    })
+    panel.setMenu(null)
+    panel.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    panel.webContents.on('will-navigate', (e) => e.preventDefault())
+    panel.webContents.on('will-attach-webview', (e) => e.preventDefault())
+    panel.once('ready-to-show', display)
+    panel.on('close', (e) => {
+      if (!exiting) {
+        e.preventDefault()
+        rememberBounds()
+        panel.hide()
+      }
+    })
+    panel.on('closed', () => {
+      panel = undefined
+    })
+    for (const name of ['moved', 'resized'])
+      panel.on(name, () => {
+        clearTimeout(pendingTimer)
+        pendingTimer = setTimeout(rememberBounds, 450)
+      })
+    panel.loadFile(pocketPage).catch(() => {
+      if (panel && !panel.isDestroyed()) panel.destroy()
+    })
+  }
+  function togglePanel() {
+    if (panel?.isVisible() && !panel.isMinimized()) {
+      panel.hide()
+      displayRequested = undefined
+      stepAside()
+    } else openPanel()
+  }
+  function showLink(data) {
+    if (
+      !brief ||
+      !data ||
+      data.id !== brief.id ||
+      !['battle', 'summary', 'review'].includes(data.page)
+    )
+      return
+    if (
+      data.time !== undefined &&
+      (data.page !== 'battle' || !Number.isFinite(data.time) || data.time < 0 || data.time > brief.duration)
+    )
+      return
+    if (
+      data.section !== undefined &&
+      (data.page !== 'summary' ||
+        !['damage', 'heal', 'taken', 'death', 'interrupt', 'dispel', 'aura', 'supplies'].includes(
+          data.section,
+        ))
+    )
+      return
+    if (
+      data.member !== undefined &&
+      (!Number.isInteger(data.member) || data.member < 0 || data.member >= brief.team.length)
+    )
+      return
+    panel?.hide()
+    showMain()
+    send('brief-link', {
+      id: brief.id,
+      page: data.page,
+      time: data.time,
+      section: data.section,
+      member: data.member,
+    })
+  }
+  const label = (cn, enText, tw) =>
+    config.locale === 'en' ? enText : config.locale === 'zh-TW' ? tw : cn
+  function openControl() {
+    showMain()
+    send('open-control')
+  }
+  // The same commands sit in the Windows tray menu and in the macOS Dock menu.
+  function commands() {
+    const mark = (key, ok) => (key && ok ? '    ' + keyLabel(key) : '')
+    return [
+      {
+        label:
+          label('打开无限战纪', 'Open ForeverLens', '開啟無限戰紀') + mark(config.mainKey, registered.mainOK),
+        click: showMain,
+      },
+      {
+        label: label('战后速览', 'Quick review', '戰後速覽') + mark(config.briefKey, registered.briefOK),
+        click: togglePanel,
+      },
+      { type: 'separator' },
+      {
+        label: label('实时监控无限服日志', 'Watch Forever logs', '即時監控無限服紀錄'),
+        type: 'checkbox',
+        checked: config.enabled,
+        enabled: !!config.directory,
+        click: () => {
+          try {
+            change({ enabled: !config.enabled })
+          } catch {
+            showMain()
+          }
+        },
+      },
+      { label: label('日志与快捷键…', 'Logs & shortcuts…', '紀錄與快速鍵…'), click: openControl },
+    ]
+  }
+  // macOS shows one menu bar for the whole program. Without a menu of our own
+  // it falls back to Electron's, and copy and paste need the Edit entries.
+  function menuBar() {
+    const name = label('无限战纪', 'ForeverLens', '無限戰紀')
+    const gap = config.locale === 'en' ? ' ' : ''
+    return [
+      {
+        label: app.name,
+        submenu: [
+          { role: 'about', label: label('关于', 'About', '關於') + gap + name },
+          { type: 'separator' },
+          {
+            label: label('日志与快捷键…', 'Logs & shortcuts…', '紀錄與快速鍵…'),
+            accelerator: 'Command+,',
+            click: openControl,
+          },
+          { type: 'separator' },
+          { role: 'hide', label: label('隐藏', 'Hide', '隱藏') + gap + name },
+          { role: 'hideOthers', label: label('隐藏其他', 'Hide Others', '隱藏其他') },
+          { role: 'unhide', label: label('全部显示', 'Show All', '顯示全部') },
+          { type: 'separator' },
+          { role: 'quit', label: label('退出', 'Quit', '結束') + gap + name },
+        ],
+      },
+      {
+        label: label('编辑', 'Edit', '編輯'),
+        submenu: [
+          { role: 'undo', label: label('撤销', 'Undo', '還原') },
+          { role: 'redo', label: label('重做', 'Redo', '重做') },
+          { type: 'separator' },
+          { role: 'cut', label: label('剪切', 'Cut', '剪下') },
+          { role: 'copy', label: label('拷贝', 'Copy', '拷貝') },
+          { role: 'paste', label: label('粘贴', 'Paste', '貼上') },
+          { role: 'selectAll', label: label('全选', 'Select All', '全選') },
+        ],
+      },
+      {
+        role: 'window',
+        label: label('窗口', 'Window', '視窗'),
+        submenu: [
+          { role: 'minimize', label: label('最小化', 'Minimize', '縮到最小') },
+          { role: 'zoom', label: label('缩放', 'Zoom', '縮放') },
+          { role: 'close', label: label('关闭', 'Close', '關閉') },
+          { type: 'separator' },
+          { role: 'front', label: label('前置全部窗口', 'Bring All to Front', '將全部移至最上層') },
+        ],
+      },
+    ]
+  }
+  function rebuildMenus() {
+    if (mac) {
+      Menu.setApplicationMenu(Menu.buildFromTemplate(menuBar()))
+      app.dock?.setMenu(Menu.buildFromTemplate(commands()))
+    }
+    if (!tray) return
+    tray.setToolTip(label('无限战纪 · 战后复盘', 'ForeverLens · Raid review', '無限戰紀 · 戰後復盤'))
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        ...commands(),
+        { type: 'separator' },
+        { label: label('退出无限战纪', 'Quit ForeverLens', '離開無限戰紀'), click: () => app.quit() },
+      ]),
+    )
+  }
+  function register(prev) {
+    // Tests use isolated, unregistered keys unless explicitly testing the
+    // native shortcut path. A conflict never replaces the other program's key.
+    registered =
+      testing && !process.argv.includes('--test-keys')
+        ? { briefOK: true, mainOK: true }
+        : keys(globalShortcut, prev, config, { briefKey: togglePanel, mainKey: toggleMain })
+    rebuildMenus()
+  }
+  function stop() {
+    generation++
+    if (worker) {
+      void worker.terminate()
+      worker = undefined
+    }
+  }
+  function start() {
+    stop()
+    info = blank(config.enabled ? (config.directory ? 'starting' : 'missing') : 'off')
+    emit()
+    updatePanel()
+    if (!config.enabled || !config.directory) return
+    const serial = generation
+    const fault = () => {
+      if (serial !== generation || exiting) return
+      stop()
+      info = blank('error')
+      emit()
+      updatePanel()
+    }
+    try {
+      const src = app.isPackaged
+        ? path.join(process.resourcesPath, 'watcher.cjs')
+        : path.join(__dirname, '../dist/watcher.cjs')
+      worker = new Worker(src, { workerData: { directory: config.directory } })
+      worker.on('message', (message) => {
+        if (exiting || serial !== generation) return
+        if (message?.fault || !message?.info) {
+          fault()
+          return
+        }
+        const statusChanged = info.state !== message.info.state
+        info = message.info
+        emit(message.compressed)
+        if (statusChanged) updatePanel()
+      })
+      worker.on('error', fault)
+      worker.on('exit', fault)
+    } catch {
+      fault()
+    }
+  }
+  function change(patch, directory) {
+    const prev = config
+    const next = options(config, patch)
+    if (directory !== undefined) next.directory = directory
+    if (next.tray && !tray && !testing)
+      throw Error('无法使用系统托盘 / The system tray is not available.')
+    prefs.save(next)
+    config = next
+    // The bundle includes full-resolution textures. Checking it on every
+    // pin, language or shortcut change blocks the main process unnecessarily.
+    if (directory !== undefined) addon = addonInstalled()
+    if (
+      prev.briefKey !== next.briefKey ||
+      prev.mainKey !== next.mainKey ||
+      !registered.briefOK ||
+      !registered.mainOK
+    )
+      register(prev)
+    if (prev.pinned !== next.pinned) panel?.setAlwaysOnTop(next.pinned)
+    if (prev.enabled !== next.enabled || prev.directory !== next.directory) start()
+    else {
+      emit()
+      updatePanel()
+    }
+    rebuildMenus()
+    return state()
+  }
+  // A second, isolated preload only receives a bounded text-and-icons summary,
+  // and may request navigation in this already-open fight. No model or disk IPC.
+  ipcMain.handle('brief-command', (e, data) => {
+    if (
+      !panel ||
+      panel.isDestroyed() ||
+      e.sender !== panel.webContents ||
+      e.senderFrame !== panel.webContents.mainFrame ||
+      e.senderFrame?.url !== pathToFileURL(pocketPage).href
+    )
+      return
+    switch (data?.type) {
+      case 'open':
+        showLink(data.link)
+        break
+      case 'hide':
+        panel.hide()
+        stepAside()
+        break
+      case 'pin':
+        change({ pinned: !config.pinned })
+        break
+      case 'main':
+        panel.hide()
+        showMain()
+        break
+      case 'settings':
+        panel.hide()
+        showMain()
+        send('open-control')
+        break
+      case 'select':
+        if (typeof data.id === 'string' && brief?.fights.some((f) => f?.id === data.id))
+          send('brief-select', data.id)
+        break
+    }
+    return infoPanel()
+  })
+  // macOS keeps the program in the Dock, whose menu carries the tray's commands.
+  if (mac) config.tray = false
+  else if (!testing) {
+    try {
+      tray = new Tray(icon)
+      tray.on('double-click', showMain)
+      tray.on('click', showMain)
+    } catch {
+      // Keep all other preferences editable if tray support has disappeared.
+      config.tray = false
+    }
+  }
+  register()
+  win.on('close', (e) => {
+    if (!isClosing && !exiting && staysOpen({ testing, tray: config.tray, hasTray: !!tray })) {
+      e.preventDefault()
+      // A full-screen window leaves an empty space behind unless it steps out first.
+      if (mac && win.isFullScreen()) {
+        win.once('leave-full-screen', () => win.hide())
+        win.setFullScreen(false)
+      } else win.hide()
+      return
+    }
+    isClosing = true
+    dispose()
+  })
+  // Clicking the Dock icon brings the window back once it has been shown.
+  let presented = false
+  win.once('show', () => {
+    presented = true
+  })
+  app.on('activate', () => {
+    if (presented) showMain()
+  })
+  function dispose() {
+    if (exiting) return
+    exiting = true
+    clearTimeout(pendingTimer)
+    rememberBounds()
+    stop()
+    globalShortcut.unregisterAll()
+    tray?.destroy()
+    if (panel && !panel.isDestroyed()) panel.destroy()
+  }
+  app.on('before-quit', dispose)
+  app.on('second-instance', showMain)
+  function resetPage() {
+    cancelRequest()
+    if (!initialized) return
+    stop()
+    initialized = false
+    brief = null
+    info = blank('off')
+    updatePanel()
+  }
+  win.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) resetPage()
+  })
+  win.webContents.on('render-process-gone', resetPage)
+  return {
+    desktop: () => {
+      if (!initialized) {
+        initialized = true
+        start()
+      }
+      return state()
+    },
+    desktopSettings: (p) => change(p),
+    addonAction: (action) => {
+      try {
+        if (action === 'install') companion.install(config.directory, bundle)
+        else if (action !== 'check') {
+          const folder = companion.openable(config.directory, bundle, action)
+          if (!testing) shell.showItemInFolder(folder)
+        }
+      } finally {
+        addon = addonInstalled()
+        emit()
+      }
+      return state()
+    },
+    rescan: () => {
+      addon = addonInstalled()
+      start()
+      return state()
+    },
+    directory: async (auto) => {
+      if (auto === true) {
+        const found = !testing && detectDirectory()
+        if (!found)
+          throw Error('未找到无限服 Logs 文件夹 / Choose the Forever Logs folder manually.')
+        return change({ enabled: true }, found)
+      }
+      if (auto !== undefined && auto !== false) throw Error('无效设置 / Invalid preferences.')
+      const page = win.webContents.mainFrame
+      const picked = await dialog.showOpenDialog(win, {
+        title: '魔兽世界无限 · Logs',
+        defaultPath: config.directory || undefined,
+        properties: ['openDirectory', 'dontAddToRecent'],
+      })
+      if (!canSend() || win.webContents.mainFrame !== page || picked.canceled || !picked.filePaths.length)
+        return state()
+      return change({ enabled: true }, logsWithin(picked.filePaths[0]))
+    },
+    quick: () => openPanel(),
+    brief: (packet) => {
+      if (packet?.data === null) {
+        brief = null
+        updatePanel()
+        return
+      }
+      const summary = packet?.data
+      if (
+        typeof summary?.id !== 'string' || !summary.id ||
+        !Number.isFinite(summary.duration) || summary.duration < 0 ||
+        !Array.isArray(summary.team) || !Array.isArray(summary.deaths) ||
+        !Array.isArray(summary.fights) || !summary.fights.some((f) => f?.id === summary.id) ||
+        JSON.stringify(summary).length > 1600000
+      )
+        throw Error('Invalid brief')
+      brief = summary
+      updatePanel()
+      if (
+        config.autoPop &&
+        packet.notify === true &&
+        brief.result === 'wipe' &&
+        !brief.example &&
+        brief.id !== lastPopped
+      ) {
+        lastPopped = brief.id
+        openPanel(false)
+      }
+    },
+  }
+}
+module.exports = { desktop }

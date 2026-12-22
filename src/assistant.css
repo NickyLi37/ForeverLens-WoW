@@ -1,0 +1,44 @@
+/* Review assistant. */
+.providerRow > span {
+  overflow-wrap: anywhere;
+}
+.answer b {
+  display: block;
+  font-weight: 600;
+  color: light-dark(#1f558c, #87b9eb);
+  font-size: 12px;
+  margin-bottom: var(--space-4);
+}
+.assistant .warn {
+  margin: var(--space-6) 0 0;
+}
+@media (max-width: 900px) {
+  .quickPrompts {
+    grid-template-columns: 1fr;
+  }
+}
+
+.assistant .send-review {
+  margin: var(--space-4) 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.assistant .send-review p { margin: 0; }
+.send-review code {
+  display: block;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.assistant .send-review label {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  line-height: 1.6;
+  font-size: 13px;
+  color: var(--text);
+  margin-top: 10px;
+}
+.send-review input { flex: none; margin: 4px 0; accent-color: var(--accent); }

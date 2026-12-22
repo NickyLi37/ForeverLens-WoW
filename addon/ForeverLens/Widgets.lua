@@ -1,0 +1,525 @@
+-- Drawing kit shared by every page: palette, lines of one physical pixel,
+-- square icons, text, buttons and the tooltip. No page knows a colour value.
+local _, F = ...
+if not F.active then return end
+local T = F.T
+local K, ui = {}, {}
+F.kit, F.ui = K, ui
+
+-- Each painted region remembers its palette key. A theme switch repaints
+-- the same frames, so the pool never grows.
+local shades, painted, themed = {}, {}, nil
+local function shade(key)
+    local set = F.db and F.db.light and F.palette.light or F.palette.dark
+    local hex = set[key] or F.palette.dark[key]
+    local c = shades[hex]
+    if not c then
+        c = {tonumber(hex:sub(1,2),16)/255, tonumber(hex:sub(3,4),16)/255, tonumber(hex:sub(5,6),16)/255}
+        shades[hex] = c
+    end
+    return c[1], c[2], c[3]
+end
+local function apply(region, how)
+    local r, g, b = shade(how[2])
+    if how[1] == 1 then region:SetColorTexture(r, g, b, how[3] or 1)
+    elseif how[1] == 2 then region:SetTextColor(r, g, b)
+    else region:SetVertexColor(r, g, b, how[3] or 1) end
+end
+local function paint(region, mode, key, alpha)
+    local how = painted[region]
+    if how and how[1] == mode and how[2] == key and how[3] == alpha then return end
+    how = {mode, key, alpha}
+    painted[region] = how
+    apply(region, how)
+end
+function K.fill(tex, key, alpha) paint(tex, 1, key, alpha) end
+function K.ink(text, key) paint(text, 2, key) end
+function K.tint(tex, key, alpha) paint(tex, 3, key, alpha) end
+function K.retheme()
+    local now = F.db and F.db.light or false
+    if themed == now then return end
+    themed = now
+    for region, how in pairs(painted) do apply(region, how) end
+end
+-- Class colour is for bars only. Names keep the text colour.
+function K.classFill(tex, row, alpha, fallback)
+    local class = row and row.class
+    local hex = F.db.light and class and F.palette.classLight[class]
+    local c = not hex and class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if c then
+        painted[tex] = nil
+        tex:SetColorTexture(c.r, c.g, c.b, alpha)
+    elseif hex then
+        painted[tex] = nil
+        tex:SetColorTexture(tonumber(hex:sub(1,2),16)/255, tonumber(hex:sub(3,4),16)/255, tonumber(hex:sub(5,6),16)/255, alpha)
+    else K.fill(tex, fallback or "power", alpha) end
+end
+
+-- Every anchor is a top-left offset from the parent. The offline preview
+-- draws the same numbers the client receives.
+function K.put(region, parent, x, y, w, h)
+    region:ClearAllPoints()
+    region:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+    if w then region:SetSize(w, h) end
+end
+function K.frame(kind, parent, x, y, w, h, name)
+    local box = CreateFrame(kind, name, parent)
+    box:SetSize(w, h)
+    box:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+    return box
+end
+function K.block(parent, x, y, w, h, key, layer, alpha)
+    local tex = parent:CreateTexture(nil, layer or "BACKGROUND")
+    tex:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+    tex:SetSize(w, h)
+    if key then K.fill(tex, key, alpha) end
+    return tex
+end
+
+-- A border one UI unit thick covers 1 or 2 screen pixels depending on where
+-- it lands. Size it to whole pixels when the client says how big one is.
+local unit, lines, boxes, icons = 1, {}, {}, {}
+function K.px() return unit end
+local function outline(box)
+    local w, h, e = box.bw, box.bh, box.edges
+    K.put(e[1], box, 0, 0, w, unit)
+    K.put(e[2], box, 0, h-unit, w, unit)
+    K.put(e[3], box, 0, unit, unit, h-2*unit)
+    K.put(e[4], box, w-unit, unit, unit, h-2*unit)
+end
+local function inset(ic)
+    K.put(ic.tex, ic.parent, ic.x+unit, ic.y+unit, ic.size-2*unit, ic.size-2*unit)
+end
+function K.rescale()
+    local root, util = ui.root or ui.glance, PixelUtil
+    local scale = root and F.number(F.call(root.GetEffectiveScale, root))
+    local size = util and scale and scale > 0 and F.number(F.call(util.GetNearestPixelSize, 1, scale, 1))
+    size = size and size > 0 and size < 4 and size or 1
+    K.snapped = util and scale and size ~= 1 or false
+    if size == unit then return end
+    unit = size
+    for _, tex in ipairs(lines) do
+        if tex.upright then tex:SetWidth(unit) else tex:SetHeight(unit) end
+    end
+    for _, box in ipairs(boxes) do outline(box) end
+    for _, ic in ipairs(icons) do inset(ic) end
+end
+function K.line(parent, x, y, length, upright, key, layer)
+    local tex = K.block(parent, x, y, upright and unit or length, upright and length or unit, key or "hair", layer or "BORDER")
+    tex.upright = upright or false
+    lines[#lines+1] = tex
+    return tex
+end
+function K.edge(box, w, h, key, layer)
+    box.bw, box.bh, box.edges = w, h, {}
+    for i = 1, 4 do box.edges[i] = K.block(box, 0, 0, 1, 1, key or "line", layer or "BORDER") end
+    outline(box)
+    boxes[#boxes+1] = box
+    return box
+end
+function K.edgeInk(box, key)
+    for _, tex in ipairs(box.edges) do K.fill(tex, key) end
+end
+function K.panel(parent, x, y, w, h, fill, edge, kind)
+    local box = K.frame(kind or "Frame", parent, x, y, w, h)
+    if fill then box.bg = K.block(box, 0, 0, w, h, fill) end
+    if edge then K.edge(box, w, h, edge) end
+    return box
+end
+function K.resize(box, w, h)
+    box:SetSize(w, h)
+    if box.bg then box.bg:SetSize(w, h) end
+    if box.hover then box.hover:SetSize(w, h) end
+    if box.edges then
+        box.bw, box.bh = w, h
+        outline(box)
+    end
+end
+
+function K.text(parent, x, y, w, h, value, size, key, align, wrap)
+    local s = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    s:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+    local face = GameFontNormal:GetFont()
+    if face then s:SetFont(face, size or 12, "") end
+    s:SetSize(w, h)
+    s:SetJustifyH(align or "LEFT")
+    s:SetJustifyV("MIDDLE")
+    s:SetWordWrap(wrap or false)
+    if s.SetShadowOffset then s:SetShadowOffset(0, 0) end
+    K.ink(s, key or "text")
+    s:SetText(value or "")
+    return s
+end
+function K.say(label, value, key)
+    label:SetText(value or "")
+    if key then K.ink(label, key) end
+end
+-- Names that come from the game (members, spells, items, bosses) can be any
+-- length. The client cuts them with an ellipsis; a tooltip carries the rest.
+function K.elide(label)
+    label.elide = true
+    return label
+end
+-- The client measures a string exactly. Tests and the offline preview have
+-- no font engine, so they budget by script: one em for CJK, about half otherwise.
+local probe
+local function estimate(value, size)
+    local total, i, n = 0, 1, #value
+    while i <= n do
+        local b = value:byte(i)
+        if b >= 240 then total, i = total+1, i+4
+        elseif b >= 226 then total, i = total+1, i+3
+        elseif b >= 224 then total, i = total+.66, i+3
+        elseif b >= 208 then total, i = total+.68, i+2
+        elseif b >= 194 then total, i = total+.62, i+2
+        else
+            local c = value:sub(i, i)
+            if c:find("[MW@%%]") then total = total+.92
+            elseif c:find("[%u%dmw&]") then total = total+.72
+            elseif c:find("[ ijlIft%.,:;'|!%(%)%[%]/]") then total = total+.36
+            else total = total+.58 end
+            i = i+1
+        end
+    end
+    return total*size
+end
+function K.measure(value, size)
+    size = size or 12
+    if not probe then
+        probe = UIParent:CreateFontString(nil, "BACKGROUND", "GameFontNormal")
+        probe:Hide()
+    end
+    local width
+    local read = probe.GetUnboundedStringWidth or probe.GetStringWidth
+    if read then
+        local face = GameFontNormal:GetFont()
+        if face then probe:SetFont(face, size, "") end
+        probe:SetText(value)
+        width = F.number(F.call(read, probe))
+    end
+    if not width or width <= 0 then width = estimate(value, size) end
+    return math.ceil(width)
+end
+
+-- Height of a wrapped paragraph at a given width. The client knows it
+-- exactly; elsewhere the estimate leaves room for words that break early.
+function K.fit(label, value, width, size)
+    -- Tall enough that the box itself never cuts the text being measured.
+    label:SetSize(width, 2000)
+    label:SetText(value)
+    local tall = label.GetStringHeight and F.number(F.call(label.GetStringHeight, label))
+    if not tall or tall <= 0 then
+        local lines = 0
+        for part in (value .. "\n"):gmatch("(.-)\n") do
+            lines = lines+math.max(1, math.ceil(K.measure(part, size)/(width*.93)))
+        end
+        tall = lines*(size+3)
+    end
+    return math.ceil(tall)
+end
+
+-- Square icons with a border. The image is cropped inside the game's own
+-- frame art; nothing is masked, so nothing depends on mask texture coordinates.
+local Icon = {}
+Icon.__index = Icon
+function Icon:SetShown(shown)
+    self.edge:SetShown(shown)
+    self.tex:SetShown(shown)
+end
+function Icon:Show() self:SetShown(true) end
+function Icon:Hide() self:SetShown(false) end
+function Icon:Move(x, y)
+    self.x, self.y = x, y
+    K.put(self.edge, self.parent, x, y, self.size, self.size)
+    inset(self)
+end
+function Icon:File(file)
+    self.tex:SetTexture(file or 134400)
+    self.tex:SetTexCoord(.07, .93, .07, .93)
+end
+function Icon:Tile(name, index, columns, rows)
+    local x, y = index%columns, math.floor(index/columns)
+    self.tex:SetTexture(F.art .. name)
+    self.tex:SetTexCoord((x+.02)/columns, (x+.98)/columns, (y+.02)/rows, (y+.98)/rows)
+end
+local classTiles = {
+    MAGE=0, DRUID=1, HUNTER=2, PALADIN=3, PRIEST=4, ROGUE=5, SHAMAN=6, WARLOCK=7, WARRIOR=8,
+}
+function Icon:Unit(row)
+    local index = classTiles[row.class]
+    if not row.icon and index then self:Tile("Glyphs", index, 16, 2) else self:File(row.icon) end
+end
+function Icon:Boss(boss)
+    if not boss then
+        self.tex:SetTexture(F.icon)
+        self.tex:SetTexCoord(0, 1, 0, 1)
+    elseif boss.face then self:Tile("RaidFaces", boss.face-1, 8, 4)
+    else
+        local n = boss.portrait-1
+        self:Tile("DungeonFaces" .. (n < 128 and "1" or "2"), n%128, 16, 8)
+    end
+end
+function K.icon(parent, x, y, size, layer)
+    local ic = setmetatable({parent=parent, x=x, y=y, size=size}, Icon)
+    ic.edge = K.block(parent, x, y, size, size, "line", layer or "ARTWORK")
+    ic.tex = parent:CreateTexture(nil, "OVERLAY")
+    inset(ic)
+    icons[#icons+1] = ic
+    return ic
+end
+-- White line art from the glyph sheet, tinted with a palette key.
+K.glyphs = {caret=9, settings=10, check=11, fold=12, prev=13, next=14, search=15, refresh=29, close=30}
+function K.reglyph(tex, name)
+    local index = K.glyphs[name] or name
+    local column, line = index%16, math.floor(index/16)
+    tex:SetTexCoord((column+.02)/16, (column+.98)/16, (line+.02)/2, (line+.98)/2)
+end
+function K.glyph(parent, name, x, y, size, key)
+    local tex = parent:CreateTexture(nil, "ARTWORK")
+    tex:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+    tex:SetSize(size, size)
+    tex:SetTexture(F.art .. "Glyphs")
+    K.reglyph(tex, name)
+    K.tint(tex, key or "muted")
+    return tex
+end
+
+-- One tooltip owner at a time. Rows are reused, so the text under a
+-- stationary cursor can change without another OnEnter.
+local pointed, tipText, tipItem
+local function inspectItem(b)
+    return b.inspect and not F.locked() and b.itemID or nil
+end
+local function ownsTip(b)
+    local tip = GameTooltip
+    if not tip then return false end
+    local owned = F.call(tip.IsOwned, tip, b)
+    if owned == nil then return F.call(tip.GetOwner, tip) == b end
+    return owned
+end
+local function nativeItem(tip, set, value, id)
+    if not set then return false end
+    F.call(tip.ClearLines, tip)
+    local ok, result = pcall(set, tip, value)
+    if not ok or F.plain(result) == false then return false end
+    -- A cache miss can leave just the title or the loading placeholder.
+    if tip.NumLines and (F.number(F.call(tip.NumLines, tip)) or 0) < 2 then return false end
+    if tip.GetItem then
+        local read, _, link, itemID = pcall(tip.GetItem, tip)
+        if read then
+            local text = F.text(link)
+            local shown = F.number(itemID) or (text and tonumber(text:match("item:(%d+)") or ""))
+            if shown and shown ~= id then return false end
+        end
+    end
+    return true
+end
+local function showTip(b)
+    local tip = GameTooltip
+    if not tip or not pcall(tip.SetOwner, tip, b, b.tipSide or "ANCHOR_RIGHT") then return end
+    pointed, tipText, tipItem = b, b.tip, inspectItem(b)
+    local native = tipItem and (nativeItem(tip, tip.SetItemByID, tipItem, tipItem)
+        or nativeItem(tip, tip.SetHyperlink, "item:" .. tipItem, tipItem))
+    if not native then
+        F.call(tip.ClearLines, tip)
+        F.call(tip.SetText, tip, tipText, 1, .92, .75, 1, true)
+        if tipItem and (tip.SetItemByID or tip.SetHyperlink) then b:loadDetails() end
+    end
+    F.call(tip.Show, tip)
+end
+local function leave(b)
+    if b.hover then b.hover:Hide() end
+    if pointed == b then
+        pointed, tipText, tipItem = nil, nil, nil
+        local tip = GameTooltip
+        if ownsTip(b) and not pcall(tip.Hide, tip) and tip == GameTooltip and ownsTip(b) then
+            -- A tooltip hook may have failed or transferred ownership.
+            F.call(tip.SetShown, tip, false)
+        end
+    end
+end
+local function enter(b)
+    if not b:IsEnabled() then return end
+    if b.hover then
+        b.hover:SetAlpha(1)
+        b.hover:Show()
+    end
+    if b.tip and GameTooltip then showTip(b) end
+end
+K.enter, K.leave = enter, leave
+function K.pointed() return pointed end
+function K.forgetItem(id)
+    if pointed and pointed.itemID == id then tipItem = nil end
+end
+function K.dropTip()
+    if pointed then leave(pointed) end
+end
+function K.syncTip()
+    local b = pointed
+    if not b then return end
+    if not b.tip or not b:IsEnabled() or not b:IsVisible() then leave(b)
+    elseif (b.tip ~= tipText or inspectItem(b) ~= tipItem) and ownsTip(b) then showTip(b) end
+end
+
+-- Buttons. "plain" has no resting fill; "control" is a bordered field.
+function K.button(parent, x, y, w, h, value, action, tip, look)
+    local b = K.frame("Button", parent, x, y, w, h)
+    if look ~= "plain" then b.bg = K.block(b, 0, 0, w, h, "surface") end
+    b.hover = K.block(b, 0, 0, w, h, "text", "HIGHLIGHT", .08)
+    b.hover:Hide()
+    if look == "control" then K.edge(b, w, h, "line") end
+    b.caption = K.text(b, 4, 0, w-8, h, value, 12, "text", "CENTER")
+    b.tip = tip
+    b:SetScript("OnEnter", enter)
+    b:SetScript("OnLeave", leave)
+    b:SetScript("OnHide", leave)
+    b:SetScript("OnClick", action)
+    return b
+end
+function K.can(b, enabled)
+    b:SetEnabled(enabled and true or false)
+    b:SetAlpha(enabled and 1 or .45)
+    if not enabled then leave(b) end
+end
+function K.iconButton(parent, x, y, size, name, action, tip, look)
+    local b = K.button(parent, x, y, size, size, "", action, tip, look or "plain")
+    local inner = size-8
+    b.glyph = K.glyph(b, name, 4, 4, inner, "secondary")
+    return b
+end
+-- Text followed by a chevron, for jumps to another page.
+function K.link(parent, x, y, h, value, action, tip, key)
+    local w = K.measure(value, 12)+16
+    local b = K.button(parent, x, y, w, h, value, action, tip, "plain")
+    K.put(b.caption, b, 0, 0, w-12, h)
+    b.caption:SetJustifyH("LEFT")
+    K.ink(b.caption, key or "accent")
+    b.glyph = K.glyph(b, "next", w-11, (h-10)/2, 10, key or "accent")
+    return b
+end
+function K.relabel(b, value, limit)
+    local w = math.min(K.measure(value, 12)+16, limit or 2000)
+    b.caption:SetText(value)
+    K.resize(b, w, b:GetHeight())
+    K.put(b.caption, b, 0, 0, w-12, b:GetHeight())
+    K.put(b.glyph, b, w-11, (b:GetHeight()-10)/2, 10, 10)
+    return w
+end
+
+-- A row of choices inside one border. Widths follow the labels, so no
+-- language needs its own layout.
+function K.segment(parent, x, y, h, labels, pick, pad)
+    local box = K.panel(parent, x, y, 10, h, "panel", "line")
+    box.items, box.pick = {}, pick
+    local at = 1
+    for i, value in ipairs(labels) do
+        local w = K.measure(value, 12)+(pad or 16)
+        local b = K.button(box, at, 1, w, h-2, value, function() pick(i) end, nil, "plain")
+        b.bg = K.block(b, 0, 0, w, h-2, "surface")
+        box.items[i] = b
+        at = at+w
+    end
+    K.resize(box, at+1, h)
+    box.width = at+1
+    return box
+end
+function K.choose(box, index)
+    for i, b in ipairs(box.items) do
+        b.bg:SetShown(i == index)
+        K.ink(b.caption, i == index and "text" or "muted")
+    end
+end
+
+-- The list shows a fixed pool of rows and moves an offset. The thumb only
+-- says where the window sits; the wheel does the scrolling.
+function K.thumb(parent, x, y, h)
+    local t = {h=h, x=x, y=y, parent=parent}
+    t.track = K.block(parent, x, y, 3, h, "hair", "ARTWORK")
+    t.bar = K.block(parent, x, y, 3, h, "line", "OVERLAY")
+    return t
+end
+function K.slide(t, offset, visible, total)
+    local shown = total > visible
+    t.track:SetShown(shown)
+    t.bar:SetShown(shown)
+    if not shown then return end
+    local size = math.max(12, t.h*visible/total)
+    K.put(t.bar, t.parent, t.x, t.y+(t.h-size)*offset/(total-visible), 3, size)
+end
+function K.wheel(frame, move)
+    frame:EnableMouseWheel(true)
+    frame:SetScript("OnMouseWheel", function(_, delta) move(delta > 0 and -1 or 1) end)
+end
+function K.clamp(offset, visible, total)
+    return math.max(0, math.min(offset or 0, total-visible))
+end
+
+-- The field grows leftwards to show its whole hint.
+function K.search(parent, right, y, w, h, hint, changed, submit)
+    w = math.max(w, K.measure(hint, 12)+48)
+    local field = K.panel(parent, right-w, y, w, h, "panel", "line")
+    field.wide = w
+    K.glyph(field, "search", 5, (h-12)/2, 12, "faint")
+    field.prompt = K.text(field, 22, 0, w-42, h, hint, 12, "faint")
+    -- The field ends where the clear button begins, so a click there has one owner.
+    local box = K.frame("EditBox", field, 22, 0, w-h-21, h)
+    field.search, field.query = box, ""
+    box:SetAutoFocus(false)
+    box:SetFont(GameFontNormal:GetFont(), 12, "")
+    -- A field without a template types in white, which the light theme cannot show.
+    K.ink(box, "text")
+    box:SetMaxLetters(56)
+    field.clear = K.iconButton(field, w-h+1, 1, h-2, "close", function()
+        box:SetText("")
+        box:SetFocus()
+    end, T("清除搜索","Clear search"))
+    field.clear:Hide()
+    box:SetScript("OnTextChanged", function(self, byUser)
+        local raw = F.text(self:GetText()) or ""
+        field.prompt:SetShown(raw == "")
+        field.clear:SetShown(raw ~= "")
+        field.query = F.nameKey(raw)
+        changed(byUser)
+    end)
+    box:SetScript("OnEscapePressed", function(self)
+        if self:GetText() ~= "" then self:SetText("") end
+        self:ClearFocus()
+    end)
+    box:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+        if submit then submit() end
+    end)
+    field:SetScript("OnHide", function() box:ClearFocus() end)
+    return field
+end
+
+-- A switch is two squares: nothing in it needs a rounded mask.
+function K.switch(parent, x, y, action)
+    local b = K.button(parent, x, y, 30, 16, "", action, nil, "plain")
+    b.track = K.block(b, 0, 0, 30, 16, "line")
+    b.knob = K.block(b, 2, 2, 12, 12, "text", "ARTWORK")
+    return b
+end
+function K.flip(b, on)
+    K.fill(b.track, on and "accent" or "line")
+    K.fill(b.knob, on and "onAccent" or "muted")
+    K.put(b.knob, b, on and 16 or 2, 2, 12, 12)
+    b.on = on
+end
+
+-- A popover sits above its page. The catcher beneath it turns a click
+-- anywhere else into "close".
+function K.popover(root, x, y, w, h, close)
+    local catcher = K.frame("Button", root, 0, 0, root:GetWidth(), root:GetHeight())
+    catcher:SetFrameLevel(root:GetFrameLevel()+40)
+    -- The control that opened the popover is drawn as open until the next draw.
+    catcher:SetScript("OnClick", function()
+        close()
+        F.draw()
+    end)
+    catcher:Hide()
+    local box = K.panel(catcher, x, y, w, h, "panel", "line")
+    box:EnableMouse(true)
+    box.catcher = catcher
+    return box
+end

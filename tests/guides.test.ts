@@ -1,0 +1,373 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { catalog, clientCatalog, identifyBoss } from '../src/catalog.ts'
+import {
+  guides,
+  guideFor,
+  roles,
+  links,
+  guideTerms,
+  matchingEvents,
+  mechanicTags,
+  audiences,
+  concerns,
+  mechanicUses,
+  type Mechanic,
+} from '../src/guidebook.ts'
+import type { Fight } from '../src/model.ts'
+import { abilityMatch } from '../src/abilityNames.ts'
+
+const { referenceURL } = createRequire(import.meta.url)('../desktop/guide-links.cjs')
+
+test('图鉴覆盖所有独立遭遇和三种职责，双语条目及来源不缺项', () => {
+  assert.deepEqual(Object.keys(guides).sort(), clientCatalog.map((c) => String(c.encounter)).sort())
+  assert.deepEqual(roles, ['tank', 'dps', 'heal'])
+  const referenced = new Set<string>()
+  for (const { encounter, raid } of clientCatalog) {
+    const a = guides[encounter]
+    if (encounter !== 3312) assert.equal(guideFor(encounter), a)
+    assert.ok(a, String(encounter))
+    assert.ok(!('general' in a || 'lead' in a))
+    for (const r of roles) {
+      const [cn, en]: [string, string] = a[r]
+      assert.equal(a[r].length, 2)
+      assert.match(cn, /\p{Script=Han}/u)
+      assert.doesNotMatch(en, /\p{Script=Han}/u)
+      assert.equal(cn.trim(), cn)
+      assert.equal(en.trim(), en)
+      assert.ok(cn.length <= 60 && en.length > 6 && en.length <= 190, encounter + ' ' + r)
+    }
+    assert.ok(a.sources.length >= 2)
+    if (raid) assert.ok(a.sources.includes('hotfix') && a.sources.length >= 3)
+    assert.equal(a.sources.length, new Set(a.sources).size)
+    a.sources.forEach((k) => referenced.add(k))
+    const labels = new Set()
+    for (const [cn, en] of a.focus || []) {
+      assert.ok(cn && en)
+      assert.equal(labels.has(cn), false)
+      labels.add(cn)
+      if (encounter !== 3312) assert.ok(guideTerms(encounter).includes(en))
+    }
+  }
+  assert.deepEqual([...referenced].sort(), Object.keys(links).sort())
+  assert.equal(guideFor(-1), undefined)
+  assert.equal(guides[3312].status, 'unverified')
+  assert.equal(guideFor(3312), undefined)
+  assert.equal(guideTerms(3312), '')
+  assert.equal(guideFor(3760)?.status, 'legacy')
+})
+
+test('桌面端只接受静态资料键，不接收外部网址、参数或原型键', () => {
+  for (const [k, url] of Object.entries(links)) {
+    assert.equal(referenceURL('guide:' + k), new URL(url).href, k)
+    assert.equal(new URL(url).protocol, 'https:')
+    assert.doesNotMatch(url, /localhost|file:|[?#@]/i)
+  }
+  for (const bad of [
+    'https://www.method.gg',
+    'guide:',
+    'guide:constructor',
+    'guide:__proto__',
+    'guide:hotfix#x',
+    'guide:hotfix/a',
+    'guide:hotfix?player=x',
+    'guide:../../etc',
+    'guide:javascript:alert',
+    'guide:hotfix\n',
+    42,
+    null,
+    {},
+  ])
+    assert.equal(referenceURL(bad), undefined)
+})
+
+test('同名技能按遭遇区分，客户端和首领实体别名指向同一场战斗', () => {
+  assert.ok(guideTerms(343).includes('Sacrifice'))
+  assert.ok(guideTerms(2734).includes('Immolate'))
+  for (const name of ['The Butcher', '屠夫', 'The Baron', '男爵']) {
+    const entry = identifyBoss({ encounter: 0, mapId: 2999, name, result: 'kill' })
+    assert.equal(entry?.encounter, 3355)
+    assert.equal(entry?.npc, 250660)
+  }
+})
+
+test('同一遭遇内只列敌对技能和被打断、被驱散的法术，保留同名不同编号和第一次时间', () => {
+  const f = {
+    encounter: 3341,
+    name: 'Test',
+    result: 'kill',
+    actors: [
+      { id: 1, kind: 'player' },
+      { id: 2, kind: 'boss' },
+      { id: 3, kind: 'enemy' },
+    ],
+    events: [
+      { kind: 'cast', src: 1, dst: 2, spell: '星辰坠落', spellId: 1, t: 1 },
+      { kind: 'cast', src: 2, dst: 1, spell: '星辰坠落', spellId: 1295752, t: 2 },
+      { kind: 'hit', src: 2, dst: 1, spell: 'Starfall', spellId: 1295752, t: 3 },
+      { kind: 'hit', src: 3, dst: 1, spell: 'starfall', spellId: 12, t: 4 },
+      {
+        kind: 'interrupt',
+        src: 1,
+        dst: 3,
+        spell: 'Kick',
+        spellId: 6,
+        extra: '奇点',
+        extraId: 17,
+        t: 6,
+      },
+      {
+        kind: 'dispel',
+        src: 1,
+        dst: 3,
+        spell: 'Purge',
+        spellId: 4,
+        extra: 'Lunar Mark',
+        extraId: 24,
+        t: 7,
+      },
+      {
+        kind: 'dispel',
+        src: 1,
+        dst: 1,
+        spell: 'Cure',
+        spellId: 8,
+        extra: 'Lunar Mark',
+        extraId: 25,
+        t: 8,
+      },
+    ],
+  } as unknown as Fight
+  assert.deepEqual(
+    matchingEvents(3341, f).map(({ id, count, t }) => [id, count, t]),
+    [
+      [1295752, 2, 2],
+      [17, 1, 6],
+      [24, 1, 7],
+      [12, 1, 4],
+    ],
+  )
+  assert.deepEqual(matchingEvents(3348, f), [])
+  assert.deepEqual(matchingEvents(3341, { ...f, result: 'pack' }), [])
+  assert.deepEqual(matchingEvents(3341), [])
+})
+
+test('扩充攻略的提醒、技能卡、阶段和开打前准备结构完整，长度适合界面', () => {
+  const han = /\p{Script=Han}/u
+  const pair = (value: unknown, zh: number, en: number, where: string) => {
+    assert.ok(Array.isArray(value) && value.length === 2, where)
+    const [cn, eng] = value as [string, string]
+    assert.equal(typeof cn, 'string', where)
+    assert.equal(typeof eng, 'string', where)
+    assert.equal(cn.trim(), cn, where)
+    assert.equal(eng.trim(), eng, where)
+    assert.match(cn, han, where)
+    assert.doesNotMatch(eng, han, where)
+    assert.ok(cn.length <= zh, where + ' 中文 ' + cn.length + ' > ' + zh)
+    assert.ok(eng.length > 2 && eng.length <= en, where + ' English ' + eng.length + ' > ' + en)
+  }
+  let detailed = 0
+  for (const [id, a] of Object.entries(guides)) {
+    if (a.evidence !== undefined) assert.ok(['log', 'sources'].includes(a.evidence), id)
+    if (a.prep) pair(a.prep, 70, 200, id + ' prep')
+    if (a.alerts) {
+      assert.ok(a.alerts.length >= 2 && a.alerts.length <= 4, id + ' alerts')
+      a.alerts.forEach((x, i) => pair(x, 48, 150, id + ' alert ' + i))
+      assert.equal(new Set(a.alerts.map((x) => x[0])).size, a.alerts.length, id)
+    }
+    if (a.phases) {
+      assert.ok(a.phases.length >= 2 && a.phases.length <= 4, id + ' phases')
+      a.phases.forEach((x, i) => {
+        pair(x.name, 16, 44, id + ' phase name ' + i)
+        pair(x.text, 70, 200, id + ' phase ' + i)
+      })
+    }
+    if (!a.mechanics) continue
+    detailed++
+    assert.ok(a.mechanics.length >= 3 && a.mechanics.length <= 8, id + ' mechanics')
+    const owned = new Set<number>(),
+      names = new Set<string>()
+    a.mechanics.forEach((m, i) => {
+      const where = id + ' mechanic ' + i
+      pair(m.name, 16, 44, where + ' name')
+      pair(m.what, 70, 200, where + ' what')
+      pair(m.how, 70, 200, where + ' how')
+      assert.equal(names.has(m.name[0]), false, where + ' 重名')
+      names.add(m.name[0])
+      if (m.who) assert.ok(audiences.includes(m.who), where)
+      for (const tag of m.tags || []) assert.ok(mechanicTags.includes(tag), where + ' ' + tag)
+      assert.equal(new Set(m.tags).size, (m.tags || []).length, where)
+      assert.ok((m.tags || []).length <= 3, where + ' 标签过多')
+      for (const spell of m.ids || []) {
+        assert.ok(Number.isInteger(spell) && spell > 0, where)
+        // One spell belongs to one card, otherwise the pull lookup is ambiguous.
+        assert.equal(owned.has(spell), false, where + ' 重复技能编号 ' + spell)
+        owned.add(spell)
+      }
+    })
+  }
+  assert.ok(detailed >= 23)
+  // Every raid boss carries the full guide: warnings, a setup line and at least three cards.
+  for (const { encounter, raid } of catalog) {
+    if (!raid) continue
+    const a = guideFor(encounter)!
+    assert.ok(a.alerts && a.alerts.length >= 2, encounter + ' alerts')
+    assert.ok(a.mechanics && a.mechanics.length >= 3, encounter + ' mechanics')
+    assert.ok(a.prep, encounter + ' prep')
+    assert.ok(a.evidence, encounter + ' evidence')
+  }
+})
+
+test('阶段触发条件写法合法，施法编号有出处，血量阈值逐段下降，未核对的只用攻略写明的数值', () => {
+  // Seen opening the phase in recorded pulls, but not an ability with a card of its own.
+  const uncarded: Record<number, number[]> = {
+    3349: [1269150], // Wild Form starts its 15-second transition
+    3340: [1272794], // Elune's Blessing moving onto Sylvestris
+    3341: [1271632], // Astral Bulwark, the cast that leads into Lunar Cascade
+  }
+  const keys = ['hp', 'unit', 'cast', 'time', 'every', 'for', 'final', 'approx']
+  const several = (v: number | number[]) => (Array.isArray(v) ? v : [v])
+  let drawn = 0
+  for (const [id, a] of Object.entries(guides)) {
+    if (!a.phases) {
+      assert.equal(uncarded[+id], undefined, id)
+      continue
+    }
+    const carded = new Set(a.mechanics?.flatMap((m) => m.ids || []))
+    const used = new Set<number>()
+    const floor = new Map<number, number>()
+    const numbers = (text: string) => (text.match(/\d+/g) || []).map(Number)
+    const written = a.phases.flatMap((p) => numbers(p.name[0] + p.text[0]))
+    a.phases.forEach((p, i) => {
+      const w = p.when
+      const where = id + ' phase ' + i + ' when'
+      if (w === undefined) return
+      assert.ok(w && typeof w === 'object' && !Array.isArray(w), where)
+      for (const k of Object.keys(w)) assert.ok(keys.includes(k), where + ' 未知字段 ' + k)
+      const kinds = +(w.hp !== undefined) + +(w.cast !== undefined) + +(w.time !== undefined)
+      assert.ok(kinds === 1 || (kinds === 0 && w.unit !== undefined), where + ' 只能有一种触发')
+      if (w.unit !== undefined) {
+        assert.ok(Number.isInteger(w.unit) && w.unit > 0, where)
+        assert.ok(w.cast === undefined && w.time === undefined, where + ' unit 只配 hp')
+      }
+      if (w.hp !== undefined) {
+        assert.ok(typeof w.hp === 'number' && w.hp >= 0 && w.hp < 100, where)
+        assert.ok(i > 0, where + ' 首个阶段从开战算起')
+        const whose = w.unit || 0
+        assert.ok(w.hp < (floor.get(whose) ?? 100), where + ' 阈值应逐段下降')
+        floor.set(whose, w.hp)
+      }
+      if (w.cast !== undefined) {
+        assert.ok(several(w.cast).length > 0, where)
+        for (const spell of several(w.cast)) {
+          assert.ok(Number.isInteger(spell) && spell > 0, where)
+          assert.ok(
+            carded.has(spell) || uncarded[+id]?.includes(spell),
+            where + ' 编号不在技能卡上 ' + spell,
+          )
+          // One spell opens one phase, otherwise the phases would flip back and forth.
+          assert.equal(used.has(spell), false, where + ' 重复触发编号 ' + spell)
+          used.add(spell)
+        }
+      }
+      if (w.time !== undefined) {
+        const times = several(w.time)
+        assert.ok(times.length > 0, where)
+        times.forEach((t, j) =>
+          assert.ok(Number.isFinite(t) && t > (times[j - 1] ?? 0), where + ' 时间应递增'),
+        )
+      }
+      if (w.every !== undefined) {
+        assert.ok(typeof w.time === 'number', where + ' every 只配单个 time')
+        assert.ok(Number.isFinite(w.every) && w.every >= 10, where + ' every')
+      }
+      if (w.for !== undefined) {
+        assert.ok(w.for >= 3 && w.for <= 120, where + ' for')
+        assert.equal(w.final, undefined, where + ' 限时阶段不会是最终阶段')
+      }
+      if (w.final !== undefined) {
+        assert.equal(w.final, true, where)
+        assert.equal(i, a.phases!.length - 1, where + ' final 只用于最后一个阶段')
+      }
+      if (w.approx !== undefined) assert.equal(w.approx, true, where)
+      // Without a recorded pull, only the thresholds and timings the text itself states.
+      if (a.evidence !== 'log') {
+        assert.equal(w.approx, true, where + ' 未经日志核对需标 approx')
+        assert.ok(w.cast === undefined && w.unit === undefined && w.for === undefined, where)
+        if (w.hp !== undefined)
+          assert.ok(
+            numbers(p.name[0] + p.text[0]).includes(w.hp),
+            where + ' 阈值须出自本阶段文字 ' + w.hp,
+          )
+        if (w.time !== undefined) {
+          // A rotation is some stated interval, or a whole number of them.
+          const steps = [...several(w.time), w.every ?? 0]
+          assert.ok(
+            written.some((n) => n >= 10 && steps.every((t) => t % n === 0)),
+            where + ' 时间须出自阶段文字',
+          )
+        }
+      }
+    })
+    for (const spell of uncarded[+id] || [])
+      assert.ok(used.has(spell), id + ' 多余的例外编号 ' + spell)
+    if (a.phases.some((p) => p.when)) drawn++
+  }
+  assert.ok(drawn >= 15)
+})
+
+test('技能卡按编号在一场战斗里定位，计数与事件查找一致，并按职责筛选', () => {
+  const id = 3491,
+    cards = guideFor(id)!.mechanics!
+  const first = cards.findIndex((m) => m.ids?.length),
+    second = cards.findIndex((m, i) => i > first && m.ids?.length)
+  assert.ok(first >= 0 && second > first)
+  const a = cards[first].ids![0],
+    b = cards[second].ids![0]
+  const f = {
+    encounter: id,
+    name: 'Test',
+    result: 'wipe',
+    actors: [
+      { id: 'p', kind: 'player' },
+      { id: 'b', kind: 'boss' },
+    ],
+    events: [
+      { kind: 'cast', src: 'p', dst: 'b', spell: 'x', spellId: a, t: 1 },
+      { kind: 'cast', src: 'b', dst: 'p', spell: 'x', spellId: a, t: 5 },
+      { kind: 'hit', src: 'b', dst: 'p', spell: 'x', spellId: a, t: 9 },
+      { kind: 'interrupt', src: 'p', dst: 'b', spell: 'Kick', spellId: 6, extraId: b, t: 12 },
+      { kind: 'hit', src: 'b', dst: 'p', spell: 'y', spellId: 999999999, t: 13 },
+    ],
+  } as unknown as Fight
+  const uses = mechanicUses(id, f)
+  assert.equal(uses.length, cards.length)
+  // Boss debuffs are often logged with the afflicted player as source, so every row counts.
+  assert.deepEqual(uses[first], { count: 3, t: 1, spells: [a] })
+  assert.deepEqual(uses[second], { count: 1, t: 12, spells: [b] })
+  assert.equal(uses.filter(Boolean).length, 2)
+  for (const [index, use] of uses.entries()) {
+    if (!use) continue
+    const query = use.spells.map((spell) => '#' + spell).join(' ')
+    assert.equal(f.events.filter((e) => abilityMatch(e, query)).length, use.count, String(index))
+  }
+  const hit = f.events[2]
+  assert.ok(abilityMatch(hit, '#1 #' + a) && abilityMatch(hit, a + ', 7'))
+  assert.equal(abilityMatch(hit, '#1 #7'), false)
+  assert.deepEqual(mechanicUses(id, { ...f, result: 'pack' }), [])
+  assert.deepEqual(mechanicUses(3483, f), [])
+  assert.deepEqual(mechanicUses(id), [])
+  assert.deepEqual(mechanicUses(-1, f), [])
+
+  const card = (who?: Mechanic['who']) => ({ who }) as Mechanic
+  for (const who of [undefined, ...audiences]) {
+    assert.ok(roles.some((role) => concerns(card(who), role)))
+  }
+  assert.ok(concerns(card('all'), 'heal') && concerns(card(), 'tank'))
+  assert.ok(concerns(card('tank'), 'tank') && !concerns(card('tank'), 'heal'))
+  assert.ok(concerns(card('melee'), 'dps') && concerns(card('ranged'), 'dps'))
+  assert.ok(!concerns(card('melee'), 'tank') && !concerns(card('heal'), 'dps'))
+  for (const term of [cards[0].name[0], cards[0].how[1], guideFor(id)!.alerts![0][0]])
+    assert.ok(guideTerms(id).includes(term))
+})

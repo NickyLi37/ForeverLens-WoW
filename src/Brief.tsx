@@ -1,0 +1,417 @@
+import { useNavStrip } from './NavStrip.tsx'
+import { traditional } from './traditional.ts'
+import { memberMatches } from './playerNames.ts'
+import type { Locale } from './locale.ts'
+import { chord } from './platform.ts'
+import { actorInk } from './palette.ts'
+import { useState, useEffect } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ArrowUpRight,
+  Pin,
+  PinOff,
+  Play,
+  Settings2,
+  X,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+  FlaskConical,
+  Skull,
+  Lightbulb,
+  ShieldAlert,
+  ChartNoAxesColumn,
+  Clock3,
+  Radio,
+} from 'lucide-react'
+import type { QuickData } from './brief.ts'
+import type { ViewTarget, RaidSection } from './feed.ts'
+import type { Metric } from './model.ts'
+
+type Pocket = { brief: QuickData | null; pinned: boolean; watch: string; en: boolean; locale?: Locale }
+declare const BRAND_URL: string
+declare const BRIEF_SCENES: Record<string, { src: string; focus: number }>
+const scenes = BRIEF_SCENES
+declare global {
+  interface Window {
+    pocket: {
+      listen: (cb: (d: Pocket) => void) => () => void
+      command: (x: unknown) => Promise<Pocket>
+    }
+  }
+}
+const api = window.pocket
+const clock = (time: number) =>
+  String(Math.floor(time / 60)).padStart(2, '0') +
+  ':' +
+  String(Math.floor(time % 60)).padStart(2, '0')
+const amount = (n: number, metric: Metric) =>
+  n.toLocaleString('en-US', { maximumFractionDigits: metric === 'taken' ? 0 : 1 })
+function App() {
+  const [host, update] = useState<Pocket>()
+  const [tab, setTab] = useState<'cause' | 'team'>('cause')
+  const [metric, choose] = useState<Metric>('damage')
+  const [error, fail] = useState(false)
+  const [query, filter] = useState('')
+  const b = host?.brief
+  const nav = useNavStrip<HTMLElement>(tab + b?.id)
+  const totals = useNavStrip<HTMLDivElement>(metric + tab + b?.id)
+  const scene = b?.sceneKey && Object.hasOwn(scenes, b.sceneKey) ? scenes[b.sceneKey] : undefined
+  const en = b?.en ?? host?.en
+  const tw = !en && host?.locale === 'zh-TW'
+  const label = (s: string) => tw ? traditional(s) : s
+  const t = (cn: string, us: string) => (en ? us : label(cn))
+  const name = (s: string) =>
+    s === 'kill'
+      ? t('击杀', 'Kill')
+      : s === 'wipe'
+        ? t('未击杀', 'Wipe')
+        : s === 'pack'
+          ? t('小怪', 'Trash')
+          : t('片段', 'Partial')
+  const send = (type: string, detail?: object) =>
+    api.command({ type, ...detail }).catch(() => fail(true))
+  const go = (page: ViewTarget, time?: number, section?: RaidSection, member?: number) =>
+    send('open', { link: { id: b?.id, page, time, section, member } })
+  useEffect(() => {
+    const remove = api.listen(update)
+    const esc = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        setTab('team')
+        requestAnimationFrame(() => {
+          const search = document.querySelector<HTMLInputElement>('.quick-search')
+          search?.focus()
+          search?.select()
+        })
+      }
+      if (e.key === 'Escape' && !e.defaultPrevented) send('hide')
+    }
+    window.addEventListener('keydown', esc)
+    api
+      .command({ type: 'ready' })
+      .then(update)
+      .catch(() => fail(true))
+    return () => {
+      remove()
+      window.removeEventListener('keydown', esc)
+    }
+  }, [])
+  useEffect(() => {
+    setTab(b?.result === 'wipe' ? 'cause' : 'team')
+    choose('damage')
+    filter('')
+    document.querySelector('main')?.scrollTo(0, 0)
+  }, [b?.id])
+  useEffect(() => {
+    document.querySelector('main')?.scrollTo(0, 0)
+  }, [metric, tab])
+  useEffect(() => {
+    document.documentElement.dataset.theme = b?.light ? 'light' : 'dark'
+    document.documentElement.lang = en ? 'en' : tw ? 'zh-TW' : 'zh-CN'
+    document.title = t('无限战纪 · 战后速览', 'ForeverLens · Quick review')
+  }, [b?.light, en, tw])
+  // The quick view receives damage taken as a total, not a per-second rate.
+  const metricLabels = {
+    damage: t('秒伤', 'DPS'),
+    heal: t('秒疗', 'HPS'),
+    taken: t('总承伤', 'Taken'),
+  }
+  const rows = b ? [...b.team].sort((a, b) => b.values[metric] - a.values[metric]) : []
+  const max = rows[0]?.values[metric] || 1
+  const visible = query.trim()
+    ? rows.filter((x) => memberMatches(x.name, query))
+    : rows
+  const wipe = b?.result === 'wipe',
+    spot = b?.spot
+  return (
+    <>
+      <header>
+        <img alt="" src={BRAND_URL} />
+        <strong>{t('无限战纪', 'ForeverLens')}</strong>
+        <small>{t('战后速览', 'Quick review')}</small>
+        <span className="space" />
+        <button
+          title={host?.pinned ? t('取消置顶', 'Unpin') : t('窗口置顶', 'Pin on top')}
+          aria-pressed={host?.pinned}
+          onClick={() => send('pin')}
+        >
+          {host?.pinned ? <Pin /> : <PinOff />}
+        </button>
+        <button title={t('日志与快捷键', 'Logs & shortcuts')} onClick={() => send('settings')}>
+          <Settings2 />
+        </button>
+        <button title={t('隐藏 (Esc)', 'Hide (Esc)')} onClick={() => send('hide')}>
+          <X />
+        </button>
+      </header>
+      {error && <p role="alert">{t('请重新打开主窗口。', 'Reopen the main window.')}</p>}
+      {!b ? (
+        <div className="empty">
+          <Radio />
+          <h2>{t('等待战报', 'Waiting for a report')}</h2>
+          <p>
+            {t(
+              '在主窗口选择一场战斗，或在设置中开启本机日志监控。',
+              'Pick a fight in the main window or enable live log watching.',
+            )}
+          </p>
+          <button onClick={() => send('main')}>
+            {t('打开主窗口', 'Open main window')}
+            <ArrowUpRight />
+          </button>
+        </div>
+      ) : (
+        <>
+          <section
+            className={'lead' + (scene ? ' has-art' : '')}
+            style={
+              scene
+                ? {
+                    backgroundImage: 'url("' + scene.src + '")',
+                    backgroundPosition: 'center ' + scene.focus + '%',
+                  }
+                : undefined
+            }
+          >
+            {b.portrait ? (
+              <img alt="" src={b.portrait} />
+            ) : (
+              <div className="blank">
+                <ShieldAlert />
+              </div>
+            )}
+            <div className="quick-title">
+              <div className="subline">
+                {b.example && <b>{t('演示', 'Demo')}</b>}
+                <span title={label(b.zone)}>{label(b.zone)}</span> <Clock3 />
+                {b.duration > 0 && b.duration < 1 ? t('<1 秒', '<1 s') : clock(b.duration)}{' '}
+                <i className={b.result}>{name(b.result)}</i>
+              </div>
+              <h1 title={label(b.name)}>{label(b.name)}</h1>
+            </div>
+            {b.pull.total > 1 && (
+              <div className="quick-pull">
+                <button
+                  title={t('上一次尝试', 'Previous pull')}
+                  disabled={!b.pull.prev}
+                  onClick={() => send('select', { id: b.pull.prev })}
+                >
+                  <ChevronLeft />
+                </button>
+                <span title={t('当前尝试', 'Current pull')}>
+                  {b.pull.at}/{b.pull.total}
+                </span>
+                <button
+                  title={t('下一次尝试', 'Next pull')}
+                  disabled={!b.pull.next}
+                  onClick={() => send('select', { id: b.pull.next })}
+                >
+                  <ChevronRight />
+                </button>
+              </div>
+            )}
+            <label className="select" title={t('切换战斗', 'Switch fight')}>
+              <ChevronDown />
+              <select
+                aria-label={t('切换战斗', 'Switch fight')}
+                value={b.id}
+                onChange={(e) => send('select', { id: e.target.value })}
+              >
+                {b.fights.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.attempt}　{x.name} · {name(x.result)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </section>
+          <nav {...nav} aria-label={t('战后速览', 'Quick review')}>
+            <button aria-pressed={tab === 'cause'} onClick={() => setTab('cause')}>
+              <ShieldAlert />
+              {wipe ? t('团灭线索', 'Wipe review') : t('机制回顾', 'Mechanics')}
+            </button>
+            <button aria-pressed={tab === 'team'} onClick={() => setTab('team')}>
+              <ChartNoAxesColumn />
+              {t('团队统计', 'Team stats')} <small>{b.team.length}</small>
+            </button>
+          </nav>
+          {tab === 'cause' ? (
+            <main className="cause" key="cause">
+              <div className="headline">
+                <h2>{label(b.label)}</h2>
+                <p>{label(b.hint)}</p>
+              </div>
+              {spot && (
+                <div className="focus">
+                  <button
+                    className="focus-card"
+                    onClick={() =>
+                      go(
+                        'battle',
+                        Math.max(0, spot.time - 4),
+                        undefined,
+                        spot.member >= 0 ? spot.member : undefined,
+                      )
+                    }
+                  >
+                    {spot.icon ? (
+                      <img src={spot.icon} />
+                    ) : (
+                      <div className="blank">
+                        <ShieldAlert />
+                      </div>
+                    )}
+                    <span>
+                      <strong>
+                        {label(spot.spell)}
+                        {spot.subject ? ' · ' + spot.subject : ''}
+                      </strong>
+                      <small>{label(spot.status)}</small>
+                    </span>
+                    <time>{clock(spot.time)}</time>
+                    <Play />
+                  </button>
+                  <div className="tip">
+                    <Lightbulb />
+                    <div>
+                      <b>{t('如何提升', 'How to improve')}</b>
+                      <p>{label(spot.advice)}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {!!b.deaths.length && (
+                <section className="loss">
+                  <h3>
+                    <Skull />
+                    {t('减员过程', 'Deaths')} · {b.deathCount} <span className="space" />
+                    <small>{t('选择成员，回看阵亡前 5 秒', 'Replay from 5s before')}</small>
+                  </h3>
+                  <div>
+                    {b.deaths.map((d, i) => (
+                      <button
+                        key={i}
+                        onClick={() =>
+                          go(
+                            'battle',
+                            Math.max(0, d.at - 5),
+                            undefined,
+                            d.member >= 0 ? d.member : undefined,
+                          )
+                        }
+                      >
+                        <time>{clock(d.at)}</time>
+                        {b.classes[d.spec] && <img src={b.classes[d.spec]} alt="" />}
+                        {d.name}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </main>
+          ) : (
+            <main className="team" key="team">
+              <div
+                {...totals}
+                className="totals"
+                role="group"
+                aria-label={t('团队统计', 'Team stats')}
+              >
+                {(['damage', 'heal', 'taken'] as const).map((m) => (
+                  <button key={m} aria-pressed={metric === m} onClick={() => choose(m)}>
+                    <small>{metricLabels[m]}</small>
+                    <strong>{amount(b.totals[m], m)}</strong>
+                  </button>
+                ))}
+              </div>
+              <div className="utilities">
+                {(
+                  [
+                    ['interrupt', t('打断', 'Interrupts'), b.tools.interrupt],
+                    ['dispel', t('驱散', 'Dispels'), b.tools.dispel],
+                    ['death', t('阵亡', 'Deaths'), b.deathCount],
+                  ] as const
+                ).map(([k, label, n]) => (
+                  <button key={k} data-section={k} onClick={() => go('summary', undefined, k)}>
+                    {label}
+                    <b>{n}</b>
+                    <ArrowUpRight />
+                  </button>
+                ))}
+              </div>
+              <div className="roster-filter">
+                <input
+                  className="quick-search"
+                  type="search"
+                  aria-keyshortcuts="Control+f Meta+f"
+                  aria-label={t('筛选成员', 'Filter members')}
+                  placeholder={t('查找成员  ·  ', 'Find member  ·  ') + chord('F')}
+                  value={query}
+                  onChange={(e) => filter(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape' && query) {
+                      e.preventDefault()
+                      filter('')
+                    }
+                  }}
+                />
+                <button data-section="aura" onClick={() => go('summary', undefined, 'aura')}>
+                  <Sparkles />
+                  {t('增益与减益', 'Auras')}
+                </button>
+                <button
+                  data-section="supplies"
+                  onClick={() => go('summary', undefined, 'supplies')}
+                >
+                  <FlaskConical />
+                  {t('消耗品', 'Supplies')}
+                </button>
+              </div>
+              {!visible.length && (
+                <p className="quick-none">
+                  {query
+                    ? t('未找到匹配成员', 'No matching members')
+                    : t('未见成员统计', 'No member data')}
+                </p>
+              )}
+              <div className="players">
+                {visible.map((x) => (
+                  <button
+                    key={x.member}
+                    title={t('查看个人明细', 'Member details') + ' · ' + x.name}
+                    onClick={() => go('summary', undefined, metric, x.member)}
+                  >
+                    {b.classes[x.spec] ? <img alt="" src={b.classes[x.spec]} /> : <i />}
+                    <span title={x.name}>{x.name}</span>
+                    <em>
+                      <i
+                        style={{
+                          width: (x.values[metric] / max) * 100 + '%',
+                          background: actorInk(x.spec, x.color, true),
+                        }}
+                      />
+                    </em>
+                    <b>{amount(x.values[metric], metric)}</b>
+                  </button>
+                ))}
+              </div>
+            </main>
+          )}
+          <footer>
+            <button onClick={() => go('summary')}>
+              {t('完整战报', 'Full report')}
+              <ArrowUpRight />
+            </button>
+            <button className="primary" onClick={() => go('review')}>
+              <ShieldAlert />
+              {t('机制复盘', wipe ? 'Wipe Review' : 'Mechanics')}
+            </button>
+          </footer>
+        </>
+      )}
+    </>
+  )
+}
+createRoot(document.getElementById('brief')!).render(<App />)

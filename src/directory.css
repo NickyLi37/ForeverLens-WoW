@@ -1,0 +1,473 @@
+.boss-book {
+  position: sticky;
+  min-width: 0;
+  top: 12px;
+  z-index: 2;
+}
+.boss-switch {
+  position: relative;
+}
+.raid-switch strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.raid-switch svg:last-child,
+.to-all svg:last-child {
+  margin-left: auto;
+}
+.raid-back {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+}
+.progress-gems i {
+  height: 4px;
+  flex: 1;
+  background: light-dark(#c4c4c8, #423b3a);
+  border-radius: 1px;
+}
+.boss-scroll {
+  max-height: max(210px, calc(100vh - 208px));
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 0 var(--space-3) var(--space-2);
+  scrollbar-color: var(--line) transparent;
+}
+.boss-pick.current .boss-image {
+  box-shadow:
+    0 0 0 1px light-dark(#b58e6b, #906134),
+    0 0 10px light-dark(#9a520040, #e3973140);
+  border-color: var(--gold);
+}
+.boss-pick strong {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: normal;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1250px) {
+  .boss-pick {
+    padding-inline: var(--space-3);
+  }
+}
+@media (max-width: 955px) {
+  .boss-book {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .boss-switch {
+    flex: none;
+  }
+  .boss-meta,
+  .progress-gems,
+  .to-all {
+    display: none;
+  }
+  .boss-scroll {
+    display: flex;
+    padding: var(--space-1);
+  }
+  .boss-pick {
+    width: auto;
+    min-width: 130px;
+  }
+  .boss-pick .boss-image {
+    width: 28px;
+    height: 28px;
+  }
+}
+@media (max-width: 735px) {
+  .raid-switch {
+    font-size: 13px;
+    padding: 0 var(--space-5);
+  }
+}
+.raid-options {
+  max-height: min(67vh, 610px);
+  overflow-y: auto;
+}
+.raid-options button {
+  isolation: isolate;
+  position: relative;
+  color: white;
+}
+.raid-switch {
+  color: var(--text);
+  font-weight: 600;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding-inline: var(--space-7);
+}
+.boss-pick {
+  border-color: transparent;
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  padding: var(--space-4) var(--space-4);
+  min-height: 54px;
+  gap: var(--space-5);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.boss-pick.current {
+  background: var(--spot);
+  border-color: transparent;
+  box-shadow: none;
+}
+:lang(en) .raid-switch {
+  font-size: 14px;
+} /* Each instance has one opaque scene. No repeating atlas or transparent button textures. */
+.instance-paint {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+  pointer-events: none;
+}
+.raid-banner,
+.journal-cover {
+  background: #121e30 radial-gradient(ellipse at 74% 32%, #344663, #141e2d 70%);
+  overflow: hidden;
+  isolation: isolate;
+}
+.raid-banner .raid-crumb > span,
+.raid-banner .when > span,
+.raid-banner .when .pullPicker {
+  color: #f5f7fc;
+}
+.raid-banner .when svg,
+.raid-banner .chooseFight {
+  color: #ffdc97;
+}
+.journal-zone img {
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+.boss-book:has(.raid-options) {
+  z-index: 12;
+}
+.raid-switch:is(:hover, [aria-expanded='true']) {
+  color: var(--text);
+  background: var(--wash);
+}
+.raid-switch[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.raid-switch svg:last-child {
+  color: var(--secondary);
+}
+.boss-book .raid-options {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  width: min(max(100%, 304px), calc(100vw - 30px));
+  box-shadow:
+    0 10px 36px #01081742,
+    0 2px 6px #01081726;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-3) var(--space-3);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.boss-book .raid-options:focus {
+  outline: none;
+}
+.raid-options h3 {
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  padding: var(--space-5) var(--space-3) var(--space-3);
+}
+.raid-options .zone-card {
+  border: 0;
+  background: #263344;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  min-height: 64px;
+  margin: 0 0 var(--space-2);
+  color: #fff;
+  border-radius: var(--radius-md);
+  text-align: left;
+  text-shadow: 0 1px 4px #060913c7;
+  box-shadow: none;
+  outline-offset: -2px;
+}
+.raid-options section button:last-child {
+  margin-bottom: 0;
+}
+.raid-options .zone-card:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    #090f1df2 0%,
+    #0c1421c7 29%,
+    #0b1220a6 52%,
+    #10162138 72%,
+    #0d132014 80%,
+    #090e1764
+  );
+  border-radius: inherit;
+}
+.zone-card span {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.zone-card strong {
+  font-size: 14px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.zone-card small {
+  font-size: 12px;
+  font-weight: 500;
+  color: #e2eaf7;
+}
+.zone-card.no-logs small {
+  color: #d1d8e3;
+}
+.zone-card svg {
+  color: #fff;
+}
+.zone-card .zone-check {
+  width: 21px;
+  height: 21px;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: #382306;
+  background: #ffda96;
+  stroke-width: 3px;
+}
+.raid-options .zone-card[aria-pressed='true']:after {
+  box-shadow: inset 0 0 0 1.5px #ffd891;
+}
+.raid-options .zone-card[aria-pressed='true'] small {
+  color: #ffe2ac;
+}
+.raid-options .zone-card:focus-visible {
+  outline: 2px solid #f9e5b8;
+}
+.raid-options .zone-card:hover .instance-paint {
+  filter: brightness(1.14);
+}
+.raid-options .zone-card.no-logs:hover .instance-paint {
+  filter: grayscale(0.72) brightness(1.14);
+}
+.boss-book .boss-meta {
+  margin: var(--space-6) var(--space-7) var(--space-3);
+  gap: var(--space-3);
+  justify-content: flex-start;
+  font-size: 12px;
+  color: var(--secondary);
+  font-weight: 500;
+}
+.boss-book .boss-meta b {
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 13px;
+}
+.boss-book .boss-meta small {
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: auto;
+}
+.boss-book .progress-gems {
+  margin: 0 var(--space-7) var(--space-5);
+  gap: var(--space-1);
+}
+.boss-book .progress-gems i {
+  height: 4px;
+  border-radius: 1px;
+  background: light-dark(#d5dce6, #3b4758);
+  position: relative;
+}
+.boss-book .progress-gems .gem-kill {
+  background: var(--green);
+}
+.boss-book .progress-gems .gem-wipe {
+  background: var(--red);
+}
+.boss-book .progress-gems .gem-partial {
+  background: var(--gold);
+}
+.progress-gems i.here:after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 3px);
+  top: 6px;
+  border: 3px solid transparent;
+  border-top-color: var(--accent);
+}
+button.boss-pick.current {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.boss-pick:focus-visible {
+  outline-offset: -2px;
+}
+.boss-pick small {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+  margin-top: var(--space-1);
+}
+.boss-pick strong em {
+  display: inline-block;
+  border: 1px solid var(--line);
+  line-height: 1.4;
+  font-style: normal;
+  vertical-align: 1px;
+  font-size: 10px;
+  margin-left: var(--space-3);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-xs);
+  color: var(--secondary);
+}
+.boss-pick .boss-state {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.35;
+}
+.boss-pick.state-kill .boss-state {
+  color: var(--green);
+}
+.boss-pick.current .current-wipe {
+  color: var(--red);
+}
+.boss-pick.current .current-partial {
+  color: var(--gold);
+}
+.boss-pick.state-wipe .boss-state,
+.boss-pick.state-wipe small {
+  color: var(--red);
+}
+.boss-pick.state-partial .boss-state,
+.boss-pick.state-partial small {
+  color: var(--gold);
+}
+.boss-book button.boss-pick.state-untried {
+  opacity: 1;
+  background: none;
+  color: var(--muted);
+  cursor: default;
+}
+.boss-pick.state-untried strong {
+  color: var(--muted);
+  font-weight: 500;
+}
+.boss-pick.state-untried .boss-image {
+  opacity: 0.61;
+  border-color: var(--edge);
+}
+@media (min-width: 956px) {
+  .boss-book .boss-scroll {
+    max-height: max(210px, calc(100dvh - 179px));
+    padding: var(--space-1) var(--space-3) var(--space-3);
+    overflow-x: hidden;
+  }
+  .boss-book.long-list .boss-pick {
+    padding-block: var(--space-2);
+    min-height: 44px;
+  }
+  .boss-book.long-list .boss-pick small {
+    margin-top: 1px;
+  }
+  .boss-book.long-list .boss-image {
+    height: 32px;
+    width: 32px;
+  }
+}
+@media (min-width: 956px) and (max-width: 1200px) {
+  .boss-book .boss-pick {
+    padding: var(--space-3) var(--space-3);
+    gap: var(--space-3);
+  }
+  .boss-book .boss-image {
+    width: 31px;
+    height: 31px;
+  }
+  .boss-book .boss-meta {
+    margin-inline: var(--space-5);
+    gap: var(--space-2);
+  }
+  .boss-book .boss-pick small {
+    font-size: 11px;
+  }
+  .boss-book.long-list .boss-pick {
+    padding-block: var(--space-2);
+  }
+  .boss-pick .boss-state {
+    width: 13px;
+  }
+}
+@media (max-width: 955px) {
+  .boss-book .boss-scroll {
+    min-width: 0;
+    overflow-x: auto;
+    max-height: none;
+  }
+  .boss-book .boss-pick {
+    flex: 0 0 auto;
+    min-width: 128px;
+    max-width: 240px;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-5);
+  }
+  .boss-pick strong {
+    white-space: nowrap;
+  }
+  .boss-book .boss-meta {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    margin: 0 var(--space-4);
+    flex: none;
+  }
+  .boss-book .boss-meta span,
+  .boss-book .boss-meta small {
+    display: none;
+  }
+  .boss-book .raid-switch {
+    padding: 0 var(--space-6);
+    min-height: 52px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 680px) {
+  .boss-book {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .boss-book .boss-scroll {
+    grid-column: 1/-1;
+    border-top: 1px solid var(--hair);
+    padding: var(--space-1) var(--space-2);
+  }
+  .boss-book .boss-meta {
+    margin-right: var(--space-6);
+  }
+  .boss-book .boss-meta span {
+    display: block;
+  }
+  .boss-book .raid-switch {
+    min-height: 39px;
+    gap: var(--space-3);
+  }
+  .boss-book .boss-pick {
+    min-height: 47px;
+  }
+  .boss-book .raid-options {
+    width: min(320px, calc(100vw - 34px));
+  }
+}
+.app .boss-book .progress-gems .gem-partial {
+  background: light-dark(#ac7308, #eebd69);
+}

@@ -1,0 +1,409 @@
+import { useNavStrip } from './NavStrip.tsx'
+import { useMemo, useState } from 'react'
+import {
+  ArrowRight,
+  ChartNoAxesCombined,
+  Clock3,
+  GitCompareArrows,
+  Info,
+  Search,
+  Skull,
+  TriangleAlert,
+} from 'lucide-react'
+import type { Fight } from './model.ts'
+import { clock, fmt, results } from './analysis.ts'
+import { language } from './locale.ts'
+import { BossHealth, type SeekAttempt } from './BossHealth.tsx'
+import {
+  candidates,
+  compareAttempts,
+  difference,
+  isAttempt,
+  type AttemptTab,
+  type PullSnapshot,
+  type SpellEvidence,
+} from './attempts.ts'
+
+export type AttemptProps = {
+  f: Fight
+  all: Fight[]
+  hidden: boolean
+  pick: (id: string) => void
+  seek: SeekAttempt
+}
+type Pair = { first: PullSnapshot; second: PullSnapshot }
+const label: Record<keyof PullSnapshot['stats'], string> = {
+  damage: '团队伤害',
+  bossDamage: '首领本体伤害',
+  bossHealing: '首领回血',
+  bossNet: '首领净伤害',
+  taken: '成员承伤',
+  heal: '有效治疗',
+  absorbs: '护盾吸收',
+  deaths: '成员阵亡',
+  mechanics: '机制记录',
+  bossCasts: '首领施法',
+  interrupts: '成功打断',
+  dispels: '成功驱散',
+}
+const stamp = (f: Fight) => f.started.slice(0, 19).replace('T', ' ')
+const shortTime = (seconds: number) => clock(seconds, true).replace(/0+$/, '').replace(/\.$/, '')
+const change = (value: number) => (value > 0 ? '+' : '') + fmt(value)
+const title: Record<AttemptTab | 'deaths', string> = {
+  taken: '承伤技能',
+  targets: '目标伤害',
+  mechanics: '机制记录',
+  casts: '首领施法',
+  deaths: '阵亡过程',
+}
+const hints: Record<AttemptTab, string> = {
+  taken: '按两场战斗的承伤差距从大到小排列，列出承伤、命中次数和受影响人数。',
+  targets: '同类目标合并统计。百分比按本场所选时段的团队总伤害计算，目标数只包含受到伤害的单位。',
+  mechanics:
+    '统计敌方非近战伤害、减益和已知的同化伤害。持续伤害每跳计一次，包含无法躲避的伤害，不能据此判断失误次数。',
+  casts: '仅统计首领成功施放的技能，列出总次数与首次施放时间。',
+}
+function Flag({ letter }: { letter: 'A' | 'B' }) {
+  return <span className={'at-flag at-' + letter}>{letter}</span>
+}
+function Intro({ s, letter }: { s: PullSnapshot; letter: 'A' | 'B' }) {
+  return (
+    <div className="at-intro">
+      <Flag letter={letter} />
+      <strong>
+        {letter === 'A' ? '当前' : '参照'} · {results[s.f.result]}
+      </strong>
+      <time>{stamp(s.f)}</time>
+      <span>{s.players.length} 人</span>
+      <span title="统计时长 / 本次日志时长">
+        <Clock3 />
+        {s.to < s.f.duration ? '取前 ' + shortTime(s.to) + ' / ' : ''}
+        {shortTime(s.f.duration)}
+      </span>
+    </div>
+  )
+}
+function Stats({ first, second, seek }: Pair & { seek: SeekAttempt }) {
+  const [mode, setMode] = useState('总量')
+  const statStrip = useNavStrip<HTMLDivElement>(mode)
+  const perSecond = mode === '每秒'
+  return (
+    <div className="at-block">
+      <div className="at-subhead">
+        <h2>
+          <ChartNoAxesCombined />
+          团队对照
+        </h2>
+        <div {...statStrip} className="at-switch">
+          {['总量', '每秒', '首领血量'].map((x) => (
+            <button key={x} aria-pressed={mode === x} onClick={() => setMode(x)}>
+              {x}
+            </button>
+          ))}
+        </div>
+      </div>
+      {mode === '首领血量' ? (
+        <BossHealth key={second.f.id} first={first} second={second} seek={seek} />
+      ) : (
+        <>
+          <div className="at-metric at-legend">
+            <span>统计项</span>
+            <span>当前 A</span>
+            <span>参照 B</span>
+            <span>A − B</span>
+          </div>
+          {(Object.keys(label) as (keyof typeof label)[]).map((key) => {
+            const normalize =
+              perSecond &&
+              [
+                'damage',
+                'bossDamage',
+                'bossHealing',
+                'bossNet',
+                'taken',
+                'heal',
+                'absorbs',
+              ].includes(key)
+            const value = (s: PullSnapshot) =>
+              normalize ? Math.round(s.stats[key] / s.to) : s.stats[key]
+            const a = value(first),
+              b = value(second),
+              max = Math.max(1, Math.abs(a), Math.abs(b))
+            return (
+              <div className="at-metric" data-stat={key} key={key}>
+                <span>
+                  {label[key]}
+                  {normalize ? ' / 秒' : ''}
+                </span>
+                <span className="at-aNum">
+                  {fmt(a)}
+                  <i style={{ width: (Math.abs(a) / max) * 100 + '%' }} />
+                </span>
+                <span className="at-bNum">
+                  {fmt(b)}
+                  <i style={{ width: (Math.abs(b) / max) * 100 + '%' }} />
+                </span>
+                <b>{change(a - b)}</b>
+              </div>
+            )
+          })}
+          <small>
+            {language()
+              ? 'Net boss damage subtracts effective boss healing. Bars compare absolute values per row. Counts are never normalized.'
+              : '首领净伤害为本体伤害扣除首领实收治疗。条形长度按同行绝对值比较，次数始终显示原值。'}
+          </small>
+        </>
+      )}
+    </div>
+  )
+}
+function Cell({ row, tab, damage }: { row?: SpellEvidence; tab: AttemptTab; damage: number }) {
+  if (!row) return <span className="at-none">—</span>
+  return (
+    <span>
+      <strong>{fmt(row.value)}</strong>
+      <small>
+        {tab === 'targets'
+          ? ((row.value * 100) / Math.max(1, damage)).toFixed(1) + '% · ×' + row.targets.size
+          : tab === 'casts'
+            ? '首次 ' + shortTime(row.first)
+            : (tab === 'taken' ? fmt(row.count) + ' 次 · ' : '') + row.targets.size + ' 人'}
+      </small>
+    </span>
+  )
+}
+function Deaths({ s, letter }: { s: PullSnapshot; letter: 'A' | 'B' }) {
+  return (
+    <div>
+      <div className="at-death-head">
+        <Flag letter={letter} /> {s.deaths.length} 人次
+      </div>
+      {s.deaths.map((d, i) => (
+        <div className="at-death" key={i}>
+          <div>
+            <Skull />
+            <time>{clock(d.t, true)}</time>
+            <strong>{d.name}</strong>
+          </div>
+          <small>
+            受伤 {fmt(d.damage)} · 治疗 {fmt(d.healing)} · 吸收 {fmt(d.shield)}
+          </small>
+        </div>
+      ))}
+      {!s.deaths.length && <small>未记录到成员阵亡</small>}
+    </div>
+  )
+}
+function Mechanics({ first, second }: Pair) {
+  const [tab, set] = useState<AttemptTab | 'deaths'>('taken')
+  const [query, search] = useState('')
+  const rows = useMemo(
+    () => (tab === 'deaths' ? [] : difference(first, second, tab)),
+    [first, second, tab],
+  )
+  const detailStrip = useNavStrip<HTMLDivElement>(tab)
+  const targets = tab === 'targets'
+  const id = (key: string) => (targets ? key.match(/^(?:boss|add):(\d+)$/)?.[1] || '' : key)
+  const found = rows.filter((row) =>
+    (row.name + ' ' + id(row.key)).toLowerCase().includes(query.trim().toLowerCase()),
+  )
+  return (
+    <div className="at-block">
+      <div className="at-subhead">
+        <div {...detailStrip} className="at-switch">
+          {(Object.keys(title) as (keyof typeof title)[]).map((key) => (
+            <button
+              key={key}
+              aria-pressed={tab === key}
+              onClick={() => {
+                set(key)
+                search('')
+              }}
+            >
+              {title[key]}
+            </button>
+          ))}
+        </div>
+        {tab !== 'deaths' && (
+          <label className="at-search">
+            <Search />
+            <input
+              type="search"
+              aria-label={targets ? '搜索目标' : '对比技能搜索'}
+              placeholder={targets ? '目标或单位编号' : '技能或编号'}
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+          </label>
+        )}
+      </div>
+      {tab === 'deaths' ? (
+        <>
+          <div className="at-deaths">
+            <Deaths s={first} letter="A" />
+            <Deaths s={second} letter="B" />
+          </div>
+          <small>对比两场战斗中阵亡前 8 秒的承伤、治疗和护盾吸收。匿名编号仅在单场内有效。</small>
+        </>
+      ) : (
+        <>
+          <div className="at-skill at-legend">
+            <span>
+              {targets ? '目标 ·' : '技能 ·'} {found.length} 项
+            </span>
+            <span>当前 A</span>
+            <span>参照 B</span>
+            <span>A − B</span>
+          </div>
+          <div className="at-grid" key={tab + query}>
+            {found.map((row) => (
+              <div key={row.key} className="at-skill">
+                <span>
+                  {targets ? <span data-raw>{row.name}</span> : row.name}
+                  {targets && id(row.key) && <small>NPC {id(row.key)}</small>}
+                  {row.key.startsWith('#') && <small>{row.key}</small>}
+                </span>
+                <Cell row={row.x} tab={tab} damage={first.stats.damage} />
+                <Cell row={row.y} tab={tab} damage={second.stats.damage} />
+                <b>{change(row.delta)}</b>
+              </div>
+            ))}
+            {!found.length && (
+              <p className="at-quiet">
+                {query ? (targets ? '没有匹配的目标' : '没有匹配的技能') : '选定时段内没有这类记录'}
+              </p>
+            )}
+          </div>
+          <small>{hints[tab]}「—」表示未记录，计算差值时按 0 计。</small>
+        </>
+      )}
+    </div>
+  )
+}
+
+function RecoveryDifference({ first, second }: Pair) {
+  // Only surface a reversal in equal windows. Different pull lengths
+  // make absolute damage differences much harder to interpret.
+  if (first.to !== second.to || first.f.difficulty !== second.f.difficulty) return null
+  const a = first.stats,
+    b = second.stats
+  const flip = a.bossDamage < b.bossDamage
+  const [high, low] = flip ? [b, a] : [a, b]
+  if (high.bossDamage === low.bossDamage || high.bossNet >= low.bossNet) return null
+  const hit = fmt(high.bossDamage - low.bossDamage)
+  const heal = fmt(high.bossHealing - low.bossHealing)
+  const net = fmt(low.bossNet - high.bossNet)
+  return (
+    <div className="at-recovery">
+      <Flag letter={flip ? 'B' : 'A'} />
+      <span>
+        {language() ? (
+          <>
+            In the first {shortTime(first.to)}, this pull dealt <b>{hit}</b> more boss damage. The
+            boss received <b>{heal}</b> more healing, leaving net damage <strong>{net}</strong>{' '}
+            lower.
+          </>
+        ) : (
+          <>
+            开战后 {shortTime(first.to)} 内，本场对首领的伤害增加了 <b>{hit}</b> 点，首领受到的治疗增加了{' '}
+            <b>{heal}</b> 点，净伤害减少了 <strong>{net}</strong>。
+          </>
+        )}
+      </span>
+    </div>
+  )
+}
+
+export function Attempts({ f, all, hidden, pick, seek }: AttemptProps) {
+  const { list, duplicates, skipped, reference } = useMemo(() => candidates(f, all), [f, all])
+  const [choice, choose] = useState('')
+  const [common, align] = useState(true)
+  const periodStrip = useNavStrip<HTMLDivElement>(String(common))
+  const b = list.find((g) => g.id === choice) || reference
+  const pair = useMemo(
+    () => (b && isAttempt(f) ? compareAttempts(f, b, common, hidden) : undefined),
+    [f, b, common, hidden],
+  )
+  const notes: string[] = []
+  if (duplicates) notes.push('已合并 ' + duplicates + ' 条疑似重复记录')
+  if (skipped) notes.push('已跳过 ' + skipped + ' 条无有效时段的记录')
+  if (b && pair) {
+    const { first, second, shared } = pair
+    if (b.result === 'partial' || f.result === 'partial')
+      notes.push('包含未结束的战斗，仅对比已记录部分')
+    if (b.meleeFallback || f.meleeFallback) notes.push('近战记录不完整')
+    if (f.difficulty !== b.difficulty) notes.push('难度不同')
+    if (first.players.length !== second.players.length || shared < first.players.length)
+      notes.push('两场阵容不同，重合 ' + shared + ' 人')
+  }
+  return (
+    <section className="panel at-panel">
+      <div className="at-head">
+        <h2>
+          <GitCompareArrows />
+          同首领对比
+        </h2>
+        {pair && (
+          <>
+            <span>{list.length + 1} 场</span>
+            <div {...periodStrip} className="at-switch">
+              <button aria-pressed={common} onClick={() => align(true)}>
+                相同时长
+              </button>
+              <button aria-pressed={!common} onClick={() => align(false)}>
+                各自整场
+              </button>
+            </div>
+            <select aria-label="选择参照战斗" value={b.id} onChange={(e) => choose(e.target.value)}>
+              {list.map((g) => (
+                <option value={g.id} key={g.id}>
+                  {stamp(g)} · {results[g.result]} · {shortTime(g.duration)} · {g.size} 人
+                </option>
+              ))}
+            </select>
+            <button className="at-pick" onClick={() => pick(b.id)}>
+              打开参照场
+              <ArrowRight />
+            </button>
+          </>
+        )}
+      </div>
+      {pair ? (
+        <>
+          <div className="at-match">
+            <Intro s={pair.first} letter="A" />
+            <Intro s={pair.second} letter="B" />
+          </div>
+          <RecoveryDifference {...pair} />
+          <div className="at-content">
+            <Stats {...pair} seek={seek} />
+            <Mechanics key={f.id + '-' + b.id} {...pair} />
+          </div>
+        </>
+      ) : (
+        <div className="at-quiet">
+          {f.result === 'pack'
+            ? '小怪战斗按交战间隔自动切分，请在战斗列表中选择首领战进行对比。'
+            : !isAttempt(f)
+              ? '本场缺少完整战斗片段，请切换到其他包含有效事件的尝试。'
+              : '目前只找到一次「' + f.name + '」的有效尝试，再导入一次同首领的战斗即可对比。'}
+        </div>
+      )}
+      <div className="at-foot">
+        <Info />
+        {pair
+          ? common
+            ? '从开战起比较前 ' + shortTime(pair.first.to) + '。'
+            : '按各自记录比较，时长不同会影响总量。'
+          : ''}
+        仅对照团队数据，不给成员评分。
+        {!!notes.length && (
+          <span>
+            <TriangleAlert />
+            {notes.join(' · ')}
+          </span>
+        )}
+      </div>
+    </section>
+  )
+}
