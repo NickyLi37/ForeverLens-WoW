@@ -131,3 +131,66 @@ export function raidLog(size: 20 | 40 = 20, advanced = true): string {
   }
   return lines.join('\r\n')
 }
+
+// Hits that name no source: falls and Phasic Rend. In the first pull a shield is up from
+// the start and its last hit takes exactly what is left, the boss heals once, and three
+// members fall to their death. The second pull is a kill with none of that.
+export function hazardLog(): string {
+  const members = [1, 2, 3, 4, 5].map((n) =>
+    unit(`Player-9001-0000001${n}`, `旅人${n}-测试丙-PvP-CN`, n === 1 ? '0x511' : '0x514'),
+  )
+  const boss = unit('Creature-0-9000-2981-10001-261790-00000000AA', '阿斯特蕾亚', '0x10a48')
+  const empty = unit(nobody, '', '0x80000000')
+  const shield = '1291149,"棱彩神盾",0x7f'
+  const spell = '90001,"测试射线",0x40'
+  const lines: string[] = []
+  let pull = 0
+  function record(sec: number, value: string) {
+    const iso = new Date(Date.UTC(2026, 0, 3, 20, pull * 2) + sec * 1000).toISOString()
+    lines.push(`${iso.slice(5, 7)}/${iso.slice(8, 10)}/2026 ${iso.slice(11, 23)}8  ${value}`)
+  }
+  function hit(sec: number, who: number, amount: number, taken = 0) {
+    const blow = `${members[who]},${boss},${spell}`
+    if (taken) record(sec, `SPELL_ABSORBED,${blow},${boss},${shield},${taken},${taken},nil`)
+    record(
+      sec,
+      amount
+        ? `SPELL_DAMAGE,${blow},${amount},${amount + taken},-1,64,0,0,${taken},nil,nil,nil,ST`
+        : `SPELL_MISSED,${blow},ABSORB,nil,${taken},${taken},nil,ST`,
+    )
+  }
+  const strike = (sec: number, src: string, who: number, ability: string, amount: number) =>
+    record(
+      sec,
+      `SPELL_DAMAGE,${src},${members[who]},${ability},${amount},${amount},-1,64,0,0,0,nil,nil,nil,ST`,
+    )
+  const fall = (sec: number, who: number, amount: number) =>
+    record(
+      sec,
+      `ENVIRONMENTAL_DAMAGE,${empty},${members[who]},Falling,${amount},${amount},0,1,0,0,0,nil,nil,nil`,
+    )
+  record(-60, 'COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,1,BUILD_VERSION,1.60.1,PROJECT_ID,18')
+  record(-59, 'ZONE_CHANGE,2981,"海加尔峰",9')
+  record(-30, `SPELL_AURA_APPLIED,${boss},${boss},${shield},BUFF,1000`)
+  for (; pull < 2; pull++) {
+    record(0, 'ENCOUNTER_START,3339,"迷时军团",9,20,2981')
+    members.forEach((_, i) => hit(1 + i, i, 500))
+    for (const who of [1, 2]) {
+      strike(6, empty, who, '1294938,"相位撕裂",0x40', 700)
+      strike(7, boss, who, '90004,"裂地",0x1', 400)
+    }
+    fall(8, 1, 90)
+    if (!pull) {
+      hit(10, 0, 0, 600)
+      hit(20, 3, 0, 400)
+      record(20, `SPELL_AURA_REMOVED,${boss},${boss},${shield},BUFF,0`)
+      record(25, `SPELL_HEAL,${boss},${boss},90005,"愈合",0x8,300,300,0,0,nil`)
+      for (const who of [1, 2, 3]) {
+        fall(30 + who, who, 3000)
+        record(30.05 + who, `UNIT_DIED,${empty},${members[who]},0`)
+      }
+    }
+    record(40, `ENCOUNTER_END,3339,"迷时军团",9,20,${pull},40000`)
+  }
+  return lines.join('\r\n')
+}

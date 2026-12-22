@@ -13,6 +13,7 @@ import {
 import type { Fight } from './model.ts'
 import { clock, dayOf, fmt, results } from './analysis.ts'
 import { language } from './locale.ts'
+import { abilityName } from './abilityNames.ts'
 import { BossHealth, type SeekAttempt } from './BossHealth.tsx'
 import {
   candidates,
@@ -207,8 +208,12 @@ function Mechanics({ first, second }: Pair) {
   const detailStrip = useNavStrip<HTMLDivElement>(tab)
   const targets = tab === 'targets'
   const id = (key: string) => (targets ? key.match(/^(?:boss|add):(\d+)$/)?.[1] || '' : key)
+  const spell = (row: (typeof rows)[number]) => abilityName(row.name, (row.x || row.y)?.id)
   const found = rows.filter((row) =>
-    (row.name + ' ' + id(row.key)).toLowerCase().includes(query.trim().toLowerCase()),
+    [row.name, targets ? '' : spell(row), id(row.key)]
+      .join(' ')
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
   )
   return (
     <div className="at-block">
@@ -262,7 +267,7 @@ function Mechanics({ first, second }: Pair) {
             {found.map((row) => (
               <div key={row.key} className="at-skill">
                 <span>
-                  {targets ? <span data-raw>{row.name}</span> : row.name}
+                  {targets ? <span data-raw>{row.name}</span> : spell(row)}
                   {targets && id(row.key) && <small>NPC {id(row.key)}</small>}
                   {row.key.startsWith('#') && <small>{row.key}</small>}
                 </span>

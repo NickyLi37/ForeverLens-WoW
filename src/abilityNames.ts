@@ -41,7 +41,9 @@ export function abilityQuery(e: LogEvent) {
     e.spellId,
     e.extraId,
     isMelee(e.spellId, e.spell) ? '6603 Melee auto attack swing 近战攻击' : '',
-    e.spellId ? '' : environment.get(e.spell),
+    ...(!e.spellId && environment.has(e.spell)
+      ? [environment.get(e.spell), abilityName(e.spell)]
+      : []),
   ]
     .join(' ')
     .toLowerCase()

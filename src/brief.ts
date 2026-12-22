@@ -38,7 +38,7 @@ export function briefData(
   const wipe = f.result === 'wipe'
   const label = last.length
     ? t(
-        last.length + ' 人阵亡前的最后一击来自「' + last[0].spell + '」',
+        last.length + ' 人阵亡前的最后一击来自「' + skillName(last[0], false) + '」',
         skillName(last[0], true) + ' was the last hit on ' + last.length + ' players',
       )
     : group.length

@@ -1,5 +1,6 @@
 import { useNavStrip } from './NavStrip.tsx'
 import { AbilityIcon, EventAbility } from './Ability.tsx'
+import { abilityName } from './abilityNames.ts'
 import { englishTerm } from './locale.ts'
 import { traditional } from './traditional.ts'
 import { identifyBoss } from './catalog.ts'
@@ -372,7 +373,7 @@ export function Member({
             >
               <span className="fl-inline-spell">
                 {!targets && <AbilityIcon id={row.spellId} name={key} />}
-                <span>{key}</span>
+                <span>{targets ? key : abilityName(key, row.spellId)}</span>
               </span>
               <span>{row.hits}</span>
               <span>{row.crit}</span>

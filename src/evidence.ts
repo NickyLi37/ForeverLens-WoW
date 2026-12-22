@@ -1,3 +1,4 @@
+import { abilityName } from './abilityNames.ts'
 import { clock, kinds, describe, roster, fmt, shieldNote, summarize } from './analysis.ts'
 import type { Fight, LogEvent } from './model.ts'
 import { findEvents, type Query } from './finder.ts'
@@ -8,6 +9,7 @@ import { supplyAnswer } from './supplyReport.ts'
 import { deathPacket } from './playerStats.ts'
 import type { Roster } from './analysis.ts'
 
+const spellName = (e: LogEvent) => abilityName(e.spell, e.spellId)
 function wipeReport(f: Fight, r: Roster) {
   const en = language()
   if (f.result !== 'wipe')
@@ -35,7 +37,7 @@ function wipeReport(f: Fight, r: Roster) {
           : '8 秒内有 ' + cluster.length + ' 人阵亡。'),
     )
     if (common.length) {
-      const skill = en ? englishTerm(common[0].spell) : common[0].spell
+      const skill = spellName(common[0])
       lines.push(
         en
           ? skill + ' was the last recorded hit on ' + common.length + ' players.'
@@ -44,12 +46,11 @@ function wipeReport(f: Fight, r: Roster) {
     }
   } else lines.push(en ? 'There was no clear cluster of deaths.' : '未出现集中减员。')
   if (lead && lead.kind !== 'death' && lead.deaths.length) {
-    const skill = en ? englishTerm(lead.event.spell) : lead.event.spell
     lines.push(
       clock(lead.event.t, true) +
         ' · ' +
         (en ? 'Check ' : '优先核对 ') +
-        skill +
+        spellName(lead.event) +
         (lead.kind === 'interrupt'
           ? en
             ? ' completed without a matched interrupt.'
@@ -104,11 +105,12 @@ export function evidence(f: Fight, q: Query, question: string, hidden = false) {
   }
   const bySpell = new Map<
     string,
-    { amount: number; hits: number; max: number; time: string; players: Set<string> }
+    { spell: string; amount: number; hits: number; max: number; time: string; players: Set<string> }
   >()
   for (const e of filter)
     if (e.taken) {
       const item = bySpell.get(e.spell) ?? {
+        spell: spellName(e),
         amount: 0,
         hits: 0,
         max: 0,
@@ -124,14 +126,10 @@ export function evidence(f: Fight, q: Query, question: string, hidden = false) {
       }
       bySpell.set(e.spell, item)
     }
-  const hits = [...bySpell]
-    .sort((a, b) => b[1].amount - a[1].amount)
+  const hits = [...bySpell.values()]
+    .sort((a, b) => b.amount - a.amount)
     .slice(0, 20)
-    .map(([spell, x]) => ({
-      spell: en ? englishTerm(spell) : spell,
-      ...x,
-      players: x.players.size,
-    }))
+    .map((x) => ({ ...x, players: x.players.size }))
   const { safe, mentioned } = maskMentions(question, f.actors, plain.name, r.name, en)
   const selected = f.actors.filter(
     (a) =>
@@ -151,13 +149,19 @@ export function evidence(f: Fight, q: Query, question: string, hidden = false) {
   const group = (key: 'damage' | 'heal' | 'taken') => {
     const by = new Map<
       string,
-      { sum: number; count: number; at: number; peak: number; shield: number }
+      { name: string; sum: number; count: number; at: number; peak: number; shield: number }
     >()
     for (const e of focus)
       if (e[key] && (!selected.length || selected.some((a) => a.id === e[key]))) {
-        const name =
-          (en ? englishTerm(e.spell) : e.spell) + ' ' + (e.spellId ? '#' + e.spellId : '')
-        const value = by.get(name) ?? { sum: 0, count: 0, at: e.t, peak: 0, shield: 0 }
+        const id = ' ' + (e.spellId ? '#' + e.spellId : '')
+        const value = by.get(e.spell + id) ?? {
+          name: spellName(e) + id,
+          sum: 0,
+          count: 0,
+          at: e.t,
+          peak: 0,
+          shield: 0,
+        }
         value.sum += e.amount || 0
         if (key === 'damage') value.shield += e.shield || 0
         value.count++
@@ -165,13 +169,13 @@ export function evidence(f: Fight, q: Query, question: string, hidden = false) {
           value.peak = e.amount || 0
           value.at = e.t
         }
-        by.set(name, value)
+        by.set(e.spell + id, value)
       }
-    return [...by]
-      .sort((a, b) => b[1].sum - a[1].sum)
+    return [...by.values()]
+      .sort((a, b) => b.sum - a.sum)
       .slice(0, 12)
-      .map(([name, x]) => ({
-        name,
+      .map((x) => ({
+        name: x.name,
         sum: x.sum,
         count: x.count,
         peak: x.peak,

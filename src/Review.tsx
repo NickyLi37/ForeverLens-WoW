@@ -954,7 +954,7 @@ function Details({
           const positive = x.kind === 'heal' || x.kind === 'absorb'
           const verb = en ? labels[x.kind as keyof typeof labels] || x.kind : kinds[x.kind]
           const d = r.name(x.dst),
-            s = r.name(x.src)
+            s = r.origin(x)
           const pic = spellIcon(x.spellId, x.spell)
           const label = skillName(x, en)
           return (
@@ -966,7 +966,7 @@ function Details({
                 t('定位至', 'Jump to ') +
                 clock(x.t, true) +
                 ' · ' +
-                [s, verb, label, d, x.extra && (en ? englishTerm(x.extra) : x.extra)]
+                [s !== '—' && s, verb, label, d, x.extra && (en ? englishTerm(x.extra) : x.extra)]
                   .filter(Boolean)
                   .join(' ')
               }

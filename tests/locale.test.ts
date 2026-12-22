@@ -7,8 +7,9 @@ import { roster, describe } from '../src/analysis.ts'
 import { findEvents } from '../src/finder.ts'
 import { abilityName, abilityQuery } from '../src/abilityNames.ts'
 import { skillName } from '../src/reviewRules.ts'
+import { briefData } from '../src/brief.ts'
 import type { LogEvent } from '../src/model.ts'
-import { raidLog } from './fixture.ts'
+import { hazardLog, raidLog } from './fixture.ts'
 
 test('切换英语与亮色相互独立，角色与原始事件名称保留', () => {
   const f = parseLog(raidLog(), 'locale.txt').fights[0]
@@ -108,6 +109,8 @@ test('没有来源的伤害标明环境，坠落等环境伤害按界面语言�
       assert.equal(abilityName('Falling'), name)
       assert.equal(skillName(fall, locale === 'en'), name)
       assert.ok(describe(fall, r).startsWith(origin))
+      // A search finds the name the lists show.
+      assert.ok(abilityQuery(fall).includes(name.toLowerCase()))
     }
   } finally {
     preferences(false, false)
@@ -117,6 +120,33 @@ test('没有来源的伤害标明环境，坠落等环境伤害按界面语言�
   assert.equal(r.origin({ ...fall, src: r.team[1].id }), '队员 02')
   assert.equal(abilityName('Falling', 5), 'Falling')
   assert.match(abilityQuery(fall), /falling.*坠落/)
+})
+
+test('战后速览和本地问答里的坠落按界面语言显示', () => {
+  const wipe = parseLog(hazardLog(), 'synthetic.txt').fights[0]
+  try {
+    for (const [locale, name, why, taken] of [
+      ['zh-CN', '坠落', '为什么灭团', '承伤'],
+      ['zh-TW', '墜落', '为什么灭团', '承伤'],
+      ['en', 'Falling', 'Why did we wipe?', 'Damage taken'],
+    ] as const) {
+      preferences(locale, false)
+      const en = locale === 'en'
+      const { label, spot } = briefData(wipe, [wipe], en, false, true, false)
+      assert.equal(
+        label,
+        en ? 'Falling was the last hit on 3 players' : '3 人阵亡前的最后一击来自「' + name + '」',
+      )
+      assert.equal(spot?.spell, name)
+      assert.ok(tips(wipe, {}, why).includes(en ? 'Falling was the last' : '来自「' + name + '」'))
+      assert.ok(tips(wipe, {}, taken).includes(name))
+      const { preview, taken: rows } = evidence(wipe, {}, taken)
+      assert.equal(rows[0].name.trim(), name)
+      assert.equal(preview.includes('Falling'), en)
+    }
+  } finally {
+    preferences(false, false)
+  }
 })
 
 test('总览和对比里的两种首领伤害在英文里各有名称', () => {

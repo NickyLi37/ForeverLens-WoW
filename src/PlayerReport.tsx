@@ -461,7 +461,12 @@ function MemberPanel({
                 <button
                   className="pr-peak"
                   onClick={() => seek(totalPeak.t)}
-                  title={'回放 ' + clock(totalPeak.t, true) + ' · ' + totalPeak.spell}
+                  title={
+                    '回放 ' +
+                    clock(totalPeak.t, true) +
+                    ' · ' +
+                    abilityName(totalPeak.spell, totalPeak.spellId)
+                  }
                 >
                   {fmt(totalPeak.amount || 0)} <Play />
                 </button>
@@ -614,7 +619,10 @@ function EntryCard({ f, r, seek, current, m, group, lead, link }: EntryProps) {
   const lines = selected?.entries || current.entries,
     peak = (selected || current).peak
   const skill = group === 'skill'
-  const what = current.unit !== undefined ? r.name(current.unit) : current.spell
+  const what =
+    current.unit !== undefined
+      ? unitLabel(r, current.unit)
+      : abilityName(current.spell, current.spellId)
   const impact = selected || current
   const extra = m === 'heal' || m === 'received' ? '过量' : '过杀'
   const notes = [
@@ -634,7 +642,7 @@ function EntryCard({ f, r, seek, current, m, group, lead, link }: EntryProps) {
           {current.unit !== undefined ? (
             <Unit f={f} r={r} id={current.unit} />
           ) : (
-            <Spell name={what} id={current.spellId} />
+            <Spell name={current.spell} id={current.spellId} />
           )}
         </h2>
         {!!current.spellId && <small>#{current.spellId}</small>}
@@ -778,7 +786,7 @@ function RecordPanel({ f, r, kind, seek, find, select }: RecordProps) {
       spellAlias(e.extra || '', e.extraId),
       spellAlias(hit?.spell || '', hit?.spellId),
       hit?.spellId,
-      hit ? r.name(hit.src) : '',
+      hit ? describe(hit, r) : '',
     ]
       .join(' ')
       .toLowerCase()
