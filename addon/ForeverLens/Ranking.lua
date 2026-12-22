@@ -25,7 +25,7 @@ function ranking.create(parent)
     K.line(v, 0, 19, 440)
     v.rows = {}
     for i = 1, visible do
-        v.rows[i] = K.memberRow(v, 0, 20+(i-1)*20, 436, 20, {{288, 44, "muted"}, {336, 52}, {388, 48}}, choose)
+        v.rows[i] = K.memberRow(v, 0, 20+(i-1)*20, 436, 20, {{288, 44, "secondary"}, {336, 52}, {388, 48}}, choose)
     end
     v.thumb = K.thumb(v, 437, 20, visible*20)
     v.empty = K.text(v, 20, 60, 400, 60, "", 13, "muted", "CENTER", true)

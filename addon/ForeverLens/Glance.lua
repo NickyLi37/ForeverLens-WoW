@@ -86,7 +86,7 @@ local function create()
     c.figure = K.text(c, 130, 75, 160, 22, "", 12, "muted", "RIGHT")
     c.rows = {}
     for i = 1, 5 do
-        c.rows[i] = K.memberRow(c, 8, 100+(i-1)*20, 284, 20, {{196, 44}, {242, 40, "muted"}}, function(b)
+        c.rows[i] = K.memberRow(c, 8, 100+(i-1)*20, 284, 20, {{196, 44}, {242, 40, "secondary"}}, function(b)
             if b.row then expand(ui.glanceMode, b.row) end
         end)
     end

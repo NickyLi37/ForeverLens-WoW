@@ -88,10 +88,13 @@ function F.sample()
         local n = 9400-i*235
         row("DamageTaken",who,n,{star(n)})
         row("AvoidableDamageTaken",who,n,{star(n)})
+        -- Health before each event, as in the client's death recap.
         local fatal, heal, prior = star(3800-i*75), flash(1550), star(n-3800+i*75)
-        fatal.hit, fatal.delta, fatal.hp, fatal.fatal, fatal.over = true, 0, 0, true, 375
-        heal.heal, heal.delta, heal.hp = true, 1.3, fatal.amount - fatal.over
-        prior.hit, prior.delta, prior.hp = true, 2.2, heal.hp - heal.amount
+        fatal.hit, fatal.delta, fatal.fatal, fatal.lethal, fatal.over = true, 0, true, true, 375
+        fatal.hp = fatal.amount - fatal.over
+        heal.heal, heal.delta, heal.hp = true, 1.3, fatal.hp - heal.amount
+        prior.hit, prior.delta, prior.hp = true, 2.2, heal.hp + prior.amount
+        for _, e in ipairs({fatal, heal, prior}) do e.share, e.by = e.hp/7400, not e.heal and s.name or nil end
         local d = row("Deaths",who,1,{fatal,heal,prior},76+i*1.7)
         d.lastHit = fatal
     end

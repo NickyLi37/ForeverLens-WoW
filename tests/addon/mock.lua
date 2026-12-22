@@ -1,8 +1,13 @@
 -- Small WoW surface for testing the real TOC and UI outside the client.
+-- The shapes follow what the Forever client was seen to write (1.60.1): boss
+-- fights are named "(!) Boss", the list keeps 30 segments, a recap lists the
+-- newest event first with the health before it, falls and lava have no spell,
+-- and members who left the group become unreadable.
 UIObjects, Chats, Subscriptions, Queued = {}, {}, {}, {}
 Clock, Combat, Restriction, Logging, LogWrites, ApiCalls, Violations = 200, false, false, false, {}, 0, 0
 Zone, InstanceID, Advanced, WallClock = "none", 0, "1", "21:42"
-Sessions, Data, Details, Recaps, Available = {}, {}, {}, {}, true
+Sessions, Data, Details, Recaps, Available, Pulled = {}, {}, {}, {}, true, {}
+ACTION_ENVIRONMENTAL_DAMAGE_FALLING, ACTION_ENVIRONMENTAL_DAMAGE_LAVA = "Falling", "Lava"
 Enum = {DamageMeterType={DamageDone=0,HealingDone=2,Absorbs=4,Interrupts=5,Dispels=6,DamageTaken=7,AvoidableDamageTaken=8,Deaths=9},
     AddOnRestrictionType={Combat=1,Encounter=2}}
 WOW_PROJECT_CAMELOT = 18
@@ -65,7 +70,10 @@ C_DamageMeter = {
 C_Spell = {GetSpellName=function(id)
     return id==1294728 and "星辰坠落" or "Spell " .. id
 end, GetSpellTexture=function(id) return 12000+id end}
-C_DeathRecap = {GetRecapEvents=function(r) checkApi();return Recaps[r] end}
+C_DeathRecap = {
+    GetRecapEvents=function(r) checkApi();return Recaps[r] end,
+    GetRecapMaxHealth=function() checkApi();return 400 end,
+}
 
 local obj = {}
 local function object(kind, parent, name, strata)
@@ -144,6 +152,7 @@ GameFontNormal, GameTooltip, UIParent, Minimap=object("font"),object("tooltip"),
 UIParent:SetSize(1280,720)
 function fire(event,...)
     local f=assert(Subscriptions[event],event)
+    if event=="ENCOUNTER_START" then Pulled[select(2,...)]=true end
     f.scripts.OnEvent(f,event,...)
 end
 function click(button,mouse)
@@ -163,7 +172,8 @@ function setup()
     advance(7)
 end
 function session(sid,name,duration,size)
-    Sessions[#Sessions+1]={sessionID=sid,name=name,durationSeconds=duration}
+    Sessions[#Sessions+1]={sessionID=sid,name=(Pulled[name] and "(!) " or "")..name,durationSeconds=duration}
+    if #Sessions>30 then table.remove(Sessions,1) end
     Data[sid],Details[sid]={},{}
     for _, meta in ipairs(F.metrics) do
         local k = meta.index
@@ -178,9 +188,10 @@ function session(sid,name,duration,size)
                 row.deathRecapID=i
                 row.deathTimeSeconds=60+i*2
                 Recaps[i]={
-                    {event="SPELL_HEAL",timestamp=99.2,spellName="Heal",amount=100,currentHP=90},
-                    {event="SPELL_DAMAGE",timestamp=100,spellId=1294728,spellName="Starfall",amount=90,currentHP=0},
-                    {event="SWING_DAMAGE",timestamp=95.3,amount=130,currentHP=30},
+                    {event="SPELL_DAMAGE",timestamp=100,spellId=1294728,spellName="Starfall",amount=90,overkill=10,
+                        currentHP=80,sourceName="Eclipse",hideCaster=false},
+                    {event="SPELL_HEAL",timestamp=99.2,spellName="Heal",amount=50,currentHP=30,sourceName="Test4"},
+                    {event="SWING_DAMAGE",timestamp=95.3,amount=130,overkill=-1,currentHP=160,sourceName="Night Elf Ghoul"},
                 }
             end
             src[#src+1]=row
@@ -188,6 +199,18 @@ function session(sid,name,duration,size)
                 {spellID=k==0 and 0 or 1294728,totalAmount=amount*.6},
                 {spellID=123,totalAmount=amount*.4, isAvoidable=(k==8)}
             }}
+        end
+    end
+end
+-- Whoever leaves the group can no longer be read, in every segment.
+function leave(...)
+    for _,who in ipairs({...}) do
+        for _,metrics in pairs(Data) do
+            for _,metric in pairs(metrics) do
+                for _,src in ipairs(metric.combatSources) do
+                    if rawequal(src.sourceGUID,who) then src.name,src.sourceGUID=SECRET,SECRET end
+                end
+            end
         end
     end
 end

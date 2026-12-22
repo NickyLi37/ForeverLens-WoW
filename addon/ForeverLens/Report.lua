@@ -117,7 +117,7 @@ function K.memberRow(parent, x, y, w, h, cols, action)
     b.chosen = K.block(b, 0, 0, w, h, "surface")
     b.chosen:Hide()
     b.bar = K.block(b, 0, 2, w, h-4, nil, "BORDER")
-    b.rank = K.text(b, 0, 0, 16, h, "", 12, "faint", "RIGHT")
+    b.rank = K.text(b, 0, 0, 16, h, "", 12, "secondary", "RIGHT")
     b.icon = K.icon(b, 22, (h-16)/2, 16)
     b.name = K.elide(K.text(b, 44, 0, 10, h, "", 12))
     b.me = K.text(b, 44, 0, 10, h, F.me, 12, "gold")
@@ -127,6 +127,7 @@ function K.memberRow(parent, x, y, w, h, cols, action)
         b.cells[i] = K.text(b, c[1], 0, c[2], h, "", 12, c[3] or "text", "RIGHT")
         b.room = math.min(b.room, c[1])
     end
+    b.reach = b.room-6
     b.room = b.room-50
     return b
 end
@@ -144,10 +145,10 @@ function K.paintMember(b, s, row, rank, value, top, chosen)
     b.bar:SetShown(filled)
     if filled then
         K.classFill(b.bar, row, .30)
-        b.bar:SetWidth(math.max(1, b.wide*math.min(1, value/top)))
+        b.bar:SetWidth(math.max(1, b.reach*math.min(1, value/top)))
     end
     b.chosen:SetShown(chosen or false)
-    K.ink(b.rank, chosen and "accent" or "faint")
+    K.ink(b.rank, chosen and "text" or "secondary")
 end
 
 local function step(delta)
@@ -440,7 +441,7 @@ function overview.create(parent)
     v.more = K.link(v.strip, 0, 4, 22, T("看阵亡经过","Open deaths"), function() K.jump("Deaths") end)
     K.put(v.more, v.strip, 786-v.more:GetWidth(), 4)
     v.headline:SetWidth(760-v.more:GetWidth())
-    v.damage = members(v, 0, 38, 292, 15, {{204, 44}, {250, 40, "muted"}}, "DamageDone")
+    v.damage = members(v, 0, 38, 292, 15, {{204, 44}, {250, 40, "secondary"}}, "DamageDone")
     v.remaining = K.text(v, 0, 358, 292, 15, "", 12, "faint")
     K.wheel(v, function(delta)
         local total = #K.rows(F.current, "DamageDone")
@@ -449,7 +450,7 @@ function overview.create(parent)
         ui.overviewOffset = target
         F.draw()
     end)
-    v.healing = members(v, 304, 38, 250, 7, {{162, 44}, {208, 40, "muted"}}, "HealingDone")
+    v.healing = members(v, 304, 38, 250, 7, {{162, 44}, {208, 40, "secondary"}}, "HealingDone")
     v.avoid = members(v, 304, 210, 250, 7, {{196, 52}}, "DamageTaken", "AvoidableDamageTaken")
     v.avoid.head.tip = T("由游戏标注为可规避。请核对当时的站位、分摊和控制效果。","Flagged by the game. Check position, soaks and crowd control.")
     v.interrupts = members(v, 566, 38, 230, 3, {{176, 52}}, "Actions")

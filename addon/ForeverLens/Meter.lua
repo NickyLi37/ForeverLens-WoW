@@ -37,6 +37,14 @@ local function meterType(key)
     if types then return num(types[key]) end
     return F.metric[key].index
 end
+-- The client writes "(!) " before the name of a boss fight. That is its own
+-- mark, not part of the name.
+local function title(raw)
+    local name = str(raw)
+    if not name then return end
+    local bare, marked = name:gsub("^%s*%(!%)%s*", "")
+    return bare ~= "" and bare or nil, marked > 0 or nil
+end
 function F.available()
     if F.locked() then return nil, T("脱战后更新", "Updates after combat") end
     local api = C_DamageMeter
@@ -55,8 +63,9 @@ function F.available()
     for _, item in list(raw, 200) do
         local id = num(read(item, "sessionID"))
         if id then
+            local name, boss = title(read(item, "name"))
             result[#result + 1] = {
-                id = id, name = str(read(item, "name")) or T("战斗", "Fight"),
+                id = id, name = name or T("战斗", "Fight"), boss = boss,
                 duration = num(read(item, "durationSeconds"))
             }
         end
@@ -65,28 +74,47 @@ function F.available()
     return result
 end
 
+-- Falling, drowning and lava have no spell. The client names them itself.
+local natural = {
+    DROWNING = "spell_shadow_demonbreath", FALLING = "ability_rogue_quickrecovery",
+    FIRE = "spell_fire_fire", LAVA = "spell_fire_fire", SLIME = "inv_misc_slime_01",
+}
+local function environment(kind)
+    kind = (kind or ""):upper()
+    -- The Chinese client calls a fall 掉落, which on these pages means loot.
+    local fall = kind == "FALLING" and F.locale == "zhCN" and "坠落"
+    return fall or str(_G["ACTION_ENVIRONMENTAL_DAMAGE_"..kind]) or T("环境伤害", "Environment"),
+        "Interface\\Icons\\"..(natural[kind] or "ability_creature_cursed_05")
+end
 local function recap(id)
     local entries, last = {}, nil
     if not id or id <= 0 or not C_DeathRecap then return entries end
     local raw = call(C_DeathRecap.GetRecapEvents, id)
+    local full = num(call(C_DeathRecap.GetRecapMaxHealth, id))
     for i, ev in list(raw, 128) do
         local ts, amount = num(read(ev, "timestamp")), num(read(ev, "amount"))
         local kind = str(read(ev, "event")) or ""
         local heal = kind:find("HEAL", 1, true) ~= nil
         local hit = kind:find("DAMAGE", 1, true) ~= nil
         local spell = num(read(ev, "spellId")) or num(read(ev, "spellID"))
-        local name, icon = F.spell(spell, str(read(ev, "spellName")), kind == "SWING_DAMAGE")
+        local melee = kind == "SWING_DAMAGE"
+        local name, icon
+        if kind == "ENVIRONMENTAL_DAMAGE" then name, icon = environment(str(read(ev, "environmentalType")))
+        else name, icon = F.spell(spell, str(read(ev, "spellName")), melee) end
+        -- Health before this event. Zero means that the client does not know it.
         local hp, over = num(read(ev, "currentHP")), num(read(ev, "overkill"))
+        if hp == 0 then hp = nil end
+        local by = read(ev, "hideCaster") ~= true and str(read(ev, "sourceName")) or nil
         if ts and (not last or ts > last) then last = ts end
         if amount or spell or kind ~= "" then
             entries[#entries + 1] = {
                 ts = ts, index = i, heal = heal, hit = hit, amount = amount,
-                name = name, spell = spell, icon = icon, hp = hp, over = over,
-                fatal = hit and (hp == 0 or (over and over > 0)) or false,
+                name = name, spell = spell, icon = icon, hp = hp, over = over, by = by, melee = melee,
+                share = hp and full and full > 0 and math.min(1, hp/full) or nil,
+                lethal = hit and ((over and over > 0) or (hp and amount and amount >= hp)) or false,
             }
         end
     end
-    -- A recap can include healing and absorbs. Never label the last heal as a killing blow.
     for _, e in ipairs(entries) do
         if e.ts and last then e.delta = last - e.ts end
     end
@@ -94,6 +122,11 @@ local function recap(id)
         if a.ts == b.ts then return a.index < b.index end
         return (a.ts or -1) > (b.ts or -1)
     end)
+    -- The newest hit is the killing blow, as in the client's own recap. A
+    -- recap can include healing: never label the last heal as one.
+    for _, e in ipairs(entries) do
+        if e.hit then e.fatal = true; break end
+    end
     return entries
 end
 local function spells(snap, key, row)
@@ -179,16 +212,13 @@ local function readMetric(snap, meta)
             end
             if validDeath then
                 row.entries = recap(row.rid)
-                local recent
                 for _, e in ipairs(row.entries) do
-                    if e.hit and e.fatal then row.lastHit = e; break end
-                    if e.hit and e.delta and e.delta <= 1 and not recent then recent = e end
+                    if e.fatal then row.lastHit = e; break end
                 end
-                row.lastHit = row.lastHit or recent
                 -- A meter death row alone can include a hunter's Feign Death.
-                -- Retain the record, but require a fatal hit for that class
-                -- before using it in a death cluster or calling out a mechanic.
-                if not hasRecap or (row.class == "HUNTER" and not (row.lastHit and row.lastHit.fatal)) then
+                -- Retain the record, but require a hit that took all remaining
+                -- health before using it in a death cluster or a tip.
+                if not hasRecap or (row.class == "HUNTER" and not (row.lastHit and row.lastHit.lethal)) then
                     row.unconfirmed = true
                     data.pending = (data.pending or 0) + 1
                     data.partial = true
@@ -236,6 +266,17 @@ local function rank(snap,meta)
         return x > y
     end)
 end
+-- Members who leave the group lose their names in the meter. A later read of
+-- the same fight must not replace a report that still knows them.
+local function named(s)
+    local known, hidden = 0, 0
+    for _, meta in ipairs(F.metrics) do
+        for _, row in ipairs(s.stats[meta.key].rows) do
+            if row.name then known = known+1 else hidden = hidden+1 end
+        end
+    end
+    return known, hidden
+end
 function F.snapshot(info)
     if F.locked() or not info or not (info.id or info.currentType) then return end
     local s = {
@@ -246,6 +287,14 @@ function F.snapshot(info)
     }
     for _, meta in ipairs(F.metrics) do readMetric(s, meta) end
     for _, meta in ipairs(F.metrics) do rank(s,meta) end
+    s.named, s.hidden = named(s)
+    local kept = info.id and F.kept[info.id]
+    if kept and kept.named > s.named and s.hidden > kept.hidden then
+        kept.result, kept.encounter, kept.size = info.result, info.encounter, info.size
+        kept.dirty, kept.expired = nil, nil
+        s = kept
+    end
+    if info.id then F.kept[info.id] = s end
     F.review(s)
     return s
 end

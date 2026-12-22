@@ -43,9 +43,12 @@ local function afterCombat()
             return
         end
         reread()
-        local p=F.pending
+        local p, fight = F.pending, F.fight
         if p and p.ready and GetTime()-p.ready<5 then
             C_Timer.After(5.1-(GetTime()-p.ready),settle)
+        elseif fight and GetTime()-fight.at<4 then
+            -- A fight recognized this late has had no second read yet.
+            C_Timer.After(4.1,settle)
         end
     end
     C_Timer.After(6,settle)
