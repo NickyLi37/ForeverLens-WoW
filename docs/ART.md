@@ -18,7 +18,7 @@
 
 28 张横幅采用暴雪的职业天赋插画，来自 Wowhead 天赋计算器的暴雪素材目录，例如[圣骑士 · 惩戒](https://wow.zamimg.com/images/tools/dragonflight-talent-calc/blizzard/talentbg-paladin-retribution.jpg)。[专精映射](../src/specArt.ts)为每张图单独指定裁切焦点。野性猫和熊分别对应野性与守护，战斗贼采用狂徒插画。配装和数值仍以无限服为准。
 
-九张职业立绘取自魔兽世界官网的职业页，例如[猎人](https://worldofwarcraft.blizzard.com/en-us/game/classes/hunter)。插件可在脱战后显示游戏客户端的角色模型，桌面端、网页和插件离线截图只展示原画。所有图片的来源地址均记录在[素材清单](../art/manifest.json)中，使用时不需要联网。
+九张职业立绘取自魔兽世界官网的职业页，例如[猎人](https://worldofwarcraft.blizzard.com/en-us/game/classes/hunter)。桌面端和网页使用[离线 3D 试衣间](FITTING.md)。插件脱战后使用游戏客户端的角色模型。无法显示模型时以及插件的离线截图中保留职业立绘。所有图片的来源地址均记录在[素材清单](../art/manifest.json)中，使用时不需要联网。
 
 ## 美术资源与校验
 

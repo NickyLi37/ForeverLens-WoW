@@ -154,10 +154,18 @@ end
 
 -- A single native dressing room, owned by this page. Only mouse drags
 -- install an OnUpdate. No unit or appearance calls run during combat.
-local visibleSlots = {1, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17}
+-- Melee and ranged weapons share a grip. The ranged column on these
+-- three classes contains a relic, which has no visible appearance.
+local visibleSlots = {1, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16}
+local rangedSlots = {1, 3, 4, 5, 6, 7, 8, 9, 10, 17}
+local relic = {PALADIN=true, DRUID=true, SHAMAN=true}
 local wearable, hands = {}, {[15]="MAINHANDSLOT", [16]="SECONDARYHANDSLOT"}
 for _, i in ipairs(visibleSlots) do wearable[i] = true end
+local function visible(i)
+    return wearable[i] or i == 17 and not relic[B.classes[state.class].class]
+end
 local fullSet = T("整套试穿","Try set")
+local myCharacter = T("我的角色","My character")
 local artOnly = T("职业立绘","Class art")
 local rotateTip = T("拖动旋转，滚轮缩放，右键复位","Drag to rotate, scroll to zoom, right-click to reset")
 local function position(p)
@@ -221,11 +229,12 @@ end
 local function restore(p)
     p.tried, p.outfit, p.pending, p.failed, p.partial = nil, nil, nil, nil, nil
     p.dressed, p.ready, p.loading = nil, false, nil
+    p.previewed, p.ranged = nil, nil
 end
 
 -- An appearance can be pending even after the item name is cached.
 -- Retry only pending slots, for a bounded time, and discard stale callbacks.
-local function tryItems(p, request)
+local function tryItems(p, request, drawing)
     if p.pending ~= request or F.locked() or not p.ready or not p:IsVisible() then return end
     local waiting = {}
     for _, i in ipairs(request.slots) do
@@ -237,7 +246,7 @@ local function tryItems(p, request)
                 if result == nil or result == 0 or result == true then
                     request.count = request.count+1
                     if hands[i] or i == 17 then F.call(p.model.SetSheathed, p.model, false) end
-                elseif result == 3 and request.round < 3 then
+                elseif result == 3 and request.round < 5 then
                     waiting[#waiting+1] = i
                     if request.round == 0 and row.loadDetails then row:loadDetails() end
                 else request.failed = true end
@@ -249,26 +258,46 @@ local function tryItems(p, request)
         C_Timer.After(.25*request.round, function() tryItems(p, request) end)
     else
         p.pending = nil
-        if request.count == 0 then p.failed = request.id or true
+        if request.count == 0 then
+            p.failed = request.id or true
+            F.call(p.model.Dress, p.model)
+            F.call(p.model.SetSheathed, p.model, true)
         elseif request.id then p.tried = request.id
         else p.outfit, p.partial = true, request.failed end
     end
-    F.draw()
+    if not drawing then F.draw() end
+end
+
+local function fit(p, all, drawing)
+    local m = p.model
+    p.previewed = true
+    p.ranged = all and state.picked == 17 and visible(17) or false
+    if all and m.Undress then
+        -- Start clean so a tabard, off hand or shirt from the real character
+        -- cannot leak into the set. Only the private widget is changed.
+        F.call(m.Undress, m)
+    elseif p.outfit or p.tried or p.pending then
+        F.call(m.Dress, m)
+    end
+    p.tried, p.outfit, p.failed, p.partial = nil, nil, nil, nil
+    local slots = all and (p.ranged and rangedSlots or visibleSlots) or {state.picked}
+    local request = {count=0, round=0, slots=slots}
+    if not all then request.id = p.active end
+    p.pending = request
+    tryItems(p, request, drawing)
 end
 local function preview(p, all)
     if F.locked() or not p.ready or p.pending or not p.model.TryOn or state.mode ~= "best" then return end
-    if (all and p.outfit) or (not all and p.tried and (p.tried == p.active or not wearable[state.picked])) then
-        restore(p)
+    if (all and p.outfit) or (not all and p.tried and (p.tried == p.active or not visible(state.picked))) then
+        -- Stay in the player's own clothes until a new outfit is selected.
+        p.tried, p.outfit, p.partial, p.failed, p.ranged = nil, nil, nil, nil, nil
+        F.call(p.model.Dress, p.model)
+        F.call(p.model.SetSheathed, p.model, true)
         F.draw()
         return
     end
-    if not all and not (p.active and wearable[state.picked]) then return end
-    if p.outfit or p.tried then F.call(p.model.Dress, p.model) end
-    p.tried, p.outfit, p.failed, p.partial = nil, nil, nil, nil
-    local request = {count=0, round=0, slots=all and visibleSlots or {state.picked}}
-    if not all then request.id = p.active end
-    p.pending = request
-    tryItems(p, request)
+    if not all and not (p.active and visible(state.picked)) then return end
+    fit(p, all)
 end
 
 -- A successful SetUnit does not guarantee that the geometry is on hand.
@@ -285,7 +314,7 @@ local function readyModel(p, request)
         p.ready, p.loading = true, nil
         F.call(m.SetSheathed, m, true)
         position(p)
-        zoom(p)
+        F.call(m.SetCamDistanceScale, m, p.distance)
     elseif request.step < 5 then
         request.step = request.step+1
         C_Timer.After(.1*request.step^2, function()
@@ -304,7 +333,7 @@ local function dress(p, locked, c, set)
         if not p.created then
             p.created, p.model = true, modelFrame(p)
         end
-        p.dressed, p.angle, p.distance = true, 0, 1
+        p.dressed, p.angle, p.distance = true, p.angle or 0, p.distance or 1
         if p.model then
             p.model:Show()
             p.loading = {step=0}
@@ -313,11 +342,22 @@ local function dress(p, locked, c, set)
     end
     local live = not locked and p.ready or false
     local canTry = live and p.model.TryOn and state.mode == "best" or false
+    if canTry then
+        local ranged = state.picked == 17 and visible(17) or false
+        local whole = p.outfit or p.pending and not p.pending.id
+        if not p.previewed or (whole and p.ranged ~= ranged) then
+            fit(p, true, true)
+        end
+    end
+    -- A cold client can return DataPending for all pieces. Keep the model
+    -- in the scene to load it, but never show the intermediate undressed frame.
+    local waiting = p.pending and not p.pending.id
+    local shown = live and not waiting
     if p.model then
         p.model:SetShown(live or p.loading ~= nil)
         if not locked then
-            p.model:SetAlpha(live and 1 or 0)
-            p.model:EnableMouse(live)
+            p.model:SetAlpha(shown and 1 or 0)
+            p.model:EnableMouse(shown)
         end
     end
     if p.art ~= set.art then
@@ -340,8 +380,9 @@ local function dress(p, locked, c, set)
         K.put(p.banner, p, room-360, 1-K.top)
         K.put(p.shade, p, room-28, 1-K.top)
     end
-    p.figure:SetShown(not live)
-    p.liveLabel:SetShown(live)
+    p.figure:SetShown(not shown)
+    p.liveLabel:SetShown(shown)
+    p.liveText:SetText(p.partial and tryOn or p.outfit and "BiS · 3D" or p.pending and "…" or p.tried and tryOn or myCharacter)
     p.badge:SetShown(not live)
     p.badge:Unit(c)
     p.center:SetShown(not live)
@@ -354,9 +395,9 @@ local function dress(p, locked, c, set)
     p.fit:SetShown(canTry)
     p.hint:SetShown(live and not canTry)
     p.hint.tip = rotateTip
-    K.can(p.look, canTry and not p.pending and (p.tried or p.active and wearable[state.picked]))
+    K.can(p.look, canTry and not p.pending and (p.tried or p.active and visible(state.picked)))
     K.can(p.fit, canTry and not p.pending)
-    local undo = p.tried and (p.tried == p.active or not wearable[state.picked])
+    local undo = p.tried and (p.tried == p.active or not visible(state.picked))
     K.say(p.look.caption, undo and reset or tryOn, undo and "gold" or "text")
     K.say(p.fit.caption, p.outfit and reset or fullSet, "onAccent")
     p.look.tip = undo and reset or p.active and p.names[p.active]
@@ -379,7 +420,7 @@ local function createHero(p)
     p.liveLabel = K.frame("Frame", p.stage, 205, 9, 90, 21)
     p.liveLabel:SetFrameLevel(p.stage:GetFrameLevel()+3)
     K.round(p.liveLabel, 0, 0, 90, 21, "ground", "BACKGROUND", .89)
-    K.elide(K.text(p.liveLabel, 2, 0, 86, 21, T("我的角色","My character"), 11, "secondary", "CENTER"))
+    p.liveText = K.elide(K.text(p.liveLabel, 2, 0, 86, 21, myCharacter, 11, "secondary", "CENTER"))
     p.dock = K.frame("Frame", p.stage, 9, 9, 84, 43)
     p.dock:SetFrameLevel(p.stage:GetFrameLevel()+3)
     K.round(p.dock, 0, 0, 84, 43, "ground", "BACKGROUND", .89)
@@ -555,7 +596,7 @@ function page.hide(p)
         p.events:UnregisterEvent("PLAYER_EQUIPMENT_CHANGED")
         p.events:UnregisterEvent("PLAYER_TALENT_UPDATE")
     end
-    p.scanned, p.watching = nil, nil
+    p.scanned, p.watching, p.angle, p.distance = nil, nil, nil, nil
     restore(p)
 end
 
@@ -700,7 +741,7 @@ function page.render(p, locked)
     local text = not tree and not mine and spent or nil
     if p.failed == true or p.failed and p.failed == p.active then text = tryLater
     elseif p.pending then text = T("加载外观中","Loading appearance")
-    elseif p.outfit then text = p.partial and T("部分装备无法预览","Some items unavailable") or fullSet
+    elseif p.outfit then text = p.partial and T("部分装备无法预览","Some items unavailable") or rotateTip
     elseif p.tried then text = tryOn .. "  ·  " .. (p.names[p.tried] or "#" .. p.tried)
     elseif not text and p.active then text = "#" .. p.active end
     K.say(p.pointsLabel, text or set.name, p.failed and "gold" or "muted")

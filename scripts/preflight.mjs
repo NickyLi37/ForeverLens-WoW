@@ -4,6 +4,7 @@ import { posix } from 'node:path'
 import { createHash } from 'node:crypto'
 import { TextDecoder } from 'node:util'
 import assert from 'node:assert/strict'
+import { fittingFile, readFitting } from './fitting.mjs'
 import { artFile, checkImage, checkLibrary } from './artwork.mjs'
 
 function git(args, input) {
@@ -83,6 +84,9 @@ const allow = [
   /^addon\/ForeverLensProbe\/(?:Probe\.lua|ForeverLensProbe\.toc)$/,
   /^art\/(?:profile\.mjs|manifest\.json|checksums\.json|banners\/(?:index|prompts)\.json|maps\/sources\.json)$/,
   artFile,
+  fittingFile,
+  /^art\/fitting\/index\.json$/,
+  /^scripts\/(?:bake-fitting\.mjs|fitting\.(?:py|mjs))$/,
   /^licenses\/(?:ASSETS\.md|THIRD_PARTY\.md|WoWSims-MIT)$/,
   /^docs\/(?:[A-Z]+\.md|screenshots\/(?:addon(?:-(?:overview|deaths|guide|loot|best))?|home|guide|loot|night|overview|member|replay|review|supplies|best)-(?:en|zh)\.png)$/,
 ]
@@ -178,6 +182,10 @@ for (const { sha, file } of rows) {
   assert.equal(data.length, Number(size))
   bytes += data.length
   pos = end + 2 + data.length
+  if (fittingFile.test(file)) {
+    files.set(file, data)
+    continue
+  }
   if (artFile.test(file)) {
     files.set(file, checkImage(file, data))
     continue
@@ -221,6 +229,7 @@ for (const { sha, file } of rows) {
   files.set(file, text)
 }
 assert.equal(pos, batch.length)
+readFitting(files)
 const media = checkLibrary(files)
 let previews = 0
 for (const [lang, file] of [

@@ -3,12 +3,15 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { artFile, checkImage, checkLibrary } from './artwork.mjs'
 import assert from 'node:assert/strict'
+import { fittingFile, readFitting } from './fitting.mjs'
 
+readFitting()
 const target = 'art/checksums.json'
 const files = new Map()
 for (const name of readdirSync('art', { recursive: true }).map((s) => s.replaceAll('\\', '/')).sort()) {
   const path = 'art/' + name
   if (!/\.(?:webp|png|jpe?g|tga)$/i.test(path)) continue
+  if (fittingFile.test(path)) continue // checked against the fitting room index
   assert.ok(artFile.test(path), 'Unknown image ' + path)
   files.set(path, checkImage(path, readFileSync(path)))
 }

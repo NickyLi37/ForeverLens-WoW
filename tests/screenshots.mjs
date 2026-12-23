@@ -136,6 +136,7 @@ try {
     await click('.best-classes [data-class="1485"]')
     await click('.best-switch [data-profile="hunter/marksmanship"]')
     await click('.best-doll [data-best="280897"] .best-gear')
+    await page.locator('.fit-model[data-status=ready] canvas').waitFor()
     await shoot('best', '.best-doll [data-best="280897"]', false)
     await page.close()
   }

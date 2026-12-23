@@ -680,7 +680,7 @@ async function verifyWorkspace() {
   assert.equal(await p.locator('.best-classes button').count(), 9)
   await verifyCorners('BiS')
   const paintings = new Set()
-  const portraits = new Set()
+  const outfits = new Set()
   for (const option of await p.locator('.best-classes button').all()) {
     await option.click()
     for (const tab of await p.locator('.best-switch [data-profile]').all()) {
@@ -692,12 +692,17 @@ async function verifyWorkspace() {
       assert.equal(await p.locator('.best-left .best-gear').count(), 7, id)
       assert.equal(await p.locator('.best-right .best-gear').count(), 7, id)
       assert.equal(await p.locator('.best-weapons > div').count(), 3, id)
-      const [w, h] = await at('.best-figure').evaluate(async (img) => {
-        await img.decode()
-        return [img.naturalWidth, img.naturalHeight]
+      const avatar = at('.fit-model[data-status=ready] canvas')
+      await avatar.waitFor()
+      const info = await avatar.evaluate((canvas) => {
+        const slots = [...document.querySelectorAll('.best-doll [data-slot]')]
+        const ids = [0, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15, 16].map((n) =>
+          slots.find((el) => Number(el.dataset.slot) === n)?.dataset.best ?? '0')
+        return { ...canvas.dataset, key: ids.join('-'), width: canvas.width, height: canvas.height }
       })
-      assert.ok(w > 500 && h > 500, id)
-      portraits.add(w + '/' + h)
+      assert.equal(info.key, info.outfit, id)
+      assert.ok(info.width > 150 && info.height > 150 && ['webgl', 'cpu'].includes(info.renderer), id)
+      outfits.add(info.key)
       assert.ok(await at('.best-hero img').evaluate(async (img) => {
         await img.decode()
         const rect = img.getBoundingClientRect(), banner = img.parentElement.getBoundingClientRect()
@@ -707,9 +712,31 @@ async function verifyWorkspace() {
     }
   }
   assert.equal(paintings.size, 28)
-  assert.equal(portraits.size, 9)
+  assert.equal(outfits.size, 28)
   await at('.best-classes [data-class="1485"]').click()
   await at('[data-profile="hunter/marksmanship"]').click()
+  const model = at('.fit-model[data-status=ready] canvas')
+  const box = await model.boundingBox()
+  const fromX = box.x + .25 * box.width, atY = box.y + .5 * box.height
+  const initial = await model.getAttribute('data-yaw')
+  await p.mouse.move(fromX, atY)
+  await p.mouse.down()
+  await p.mouse.move(fromX + box.width / 2, atY, { steps: 6 })
+  await p.mouse.up()
+  await p.waitForFunction(() => Number(document.querySelector('.fit-model canvas').dataset.yaw) > 2.6)
+  await p.mouse.wheel(0, -100)
+  await p.waitForFunction(() => Number(document.querySelector('.fit-model canvas').dataset.zoom) > 1)
+  await model.click({ button: 'right' })
+  await at('.fit-model canvas[data-zoom="1.00"][data-yaw="' + initial + '"]').waitFor()
+  await at('.fit-actions button:last-child').click()
+  await at('.fit-large[open] select').selectOption('219')
+  await at('.fit-large .fit-model[data-status=ready] canvas[data-body="219"]').waitFor()
+  await p.keyboard.press('Escape')
+  await at('.fit-large').waitFor({ state: 'detached' })
+  await at('.best-weapons [data-slot="16"] button').click()
+  await at('.fit-model[data-status=ready] canvas[data-weapon=ranged]').waitFor()
+  await at('.fit-weapon').click()
+  await at('.fit-model[data-status=ready] canvas[data-weapon=melee]').waitFor()
   const panelShoulder = at('.best-doll [data-best="280897"] .best-gear')
   await panelShoulder.hover()
   await at('.loot-tip-lines').waitFor()

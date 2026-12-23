@@ -1,6 +1,6 @@
-# ForeverLens 无限战纪 1.2.1 上架文案
+# ForeverLens 无限战纪 1.2.2 上架文案
 
-以下文案对应插件包 `ForeverLens-Addon-1.2.1.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
+以下文案对应插件包 `ForeverLens-Addon-1.2.2.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
 
 ## English
 
@@ -39,11 +39,11 @@ Type /fl demo outside combat to look around with a sample fight.
 
 ### Changelog
 
-1.2.1
+1.2.2
 
-- Open /fl bis for a character sheet with distinct artwork for all 28 builds. Pick a slot to check its source.
-- Try on a piece or a whole set outside combat. Drag to rotate, scroll to zoom and right-click to recenter.
-- The new sidebar opens reports, loot, your gear and talents directly. Use /fl gear to check equipped items.
+- Open /fl bis outside combat to see the full recommended outfit on your character. Switching specs, stages or factions updates the preview.
+- Drag to rotate, scroll to zoom and right-click to recenter. Select a ranged weapon to preview it in hand.
+- Try on one piece or reset the preview to your own gear. Your equipped items stay unchanged.
 
 ### Preview caption
 
@@ -86,11 +86,11 @@ ForeverLens 无限战纪是《魔兽世界：无限》（1.60.1）的免费独�
 
 ### 版本更新
 
-1.2.1
+1.2.2
 
-- 输入 /fl bis 打开角色面板，九职业 28 套配装各有专精背景。点选装备查看来源。
-- 脱战后可试穿单件或整套，拖动旋转，滚轮缩放，右键复位。
-- 从侧栏直接打开战报、掉落、装备和天赋。输入 /fl gear 可核对身上的装备。
+- 脱战后输入 /fl bis，角色面板会自动试穿整套推荐装备，随专精、阶段和阵营切换。
+- 拖动旋转，滚轮缩放，右键复位。点选远程武器可查看手持外观。
+- 可以单独试穿或还原身上的外观，试穿不会更换实际装备。
 
 ### 预览图注
 

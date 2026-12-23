@@ -6973,7 +6973,11 @@ function CreateFrame(kind,...)
         models=models+1
         function frame:SetUnit(unit) safe();assert(unit=="player");return true end
         function frame:Dress() safe();dressed=dressed+1 end
-        function frame:TryOn(item) safe();views=views+1;assert(item=="item:280897");return 0 end
+        function frame:TryOn(item)
+            safe();views=views+1
+            if views==11 then assert(item=="item:280897") end
+            return 0
+        end
         function frame:SetRotation(value) safe();angle=value end
     end
     return frame
@@ -7012,9 +7016,9 @@ assert(p.specs[2].line.shown and p.class.caption.text=="猎人" and p.faction.ca
 assert(p.progress.text=="3 / 16" and p.rows[11].check.shown and p.rows[12].check.shown)
 click(p.next);assert(angle>0);click(p.prev);assert(angle==0)
 click(p.rows[3]);click(p.look)
-assert(p.tried==280897 and views==1)
+assert(p.tried==280897 and views==11)
 click(p.look)
-assert(not p.tried and dressed==2 and models==1)
+assert(not p.tried and dressed==3 and models==1 and not p.outfit)
 click(p.modes.talents)
 local b=p.trees[1].nodes[1]
 assert(b.rank.text=="2" and b.tip:find("2/5") and b.tip:find("等级 3") and not p.trees[1].nodes[2].rankBg.shown)
@@ -7082,7 +7086,7 @@ setup()
 local make=CreateFrame
 local models,binds,dresses,x,rotation,distance,calls=0,0,0,200,0,1,{}
 local geo=false
-local later,failed=false,false
+local later,failed,clears=false,false,0
 local function safe() assert(not Combat and not Restriction) end
 function GetCursorPosition() safe();return x,300 end
 function UnitClass() return "Warrior","WARRIOR" end
@@ -7098,6 +7102,7 @@ function CreateFrame(kind,...)
         end
         function f:Dress() safe();dresses=dresses+1 end
         function f:IsGeoReady() safe();return geo end
+        function f:Undress() safe();clears=clears+1 end
         function f:SetRotation(r,animate) safe();assert(not animate);rotation=r end
         function f:SetCamDistanceScale(n) safe();distance=n end
         function f:SetSheathed(v) safe();self.sheathed=v end
@@ -7119,8 +7124,13 @@ advance(.2)
 assert(p.loading and binds==2 and dresses==1 and not p.ready)
 geo=true;advance(.5)
 assert(p.ready and m.alpha==1 and p.liveLabel.shown and not p.figure.shown and models==1)
+assert(#calls==10 and p.outfit and not p.partial and clears==1 and p.liveText.text=="BiS · 3D")
+calls={}
 click(p.specs[2])
-assert(not m.scripts.OnUpdate and not p.pending and p.ready)
+assert(not m.scripts.OnUpdate and not p.pending and p.ready and clears==2)
+assert(#calls==11 and p.outfit and not p.partial and not m.sheathed)
+assert(calls[10][1]=="item:"..p.rows[15].itemID and calls[10][2]=="MAINHANDSLOT")
+assert(calls[11][1]=="item:"..p.rows[16].itemID and calls[11][2]=="SECONDARYHANDSLOT")
 m.scripts.OnMouseDown(m,"LeftButton")
 x=280;m.scripts.OnUpdate()
 assert(rotation>0)
@@ -7131,39 +7141,115 @@ wheel(m,40);assert(distance==.55)
 wheel(m,-50);assert(distance==1.45)
 m.scripts.OnMouseDown(m,"RightButton")
 assert(distance==1 and rotation==0)
+click(p.rows[2]);F.draw();advance(2)
+assert(#calls==11)
+click(p.rows[17])
+assert(#calls==21 and calls[21][1]=="item:"..p.rows[17].itemID and not calls[21][2] and p.ranged)
+click(p.rows[16])
+assert(#calls==32 and not p.ranged and p.outfit and clears==4)
 click(p.fit)
-assert(#calls==12 and p.outfit and not p.partial and not m.sheathed)
-assert(calls[10][1]=="item:"..p.rows[15].itemID and calls[10][2]=="MAINHANDSLOT")
-assert(calls[11][1]=="item:"..p.rows[16].itemID and calls[11][2]=="SECONDARYHANDSLOT")
-click(p.fit)
-assert(m.sheathed and not p.outfit and models==1)
+F.draw();advance(2)
+assert(m.sheathed and not p.outfit and #calls==32 and models==1)
+calls={}
 click(p.rows[2]);assert(not p.look.enabled)
 click(p.rows[3]);later=true;click(p.look)
-assert(p.pending and not p.look.enabled and #calls==13)
+assert(p.pending and not p.look.enabled and #calls==1)
 later=false;advance(.3)
-assert(p.tried==p.active and #calls==14 and not p.pending)
+assert(p.tried==p.active and #calls==2 and not p.pending)
 click(p.rows[11]);click(p.look);assert(not p.tried)
 failed=true
 click(p.rows[1]);click(p.look)
 assert(not p.tried and p.failed==p.active)
 failed=false;later=true;click(p.look)
 local prior=#calls
-click(p.specs[1]);advance(6)
-assert(#calls==prior and not p.pending and not p.tried)
-click(p.fit)
+later=false;click(p.specs[1]);advance(6)
+assert(#calls==prior+10 and not p.pending and not p.tried and p.outfit)
+later=true;click(p.look);assert(p.pending)
 prior=#calls
 Combat=true;fire("PLAYER_REGEN_DISABLED");advance(6)
 assert(not p.ready and not m.shown and not p.pending and p.figure.shown and #calls==prior)
-Combat=false;fire("PLAYER_REGEN_ENABLED")
-assert(p.ready and m.shown)
-click(p.look);prior=#calls
+later=false;Combat=false;fire("PLAYER_REGEN_ENABLED")
+assert(p.ready and m.shown and p.outfit and #calls==prior+10)
+later=true;click(p.look);prior=#calls
 click(F.ui.nav.loot);advance(7)
 assert(not p.pending and #calls==prior and models==1)
-click(F.ui.nav.best);click(p.look)
+click(F.ui.nav.best)
+assert(p.pending and m.alpha==0 and p.figure.shown)
 advance(6)
-assert(#calls==prior+4 and not p.pending and p.failed)
+assert(#calls==prior+60 and not p.pending and p.failed and m.sheathed)
+later=false;click(p.fit)
+assert(p.outfit and not p.failed and #calls==prior+70)
 geo=false;click(p.specs[2]);advance(7)
 assert(not p.ready and not p.loading and p.figure.shown and not m.shown and models==1)
+
+-- CASE BiS automatically fits every spec, stage and faction without equipping or mixing a relic into the hands
+setup()
+local make=CreateFrame
+local attempts,clears,fail={},0,nil
+local function safe() assert(not Combat and not Restriction) end
+function CreateFrame(kind,...)
+    local f=make(kind,...)
+    if kind=="DressUpModel" then
+        function f:SetUnit() safe();return true end
+        function f:Dress() safe() end
+        function f:Undress() safe();attempts={};clears=clears+1 end
+        function f:TryOn(link,hand)
+            safe()
+            attempts[#attempts+1]={link,hand}
+            if link==fail then return 1 end
+            return 0
+        end
+    end
+    return f
+end
+F.showBest(false)
+local p=F.ui.best
+local function verify(weapons)
+    local unpack=unpack or table.unpack
+    local count=0
+    for _,i in ipairs({1,3,4,5,6,7,8,9,10,unpack(weapons)}) do
+        local id=p.rows[i].itemID
+        if id then
+            count=count+1
+            local hand=i==15 and "MAINHANDSLOT" or i==16 and "SECONDARYHANDSLOT" or nil
+            assert(attempts[count][1]=="item:"..id and attempts[count][2]==hand)
+        end
+    end
+    assert(count==#attempts and p.outfit and p.ready and not p.partial and not p.figure.shown)
+end
+local sets=0
+for i,c in ipairs(F.bis.classes) do
+    click(p.class);click(F.menus.classes.frame.buttons[i])
+    for j,set in ipairs(c.specs) do
+        click(p.specs[j])
+        for stage=1,set.prep and 2 or 1 do
+            if stage==2 then click(p.phase) end
+            for side=1,2 do
+                click(p.faction)
+                verify({15,16})
+                local prior=clears
+                click(p.rows[17])
+                if c.class=="DRUID" or c.class=="SHAMAN" or c.class=="PALADIN" then
+                    assert(not p.look.enabled and not p.ranged and clears==prior)
+                else
+                    assert(p.ranged and clears==prior+1)
+                    verify({17})
+                end
+                click(p.rows[1]);verify({15,16})
+                sets=sets+1
+            end
+        end
+    end
+end
+assert(sets==60)
+fail="item:"..p.rows[1].itemID
+click(p.fit);click(p.fit)
+assert(p.outfit and p.partial and p.pointsLabel.text=="部分装备无法预览")
+click(p.fit);F.draw()
+assert(not p.outfit and not p.partial)
+fail=nil
+click(F.ui.nav.gear);assert(not p.outfit)
+click(F.ui.nav.best);verify({15,16})
 
 -- CASE BiS paper doll aligns every slot around the model and follows all 28 subjects in both themes
 setup()

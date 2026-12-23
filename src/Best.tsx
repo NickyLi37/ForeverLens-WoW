@@ -9,6 +9,8 @@ import { nameRevision } from './lootCache.ts'
 import { equipmentPreview } from './gearPreview.ts'
 import { PreviewMeta } from './Loadout.tsx'
 import { useLootTooltip, type PreviewTrigger } from './LootTooltip.tsx'
+import { FittingRoom } from './FittingRoom.tsx'
+import { outfitKey } from './fitting.ts'
 import { Reference } from './Reference.tsx'
 import type { Actor } from './model.ts'
 
@@ -171,7 +173,7 @@ export function Best({ en, choice, change, journal }: {
             </h2>
           )}
           {!list && rows.length ? <CharacterPanel
-            en={en} art={art} hero={hero} rows={rows} selected={choice.slot} equipped={equipped}
+            en={en} art={art} hero={hero} profile={set.id} horde={horde} outfit={outfitKey(ids)} rows={rows} selected={choice.slot} equipped={equipped}
             choose={(slot) => change({ ...choice, slot })} journal={journal}
             trigger={trigger} dismiss={dismiss}
           /> : <div className="best-table">
@@ -237,10 +239,13 @@ function Source({ route, en, journal }: { route: Route; en: boolean; journal: (r
 }
 
 type GearRow = Row & { preview: ReturnType<typeof equipmentPreview> }
-function CharacterPanel({ en, art, hero, rows, selected, equipped, choose, journal, trigger, dismiss }: {
+function CharacterPanel({ en, art, hero, profile, horde, outfit, rows, selected, equipped, choose, journal, trigger, dismiss }: {
   en: boolean
   art: string
   hero: string
+  profile: string
+  horde: boolean
+  outfit: string
   rows: GearRow[]
   selected?: number
   equipped: Set<number>
@@ -300,9 +305,8 @@ function CharacterPanel({ en, art, hero, rows, selected, equipped, choose, journ
       {column('best-left', 0, 7)}
       <div className="best-stage">
         <div className="best-portrait">
-          <img className="best-backdrop" src={art} alt="" />
-          <img className="best-figure" src={hero} alt={en ? 'Class illustration' : '职业立绘'} />
-          <span>{en ? 'In-game fitting room' : '游戏内试穿'} <kbd>/fl bis</kbd></span>
+          <FittingRoom en={en} art={art} hero={hero} profile={profile} outfit={outfit} horde={horde}
+            selected={selected} choose={choose} />
         </div>
         <div className="best-detail" aria-live="polite" aria-atomic="true" data-selected={current.id}>
           <b data-raw="1" className={'lo-q' + current.preview.quality}>{current.preview.name}</b>

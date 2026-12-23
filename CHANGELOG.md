@@ -1,5 +1,12 @@
 # Changelog · 更新记录
 
+## 1.2.2 · 2026-12-24 · Interactive 3D fitting room / 整套试穿
+
+- 桌面端和离线网页在装备栏中央直接展示所选 BiS。支持九个种族的两种体型、拖动旋转、滚轮缩放和放大查看。点选远程武器可切换手持外观。
+- 游戏内脱战后打开 `/fl bis`、切换专精或更改阵营时，插件自动在当前角色模型上试穿整套。可以还原或单独试穿。外观加载期间保留立绘，进入战斗即停止试穿。
+
+Drag the full BiS outfit on the character sheet in the app or offline HTML. Switch between 18 display models and inspect melee or ranged weapons. In game, the addon fits the set automatically on your own character outside combat. Reset restores the preview. Your equipment stays unchanged.
+
 ## 1.2.1 · 2026-12-24 · Character sheet and spec artwork / 角色面板与专精原画
 
 - BiS 默认按角色面板排列。防具和饰品分列两侧，武器在下方，选中装备即可查看来源。桌面端可切到列表，跨专精搜索自动列出结果。

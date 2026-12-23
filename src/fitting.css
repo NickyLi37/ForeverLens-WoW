@@ -1,0 +1,179 @@
+/* The 3D stage keeps a dark, colour-stable background in both themes. */
+.fit-holder, .fit-model {
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  min-height: 0;
+}
+.fit-model {
+  --dock: 33px;
+  --glass: color-mix(in srgb, var(--art-scrim) 74%, transparent);
+  --edge: color-mix(in srgb, var(--art-secondary) 18%, transparent);
+  container: dressing / inline-size;
+  isolation: isolate;
+  user-select: none;
+  overflow: hidden;
+  color: var(--art-text);
+  background: var(--art-panel);
+}
+.fit-model img, .fit-model canvas, .fit-model::before {
+  position: absolute;
+  width: 100%;
+  inset: 0;
+  height: calc(100% - var(--dock));
+}
+.fit-model .fit-scenery {
+  width: 144%;
+  object-fit: cover;
+  object-position: 8% center;
+  opacity: .74;
+  pointer-events: none;
+  z-index: -3;
+}
+.fit-model::before {
+  content: '';
+  z-index: -2;
+  background:
+    radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--art-secondary) 24%, transparent), transparent 62%),
+    linear-gradient(transparent 48%, var(--glass) 90%, var(--art-scrim)),
+    radial-gradient(ellipse at center, transparent 16%, var(--glass) 94%);
+}
+.fit-ground {
+  position: absolute;
+  inset: auto 7% calc(var(--dock) - 2%) 7%;
+  height: 11%;
+  z-index: -1;
+  background: radial-gradient(ellipse at center, var(--art-scrim) 8%, transparent 60%);
+  pointer-events: none;
+}
+.fit-model canvas {
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  outline-offset: -3px;
+}
+.fit-model canvas[data-drag] { cursor: grabbing; }
+.fit-model:not([data-status='ready']) canvas { opacity: 0; }
+.fit-model .best-figure { object-fit: contain; pointer-events: none; padding: 5px 6px 20px; }
+.fit-wait {
+  position: absolute;
+  inset: auto 0 var(--dock);
+  color: var(--art-secondary);
+  background: var(--glass);
+  font-size: 12px;
+  padding: 3px;
+  text-align: center;
+}
+.fit-model[data-status='loading'] .fit-wait {
+  inset: 48% 0 auto;
+  background: none;
+  animation: fit-late .18s step-end;
+}
+@keyframes fit-late { from { opacity: 0 } to { opacity: 1 } }
+.fit-actions, .fit-zoom, .fit-tools, .fit-hint, .fit-preset {
+  display: flex;
+  align-items: center;
+}
+.fit-actions, .fit-zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  gap: 4px;
+}
+.fit-zoom { top: 45%; right: 14px; flex-direction: column; }
+.fit-model button, .fit-model select {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--art-secondary);
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  font: inherit;
+  cursor: pointer;
+  box-shadow: none;
+}
+.fit-model svg { width: 15px; height: 15px; flex: none; }
+.fit-model button:is(:hover,:focus-visible), .fit-model select:is(:hover,:focus-visible) {
+  background: var(--art-surface);
+  border-color: var(--art-line);
+  color: var(--art-text);
+}
+.fit-tools {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--dock);
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 0 6px;
+  gap: 3px;
+  border-top: 1px solid var(--edge);
+  background: var(--art-scrim);
+}
+.fit-hint { gap: 5px; justify-content: center; color: var(--art-muted); white-space: nowrap; }
+.fit-hint svg { color: var(--art-gold); width: 16px; height: 16px; }
+.fit-preset { position: relative; min-width: 0; max-width: 51%; }
+.fit-preset svg { position: absolute; right: 5px; pointer-events: none; color: var(--art-secondary); width: 13px; }
+.fit-preset select, .fit-tools .fit-weapon {
+  border-color: transparent;
+  color-scheme: dark;
+  background: transparent;
+  color: var(--art-text);
+}
+.fit-preset select {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 20px 0 5px;
+  text-overflow: ellipsis;
+  font: inherit;
+}
+.fit-preset option { color: var(--art-text); background: var(--art-panel); }
+.fit-large[open] {
+  position: fixed;
+  display: block;
+  box-sizing: border-box;
+  inset: 0;
+  margin: auto;
+  width: min(94vw, 980px);
+  height: min(91vh, 1080px);
+  max-width: none;
+  max-height: none;
+  border: 1px solid var(--art-line);
+  border-radius: var(--radius-xl);
+  padding: 0;
+  background: var(--art-panel);
+  overflow: hidden;
+}
+.fit-large::backdrop { background: color-mix(in srgb, var(--art-scrim) 78%, transparent); }
+.fit-large .fit-model { --dock: 46px; }
+.fit-large .fit-tools { padding-inline: 14px; font-size: 14px; }
+.fit-large .fit-actions { top: 14px; right: 14px; }
+.fit-large .fit-model button { width: 36px; height: 36px; }
+.fit-large .fit-model button svg { width: 19px; height: 19px; }
+.fit-large .fit-hint { position: absolute; left: 50%; transform: translateX(-50%); }
+@container dressing (max-width: 640px) {
+  .fit-large .fit-hint { display: none; }
+}
+@container dressing (max-width: 265px) {
+  .fit-hint { font-size: 11px; }
+  .fit-hint svg { display: none; }
+  .fit-tools { padding: 0 3px; }
+  .fit-actions { top: 5px; right: 5px; flex-direction: column-reverse; }
+  .fit-actions button { width: 24px; height: 24px; }
+}
+@container dressing (max-width: 215px) {
+  .fit-hint { display: none; }
+  .fit-preset { max-width: calc(100% - 29px); }
+  .fit-actions button:first-child { display: none; }
+}
+@container dressing (max-width: 140px) {
+  .fit-tools { justify-content: center; }
+  .fit-tools .fit-weapon { display: none; }
+  .fit-preset { max-width: 100%; }
+}
