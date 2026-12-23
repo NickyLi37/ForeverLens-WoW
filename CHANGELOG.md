@@ -18,6 +18,7 @@
 - 打在敌方护盾上的伤害计入输出。实测迷时军团，以前全团最多少算 13%，个人最多少算 25%。伤害页列出每个护盾多久打破、谁打得最多。旧版保存或导出的战报仍是旧数字，要在新版里重新导入日志。
 - 「机制命中」补上日志没有记在敌方名下的首领技能，例如真菌感染、相位撕裂和投掷巨石。坠落单独列出。
 - 躲不开的不再记到个人：坦克带着混沌烙印时踩到的邪能火焰，恶臭瘴气头两跳的波及。没带烙印的人踩到火，看到的是给自己的提醒。投掷巨石开始记到个人。
+- 从机制复盘点开技能卡，再离开图鉴，整个页面不再变成空白。
 - 重新扫描日志后，手工判定不再清零。保存到本机的判定，重启后也还在。
 - 导出的复盘文件默认不含姓名、服务器、日期和日志文件名，需要时可以保留姓名。
 - 配套版插件较旧时可以直接「更新插件」，旧文件夹留作备份；独立版到原来的网站更新。插件比桌面端新时不再报警。
@@ -35,7 +36,7 @@
 ### Highlights
 
 - **Addon**: boss kills and wipes are linked again (the client writes "(!) " before boss names), names stay after members leave, deaths show health before each hit and which creature dealt it, ranks are easier to read. It also names patch 1.60.2, so patch day does not mark it as out of date.
-- **Desktop**: logs from the Americas and from half-hour time zones can be read. A minus sign in the time zone made earlier versions refuse the whole log. Damage on enemy shields counts for its dealer and every shield is listed. Reports saved or exported with an earlier version keep their old numbers. Import the log again in 1.0.2 to update them. Mechanic hits include boss abilities that the log does not credit to an enemy. Unavoidable hits are no longer put on a member. Falls and hits without a source carry one name everywhere. Rulings survive a new scan. Reports are exported without names, realms, dates and log file names unless you choose otherwise. An older companion addon can be updated from the app. The English interface no longer shows Chinese while a log is imported. The copy buttons and the full-screen replay work.
+- **Desktop**: logs from the Americas and from half-hour time zones can be read. A minus sign in the time zone made earlier versions refuse the whole log. Damage on enemy shields counts for its dealer and every shield is listed. Reports saved or exported with an earlier version keep their old numbers. Import the log again in 1.0.2 to update them. Mechanic hits include boss abilities that the log does not credit to an enemy. Unavoidable hits are no longer put on a member. Falls and hits without a source carry one name everywhere. Leaving a guide card that was opened from a review tip no longer empties the whole page. Rulings survive a new scan. Reports are exported without names, realms, dates and log file names unless you choose otherwise. An older companion addon can be updated from the app. The English interface no longer shows Chinese while a log is imported. The copy buttons and the full-screen replay work.
 - **Loot and guides**: 33 vendor patterns removed from 40 dungeon bosses, six raid guides corrected, and each guide shows when it was last checked.
 
 ## 1.0.1 · 2026-12-22 · Desktop addon detection / 桌面端插件识别修复

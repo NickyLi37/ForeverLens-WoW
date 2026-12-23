@@ -179,7 +179,10 @@ export function Strategy({
   const [more, show] = useState(false)
   const target = useRef<HTMLElement>(null)
   // Arriving from a review tip: bring the quoted card into view, once.
-  useEffect(() => target.current?.scrollIntoView({ block: 'center' }), [])
+  useEffect(() => {
+    // Current browsers return a promise here. React takes what an effect returns for its cleanup.
+    target.current?.scrollIntoView({ block: 'center' })
+  }, [])
   if (!a) return null
   const limit = Math.min(4, new Set(matches.map((e) => e.zh)).size)
   const locale = currentLocale()

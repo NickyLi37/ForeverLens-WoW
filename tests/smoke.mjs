@@ -225,6 +225,11 @@ try {
   await click('.summary-back')
   await at('.co-planrow').waitFor()
   await page.locator('.co-nav button').first().click()
+  // From a tip to the guide card that it quotes, and back.
+  await click('.co-card')
+  await at('.st-focus').waitFor()
+  await nav('机制复盘')
+  await at('.co-card').waitFor()
   console.log('PASS review confirmation, replay, reset and leader plan')
   await click('.rv-tabs button:has-text("漏断")')
   const assigned = at('.rv-assign select')
