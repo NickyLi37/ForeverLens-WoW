@@ -13,6 +13,7 @@ const companion = require('./addon.cjs')
 const { leaving } = require('./leave.cjs')
 const { reviving } = require('./crash.cjs')
 const { zooming } = require('./zoom.cjs')
+const { shows } = require('./page.cjs')
 const { newerVersion } = require('./release.cjs')
 const { Worker } = require('node:worker_threads')
 const path = require('node:path')
@@ -499,7 +500,7 @@ function desktop(win, cancelRequest) {
       panel.isDestroyed() ||
       e.sender !== panel.webContents ||
       e.senderFrame !== panel.webContents.mainFrame ||
-      e.senderFrame?.url !== pathToFileURL(pocketPage).href
+      !shows(e.senderFrame?.url, pocketPage)
     )
       return
     switch (data?.type) {

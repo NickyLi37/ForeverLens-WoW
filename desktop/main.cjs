@@ -4,8 +4,8 @@ const path = require('node:path')
 const { assistant } = require('./assistant.cjs')
 const { referenceURL } = require('./guide-links.cjs')
 const { desktop } = require('./host.cjs')
+const { shows } = require('./page.cjs')
 const home = path.join(__dirname, '../dist/ForeverLens.html')
-const homeURL = pathToFileURL(home).href
 const sites = {
   wowhead: 'https://www.wowhead.com/forever',
   wow: 'https://worldofwarcraft.blizzard.com/en-us/forever',
@@ -50,7 +50,7 @@ function main() {
         !win || win.isDestroyed() ||
         e.sender !== win.webContents ||
         e.senderFrame !== win.webContents.mainFrame ||
-        e.senderFrame?.url !== homeURL
+        !shows(e.senderFrame?.url, home)
       )
         return { ok: false, error: '来源无效' }
       try {
@@ -62,7 +62,7 @@ function main() {
       }
     })
   win.on('closed', () => ai.cancel())
-  win.loadURL(homeURL).catch((error) => {
+  win.loadURL(pathToFileURL(home).href).catch((error) => {
     // Closing the window, a crash or opening the page again ends the first attempt.
     if (!win.isDestroyed() && !['ERR_ABORTED', 'ERR_FAILED'].includes(error.code)) throw error
   })
@@ -73,7 +73,7 @@ const needed = ['clipboard-sanitized-write', 'fullscreen']
 const mayUse = (contents, permission, { isMainFrame, requestingUrl }) =>
   needed.includes(permission) &&
   !!win && !win.isDestroyed() && contents === win.webContents &&
-  isMainFrame && requestingUrl === homeURL
+  isMainFrame && shows(requestingUrl, home)
 function createWindow() {
   session.defaultSession.setPermissionRequestHandler((contents, permission, done, details) =>
     done(mayUse(contents, permission, details)),
@@ -117,7 +117,7 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   // The page may only open itself again.
   win.webContents.on('will-navigate', (e) => {
-    if (e.url !== homeURL) e.preventDefault()
+    if (!shows(e.url, home)) e.preventDefault()
   })
   win.webContents.on('will-attach-webview', (e) => e.preventDefault())
   if (!process.argv.includes('--test-hidden')) win.once('ready-to-show', () => win.show())

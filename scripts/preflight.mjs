@@ -78,7 +78,7 @@ const allow = [
   /^src\/locales\/(?:(?:raids-|dungeons-)?(?:deDE|esES|esMX|frFR|koKR|ptBR|ruRU)|zhTW|encounters|spells|guide-esMX|guide-spells-esMX)\.json$/,
   /^tests\/(?:[A-Za-z][\w-]*(?:\.test)?\.(?:ts|mjs)|addon\/(?:(?:run|preview|measure|probe)\.py|(?:mock|spec)\.lua))$/,
   /^scripts\/(?:addon-locales\.mjs|data-check\.mjs|locales\.mjs|loot\.mjs|loot-review\.mjs|loot-sources\.json|odds\.mjs|odds-counts\.(?:mjs|json)|submission\.py|listing\.html|artwork\.mjs|gamedata\.mjs|gear-icons\.json|media\.mjs|preflight\.mjs|python\.mjs|reconcile\.mjs|verify-package\.mjs|release\.py)$/,
-  /^desktop\/(?:[\w-]+\.(?:ts|cjs|mjs)|mark\.svg)$/,
+  /^desktop\/(?:[\w-]+\.(?:ts|cjs|mjs)|installer\.nsh|mark\.svg)$/,
   /^addon\/ForeverLens\/(?:[A-Z][A-Za-z]*\.lua|ForeverLens\.toc|LICENSE|NOTICE)$/,
   /^addon\/ForeverLensProbe\/(?:Probe\.lua|ForeverLensProbe\.toc)$/,
   /^art\/(?:profile\.mjs|manifest\.json|checksums\.json|banners\/(?:index|prompts)\.json|maps\/sources\.json)$/,

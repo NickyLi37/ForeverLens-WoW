@@ -11,12 +11,14 @@ import { gunzipSync } from 'node:zlib'
 import { createServer } from 'node:http'
 import assert from 'node:assert/strict'
 const temp = await mkdtemp(path.join(tmpdir(), 'ForeverLens-check-'))
-const executablePath = path.resolve(process.argv[2] || electronPath)
+// Typed by hand, the folder of an installation often has a small drive letter.
+const executablePath = path.resolve(process.argv[2] || electronPath).replace(/^[A-Z](?=:)/, (s) => s.toLowerCase())
 const app = await _electron.launch({
   executablePath,
   args: [...(process.argv[2] ? [] : [process.cwd()]), '--test-hidden', '--user-data-dir=' + temp],
   timeout: 30000,
 })
+if (process.platform === 'win32') console.log('Started', await app.evaluate(() => process.execPath))
 const problems = [],
   posts = [],
   closed = []
@@ -433,7 +435,9 @@ try {
           await Promise.all(item.types.map(async (type) => [type, await item.getType(type)])),
         ),
       )
-    app.testClipboard = await Promise.all((await clipboard.read()).map(keep))
+    // An empty clipboard can still give one item without any type.
+    const items = (await clipboard.read()).filter((item) => item.types.length)
+    app.testClipboard = await Promise.all(items.map(keep))
   })
   try {
     const copies = async (selector, text) => {

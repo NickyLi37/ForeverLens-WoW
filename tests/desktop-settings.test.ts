@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 const require = createRequire(import.meta.url)
 const kit = require('../desktop/addon.cjs')
 const {
@@ -12,6 +13,7 @@ const {
   installedDirectories, detectDirectory, defaultKeys, staysOpen, keyLabel, textSizes,
 } = require('../desktop/preferences.cjs')
 const { zooming } = require('../desktop/zoom.cjs')
+const { shows } = require('../desktop/page.cjs')
 import {
   defaultShortcuts, shortcutChoices, shortcutLabel, textSizes as offered,
 } from '../src/platform.ts'
@@ -423,7 +425,7 @@ test('更新中途失败时旧插件原样回到 AddOns，之后可以重试', (
     if (moves++) throw Object.assign(Error('busy'), { code: 'EPERM' })
     renameSync(from, to)
   })
-  assert.throws(() => kit.update(logs, bundle), /Interface.ForeverLens-0\.9\.9 移回 AddOns/)
+  assert.throws(() => kit.update(logs, bundle), /请把 Interface.ForeverLens-0\.9\.9 移回 AddOns.*Move Interface/)
   full.mock.restore()
   blocked.mock.restore()
   const old = Object.fromEntries(Object.entries(before)
@@ -433,6 +435,41 @@ test('更新中途失败时旧插件原样回到 AddOns，之后可以重试', (
   assert.equal(kit.update(logs, bundle).state, 'current')
 })
 
+test('没装完的新插件删不掉时，提示先删掉它，旧插件一个文件也不少', (t) => {
+  const { client, logs } = installedVersion(t)
+  const before = contents(client)
+  const { writeFileSync } = fs
+  let left = 3
+  t.mock.method(fs, 'writeFileSync', (fd: number, data: Buffer) => {
+    if (!left--) throw Error('simulated disk full')
+    writeFileSync(fd, data)
+  })
+  t.mock.method(fs, 'unlinkSync', () => {
+    throw Object.assign(Error('in use'), { code: 'EBUSY' })
+  })
+  assert.throws(() => kit.update(logs, bundle), /先删掉 AddOns 里没装完的 ForeverLens，再把 Interface.*Delete the unfinished/)
+  const after = contents(client)
+  for (const [name, text] of Object.entries(before))
+    assert.equal(after[name.replace('AddOns/ForeverLens/', 'ForeverLens-0.9.9/')], text, name)
+})
+
+test('盘符大小写不同也认得自己的页面，别的文件和地址都不算', () => {
+  const file = 'd:\\ForeverLens\\resources\\app.asar\\dist\\ForeverLens.html'
+  const on = (drive: string) => 'file:///' + drive + ':/ForeverLens/resources/app.asar/dist/ForeverLens.html'
+  const page = on('D')
+  assert.ok(shows(page, file, true))
+  assert.ok(shows(page, file.replace('d:', 'D:'), true))
+  assert.ok(shows(page, '\\\\?\\' + file, true))
+  for (const url of [
+    page.replace('ForeverLens.html', 'Brief.html'), on('E'),
+    'file://server/ForeverLens/resources/app.asar/dist/ForeverLens.html',
+    'https://example.com/ForeverLens/resources/app.asar/dist/ForeverLens.html', 'about:blank', '', undefined,
+  ])
+    assert.equal(shows(url, file, true), false, String(url))
+  const here = path.resolve('dist/Brief.html')
+  assert.ok(shows(pathToFileURL(here).href, here))
+})
+
 test('插件文件夹被占用时不改动任何文件，提示退出游戏', (t) => {
   const { client, logs } = installedVersion(t)
   const before = contents(client)
@@ -440,7 +477,7 @@ test('插件文件夹被占用时不改动任何文件，提示退出游戏', (t
     const busy = t.mock.method(fs, 'renameSync', () => {
       throw Object.assign(Error('in use'), { code })
     })
-    assert.throws(() => kit.update(logs, bundle), /请退出游戏后重试.*Close the game/)
+    assert.throws(() => kit.update(logs, bundle), /退出游戏后重试.*写入权限.*Close the game.*may write/)
     busy.mock.restore()
     assert.deepEqual(contents(client), before)
   }

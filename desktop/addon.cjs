@@ -266,7 +266,8 @@ function update(dir, bundle) {
   } catch {
     // Windows refuses while the game or an addon manager has a file open.
     throw Error(
-      '未能移动旧插件，请退出游戏后重试 / Could not move the old addon. Close the game and try again.',
+      '未能移动旧插件。请退出游戏后重试，仍然不行就检查 Interface 和 AddOns 文件夹的写入权限 / ' +
+        'Could not move the old addon. Close the game and try again. If that does not help, check that you may write to the Interface and AddOns folders.',
     )
   }
   try {
@@ -276,9 +277,12 @@ function update(dir, bundle) {
       fs.renameSync(moved, game.target)
     } catch {
       const kept = path.join('Interface', backup)
+      const rest = stat(game.target)
       throw Error(
-        '更新未完成，请把 ' + kept + ' 移回 AddOns 并改名为 ForeverLens / ' +
-          'Update failed. Move ' + kept + ' back into AddOns and rename it to ForeverLens.',
+        '更新未完成。请' + (rest ? '先删掉 AddOns 里没装完的 ForeverLens，再' : '') +
+          '把 ' + kept + ' 移回 AddOns 并改名为 ForeverLens / Update failed. ' +
+          (rest ? 'Delete the unfinished ForeverLens in AddOns, then move ' : 'Move ') +
+          kept + ' back into AddOns and rename it to ForeverLens.',
       )
     }
     throw Error(

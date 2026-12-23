@@ -99,6 +99,7 @@ const makeInstaller = () =>
         deleteAppDataOnUninstall: false,
         // Only an updater reads this data, and the app has none. Without it the files pack tighter.
         differentialPackage: false,
+        include: 'desktop/installer.nsh',
         uninstallDisplayName: '无限战纪 ForeverLens',
         // NSIS uses the first language when the Windows UI has no match.
         installerLanguages: ['en_US', 'zh_CN', 'zh_TW'],

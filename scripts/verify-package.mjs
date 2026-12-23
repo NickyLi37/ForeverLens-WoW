@@ -153,6 +153,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
       'leave',
       'host',
       'main',
+      'page',
       'preferences',
       'preload',
       'release',
