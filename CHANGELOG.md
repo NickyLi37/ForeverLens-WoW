@@ -1,5 +1,13 @@
 # Changelog · 更新记录
 
+## 1.2.1 · 2026-12-24 · Character sheet and spec artwork / 角色面板与专精原画
+
+- BiS 默认按角色面板排列。防具和饰品分列两侧，武器在下方，选中装备即可查看来源。桌面端可切到列表，跨专精搜索自动列出结果。
+- 九职业 28 套配装各有对应的天赋背景，猫、熊分开。桌面端和离线网页展示职业立绘。插件在脱战后可用自己的角色预览单件或整套外观，支持旋转、缩放和还原。进入战斗或模型不可用时显示立绘。
+- 插件侧栏、导航、战报和掉落页沿用桌面端的图标、配色和层级。我的装备与天赋可以从侧栏直接打开。
+
+The app and addon now share a character sheet with distinct banners for 28 builds. Pick a slot to trace the item's source. Desktop retains the searchable list and shows class artwork offline. Use `/fl bis` in game to preview one item or a full set on your character outside combat. Drag to rotate, scroll to zoom and right-click to recenter. The addon sidebar also opens your equipment and talents directly.
+
 ## 1.2.0 · 2026-12-24 · Gear, talents and BiS / 装备、天赋和毕业推荐
 
 - 桌面端和游戏内新增 P1 配装，覆盖 9 个职业的 27 系天赋。野性分猫和熊，另有生存猎、戒律牧的团本前清单。每件装备都能查获取方式，套装从掉落凭证追到任务。

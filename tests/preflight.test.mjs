@@ -82,7 +82,7 @@ const address = /noreply address/
 test('当前暂存的文件通得过发布检查', (t) => {
   // The source archive has no repository to ask.
   if (!existsSync('.git')) return t.skip('No Git checkout')
-  const git = (...args) => execFileSync('git', args, { maxBuffer: 2 ** 26 }).toString()
+  const git = (...args) => execFileSync('git', args, { maxBuffer: 96 * 1024 * 1024 }).toString()
   const objects = resolve(git('rev-parse', '--git-path', 'objects').trim()).replaceAll('\\', '/')
   // The files alone. Who commits here is up to npm run preflight.
   const { status, stdout, stderr } = repository(t).tree(git('ls-files', '--stage', '-z'), objects)

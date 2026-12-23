@@ -10,7 +10,7 @@
 
 [**下载 Windows 安装包**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Setup-1.1.0-x64.exe) · [游戏内插件](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Addon-1.1.0.zip) · [免安装离线网页版](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Offline-1.1.0.zip) · [1.1.0 与校验值](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.1.0) · [问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**主分支 1.2.0 正在实测。** 上方下载链接指向已发布的 1.1.0。新版桌面端和插件均新增 [BiS 配装](docs/BEST.md)、装备与天赋悬停详情。输入 /fl bis 查全职业推荐，/fl gear 对照自己的装备。详见[更新记录](CHANGELOG.md)。
+**主分支 1.2.1 正在实测。** 上方下载链接指向已发布的 1.1.0。打开 [BiS 配装](docs/BEST.md)，在角色面板上查九职业 28 套推荐和获取路线。游戏内输入 `/fl bis` 可在脱战后整套试穿，`/fl gear` 可查看身上装备。详见[更新记录](CHANGELOG.md)。
 
 ![主页界面：深穴、海加尔峰、奥妮克希亚的巢穴与五人地下城](docs/screenshots/home-zh.png)
 

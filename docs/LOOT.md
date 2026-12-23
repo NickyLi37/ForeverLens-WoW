@@ -27,6 +27,7 @@
 - `278408` 在多份名单里归荆棘议会，AllTheThings 归尼苏斯，还没有公开的拾取记录。它的物品等级 72 与尼苏斯的其他护甲一致，荆棘议会的都是 70，所以列在尼苏斯。
 - 荒野之王的坐骑 `280603` 有[一次公开的拾取](https://wowforever.be/news/the-wild-king-drops-the-gray-druid-moose/)，[Zockify](https://www.zockify.com/forever/raids/hyjal-summit/) 和 AllTheThings 也记在他名下。它原名 Gray Druid Moose Mount，热修后改为 Mossmane Groverunner。现已核实简中客户端名「苔鬃林行者」。
 - 奥妮克希亚有 7 次公开的击杀记录，每次都有一本职业技能书，其中两次是 `17413`。这些书也从 8 至 18 种别的怪物身上掉，按世界掉落处理，不列在她下面。
+- 12 月 24 日复核时，[Drop Tables](https://github.com/valcheffnet/DropTables) 在奥妮克希亚名下记录了两次 [Serpentine Sash · 13118](https://www.wowhead.com/forever/item=13118/serpentine-sash)。这件装备绑定腰带有大量其他怪物来源，保留为世界掉落，不据此给奥妮克希亚标专属掉率。
 - 小怪掉落至少要有一次公开拾取或客户端观察。AllTheThings 还列了一百多件没有人记录过的，多在奥达曼、血色修道院、影牙城堡和黑石深渊，没有收。套装手套 `16684`、`16705` 和 `16717` 因此只列在首领下面。
 - 死亡矿井的被洗脑的贵族、玛里莎·杜派格和工头希斯耐特，奥达曼的舒尔弗拉格，剃刀高地的布拉德雷大使都在传送门外面，也列在对应的副本里。前四个的掉落只有 AllTheThings 一个来源。
 - [客户端遭遇表](https://wago.tools/db2/DungeonEncounter/csv?version=1.60.1.71542&locale=zhCN)保留了达拉然城的法力怨魂（地图 2959，遭遇 3312）。[同名精英](https://www.wowhead.com/forever/npc=246931/mana-wraith)的编号为 246931。[Dungeon Maps Navigation](https://www.curseforge.com/wow/addons/dungeon-maps-navigation/files/9955741/additional-files) 已将它移出首领列表。[副本掉落记录](https://wowfdb.com/zones/city-of-dalaran/loot/)和[达拉然城攻略](https://wofwforever.com/en/dungeons/city-of-dalaran/)均未列出它的专属掉落。图鉴暂时隐藏这条记录，达拉然城只显示 8 场。恢复前需核实同一地图下的独立击杀记录，专属掉落另行核对。

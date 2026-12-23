@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { artFile, checkImage, checkLibrary } from './artwork.mjs'
 
 function git(args, input) {
-  return execFileSync('git', args, { input, maxBuffer: 64 * 1024 * 1024, windowsHide: true })
+  return execFileSync('git', args, { input, maxBuffer: 96 * 1024 * 1024, windowsHide: true })
 }
 // Empty when Git refuses. Its own message can quote an address, so it is not shown.
 function ask(...args) {
@@ -185,10 +185,10 @@ for (const { sha, file } of rows) {
   if (file.endsWith('.png')) {
     assert.equal(data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
     const addon = file.startsWith('docs/screenshots/addon-')
-    // The addon panel is 820 by 520 and its previews are captured at 1.5x.
-    assert.equal(data.readUInt32BE(16), addon ? 1230 : 1440, file)
+    // The addon panel is 1000 by 568 and its previews are captured at 1.5x.
+    assert.equal(data.readUInt32BE(16), addon ? 1500 : 1440, file)
     const height = data.readUInt32BE(20)
-    assert.ok(addon ? (height === 780 || height === 831) : height >= 924 && height <= 1600, file)
+    assert.ok(addon ? (height === 852 || height === 903) : height >= 924 && height <= 1600, file)
     let index = 8,
       last = ''
     while (index < data.length) {

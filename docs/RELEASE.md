@@ -29,7 +29,7 @@ npm.cmd run release:full
 git.exe write-tree
 ```
 
-`release:full` verifies the demo seed, all 4,102 embedded assets, the addon atlas, the NSIS payload, and ZIP archives, then records the Git tree hash under `release/ForeverLens-<version>-full`. Any untracked source file, unstaged edit, or pre-existing output directory stops the script. Check the [source publication checklist](OPENSOURCE.md) before uploading any artifact.
+`release:full` verifies the demo seed, all 4,139 embedded assets, the addon atlas, the NSIS payload, and ZIP archives, then records the Git tree hash under `release/ForeverLens-<version>-full`. Any untracked source file, unstaged edit, or pre-existing output directory stops the script. Check the [source publication checklist](OPENSOURCE.md) before uploading any artifact.
 
 | Artifact | Contents |
 | --- | --- |

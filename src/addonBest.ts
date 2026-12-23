@@ -1,7 +1,8 @@
 // Compile the same slot order, hand-ins and estimates as the offline journal.
 // The client never downloads guides or depends on a desktop connection.
+import { specArt } from './specArt.ts'
 import { classes } from './analysis.ts'
-import { best, bestClasses, bestItems, bestLabel, bestSlots, routeFor, routeText, slotLabel, specLabel } from './best.ts'
+import { best, bestClasses, bestItems, bestLabel, bestSlots, routeFor, routeText, slotLabel, sourceLabel, specLabel } from './best.ts'
 import { provisionalLootName } from './lootCache.ts'
 import { equipmentPreview } from './gearPreview.ts'
 import { item } from './loadout.ts'
@@ -48,6 +49,7 @@ export function bestLua() {
     lines.push('B.classes[' + (i + 1) + ']={class=' + q(name.toUpperCase()) + ',name=' + label + ',specs={')
     for (const set of sets) {
       lines.push('    {name=' + words((l) => specLabel(set, l)) + ',tab=' + (set.tab + 1) +
+        ',art=F.art.."Spec' + (best.sets.indexOf(set) + 1) + '",focus=' + specArt(set.id).height / 100 +
         ',note=' + words((l) => bestLabel(set.note, l)) + ',ids=' + numbers(set.items) +
         (set.prep ? ',prep=' + numbers(set.prep) : '') + '},')
     }
@@ -61,7 +63,7 @@ export function bestLua() {
     const names = languages.map((l) => q(equipmentPreview(id, l).name))
     lines.push('B.items[' + id + ']={' + [q(file), gear.quality, ...names].join(',') +
       ',level=' + equipmentPreview(id, 'en').level +
-      ',source=' + words((l) => routeFor(id, l)!.title) +
+      ',method=' + words((l) => sourceLabel(route.kind, l) + (route.rate ? ' · ' + route.rate : '')) +
       ',path=' + words((l) => routeText(routeFor(id, l)!, l)) +
       (route.drop ? ',drop=' + route.drop : '') +
       (route.encounter ? ',boss=' + route.encounter : '') + '}')

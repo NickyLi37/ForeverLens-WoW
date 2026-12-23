@@ -36,7 +36,11 @@ WoW Forever Phase 1. Selection informed by the class guides at Wowhead
 Forever, Method and BisBeard. See docs/BEST.md for profiles and sources.
 Reviewed against live build 1.60.1.71619. Item and talent names, icons and
 spell data belong to Blizzard. Recommendations are unofficial. Drop rates
-are estimates. Gear previews use the game's own model.
+are estimates. Gear previews use the game's own model. Talent art via Wowhead (ZAM)
+and class illustrations from World of Warcraft class pages are Blizzard
+Entertainment artwork resized for the addon.
+专精背景取自 Wowhead 收录的暴雪天赋原画，职业立绘来自魔兽世界官网，
+均为暴雪美术作品，已调整尺寸以供游戏内显示。
 
 WoWSims Forever
 

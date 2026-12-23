@@ -27,6 +27,8 @@ __pycache__/
 !/art/raid-faces.tga
 !/art/raids/*.jpg
 !/art/class/*.jpg
+!/art/specs/*.jpg
+!/art/heroes/*.png
 !/art/boss/*.jpg
 !/art/boss/*.png
 !/art/boss/*.webp

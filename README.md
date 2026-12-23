@@ -10,7 +10,7 @@ Auto-log raids and dungeons in game, check post-combat meters, deaths, interrupt
 
 [**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Setup-1.1.0-x64.exe) · [In-game Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Addon-1.1.0.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Offline-1.1.0.zip) · [1.1.0 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.1.0) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**Version 1.2.0 is on main for playtesting.** The downloads above are the published 1.1.0 builds. Both apps now have [BiS lists, sources and gear previews](docs/BEST.md). Type /fl bis for all classes or /fl gear to check your equipment. See the [changelog](CHANGELOG.md).
+**Version 1.2.1 is on main for playtesting.** The downloads above are the published 1.1.0 builds. Browse [28 Phase 1 builds](docs/BEST.md) on a character sheet or in a list. In game, type `/fl bis` to try on a set outside combat, or `/fl gear` to inspect your equipment. See the [changelog](CHANGELOG.md).
 
 ![Home screen showing The Barrow Deeps, Hyjal Summit, Onyxia’s Lair, and dungeon sections](docs/screenshots/home-en.png)
 

@@ -352,6 +352,24 @@ function installedVersion(t: TestContext, version = '0.9.9', store = false) {
   return { ...game, int: path.join(game.client, 'Interface') }
 }
 
+test('职业立绘只为 TGA 头保留额外空间，其他文件仍按原有上限检查', (t) => {
+  const pack = path.join(temp(t), 'payload')
+  fs.cpSync(bundle, pack, { recursive: true })
+  const game = mock(temp(t))
+  const { version } = kit.readPayload(pack)
+  kit.install(game.logs, pack)
+  const target = path.join(game.client, 'Interface/AddOns/ForeverLens')
+  assert.deepEqual(kit.status(game.logs, pack), { state: 'current', version })
+  for (const [name, extra] of [['Hero1.tga', 18], ['Spec1.tga', 0], ['Core.lua', 0]] as const) {
+    const file = path.join(pack, name)
+    for (const dir of [pack, target]) fs.truncateSync(path.join(dir, name), 1024 * 1024 + extra + 1)
+    assert.throws(() => kit.readPayload(pack), /Incomplete addon/)
+    fs.copyFileSync(path.join(bundle, name), file)
+    assert.deepEqual(kit.status(game.logs, pack), { state: 'different', version, file: name })
+    fs.copyFileSync(file, path.join(target, name))
+  }
+})
+
 test('版本按数字比较：已装的更新时只说明，更旧时才可更新', (t) => {
   const pack = path.join(temp(t), 'payload')
   fs.cpSync(bundle, pack, { recursive: true })

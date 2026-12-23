@@ -27,7 +27,7 @@ local function apply(region, how)
         -- The game's own text has a shadow. On a light ground, and under dark
         -- letters on a filled tag, it would only blur them.
         local soft = F.db and F.db.light or how[2] == "onAccent"
-        if region.SetShadowColor then region:SetShadowColor(0, 0, 0, soft and 0 or .8) end
+        if region.SetShadowColor then region:SetShadowColor(0, 0, 0, soft and 0 or .22) end
     elseif how[1] == 4 then
         region:SetColorTexture(1, 1, 1, 1)
         region:SetGradient(how[5] and "VERTICAL" or "HORIZONTAL", CreateColor(r, g, b, how[3]), CreateColor(r, g, b, how[4]))
@@ -40,7 +40,7 @@ local function paint(region, mode, key, alpha)
     painted[region] = how
     apply(region, how)
 end
-function K.fill(tex, key, alpha) paint(tex, 1, key, alpha) end
+function K.fill(tex, key, alpha) paint(tex, tex.curve and 3 or 1, key, alpha) end
 function K.ink(text, key) paint(text, 2, key) end
 function K.tint(tex, key, alpha) paint(tex, 3, key, alpha) end
 -- One palette colour running from one opacity to another.
@@ -85,6 +85,35 @@ function K.block(parent, x, y, w, h, key, layer, alpha)
     return tex
 end
 
+-- A single skin sheet for both themes. Pick the closest aspect ratio so
+-- thin tabs and tall icons don't acquire the same stretched corners.
+local function skin(tex, x, y, w, h)
+    tex:SetTexCoord(x/512, (x+w)/512, y/256, (y+h)/256)
+end
+local function curve(tex, w, h)
+    if not tex.curve then return end
+    local ratio = w/h
+    if tex.curve == "dot" then skin(tex, 444, 76, 64, 64)
+    elseif h > 46 then skin(tex, 264, 196, 244, 56)
+    elseif ratio < 1.7 then skin(tex, 4, 4, 64, 64)
+    elseif ratio < 3.3 then skin(tex, 76, 4, 160, 64)
+    elseif ratio < 5 then skin(tex, 244, 4, 264, 64)
+    elseif ratio < 7 then skin(tex, 4, 76, 432, 72)
+    else skin(tex, 264, 156, 244, 32) end
+end
+function K.round(parent, x, y, w, h, key, layer, alpha, shape)
+    local tex = K.block(parent, x, y, w, h, nil, layer)
+    tex.curve = shape or true
+    tex:SetTexture(F.art .. "Skin")
+    curve(tex, w, h)
+    K.fill(tex, key, alpha)
+    return tex
+end
+function K.brand(mark)
+    mark:SetTexture(F.art .. "Skin")
+    skin(mark, F.db.light and 132 or 4, 168, 120, 70)
+end
+
 -- A border one UI unit thick covers 1 or 2 screen pixels depending on where
 -- it lands. Size it to whole pixels when the client says how big one is.
 local unit, lines, boxes, icons = 1, {}, {}, {}
@@ -127,6 +156,7 @@ function K.edge(box, w, h, key, layer)
     return box
 end
 function K.edgeInk(box, key)
+    if box.rim then K.fill(box.rim, key); return end
     for _, tex in ipairs(box.edges) do K.fill(tex, key) end
 end
 function K.panel(parent, x, y, w, h, fill, edge, kind)
@@ -137,12 +167,37 @@ function K.panel(parent, x, y, w, h, fill, edge, kind)
 end
 function K.resize(box, w, h)
     box:SetSize(w, h)
-    if box.bg then box.bg:SetSize(w, h) end
-    if box.hover then box.hover:SetSize(w, h) end
+    local gap = box.rim and 2 or 0
+    if box.rim then box.rim:SetSize(w, h); curve(box.rim, w, h) end
+    if box.bg then box.bg:SetSize(w-gap, h-gap); curve(box.bg, w-gap, h-gap) end
+    if box.hover then box.hover:SetSize(w, h); curve(box.hover, w, h) end
     if box.edges then
         box.bw, box.bh = w, h
         outline(box)
     end
+end
+
+-- Use fixed corners on large cards. Stretch only the three flat strips,
+-- never a whole rounded texture across a tall tree or a wide footer.
+local function plane(parent, x, y, w, h, key, layer, r)
+    K.block(parent, x+r, y, w-2*r, h, key, layer)
+    K.block(parent, x, y+r, r, h-2*r, key, layer)
+    K.block(parent, x+w-r, y+r, r, h-2*r, key, layer)
+    for a = 0, 1 do
+        for b = 0, 1 do
+            local corner = K.round(parent, x+(w-r)*a, y+(h-r)*b, r, r, key, layer)
+            skin(corner, 4+54*a, 4+54*b, 10, 10)
+        end
+    end
+end
+function K.paintCard(parent, x, y, w, h, fill, edge)
+    plane(parent, x, y, w, h, edge or "line", "BACKGROUND", 6)
+    plane(parent, x+1, y+1, w-2, h-2, fill or "panel", "BORDER", 5)
+end
+function K.card(parent, x, y, w, h, fill, edge)
+    local box = K.frame("Frame", parent, x, y, w, h)
+    K.paintCard(box, 0, 0, w, h, fill, edge)
+    return box
 end
 
 -- The body text is the client's tooltip face. In Chinese and Korean that is a
@@ -293,7 +348,7 @@ local classTiles = {
 }
 function Icon:Unit(row)
     local index = classTiles[row.class]
-    if not row.icon and index then self:Tile("Glyphs", index, 16, 2) else self:File(row.icon) end
+    if not row.icon and index then self:Tile("Glyphs", index, 16, 4) else self:File(row.icon) end
 end
 function Icon:Boss(boss)
     if not boss then
@@ -316,11 +371,11 @@ function K.icon(parent, x, y, size, layer)
 end
 -- An instance picture that fades into the page. It is drawn behind text, so
 -- the side the text sits on is always clear.
-function K.scene(parent, x, y, w, h, strength)
-    local tex = parent:CreateTexture(nil, "BACKGROUND")
+function K.scene(parent, x, y, w, h, strength, raised)
+    local tex = parent:CreateTexture(nil, raised and "ARTWORK" or "BACKGROUND")
     K.put(tex, parent, x, y, w, h)
-    local veil = K.block(parent, x, y, w, h, nil, "BORDER")
-    return {tex=tex, veil=veil, ratio=w/h, strength=strength or .6}
+    local veil = K.block(parent, x, y, w, h, nil, raised and "ARTWORK" or "BORDER")
+    return {tex=tex, veil=veil, ratio=w/h, strength=strength or .6, raised=raised}
 end
 function K.paintScene(scene, zone)
     local shown = zone and zone.texture and true or false
@@ -334,13 +389,13 @@ function K.paintScene(scene, zone)
     scene.tex:SetTexCoord(inset, 1-inset, top, top+span)
     local a = F.db.light and scene.strength*.75 or scene.strength
     scene.tex:SetGradient("HORIZONTAL", CreateColor(1,1,1,0), CreateColor(1,1,1,a))
-    K.fade(scene.veil, "ground", 1, 0, true)
+    K.fade(scene.veil, scene.raised and "panel" or "ground", 1, 0, true)
 end
 -- A filled tag: the colour says the outcome before the word is read. One
 -- that has more to say needs a frame that notices the cursor.
 function K.pill(parent, x, y, h, hover)
     local box = K.frame(hover and "Button" or "Frame", parent, x, y, 40, h)
-    box.bg = K.block(box, 0, 0, 40, h, "surface")
+    box.bg = K.round(box, 0, 0, 40, h, "surface")
     box.caption = K.text(box, 0, 0, 40, h, "", 12, "muted", "CENTER")
     if hover then
         box:SetScript("OnEnter", K.enter)
@@ -361,7 +416,7 @@ end
 -- A figure with its label under it.
 function K.tile(parent, x, y, w, h, label, action)
     local b = K.button(parent, x, y, w, h, "", action, nil, "plain")
-    b.back = K.block(b, 0, 0, w, h, "panel")
+    b.back = K.round(b, 0, 0, w, h, "panel")
     b.value = K.text(b, 4, math.floor(h/2)-17, w-8, 18, "", 15, "text", "CENTER")
     b.label = K.elide(K.text(b, 2, math.floor(h/2)+2, w-4, 15, label, 12, "muted", "CENTER"))
     return b
@@ -369,11 +424,13 @@ end
 -- White line art from the glyph sheet, tinted with a palette key.
 K.metricGlyph = {DamageDone=16, HealingDone=17, DamageTaken=18, Absorbs=19, Interrupts=20, Dispels=21, Deaths=22, AvoidableDamageTaken=23}
 K.metricTone = {DamageDone="gold", HealingDone="green", DamageTaken="red", Absorbs="power", Interrupts="accent", Dispels="accent", Deaths="red", AvoidableDamageTaken="red"}
-K.glyphs = {caret=9, settings=10, check=11, fold=12, prev=13, next=14, search=15, refresh=29, close=30}
+K.glyphs = {caret=9, settings=10, check=11, fold=12, prev=13, next=14, search=15, refresh=29, close=30,
+    list=32, library=33, shirt=34, talents=35, sun=36, moon=37, file=38, help=39, rotate=40,
+    blocked=41, undo=42, home=43, slots=44, eye=45, save=46, crate=47}
 function K.reglyph(tex, name)
     local index = K.glyphs[name] or name
     local column, line = index%16, math.floor(index/16)
-    tex:SetTexCoord((column+.02)/16, (column+.98)/16, (line+.02)/2, (line+.98)/2)
+    tex:SetTexCoord((column+.02)/16, (column+.98)/16, (line+.02)/4, (line+.98)/4)
 end
 function K.glyph(parent, name, x, y, size, key)
     local tex = parent:CreateTexture(nil, "ARTWORK")
@@ -470,8 +527,12 @@ end
 -- Buttons. "plain" has no resting fill; "control" is a bordered field.
 function K.button(parent, x, y, w, h, value, action, tip, look)
     local b = K.frame("Button", parent, x, y, w, h)
-    if look ~= "plain" then b.bg = K.block(b, 0, 0, w, h, "surface") end
-    b.hover = K.block(b, 0, 0, w, h, "text", "HIGHLIGHT", .08)
+    if look == "field" then
+        b.rim = K.round(b, 0, 0, w, h, "line")
+        b.bg = K.round(b, 1, 1, w-2, h-2, "panel", "BORDER")
+    elseif look == "soft" then b.bg = K.round(b, 0, 0, w, h, "surface")
+    elseif look ~= "plain" then b.bg = K.block(b, 0, 0, w, h, "surface") end
+    b.hover = K.round(b, 0, 0, w, h, "text", "HIGHLIGHT", .07)
     b.hover:Hide()
     if look == "control" then K.edge(b, w, h, "line") end
     b.caption = K.text(b, 4, 0, w-8, h, value, 12, "text", "CENTER")
@@ -521,7 +582,7 @@ function K.segment(parent, x, y, h, labels, pick, pad)
     for i, value in ipairs(labels) do
         local w = K.measure(value, 12)+(pad or 16)
         local b = K.button(box, at, 1, w, h-2, value, function() pick(i) end, nil, "plain")
-        b.bg = K.block(b, 0, 0, w, h-2, "surface")
+        b.bg = K.round(b, 0, 0, w, h-2, "surface")
         box.items[i] = b
         at = at+w
     end
@@ -625,7 +686,9 @@ function K.popover(root, x, y, w, h, close)
         F.draw()
     end)
     catcher:Hide()
-    local box = K.panel(catcher, x, y, w, h, "panel", "line")
+    -- Popovers are positioned against the workspace. The catcher still
+    -- covers the entire window, including the rail.
+    local box = K.panel(catcher, K.inset+x, K.top+y-30, w, h, "panel", "line")
     box:EnableMouse(true)
     box.catcher = catcher
     return box

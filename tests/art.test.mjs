@@ -3,6 +3,8 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { catalog, zoneArtKey } from '../src/catalog.ts'
 import { classes } from '../src/analysis.ts'
+import { specArt } from '../src/specArt.ts'
+import { best } from '../src/best.ts'
 import { profile } from '../art/profile.mjs'
 import supplies from '../src/consumables.json' with { type: 'json' }
 
@@ -65,7 +67,7 @@ test('插件安装清单覆盖 32 组场景、全部肖像与指标图标，每�
         colors.add(buf.readUInt32LE(j))
       }
     assert.ok(
-      visible > 15 && colors.size > (buf.length === 512 * 64 * 4 ? 1 : 4),
+      visible > 15 && colors.size > (buf.length === 512 * 128 * 4 ? 1 : 4),
       'Empty image at tile ' + i,
     )
   }
@@ -74,6 +76,31 @@ test('插件安装清单覆盖 32 组场景、全部肖像与指标图标，每�
     checkCell(dungeons[Math.floor(i / 128)], i % 128, 32)
   const bosses = texture('RaidFaces', 512, 256)
   for (let i = 0; i < catalog.filter((b) => b.raid).length; i++) checkCell(bosses, i, 64)
-  const icons = texture('Glyphs', 512, 64)
-  for (let i = 0; i < 32; i++) checkCell(icons, i, 32)
+  const { urls } = JSON.parse(readFileSync('art/manifest.json'))
+  const subjects = new Set()
+  for (const [i, set] of best.sets.entries()) {
+    const { key, height } = specArt(set.id)
+    assert.equal(urls[key], 'https://wow.zamimg.com/images/tools/dragonflight-talent-calc/blizzard/talentbg-' + key.slice(6) + '.jpg')
+    assert.ok(height > 12.5 && height < 70, set.id)
+    subjects.add(key)
+    const art = texture('Spec' + (i + 1), 512, 256)
+    assert.ok(art.every((v, i) => i % 4 !== 3 || v === 255), set.id)
+  }
+  assert.equal(subjects.size, 28)
+  assert.equal(specArt('druid/feral-tank').key, 'specs/druid-guardian')
+  assert.equal(specArt('rogue/combat').key, 'specs/rogue-outlaw')
+  for (let i = 1; i <= 9; i++) {
+    const art = texture('Hero' + i, 512, 512)
+    assert.ok(art.some((v, j) => j % 4 === 3 && v === 255))
+    assert.ok(art.some((v, j) => j % 4 === 3 && v === 0))
+  }
+  const icons = texture('Glyphs', 512, 128)
+  for (let i = 0; i < 48; i++) checkCell(icons, i, 32)
+  const skin = texture('Skin', 512, 256)
+  for (const x of [4, 132]) {
+    let pixels = 0
+    for (let y = 168; y < 238; y++)
+      for (let i = x; i < x + 120; i++) if (skin[(y * 512 + i) * 4 + 3]) pixels++
+    assert.ok(pixels > 900)
+  }
 })

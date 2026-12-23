@@ -127,7 +127,7 @@ function Row.Fit(b, tall)
     if b.tall == tall then return end
     b.tall = tall
     local big = tall >= 30
-    local size, thick = big and 24 or 16, big and tall-10 or tall-4
+    local size, thick = big and 24 or 16, big and 7 or 5
     local left = big and 54 or 42
     b.left, b.top, b.thick, b.size = left, (tall-thick)/2, thick, big and 13 or 12
     b:SetHeight(tall)
@@ -137,9 +137,13 @@ function Row.Fit(b, tall)
     b.rank:SetHeight(tall)
     b.icon:Resize(size, big and 23 or 22, (tall-size)/2)
     b.icon:Move(big and 23 or 22, (tall-size)/2)
-    b.reach = b.edge-left-6
-    K.put(b.track, b, left, b.top, b.reach, thick)
-    K.put(b.bar, b, left, b.top, 1, thick)
+    -- Reserve a real name column. Compact ranks use the same thin, solid
+    -- comparison bars as the desktop table instead of painting over names.
+    local space = b.edge-left-8
+    b.reach = math.max(16, math.min(math.floor(space*.48), space-64))
+    b.start = b.edge-7-b.reach
+    K.put(b.track, b, b.start, b.top, b.reach, thick)
+    K.put(b.bar, b, b.start, b.top, 1, thick)
     K.font(b.name, b.size)
     for i, cell in ipairs(b.cells) do
         cell:SetHeight(tall)
@@ -153,9 +157,8 @@ function K.memberRow(parent, x, y, w, h, cols, action)
     b.mark = K.block(b, 0, 0, 2, h, "accent", "ARTWORK")
     b.chosen:Hide()
     b.mark:Hide()
-    b.track = K.block(b, 42, 2, w, h-4, "text", "BACKGROUND", .03)
+    b.track = K.block(b, 42, 2, w, h-4, "text", "BACKGROUND", .07)
     b.bar = K.block(b, 42, 2, w, h-4, nil, "BORDER")
-    b.cap = K.block(b, 42, 2, 2, h-4, nil, "ARTWORK")
     b.rank = K.text(b, 0, 0, 17, h, "", 12, "faint", "RIGHT")
     b.icon = K.icon(b, 22, (h-16)/2, 16)
     b.name = K.elide(K.text(b, 48, 0, 10, h, "", 12))
@@ -175,25 +178,19 @@ function K.paintMember(b, s, row, rank, value, top, chosen)
     b.icon:Unit(row)
     local name = F.displayName(s, row)
     local mine = row.mine and not F.db.hideNames or false
-    local at = b.left+6
-    local span = math.min(K.measure(name, b.size)+2, b.reach-8-(mine and b.meWidth+6 or 0))
+    local at = b.left+1
+    local span = math.min(K.measure(name, b.size)+2, b.start-at-4-(mine and b.meWidth+4 or 0))
     K.put(b.name, b, at, 0, span, b.tall)
     b.name:SetText(name)
     b.me:SetShown(mine)
     if mine then K.put(b.me, b, at+4+span, 0, b.meWidth, b.tall) end
     local filled = value and top and top > 0 and value > 0 or false
     b.bar:SetShown(filled)
-    b.cap:SetShown(filled)
+    b.track:SetShown(filled)
     if filled then
         local r, g, bl = K.classRGB(row)
-        local w = math.max(3, b.reach*math.min(1, value/top))
-        b.bar:SetColorTexture(1, 1, 1, 1)
-        b.bar:SetGradient("HORIZONTAL", CreateColor(r, g, bl, .06), CreateColor(r, g, bl, F.db.light and .34 or .36))
-        b.bar:SetWidth(w)
-        b.cap:SetColorTexture(r, g, bl, .95)
-        K.put(b.cap, b, b.left-2+w, b.top, 2, b.thick)
-        -- A short bar ends under the name. The cap would cut through the letters there.
-        b.cap:SetShown(w > 8+span+(mine and b.meWidth+4 or 0) or w < 6)
+        b.bar:SetColorTexture(r, g, bl, .9)
+        b.bar:SetWidth(math.max(2, b.reach*math.min(1, value/top)))
     end
     b.chosen:SetShown(chosen or false)
     b.mark:SetShown(chosen or false)
@@ -221,7 +218,8 @@ end
 function page.create(stage)
     local p = K.frame("Frame", stage, 0, 0, K.width, K.stage)
     ui.report = p
-    p.scene = K.scene(p, 145, 1, 674, 72, .95)
+    K.paintCard(p, 0, 0, K.width, 74)
+    p.scene = K.scene(p, 145, 1, 672, 72, .95, true)
     p.face = K.icon(p, 12, 5, 36)
     p.name = K.elide(K.text(p, 56, 4, 200, 20, "", 17))
     p.badge = K.pill(p, 0, 6, 16)
@@ -229,7 +227,7 @@ function page.create(stage)
     p.sub = K.elide(K.text(p, 56, 25, 400, 16, "", 12, "secondary"))
     local all = T("全部场次","All fights")
     local w = K.measure(all, 12)+30
-    p.all = K.button(p, K.width-12-w, 11, w, 22, all, function() F.toggleMenu("picker") end, nil, "control")
+    p.all = K.button(p, K.width-12-w, 11, w, 22, all, function() F.toggleMenu("picker") end, nil, "field")
     K.put(p.all.caption, p.all, 8, 0, w-26, 22)
     p.all.caption:SetJustifyH("LEFT")
     p.all.glyph = K.glyph(p.all, "caret", w-18, 5, 12, "muted")
@@ -242,7 +240,7 @@ function page.create(stage)
     p.paged, p.single = x-72-span, x-22
     local leave = T("退出示例","Close sample")
     w = K.measure(leave, 12)+20
-    p.leave = K.button(p, K.width-12-w, 11, w, 22, leave, function() F.leaveDemo() end, nil, "control")
+    p.leave = K.button(p, K.width-12-w, 11, w, 22, leave, function() F.leaveDemo() end, nil, "field")
     p.demo = K.width-12-w
     p.tabs = {}
     x = 12
@@ -250,7 +248,7 @@ function page.create(stage)
         local label = K.tabLabel(key)
         w = K.measure(label, 12)+20
         local b = K.button(p, x, 49, w, 20, label, function() switch(key) end, nil, "plain")
-        b.bg = K.block(b, 0, 0, w, 20, "pick")
+        b.bg = K.round(b, 0, 0, w, 20, "pick")
         b.line = K.block(b, 0, 19, w, 2, "accent", "ARTWORK")
         b.base = w
         p.tabs[key] = b
@@ -273,7 +271,7 @@ function page.create(stage)
         return box
     end
     p.variants = {HealingDone=variant("HealingDone", "Absorbs"), DamageTaken=variant("DamageTaken", "AvoidableDamageTaken")}
-    p.rule = K.line(p, 0, 73, K.width)
+    p.rule = K.line(p, 5, 73, K.width-10, false, "line", "ARTWORK")
     p.body = K.frame("Frame", p, 12, bodyTop, 796, bodyTall)
     return p
 end
@@ -697,6 +695,11 @@ local tiles = {
 local damageRows = math.floor((bodyTall-listTop-20)/20)
 function overview.create(parent)
     local v = K.frame("Frame", parent, 0, 0, 796, bodyTall)
+    K.paintCard(v, -12, listTop-4, K.width, bodyTall-listTop+12)
+    v.dividers = {
+        K.line(v, 300, listTop+3, bodyTall-listTop-6, true, "line", "ARTWORK"),
+        K.line(v, 560, listTop+3, bodyTall-listTop-6, true, "line", "ARTWORK"),
+    }
     v.tiles = {}
     local step = 70
     for i, item in ipairs(tiles) do
@@ -704,13 +707,13 @@ function overview.create(parent)
         v.tiles[i] = tile
         K.put(tile.value, tile, 4, 4, step-12, 22)
         tile.tone = K.metricTone[item[1]]
-        tile.wash = K.block(tile, 0, 0, step-4, 45, nil, "BORDER")
-        tile.rule = K.block(tile, 0, 46, step-4, 2, tile.tone, "ARTWORK", .76)
+        tile.wash = K.block(tile, 2, 2, step-8, 43, nil, "BORDER")
+        tile.rule = K.round(tile, 8, 46, step-20, 2, tile.tone, "ARTWORK", .74)
     end
     local wide = 796-#tiles*step-4
-    v.strip = K.panel(v, 0, 0, wide, 48, "panel")
-    v.tone = K.block(v.strip, 0, 0, 3, 48, "accent", "ARTWORK")
-    v.wash = K.block(v.strip, 3, 0, 180, 48, nil, "BORDER")
+    v.strip = K.card(v, 0, 0, wide, 48, "panel", "hair")
+    v.tone = K.block(v.strip, 3, 6, 3, 36, "accent", "ARTWORK")
+    v.wash = K.block(v.strip, 5, 1, 174, 46, nil, "ARTWORK")
     v.headline = K.elide(K.text(v.strip, 14, 5, wide-24, 20, "", 15))
     v.wide = wide
     v.more = K.link(v.strip, 0, 25, 18, T("看阵亡经过","See deaths"), function() K.jump("Deaths") end)
@@ -729,9 +732,9 @@ function overview.create(parent)
     v.healing = members(v, 308, 246, 7, {{154, 44, "muted"}, {202, 42}}, "HealingDone")
     v.avoid = members(v, 308, 246, 10, {{192, 52}}, "DamageTaken", "AvoidableDamageTaken")
     v.deaths = {rows={}, head=heading(v, 566, listTop, 230, function() K.jump("Deaths") end, "Deaths")}
-    v.lane = K.block(v, 566, 0, 230, 12, "panel", "BACKGROUND")
+    v.lane = K.block(v, 566, 0, 230, 12, "surface", "ARTWORK")
     v.ticks = {}
-    for i = 1, 40 do v.ticks[i] = K.block(v, 566, 0, 2, 12, "red", "ARTWORK") end
+    for i = 1, 40 do v.ticks[i] = K.block(v, 566, 0, 2, 12, "red", "OVERLAY") end
     for i = 1, 8 do
         local b = K.button(v, 566, 0, 230, 20, "", function(self)
             if self.row then K.jump("Deaths", self.row) end
@@ -859,7 +862,7 @@ function overview.render(v, s, locked)
         local value = total and (rate and fmt(total/d) or meta.rate and fmt(total) or F.whole(total)) or "—"
         if key == "Deaths" then value = K.fallen(s.stats.Deaths) end
         local active = (total or 0) > 0
-        K.fade(b.wash, b.tone, active and .14 or 0, 0, true)
+        K.fade(b.wash, b.tone, active and .07 or 0, 0, true)
         b.rule:SetShown(active)
         K.font(b.value, K.measure(value, 17) <= 56 and 17 or 15)
         K.say(b.value, value, active and b.tone or "text")
@@ -872,6 +875,7 @@ function overview.render(v, s, locked)
     local alarms = F.alarms(s)
     local small = (s.people or 0) > 0 and s.people <= 6 and #damage > 0 and #damage <= 6
     v.party:SetShown(small)
+    for _, line in ipairs(v.dividers) do line:SetShown(not small) end
     local last, x = nil, 566
     if small then
         hide(v)

@@ -51,7 +51,7 @@ def create_stage(stage):
         copy(file)
     # Allow only source artwork and indexes. No old generated addon, private
     # reports or host files can become part of the candidate by directory copy.
-    for folder in ("banners", "raids", "boss", "class", "spell"):
+    for folder in ("banners", "raids", "boss", "class", "specs", "heroes", "spell"):
         for file in (ROOT / "art" / folder).iterdir():
             if file.suffix in (".webp", ".jpg", ".png"):
                 copy(file.relative_to(ROOT))
@@ -137,12 +137,14 @@ def prepare_documents(kit, version, output, previews):
     files = ("SUBMISSION.md", "CHINA.md", "LISTING.md", "LOCALIZATION.md", "LOOT.md", "BEST.md")
     def rewrite(match):
         text, target = match.groups()
+        if target == "screenshots/best-zh.png":
+            return f"![{text}](Preview-zh-dark-best.png)" if previews else ""
         if target in files or target.startswith("https://"):
             return match.group()
         return text
     for name in files:
         body = (ROOT / "docs" / name).read_text(encoding="utf-8")
-        text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", rewrite, body)
+        text = re.sub(r"!?\[([^\]]+)\]\(([^)]+)\)", rewrite, body)
         documents[name] = text
         (kit / name).write_text(text, encoding="utf-8", newline="\n")
     require(output.name in documents["SUBMISSION.md"] and output.name in documents["CHINA.md"],

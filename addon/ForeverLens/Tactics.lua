@@ -34,7 +34,7 @@ function pane.create(parent)
     p.alerts = {}
     for i = 1, 4 do
         local badge = K.frame("Frame", p, 12, 0, 20, 20)
-        K.block(badge, 0, 0, 20, 20, "gold", "BACKGROUND", .16)
+        K.round(badge, 0, 0, 20, 20, "gold", "BACKGROUND", .16)
         K.text(badge, 0, 0, 20, 20, tostring(i), 13, "gold", "CENTER")
         p.alerts[i] = {badge=badge, body=K.text(p, 42, 0, 569, 30, "", 12, "text", "LEFT", true)}
     end
@@ -44,7 +44,7 @@ function pane.create(parent)
         ui.role = i
         F.draw()
     end)
-    p.card = K.panel(p, 12, 0, 599, 56, "panel", "line")
+    p.card = K.panel(p, 12, 0, 599, 56, "surface", "line")
     p.lines, p.roleWidth = {}, 0
     for i = 1, 3 do p.roleWidth = math.max(p.roleWidth, K.measure(roleNames[i], 12)+2) end
     for i = 1, 3 do
@@ -65,7 +65,7 @@ function pane.create(parent)
     p.mechs = {}
     for i = 1, 8 do
         local b = K.button(p, 0, 0, 293, 32, "", nil, nil, "plain")
-        b.back = K.block(b, 0, 0, 293, 32, "panel")
+        b.back = K.round(b, 0, 0, 293, 32, "surface")
         b.icon = K.icon(b, 4, 4, 24)
         b.name = K.elide(K.text(b, 36, 1, 180, 15, "", 13))
         b.tags = K.elide(K.text(b, 36, 16, 180, 14, "", 12, "muted"))

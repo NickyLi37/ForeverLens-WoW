@@ -2,14 +2,22 @@
 
 《魔兽世界：无限》正式服第一阶段。9 个职业、27 棵天赋树，野性分猫和熊，共 28 套团本目标。另有生存猎、戒律牧两套团本前参考。计入阵营差异共 250 种装备。方案适合规划副本和兑换顺序。命中、武器技能、战斗时长、队伍配置或已经凑齐的套装会改变单件价值。
 
-- **桌面端和离线网页**可直接打开「BiS 配装」。按职业、专精和阵营切换，或在搜索框里用中英文物品名、首领、物品编号或凭证编号跨专精查找。例如搜 `279028` 可以找到对应的兑换装备。从成员的装备栏进入，还能对照开战时身上的装备。鼠标悬停或用 Tab 聚焦查看属性，Esc 关闭。
-- **游戏内**输入 `/fl bis` 查看毕业推荐，`/fl gear` 查看自己身上的装备。在「天赋」中选职业查看各层天赋。在客户端可用时显示自己的实际等级。橙金色进度为当前装备与目标清单的相同件数，只计穿在身上的物品。选择一件装备查看下方路线，有对应掉落时可打开图鉴。脱战时可旋转角色、试穿并还原，部分装备没有可见外观。模型不可用时显示图标。试穿不会换装。
+## 看配装与试穿
+
+- **桌面端和离线网页**打开「BiS 配装」，选职业、专精和阵营。左右两列放防具和饰品，下方放武器。鼠标悬停或用 Tab 聚焦查看属性，Esc 关闭。点选一个部位，在职业立绘下查看获取途径，点击带箭头的来源打开掉落图鉴。从成员的装备栏进入，还能对照开战时身上的装备。
+- **查一件装备**可以切换到「列表」。在搜索框里输入中英文物品名、首领、物品编号或凭证编号，自动列出跨专精的匹配项。例如搜 `279028` 可以找到对应的兑换装备。
+- **游戏内**输入 `/fl bis` 查看毕业推荐，`/fl gear` 查看身上的装备。点侧栏「天赋」查看各层天赋和客户端可用的已学等级。进度只计当前穿戴的目标物品。选择部位查看下方路线，有对应掉落时可打开图鉴。
+- **预览外观**在脱战后打开插件，选择防具或武器点「试穿」，也可点「整套试穿」。拖动人物旋转，滚轮缩放，右键复位视角。点「还原」恢复原来的外观。试穿不改变实际装备。部分物品没有外观或受客户端限制。战斗中或模型不可用时显示职业立绘。桌面端使用静态原画，预览自己的 3D 角色需要在游戏中操作。
+
+![射击猎配装与凭证来源](screenshots/best-zh.png)
+
+## 装备来源和选择
 - **获取**按实际掉落物追踪。比如 `280897` 的首领给的是 `279028`，后续需要交任务。百分比只对应掉落或凭证本身。[掉率说明](LOOT.md#掉落几率--drop-chances)中列出样本和例外。未标概率的制作、声望、货币、任务、稀有或世界掉落等按文字指引获取。
 - **选择依据**为下列对应专精攻略及游戏数据。每个部位选一个目标，取舍和短评由项目整理。生存猎和戒律牧在核对时的 Wowhead 推荐分别偏团本前和初步方案，因此分栏保留，并用各自的补充来源交叉核对第一阶段目标。阵营替代不能跨阵营混穿。野性默认打开猫，可手动选择熊。
 
 ## Guides by specialization
 
-Select **Best in Slot** in the app or use `/fl bis` in game. Pick a class, spec and faction. The desktop search covers all specs. Open the journal from an encounter source to see what actually drops. Hover or focus a piece to inspect it. The desktop compares the opening snapshot, while `/fl gear` shows the local character. No bag scan or character upload. These curated Phase 1 PvE targets are starting points, and gear interactions may change the best choice for a given character.
+Select **Best in Slot** in the app or use `/fl bis` in game. Pick a class, spec and faction. Select a slot on the character sheet, switch to the list or search across specs. The offline view uses class artwork. In game, preview individual pieces or a whole set outside combat. Drag to rotate, scroll to zoom, right-click to recenter and choose Reset to restore your appearance. This does not equip items. Open the journal from an encounter source to see what actually drops. Hover or focus a piece to inspect it. The desktop compares the opening snapshot, while `/fl gear` shows the local character. No bag scan or character upload. These curated Phase 1 PvE targets are starting points, and gear interactions may change the best choice for a given character.
 
 | 职业 | 专精 · Wowhead Forever | Guide revision | Additional P1 check |
 | --- | --- | --- | --- |

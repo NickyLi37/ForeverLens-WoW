@@ -11,6 +11,7 @@ The addon ZIP and the copy inside the desktop app are the same files, LICENSE an
 ## Code and references · 代码和资料
 
 - [原创应用标记](../desktop/mark.svg)不代表官方身份。它的候选图由 Sumi Studio 的图像模型按本项目的文字描述生成，再在本地描成矢量，过程见[标志说明](../docs/ART.md)。演示使用虚构角色和生成事件，站位使用战术网格。
+- BiS uses 28 Blizzard talent paintings from the [Wowhead talent calculator art collection](https://wow.zamimg.com/images/tools/dragonflight-talent-calc/blizzard/talentbg-paladin-retribution.jpg) and nine class illustrations from [Blizzard’s class pages](https://worldofwarcraft.blizzard.com/en-us/game/classes). The [art manifest](../art/manifest.json) identifies every source under `specs/` and `heroes/`. The addon resizes the images to TGA and crops them at display time. Artwork © Blizzard Entertainment, Inc.
 - 插件可按材质编号调用用户已安装客户端里的副本横幅和技能图标。插件携带团本和地下城首领图集。
 - 名称、别名、技能、物品关联和遭遇编号参考无限服 1.60.1.71427 的 [SpellName](https://wago.tools/db2/SpellName?build=1.60.1.71427)、[Map](https://wago.tools/db2/Map?build=1.60.1.71427)、[DungeonEncounter](https://wago.tools/db2/DungeonEncounter?build=1.60.1.71427) 等资料。保留中英文查询用的名称和编号。物品与技能关系参考 [WoWSims Forever](https://github.com/wowsims/forever/tree/b5a16fa7d8f154067a53ccdb80f39df89bb38708)，保留其 [MIT 声明](WoWSims-MIT)。
 - 成员装备、附魔和天赋的离线表由[生成脚本](../scripts/gamedata.mjs)整理自无限服 1.60.1.71542 与经典怀旧服 1.15.9.71313 的 [wago.tools 资料表](https://wago.tools/db2)和 [WoWSims Forever 物品库](https://github.com/wowsims/forever/tree/a7ab36f97602f194a3e91378d6ad7e82f8ed7527)。只保留编号、中英文名称、品质、部位、套装和图标名。图鉴内物品使用同一份[版本快照与来源说明](../docs/LOOT.md)。名称和数值属于游戏资料，不在 MIT 授权范围内。详见[装备与天赋说明](../docs/LOADOUT.md)。

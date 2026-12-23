@@ -76,6 +76,9 @@ const members = [
   'DungeonFaces1.tga',
   'DungeonFaces2.tga',
   'Glyphs.tga',
+  'Skin.tga',
+  ...Array.from({ length: 9 }, (_, i) => 'Hero' + (i + 1) + '.tga'),
+  ...Array.from({ length: 28 }, (_, i) => 'Spec' + (i + 1) + '.tga'),
   ...scenes.map((key) => 'Scene' + key + '.tga'),
   'Mark.tga',
   'LICENSE',
@@ -128,12 +131,17 @@ function layout(dir) {
   for (const d of [int, addons]) if (stat(d) && !normalDir(d)) return
   return { root, int, addons, target: path.join(addons, 'ForeverLens') }
 }
+// Only the nine 512 × 512 portraits need a full MiB of pixels plus the TGA header.
+function memberLimit(name) {
+  if (name === 'ForeverLens.toc') return 65536
+  return /^Hero[1-9]\.tga$/.test(name) ? 18 + 512 * 512 * 4 : 1024 * 1024
+}
 function readPayload(root) {
   if (!normalDir(root)) throw Error('无法读取插件包 / Addon bundle missing.')
   const entries = members.map((name) => {
     const file = path.join(root, name)
     const fileInfo = stat(file)
-    if (!fileInfo?.isFile() || fileInfo.size > 1024 * 1024 || !fileInfo.size)
+    if (!fileInfo?.isFile() || fileInfo.size > memberLimit(name) || !fileInfo.size)
       throw Error('插件文件不完整 / Incomplete addon.')
     return [name, fs.readFileSync(file)]
   })
@@ -163,7 +171,7 @@ function canonical(name, bytes) {
 function installedFile(target, file, version) {
   const issue = { state: 'different', version, file }
   const location = path.join(target, file)
-  const limit = file === 'ForeverLens.toc' ? 65536 : 1024 * 1024
+  const limit = memberLimit(file)
   try {
     const entry = stat(location)
     if (!entry?.isFile() || !entry.size || entry.size > limit) return { issue }

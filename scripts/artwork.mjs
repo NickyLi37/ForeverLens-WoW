@@ -15,8 +15,8 @@ export function verifyEmbeddedArt(html) {
   )
   const paths = readdirSync('art', { recursive: true })
     .map((p) => p.replaceAll('\\', '/'))
-    .filter((p) => /^(?:banners|boss|spell|maps|raids|class)\/.+\.(?:jpg|png|webp)$/.test(p))
-  assert.equal(paths.length, 4102, 'Incomplete set of runtime pictures or floor maps')
+    .filter((p) => /^(?:banners|boss|spell|maps|raids|specs|heroes|class)\/.+\.(?:jpg|png|webp)$/.test(p))
+  assert.equal(paths.length, 4139, 'Incomplete set of runtime pictures or floor maps')
   for (const file of paths) {
     assert.ok(
       encoded.has(readFileSync('art/' + file).toString('base64')),
@@ -26,7 +26,7 @@ export function verifyEmbeddedArt(html) {
 }
 
 export const artFile =
-  /^art\/(?:boss\/\d+\.webp|(?:class|boss|zones|raids)\/\d+(?:-upper)?\.(?:jpg|png)|spell\/[a-z0-9_-]+\.(?:webp|jpg|png)|(?:banners(?:\/wide)?|maps)\/\d+(?:-upper|-en)?\.webp|raid-faces\.tga)$/
+  /^art\/(?:boss\/\d+\.webp|(?:class|boss|zones|raids)\/\d+(?:-upper)?\.(?:jpg|png)|heroes\/[a-z]+\.png|specs\/[a-z]+-[a-z-]+\.jpg|spell\/[a-z0-9_-]+\.(?:webp|jpg|png)|(?:banners(?:\/wide)?|maps)\/\d+(?:-upper|-en)?\.webp|raid-faces\.tga)$/
 
 export function checkImage(name, data) {
   assert.ok(artFile.test(name), name)
@@ -77,7 +77,11 @@ export function checkImage(name, data) {
       last = ''
     while (i < data.length) {
       last = data.toString('ascii', i + 4, i + 8)
-      assert.ok(
+      // The nine original Blizzard class PNGs have the same one-byte
+      // upright orientation chunk. No free-form metadata is accepted.
+      if (last === 'orNT' && name.startsWith('art/heroes/')) {
+        assert.equal(data.subarray(i, i + 13).toString('hex'), '000000016f724e5401cfa2779a')
+      } else assert.ok(
         ['IHDR', 'IDAT', 'IEND', 'sRGB', 'gAMA', 'pHYs'].includes(last),
         'Unexpected PNG metadata in ' + name,
       )
@@ -114,9 +118,17 @@ export function checkLibrary(files) {
     assert.ok(remaining.delete(name), 'Missing or duplicate game asset ' + name)
   }
   for (const [key, value] of Object.entries(urls)) {
-    assert.match(key, /^(?:boss|zones|class|spell)\/[a-z0-9_-]+$/)
+    assert.match(key, /^(?:boss|zones|class|specs|heroes|spell)\/[a-z0-9_-]+$/)
     assert.doesNotMatch(key, /^spell\/(?:temp|inv_misc_questionmark|placeholder)$/i)
+    if (key.startsWith('specs/')) {
+      assert.equal(value, 'https://wow.zamimg.com/images/tools/dragonflight-talent-calc/blizzard/talentbg-' + key.slice(6) + '.jpg')
+    }
     const url = new URL(value)
+    if (key.startsWith('heroes/')) {
+      assert.match(value, /^https:\/\/blz-contentstack-images\.akamaized\.net\/v3\/assets\/blt[a-f0-9]+\/blt[a-f0-9]+\/[a-f0-9]+\/[A-Za-z0-9_-]+\.png$/)
+      take('art/' + key + '.png')
+      continue
+    }
     if (portraits[key]) {
       assert.match(key, /^boss\/\d+$/)
       const portrait = portraits[key]
@@ -167,6 +179,6 @@ export function checkLibrary(files) {
   for (const id of [3052, 2981, 249]) take('art/raids/' + id + '.jpg')
   take('art/raid-faces.tga')
   assert.equal(remaining.size, 0, 'Unreferenced artwork ' + [...remaining].slice(0, 3).join(', '))
-  assert.equal(count, 4135, 'Unexpected media count')
+  assert.equal(count, 4172, 'Unexpected media count')
   return count
 }

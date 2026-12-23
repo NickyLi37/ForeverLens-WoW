@@ -676,10 +676,63 @@ async function verifyWorkspace() {
   await at('nav [data-page=battle]').press('End')
   assert.ok(await focused('nav [data-page=best]'))
   await p.keyboard.press('Enter')
-  await at('.best-row').waitFor()
+  await at('.best-doll').waitFor()
   assert.equal(await p.locator('.best-classes button').count(), 9)
   await verifyCorners('BiS')
-  for (const width of [1300, 1024, 920, 641, 412, 320, 1500]) await resize(width)
+  const paintings = new Set()
+  const portraits = new Set()
+  for (const option of await p.locator('.best-classes button').all()) {
+    await option.click()
+    for (const tab of await p.locator('.best-switch [data-profile]').all()) {
+      await tab.click()
+      const id = await tab.getAttribute('data-profile')
+      const key = await at('.best-hero img').getAttribute('data-art')
+      assert.ok(key && !paintings.has(key), id)
+      paintings.add(key)
+      assert.equal(await p.locator('.best-left .best-gear').count(), 7, id)
+      assert.equal(await p.locator('.best-right .best-gear').count(), 7, id)
+      assert.equal(await p.locator('.best-weapons > div').count(), 3, id)
+      const [w, h] = await at('.best-figure').evaluate(async (img) => {
+        await img.decode()
+        return [img.naturalWidth, img.naturalHeight]
+      })
+      assert.ok(w > 500 && h > 500, id)
+      portraits.add(w + '/' + h)
+      assert.ok(await at('.best-hero img').evaluate(async (img) => {
+        await img.decode()
+        const rect = img.getBoundingClientRect(), banner = img.parentElement.getBoundingClientRect()
+        return img.naturalWidth === 1614 && img.naturalHeight === 776 &&
+          rect.top <= banner.top + 1 && rect.bottom >= banner.bottom - 1
+      }), id)
+    }
+  }
+  assert.equal(paintings.size, 28)
+  assert.equal(portraits.size, 9)
+  await at('.best-classes [data-class="1485"]').click()
+  await at('[data-profile="hunter/marksmanship"]').click()
+  const panelShoulder = at('.best-doll [data-best="280897"] .best-gear')
+  await panelShoulder.hover()
+  await at('.loot-tip-lines').waitFor()
+  await panelShoulder.click()
+  await at('.loot-tooltip').waitFor({ state: 'detached' })
+  await at('.best-detail[data-selected="280897"] [data-drop="279028"]').click()
+  await at('.loot-match [data-item="279028"]').waitFor()
+  await at('.workspace-back').click()
+  assert.equal(await panelShoulder.getAttribute('aria-pressed'), 'true')
+  await at('.best-view button:last-child').click()
+  await at('.best-row').waitFor()
+  assert.equal(await p.locator('.best-table [data-best="280897"] [data-drop="279028"]').count(), 1)
+  await at('.best-view button:first-child').click()
+  await panelShoulder.waitFor()
+  for (const width of [1640, 1300, 1024, 920, 641, 412, 320, 1500]) {
+    await resize(width)
+    assert.ok(await at('.best-doll').evaluate((doll) => {
+      const slots = [...doll.querySelectorAll('.best-bank > div')].map((box) => box.getBoundingClientRect())
+      const stage = doll.querySelector('.best-stage').getBoundingClientRect()
+      return slots.every((slot) => slot.width > 0 && slot.right <= doll.getBoundingClientRect().right + 1 &&
+        (slot.left >= stage.right || slot.right <= stage.left || slot.top >= stage.bottom))
+    }), 'Equipment intersects portrait at ' + width)
+  }
   await p.keyboard.press('Control+k')
   assert.ok(await focused('.best-search input'))
   await at('.best-search input').fill('#279028')
@@ -694,6 +747,10 @@ async function verifyWorkspace() {
   assert.equal(await at('.journal-search input').inputValue(), 'item:279028')
   await at('.workspace-back').click()
   assert.equal(await at('.best-search input').inputValue(), '#279028')
+  await at('[data-best="280897"] .best-matches button').click()
+  assert.equal(await at('.best-search input').inputValue(), '')
+  assert.equal(await panelShoulder.getAttribute('aria-pressed'), 'true')
+  assert.equal(await at('.best-detail').getAttribute('data-selected'), '280897')
   await at('.best-classes [data-class="1484"]').click()
   assert.equal(await p.locator('.best-switch [data-profile]').count(), 4)
   await at('.best-classes [data-class="1485"]').click()

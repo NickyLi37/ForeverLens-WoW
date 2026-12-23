@@ -1,13 +1,14 @@
 import { useMemo } from 'react'
-import { ArrowRight, Check, ChevronDown, Crown, Package, Search, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Crown, List, Package, Search, ShieldOff, UserRound, X } from 'lucide-react'
 import { classes } from './analysis.ts'
-import { classIcon, raidCover } from './art.ts'
+import { classIcon, picture } from './art.ts'
+import { specArt } from './specArt.ts'
 import { best, bestClasses, bestItems, bestLabel, bestSearch, routeFor, slotLabel, sourceLabel, specLabel, type BestProfile, type Route } from './best.ts'
 import { currentLocale, t } from './locale.ts'
 import { nameRevision } from './lootCache.ts'
 import { equipmentPreview } from './gearPreview.ts'
 import { PreviewMeta } from './Loadout.tsx'
-import { useLootTooltip } from './LootTooltip.tsx'
+import { useLootTooltip, type PreviewTrigger } from './LootTooltip.tsx'
 import { Reference } from './Reference.tsx'
 import type { Actor } from './model.ts'
 
@@ -16,6 +17,8 @@ export type BestChoice = {
   prep?: boolean
   horde?: boolean
   search?: string
+  list?: boolean
+  slot?: number
   actor?: Actor
   character?: string
 }
@@ -40,11 +43,19 @@ export function Best({ en, choice, change, journal }: {
   const members = best.sets.filter((s) => s.tree === set.tree)
   const revision = nameRevision()
   const query = choice.search?.normalize('NFKC').trim().toLowerCase() ?? ''
-  const equipped = choice.actor?.spec === set.tree && choice.actor.gear
-    ? new Set(choice.actor.gear.map((g) => g.id).filter(Boolean)) : undefined
   const ids = bestItems(set, horde, prep)
   const total = ids.filter(Boolean).length
-  const count = ids.filter((id) => equipped?.has(id)).length
+  // Rings and trinkets can swap places, but one copy never fills two slots.
+  const gear = choice.actor?.spec === set.tree && choice.actor.gear
+  const worn = gear ? gear.map((g) => g.id) : []
+  const equipped = new Set<number>()
+  for (const [i, id] of ids.entries()) {
+    const index = id ? worn.indexOf(id) : -1
+    if (index < 0) continue
+    equipped.add(i)
+    worn.splice(index, 1)
+  }
+  const list = !!(choice.list || query)
   const rows = useMemo(() => {
     const output = new Map<number, Row>()
     const words = query.split(/\s+/)
@@ -68,9 +79,15 @@ export function Best({ en, choice, change, journal }: {
     }
     return [...output.values()].map((row) => ({ ...row, preview: equipmentPreview(row.id, locale) }))
   }, [set, horde, prep, locale, query, revision])
-  const { tooltip, trigger } = useLootTooltip((preview) => <PreviewMeta preview={preview} en={en} />, rows)
-  const art = raidCover(2981)
-  const select = (profile: BestProfile, pre = false) => change({ ...choice, search: '', profile: profile.id, prep: pre })
+  const { tooltip, trigger, dismiss } = useLootTooltip((preview) => <PreviewMeta preview={preview} en={en} />, rows)
+  const banner = specArt(set.id)
+  const art = picture(banner.key)
+  const hero = picture('heroes/' + set.id.split('/')[0])
+  function select(profile: BestProfile, pre = false, match?: number) {
+    // An item can occupy different ring, trinket or weapon slots across builds.
+    const slot = match === undefined ? undefined : bestItems(profile, horde, pre).indexOf(match)
+    change({ ...choice, search: '', slot, list: match ? false : choice.list, profile: profile.id, prep: pre })
+  }
   const className = (tree: number) => t(classes[tree][0])
   const role = set.role === 'tank' ? (en ? 'Tank' : '坦克') : set.role === 'heal' ? (en ? 'Healing' : '治疗') : en ? 'Damage' : '输出'
   return (
@@ -109,7 +126,8 @@ export function Best({ en, choice, change, journal }: {
           {!query ? (
             <>
               <header className="best-hero">
-                {art && <img src={art} alt=""  />}
+                {art && <img src={art} alt="" data-art={banner.key}
+                  style={{ top: 'clamp(100% - var(--picture-h), 50% - var(--picture-h) * ' + banner.height / 100 + ', 0px)' }} />}
                 <div>
                   <small>{className(set.tree)} · {role} · {prep ? (en ? 'Pre-raid' : '团本前') : 'PvE'}</small>
                   <h2 data-raw="1">{specLabel(set, locale)}</h2>
@@ -118,10 +136,10 @@ export function Best({ en, choice, change, journal }: {
                       : (en ? 'Pre-raid setup from the current Wowhead guide.' : 'Wowhead 当前列出的是团本前方案。'))
                     : bestLabel(set.note, locale)}</p>
                 </div>
-                {equipped && (
+                {gear && (
                   <aside>
                     <span data-raw="1">{choice.character}</span>
-                    <b>{count}<small> / {total}</small></b>
+                    <b>{equipped.size}<small> / {total}</small></b>
                     <span>{en ? 'Equipped at pull' : '开战时已穿戴'}</span>
                   </aside>
                 )}
@@ -132,6 +150,14 @@ export function Best({ en, choice, change, journal }: {
                     <button key={s.id} data-profile={s.id} aria-pressed={s === set}
                       onClick={() => select(s)} data-raw="1">{specLabel(s, locale)}</button>
                   ))}
+                </div>
+                <div role="group" className="best-view" aria-label={en ? 'View' : '视图'}>
+                  <button type="button" aria-pressed={!list} onClick={() => change({ ...choice, list: false })}>
+                    <UserRound aria-hidden />{en ? 'Character' : '角色面板'}
+                  </button>
+                  <button type="button" aria-pressed={list} onClick={() => change({ ...choice, list: true })}>
+                    <List aria-hidden />{en ? 'List' : '列表'}
+                  </button>
                 </div>
                 {set.prep && <div role="group" aria-label={en ? 'Gear stage' : '装备阶段'}>
                   <button aria-pressed={!prep} onClick={() => select(set)}>{en ? 'Raid' : '团本'}</button>
@@ -144,7 +170,11 @@ export function Best({ en, choice, change, journal }: {
               {en ? 'All specs' : '全部专精'} · {rows.length} {en ? 'items' : '件装备'}
             </h2>
           )}
-          <div className="best-table">
+          {!list && rows.length ? <CharacterPanel
+            en={en} art={art} hero={hero} rows={rows} selected={choice.slot} equipped={equipped}
+            choose={(slot) => change({ ...choice, slot })} journal={journal}
+            trigger={trigger} dismiss={dismiss}
+          /> : <div className="best-table">
             <div className="best-heading" aria-hidden>
               <span>{en ? 'Slot' : '部位'}</span>
               <span>{en ? 'Recommended gear' : '推荐装备'}</span>
@@ -152,9 +182,7 @@ export function Best({ en, choice, change, journal }: {
               <span>{en ? 'Est. chance' : '估算掉率'}</span>
             </div>
             {rows.map(({ id, index, route, preview, matches }) => {
-              const obtained = !query && equipped?.has(id)
-              const via = <><span className="best-method" data-kind={route.kind}>{sourceLabel(route.kind, locale)}</span>
-                <span data-raw="1">{route.title}{route.detail && <small>{route.detail}</small>}</span></>
+              const obtained = !query && equipped.has(index)
               return (
                 <div className="best-row" key={index + '/' + id} data-best={id}>
                   <span className="best-slot" data-raw="1">{slotLabel(index, locale)}</span>
@@ -167,16 +195,10 @@ export function Best({ en, choice, change, journal }: {
                         {obtained && <em><Check />{en ? 'Equipped' : '已穿戴'}</em>}</small>
                     </span>
                   </button>
-                  {route.drop
-                    ? <button type="button" className="best-from" data-drop={route.drop} onClick={() => journal(route)}>
-                        {via}<ArrowRight aria-hidden />
-                      </button>
-                    : <div className="best-from">{via}</div>}
-                  <span className="best-rate">{route.rate && route.kind === 'token' && <small>{en ? 'Token' : '凭证'}</small>}
-                    {route.rate || '—'}</span>
+                  <Source route={route} en={en} journal={journal} />
                   {matches && <div className="best-matches">
                     {matches.map(({ profile, prep: pre }) => (
-                      <button key={profile.id + pre} onClick={() => select(profile, pre)} data-raw="1">
+                      <button key={profile.id + pre} onClick={() => select(profile, pre, id)} data-raw="1">
                         {className(profile.tree)} · {specLabel(profile, locale)}{pre ? (en ? ' · Pre-raid' : t(' · 团本前')) : ''}
                       </button>
                     ))}
@@ -185,7 +207,7 @@ export function Best({ en, choice, change, journal }: {
               )
             })}
             {!rows.length && <p className="best-empty">{en ? 'No match. Try an item ID or switch faction.' : '没有匹配项，试试物品 ID 或切换阵营。'}</p>}
-          </div>
+          </div>}
           <footer className="best-footer">
             <span>{en ? 'PvE reference · Estimates per kill. A dash means unknown or not applicable.' : 'PvE 参考配装 · 掉率按每次击杀估算，横线表示未知或不适用。'}</span>
             {!query && <Reference site={'bis:' + set.id} url={set.guide}>Wowhead · {set.revision}</Reference>}
@@ -196,6 +218,99 @@ export function Best({ en, choice, change, journal }: {
           {tooltip}
         </section>
       </div>
+    </div>
+  )
+}
+
+function Source({ route, en, journal }: { route: Route; en: boolean; journal: (route: Route) => void }) {
+  const via = <><span className="best-method" data-kind={route.kind}>{sourceLabel(route.kind, currentLocale())}</span>
+    <span data-raw="1">{route.title}{route.detail && <small>{route.detail}</small>}</span></>
+  return <>
+    {route.drop
+      ? <button type="button" className="best-from" data-drop={route.drop} onClick={() => journal(route)}>
+          {via}<ArrowRight aria-hidden />
+        </button>
+      : <div className="best-from">{via}</div>}
+    <span className="best-rate">{route.rate && route.kind === 'token' && <small>{en ? 'Token' : '凭证'}</small>}
+      {route.rate || '—'}</span>
+  </>
+}
+
+type GearRow = Row & { preview: ReturnType<typeof equipmentPreview> }
+function CharacterPanel({ en, art, hero, rows, selected, equipped, choose, journal, trigger, dismiss }: {
+  en: boolean
+  art: string
+  hero: string
+  rows: GearRow[]
+  selected?: number
+  equipped: Set<number>
+  choose: (slot: number) => void
+  journal: (route: Route) => void
+  trigger: PreviewTrigger
+  dismiss: (button: HTMLButtonElement) => void
+}) {
+  const locale = currentLocale()
+  const current = rows.find((row) => row.index === selected) ?? rows[0]
+  function column(side: string, start: number, length: number) {
+    return <div className={'best-bank ' + side}>
+      {Array.from({ length }, (_, offset) => {
+        const index = start + offset
+        const row = rows.find((r) => r.index === index)
+        const slot = slotLabel(index, locale)
+        if (!row) return (
+          <div key={index} className="best-blocked">
+            <i><ShieldOff aria-hidden /></i>
+            <span>{en ? 'Two-handed weapon' : '双手武器占用'}<small data-raw="1">{slot}</small></span>
+          </div>
+        )
+        const { id, preview, route } = row
+        const handlers = trigger(preview)
+        return (
+          <div key={index} data-best={id} data-slot={index}>
+            <button type="button" className="best-gear" {...handlers}
+              aria-pressed={row === current} onClick={(event) => {
+                // Touch has no hover. Keep the tooltip open until a second tap.
+                const pointer = (event.nativeEvent as PointerEvent).pointerType
+                if (pointer === 'touch' || pointer === 'pen' || (!pointer && event.detail && matchMedia('(hover: none)').matches))
+                  handlers.onClick?.(event)
+                else dismiss(event.currentTarget)
+                choose(index)
+              }}>
+              <i className={'lo-icon q' + preview.quality}>
+                {preview.icon ? <img src={preview.icon} alt="" /> : <Package />}
+              </i>
+              <span className="best-label">
+                <b data-raw="1" className={'lo-q' + preview.quality}>{preview.name}</b>
+                <small>
+                  {equipped.has(index) && <em><Check aria-label={en ? 'Equipped' : '已穿戴'} /></em>}
+                  <span data-raw="1">{slot}</span> · {preview.level}
+                </small>
+              </span>
+              <span className="best-origin" data-raw="1">
+                {sourceLabel(route.kind, locale)}{route.rate && <strong>{route.rate}</strong>}
+              </span>
+            </button>
+          </div>
+        )
+      })}
+    </div>
+  }
+  return (
+    <div className="best-doll">
+      {column('best-left', 0, 7)}
+      <div className="best-stage">
+        <div className="best-portrait">
+          <img className="best-backdrop" src={art} alt="" />
+          <img className="best-figure" src={hero} alt={en ? 'Class illustration' : '职业立绘'} />
+          <span>{en ? 'In-game fitting room' : '游戏内试穿'} <kbd>/fl bis</kbd></span>
+        </div>
+        <div className="best-detail" aria-live="polite" aria-atomic="true" data-selected={current.id}>
+          <b data-raw="1" className={'lo-q' + current.preview.quality}>{current.preview.name}</b>
+          <Source route={current.route} en={en} journal={journal} />
+        </div>
+      </div>
+      {column('best-right', 7, 7)}
+      {column('best-weapons', 14, 3)}
     </div>
   )
 }

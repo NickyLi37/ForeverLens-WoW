@@ -135,7 +135,8 @@ try {
     await click('header nav [data-page=best]')
     await click('.best-classes [data-class="1485"]')
     await click('.best-switch [data-profile="hunter/marksmanship"]')
-    await shoot('best', '.best-table [data-best="280897"]', false)
+    await click('.best-doll [data-best="280897"] .best-gear')
+    await shoot('best', '.best-doll [data-best="280897"]', false)
     await page.close()
   }
 } finally {

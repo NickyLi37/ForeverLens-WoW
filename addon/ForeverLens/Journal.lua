@@ -245,7 +245,8 @@ function page.create(stage)
     local j = K.frame("Frame", stage, 0, 0, K.width, K.stage)
     ui.journal = j
     listen()
-    j.scene = K.scene(j, 160, 1, 659, 43, .8)
+    K.paintCard(j, 0, 0, K.width, 44)
+    j.scene = K.scene(j, 160, 1, 657, 42, .85, true)
     j.name = K.elide(K.text(j, 12, 4, 180, 20, "", 17))
     j.sub = K.text(j, 12, 25, 180, 15, "", 12, "secondary")
     j.search = K.search(j, K.width-12, 11, 190, 22, T("搜索首领或装备","Search bosses or items"), function()
@@ -264,7 +265,7 @@ function page.create(stage)
     local label = compact and T("切换副本","Instances") or more
     local w = K.measure(label, 12)+30
     local x = edge-w
-    j.zones = K.button(j, x, 11, w, 22, label, function() F.toggleMenu("zones") end, nil, "control")
+    j.zones = K.button(j, x, 11, w, 22, label, function() F.toggleMenu("zones") end, nil, "field")
     K.put(j.zones.caption, j.zones, 8, 0, w-26, 22)
     j.zones.caption:SetJustifyH("LEFT")
     j.zones.glyph = K.glyph(j.zones, "caret", w-18, 5, 12, "muted")
@@ -274,14 +275,14 @@ function page.create(stage)
             local raid = F.raids[i]
             w = K.measure(raid.name, 12)+16
             x = x-w-4
-            local b = K.button(j, x, 11, w, 22, raid.name, function() F.browse(ui.view, nil, raid) end, nil, "control")
+            local b = K.button(j, x, 11, w, 22, raid.name, function() F.browse(ui.view, nil, raid) end, nil, "field")
             b.zone = raid
             j.raids[#j.raids+1] = b
         end
     end
     j.room = x-24
-    K.line(j, 0, 44, K.width)
-    K.line(j, 196, 45, K.stage-45, true)
+    K.paintCard(j, 0, 48, 196, K.stage-48)
+    K.paintCard(j, 201, 48, K.width-201, K.stage-48)
     -- The rows listen too, so the list scrolls whichever frame the client hands the wheel to.
     local function scroll(delta)
         local target = K.clamp(book.offset+delta*3, visible, book.total or 0)
@@ -293,17 +294,17 @@ function page.create(stage)
     K.wheel(j.list, scroll)
     j.rows = {}
     for i = 1, visible do
-        local b = K.button(j, 0, 46+(i-1)*tall, 192, tall, "", function(self) choose(self.boss) end, nil, "plain")
-        b.chosen = K.block(b, 0, 0, 192, tall, "pick")
-        b.side = K.block(b, 0, 0, 2, tall, "accent", "ARTWORK")
+        local b = K.button(j, 4, 52+(i-1)*tall, 186, tall, "", function(self) choose(self.boss) end, nil, "plain")
+        b.chosen = K.round(b, 0, 1, 186, tall-2, "pick")
+        b.side = K.block(b, 0, 5, 2, tall-10, "accent", "ARTWORK")
         b.face = K.icon(b, 10, 3, 20)
-        K.put(b.caption, b, 38, 0, 150, tall)
+        K.put(b.caption, b, 36, 0, 148, tall)
         b.caption:SetJustifyH("LEFT")
         K.elide(b.caption)
         K.wheel(b, scroll)
         j.rows[i] = b
     end
-    j.thumb = K.thumb(j, 192, 46, visible*tall)
+    j.thumb = K.thumb(j, 191, 52, visible*tall)
     j.none = K.text(j, 12, 54, 172, 40, T("没有找到。","No matches."), 12, "muted", "LEFT", true)
     j.body = K.frame("Frame", j, 197, 45, 623, K.stage-45)
     return j
@@ -325,7 +326,8 @@ function page.render(j, locked)
         .. string.format(T("%d 个首领","Bosses: %d"), #zone.guide))
     for _, b in ipairs(j.raids) do
         local on = b.zone == zone
-        K.ink(b.caption, on and "text" or "muted")
+        K.ink(b.caption, on and "accent" or "muted")
+        K.fill(b.bg, on and "pick" or "surface")
         K.edgeInk(b, on and "accent" or "line")
     end
     K.edgeInk(j.zones, #j.raids > 0 and not zone.raid and "accent" or "line")
@@ -353,7 +355,7 @@ function page.render(j, locked)
             -- The list has no room for both names. While searching the instance matters, and the
             -- entries for trash differ in nothing else.
             K.say(b.caption, filtered and item.stock and item.zone.name or item.name, on and "text" or "secondary")
-            b.tip = (filtered or K.measure(item.name, 12) > 150) and item.name .. "\n" .. item.zone.name or nil
+            b.tip = (filtered or K.measure(item.name, 12) > 148) and item.name .. "\n" .. item.zone.name or nil
         end
     end
     K.slide(j.thumb, book.offset, visible, #list)

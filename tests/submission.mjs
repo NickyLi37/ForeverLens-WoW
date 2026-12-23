@@ -20,6 +20,7 @@ const expectedSums = material.map((name) => {
   return hash + '  ' + name + '\n'
 }).join('')
 assert.equal(readFileSync(new URL('SHA256SUMS', folder), 'utf8'), expectedSums)
+assert.ok(readFileSync(new URL('BEST.md', folder), 'utf8').includes('](Preview-zh-dark-best.png)'))
 console.log('PASS', material.length, 'files in the cross-platform submission checksum list')
 const browser = await chromium.launch({
   ...(process.env.FL_BROWSER ? { executablePath: process.env.FL_BROWSER } : { channel: 'msedge' }),
@@ -74,7 +75,7 @@ try {
         assert.ok(image.startsWith('Preview-' + ['en','zh','zhTW'][lang] + '-'))
         assert.equal(await page.locator('#full').getAttribute('href'), image)
         await picture.evaluate((el) => el.decode())
-        assert.ok(await picture.evaluate((el) => el.naturalWidth === 1230 && el.naturalHeight === 831))
+        assert.ok(await picture.evaluate((el) => el.naturalWidth === 1500 && el.naturalHeight === 903))
       }
     }
   }
@@ -113,18 +114,20 @@ try {
       assert.equal(await tips.locator('h3').innerText(), item.name)
       assert.deepEqual(await tips.locator('p').allTextContents(), lootDetails(item,locale).map(
         ({text,right}) => right ? text + ' · ' + right : text))
-      // Rows are 293 by 36 in an 820 by 554 picture, the caption strip included.
+      // Rows are 293 by 36 in a 1000 by 602 picture, the caption strip included.
       assert.ok(await button.evaluate((el,index) => {
         const r = el.getBoundingClientRect(), img = document.querySelector('#large').getBoundingClientRect()
         const column = index % 2, row = Math.floor(index / 2)
-        return Math.abs((r.left-img.left)/img.width - (209 + column * 306) / 820) < .012 &&
-          Math.abs((r.top+r.height/2-img.top)/img.height - (143 + row * 36) / 554) < .013
+        return Math.abs((r.left-img.left)/img.width - (373 + column * 306) / 1000) < .012 &&
+          Math.abs((r.top+r.height/2-img.top)/img.height - (175 + row * 36) / 602) < .013
       },first + i), 'Loot trigger must align with the row shown in the PNG')
       assert.ok(await tips.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
       // The details never cover the row they describe.
       assert.ok(await button.evaluate((el) => {
         const r = el.getBoundingClientRect(), t = document.querySelector('#facts').getBoundingClientRect()
-        return t.right <= r.left + 1 || t.left >= r.right - 1
+        const img = document.querySelector('#large').getBoundingClientRect()
+        return t.left >= img.left && t.right <= img.right &&
+          (t.right <= r.left - 6 || t.left >= r.right + 6)
       }), 'Loot details must open beside the row')
     }
     await page.keyboard.press('Escape')

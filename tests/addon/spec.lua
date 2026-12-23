@@ -1494,7 +1494,7 @@ assert(ui.root.shown and ui.view=="report" and first.shown and F.tab=="Overview"
 assert(ui.title.text=="无限战纪" and first.caption.text=="还没有战斗记录")
 local marks=0
 for _,o in ipairs(UIObjects) do
-    if o.parent==ui.root and o.iconID==F.icon then marks=marks+1 end
+    if o.parent==ui.root and o.iconID==F.art.."Skin" and o==ui.brand then marks=marks+1 end
 end
 assert(marks==1 and not F.current and #F.history==0)
 assert(ui.nav.report.line.shown and not ui.nav.loot.line.shown and not ui.nav.guide.line.shown)
@@ -3348,7 +3348,7 @@ assert(cut>0 and whole>0)
 setup()
 F.openJournal("loot",F.encounters[3341])
 local j=F.ui.journal
-local function edge(b) local e=b.edges[1].fill;return string.format("%.2f %.2f %.2f",e[1],e[2],e[3]) end
+local function edge(b) local e=b.rim.vertex;return string.format("%.2f %.2f %.2f",e[1],e[2],e[3]) end
 local on,off
 for _,b in ipairs(j.raids) do if b.zone.key=="2981" then on=edge(b) else off=edge(b) end end
 assert(on~=off and edge(j.zones)==off)
@@ -4835,13 +4835,20 @@ local head=u.report
 click(head.all);click(u.picker.catcher)
 click(u.nav.loot);click(u.nav.guide);click(u.nav.report)
 for _,key in ipairs(F.tabs) do tab(key) end
--- Squares, lines and cropped icons only, on the bench too.
+-- The ribbon and curved surfaces share a sheet. No texture masks, even on the bench.
 for _,obj in ipairs(UIObjects) do assert(obj.kind~="mask" and not obj.mask) end
 assert(u.close.x+u.close.w==u.root.w-8 and u.config.x+u.config.w+4==u.close.x)
-assert(u.logButton.x+u.logButton.w+8==u.config.x and u.logDot.w==6 and u.logDot.h==6)
-assert(u.title.text=="无限战纪" and u.title.x+u.title.w<=u.nav.report.x)
-assert(u.nav.report.x+u.nav.report.w==u.nav.loot.x and u.nav.loot.x+u.nav.loot.w==u.nav.guide.x)
-assert(u.nav.report.line.shown and not u.nav.loot.line.shown and u.lock.x>=u.nav.guide.x+u.nav.guide.w)
+assert(u.logButton.x+u.logButton.w+8==u.theme.x and u.logDot.w==6 and u.logDot.h==6)
+assert(u.theme.x+u.theme.w+4==u.config.x)
+assert(u.title.text=="无限战纪" and u.title.x+u.title.w<=u.stage.x)
+assert(u.stage.x+u.stage.w<u.root.w and u.stage.y+u.stage.h<u.root.h)
+local y=u.title.y+u.title.h
+for _,id in ipairs({"picker","report","guide","loot","best","gear","talents","desktop","settings"}) do
+    local b=u.nav[id]
+    assert(b.y>y and b.x+b.w<u.stage.x and b.glyph and b.caption.text~="")
+    y=b.y+b.h
+end
+assert(u.nav.report.line.shown and not u.nav.loot.line.shown and u.lock.x>=u.pageTitle.x+u.pageTitle.w)
 assert(u.lock.x+u.lock.w<=u.logButton.x)
 local x
 for _,key in ipairs(F.tabs) do
@@ -4850,10 +4857,10 @@ for _,key in ipairs(F.tabs) do
     x=b.x+b.w
 end
 assert(head.tabs.Overview.x==12 and x<head.variants.HealingDone.x and x<head.variants.DamageTaken.x)
-assert(head.variants.DamageTaken.x+head.variants.DamageTaken.width==u.root.w-12)
+assert(head.variants.DamageTaken.x+head.variants.DamageTaken.width==u.stage.w-12)
 -- One fight: nothing to page through, so the pager leaves and refresh moves beside the list.
 assert(not head.newer.shown and not head.older.shown and not head.count.shown and head.reload.shown)
-assert(head.all.x+head.all.w==u.root.w-12 and head.reload.x+head.reload.w+8==head.all.x)
+assert(head.all.x+head.all.w==u.stage.w-12 and head.reload.x+head.reload.w+8==head.all.x)
 local room=head.sub.w
 session(2,"首领",90,15)
 F.refresh(true)
@@ -4866,7 +4873,7 @@ click(head.older)
 assert(head.count.text=="1 / 2" and head.newer.enabled and not head.older.enabled and F.current.id==1)
 F.showDemo()
 assert(not head.newer.shown and not head.older.shown and not head.all.shown and not head.reload.shown and head.leave.shown)
-assert(head.leave.x+head.leave.w==u.root.w-12 and head.sub.w>room and u.lock.text=="示例数据")
+assert(head.leave.x+head.leave.w==u.stage.w-12 and head.sub.w>room and u.lock.text=="示例数据")
 click(head.leave)
 assert(head.newer.shown and head.older.shown and head.all.shown and not head.leave.shown and F.current.id==1 and u.lock.text=="")
 
@@ -5194,7 +5201,7 @@ local field=j.search
 local box=field.search
 local objects=#UIObjects
 assert(field.prompt.shown and not field.clear.shown and book.query=="" and j.rows[1].shown and not j.none.shown)
-assert(field.x+field.w==ui.root.w-12 and j.zones.x+j.zones.w+8==field.x)
+assert(field.x+field.w==ui.stage.w-12 and j.zones.x+j.zones.w+8==field.x)
 box:SetText(" PriesTESS   of the Eclipse ")
 assert(not field.prompt.shown and field.clear.shown and #book.matches==1 and j.rows[1].boss.encounter==3341 and not j.rows[2].shown)
 -- Typed text takes the theme's text colour, and the field stops where its clear button starts.
@@ -5367,7 +5374,7 @@ fire("DISPLAY_SIZE_CHANGED")
 assert(ui.root.scale*ui.root.w<=490.01 and ui.root.scale*ui.root.h<=288.01)
 assert((2*math.abs(ui.root.x)+ui.root.w)*ui.root.scale<=512)
 assert((2*math.abs(ui.root.y)+ui.root.h)*ui.root.scale<=310)
-assert(not set.larger.enabled and not set.smaller.enabled and set.zoom.text=="55%")
+assert(not set.larger.enabled and not set.smaller.enabled and set.zoom.text=="49%")
 UIParent:SetSize(2048,1400)
 fire("UI_SCALE_CHANGED")
 assert(ui.root.scale==1 and set.larger.enabled and set.zoom.text=="100%")
@@ -5664,7 +5671,7 @@ local ui=F.ui
 local head=ui.report
 for _,key in ipairs(F.tabs) do tab(key) end
 click(ui.nav.loot);click(ui.nav.guide);click(ui.nav.report);tab("Overview")
-assert(head.tabs.Overview.bg.shown and not head.tabs.Overview.bg.iconID and head.face.tex.iconID==F.art.."RaidFaces")
+assert(head.tabs.Overview.bg.shown and head.tabs.Overview.bg.iconID==F.art.."Skin" and head.face.tex.iconID==F.art.."RaidFaces")
 assert(head.face.edge.shown and head.face.tex.w==head.face.size-2 and not head.face.tex.mask)
 local n=#UIObjects
 -- A row says more under the pointer. A control whose sign says it all only lights up.
@@ -5673,9 +5680,13 @@ b.scripts.OnEnter(b)
 assert(b.hover.shown and GameTooltip:IsOwned(b) and GameTooltip.text==b.name.text.."\n伤害  84380")
 b.scripts.OnLeave(b)
 assert(not b.hover.shown and not GameTooltip.shown and #UIObjects==n)
-b=ui.config
+b=ui.close
 b.scripts.OnEnter(b)
 assert(b.hover.shown and not b.tip and not GameTooltip.shown)
+b.scripts.OnLeave(b)
+b=ui.config
+b.scripts.OnEnter(b)
+assert(b.hover.shown and b.tip=="设置" and GameTooltip:IsOwned(b))
 b.scripts.OnLeave(b)
 assert(not b.hover.shown and #UIObjects==n)
 click(b)
@@ -6945,7 +6956,7 @@ assert(p.drop==279028 and p.active==280897 and p.path.text:find("斯坦索姆"))
 click(p.jump)
 assert(ui.view=="loot" and ui.book.query=="#279028" and not p.shown)
 click(ui.nav.best)
-assert(ui.best==p and p.rows[3].side.shown and p.active==280897 and p.drop==279028)
+assert(ui.best==p and p.rows[3].selected and not p.rows[2].selected and p.active==280897 and p.drop==279028)
 assert(not Subscriptions.ITEM_DATA_LOAD_RESULT)
 
 -- CASE BiS local gear, ranks and outfit previews never touch restricted combat data
@@ -7065,3 +7076,129 @@ assert(not Subscriptions.ITEM_DATA_LOAD_RESULT and not GameTooltip.shown)
 click(F.ui.nav.best);assert(reads==1)
 click(p.modes.gear)
 assert(p.rows[1].caption.text=="无数据")
+
+-- CASE BiS dressing room waits for geometry, rotates only during a drag and fits weapons to the correct hands
+setup()
+local make=CreateFrame
+local models,binds,dresses,x,rotation,distance,calls=0,0,0,200,0,1,{}
+local geo=false
+local later,failed=false,false
+local function safe() assert(not Combat and not Restriction) end
+function GetCursorPosition() safe();return x,300 end
+function UnitClass() return "Warrior","WARRIOR" end
+function CreateFrame(kind,...)
+    local f=make(kind,...)
+    if kind=="DressUpModel" then
+        safe()
+        models=models+1
+        function f:SetUnit(token,blend,native)
+            safe();assert(token=="player" and not blend and native)
+            binds=binds+1
+            return binds>1
+        end
+        function f:Dress() safe();dresses=dresses+1 end
+        function f:IsGeoReady() safe();return geo end
+        function f:SetRotation(r,animate) safe();assert(not animate);rotation=r end
+        function f:SetCamDistanceScale(n) safe();distance=n end
+        function f:SetSheathed(v) safe();self.sheathed=v end
+        function f:TryOn(link,hand)
+            safe()
+            calls[#calls+1]={link,hand}
+            if later then return 3 end
+            if failed then return 2 end
+            return 0
+        end
+    end
+    return f
+end
+F.showBest(false)
+local p=F.ui.best
+local m=p.model
+assert(p.loading and p.figure.shown and not p.look.shown and m.alpha==0)
+advance(.2)
+assert(p.loading and binds==2 and dresses==1 and not p.ready)
+geo=true;advance(.5)
+assert(p.ready and m.alpha==1 and p.liveLabel.shown and not p.figure.shown and models==1)
+click(p.specs[2])
+assert(not m.scripts.OnUpdate and not p.pending and p.ready)
+m.scripts.OnMouseDown(m,"LeftButton")
+x=280;m.scripts.OnUpdate()
+assert(rotation>0)
+m.scripts.OnMouseUp()
+assert(not m.scripts.OnUpdate)
+wheel(m,1);assert(distance<1)
+wheel(m,40);assert(distance==.55)
+wheel(m,-50);assert(distance==1.45)
+m.scripts.OnMouseDown(m,"RightButton")
+assert(distance==1 and rotation==0)
+click(p.fit)
+assert(#calls==12 and p.outfit and not p.partial and not m.sheathed)
+assert(calls[10][1]=="item:"..p.rows[15].itemID and calls[10][2]=="MAINHANDSLOT")
+assert(calls[11][1]=="item:"..p.rows[16].itemID and calls[11][2]=="SECONDARYHANDSLOT")
+click(p.fit)
+assert(m.sheathed and not p.outfit and models==1)
+click(p.rows[2]);assert(not p.look.enabled)
+click(p.rows[3]);later=true;click(p.look)
+assert(p.pending and not p.look.enabled and #calls==13)
+later=false;advance(.3)
+assert(p.tried==p.active and #calls==14 and not p.pending)
+click(p.rows[11]);click(p.look);assert(not p.tried)
+failed=true
+click(p.rows[1]);click(p.look)
+assert(not p.tried and p.failed==p.active)
+failed=false;later=true;click(p.look)
+local prior=#calls
+click(p.specs[1]);advance(6)
+assert(#calls==prior and not p.pending and not p.tried)
+click(p.fit)
+prior=#calls
+Combat=true;fire("PLAYER_REGEN_DISABLED");advance(6)
+assert(not p.ready and not m.shown and not p.pending and p.figure.shown and #calls==prior)
+Combat=false;fire("PLAYER_REGEN_ENABLED")
+assert(p.ready and m.shown)
+click(p.look);prior=#calls
+click(F.ui.nav.loot);advance(7)
+assert(not p.pending and #calls==prior and models==1)
+click(F.ui.nav.best);click(p.look)
+advance(6)
+assert(#calls==prior+4 and not p.pending and p.failed)
+geo=false;click(p.specs[2]);advance(7)
+assert(not p.ready and not p.loading and p.figure.shown and not m.shown and models==1)
+
+-- CASE BiS paper doll aligns every slot around the model and follows all 28 subjects in both themes
+setup()
+F.showBest(false)
+local p=F.ui.best
+local art={}
+local count=0
+for i,c in ipairs(F.bis.classes) do
+    click(p.class);click(F.menus.classes.frame.buttons[i])
+    for j,set in ipairs(c.specs) do
+        click(p.specs[j])
+        assert(set.art==p.banner.iconID and set.art==p.scene.iconID and not art[set.art])
+        art[set.art]=true
+        count=count+1
+        assert(p.figure.iconID==F.art.."Hero"..i and p.figure.shown and p.place.text=="职业立绘")
+        assert(p.banner.uv[3]<set.focus and p.banner.uv[4]>set.focus and p.banner.uv[4]<1)
+        assert(p.banner.x+p.banner.w+F.ui.stage.x<F.ui.logButton.x)
+        for k,b in ipairs(p.rows) do
+            if k<=7 then
+                assert(b.x+b.w<p.hero.x and b.icon.x>b.caption.x and b.y==p.rows[k+7].y)
+            elseif k<=14 then
+                assert(b.x>p.hero.x+p.hero.w and b.icon.x<b.caption.x)
+            else
+                assert(b.y>p.hero.y+p.hero.h and b.y+b.h<p.footer.y)
+            end
+            assert(b.x>=0 and b.x+b.w<=p.w)
+            if b.itemID then assert(b.method.text~="" and b.origin==F.bis.items[b.itemID].path) end
+        end
+    end
+end
+assert(count==28)
+local mark=F.ui.brand.uv[1]
+click(F.ui.theme)
+assert(F.db.light and F.ui.brand.uv[1]~=mark)
+click(F.ui.theme)
+assert(not F.db.light and F.ui.brand.uv[1]==mark)
+click(F.ui.nav.talents);assert(p.build.shown and p.talentGrid.shown and F.ui.nav.talents.line.shown)
+click(F.ui.nav.gear);assert(not p.build.shown and not p.talentGrid.shown and F.ui.nav.gear.line.shown)

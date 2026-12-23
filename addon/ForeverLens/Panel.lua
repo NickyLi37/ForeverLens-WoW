@@ -3,8 +3,11 @@
 local _, F = ...
 if not F.active then return end
 local T, K, ui = F.T, F.kit, F.ui
-local width, height = 820, 520
-K.width, K.height, K.stage = width, height, height-31
+-- Keep one coordinate system for the workspace on every page. The rail
+-- and toolbar are outside it, including when a saved scale is restored.
+local width, height, rail = 1000, 568, 148
+K.width, K.height, K.stage = 820, height, 489
+K.inset, K.top = rail+16, 62
 F.pages, F.menus = {}, {}
 ui.variant, ui.view = {}, "report"
 
@@ -104,36 +107,57 @@ local function create()
     end)
     table.insert(UISpecialFrames, "ForeverLensPanel")
     K.block(panel, 0, 0, width, height, "ground")
-    K.block(panel, 0, 0, width, 30, "panel", "BORDER")
-    K.line(panel, 0, 30, width, false, "hair", "ARTWORK")
+    K.block(panel, 0, 0, rail, height, "panel", "BORDER")
+    K.line(panel, rail, 0, height, true, "line", "ARTWORK")
+    K.line(panel, rail, 46, width-rail, false, "line", "ARTWORK")
     K.edge(panel, width, height, "line", "ARTWORK")
-    local mark = K.block(panel, 10, 7, 16, 16, nil, "ARTWORK")
-    mark:SetTexture(F.icon)
-    local span = K.measure(F.title, 13)
-    ui.title = K.text(panel, 32, 1, span+4, 29, F.title, 13)
+    ui.brand = K.block(panel, 12, 20, 34, 20, nil, "ARTWORK")
+    ui.title = K.elide(K.text(panel, 53, 10, rail-59, 20, F.title, F.title == "ForeverLens" and 13 or 17))
+    K.text(panel, 53, 31, rail-59, 15, F.title == "ForeverLens" and "WoW Forever" or "ForeverLens", 11, "gold")
     ui.nav = {}
-    local x = 32+span+16
-    for _, item in ipairs({
-        {"report", T("战报","Report")}, {"loot", T("掉落","Loot")}, {"guide", T("攻略","Guides")}, {"best", "BiS"},
-    }) do
-        local w = K.measure(item[2], 13)+20
-        local b = K.button(panel, x, 1, w, 29, item[2], function()
-            if item[1] == "report" or item[1] == "best" then F.show(item[1]) else F.browse(item[1]) end
-        end, nil, "plain")
-        K.font(b.caption, 13)
-        b.line = K.block(b, 6, 27, w-12, 2, "accent", "ARTWORK")
-        ui.nav[item[1]] = b
-        x = x+w
+    local function entry(name, y, icon, title, action, tip)
+        local b = K.button(panel, 9, y, rail-18, 34, title, action, tip or title, "plain")
+        b.title, b.icon = title, icon
+        b.line = K.round(b, 0, 0, rail-18, 34, "accent")
+        K.put(b.caption, b, 34, 0, rail-56, 34)
+        K.elide(b.caption)
+        b.caption:SetJustifyH("LEFT")
+        b.glyph = K.glyph(b, icon, 10, 10, 14)
+        ui.nav[name] = b
     end
-    ui.navEnd = x
-    ui.close = K.iconButton(panel, width-30, 4, 22, "close", function() panel:Hide() end)
-    ui.config = K.iconButton(panel, width-56, 4, 22, "settings", function() F.toggleMenu("settings") end)
-    ui.logButton = K.button(panel, 0, 4, 100, 22, "", function() F.toggleMenu("settings") end, nil, "plain")
-    ui.logDot = K.block(ui.logButton, 8, 8, 6, 6, "green", "ARTWORK")
+    entry("picker", 65, "list", T("战斗列表","Fight list"), function() F.open("picker") end)
+    entry("report", 102, 26, T("战斗总览","Battle overview"), function() F.show("report") end, T("战报","Report"))
+    K.line(panel, 12, 148, rail-24, false, "hair", "ARTWORK")
+    entry("guide", 161, "library", T("首领攻略","Boss guides"), function() F.browse("guide") end, T("攻略","Guides"))
+    entry("loot", 198, "crate", T("掉落图鉴","Loot journal"), function() F.browse("loot") end, T("掉落","Loot"))
+    K.line(panel, 12, 244, rail-24, false, "hair", "ARTWORK")
+    entry("best", 257, 27, T("BiS 配装","BiS gear"), function() F.bestMode("best") end, T("毕业推荐","Best in slot"))
+    entry("gear", 294, "shirt", T("我的装备","My gear"), function() F.bestMode("gear") end)
+    entry("talents", 331, "talents", T("天赋","Talents"), function() F.bestMode("talents") end)
+    K.line(panel, 12, 381, rail-24, false, "hair", "ARTWORK")
+    ui.recent = K.button(panel, 9, 398, rail-18, 48, "", function() F.show("report") end, nil, "soft")
+    ui.portrait = K.icon(ui.recent, 8, 9, 30)
+    K.put(ui.recent.caption, ui.recent, 45, 4, rail-69, 19)
+    K.elide(ui.recent.caption)
+    ui.recent.caption:SetJustifyH("LEFT")
+    ui.recentTime = K.elide(K.text(ui.recent, 45, 24, rail-69, 17, "", 11, "muted"))
+    entry("desktop", 470, "file", F.copy.tool, function() F.toggleMenu("desktop") end)
+    entry("settings", 507, "settings", T("设置","Settings"), function() F.toggleMenu("settings") end)
+    K.text(panel, 19, height-25, rail-31, 18, "v" .. F.version, 11, "muted")
+    ui.pageIcon = K.glyph(panel, 26, K.inset, 15, 17, "gold")
+    ui.pageTitle = K.elide(K.text(panel, K.inset+26, 0, 276, 46, "", 16))
+    ui.close = K.iconButton(panel, width-36, 9, 28, "close", function() panel:Hide() end)
+    ui.config = K.iconButton(panel, width-68, 9, 28, "settings", function() F.toggleMenu("settings") end, T("设置","Settings"))
+    ui.theme = K.iconButton(panel, width-100, 9, 28, "sun", function()
+        F.db.light = not F.db.light
+        F.draw()
+    end)
+    ui.logButton = K.button(panel, 0, 10, 100, 26, "", function() F.toggleMenu("settings") end, nil, "soft")
+    ui.logDot = K.round(ui.logButton, 10, 10, 6, 6, "green", "ARTWORK", 1, "dot")
     ui.log = ui.logButton.caption
     ui.log:SetJustifyH("LEFT")
-    ui.lock = K.text(panel, 0, 1, 190, 29, "", 12, "gold", "RIGHT")
-    ui.stage = K.frame("Frame", panel, 0, 30, width, K.stage)
+    ui.lock = K.text(panel, 0, 0, 190, 46, "", 12, "gold", "RIGHT")
+    ui.stage = K.frame("Frame", panel, K.inset, K.top, K.width, K.stage)
     F.position()
 end
 
@@ -151,19 +175,37 @@ local function render()
     local label = F.logLabel()
     K.say(ui.log, label, tone == "faint" and "muted" or tone)
     K.fill(ui.logDot, tone)
-    local w = K.measure(label, 12)+28
+    K.fill(ui.logButton.bg, tone == "faint" and "surface" or tone, tone == "faint" and 1 or .1)
+    local w = K.measure(label, 12)+36
     if w ~= logWidth then
         logWidth = w
-        K.resize(ui.logButton, w, 22)
-        K.put(ui.logButton, ui.root, width-64-w, 4)
-        K.put(ui.log, ui.logButton, 20, 0, w-24, 22)
-        K.put(ui.lock, ui.root, ui.navEnd+8, 1, width-80-w-ui.navEnd, 29)
+        ui.artRoom = width-122-w-K.inset
+        K.resize(ui.logButton, w, 26)
+        K.put(ui.logButton, ui.root, width-108-w, 10)
+        K.put(ui.log, ui.logButton, 23, 0, w-31, 26)
+        K.put(ui.lock, ui.root, K.inset+310, 0, width-434-w-K.inset, 46)
     end
     local page = F.pages[ui.view]
+    K.brand(ui.brand)
+    K.reglyph(ui.theme.glyph, F.db.light and "moon" or "sun")
+    ui.theme.tip = F.db.light and T("深色","Dark") or T("浅色","Light")
+    local current = ui.view == "best" and F.bestMode() or ui.view
+    local section = ui.nav[current]
+    K.reglyph(ui.pageIcon, section and section.icon or "settings")
+    ui.pageTitle:SetText(section and section.title or F.title)
     for name, b in pairs(ui.nav) do
-        local on = ui.view == name
+        local on = name == current or ui.menu == name
         b.line:SetShown(on)
-        K.ink(b.caption, on and "text" or "muted")
+        K.ink(b.caption, on and "onAccent" or "secondary")
+        K.tint(b.glyph, on and "onAccent" or "secondary")
+    end
+    local last = F.current
+    ui.recent:SetShown(last ~= nil)
+    if last then
+        ui.portrait:Boss(F.bossFor(last))
+        ui.recent.tip = last.name or F.title
+        ui.recent.caption:SetText(ui.recent.tip)
+        ui.recentTime:SetText(F.demo and T("示例数据","Sample data") or F.time(last.duration))
     end
     K.tint(ui.config.glyph, ui.menu == "settings" and "accent" or "secondary")
     for _, other in pairs(F.pages) do

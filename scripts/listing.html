@@ -59,15 +59,15 @@ a.primary:hover{background:#dcc7ff}
 .preview .tabs button{min-width:0;padding:6px 2px}
 .preview{order:-1}
 #zoom{display:block;cursor:zoom-in}
-#picture{aspect-ratio:1230/831;background:var(--bg);object-fit:contain}
+#picture{aspect-ratio:1500/903;background:var(--bg);object-fit:contain}
 #photo{padding:0;background:var(--bg);color:var(--ink);width:min(96vw,1700px);max-width:none;max-height:96dvh;border:1px solid var(--border);border-radius:6px}
 #photo::backdrop{background:#000b}
-#frame{position:relative;width:min(100%,calc((96dvh - 122px)*1230/831));margin:auto}
+#frame{position:relative;width:min(100%,calc((96dvh - 122px)*1500/903));margin:auto}
 #imagePlane{position:relative}
-#large{display:block;width:100%;height:auto;aspect-ratio:1230/831}
+#large{display:block;width:100%;height:auto;aspect-ratio:1500/903}
 #items button{position:absolute;background:transparent;border:1px solid transparent;min-height:0;padding:0;cursor:help;outline-offset:-2px}
 #items button:hover,#items button[aria-describedby]{background:#c3a4ff12;border-color:var(--active);border-radius:3px}
-#facts{position:absolute;z-index:2;left:62.5%;top:14%;width:36%;max-height:80%;overflow:auto;overscroll-behavior:contain;background:#1e1f24;box-shadow:0 8px 26px #0006;border:1px solid #62616d;border-radius:5px;padding:14px 16px;font-size:14px;line-height:1.55}
+#facts{position:absolute;z-index:2;width:36%;max-height:80%;overflow:auto;overscroll-behavior:contain;background:#1e1f24;box-shadow:0 8px 26px #0006;border:1px solid #62616d;border-radius:5px;padding:14px 16px;font-size:14px;line-height:1.55}
 #facts h3{font-size:16px;color:#d6a3ff;overflow-wrap:anywhere}
 #facts small{display:block;font-size:13px;border-bottom:1px solid var(--border);padding-bottom:8px;margin:3px 0 9px}
 #facts [data-tone=green]{color:#61e5c2}
@@ -76,8 +76,8 @@ a.primary:hover{background:#dcc7ff}
 #facts .gap{margin-top:8px}
 @media(max-width:840px),(max-height:680px){
  #photo:has(#items button){top:2dvh;bottom:auto;margin:0 auto}
- #frame:has(#items button){--width:min(96vw - 2px,max(320px,(60dvh - 132px)*1230/831));width:var(--width)}
- #facts{position:relative;top:auto;left:auto;margin:4px auto 0;width:100%;max-height:clamp(130px,96dvh - var(--width)*831/1230 - 132px,450px);border-inline:0;border-radius:0;padding:10px 14px}
+ #frame:has(#items button){--width:min(96vw - 2px,max(320px,(60dvh - 132px)*1500/903));width:var(--width)}
+ #facts{position:relative;top:auto;left:auto;margin:4px auto 0;width:100%;max-height:clamp(130px,96dvh - var(--width)*903/1500 - 132px,450px);border-inline:0;border-radius:0;padding:10px 14px}
 }
 #photo .line{padding:10px 14px;flex-wrap:wrap}
 #photo .tools{display:flex;gap:8px;align-items:center}
@@ -199,8 +199,7 @@ function resetTip(){
 }
 function showTip(button,item){
  clearTimeout(hideTimer)
- // Over the picture the details cover the other column of rows. Under a hovering pointer they
- // let it through to those rows, as the game's own tooltip does. A click or focus pins them.
+ // Let a hovering pointer reach the rows under the card. A click or focus pins it.
  const floating=getComputedStyle(facts).position==='absolute'
  facts.style.pointerEvents=floating&&document.activeElement!==button?'none':''
  if(selected===button)return
@@ -223,10 +222,15 @@ function showTip(button,item){
  if(floating){
   const pane=get('imagePlane').getBoundingClientRect()
   const row=button.getBoundingClientRect()
+  // The sidebar changes the free space on each side. Use the measured row
+  // and finalize its card's width before centering the wrapped description.
+  const gap=8,left=row.left-pane.left,right=pane.right-row.right
+  facts.style.maxWidth=Math.max(1,Math.max(left,right)-2*gap)+'px'
+  facts.style.left=(left>=right?left-facts.offsetWidth-gap:row.right-pane.left+gap)+'px'
   facts.style.top=Math.max(12,Math.min(row.top-pane.top+(row.height-facts.offsetHeight)/2,pane.height-facts.offsetHeight-12))+'px'
-  // Two columns of items: the details open over the other one.
-  facts.style.left=(item.x>.5?25.5:62.5)+'%'
- }else{facts.style.removeProperty('top');facts.style.removeProperty('left')}
+ }else{
+  for(const prop of ['top','left','max-width'])facts.style.removeProperty(prop)
+ }
  selected.setAttribute('aria-describedby','facts')
 }
 function itemRows(loot){

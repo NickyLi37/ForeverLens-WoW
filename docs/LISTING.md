@@ -1,6 +1,6 @@
-# ForeverLens 无限战纪 1.2.0 上架文案
+# ForeverLens 无限战纪 1.2.1 上架文案
 
-以下文案对应插件包 `ForeverLens-Addon-1.2.0.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
+以下文案对应插件包 `ForeverLens-Addon-1.2.1.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
 
 ## English
 
@@ -39,12 +39,11 @@ Type /fl demo outside combat to look around with a sample fight.
 
 ### Changelog
 
-1.2.0
+1.2.1
 
-- Open /fl bis for all nine classes. Follow an item to its boss, token, quest, craft or vendor.
-- Open /fl gear to compare your equipment. Inspect talent ranks and try on visible pieces outside combat.
-- Hover for item details, including offline fallbacks when the game is still loading data.
-- Updated drop estimates and clearer combat reports. Uncertain rates are left blank.
+- Open /fl bis for a character sheet with distinct artwork for all 28 builds. Pick a slot to check its source.
+- Try on a piece or a whole set outside combat. Drag to rotate, scroll to zoom and right-click to recenter.
+- The new sidebar opens reports, loot, your gear and talents directly. Use /fl gear to check equipped items.
 
 ### Preview caption
 
@@ -87,12 +86,11 @@ ForeverLens 无限战纪是《魔兽世界：无限》（1.60.1）的免费独�
 
 ### 版本更新
 
-1.2.0
+1.2.1
 
-- 输入 /fl bis 看九职业毕业配装，可查首领、凭证、任务、制作和兑换来源。
-- 输入 /fl gear 查看自身装备，核对天赋，脱战后可在角色模型上试穿。
-- 鼠标移到装备上可看属性，游戏数据尚未载入时提供离线资料。
-- 优化战报和掉落页，更新掉率样本，存疑的数字留空。
+- 输入 /fl bis 打开角色面板，九职业 28 套配装各有专精背景。点选装备查看来源。
+- 脱战后可试穿单件或整套，拖动旋转，滚轮缩放，右键复位。
+- 从侧栏直接打开战报、掉落、装备和天赋。输入 /fl gear 可核对身上的装备。
 
 ### 预览图注
 

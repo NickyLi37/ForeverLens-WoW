@@ -2,11 +2,11 @@
 
 **English** · With Advanced Combat Logging enabled, WoW writes one `COMBATANT_INFO` snapshot per player on pull. The Loadout view reads all 19 equipment slots, permanent and temporary enchants, and selected talent nodes from that snapshot, pairing them with offline tables built by [`scripts/gamedata.mjs`](../scripts/gamedata.mjs). Displayed item level comes directly from the client log. Enchant checks only flag slots that raiders almost always enchant, and a missing snapshot simply means the log didn't capture one—never that a player had empty gear.
 
-## 1.2.0 装备预览与配装
+## 1.2.1 装备预览与配装
 
 战斗总览、成员详情和回放中的装备与天赋支持鼠标悬停、键盘聚焦和 Esc 关闭。装备提示列出已核实的装等、基础属性、伤害、速度、套装、来源和开战时的附魔。开战快照装等若与离线表不同，提示会说明基础属性采用的装等。随机词缀、角色加成和临时效果不能从一件物品的编号推算。衬衣没有战斗属性。
 
-点击成员装备旁的 BiS 可按职业和投入点数最多的天赋系查看[推荐与来源](BEST.md)。野性角色需自行切换猫与熊。游戏内输入 /fl gear 查看当前角色，/fl bis 查看推荐。原生物品链接优先，缺缓存或战斗中使用离线资料。模型仅用于预览，不改变角色的实际装备。
+点击成员装备旁的 BiS 可按职业和投入点数最多的天赋系查看[推荐与来源](BEST.md)。野性角色需自行切换猫与熊。游戏内输入 /fl gear 查看当前角色，/fl bis 查看推荐。原生物品链接优先，缺缓存或战斗中使用离线资料。桌面端展示职业立绘。游戏内可在脱战后试穿单件或整套，预览不会改变实际装备。
 
 ## 界面用法
 
