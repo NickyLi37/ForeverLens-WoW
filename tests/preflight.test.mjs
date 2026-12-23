@@ -119,7 +119,8 @@ test('发布检查拒绝用私人邮箱提交，给出改正命令，不显示�
 
 /** Runs the command that preflight printed. */
 function repair(repo, output) {
-  const command = output.split('\n').find((line) => line.startsWith('  git filter-branch '))
+  // Windows ends the lines of an error with CR LF.
+  const command = output.split(/\r?\n/).find((line) => line.startsWith('  git filter-branch '))
   assert.ok(command, output)
   repo.shell(command.trim())
   assert.doesNotMatch(repo.preflight(), address)
