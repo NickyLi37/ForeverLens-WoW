@@ -221,7 +221,7 @@ function App() {
               >
                 {b.fights.map((x) => (
                   <option key={x.id} value={x.id}>
-                    {x.attempt}　{x.name} · {name(x.result)}
+                    {x.attempt}　{label(x.name)} · {name(x.result)}
                   </option>
                 ))}
               </select>

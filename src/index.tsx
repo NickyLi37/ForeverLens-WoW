@@ -1,5 +1,5 @@
 import { useNavStrip } from './NavStrip.tsx'
-import { addEncounterNames, setFightLocale } from './locale.ts'
+import { addEncounterNames, setFightLocale, t as translate } from './locale.ts'
 import { catalog } from './catalog.ts'
 import { DesktopControls, LiveBar } from './DesktopControls.tsx'
 import { useDesktop } from './useDesktop.ts'
@@ -423,7 +423,10 @@ function App({
       try {
         batch.push(await readFile(file, progress))
       } catch (e) {
-        errors.push('第 ' + (i + 1) + ' 份日志　' + (e instanceof Error ? e.message : String(e)))
+        errors.push(
+          (en ? 'Log ' + (i + 1) + ': ' : '第 ' + (i + 1) + ' 份日志　') +
+            translate(e instanceof Error ? e.message : String(e)),
+        )
       }
     }
     working('')
@@ -1076,6 +1079,7 @@ function App({
                   <button
                     className="gold"
                     disabled={example}
+                    onKeyDown={(e) => e.repeat && e.preventDefault()}
                     onClick={(e) => e.detail > 1 || snapshotAction('write')}
                   >
                     <HardDrive />
@@ -1088,7 +1092,11 @@ function App({
                           : '保存到本机'}
                   </button>
                   {snapshot && (
-                    <button className="more" onClick={(e) => e.detail > 1 || snapshotAction('remove')}>
+                    <button
+                      className="more"
+                      onKeyDown={(e) => e.repeat && e.preventDefault()}
+                      onClick={(e) => e.detail > 1 || snapshotAction('remove')}
+                    >
                       {confirmAction === 'remove' ? '确认清除存档' : '清除本机存档'}
                     </button>
                   )}

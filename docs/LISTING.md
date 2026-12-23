@@ -39,7 +39,7 @@ Notes & Compatibility
 
 - Boss kills and wipes are recognized again. The game client writes "(!) " before the names of boss fights, which hid every result, emptied the wipe list and removed the loot button.
 - Names stay in a report after members leave the group.
-- Deaths show the health before each hit in numbers and percent, who dealt it, and the game's own names for falls and lava.
+- Deaths show the health before each hit in numbers and percent, which creature dealt it, and the game's own names for falls and lava.
 - Clearer ranks, and bars no longer run through the numbers.
 - 33 patterns that only vendors sell were removed from the loot, and six raid guides were corrected.
 
@@ -88,7 +88,7 @@ ForeverLens 无限战纪是一款专为《魔兽世界：无限》（1.60.1）�
 
 - 首领战的击杀和未击杀恢复正常。客户端会在首领战名字前加「(!) 」，旧版因此认不出来：「只看未击杀」的列表是空的，「看掉落」按钮也不出现。
 - 队友退组后，战报里的名字不再丢失。
-- 阵亡页写明受击前的生命和百分比、是谁打的，摔死和岩浆也写明死因。
+- 阵亡页写明受击前的生命和百分比、是哪个怪打的，摔死和岩浆也写明死因。
 - 名次更清楚，色条不再穿过数字。
 - 去掉 33 张只有商人出售的图纸，更正 6 篇团本攻略。
 

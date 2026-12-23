@@ -11,8 +11,15 @@ for (const b of catalog) {
   exact.set(b.zone, taiwan.zones[zoneArtKey(b.zone)!])
 }
 const parts = new RegExp([...terms.keys()].sort((a, b) => b.length - a.length).join('|') + '|[㐀-鿿]', 'gu')
+// After a number or a counting word 只 counts animals and becomes 隻. Elsewhere it means "only".
+const counted = /([每逐一二两三四五六七八九十几哪那这]|\d ?)只(只?)(?![有能要是会])/g
 function convert(s: string) {
-  return exact.get(s) || s.replace(parts, (key) => terms.get(key) ?? characters.get(key) ?? key)
+  return (
+    exact.get(s) ||
+    s
+      .replace(counted, (_, before, again) => before + '隻' + (again && '隻'))
+      .replace(parts, (key) => terms.get(key) ?? characters.get(key) ?? key)
+  )
 }
 export function traditional(s: string, protectedNames?: ReadonlySet<string>): string {
   if (!/[㐀-鿿]/.test(s)) return s

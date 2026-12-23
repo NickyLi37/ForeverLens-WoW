@@ -576,7 +576,11 @@ function MemberPanel({
             ))}
             {!rows.length && (
               <div className="pr-empty">
-                {filter ? '未找到匹配记录' : '所选时段没有' + info.label + '记录'}
+                {filter
+                  ? '未找到匹配记录'
+                  : language()
+                    ? 'No ' + t(info.label).toLowerCase() + ' in this time range'
+                    : '所选时段没有' + info.label + '记录'}
               </div>
             )}
           </div>
@@ -861,8 +865,12 @@ function RecordPanel({ f, r, kind, seek, find, select }: RecordProps) {
           <label.Icon />
           {records.length
             ? '没有符合当前筛选条件的记录'
-            : '本场没有记录到' +
-              (death ? '团队阵亡' : (enemy ? '敌方' : '我方') + '成功' + label.title)}
+            : language()
+              ? 'No ' +
+                (death ? 'player deaths' : (enemy ? 'enemy ' : 'friendly ') + t(label.title).toLowerCase()) +
+                ' recorded in this pull'
+              : '本场没有记录到' +
+                (death ? '团队阵亡' : (enemy ? '敌方' : '我方') + '成功' + label.title)}
           {!death && <small>仅计入日志中的成功事件。</small>}
         </div>
       ) : (

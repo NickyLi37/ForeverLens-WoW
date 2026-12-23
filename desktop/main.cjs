@@ -56,7 +56,7 @@ function main() {
       }
     })
   win.on('closed', () => ai.cancel())
-  win.loadFile(home)
+  win.loadURL(homeURL)
 }
 // The copy buttons and the full-screen replay need these two permissions. Reading the
 // clipboard and everything else stays denied, and so does any other page or frame.

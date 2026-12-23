@@ -41,6 +41,18 @@ try {
     await page.goto(file.href)
     await check(expected)
     assert.equal(await menu.inputValue(), ['en','zh-CN','zh-TW'].includes(saved) ? saved : 'auto')
+    // What a reader sees while dropping a log and after dropping the wrong one.
+    const drop = (type) => page.evaluate((type) => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(new File(['no log'], 'notes.txt', { type: 'text/plain' }))
+      document.querySelector('.home-page').dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }))
+    }, type)
+    await drop('dragover')
+    assert.match(await first('.cover').innerText(), { en: /^\s*Drop to import logs\s*$/, 'zh-CN': /松开以导入本地日志/, 'zh-TW': /鬆開以匯入本機記錄檔/ }[expected])
+    await drop('drop')
+    const refused = await first('.message').innerText()
+    assert.match(refused, { en: /^\s*Log 1: [^\u3400-\u9fff]+$/, 'zh-CN': /第 1 份日志　请选择/, 'zh-TW': /第 1 份記錄檔　請選擇/ }[expected], refused)
+    await first('.message').click()
     if (!saved && locale === 'zh-HK') {
       await first('.theme-btn').click()
       assert.equal(await page.evaluate(() => localStorage.getItem('foreverlens.language')), 'auto')

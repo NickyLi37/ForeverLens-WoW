@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import type { Fight } from './model.ts'
 import { clock, dayOf, fmt, results } from './analysis.ts'
-import { language } from './locale.ts'
+import { language, localName } from './locale.ts'
 import { abilityName } from './abilityNames.ts'
 import { BossHealth, type SeekAttempt } from './BossHealth.tsx'
 import {
@@ -394,7 +394,9 @@ export function Attempts({ f, all, hidden, pick, seek }: AttemptProps) {
             ? '小怪战斗按交战间隔自动切分，请在战斗列表中选择首领战进行对比。'
             : !isAttempt(f)
               ? '本场缺少完整战斗片段，请切换到其他包含有效事件的尝试。'
-              : '目前只找到一次「' + f.name + '」的有效尝试，再导入一次同首领的战斗即可对比。'}
+              : language()
+                ? 'Only one valid pull of ' + localName(f.name) + ' so far. Import another pull on this boss to compare.'
+                : '目前只找到一次「' + f.name + '」的有效尝试，再导入一次同首领的战斗即可对比。'}
         </div>
       )}
       <div className="at-foot">

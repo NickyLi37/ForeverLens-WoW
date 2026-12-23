@@ -193,7 +193,7 @@ function desktop(win, cancelRequest) {
         clearTimeout(pendingTimer)
         pendingTimer = setTimeout(rememberBounds, 450)
       })
-    panel.loadFile(pocketPage).catch(() => {
+    panel.loadURL(pathToFileURL(pocketPage).href).catch(() => {
       if (panel && !panel.isDestroyed()) panel.destroy()
     })
   }
@@ -535,6 +535,8 @@ function desktop(win, cancelRequest) {
           if (!testing) shell.showItemInFolder(folder)
         }
       } finally {
+        // Opening a folder must not hide where the old addon went.
+        if (action === 'target' || action === 'source') backup = addon.backup
         addon = { ...addonInstalled(), ...(backup && { backup }) }
         emit()
       }

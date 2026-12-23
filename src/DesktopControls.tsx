@@ -190,8 +190,8 @@ function addonMessage(
       return [
         t('请检查插件文件', 'Check addon files'),
         t(
-          addon.file + ' 缺失或内容不同。已保留现有文件，请通过原安装渠道修复后重新检查。',
-          addon.file + ' is missing or differs. Your files are unchanged. Repair the addon using the original installer, then recheck.',
+          addon.file + folder(' 缺失或内容不同。已保留现有文件，请通过原安装渠道修复，或删除 AddOns\\ForeverLens，再点「重新检查」。'),
+          addon.file + folder(' is missing or differs. Your files are unchanged. Repair the addon using the original installer, or delete AddOns\\ForeverLens, then recheck.'),
         ),
       ]
     return [
@@ -428,6 +428,7 @@ export function DesktopControls({
               <button
                 className="detect-path addon-install"
                 disabled={busy}
+                onKeyDown={(e) => e.repeat && e.preventDefault()}
                 onClick={(e) => {
                   // The second half of a double click must not answer the question.
                   if (e.detail > 1) return

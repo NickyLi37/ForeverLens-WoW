@@ -130,3 +130,17 @@ test('插件各语种覆盖有效界面字串和客户端目录，生成结果�
   const guide = await readFile('addon/ForeverLens/Guides.lua','utf8')
   assert.equal(guide, guideLua(catalog.map((c) => c.encounter), guides, guideDate) + (await tacticsLua()))
 })
+
+test('复盘助手拒绝请求时，英文界面不夹中文', async () => {
+  const source = await readFile(new URL('../desktop/assistant.cjs', import.meta.url), 'utf8')
+  const said = [...source.matchAll(/Error\('([^']*[\u3400-\u9fff][^']*)'(?: \+ res\.status \+ '([^']*)')?\)/g)]
+    .map(([, text, rest]) => text + (rest ? '401' + rest : ''))
+  assert.ok(said.length >= 16)
+  try {
+    preferences('en', false)
+    for (const text of said) assert.doesNotMatch(t(text), /[\u3400-\u9fff]/, text)
+    assert.equal(t(said.find((text) => text.includes('401'))), 'The model service answered HTTP 401. Check the address, key, model and quota.')
+  } finally {
+    preferences('zh-CN', false)
+  }
+})

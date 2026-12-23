@@ -727,5 +727,22 @@
   "包含召唤物": "Includes pets",
   "另有护盾吸收": "Shielding",
   "秒伤": "DPS",
-  "秒疗": "HPS"
+  "秒疗": "HPS",
+  "请填写完整的 API 基础地址。": "Enter the full API base URL.",
+  "仅允许 HTTPS 或本机 HTTP，地址不能含密钥或查询参数。": "Use HTTPS, or HTTP on this computer only. The address must not contain a key or query parameters.",
+  "模型名称或密钥格式不正确。": "The model name or API key has the wrong format.",
+  "请先配置自己的模型服务。": "Set up your model service first.",
+  "问题和上下文过长，请缩小查询范围。": "The question and its context are too long. Narrow the search.",
+  "模型服务返回": "The model service answered",
+  "，请检查地址、密钥、模型及额度。": ". Check the address, key, model and quota.",
+  "模型回复过长。": "The reply is too long.",
+  "未收到文本回答，请检查服务是否兼容 Chat Completions。": "No text came back. Check that the service supports Chat Completions.",
+  "请先停止当前请求。": "Stop the current request first.",
+  "无法加密保存。请检查系统密钥存储或取消记住配置。": "The settings cannot be encrypted. Check the system key store or turn off remembering them.",
+  "请等待上一个问题完成。": "Wait for the previous question to finish.",
+  "已停止请求。": "Request stopped.",
+  "模型响应超时。": "The model took too long to answer.",
+  "连接模型失败或回复格式错误。请核对服务地址。": "Could not reach the model, or its reply has the wrong format. Check the service address.",
+  "无效设置 / Invalid preferences.": "Invalid preferences.",
+  "请核对本次内容与接收服务 / Review this request and destination.": "Review this request and destination."
 }

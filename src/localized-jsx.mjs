@@ -7,7 +7,7 @@ const label = (v) => (typeof v === 'string' ? t(v) : v)
 function local(kind, props) {
   if (
     currentLocale() === 'zh-CN' ||
-    typeof kind !== 'string' ||
+    (typeof kind !== 'string' && kind !== Fragment) ||
     !props ||
     (props['data-raw'] && !(props['data-raw'] === 'guide' && currentLocale() === 'zh-TW')) ||
     kind === 'pre' ||

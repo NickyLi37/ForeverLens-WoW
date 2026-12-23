@@ -29,6 +29,6 @@ self.onmessage = async ({ data }: MessageEvent<File>) => {
       throw Error('请选择含无限服 v22 日志头的原始战斗文本。')
     self.postMessage({ result })
   } catch (error) {
-    self.postMessage({ error: String(error) })
+    self.postMessage({ error: error instanceof Error ? error.message : String(error) })
   }
 }
