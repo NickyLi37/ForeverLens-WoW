@@ -364,6 +364,16 @@ test('有的护盾在自己那行多记一点，仍和同一击合成一行，�
   )
 })
 
+test('小怪战不用队员或其他玩家的角色名作标题', () => {
+  // A mind-controlled member has the flags of an enemy and here takes the most damage.
+  const charmed = hit.replace(foe, 'Player-2,"队员乙-测试甲",0x548,0').replace(',80,110,', ',800,1100,')
+  const name = (...rows: string[]) =>
+    parse(['01', '02', '03', '06'].flatMap((s) => rows.map((row, i) => `${s}.${i}008 ${row}`)))
+      .fights.map((f) => f.name)
+  assert.deepEqual(name(charmed, hit), ['对手 等 2 个目标'])
+  assert.deepEqual(name(charmed), ['其他玩家'])
+})
+
 test('护盾移除时日志写明还剩多少，普通光环没有这个数', () => {
   const aura = (id: number, name: string) => foe + ',' + foe + ',' + id + ',"' + name + '",2,BUFF'
   const [f] = parse([

@@ -677,9 +677,13 @@ function complete(p: Pull, end: number, owners: Map<string, string>, names: Map<
     if (e.kind === 'heal' && credit && team(dst)) e.heal = credit
   }
   if (pack) {
-    const target = [...enemies].sort((a, b) => b[1] - a[1])[0]
-    if (!target || target[1] <= 0) return
-    f.name = target[0].name + (enemies.size > 1 ? ' 等 ' + enemies.size + ' 个目标' : '')
+    const hurt = [...enemies].sort((a, b) => b[1] - a[1])
+    if (!hurt.length || hurt[0][1] <= 0) return
+    // The title also shows while names are hidden. A mind-controlled member never gives it.
+    const target = hurt.find(([a]) => !isPlayer(a.id))
+    f.name =
+      (target ? target[0].name : '其他玩家') +
+      (enemies.size > 1 ? ' 等 ' + enemies.size + ' 个目标' : '')
     f.size = f.actors.filter((a) => a.kind === 'player').length
   }
   return f

@@ -117,9 +117,9 @@ test('同一名队员在每场战斗、每份日志里都是同一个代号，�
   // Whoever the enemy swings at is a tank, whoever heals more than they hit is a healer.
   assert.equal(codes.get('Player-9001-00000004'), '坦克 1')
   assert.match([...codes.values()].join(' '), /治疗 1/)
-  // Trash is named after its main target, here a stranger.
+  // Trash is named after its main target, but never after a player. Here it is a stranger.
   const packs = pairs.filter(([f]) => f.result === 'pack')
-  assert.deepEqual(packs.map(([f, g]) => [f.name, g.name]), [['路过-测试丙-PvE-CN', '其他玩家 1']])
+  assert.deepEqual(packs.map(([f, g]) => [f.name, g.name]), [['其他玩家', '其他玩家']])
   // Exporting the opened report again changes nothing.
   assert.deepEqual(withoutNames(plain), plain)
 })
