@@ -34,7 +34,10 @@ local function afterCombat()
     -- and allow five seconds from the first readable list for late rows.
     local retries=0
     local function settle()
-        if token~=epoch or not ready or F.inCombat or F.encounter then return end
+        if token~=epoch or not ready or F.inCombat then return end
+        -- No end was announced, and the client says that the fight is over.
+        if F.encounter and F.underway()==false then F.encounter=nil end
+        if F.encounter then return end
         if F.locked() then
             if retries<3 then
                 retries=retries+1
@@ -88,9 +91,13 @@ events:SetScript("OnEvent",function(_, event, ...)
     end
     if not ready then return end
     if event == "PLAYER_ENTERING_WORLD" then
-        local _,reloading=...
-        F.inCombat = F.call(InCombatLockdown) or F.call(UnitAffectingCombat,"player")
-        if F.encounter and not F.call(IsEncounterInProgress) then F.encounter = nil end
+        local fresh,reloading=...
+        if F.plain(fresh)==true then F.fresh = true end
+        -- Holds the time the fight began, or zero when nobody saw it begin.
+        F.inCombat = (F.call(InCombatLockdown) or F.call(UnitAffectingCombat,"player")) and 0 or nil
+        -- After a reload, what others begin from here on is not this player's fight either.
+        if not F.inCombat then F.fought = F.fought or GetTime() end
+        if F.encounter and not F.underway() then F.encounter = nil end
         -- A UI reload can preserve the running client log but recreates
         -- this Lua state. Never inherit ownership across a fresh login.
         if priorOwner and F.plain(reloading)==true and F.logging()~=false and not F.ownLog then
@@ -99,10 +106,17 @@ events:SetScript("OnEvent",function(_, event, ...)
         end
         priorOwner=nil
         F.checkInstance()
+        F.markSegments()
         if not F.locked() then F.refresh(false,true) end
         afterCombat()
+    elseif event == "PLAYER_CAMPING" or event == "PLAYER_QUITING" then
+        -- The countdown in an instance. Only a logout has one, a reload does not.
+        F.leaving = true
+    elseif event == "LOGOUT_CANCEL" then
+        F.leaving = nil
     elseif event == "PLAYER_LOGOUT" then
-        F.db.startedBeforeReload=F.ownLog and F.logging()==true or nil
+        F.endLog()
+        F.db.startedBeforeReload=F.ownLog and F.logging()~=false or nil
     elseif event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then
         F.position()
         F.draw()
@@ -115,11 +129,12 @@ events:SetScript("OnEvent",function(_, event, ...)
             if F.unlinked.preview then F.unlinked.preview.expired=true end
             F.unlinked.retry,F.unlinked.candidate,F.unlinked.preview=nil,nil,nil
         end
-        F.pending=nil
-        F.inCombat = true
+        -- A claimed result waits for the end of this fight. A guess would go stale.
+        if F.pending and not F.pending.segment then F.pending=nil end
+        F.inCombat = GetTime()
         F.draw()
     elseif event == "PLAYER_REGEN_ENABLED" then
-        F.inCombat = nil
+        F.inCombat, F.fought = nil, GetTime()
         F.checkInstance()
         if F.iconPending then F.minimap() end
         afterCombat()
@@ -148,7 +163,7 @@ events:SetScript("OnEvent",function(_, event, ...)
     end
 end)
 for _, name in ipairs({
-    "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "LOADING_SCREEN_DISABLED",
+    "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_CAMPING", "PLAYER_QUITING", "LOGOUT_CANCEL", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "LOADING_SCREEN_DISABLED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "ENCOUNTER_START","ENCOUNTER_END",
     "DAMAGE_METER_COMBAT_SESSION_UPDATED", "DAMAGE_METER_CURRENT_SESSION_UPDATED",
     "DAMAGE_METER_RESET", "ADDON_RESTRICTION_STATE_CHANGED",
@@ -159,6 +174,8 @@ end
 
 SLASH_FOREVERLENS1 = "/fl"
 SLASH_FOREVERLENS2 = "/foreverlens"
+-- At least seven other addons for this client also use /fl.
+SLASH_FOREVERLENS3 = "/flens"
 SlashCmdList.FOREVERLENS = function(msg)
     init()
     local cmd = (msg or ""):lower():match("^%s*(.-)%s*$")
@@ -175,8 +192,8 @@ SlashCmdList.FOREVERLENS = function(msg)
         -- The home and raid pages became the fight list.
         if not F.locked() and not F.demo then F.refresh() end
         F.open("picker")
-    elseif cmd == "loot" or cmd == "掉落" then
-        F.openJournal("loot")
+    elseif cmd=="loot" or cmd=="掉落" or cmd:match("^loot%s") or cmd:match("^掉落%s") then
+        F.openLoot(cmd:match("^%S+%s+(.+)$"))
     elseif cmd == "lab" then
         F.open("lab")
     elseif cmd == "theme" or cmd == "主题" or cmd == "主題" then
@@ -207,26 +224,19 @@ SlashCmdList.FOREVERLENS = function(msg)
         F.syncLog(false,false,true)
         if not F.locked() then F.refresh() end
         F.say("v" .. F.version .. " · " .. F.logLabel() .. " · " ..
-            (F.locked() and T("战后更新","Updates after combat") or F.hint or
-                ((#F.history-(F.unlinked and 1 or 0)) .. T(" 条分段"," sessions"))) ..
-            " · " .. F.iconStatus())
+            (F.locked() and T("脱战后更新","Updates after combat") or F.hint or
+                string.format(T("%d 个分段","Segments: %d"), #F.history-(F.unlinked and 1 or 0))))
         if not F.locked() and F.unlinked and not F.hint then
             local s=F.unlinked.candidate or F.unlinked.preview
-            F.say(F.time(F.unlinked.duration).." · "..(s and (T("查看分段","View segment").." "..F.time(s.duration))
-                or T("全部场次","All fights")))
+            F.say(F.time(F.unlinked.duration).." · "..(s and F.previewNote(s)
+                or F.pending and T("正在读取统计…","Reading the meter…")
+                or T("没有匹配到这一场的统计。","No meter segment matches this fight.")))
         end
     else
-        F.say(T("/fl 打开面板   /fl review 概览   /fl demo 演示   /fl settings 设置","/fl Toggle panel   /fl review Overview   /fl demo Demo   /fl settings Settings"))
-        F.say(T("/fl home 全部场次   /fl loot 掉落   /fl theme 切换亮暗主题","/fl home All fights   /fl loot Loot   /fl theme Toggle light/dark"))
-        F.say(T("/fl guide [首领名或编号]  查看开荒注意与职责攻略","/fl guide [boss name or ID]  Alerts and role tips"))
-        F.say(T("/fl status 日志状态   /fl log on|off 自动记录   /fl reset 重置窗口","/fl status Log status   /fl log on|off Auto logging   /fl reset Reset window"))
--- PRIVATE-BEGIN
-        if not F.store then
-            F.say(T("/fl icon 小地图图标   /fl desktop 下载桌面端","/fl icon Minimap icon   /fl desktop Download desktop app"))
-            return
-        end
--- PRIVATE-END
-        F.say(T("/fl icon 小地图图标   /fl logs 本地日志","/fl icon Minimap icon   /fl logs Log files"))
+        F.say(T("/fl 开关面板   /fl home 全部场次   /fl settings 设置   /fl demo 示例","/fl Toggle panel   /fl home All fights   /fl settings Settings   /fl demo Sample"))
+        F.say(T("/fl loot [装备或首领]   /fl guide [首领]","/fl loot [item or boss]   /fl guide [boss]"))
+        F.say(T("/fl status 日志状态   /fl log on|off 自动记录   /fl logs 日志文件","/fl status Log status   /fl log on|off Auto logging   /fl logs Log files"))
+        F.say(T("/fl theme 配色   /fl icon 小地图按钮   /fl reset 重置窗口","/fl theme Light or dark   /fl icon Minimap icon   /fl reset Reset window"))
     end
 end
 function ForeverLens_CompartmentClick(_, mouse)

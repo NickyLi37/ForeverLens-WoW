@@ -1,7 +1,7 @@
 {
   "227": [
     "Limpe as celas para o medo não atrair inimigos. Mantenha Gerstahn na área limpa e recupere a ameaça após o grito.",
-    "Interrompa Queima de Mana e dissipe o Escudo Sombrio se puder.",
+    "Interrompa Exaurir Mana e dissipe o Escudo Sombrio se puder.",
     "Fique longe e dissipe Dor quando for seguro."
   ],
   "228": [
@@ -21,7 +21,7 @@
   ],
   "231": [
     "Afaste o chefe do totem para abrir espaço.",
-    "Com a proteção contra fogo ativa, use outro tipo de dano. Interrompa a explosão de magma.",
+    "Com a proteção contra fogo ativa, use outro tipo de dano. Interrompa o Impacto Derretido.",
     "Dissipe Choque Flamejante se puder. Vigie quem estiver perto do totem."
   ],
   "232": [
@@ -97,7 +97,7 @@
   "268": [
     "Afaste a chefe do curador e use um defensivo se receber a maldição.",
     "Interrompa Maldição de Sangue ou remova-a do tanque.",
-    "Cure de longe e mantenha o tanque com vida alta antes de Malefício."
+    "Cure de longe e mantenha o tanque com vida alta antes da Bagata."
   ],
   "269": [
     "Mantenha o chefe voltado na mesma direção junto à parede e reduza o dano dos golpes em sequência.",
@@ -125,9 +125,9 @@
     "Remova a mordida infectada e continue curando o sangramento anterior."
   ],
   "274": [
-    "Outro worg vem após Halycon. Fique em terreno limpo enquanto durar o sangramento de Rasgar. Vigie a chegada do próximo quando Halycon cair.",
+    "Outro worg vem após Halycon. Fique em terreno limpo enquanto durar o sangramento de Dilacerar. Vigie a chegada do próximo quando Halycon cair.",
     "Guarde parte do dano explosivo. Espere o tanque pegar o próximo antes de mudar de alvo.",
-    "Cure o dano de Rasgar e guarde mana para o próximo worg."
+    "Cure o dano de Dilacerar e guarde mana para o próximo worg."
   ],
   "275": [
     "Fique de costas para a parede do fundo e vire o golpe frontal para longe do grupo.",
@@ -146,7 +146,7 @@
   ],
   "345": [
     "Mantenha os dois inimigos longe da retaguarda.",
-    "Mate o diabrete e interrompa o projétil do Vazio da chefe.",
+    "Mate o diabrete e interrompa a Seta Caótica da chefe.",
     "Vigie a vulnerabilidade ao fogo. Peça que removam a Maldição das Línguas."
   ],
   "346": [
@@ -175,7 +175,7 @@
     "Fique longe das vinhas e cubra os jogadores presos."
   ],
   "361": [
-    "Fique de costas para a parede na Explosão Arcana e use um defensivo contra os golpes em sequência.",
+    "Fique de costas para a parede no Impacto Arcano e use um defensivo contra os golpes em sequência.",
     "Volte após o giro. Reduza o dano se o tanque for lançado para longe.",
     "Cure fora do Redemoinho e complete a vida do tanque antes de Contrafeitiço."
   ],
@@ -231,7 +231,7 @@
   ],
   "425": [
     "Junte as árvores vivas e deixe espaço para quem ataca de longe.",
-    "Interrompa Tranquilidade Distorcida. Use as interrupções restantes em Ira.",
+    "Interrompa Tranquilidade Retorcida. Use as interrupções restantes em Ira.",
     "Solte primeiro os aliados presos em áreas de dano."
   ],
   "426": [
@@ -406,7 +406,7 @@
   ],
   "589": [
     "Mantenha a posição e deixe espaço para o corpo a corpo longe da retaguarda.",
-    "Interrompa a descarga em cadeia. Se falhar, avise o reserva.",
+    "Interrompa o Raio Encadeado. Se falhar, avise o reserva.",
     "Deixe espaço ao seu redor. Se uma descarga passar, priorize os feridos graves."
   ],
   "590": [
@@ -457,7 +457,7 @@
   "599": [
     "Mantenha o sacerdote ao alcance das interrupções e longe do curador.",
     "Interrompa Curar e dissipe Renovar quando puder.",
-    "Cure de longe e cuidado com Queima de Mana."
+    "Cure de longe e cuidado com Exaurir Mana."
   ],
   "600": [
     "Vire os dois para fora e use um defensivo antes de ficar com pouca vida.",
@@ -561,8 +561,8 @@
   ],
   "2755": [
     "Persiga Arugal sem sair do alcance do curador e afaste-o dos aliados sob controle.",
-    "Pare o dano em área perto de aliados enfeitiçados e posicione-se para interromper o projétil do Vazio.",
-    "Fique fora do choque trovejante e cubra o alvo do projétil do Vazio após cada teleporte."
+    "Pare o dano em área perto de aliados enfeitiçados e posicione-se para interromper a Seta Caótica.",
+    "Fique fora do choque trovejante e cubra o alvo da Seta Caótica após cada teleporte."
   ],
   "2756": [
     "Segure a entrada e use um defensivo se os golpes em sequência coincidirem com a fúria.",
@@ -616,7 +616,7 @@
   ],
   "2773": [
     "Mantenha a invocação perto de Rugug para facilitar a troca de alvo.",
-    "Interrompa Relâmpago e controle o elemental antes de voltar ao chefe.",
+    "Interrompa Raio e controle o elemental antes de voltar ao chefe.",
     "Se o elemental vier atrás de você, leve-o até o tanque."
   ],
   "2774": [
@@ -646,7 +646,7 @@
   ],
   "2779": [
     "Saia do chão em chamas e mantenha Thalnos longe do curador.",
-    "Interrompa a coluna de fogo e use as demais interrupções em Seta Sombria.",
+    "Interrompa o Aguilhão Flamejante e use as demais interrupções em Seta Sombria.",
     "Cure de fora da nova e dissipe Choque Flamejante."
   ],
   "2780": [
@@ -696,7 +696,7 @@
   ],
   "2792": [
     "Na última parada, junte e elimine os diabretes. Pare os feitiços diretos durante o reflexo. Afaste a onda da retaguarda.",
-    "Pode continuar atacando com armas durante o Espírito de Runn Tum.",
+    "Pode continuar atacando com armas durante o Espírito de Rataplã.",
     "Fique de olho em quem continuar lançando feitiços durante o reflexo."
   ],
   "2793": [
@@ -721,7 +721,7 @@
   ],
   "2797": [
     "Limpe a rua antes de abrir a caixa de tabaco. Pegue Ezra e vire o sopro para a rua vazia. Evite o cone.",
-    "Fique atrás e interrompa o sopro de chamas se puder.",
+    "Fique atrás e interrompa o Sopro Flamejante se puder.",
     "Saia da fumaça sem passar na frente dele."
   ],
   "2798": [
@@ -731,12 +731,12 @@
   ],
   "2799": [
     "Puxe-o para trás de uma esquina, longe da rota da patrulha.",
-    "Reveze as interrupções em Seta de Gelo e Seta Arcana. Dissipe Armadura de Gelo se puder.",
+    "Reveze as interrupções em Seta de Gelo e Seta Arcana. Dissipe Armadura Gélida se puder.",
     "Fique de olho em quem sofrer a lentidão de Choque Gélido."
   ],
   "2800": [
     "Fique no lugar. Use um defensivo durante o sangramento se precisar.",
-    "Espere até poder se aproximar em segurança. Com Rasgar, fique ao alcance do curador.",
+    "Espere até poder se aproximar em segurança. Com Dilacerar, fique ao alcance do curador.",
     "Termine de curar o dano do sangramento antes de se sentar para beber."
   ],
   "2801": [
@@ -821,7 +821,7 @@
   ],
   "2913": [
     "Mantenha Jett ao alcance das interrupções e cuide da sua vida enquanto durar o escudo.",
-    "Interrompa Relâmpago e guarde os ataques rápidos para quando o escudo cair.",
+    "Interrompa Raio e guarde os ataques rápidos para quando o escudo cair.",
     "Cure o dano refletido em quem luta corpo a corpo e dissipe o escudo se puder."
   ],
   "2914": [
@@ -986,7 +986,7 @@
   ],
   "3410": [
     "Mantenha a posição e deixe uma saída para quem luta corpo a corpo.",
-    "Priorize interromper a saraivada de setas de gelo. Se atacar de longe, fique fora do corpo a corpo.",
+    "Priorize interromper a Salva de Setas de Gelo. Se atacar de longe, fique fora do corpo a corpo.",
     "Liberte e cure quem congelar na tempestade antes de encher a vida do grupo."
   ],
   "3411": [
@@ -1011,7 +1011,7 @@
   ],
   "3449": [
     "Separe o chefe dos inimigos controlados. Saia da Chuva de Fogo.",
-    "Guarde os ataques fortes para os inimigos. Interrompa a saraivada de setas sombrias.",
+    "Guarde os ataques fortes para os inimigos. Interrompa a Salva de Setas Sombrias.",
     "Cure o grupo após a saraivada e encha a vida dos aliados libertados."
   ],
   "3450": [
@@ -1055,9 +1055,9 @@
     "Encha a vida do tanque antes do atordoamento e leve os inimigos soltos até ele."
   ],
   "3479": [
-    "Quase morto, o troll vira uma serpente com vida cheia. Guarde recursos para outra barra. Confira a vida antes de Drench e pegue a serpente na mudança.",
+    "Quase morto, o troll vira uma serpente com vida cheia. Guarde recursos para outra barra. Confira a vida antes do Encharcamento e pegue a serpente na mudança.",
     "Guarde uma interrupção para Medo. Ajude a remover o veneno na hora.",
-    "Encha a vida do tanque entre usos de Drench. Cure o dano do Dilúvio e depois priorize remover o veneno."
+    "Encha a vida do tanque entre usos de Encharcamento. Cure o dano do Dilúvio e depois priorize remover o veneno."
   ],
   "3480": [
     "Puxe Salespino sozinho e posicione-se antes que ele rasgue os tendões.",
@@ -1101,7 +1101,7 @@
   ],
   "3499": [
     "Segure os dois e use um defensivo com muitos acúmulos de garras.",
-    "Concentre o dano primeiro no de fogo para adiar a penalidade corpo a corpo da Armadura de Gelo.",
+    "Concentre o dano primeiro no de fogo para adiar a penalidade corpo a corpo da Armadura Gélida.",
     "Dissipe os acúmulos de garras de fogo. Deixe a lentidão de gelo."
   ],
   "3500": [

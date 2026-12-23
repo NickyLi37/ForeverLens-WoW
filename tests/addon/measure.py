@@ -18,9 +18,6 @@ from run import LANGUAGES, launch
 # every boss. Keep the view name and the first occurrence of each layout/text pair.
 SCENARIOS = """
 Zone,InstanceID="raid",2981
--- With the chat link available, the longer of the two loot hints is the one measured.
-function GetItemInfo() end
-function ChatEdit_InsertLink() end
 setup()
 F.showDemo()
 local ui,sections=F.ui,F.sections
@@ -31,6 +28,10 @@ local function issue(view,kind,text)
     flagged[key]=true
     issues[#issues+1]={view,kind,text}
 end
+-- A box for a name from the game may cut it. The words of the addon in that box have to fit.
+local own={}
+for _,word in ipairs({F.T("待核实","Unconfirmed"),F.T("物品名称暂不可用","Item name unavailable"),
+    F.T("正在读取物品名称…","Loading item name…")}) do own[word]=true end
 local function collect(view,root)
     root=root or ui.root
     assert(root.shown and Violations==0, view)
@@ -57,7 +58,7 @@ local function collect(view,root)
                 local size=t.size or 13
                 local key=table.concat({t.text,t.w,t.h,size,scale,t.wrap and 1 or 0,t.maxLines or 0},"#")
                 -- A name from the game may be cut with an ellipsis. Its box still may not touch another.
-                if not t.elide and not seen[key] then
+                if (not t.elide or own[t.text]) and not seen[key] then
                     seen[key]=true
                     samples[#samples+1]={view,t.text,t.w,t.h,size,scale,t.wrap==true,t.maxLines or 0}
                 end
@@ -149,7 +150,7 @@ local function menus(tag)
     click(ui.settings.theme.items[1])
     SlashCmdList.FOREVERLENS("logs")
     assert(ui.desktop.shown and ui.menu=="desktop")
-    collect(tag..(F.store and " logs" or " desktop"))
+    collect(tag.." logs")
     F.closeMenu()
     F.draw()
 end
@@ -263,8 +264,8 @@ assert(card.shown and card.rows[1].shown)
 collect("glance wipe",card)
 click(card.modes.items[2])
 collect("glance healing",card)
-session(19,priestess.name,140,20)
 start(priestess.name)
+session(19,priestess.name,140,20)
 advance(140)
 finish(priestess.name,1)
 advance(3)
@@ -323,6 +324,19 @@ for _,zone in ipairs(F.guideZones) do
     end
 end
 assert(visited==267)
+for _,zone in ipairs(F.guideZones) do
+    local entry=zone.shelf[#zone.shelf]
+    if entry.stock then
+        F.openJournal("loot",entry)
+        local loot=ui.loot
+        assert(loot.shown and ui.book.boss==entry,zone.key)
+        repeat
+            collect("stock "..zone.key)
+            local more=loot.next.shown and loot.next.enabled
+            if more then click(loot.next) end
+        until not more
+    end
+end
 
 -- Also measure all acquisition labels and both transient item states, even
 -- when a particular language already has a complete local catalog.
@@ -369,6 +383,29 @@ for _,zone in ipairs(F.guideZones) do
         collect("report "..zone.key)
     end
 end
+
+-- A pull without numbers says why, on the card and on the page: no segment, one
+-- that may be the pull, and a meter that cannot be read.
+F.resetSessions()
+Sessions,Data,Details={},{},{}
+local function pull(view,id)
+    ui.root:Hide()
+    start(wild.name)
+    advance(95)
+    if id then session(id,"Trash",95,5); Data[id]={} end
+    finish(wild.name,0)
+    advance(9)
+    assert(card.shown and card.headline.text~="" and not F.current.stats,view)
+    collect("glance "..view,card)
+    open(view)
+end
+pull("no segment")
+pull("similar segment",41)
+assert(sections.Start.frame.segment.shown)
+Available=false
+pull("no meter after a pull")
+assert(sections.Start.frame.note.text=="Unavailable")
+Available=true
 assert(Violations==0)
 return samples,issues
 """
@@ -376,7 +413,6 @@ return samples,issues
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--store', action='store_true', help='Require the store build')
     parser.add_argument('locales', nargs='*', help='WoW client locales (default: all)')
     args = parser.parse_args()
     for code in args.locales or LANGUAGES:
@@ -384,11 +420,11 @@ def main():
             parser.error(f'Unknown client locale: {code}')
         lua = launch(locale=code)
         addon = lua.globals().F
-        assert addon.locale == code and (addon.store or not args.store), code
+        assert addon.locale == code, code
         samples, issues = lua.execute(SCENARIOS, name='@measure-' + code)
         rows = [[samples[i][j] for j in range(1, 9)] for i in range(1, len(samples) + 1)]
         layout = [[issues[i][j] for j in range(1, 4)] for i in range(1, len(issues) + 1)]
-        print(json.dumps({'locale': code, 'store': bool(addon.store), 'rows': rows, 'layout': layout},
+        print(json.dumps({'locale': code, 'rows': rows, 'layout': layout},
                          separators=(',', ':')))
 
 

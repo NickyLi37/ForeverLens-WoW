@@ -26,6 +26,7 @@ function GetInstanceInfo() return "Test",Zone,nil,nil,nil,nil,nil,InstanceID end
 function LoggingCombat(...)
     if select("#",...)>0 then
         if Combat then Violations=Violations+1 end
+        if not Logging and (...) then LogFormat=Advanced end
         Logging = (...) and true or false
         LogWrites[#LogWrites+1] = Logging
     end
@@ -34,7 +35,10 @@ end
 local function poison() Violations=Violations+1; error("secret data used") end
 SECRET = setmetatable({}, {__tostring=poison,__index=poison,__add=poison,__concat=poison,__lt=poison,__le=poison,__eq=poison})
 function issecretvalue(v) return rawequal(v,SECRET) end
-C_CVar = {GetCVar=function(key) assert(key=="advancedCombatLogging"); return Advanced end}
+C_CVar = {GetCVar=function(key) assert(key=="advancedCombatLogging"); return Advanced end,
+    SetCVar=function(key,value) assert(key=="advancedCombatLogging" and not Combat); Advanced=value; return true end}
+-- Reading the state has no quota. The running file keeps the format it was started with.
+C_ChatInfo = {IsLoggingCombat=function() return Logging, Logging and LogFormat=="1" end}
 C_RestrictedActions = {IsAddOnRestrictionActive=function() return Restriction end}
 C_Timer = {After=function(delay, fn) Queued[#Queued+1] = {t=Clock+delay,fn=fn} end}
 function advance(seconds)
@@ -51,13 +55,23 @@ function advance(seconds)
     end
     Clock = untilTime
 end
+-- A shift-click on an item anywhere runs this. Hooks run after it.
+Linked = {}
+ChatFrameUtil = {InsertLink=function(link) Linked[#Linked+1]=link; return false end}
+ChatEdit_InsertLink = ChatFrameUtil.InsertLink
+function hooksecurefunc(owner,name,hook)
+    if type(owner)=="string" then owner,name,hook=_G,owner,name end
+    local original=owner[name]
+    owner[name]=function(...) local result=original(...); hook(...); return result end
+end
 local function checkApi()
     ApiCalls=ApiCalls+1
     if Combat or Restriction or F.encounter then Violations=Violations+1; error("in combat") end
 end
 C_DamageMeter = {
     IsDamageMeterAvailable=function() checkApi(); return Available, "Unavailable" end,
-    GetAvailableCombatSessions=function() checkApi(); return Sessions end,
+    -- The one call that stays readable in combat.
+    GetAvailableCombatSessions=function() return Sessions end,
     GetCombatSessionFromID=function(sid,k)
         checkApi()
         if BrokenMetric==k then error("read failed") end
@@ -105,7 +119,12 @@ function obj:GetHeight() return self.h end
 function obj:GetCenter() return self.w/2,self.h/2 end
 function obj:GetFrameLevel() return self.level or 1 end
 function obj:SetFrameLevel(level) self.level=level end
-function obj:SetPoint(at,rel,point,x,y) self.at,self.x,self.y=at,x,-y end
+function obj:SetPoint(at,rel,point,x,y)
+    -- Everything here is placed inside its parent. The client would use the
+    -- frame named in the call, so a different one must not pass unnoticed.
+    assert(type(rel)~="table" or rel==self.parent, "anchored to a frame that is not its parent")
+    self.at,self.x,self.y=at,x,-y
+end
 function obj:CreateFontString(_,layer) return object("text",self,nil,layer) end
 function obj:CreateTexture(_,layer) return object("texture",self,nil,layer) end
 function obj:CreateMaskTexture() return object("mask",self) end
@@ -114,7 +133,9 @@ function obj:SetAllPoints(relative)
     self.x,self.y,self.w,self.h=relative.x,relative.y,relative.w,relative.h
     if relative==self.parent then self.x,self.y=0,0 end
 end
-function obj:SetColorTexture(r,g,b,a) self.fill={r,g,b,a} end
+function obj:SetColorTexture(r,g,b,a) self.fill={r,g,b,a}; self.grad=nil end
+function CreateColor(r,g,b,a) return {r=r,g=g,b=b,a=a or 1} end
+function obj:SetGradient(way,lo,hi) self.grad={way=="VERTICAL" and 1 or 0,lo.r,lo.g,lo.b,lo.a,hi.r,hi.g,hi.b,hi.a} end
 function obj:SetTextColor(r,g,b) self.color={r,g,b} end
 function obj:SetTexture(id) self.iconID=id end
 function obj:SetTexCoord(...) self.uv={...} end
@@ -128,12 +149,40 @@ function obj:SetText(text)
     assert(not issecretvalue(text))
     local old=self.text
     self.text=tostring(text)
-    if old~=self.text and self.scripts.OnTextChanged then self.scripts.OnTextChanged(self,false) end
+    if old~=self.text and self.scripts.OnTextChanged then
+        if Late then Late[self]=true else self.scripts.OnTextChanged(self,false) end
+    end
+end
+-- The client tells of a changed text with the next frame, and of a hidden box only once it is
+-- seen again. A scenario that sets Late={} gets this rule and lets the frames pass itself.
+function frame()
+    local boxes=Late
+    Late={}
+    for box in pairs(boxes) do
+        if box:IsVisible() then box.scripts.OnTextChanged(box,false) else Late[box]=true end
+    end
 end
 function obj:GetText() return self.text or "" end
 function obj:SetMaxLetters(n) self.limit=n end
-function obj:SetFont(face,size) self.size=size end
-function obj:GetFont() return "Font",12,"" end
+function obj:SetFont(face,size) self.face,self.size=face,size end
+function obj:GetFont() return self.face or "Font",self.size or 12,"" end
+-- The client keeps one file for each alphabet. A family holds one size of all of them.
+function obj:GetFontObjectForAlphabet(alphabet)
+    local font=object("font")
+    font.face="Fonts\\"..alphabet..".ttf"
+    return font
+end
+function CreateFontFamily(name,members)
+    assert(#members==5 and not _G[name], "font family")
+    local font=object("font",nil,name)
+    font.face,font.size=members[1].file,members[1].height
+    return font
+end
+function obj:SetFontObject(font) self.face,self.size,self.color=font.face,font.size,{1,.82,0} end
+function obj:SetShadowOffset(x,y) self.shadowX,self.shadowY=x,y end
+function obj:SetShadowColor(r,g,b,a) self.shadow=a end
+function obj:SetAtlas(name) self.iconID=nil; self.atlas=name end
+function obj:HasFocus() return self.focused or false end
 function obj:SetJustifyH(horizontal) self.align=horizontal end
 function obj:SetJustifyV(vertical) self.valign=vertical end
 function obj:SetMaxLines(lines) self.maxLines=lines end
@@ -149,7 +198,8 @@ for _, method in ipairs({"RegisterForDrag","SetFrameStrata","SetClampedToScreen"
     "EnableMouseWheel","ClearAllPoints","RegisterForClicks",
     "StartMoving","StopMovingOrSizing","AddLine"}) do obj[method]=function() end end
 function CreateFrame(kind,name,parent) return object(kind,parent,name) end
-GameFontNormal, GameTooltip, UIParent, Minimap=object("font"),object("tooltip"),object("frame"),object("map")
+GameFontNormal, GameTooltipText=object("font"),object("font")
+GameTooltip, UIParent, Minimap=object("tooltip"),object("frame"),object("map")
 UIParent:SetSize(1280,720)
 function fire(event,...)
     local f=assert(Subscriptions[event],event)

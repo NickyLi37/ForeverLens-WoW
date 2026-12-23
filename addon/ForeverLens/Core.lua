@@ -4,7 +4,6 @@ if WOW_PROJECT_ID ~= (WOW_PROJECT_CAMELOT or 18) then return end
 F.active = true
 F.addon = addon
 F.version = "1.0.2"
-F.store = false
 local T = F.T
 F.title = T("无限战纪", "ForeverLens")
 F.art = "Interface\\AddOns\\ForeverLens\\"
@@ -18,7 +17,7 @@ F.metrics = {
     { key = "Interrupts", label = T("打断", "Interrupts"), index = 5 },
     { key = "Dispels", label = T("驱散", "Dispels"), index = 6 },
     { key = "Deaths", label = T("阵亡", "Deaths"), index = 9 },
-    { key = "AvoidableDamageTaken", label = T("可规避", "Avoidable"), index = 8 },
+    { key = "AvoidableDamageTaken", label = T("可躲避", "Avoidable"), index = 8 },
 }
 F.metric = {}
 for _, item in ipairs(F.metrics) do F.metric[item.key] = item end
@@ -68,7 +67,8 @@ function F.fmt(n)
     if not n then return "—" end
     if n >= 1000000 then return string.format("%.2fM", n / 1000000) end
     if n >= 10000 then return string.format("%.1fk", n / 1000) end
-    if n > 0 and n < 10000 and n ~= math.floor(n) then return string.format("%.1f", n) end
+    -- One decimal below 100. Above it a decimal only makes the column ragged.
+    if n > 0 and n < 99.95 and n ~= math.floor(n) then return string.format("%.1f", n) end
     return tostring(math.floor(n + 0.5))
 end
 -- Casts and deaths are counted, never abbreviated and never fractional.
@@ -84,9 +84,13 @@ function F.spell(id, given, melee)
     end
     return name or (id and ("#" .. id)) or T("未知技能", "Unknown ability"), icon or 134400
 end
+-- The global of the same name is a fallback the client may leave out.
+function F.underway()
+    return F.call(C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress or IsEncounterInProgress)
+end
 function F.locked()
     if F.inCombat or F.encounter then return true end
-    if F.call(InCombatLockdown) or F.call(UnitAffectingCombat, "player") or F.call(IsEncounterInProgress) then return true end
+    if F.call(InCombatLockdown) or F.call(UnitAffectingCombat, "player") or F.underway() then return true end
     local t = Enum and Enum.AddOnRestrictionType
     local fn = C_RestrictedActions and C_RestrictedActions.IsAddOnRestrictionActive
     if t and fn then
@@ -108,20 +112,48 @@ function F.setup(db)
         if type(d[key]) ~= "number" or d[key]~=d[key] or math.abs(d[key])>20000 then d[key]=nil end
     end
     d.scale = math.min(1.35, math.max(.7, d.scale or 1))
+    -- Which boss fights were kills or wipes. See Sessions.lua.
+    local fights = {}
+    for _, f in ipairs(type(d.fights) == "table" and d.fights or {}) do
+        if type(f) == "table" and type(f.id) == "number" and type(f.name) == "string"
+            and (f.result == "kill" or f.result == "wipe") and type(f.encounter) == "number" then
+            fights[#fights+1] = {id=f.id, name=f.name, result=f.result, encounter=f.encounter, length=F.number(f.length),
+                size=F.number(f.size), at=type(f.at) == "string" and f.at or nil, when=F.number(f.when)}
+        end
+    end
+    d.fights = fights
     F.db = d
     return d
 end
 
--- The getter and setter share a quota with /combatlog and other addons.
+-- LoggingCombat shares a quota with /combatlog and other addons. C_ChatInfo
+-- answers without one, and knows whether the running file has positions.
 -- UI redraws, tooltips and click handlers only read this cache.
 local lastCheck, generation, waiting, tries = -100, 0, false, 0
-local cached, pending, requested, location
+local cached, rich, format, pending, requested, location, left
 function F.logging() return cached end
+-- /combatlog and other addons use the same switch. Whoever uses it after us owns the log.
+local switching = false
+if type(hooksecurefunc) == "function" and type(LoggingCombat) == "function" then
+    hooksecurefunc("LoggingCombat", function(...)
+        if not switching and select("#", ...) > 0 then F.ownLog = nil end
+    end)
+end
 local function probe(...)
+    lastCheck, rich = GetTime(), nil
+    local result, advanced
+    if C_ChatInfo and C_ChatInfo.IsLoggingCombat and select("#", ...) == 0 then
+        local ok, on, full = pcall(C_ChatInfo.IsLoggingCombat)
+        if ok then result, advanced = plain(on), plain(full) end
+    end
     -- A nil argument *disables* logging. Preserve zero arguments for a query.
-    lastCheck = GetTime()
-    local result = F.call(LoggingCombat,...)
+    if type(result) ~= "boolean" then
+        switching = true
+        result = F.call(LoggingCombat, ...)
+        switching = false
+    end
     if type(result) == "boolean" then cached = result else cached = nil end
+    if cached and type(advanced) == "boolean" then rich = advanced end
     return cached
 end
 local function retry()
@@ -142,9 +174,29 @@ local function retry()
         if F.draw then F.draw() end
     end)
 end
-function F.advanced()
+-- The client's own setting, the same as in its System options.
+function F.advancedOn()
     local value = F.call(C_CVar and C_CVar.GetCVar or GetCVar, "advancedCombatLogging")
     return value == "1" or value == true or value == 1
+end
+-- Whether the log has positions: the running file knows, before that the setting does.
+-- A client that cannot tell us leaves the format our own log was started with.
+function F.advanced()
+    if cached and rich ~= nil then return rich end
+    if cached and F.ownLog and format ~= nil then return format end
+    return F.advancedOn()
+end
+-- Only ever called by a click. The setting is never changed on its own.
+function F.setAdvanced(on)
+    if F.locked() then return end
+    F.call(C_CVar and C_CVar.SetCVar or SetCVar, "advancedCombatLogging", on and "1" or "0")
+    if F.advancedOn() ~= on then
+        F.say(T("这项设置没能改动，请到「选项 > 系统 > 网络」中切换高级战斗日志。","The setting did not change. Switch Advanced Combat Logging in Options > System > Network."))
+    elseif cached and F.ownLog and probe() and F.advanced() ~= on then
+        -- A file keeps the format it was started with. Begin a new one, if it is ours.
+        if probe(false) == false then F.syncLog(true) end
+    end
+    if F.draw then F.draw() end
 end
 function F.zone()
     local ok, _, kind, _, _, _, _, _, map = pcall(GetInstanceInfo)
@@ -168,6 +220,34 @@ function F.zone()
     if not kind then return end
     return (kind == "raid" or kind == "party"), kind, map
 end
+-- A corpse run, a summon or a trip to the bank leaves the instance and comes
+-- back. Stopping at once would cut the evening into many files, so our log
+-- runs on for five minutes and only then stops. A battleground is no corpse
+-- run: strangers fight there, and our log stops at the door.
+local patience, armed = 300, nil
+local function versus(kind) return kind == "pvp" or kind == "arena" end
+local function away(kind)
+    if not F.db.auto or not left or versus(kind) then return false end
+    local rest = patience-(GetTime()-left)
+    if rest <= 0 then return false end
+    if armed ~= left then
+        armed = left
+        local since = left
+        C_Timer.After(rest+.1, function()
+            if left ~= since then return end
+            F.syncLog(false)
+            if F.draw then F.draw() end
+        end)
+    end
+    return true
+end
+-- The client may go on recording for the next character. Never leave our log behind.
+-- A reload in combat cannot switch it: the reloaded addon takes the log over instead.
+-- Whoever logs out is not in combat, though the others may still be fighting a boss.
+-- After a reload in that fight nobody has asked yet whether the log runs.
+function F.endLog()
+    if (left or F.leaving) and F.ownLog and cached ~= false and (F.leaving or not F.locked()) and probe(false) == false then F.ownLog = nil end
+end
 -- Only stop a recording we started. A player's manual stop is respected
 -- until re-entry. Two consecutive zone notifications share a single probe.
 function F.syncLog(force, background, statusOnly)
@@ -179,7 +259,8 @@ function F.syncLog(force, background, statusOnly)
         if not F.locked() then retry() end
         return
     end
-    local key = inside and (kind .. "/" .. (map or 0)) or "outside"
+    local key = inside and (kind .. "/" .. (map or 0)) or versus(kind) and kind or "outside"
+    if inside then left = nil end
     if inside and location and location:match("^"..kind.."/") then
         if not map then key=location
         elseif location==kind.."/0" and not statusOnly then
@@ -195,6 +276,7 @@ function F.syncLog(force, background, statusOnly)
         if moved or pending then probe(); return end
     end
     if moved or force then
+        if moved and not inside then left = GetTime() end
         location, generation, waiting, tries = key, generation+1, false, 0
         F.suppressed, F.warned, requested = nil, nil, (moved and inside) or nil
         pending = true
@@ -212,34 +294,27 @@ function F.syncLog(force, background, statusOnly)
     if not logging then
         if not moved and (F.ownLog or F.wasLogging) and not requested and inside and F.db.auto then
             if not F.suppressed and F.db.notify then
-                F.say(T("副本内的日志已停止。输入 /fl log on 可立即恢复，下次进本仍会自动开启。",
-                    "Logging stopped in this instance. Use /fl log on to resume or re-enter to start automatically."))
+                F.say(T("副本内的日志已停止。输入 /fl log on 恢复。","Logging stopped in this instance. Use /fl log on to resume."))
             end
             F.suppressed = true
         end
         F.ownLog = nil
     end
     F.wasLogging = logging
-    if logging and moved and inside and F.db.auto and F.db.notify then
-        F.say(T("已确认战斗日志正在记录。","Combat logging confirmed.") .. "  " .. F.logLabel())
-    end
     if not statusOnly then
         if not F.db.auto or not inside then
-            if F.ownLog and logging then
+            if F.ownLog and logging and not away(kind) then
                 local stopped = probe(false)
                 if stopped ~= false then retry(); return end
-                if not stopped then
-                    F.ownLog, F.wasLogging = nil, nil
-                    if F.db.notify then F.say(T("已停止本插件开启的战斗日志记录。", "Stopped the combat log started by ForeverLens.")) end
-                end
+                F.ownLog, F.wasLogging = nil, nil
             end
         elseif not logging and (requested or not F.suppressed) then
             local started = probe(true)
             if not started then retry(); return end
-            F.ownLog, F.wasLogging = true, true
+            F.ownLog, F.wasLogging, format = true, true, F.advancedOn()
             if F.db.notify then
-                F.say(F.advanced() and T("已开启副本战斗日志（高级模式）", "Instance combat log started (Advanced)")
-                    or T("战斗日志已开启。建议在系统设置中开启“高级战斗日志”，以记录站位与回放数据。", "Combat log started. Enable Advanced Combat Logging in System settings for position replays."))
+                F.say(F.advanced() and T("战斗日志已开启", "Combat log started")
+                    or T("战斗日志已开启，但不含站位。输入 /fl settings 打开高级战斗日志。", "Combat log started without positions. Use /fl settings to turn on Advanced Combat Logging."))
             end
         end
     end
@@ -273,11 +348,11 @@ function F.logLabel()
     local logging = F.logging()
     if logging == nil then return T("状态未知", "Status unknown") end
     if logging then
-        if F.advanced() then return T("高级日志中", "Advanced log on") end
-        return T("基础日志中", "Basic log on")
+        if F.advanced() then return T("记录中","Recording") end
+        return T("记录中 · 无站位", "Recording, no positions")
     end
     local inside = F.zone()
     if F.db.auto and F.suppressed and inside then return T("已暂停记录", "Log paused") end
     if F.db.auto and inside==false then return T("等待进本", "Waiting for instance") end
-    return T("未开启日志", "Logging off")
+    return T("未在记录", "Not recording")
 end

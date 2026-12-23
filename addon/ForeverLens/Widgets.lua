@@ -22,7 +22,15 @@ end
 local function apply(region, how)
     local r, g, b = shade(how[2])
     if how[1] == 1 then region:SetColorTexture(r, g, b, how[3] or 1)
-    elseif how[1] == 2 then region:SetTextColor(r, g, b)
+    elseif how[1] == 2 then
+        region:SetTextColor(r, g, b)
+        -- The game's own text has a shadow. On a light ground, and under dark
+        -- letters on a filled tag, it would only blur them.
+        local soft = F.db and F.db.light or how[2] == "onAccent"
+        if region.SetShadowColor then region:SetShadowColor(0, 0, 0, soft and 0 or .8) end
+    elseif how[1] == 4 then
+        region:SetColorTexture(1, 1, 1, 1)
+        region:SetGradient(how[5] and "VERTICAL" or "HORIZONTAL", CreateColor(r, g, b, how[3]), CreateColor(r, g, b, how[4]))
     else region:SetVertexColor(r, g, b, how[3] or 1) end
 end
 local function paint(region, mode, key, alpha)
@@ -35,24 +43,25 @@ end
 function K.fill(tex, key, alpha) paint(tex, 1, key, alpha) end
 function K.ink(text, key) paint(text, 2, key) end
 function K.tint(tex, key, alpha) paint(tex, 3, key, alpha) end
+-- One palette colour running from one opacity to another.
+function K.fade(tex, key, from, to, upright)
+    local how = {4, key, from, to, upright}
+    painted[tex] = how
+    apply(tex, how)
+end
 function K.retheme()
     local now = F.db and F.db.light or false
     if themed == now then return end
     themed = now
     for region, how in pairs(painted) do apply(region, how) end
 end
--- Class colour is for bars only. Names keep the text colour.
-function K.classFill(tex, row, alpha, fallback)
+function K.classRGB(row)
     local class = row and row.class
     local hex = F.db.light and class and F.palette.classLight[class]
-    local c = not hex and class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-    if c then
-        painted[tex] = nil
-        tex:SetColorTexture(c.r, c.g, c.b, alpha)
-    elseif hex then
-        painted[tex] = nil
-        tex:SetColorTexture(tonumber(hex:sub(1,2),16)/255, tonumber(hex:sub(3,4),16)/255, tonumber(hex:sub(5,6),16)/255, alpha)
-    else K.fill(tex, fallback or "power", alpha) end
+    if hex then return tonumber(hex:sub(1,2),16)/255, tonumber(hex:sub(3,4),16)/255, tonumber(hex:sub(5,6),16)/255 end
+    local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if c then return c.r, c.g, c.b end
+    return shade("power")
 end
 
 -- Every anchor is a top-left offset from the parent. The offline preview
@@ -136,16 +145,50 @@ function K.resize(box, w, h)
     end
 end
 
+-- The body text is the client's tooltip face. In Chinese and Korean that is a
+-- plain sans at 13; the title face at 12 is a thin brush script there.
+-- A name can be in any alphabet and the client keeps one file for each, so
+-- every size is a family of all of them. One file alone leaves names blank.
+local alphabets = {"roman", "korean", "simplifiedchinese", "traditionalchinese", "russian"}
+local families, dense = {}, F.locale == "zhCN" or F.locale == "zhTW" or F.locale == "koKR"
+function K.size(n)
+    n = n or 12
+    return n == 12 and dense and 13 or n
+end
+local function family(size)
+    if families[size] ~= nil then return families[size] end
+    families[size] = false
+    local base, members = GameTooltipText or GameFontNormal, {}
+    if type(CreateFontFamily) ~= "function" or not base.GetFontObjectForAlphabet then return false end
+    for i, alphabet in ipairs(alphabets) do
+        local font = F.call(base.GetFontObjectForAlphabet, base, alphabet)
+        local file = font and F.call(font.GetFont, font)
+        if type(file) ~= "string" then return false end
+        members[i] = {alphabet=alphabet, file=file, height=size, flags=""}
+    end
+    families[size] = F.call(CreateFontFamily, "ForeverLensText" .. size, members) or false
+    return families[size]
+end
+function K.font(label, size)
+    size = K.size(size)
+    local made = family(size)
+    if not (made and label.SetFontObject and pcall(label.SetFontObject, label, made)) then
+        local face = F.call((GameTooltipText or GameFontNormal).GetFont, GameTooltipText or GameFontNormal)
+        if face then label:SetFont(face, size, "") end
+    end
+    -- A font object brings its own colour.
+    if painted[label] then apply(label, painted[label]) end
+end
+function K.families() return families end
 function K.text(parent, x, y, w, h, value, size, key, align, wrap)
     local s = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     s:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
-    local face = GameFontNormal:GetFont()
-    if face then s:SetFont(face, size or 12, "") end
+    K.font(s, size)
     s:SetSize(w, h)
     s:SetJustifyH(align or "LEFT")
     s:SetJustifyV("MIDDLE")
     s:SetWordWrap(wrap or false)
-    if s.SetShadowOffset then s:SetShadowOffset(0, 0) end
+    if s.SetShadowOffset then s:SetShadowOffset(1, -1) end
     K.ink(s, key or "text")
     s:SetText(value or "")
     return s
@@ -184,7 +227,6 @@ local function estimate(value, size)
     return total*size
 end
 function K.measure(value, size)
-    size = size or 12
     if not probe then
         probe = UIParent:CreateFontString(nil, "BACKGROUND", "GameFontNormal")
         probe:Hide()
@@ -192,12 +234,11 @@ function K.measure(value, size)
     local width
     local read = probe.GetUnboundedStringWidth or probe.GetStringWidth
     if read then
-        local face = GameFontNormal:GetFont()
-        if face then probe:SetFont(face, size, "") end
+        K.font(probe, size)
         probe:SetText(value)
         width = F.number(F.call(read, probe))
     end
-    if not width or width <= 0 then width = estimate(value, size) end
+    if not width or width <= 0 then width = estimate(value, K.size(size)) end
     return math.ceil(width)
 end
 
@@ -213,7 +254,7 @@ function K.fit(label, value, width, size)
         for part in (value .. "\n"):gmatch("(.-)\n") do
             lines = lines+math.max(1, math.ceil(K.measure(part, size)/(width*.93)))
         end
-        tall = lines*(size+3)
+        tall = lines*(K.size(size)+3)
     end
     return math.ceil(tall)
 end
@@ -232,6 +273,11 @@ function Icon:Move(x, y)
     self.x, self.y = x, y
     K.put(self.edge, self.parent, x, y, self.size, self.size)
     inset(self)
+end
+function Icon:Resize(size, x, y)
+    if self.size == size then return end
+    self.size = size
+    self:Move(x, y)
 end
 function Icon:File(file)
     self.tex:SetTexture(file or 134400)
@@ -253,6 +299,7 @@ function Icon:Boss(boss)
     if not boss then
         self.tex:SetTexture(F.icon)
         self.tex:SetTexCoord(0, 1, 0, 1)
+    elseif boss.stock then self:File(132594)
     elseif boss.face then self:Tile("RaidFaces", boss.face-1, 8, 4)
     else
         local n = boss.portrait-1
@@ -267,7 +314,61 @@ function K.icon(parent, x, y, size, layer)
     icons[#icons+1] = ic
     return ic
 end
+-- An instance picture that fades into the page. It is drawn behind text, so
+-- the side the text sits on is always clear.
+function K.scene(parent, x, y, w, h, strength)
+    local tex = parent:CreateTexture(nil, "BACKGROUND")
+    K.put(tex, parent, x, y, w, h)
+    local veil = K.block(parent, x, y, w, h, nil, "BORDER")
+    return {tex=tex, veil=veil, ratio=w/h, strength=strength or .6}
+end
+function K.paintScene(scene, zone)
+    local shown = zone and zone.texture and true or false
+    scene.tex:SetShown(shown)
+    scene.veil:SetShown(shown)
+    if not shown then return end
+    local span = math.min(1, zone.aspect/scene.ratio)
+    local top = (1-span)*zone.y
+    local inset = (1-math.min(1, scene.ratio/zone.aspect))*.5
+    scene.tex:SetTexture(zone.texture)
+    scene.tex:SetTexCoord(inset, 1-inset, top, top+span)
+    local a = F.db.light and scene.strength*.75 or scene.strength
+    scene.tex:SetGradient("HORIZONTAL", CreateColor(1,1,1,0), CreateColor(1,1,1,a))
+    K.fade(scene.veil, "ground", 1, 0, true)
+end
+-- A filled tag: the colour says the outcome before the word is read. One
+-- that has more to say needs a frame that notices the cursor.
+function K.pill(parent, x, y, h, hover)
+    local box = K.frame(hover and "Button" or "Frame", parent, x, y, 40, h)
+    box.bg = K.block(box, 0, 0, 40, h, "surface")
+    box.caption = K.text(box, 0, 0, 40, h, "", 12, "muted", "CENTER")
+    if hover then
+        box:SetScript("OnEnter", K.enter)
+        box:SetScript("OnLeave", K.leave)
+        box:SetScript("OnHide", K.leave)
+    end
+    return box
+end
+function K.paintPill(box, value, key, solid)
+    local w = K.measure(value, 12)+12
+    K.resize(box, w, box:GetHeight())
+    K.put(box.caption, box, 0, 0, w, box:GetHeight())
+    solid = solid and key ~= "muted"
+    K.say(box.caption, value, solid and "onAccent" or key)
+    K.fill(box.bg, key == "muted" and "surface" or key, (solid or key == "muted") and 1 or .16)
+    return w
+end
+-- A figure with its label under it.
+function K.tile(parent, x, y, w, h, label, action)
+    local b = K.button(parent, x, y, w, h, "", action, nil, "plain")
+    b.back = K.block(b, 0, 0, w, h, "panel")
+    b.value = K.text(b, 4, math.floor(h/2)-17, w-8, 18, "", 15, "text", "CENTER")
+    b.label = K.elide(K.text(b, 2, math.floor(h/2)+2, w-4, 15, label, 12, "muted", "CENTER"))
+    return b
+end
 -- White line art from the glyph sheet, tinted with a palette key.
+K.metricGlyph = {DamageDone=16, HealingDone=17, DamageTaken=18, Absorbs=19, Interrupts=20, Dispels=21, Deaths=22, AvoidableDamageTaken=23}
+K.metricTone = {DamageDone="gold", HealingDone="green", DamageTaken="red", Absorbs="power", Interrupts="accent", Dispels="accent", Deaths="red", AvoidableDamageTaken="red"}
 K.glyphs = {caret=9, settings=10, check=11, fold=12, prev=13, next=14, search=15, refresh=29, close=30}
 function K.reglyph(tex, name)
     local index = K.glyphs[name] or name
@@ -314,13 +415,16 @@ local function nativeItem(tip, set, value, id)
     end
     return true
 end
+local function own(tip, b) return pcall(tip.SetOwner, tip, b, b.tipSide or "ANCHOR_RIGHT") end
 local function showTip(b)
     local tip = GameTooltip
-    if not tip or not pcall(tip.SetOwner, tip, b, b.tipSide or "ANCHOR_RIGHT") then return end
+    if not tip or not own(tip, b) then return end
     pointed, tipText, tipItem = b, b.tip, inspectItem(b)
     local native = tipItem and (nativeItem(tip, tip.SetItemByID, tipItem, tipItem)
-        or nativeItem(tip, tip.SetHyperlink, "item:" .. tipItem, tipItem))
+        or own(tip, b) and nativeItem(tip, tip.SetHyperlink, "item:" .. tipItem, tipItem))
     if not native then
+        -- An item the client has no data for hides the tooltip, and hiding drops its owner.
+        if tipItem then own(tip, b) end
         F.call(tip.ClearLines, tip)
         F.call(tip.SetText, tip, tipText, 1, .92, .75, 1, true)
         if tipItem and (tip.SetItemByID or tip.SetHyperlink) then b:loadDetails() end
@@ -347,7 +451,6 @@ local function enter(b)
     if b.tip and GameTooltip then showTip(b) end
 end
 K.enter, K.leave = enter, leave
-function K.pointed() return pointed end
 function K.forgetItem(id)
     if pointed and pointed.itemID == id then tipItem = nil end
 end
@@ -465,10 +568,11 @@ function K.search(parent, right, y, w, h, hint, changed, submit)
     local box = K.frame("EditBox", field, 22, 0, w-h-21, h)
     field.search, field.query = box, ""
     box:SetAutoFocus(false)
-    box:SetFont(GameFontNormal:GetFont(), 12, "")
+    K.font(box, 12)
     -- A field without a template types in white, which the light theme cannot show.
     K.ink(box, "text")
-    box:SetMaxLetters(56)
+    -- The longest item name in any language has 68 letters.
+    box:SetMaxLetters(80)
     field.clear = K.iconButton(field, w-h+1, 1, h-2, "close", function()
         box:SetText("")
         box:SetFocus()

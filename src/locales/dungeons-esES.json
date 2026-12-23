@@ -21,7 +21,7 @@
   ],
   "231": [
     "Aleja al jefe del tótem para dejar espacio libre.",
-    "Mientras dure la protección contra el fuego, usa otro tipo de daño. Interrumpe la explosión de magma.",
+    "Mientras dure la protección contra el fuego, usa otro tipo de daño. Interrumpe Explosión de arrabio.",
     "Disipa Choque de llamas si puedes. Vigila a quienes estén junto al tótem."
   ],
   "232": [
@@ -391,7 +391,7 @@
   ],
   "586": [
     "En forma de serpiente, mantén la posición y reduce el daño de los golpes mientras dure el veneno.",
-    "Interrumpe el sueño del druida y reserva el siguiente corte para Toque de sanación.",
+    "Interrumpe Somnolencia del druida y reserva el siguiente corte para Toque de sanación.",
     "Pide que disipen el sueño si te afecta. En forma de serpiente, cubre al tanque envenenado."
   ],
   "587": [
@@ -621,7 +621,7 @@
   ],
   "2774": [
     "Recoge al espíritu antes de que alcance a los de distancia.",
-    "Interrumpe Sanación en cadena y pasa a la invocación.",
+    "Interrumpe Curación en cadena y pasa a la invocación.",
     "Cuando aparezca un espíritu, vigila el daño en ambos frentes."
   ],
   "2775": [
@@ -641,12 +641,12 @@
   ],
   "2778": [
     "Mantén la posición lejos del grupo de distancia.",
-    "Interrumpe el rayo en cadena. Espera a que termine Pureza para atacar con todo.",
+    "Interrumpe Descarga en cadena. Espera a que termine Pureza para atacar con todo.",
     "Vigila el maná y disipa Renovar si puedes."
   ],
   "2779": [
     "Sal del suelo en llamas y mantén a Thalnos lejos del sanador.",
-    "Interrumpe el pilar de fuego. Usa los cortes sobrantes en Descarga de las Sombras.",
+    "Interrumpe Pica llameante. Usa los cortes sobrantes en Descarga de las Sombras.",
     "Cura fuera de la nova y disipa Choque de llamas."
   ],
   "2780": [
@@ -721,7 +721,7 @@
   ],
   "2797": [
     "Despeja la calle antes de abrir la caja de tabaco. Recibe a Ezra y dirige el aliento hacia la calle vacía. Evita el cono.",
-    "Quédate detrás e interrumpe Aliento de llamas si puedes.",
+    "Quédate detrás e interrumpe Aliento de llamarada si puedes.",
     "Sal del humo sin pasar por delante de él."
   ],
   "2798": [
@@ -1055,9 +1055,9 @@
     "Llena la salud del tanque antes del aturdimiento y llévale los enemigos sueltos."
   ],
   "3479": [
-    "Al borde de la muerte, el trol se vuelve una serpiente con salud completa. Guarda recursos para otra barra. Revisa tu salud antes de Drench y sujeta a la serpiente.",
+    "Al borde de la muerte, el trol se vuelve una serpiente con salud completa. Guarda recursos para otra barra. Revisa tu salud antes de Empapar y sujeta a la serpiente.",
     "Reserva un corte para Miedo. Ayuda a quitar el veneno de inmediato.",
-    "Llena la salud del tanque entre usos de Drench. Cura el daño de Diluvio y luego prioriza quitar el veneno."
+    "Llena la salud del tanque entre usos de Empapar. Cura el daño de Diluvio y luego prioriza quitar el veneno."
   ],
   "3480": [
     "Atrae a Espinasal a solas y colócate antes de que desgarre los tendones.",

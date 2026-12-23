@@ -10,7 +10,7 @@ const { addonVersion: version } = pkg
 
 const folder = new URL('../release/ForeverLens-' + version + '-submission/', import.meta.url)
 const start = new URL('Start.html', folder)
-const zip = 'ForeverLens-Store-' + version + '.zip'
+const zip = 'ForeverLens-Addon-' + version + '.zip'
 const sha = createHash('sha256').update(readFileSync(new URL(zip, folder))).digest('hex')
 // Check every file and the case-sensitive order independently of Python's path sort.
 const material = readdirSync(folder).filter((name) => name !== 'SHA256SUMS').sort()
@@ -97,10 +97,10 @@ try {
     await page.locator('#zoom').click()
     await page.locator('#large').evaluate((img) => img.decode())
     const tips = page.locator('#facts')
-    // The first page holds eighteen drops in two columns. Three are not gear and carry no details.
+    // The first page holds twenty drops in two columns. The three set tokens carry no details.
     const first = 3
-    const entries = bossLoot(3349, locale).slice(first, 18)
-    assert.equal(entries.length, 15)
+    const entries = bossLoot(1084, locale).slice(first, 20)
+    assert.equal(entries.length, 17)
     assert.equal(await page.locator('#items button').count(), entries.length)
     for (const [i, item] of entries.entries()) {
       const button = page.locator('#items [data-item="' + item.id + '"]')
@@ -114,7 +114,7 @@ try {
         const r = el.getBoundingClientRect(), img = document.querySelector('#large').getBoundingClientRect()
         const column = index % 2, row = Math.floor(index / 2)
         return Math.abs((r.left-img.left)/img.width - (209 + column * 306) / 820) < .012 &&
-          Math.abs((r.top+r.height/2-img.top)/img.height - (133 + row * 36) / 554) < .013
+          Math.abs((r.top+r.height/2-img.top)/img.height - (143 + row * 36) / 554) < .013
       },first + i), 'Loot trigger must align with the row shown in the PNG')
       assert.ok(await tips.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
       // The details never cover the row they describe.

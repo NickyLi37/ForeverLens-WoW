@@ -1,4 +1,4 @@
-// Run after building either variant of the addon. Chromium approximates the
+// Run after building the addon. Chromium approximates the
 // client fonts. Use addonPreview.mjs to inspect colours and spacing separately.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -69,7 +69,7 @@ try {
   )
   let total = 0
   const failures = new Map()
-  for (const { locale, store, rows, layout } of results) {
+  for (const { locale, rows, layout } of results) {
     // Found in Lua: a text box outside the window, or two boxes sharing space.
     for (const [view, kind, text] of layout)
       failures.set(JSON.stringify([locale, kind, text]), { locale, view, [kind]: text })
@@ -86,7 +86,7 @@ try {
       }
     }
     total += rows.length * scales.length
-    console.log(locale, store ? 'store' : 'private', rows.length, 'text boxes')
+    console.log(locale, rows.length, 'text boxes')
   }
   console.log(total, 'text measurements across', scales.map((s) => s * 100 + '%').join(', '))
   for (const issue of failures.values()) console.error(JSON.stringify(issue))

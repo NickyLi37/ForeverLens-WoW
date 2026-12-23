@@ -162,17 +162,3 @@ for (const [i, path] of [...controls, ...symbols].entries()) {
   blit(glyphs, 9 + i, raster(32, 32, line))
 }
 await texture('Glyphs', 512, 64, glyphs)
-// Two alpha tiles for the mask comparison on the /fl lab page: a circle and a
-// rounded square, away from the corner so the test uses real atlas coordinates.
-// The panel itself draws no masks.
-const shapes = [
-  [2, 2, 60, 60, 30],
-  [66, 2, 60, 60, 8],
-]
-const panels = shapes
-  .map(
-    ([x, y, w, h, radius]) =>
-      `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${radius}" fill="white"/>`,
-  )
-  .join('')
-await texture('Shapes', 128, 64, raster(128, 64, panels))

@@ -2,6 +2,7 @@
 local _, F = ...
 if not F.active then return end
 local T = F.T
+local unpack = unpack or table.unpack
 function F.sample()
     local s = {
         name = T("月蚀女祭司", "Priestess of the Eclipse"), demo = true, result = "wipe",
@@ -84,19 +85,22 @@ function F.sample()
     row("DamageTaken",2,54860,{melee(44730), star(10130)})
     row("DamageTaken",9,41320,{melee(33900), star(7420)})
     row("AvoidableDamageTaken",2,10130,{star(10130)})
+    -- Health in a recap is the health at the moment of the hit, as the game reports it.
+    local depths = {{7400, 3350, 2.2}, {6900, 2980, 2.6}, {7100, 5160, 3.1}}
     for i, who in ipairs({1,3,4}) do
-        local n = 9400-i*235
-        row("DamageTaken",who,n,{star(n)})
+        local n, top, held, gap = 9400-i*235, unpack(depths[i])
+        local function mark(m) return cast(1271351, T("月光印记","Lunar Mark"), m) end
+        row("DamageTaken",who,n+420,{star(n), mark(420)})
         row("AvoidableDamageTaken",who,n,{star(n)})
-        -- Health before each event, as in the client's death recap.
-        local fatal, heal, prior = star(3800-i*75), flash(1550), star(n-3800+i*75)
-        fatal.hit, fatal.delta, fatal.fatal, fatal.lethal, fatal.over = true, 0, true, true, 375
-        fatal.hp = fatal.amount - fatal.over
-        heal.heal, heal.delta, heal.hp = true, 1.3, fatal.hp - heal.amount
-        prior.hit, prior.delta, prior.hp = true, 2.2, heal.hp + prior.amount
-        for _, e in ipairs({fatal, heal, prior}) do e.share, e.by = e.hp/7400, not e.heal and s.name or nil end
-        local d = row("Deaths",who,1,{fatal,heal,prior},76+i*1.7)
-        d.lastHit = fatal
+        local fatal = star(held+375)
+        local prior = star(n-held-375)
+        local first = mark(420)
+        fatal.hit, fatal.delta, fatal.hp, fatal.fatal, fatal.lethal, fatal.over = true, 0, held, true, true, 375
+        prior.hit, prior.delta, prior.hp = true, gap, top-420
+        first.hit, first.delta, first.hp = true, gap+1.9, top
+        for _, e in ipairs({fatal, prior, first}) do e.share, e.by = e.hp/top, s.name end
+        local d = row("Deaths",who,1,{fatal,prior,first},76+i*1.7)
+        d.lastHit, d.top = fatal, top
     end
     row("AvoidableDamageTaken",9,7420,{star(7420)})
     for _, hit in ipairs({{15,6240},{13,5880},{16,3120}}) do

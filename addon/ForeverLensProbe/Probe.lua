@@ -6,12 +6,14 @@ local locale = GetLocale()
 local header = "FLP1:1.60.1.71542"
 local supported = header == "FLP1:" .. version .. "." .. tostring(build)
 local map, encounter, npc = 2959, 3312, 246931
-local controls = {1156, 5191, 5192, 5193, 5194, 6473, 11946, 13164}
+local controls = {1156, 5191, 5192, 5193, 5194, 6473, 11815, 11946}
 local missing = {
-    zhCN = {278990},
-    zhTW = {22345, 278459, 278488, 278608, 278613, 278655, 278678, 278913, 278917,
-        278922, 278923, 278924, 278925, 278926, 278946, 278951, 278956, 278970,
-        278973, 278985, 278986, 278988, 278990, 280573},
+    zhCN = {249523, 278990, 280603},
+    zhTW = {22345, 249523, 278452, 278459, 278488, 278608, 278613, 278655, 278678, 278685,
+        278913, 278915, 278917, 278922, 278923, 278924, 278925, 278926, 278946,
+        278948, 278951, 278956, 278970, 278972, 278973, 278974, 278985, 278986,
+        278987, 278988, 278989, 278990, 278991, 279863, 280573, 280603, 286639,
+        286995, 287035, 287038, 287039, 287042, 287043, 287046},
 }
 local function message(cn, tw, en)
     print("ForeverLens · " .. (locale == "zhCN" and cn or locale == "zhTW" and tw or en))
@@ -73,9 +75,11 @@ local function nameFor(id)
         or linkID(link) ~= id or type(name) ~= "string" or #name > 180
         or not name:find("[\228-\233]") or name:find('[%z\1-\31\127|<>\\":;%[%]]')
         or (id == 22345 and (name == "重生圖騰" or name == "重生图腾"))
-        or type(slot) ~= "string" or not slot:match("^INVTYPE_[A-Z0-9]+$")
+        or type(slot) ~= "string" or slot ~= "" and not slot:match("^INVTYPE_[A-Z0-9_]+$")
         or type(quality) ~= "number" or type(level) ~= "number"
         or type(texture) ~= "number" or type(class) ~= "number" or type(sub) ~= "number" then return end
+    -- Clients name what is not worn in either way.
+    if slot == "" then slot = "INVTYPE_NON_EQUIP_IGNORE" end
     local key = locale .. ":" .. id
     keep(key, table.concat({key, quality, level, slot, texture, class, sub, name}, ":"))
     return true

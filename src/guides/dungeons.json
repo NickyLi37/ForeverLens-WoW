@@ -159,7 +159,7 @@
   },
   "2797": {
     "tank": ["清空烟草箱旁的街道，等你站好再开箱。把喷火的方向带向空街。", "Clear the street before opening the tobacco box. Keep out of the breath cone. Catch Ezra and aim the breath down the empty street."],
-    "dps": ["站背后，能断就断火焰吐息。", "Stay behind and interrupt Flame Breath if possible."],
+    "dps": ["站背后，能断就断火息术。", "Stay behind and interrupt Flame Breath if possible."],
     "heal": ["离开烟雾弹范围，挪动时别穿过正面。", "Leave the smoke without crossing his front."],
     "focus": [
       ["火息术", "Flame Breath"]
@@ -674,10 +674,10 @@
   },
   "343": {
     "tank": ["拉在祭坛附近，别挡住治疗的视线。", "Keep the fight near the altar with a clear healing lane."],
-    "dps": ["献祭优先断，远程离开近身伤害范围。", "Kick Sacrifice first. Ranged stay outside Intense Pain."],
+    "dps": ["牺牲优先断，远程离开近身伤害范围。", "Kick Sacrifice first. Ranged stay outside Intense Pain."],
     "heal": ["站到能看见祭坛的位置。祭坛一亮就看谁被拉了上去，先用快疗稳住他。", "As soon as someone is pulled up, use a fast heal."],
     "focus": [
-      ["献祭", "Sacrifice"],
+      ["牺牲", "Sacrifice"],
       ["剧烈痛楚", "Intense Pain"]
     ],
     "sources": ["d343", "w-dire-maul-east"]
@@ -931,9 +931,9 @@
   "231": {
     "tank": ["拉离图腾，让远程有地方站。", "Pull away from the totem to free space."],
     "dps": ["远程先点掉灼热图腾，留打断给熔火爆裂。罗格雷恩有火焰防护时换一种伤害打。", "Switch from fire during Fire Ward and kick Molten Blast."],
-    "heal": ["火焰震击能驱就驱，靠近图腾的人重点看。", "Clear Flame Shock if possible. Watch anyone near the totem."],
+    "heal": ["烈焰震击能驱就驱，靠近图腾的人重点看。", "Clear Flame Shock if possible. Watch anyone near the totem."],
     "focus": [
-      ["火焰震击", "Flame Shock"],
+      ["烈焰震击", "Flame Shock"],
       ["熔火爆裂", "Molten Blast"]
     ],
     "sources": ["d231", "w-blackrock-depths"]
@@ -1083,7 +1083,7 @@
   },
   "2790": {
     "tank": ["把大帝拉离公主，尽量在眩晕前开减伤。", "Keep Dagran apart from Moira. Mitigate before a stun when possible."],
-    "dps": ["大帝开火焰化身，停攻击法术，物理继续打。要救公主就只打断她的治疗，别误伤她。", "Use physical damage during Avatar. Keep stopping Moira’s heals."],
+    "dps": ["大帝开烈焰化身，停攻击法术，物理继续打。要救公主就只打断她的治疗，别误伤她。", "Use physical damage during Avatar. Keep stopping Moira’s heals."],
     "heal": ["让坦克保持高血量，眩晕期间连续补。", "Top the tank and chain heals through the stun."],
     "focus": [
       ["烈焰化身", "Avatar of Flame"],
@@ -1114,7 +1114,7 @@
     "dps": ["能断沉睡就断，换目标时收一下仇恨。", "Stop Slumber if possible and ease off during a target change."],
     "heal": ["远离践踏，看见主坦睡着就切到接怪的人。", "Stay beyond Stomp and switch heals to the backup during sleep."],
     "focus": [
-      ["酸性吐息", "Acid Breath"],
+      ["酸息术", "Acid Breath"],
       ["战争践踏", "War Stomp"]
     ],
     "sources": ["d3584", "w-sunken-temple"]
@@ -1124,7 +1124,7 @@
     "dps": ["等目标进位再打，远程别引到旁边那只。", "Wait for positioning. Avoid pulling the other drake."],
     "heal": ["站侧面，别为了追坦克穿过另一个龙头。", "Heal from the side without crossing a second breath cone."],
     "focus": [
-      ["酸性吐息", "Acid Breath"]
+      ["酸息术", "Acid Breath"]
     ],
     "sources": ["d3585", "w-sunken-temple"]
   },
@@ -1133,7 +1133,7 @@
     "dps": ["靠侧面打指定目标，别站在另一个龙头前。", "Attack the marked flank. Stay clear of the other drake’s head."],
     "heal": ["找能看见两边的位置，先救吃到双吐息的人。", "Find sight to both sides and cover anyone caught by both breaths."],
     "focus": [
-      ["酸性吐息", "Acid Breath"]
+      ["酸息术", "Acid Breath"]
     ],
     "sources": ["d3586", "w-sunken-temple"]
   },
@@ -1142,7 +1142,7 @@
     "dps": ["等它离开巡逻线再开打。", "Wait for the drake to leave its patrol path."],
     "heal": ["站侧面躲吐息，别让击退把你和坦克隔开。", "Stay on a flank with room to follow a knockback."],
     "focus": [
-      ["酸性吐息", "Acid Breath"]
+      ["酸息术", "Acid Breath"]
     ],
     "sources": ["d3587", "w-sunken-temple"]
   },
@@ -1151,7 +1151,7 @@
     "dps": ["从侧后方打，击退后先看龙头。", "Attack the flank. Recheck facing after a knockback."],
     "heal": ["治疗位别站在坦克身后，会一起吃吐息。", "Stand off the tank’s line to avoid Acid Breath."],
     "focus": [
-      ["酸性吐息", "Acid Breath"]
+      ["酸息术", "Acid Breath"]
     ],
     "sources": ["d3588", "w-sunken-temple"]
   },
@@ -1178,7 +1178,7 @@
   },
   "3410": {
     "tank": ["尽量稳在一处，暴风雪时给近战让路。", "Keep a steady position and leave melee a way out."],
-    "dps": ["先控好随从，两人轮流断寒冰箭雨。暴风雪落地就走，被冰环定在里面马上请人解。", "Stop Frostbolt Volley first. Ranged stay outside melee."],
+    "dps": ["先控好随从，两人轮流断连发寒冰箭。暴风雪落地就走，被冰环定在里面马上请人解。", "Stop Frostbolt Volley first. Ranged stay outside melee."],
     "heal": ["先救冻在雪里的人，解控后再抬团血。", "Free and heal anyone frozen in the storm before topping the group."],
     "focus": [
       ["连发寒冰箭", "Frostbolt Volley"],
@@ -1445,7 +1445,7 @@
     "heal": ["坦克身上火焰易伤及时解，防连着吃火伤。", "Remove fire vulnerability before the next fire hit."],
     "focus": [
       ["火焰新星", "Fire Nova"],
-      ["火焰震击", "Flame Shock"]
+      ["烈焰震击", "Flame Shock"]
     ],
     "sources": ["d552", "w-uldaman", "m-uldaman"]
   },
@@ -1567,7 +1567,7 @@
     "heal": ["队友脱控马上抬血，别被暗影箭打倒。", "Top freed allies before a bolt lands."],
     "focus": [
       ["治疗术", "Heal"],
-      ["支配心智", "Dominate Mind"],
+      ["统御意志", "Dominate Mind"],
       ["暗影箭", "Shadow Bolt"]
     ],
     "sources": ["d2783", "w-razorfen-downs", "m-razorfen-downs"]
@@ -1662,12 +1662,12 @@
   },
   "2779": {
     "tank": ["避开烧起来的地面，别带首领贴治疗。", "Move off burning ground and keep Thalnos off the healer."],
-    "dps": ["远程分站墓室两侧，打断火柱。脚下起火就横移，别退进火焰新星的范围。", "Stop Flame Spike and spend spare kicks on Shadow Bolt."],
-    "heal": ["站在新星外，清火焰震击。", "Heal outside the nova. Clear Flame Shock."],
+    "dps": ["远程分站墓室两侧，打断烈焰尖刺。脚下起火就横移，别退进火焰新星的范围。", "Stop Flame Spike and spend spare kicks on Shadow Bolt."],
+    "heal": ["站在新星外，清烈焰震击。", "Heal outside the nova. Clear Flame Shock."],
     "focus": [
       ["火焰新星", "Fire Nova"],
       ["暗影箭", "Shadow Bolt"],
-      ["火焰震击", "Flame Shock"]
+      ["烈焰震击", "Flame Shock"]
     ],
     "sources": ["d2779", "w-scarlet-monastery-graveyard"]
   },
@@ -1743,7 +1743,7 @@
     "dps": ["打断优先给心控，剩下的再断暗影箭。", "Reserve a kick for domination before Shadow Bolt."],
     "heal": ["队友被心控先解魔法。自己中招就请队友短控，别用伤害硬打。", "Dispel missed controls and cover the freed player."],
     "focus": [
-      ["支配心智", "Dominate Mind"],
+      ["统御意志", "Dominate Mind"],
       ["暗影箭", "Shadow Bolt"]
     ],
     "sources": ["d2775", "w-razorfen-kraul", "m-razorfen-kraul"]
@@ -2322,7 +2322,7 @@
   "3408": {
     "tank": ["上尉是路上的稀有，没遇到就继续走。看见他先等巡逻离开，再单拉到清过的地方。", "Isolate the captain on cleared ground facing away from allies, and watch for target switches or charges."],
     "dps": ["等上尉走出怪群再打。第一次碰见他，先试试读条能否打断，别隔着巡逻怪追。", "Watch for enemy casts to interrupt and manage threat carefully without pulling nearby packs."],
-    "heal": ["站到能看见整段退路的位置。具体技能还有待核实，先看队友中了哪一类减益再驱散。", "Keep range and line of sight, reacting with spot heals or dispels as actual damage and debuffs appear."],
+    "heal": ["站到能看见整段退路的位置。队友中了减益，先看是哪一类再驱散。", "Keep range and line of sight, reacting with spot heals or dispels as actual damage and debuffs appear."],
     "status": "route",
     "sources": ["captain", "d3408"]
   },

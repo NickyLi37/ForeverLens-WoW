@@ -5,7 +5,7 @@ if not F.active then return end
 local T, K, ui = F.T, F.kit, F.ui
 local actions = {}
 F.sections.Actions = actions
-local pool = 17
+local wide, pool = 390, 19
 
 -- A refresh replaces every row table, so an open member is remembered by who it is.
 local function mark(key, row)
@@ -20,36 +20,35 @@ local function column(v, x, key)
         ui.unfolded[id] = not ui.unfolded[id] or nil
         F.draw()
     end
-    c.title = K.text(v, x, 0, 392, 20, "", 12, "secondary")
-    K.line(v, x, 19, 392)
-    local card = K.panel(v, x, 28, 392, 126, "panel", "line")
+    K.glyph(v, K.metricGlyph[key], x, 3, 13, K.metricTone[key])
+    c.title = K.text(v, x+18, 0, 240, 18, F.metric[key].label, 13)
+    c.count = K.text(v, x+260, 0, wide-260, 18, "", 13, "text", "RIGHT")
+    K.line(v, x, 19, wide)
+    -- The alarm: a key cast that got through, or a debuff nobody removed.
+    local card = K.panel(v, x, 28, wide, 60, "panel")
     c.card = card
-    card.icon = K.icon(card, 10, 10, 24)
-    card.label = K.text(card, 42, 7, 340, 15, key == "Interrupts" and T("需要复核的读条","Cast to check")
-        or T("需要复核的减益","Debuff to check"), 12, "faint")
-    card.name = K.elide(K.text(card, 42, 23, 200, 17, "", 13, "gold"))
-    card.ids = K.elide(K.text(card, 42, 23, 140, 17, "", 12, "faint"))
-    card.number = K.text(card, 10, 46, 40, 24, "", 18)
-    card.unit = K.text(card, 50, 48, 332, 22, "", 12, "secondary")
-    card.advice = K.text(card, 10, 72, 372, 32, "", 12, "secondary", "LEFT", true)
-    card.sign = K.text(card, 10, 105, 372, 17, "", 12, "gold", "LEFT", true)
+    card.side = K.block(card, 0, 0, 3, 60, "gold", "ARTWORK")
+    card.icon = K.icon(card, 12, 10, 24)
+    card.name = K.elide(K.text(card, 46, 7, 200, 17, "", 13, "gold"))
+    card.note = K.text(card, 250, 7, wide-262, 17, "", 12, "secondary", "RIGHT")
+    card.advice = K.text(card, 46, 26, wide-58, 32, "", 12, "secondary", "LEFT", true)
     for i = 1, pool do
-        local b = K.memberRow(v, x, 0, 388, 20, {{312, 52}}, toggle)
-        b.fold = K.glyph(b, "next", 372, 5, 10, "faint")
+        local b = K.memberRow(v, x, 0, wide-4, 20, {{310, 52}}, toggle)
+        b.fold = K.glyph(b, "next", wide-20, 5, 10, "faint")
         c.rows[i] = b
     end
-    c.thumb = K.thumb(v, x+389, 28, 340)
-    c.empty = K.text(v, x+12, 60, 368, 50, "", 12, "muted", "CENTER", true)
+    c.thumb = K.thumb(v, x+wide-3, 28, 340)
+    c.empty = K.text(v, x, 28, wide, 24, "", 12, "muted")
     return c
 end
 function actions.create(parent)
-    local v = K.frame("Frame", parent, 0, 0, 796, 373)
+    local v = K.frame("Frame", parent, 0, 0, 796, K.bodyTall)
     v.Interrupts = column(v, 0, "Interrupts")
-    v.Dispels = column(v, 404, "Dispels")
+    v.Dispels = column(v, 406, "Dispels")
     -- Each half scrolls on its own; the cursor decides which. The rows
     -- listen too, so it works whichever frame the client hands the wheel to.
     for _, c in ipairs({v.Interrupts, v.Dispels}) do
-        c.zone = K.frame("Frame", v, c.x, 0, 392, 373)
+        c.zone = K.frame("Frame", v, c.x, 0, wide, K.bodyTall)
         local function scroll(delta)
             local target = K.clamp((ui.actionOffset[c.key] or 0)+delta*3, c.visible or pool, c.total or 0)
             if target == (ui.actionOffset[c.key] or 0) then return end
@@ -61,78 +60,52 @@ function actions.create(parent)
     end
     return v
 end
--- A key cast that damaged you was let through at least once. No damage
--- proves nothing: you may have been dead, out of range or shielded.
-local function slipped(s, entry)
-    if not entry.spells then return false end
-    for _, row in ipairs(s.stats.DamageTaken.rows) do
-        if row.mine then
-            for _, e in ipairs(F.details(s, "DamageTaken", row)) do
-                for _, id in ipairs(entry.spells) do
-                    if e.spell == id then return true end
-                end
-            end
-        end
-    end
-    return false
-end
-local function render(v, c, s)
+local function render(v, c, s, alarms)
     local key, meta, data = c.key, F.metric[c.key], s.stats[c.key]
     local rows = data.rows
-    if not data.known then
-        c.title:SetText(meta.label .. "  ·  " .. T("客户端未提供此项统计","Metric unavailable"))
-    elseif data.partial then
-        c.title:SetText(meta.label .. T("  部分数据","  Partial"))
-    else
-        c.title:SetText(meta.label .. "  ·  " .. string.format(T("成功 %d 次","%d successful"), data.total)
-            .. "  ·  " .. string.format(T("%d 人出手","Players: %d"), #rows))
+    -- A list of which nothing can be read is unknown, not zero.
+    local some = data.known and (data.total > 0 or not data.partial)
+    K.say(c.count, some and F.whole(data.total) or "—", some and data.partial and "gold" or "text")
+    local alarm
+    for _, item in ipairs(alarms) do
+        if item.key == key then alarm = item; break end
     end
-    local entry
-    for _, item in ipairs(s.review.rows) do
-        if item.row.check and item.key == key then entry = item; break end
+    local card, top = c.card, 28
+    card:SetShown(alarm ~= nil)
+    if alarm then
+        card.icon:File(alarm.icon)
+        local span = K.measure(alarm.note, 12)+2
+        K.put(card.note, card, wide-12-span, 7, span, 17)
+        card.note:SetText(alarm.note)
+        K.put(card.name, card, 46, 7, wide-64-span, 17)
+        card.name:SetText(alarm.name)
+        local tall = K.fit(card.advice, alarm.advice, wide-58, 12)
+        card.advice:SetHeight(tall)
+        tall = math.max(44, 34+tall)
+        K.resize(card, wide, tall)
+        card.side:SetHeight(tall)
+        top = 28+tall+8
     end
-    local card = c.card
-    card:SetShown(entry ~= nil)
-    if entry then
-        card.icon:File(entry.row.icon)
-        local span = math.min(K.measure(entry.name, 13)+4, 230)
-        K.put(card.name, card, 42, 23, span, 17)
-        card.name:SetText(entry.name)
-        K.put(card.ids, card, 48+span, 23, 330-span, 17)
-        card.ids:SetText(entry.ids)
-        local number = entry.count and F.whole(entry.count) or "—"
-        span = K.measure(number, 18)+6
-        K.put(card.number, card, 10, 46, span, 24)
-        card.number:SetText(number)
-        K.put(card.unit, card, 12+span, 48, 370-span, 22)
-        card.unit:SetText(not entry.count and F.copy.missingStat
-            or key == "Interrupts" and T("次成功打断，全场所有目标合计","successful interrupts, all targets")
-            or T("次成功驱散，全场所有目标合计","successful dispels, all targets"))
-        -- The advice and the line under it wrap; the card is as tall as they need.
-        local y = 72
-        local tall = K.fit(card.advice, entry.advice or "", 372, 12)
-        K.put(card.advice, card, 10, y, 372, tall)
-        y = y+tall+4
-        local sign = F.copy.dispelNote
-        if key == "Interrupts" then
-            sign = slipped(s, entry) and T("它对你造成过伤害，至少放出来过一次。","It damaged you, so it got through at least once.") or ""
-        end
-        K.ink(card.sign, key == "Interrupts" and "gold" or "faint")
-        if sign ~= "" then
-            tall = K.fit(card.sign, sign, 372, 12)
-            K.put(card.sign, card, 10, y, 372, tall)
-            y = y+tall+4
-        else card.sign:SetText("") end
-        K.resize(card, 392, y+4)
-        c.top = 40+y
+    -- With room to spare every member's spells are listed without a click.
+    -- Each member is a call to the client, so stop as soon as they cannot all fit.
+    local room, whole = K.bodyTall-top, #rows
+    for _, row in ipairs(rows) do
+        if whole*20 > room then break end
+        whole = whole+#F.details(s, key, row)
     end
-    local top = entry and c.top or 28
-    local visible = math.floor((373-top)/20)
+    local tall = whole*30 <= room and 30 or 20
+    local visible = math.floor(room/tall)
+    local roomy = whole <= visible
     local lines = {}
     for n, row in ipairs(rows) do
         lines[#lines+1] = {row=row, rank=n}
-        if ui.unfolded[mark(key, row)] then
-            for _, e in ipairs(F.details(s, key, row)) do lines[#lines+1] = {row=row, spell=e} end
+        if roomy or ui.unfolded[mark(key, row)] then
+            local list = F.details(s, key, row)
+            for _, e in ipairs(list) do lines[#lines+1] = {row=row, spell=e} end
+            -- A click that finds nothing to list says so, in the words of the ranking.
+            if #list == 0 and not roomy then
+                lines[#lines+1] = {row=row, spell={name=F.locked() and T("脱战后更新","Updates after combat") or T("无明细","No details")}}
+            end
         end
     end
     local best = rows[1] and rows[1].amount or 0
@@ -143,47 +116,57 @@ local function render(v, c, s)
         b:SetShown(line ~= nil)
         if line then
             local row, e = line.row, line.spell
-            K.put(b, v, c.x, top+(i-1)*20)
+            K.put(b, v, c.x, top+(i-1)*tall)
+            b:Fit(tall)
             b.row, b.spell = row, e
-            b.fold:SetShown(not e)
+            b.fold:SetShown(not e and not roomy)
             if e then
+                local size = tall > 20 and 20 or 16
                 b.rank:SetText("")
-                b.icon:Move(40, 2)
+                b.icon:Resize(size, b.left+6, (tall-size)/2)
+                b.icon:Move(b.left+6, (tall-size)/2)
                 b.icon:File(e.icon)
-                K.put(b.name, b, 62, 0, 240, 20)
-                K.say(b.name, e.name, "muted")
+                b.icon:SetShown(e.amount ~= nil)
+                K.put(b.name, b, b.left+12+size, 0, 300-b.left-12-size, tall)
+                K.say(b.name, F.spellLabel(s, e), "muted")
                 b.me:SetShown(false)
                 b.bar:SetShown(false)
-                b.chosen:SetShown(true)
-                b.cells[1]:SetText(F.whole(e.amount))
-                b.tip = e.name .. (e.spell and "  #" .. e.spell or "")
+                b.cap:SetShown(false)
+                b.mark:SetShown(false)
+                b.track:SetShown(false)
+                b.chosen:SetShown(false)
+                b.cells[1]:SetText(e.amount and F.whole(e.amount) or "")
+                K.ink(b.cells[1], "muted")
+                b.tip = e.amount and F.spellLabel(s, e) .. (e.spell and "  #" .. e.spell or "") or nil
             else
-                b.icon:Move(22, 2)
+                local size = tall > 20 and 24 or 16
+                b.icon:Resize(size, tall > 20 and 23 or 22, (tall-size)/2)
+                b.icon:Move(tall > 20 and 23 or 22, (tall-size)/2)
+                b.icon:Show()
+                b.track:SetShown(true)
                 K.ink(b.name, "text")
                 K.paintMember(b, s, row, line.rank, row.amount, best, false)
                 b.cells[1]:SetText(F.whole(row.amount))
+                K.ink(b.cells[1], "text")
                 local open = ui.unfolded[mark(key, row)] and true or false
                 if b.open ~= open then
                     b.open = open
                     K.reglyph(b.fold, open and "caret" or "next")
                 end
-                b.tip = F.displayName(s, row) .. "\n" .. meta.label .. "  " .. row.amount
-                    .. T("\n点击展开这名成员用过的技能。","\nClick to list the spells this member used.")
+                -- The row says it all, unless a long name is cut.
+                local name = F.displayName(s, row)
+                b.tip = K.measure(name, b.size) > b.name:GetWidth() and name or nil
             end
         end
     end
-    K.put(c.thumb.track, v, c.x+389, top, 3, visible*20)
-    c.thumb.y, c.thumb.h = top, visible*20
+    K.put(c.thumb.track, v, c.x+wide-3, top, 3, visible*tall)
+    c.thumb.y, c.thumb.h = top, visible*tall
     K.slide(c.thumb, offset, visible, #lines)
-    K.put(c.empty, v, c.x+12, top+24)
-    c.empty:SetText(#rows > 0 and "" or ((not data.known or data.partial)
-        and T("客户端未提供完整的此项统计。","The game has not provided this metric.")
-        or entry and entry.count == 0 and T("未见成功记录，请对照实际读条。","No successes recorded. Check the actual casts.")
-        or T("本场没有此类记录。","No entries for this metric.")))
+    K.put(c.empty, v, c.x, top)
+    c.empty:SetText(#rows > 0 and "" or K.nothing(data, true))
 end
 function actions.render(v, s, locked)
-    render(v, v.Interrupts, s)
-    render(v, v.Dispels, s)
-    K.status(locked and K.source(s, true) or T("只含成功次数。游戏不说明被打断或驱散的是哪个技能。",
-        "Successes only. The game does not say which cast or debuff was stopped."), F.copy.actionsHint)
+    local alarms = F.alarms(s)
+    render(v, v.Interrupts, s, alarms)
+    render(v, v.Dispels, s, alarms)
 end

@@ -4,18 +4,19 @@
 ## Title: |cfff4c47aForeverLens|r
 ## Title-zhCN: |cfff4c47a无限战纪|r ForeverLens
 ## Title-zhTW: |cfff4c47a無限戰紀|r ForeverLens
-## Notes: Auto-log raids and dungeons, inspect post-combat meters, deaths, and mechanic clues. Type /fl.
-## Notes-zhCN: 自动记录团本与地下城战斗日志，战后查看团队统计、阵亡经过和机制线索。输入 /fl 打开。
-## Notes-zhTW: 自動記錄團隊副本及地城戰鬥，戰後檢視統計、陣亡經過和機制提示。輸入 /fl 開啟。
-## Notes-deDE: Automatische Kampfprotokolle in Schlachtzügen und Dungeons. Nach dem Kampf Werte, Tode und Mechaniken mit /fl prüfen.
-## Notes-esES: Registra bandas y mazmorras. Revisa estadísticas, muertes y mecánicas tras el combate con /fl.
-## Notes-esMX: Registra bandas y calabozos. Usa /fl para revisar estadísticas, muertes y mecánicas al salir de combate.
-## Notes-frFR: Journal automatique des raids et donjons. Après le combat, tapez /fl pour consulter les statistiques, morts et mécaniques.
-## Notes-koKR: 공격대 및 던전 전투를 자동으로 기록합니다. 전투 후 /fl 명령어로 통계, 사망 원인과 공략을 확인하세요.
-## Notes-ptBR: Registra raides e masmorras. Use /fl após o combate para consultar estatísticas, mortes e mecânicas.
-## Notes-ruRU: Автоматическая запись боёв в рейдах и подземельях. Введите /fl после боя, чтобы изучить статистику, смерти и механики.
+## Notes: Post-fight reports, boss guides, loot with drop chances and automatic combat logging. Type /fl.
+## Notes-zhCN: 战后战报、首领攻略、装备掉落几率，进副本自动记录战斗日志。输入 /fl 打开。
+## Notes-zhTW: 戰後戰報、首領攻略、裝備掉落機率，進副本自動開啟戰鬥紀錄。輸入 /fl 開啟。
+## Notes-deDE: Berichte nach dem Kampf, Boss-Guides, Beute mit Dropchancen und automatisches Kampflog. /fl eingeben.
+## Notes-esES: Informes tras el combate, guías de jefes, botín con probabilidades y registro de combate automático. Escribe /fl.
+## Notes-esMX: Informes tras el combate, guías de jefes, botín con probabilidades y registro de combate automático. Escribe /fl.
+## Notes-frFR: Rapports après combat, guides des boss, butin avec chances d’obtention et journal de combat automatique. Tapez /fl.
+## Notes-koKR: 전투 후 보고서, 우두머리 공략, 획득 확률이 표시된 전리품, 자동 전투 기록. /fl을 입력하세요.
+## Notes-ptBR: Relatórios após a luta, guias de chefes, saque com chances de obtenção e registro de combate automático. Digite /fl.
+## Notes-ruRU: Отчёты после боя, тактики боссов, добыча с шансами и автоматическая запись журнала боя. Введите /fl.
 ## Author: ForeverLens contributors
 ## Version: 1.0.2
+## X-ForeverLens-Desktop: 1.0.2
 ## OptionalDeps: LibStub, LibDataBroker-1.1, LibDBIcon-1.0
 ## SavedVariablesPerCharacter: ForeverLensDB
 ## IconTexture: Interface\AddOns\ForeverLens\Mark
@@ -26,6 +27,7 @@ Core.lua
 Catalog.lua
 Guides.lua
 Loot.lua
+Odds.lua
 Directory.lua
 Meter.lua
 Review.lua

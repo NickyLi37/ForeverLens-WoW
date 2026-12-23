@@ -1,4 +1,4 @@
-"""Build only the standalone game addon in a clean, full-art tree.
+"""Build only the game addon in a clean, full-art tree and gather what a listing needs.
 
 Python 3.11+, Node and the project's dev dependencies are required. No network,
 author account, platform CLI or Git credentials are used. Nothing is uploaded.
@@ -31,6 +31,8 @@ FORBIDDEN = re.compile(
     r"https?://|github|download desktop|desktop app|下载桌面|\.exe\b|\bPlayer-\d{2,}-|"
     r"WoWCombatLog-\d{6}_\d{6}|PRIVATE-(?:BEGIN|END)|/Users/|[A-Z]:[\\/]Users[\\/]", re.I
 )
+# The notice has to name the projects whose loot records it credits.
+CREDITS = re.compile(r"https://(?:github\.com/valcheffnet/DropTables|everloot\.app|efficient\.games)\b")
 
 
 def create_stage(stage):
@@ -73,13 +75,8 @@ def product_files(stage, version, env):
     # Generate fresh textures from the same sources as the bundled addon.
     for name in ("addon-catalog", "addon-icon", "addon-faces"):
         node(name + ".mjs")
-    # Only write the reduced files into the private staging directory.
     manifest = node("--input-type=module", "-e", """
-import { writeFile } from 'node:fs/promises'
-import { standaloneFiles } from './scripts/addon-locales.mjs'
 import addon from './desktop/addon.cjs'
-for (const [name, data] of await standaloneFiles())
-  await writeFile('addon/ForeverLens/' + name, data)
 const {version} = addon.readPayload('addon/ForeverLens')
 console.log(JSON.stringify({version, members: addon.members}))
 """, capture_output=True, text=True)
@@ -100,16 +97,16 @@ console.log(JSON.stringify({version, members: addon.members}))
                     and len(raw) == 18 + w * h * 4, f"Invalid TGA {name}")
         else:
             text = file.read_text(encoding="utf-8")
-            require(not FORBIDDEN.search(text), "Private reference or URL in " + name)
+            require(not FORBIDDEN.search(CREDITS.sub("", text) if name == "NOTICE" else text),
+                    "Private reference or URL in " + name)
     require((addon / "LICENSE").read_text() == (ROOT / "LICENSE").read_text(), "Check license")
     require((ROOT / "licenses/WoWSims-MIT").read_text(encoding="utf-8").strip()
             in (addon / "NOTICE").read_text(encoding="utf-8"), "Check WoWSims attribution")
     require('F.version = "' + version + '"' in (addon / "Core.lua").read_text(encoding="utf-8"),
             "Stale addon code version")
-    hashes = json.loads((stage / "desktop/store-addon.json").read_text(encoding="utf-8"))
-    require(set(hashes) == {"Core.lua", "Controller.lua", "Copy.lua", "Locales.lua"}
-            and all(digest(addon / name) == sha for name, sha in hashes.items()),
-            "Desktop detection differs from the standalone build")
+    desktop = json.loads((stage / "package.json").read_text(encoding="utf-8"))["version"]
+    require("## X-ForeverLens-Desktop: " + desktop in (addon / "ForeverLens.toc").read_text(encoding="utf-8").splitlines(),
+            "Name desktop version " + desktop + " in the TOC")
     node("--input-type=module", "-e", """
 import { Resvg } from '@resvg/resvg-js'
 import { tile } from './desktop/identity.mjs'
@@ -148,7 +145,7 @@ def prepare_documents(kit, version, output, previews):
         documents[name] = text
         (kit / name).write_text(text, encoding="utf-8", newline="\n")
     require(output.name in documents["SUBMISSION.md"] and output.name in documents["CHINA.md"],
-            "Update the store filename in the publishing guides")
+            "Update the addon filename in the publishing guides")
     if not previews:
         return
     fields = {k.strip(): v.strip() for k, v in re.findall(
@@ -192,7 +189,7 @@ def main():
         kit.mkdir()
         create_stage(stage)
         mapping = product_files(stage, version, env)
-        output = kit / f"ForeverLens-Store-{version}.zip"
+        output = kit / f"ForeverLens-Addon-{version}.zip"
         archive(output, mapping)
         verify_zip(output, mapping)
         for img in stage.glob("ForeverLens-*.png"):
@@ -202,15 +199,13 @@ def main():
             (stage / ADDON).rename(stage / "unpacked-source")
             with ZipFile(output) as z:
                 z.extractall(stage / ADDON.parent)
-            subprocess.run([sys.executable, "tests/addon/run.py", "--store"],
-                           cwd=stage, env=env, check=True)
+            subprocess.run([sys.executable, "tests/addon/run.py"], cwd=stage, env=env, check=True)
         if args.previews:
             scenes = [f"{lang}-{key.replace('logs', 'desktop')}"
                       for lang in ("zh", "en", "zhTW") for key in PREVIEW_SCENES]
             env["FL_PREVIEW_LOCALES"] = "zhCN,enUS,zhTW"
             if args.all_locales:
-                subprocess.run(["node", "tests/measureAddon.mjs", "--store"],
-                               cwd=stage, env=env, check=True)
+                subprocess.run(["node", "tests/measureAddon.mjs"], cwd=stage, env=env, check=True)
             options = ["--locales"] if args.all_locales else scenes
             subprocess.run(["node", "tests/addonPreview.mjs", "--listing", *options],
                            cwd=stage, env=env, check=True)
@@ -224,7 +219,7 @@ def main():
                          for p in sorted(kit.iterdir(), key=lambda item: item.name))
         (kit / "SHA256SUMS").write_text(hashes, encoding="utf-8", newline="\n")
         kit.rename(target)
-    print("Verified", len(mapping), "addon files under ForeverLens/. Upload only the Store ZIP.")
+    print("Verified", len(mapping), "addon files under ForeverLens/. Upload only the addon ZIP.")
     print(target)
 
 

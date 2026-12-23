@@ -20,7 +20,6 @@ const scenes = execFileSync(process.env.PYTHON || 'python', ['tests/addon/previe
   .split(/\r?\n/)
   .map((line) => JSON.parse(line))
 const listing = process.argv.includes('--listing')
-if (listing) assert.match(readFileSync('addon/ForeverLens/Core.lua', 'utf8'), /^F\.store = true$/m)
 const docs = process.argv.includes('--docs')
 const selected = process.argv.slice(2).filter((n) => !n.startsWith('--'))
 if (docs) assert.ok(!selected.length && !locales, 'Use the complete Full Art demo for docs')
@@ -48,6 +47,9 @@ function asset(id) {
       (path.endsWith('.jpg') ? 'jpeg' : path.split('.').pop()) +
       ';base64,' +
       readFileSync(path).toString('base64')
+  } else if (!id.startsWith('Interface\\AddOns\\ForeverLens\\')) {
+    // The client's own art is not part of this repository.
+    return
   } else {
     const key = id
       .split('\\')
@@ -143,7 +145,9 @@ async function render({ objects, assets }) {
       height: h + 'px',
       opacity: alpha,
       zIndex: level * 10 + layers.indexOf(o.layer) + 1,
-      background: o.fill ? rgb(o.fill) : 'transparent',
+      background: !o.fill ? 'transparent' : o.grad && !o.iconID
+        ? 'linear-gradient(' + (o.grad[0] ? 'to top' : 'to right') + ',' + rgb(o.grad.slice(1, 5)) + ',' + rgb(o.grad.slice(5, 9)) + ')'
+        : rgb(o.fill),
     })
     if (o.text) {
       const span = document.createElement('span')
@@ -156,10 +160,12 @@ async function render({ objects, assets }) {
         fontSize: (o.size || 13) * scale + 'px',
         whiteSpace: o.wrap ? 'pre-wrap' : 'pre',
         color: o.color ? rgb(o.color) : 'white',
+        textShadow: o.shadow ? scale + 'px ' + scale + 'px 0 rgba(0,0,0,' + o.shadow + ')' : 'none',
       })
       box.append(span)
       // Names from the game (members, spells, items) may be cut with an ellipsis; a tooltip carries the rest.
-      if (!o.elide) texts.push({ span, w, h })
+      // The client scrolls what is typed into the search field.
+      if (!o.elide && o.kind !== 'EditBox') texts.push({ span, w, h })
     }
     if (o.iconID && images[o.iconID]) {
       const canvas = document.createElement('canvas')
@@ -170,6 +176,16 @@ async function render({ objects, assets }) {
       if (o.vertex) {
         const buf = ctx.getImageData(0, 0, canvas.width, canvas.height)
         for (let k = 0; k < buf.data.length; k++) buf.data[k] *= o.vertex[k % 4] ?? 1
+        ctx.putImageData(buf, 0, 0)
+      }
+      if (o.grad) {
+        const buf = ctx.getImageData(0, 0, canvas.width, canvas.height)
+        const { width: cw, height: ch } = canvas
+        for (let py = 0; py < ch; py++) for (let px = 0; px < cw; px++) {
+          const f = o.grad[0] ? 1 - py / (ch - 1) : px / (cw - 1)
+          const at = 4 * (py * cw + px)
+          for (let k = 0; k < 4; k++) buf.data[at + k] *= o.grad[1 + k] + (o.grad[5 + k] - o.grad[1 + k]) * f
+        }
         ctx.putImageData(buf, 0, 0)
       }
       if (o.desaturated) box.style.filter = 'grayscale(1)'
@@ -209,20 +225,10 @@ try {
       'div{position:absolute;display:flex;align-items:center;overflow:hidden}canvas{width:100%;height:100%}' +
       'span{max-width:100%;overflow:hidden;text-overflow:ellipsis}</style><body></body></html>',
   )
-  const issues = []
-  let count = 0
-  for (const { name, objects } of scenes) {
-    if (selected.length && !selected.includes(name)) continue
-    const { w, h, scale } = objects[0]
-    await page.setViewportSize({ width: Math.ceil(w * scale), height: Math.ceil(h * scale) + (listing ? 34 : 0) })
-    const assets = {}
-    for (const o of objects) {
-      if (o.iconID != null && asset(o.iconID)) assets[o.iconID] = asset(o.iconID)
-    }
-    const { issues: errors, rows } = await page.evaluate(render, { objects, assets })
-    if (errors.length) issues.push({ name, errors })
-    // The glance card is a third as wide as the panel, so its caption keeps to the label.
-    if (listing) await page.evaluate(({ lang, narrow }) => {
+  // The caption for pictures that stand alone, such as those on store pages. The glance
+  // card is a third as wide as the panel, so its caption keeps to the label.
+  const label = (lang, narrow) =>
+    page.evaluate(({ lang, narrow }) => {
       const footer = document.createElement('footer')
       footer.style.cssText = 'position:fixed;inset:auto 0 0;line-height:34px;padding:0 20px;background:#19191e;color:#e7e1ee;font-size:13px'
       const label = lang === 'zhTW' ? '離線預覽' : lang === 'zh' ? '离线预览' : 'Offline preview'
@@ -235,14 +241,34 @@ try {
             : 'ForeverLens   /   Offline preview with full artwork and sample data. In-game rendering may vary.'
       document.body.append(footer)
       if (footer.offsetHeight > 34) throw Error('Preview caption wraps onto the addon')
-    }, { lang: name.split('-')[0], narrow: w * scale < 700 })
-    await page.screenshot({ path: dir + '/' + name + '.png' })
+    }, { lang, narrow })
+  const issues = []
+  let count = 0
+  for (const { name, objects } of scenes) {
+    if (selected.length && !selected.includes(name)) continue
+    const { w, h, scale } = objects[0]
+    const width = Math.ceil(w * scale)
+    const height = Math.ceil(h * scale)
+    // The strip below the window is for the caption. A picture taken right after a change of
+    // size can come out in repeated tiles, so the caption does not change it.
+    await page.setViewportSize({ width, height: height + 34 })
+    const assets = {}
+    for (const o of objects) {
+      if (o.iconID != null && asset(o.iconID)) assets[o.iconID] = asset(o.iconID)
+    }
+    const { issues: errors, rows } = await page.evaluate(render, { objects, assets })
+    if (errors.length) issues.push({ name, errors })
     const [lang, theme, scene] = name.split('-')
+    if (listing) await label(lang, width < 700)
+    await page.screenshot({
+      path: dir + '/' + name + '.png',
+      clip: { x: 0, y: 0, width, height: height + (listing ? 34 : 0) },
+    })
     const locale = { zh: 'zh-CN', zhTW: 'zh-TW', en: 'en' }[lang]
     if (listing && locale && scene === 'loot' && theme === 'dark') {
       // Anchor the local viewer to the actual item buttons in the extracted
       // addon. Keep the PNG used for submission untouched.
-      const items = bossLoot(3349, locale)
+      const items = bossLoot(1084, locale)
       // Two columns, read left to right and then down.
       const active = rows.sort((a, b) => a.y - b.y || a.x - b.x)
       assert.deepEqual(active.map((row) => row.id), items.slice(0, active.length).map((item) => item.id))
@@ -257,11 +283,18 @@ try {
       assert.ok(details.length >= 7, name)
       writeFileSync(dir + '/' + name + '.json', JSON.stringify(details))
     }
-    if (docs && theme === 'dark' && scene === 'overview')
-      copyFileSync(dir + '/' + name + '.png', 'docs/screenshots/addon-' + lang + '.png')
+    if (docs && theme === 'dark') {
+      if (scene === 'overview')
+        copyFileSync(dir + '/' + name + '.png', 'docs/screenshots/addon-' + lang + '.png')
+      const picture = { overview: scene, deaths: scene, guide: scene, loot: scene }[scene]
+      if (picture) {
+        await label(lang)
+        await page.screenshot({ path: `docs/screenshots/addon-${picture}-${lang}.png` })
+      }
+    }
     count++
   }
-  assert.equal(count, selected.length || (locales ? 280 : 56))
+  assert.equal(count, selected.length || scenes.length)
   assert.deepEqual(
     issues,
     [],

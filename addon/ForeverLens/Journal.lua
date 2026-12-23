@@ -6,45 +6,191 @@ local T, K, ui = F.T, F.kit, F.ui
 local page, book = {}, {query="", offset=0, matches={}}
 F.pages.loot, F.pages.guide = page, page
 ui.book = book
-local visible = 15
+local visible, tall = 16, 27
+
+-- What no boss of an instance drops has an entry of its own behind the bosses.
+-- It belongs to the loot page only: `shelf` is the list there, `guide` stays the bosses.
+for _, zone in ipairs(F.guideZones) do
+    local rows = F.zoneLoot and F.zoneLoot[zone.key]
+    zone.shelf = zone.guide
+    if rows then
+        -- `from` lists who drops an item. Creatures can share a recipe.
+        local stock = {name=T("小怪、稀有与宝箱","Trash, rares and chests"), zone=zone, stock={}, from={}, origin={}}
+        for _, field in ipairs({"items", "recipes"}) do
+            for _, row in ipairs(rows) do
+                for _, id in ipairs(row[field] or {}) do
+                    if not stock.from[id] then stock.stock[#stock.stock+1], stock.from[id] = id, {} end
+                    table.insert(stock.from[id], row)
+                    if field == "recipes" then stock.origin[id] = "recipe" end
+                end
+            end
+        end
+        zone.shelf = {}
+        for i, boss in ipairs(zone.guide) do zone.shelf[i] = boss end
+        zone.shelf[#zone.shelf+1] = stock
+    end
+end
+local function drops(boss)
+    return boss.stock or F.loot and F.loot[boss.encounter] or {}
+end
 
 -- Search the localized guide as well as both sets of boss aliases and
--- historical encounter IDs. Build once on demand, never query the game.
-local tokens
+-- historical encounter IDs. On the loot page the names and IDs of items count
+-- too. Both lists are built once on demand and never query the game.
+local tokens, goods
+-- Nobody types the middle dot of a Chinese name, and a colon can be a wide or a
+-- narrow one. Such marks do not count, neither in a name nor in what was typed.
+local marks = {["·"]="", ["："]="", ["，"]="", ["《"]="", ["》"]="", ["『"]="", ["』"]=""}
+local function bare(text)
+    return (F.nameKey(text or ""):gsub("%p", ""):gsub("[\194-\244][\128-\191]*", marks))
+end
+local function findItems(key)
+    if not goods then
+        goods = {}
+        for id, data in pairs(F.items or {}) do
+            local own = F.locale == "zhCN" and data[3] or F.locale == "zhTW" and data[5] or data[6]
+            goods[id] = bare(own) .. "\n" .. bare(data[4])
+        end
+    end
+    local hits, id = nil, tonumber(key)
+    if id and goods[id] then return {[id]=true} end
+    -- One letter or digit would match half the catalogue.
+    if #key < 2 then return end
+    for item, name in pairs(goods) do
+        if name:find(key, 1, true) then hits = hits or {}; hits[item] = true end
+    end
+    return hits
+end
+-- A creature's name marks what it drops, on the page of its instance only.
+local function theirs(zone, key, items)
+    local hits
+    for _, row in ipairs(F.zoneLoot[zone.key]) do
+        if row.key:find(key, 1, true) then
+            hits = hits or {}
+            for _, id in ipairs(row.items) do hits[id] = true end
+            for _, id in ipairs(row.recipes or {}) do hits[id] = true end
+        end
+    end
+    for id in pairs(hits and items or {}) do hits[id] = true end
+    return hits
+end
 local function search()
-    local key = book.query:gsub("^#", "")
-    book.matches, book.offset = {}, 0
-    if key == "" then return end
+    local exact, key = book.query:gsub("^#", ""), bare(book.query)
+    book.matches, book.offset, book.items, book.theirs, book.named = {}, 0, nil, {}, {}
+    -- The whole instance is listed again. Keep the chosen boss in view.
+    if key == "" then book.reveal = true; return end
     if not tokens then
         tokens = {}
         for _, zone in ipairs(F.guideZones) do
-            for _, boss in ipairs(zone.guide) do tokens[boss] = F.nameKey(boss.name .. "|" .. zone.name) end
+            for _, boss in ipairs(zone.shelf) do
+                tokens[boss] = bare(boss.name) .. "\n" .. bare(zone.name) .. "\n" .. bare(zone.en)
+                for _, row in ipairs(boss.stock and F.zoneLoot[zone.key] or {}) do
+                    row.key = bare(row.name) .. "\n" .. bare(row.en)
+                    tokens[boss] = tokens[boss] .. "\n" .. row.key
+                end
+            end
         end
         for name, boss in pairs(F.named) do
-            if tokens[boss] then tokens[boss] = tokens[boss] .. "\n" .. name end
+            if tokens[boss] then tokens[boss] = tokens[boss] .. "\n" .. bare(name) end
         end
         for id, boss in pairs(F.encounters) do
             if tokens[boss] then tokens[boss] = tokens[boss] .. "\n" .. id end
         end
     end
-    local first = F.encounters[tonumber(key)] or F.named[key]
-    if first and tokens[first] then book.matches[1] = first else first = nil end
+    local listed, rest = {}, {}
+    local function add(boss)
+        if not listed[boss] then
+            book.matches[#book.matches+1] = boss
+            listed[boss] = #book.matches
+        end
+    end
+    local first = F.encounters[tonumber(key)] or F.named[exact]
+    if first and tokens[first] then add(first) end
+    local items = ui.view == "loot" and findItems(key) or nil
     for _, zone in ipairs(F.guideZones) do
-        for _, boss in ipairs(zone.guide) do
-            if boss ~= first and tokens[boss]:find(key, 1, true) then book.matches[#book.matches+1] = boss end
+        for _, boss in ipairs(ui.view == "loot" and zone.shelf or zone.guide) do
+            if tokens[boss]:find(key, 1, true) then
+                add(boss)
+                if boss.stock then book.theirs[boss] = theirs(zone, key, items) else book.named[boss] = true end
+            elseif items then
+                for _, id in ipairs(drops(boss)) do
+                    if items[id] then rest[#rest+1] = boss; break end
+                end
+            end
+        end
+    end
+    -- Bosses that match by name come first, then those that drop a matching item.
+    local named = #book.matches
+    for _, boss in ipairs(rest) do add(boss) end
+    book.items = items
+    -- The page beside the list shows a match, not the boss from before the search.
+    if #book.matches > 0 and not listed[book.boss] then book.boss, book.zone = book.matches[1], book.matches[1].zone end
+    -- Keep the open boss in view, but not at the price of the bosses found by name.
+    book.reveal = named == 0 or (listed[book.boss] or 0) <= named
+end
+-- The client tells of a changed text with the next frame, and of a hidden box only
+-- once it is seen again. Until then the old words must not search.
+local function forget()
+    book.query, book.matches, book.items, book.theirs, book.named = "", {}, nil, nil, nil
+    local box = page.frame and page.frame.search.search
+    if box and box:GetText() ~= "" then box:SetText("") end
+end
+local function choose(boss)
+    if not boss or not (boss.guide or boss.stock) then return end
+    book.boss, book.zone = boss, boss.zone
+    F.draw()
+end
+-- A boss that drops this very item, the open one first.
+local function dropper(id)
+    local function has(boss)
+        for _, item in ipairs(drops(boss)) do
+            if item == id then return true end
+        end
+    end
+    if has(book.boss) then return book.boss end
+    for _, zone in ipairs(F.guideZones) do
+        for _, boss in ipairs(zone.shelf) do
+            if has(boss) then return boss end
         end
     end
 end
-local function choose(boss)
-    if not boss or not boss.guide then return end
-    book.boss, book.zone = boss, boss.zone
-    F.draw()
+-- The same text once more is a new question. It shows the item again although
+-- the page was turned or filtered in the meantime. The text can also be so new that
+-- the client has not told of it, when two hooked calls pass on one click.
+local function ask(text)
+    local box = page.frame.search.search
+    if box:GetText() ~= text then box:SetText(text) else book.query = F.nameKey(text); search(); F.draw() end
+    -- A long name shows its beginning.
+    F.call(box.SetCursorPosition, box, 0)
+end
+-- Shift-click on an item anywhere in the game writes its name into the search
+-- box, as it does in the client's own search boxes.
+local function linked(link)
+    local box = page.frame and page.frame.search.search
+    link = F.plain(link)
+    if type(link) ~= "string" or not box or not F.call(box.HasFocus, box) then return end
+    local id = tonumber(link:match("|Hitem:(%d+)") or "")
+    if not id then return end
+    local data = F.items and F.items[id]
+    -- An item no boss here drops keeps the name in its link. Its number could be a boss's.
+    local name = data and (F.locale == "zhCN" and data[3] or F.locale == "zhTW" and data[5] or data[6] or data[4])
+        or F.text(link:match("|h%[(.-)%]|h"))
+    if not name then return end
+    -- The name can be part of another item's or a boss's. A link means this item.
+    if ui.view == "loot" then choose(dropper(id)) end
+    ask(name)
+end
+local function listen()
+    if type(hooksecurefunc) ~= "function" then return end
+    if ChatFrameUtil and ChatFrameUtil.InsertLink then hooksecurefunc(ChatFrameUtil, "InsertLink", linked) end
+    -- The older name is a copy made before this hook, and other addons still call it.
+    if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", linked) end
 end
 -- Coming from a report, start on the boss that was just fought.
 function F.browse(view, boss, zone)
     F.closeMenu()
     local fresh = boss or zone
-    if boss and boss.guide then book.boss, book.zone = boss, boss.zone
+    if boss and (boss.guide or boss.stock) then book.boss, book.zone = boss, boss.zone
     elseif zone and zone.guide then book.zone, book.boss = zone, zone.guide[1]
     elseif ui.view == "report" or not book.boss then
         local now = F.bossFor(F.current)
@@ -53,9 +199,14 @@ function F.browse(view, boss, zone)
         elseif place and place.guide and place ~= book.zone then book.zone, book.boss = place, place.guide[1]
         elseif not book.boss then book.zone, book.boss = F.raids[1], F.raids[1].guide[1] end
     end
-    if fresh and page.frame then page.frame.search.search:SetText("") end
-    book.reveal = true
+    -- That entry has no guide.
+    if view ~= "loot" and book.boss.stock then book.boss = book.zone.guide[1] end
+    if fresh then forget() end
+    local moved = ui.view ~= view
     ui.view = view
+    -- Items count on the loot page only, so each page answers the same query itself.
+    if moved and book.query ~= "" then search() end
+    book.reveal = true
     F.draw()
 end
 function F.openJournal(view, boss, zone)
@@ -77,22 +228,27 @@ function F.openGuide(query, directory)
     F.openJournal("guide", boss)
 end
 
-local function frame(tex, zone)
-    local ratio = 86/28
-    local span = math.min(1, zone.aspect/ratio)
-    local top = (1-span)*zone.y
-    local inset = (1-math.min(1, ratio/zone.aspect))*.5
-    tex:SetTexture(zone.texture)
-    tex:SetTexCoord(inset, 1-inset, top, top+span)
+-- "/fl loot" with a boss opens that boss. Anything else goes to the search box.
+function F.openLoot(query)
+    query = query or ""
+    local id = tonumber(query:match("|hitem:(%d+)") or "")
+    -- A link gives the number of an item listed here and the name of any other: that number could be a boss's.
+    query = id and F.items and F.items[id] and "#" .. id or query:match("|h%[(.-)%]|h") or query
+    local key = F.nameKey(query):gsub("^#", "")
+    local boss = not id and (F.encounters[tonumber(key)] or F.named[key]) or nil
+    if boss and not boss.guide then boss = nil end
+    F.openJournal("loot", boss)
+    if not boss and key ~= "" then ask(query) end
 end
+
 function page.create(stage)
     local j = K.frame("Frame", stage, 0, 0, K.width, K.stage)
     ui.journal = j
-    j.art = K.panel(j, 12, 7, 88, 30, nil, "line")
-    j.scene = K.block(j.art, 1, 1, 86, 28, nil, "BACKGROUND")
-    j.name = K.elide(K.text(j, 110, 5, 180, 18, "", 15))
-    j.sub = K.text(j, 110, 24, 180, 15, "", 12, "muted")
-    j.search = K.search(j, K.width-12, 11, 150, 22, T("搜索首领或编号","Search bosses or IDs"), function()
+    listen()
+    j.scene = K.scene(j, 160, 1, 659, 43, .8)
+    j.name = K.elide(K.text(j, 12, 4, 180, 20, "", 17))
+    j.sub = K.text(j, 12, 25, 180, 15, "", 12, "secondary")
+    j.search = K.search(j, K.width-12, 11, 190, 22, T("搜索首领或装备","Search bosses or items"), function()
         book.query = j.search.query
         search()
         if ui.view == "loot" or ui.view == "guide" then F.draw() end
@@ -104,7 +260,7 @@ function page.create(stage)
     local total = K.measure(more, 12)+34
     for _, raid in ipairs(F.raids) do total = total+K.measure(raid.name, 12)+20 end
     local edge = K.width-20-j.search.wide
-    local compact = total > edge-330
+    local compact = total > edge-240
     local label = compact and T("切换副本","Instances") or more
     local w = K.measure(label, 12)+30
     local x = edge-w
@@ -123,7 +279,7 @@ function page.create(stage)
             j.raids[#j.raids+1] = b
         end
     end
-    j.room = x-122
+    j.room = x-24
     K.line(j, 0, 44, K.width)
     K.line(j, 196, 45, K.stage-45, true)
     -- The rows listen too, so the list scrolls whichever frame the client hands the wheel to.
@@ -137,45 +293,45 @@ function page.create(stage)
     K.wheel(j.list, scroll)
     j.rows = {}
     for i = 1, visible do
-        local b = K.button(j, 0, 46+(i-1)*28, 192, 28, "", function(self) choose(self.boss) end, nil, "plain")
-        b.chosen = K.block(b, 0, 0, 192, 28, "surface")
-        b.side = K.block(b, 0, 0, 2, 28, "accent", "ARTWORK")
-        b.face = K.icon(b, 10, 4, 20)
-        K.put(b.caption, b, 38, 0, 120, 28)
+        local b = K.button(j, 0, 46+(i-1)*tall, 192, tall, "", function(self) choose(self.boss) end, nil, "plain")
+        b.chosen = K.block(b, 0, 0, 192, tall, "pick")
+        b.side = K.block(b, 0, 0, 2, tall, "accent", "ARTWORK")
+        b.face = K.icon(b, 10, 3, 20)
+        K.put(b.caption, b, 38, 0, 150, tall)
         b.caption:SetJustifyH("LEFT")
         K.elide(b.caption)
-        b.count = K.text(b, 158, 0, 28, 28, "", 12, "faint", "RIGHT")
         K.wheel(b, scroll)
         j.rows[i] = b
     end
-    j.thumb = K.thumb(j, 192, 46, visible*28)
-    j.none = K.text(j, 12, 60, 172, 130, T("没有匹配的首领。试试英文名或编号，或清除搜索查看全部副本。",
-        "No matching bosses. Try an alias or ID, or clear the search to see every instance."), 12, "muted", "LEFT", true)
+    j.thumb = K.thumb(j, 192, 46, visible*tall)
+    j.none = K.text(j, 12, 54, 172, 40, T("没有找到。","No matches."), 12, "muted", "LEFT", true)
     j.body = K.frame("Frame", j, 197, 45, 623, K.stage-45)
     return j
 end
 function page.hide(j)
     if F.lootPane.frame then F.lootPane.stop(F.lootPane.frame) end
     -- A search belongs to one visit. Coming back starts from the whole list.
-    if book.query ~= "" then j.search.search:SetText("") end
+    forget()
     j.search.search:ClearFocus()
 end
 function page.render(j, locked)
     local view, boss, zone = ui.view, book.boss, book.zone
-    frame(j.scene, zone)
-    K.put(j.name, j, 110, 5, j.room, 18)
+    j.search.prompt:SetText(view == "loot" and T("搜索首领或装备","Search bosses or items") or T("搜索首领","Search bosses"))
+    K.paintScene(j.scene, zone)
+    K.put(j.name, j, 12, 4, j.room, 20)
     j.name:SetText(zone.name)
-    K.put(j.sub, j, 110, 24, j.room, 15)
-    j.sub:SetText((zone.raid and T("团本","Raids") or T("地下城","Dungeons")) .. "  ·  "
+    K.put(j.sub, j, 12, 25, j.room, 15)
+    j.sub:SetText((zone.raid and T("团队副本","Raid") or T("地下城","Dungeon")) .. "  ·  "
         .. string.format(T("%d 个首领","Bosses: %d"), #zone.guide))
     for _, b in ipairs(j.raids) do
         local on = b.zone == zone
         K.ink(b.caption, on and "text" or "muted")
         K.edgeInk(b, on and "accent" or "line")
     end
+    K.edgeInk(j.zones, #j.raids > 0 and not zone.raid and "accent" or "line")
     K.tint(j.zones.glyph, ui.menu == "zones" and "accent" or "muted")
     local filtered = book.query ~= "" and book.query ~= "#"
-    local list = filtered and book.matches or zone.guide
+    local list = filtered and book.matches or view == "loot" and zone.shelf or zone.guide
     if book.reveal then
         book.reveal = nil
         for i, item in ipairs(list) do
@@ -194,13 +350,10 @@ function page.render(j, locked)
             b.chosen:SetShown(on)
             b.side:SetShown(on)
             b.face:Boss(item)
-            local drops = view == "loot" and not filtered and F.loot and F.loot[item.encounter]
-            local wide = not drops or K.measure(item.name, 12) > 118
-            K.put(b.caption, b, 38, 0, wide and 150 or 120, 28)
-            K.say(b.caption, item.name, on and "text" or "secondary")
-            b.count:SetText(not wide and tostring(#drops) or "")
-            b.tip = item.name .. (filtered and ("  ·  " .. item.zone.name) or "")
-                .. (item.encounter == 3488 and T("  ·  隐藏","  ·  Secret") or "") .. "   #" .. item.encounter
+            -- The list has no room for both names. While searching the instance matters, and the
+            -- entries for trash differ in nothing else.
+            K.say(b.caption, filtered and item.stock and item.zone.name or item.name, on and "text" or "secondary")
+            b.tip = (filtered or K.measure(item.name, 12) > 150) and item.name .. "\n" .. item.zone.name or nil
         end
     end
     K.slide(j.thumb, book.offset, visible, #list)

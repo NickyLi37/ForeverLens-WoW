@@ -1433,7 +1433,7 @@
         "ids": [1258973, 1258974, 1259290, 1259678, 1315449],
         "tags": ["move", "stack"],
         "who": "all",
-        "what": ["首领引导 8 秒，不断在数名玩家脚下召唤蘑菇，12 月 17 日热修后频率减半。每个蘑菇读条 5 秒后施放孢子爆炸，然后消失。", "The boss channels for 8 seconds and keeps spawning mushrooms under several players, half as often since the December 16 hotfix. Each one casts Spore Explosion after 5 seconds and despawns."],
+        "what": ["首领引导 8 秒，不断在数名玩家脚下召唤蘑菇。每个蘑菇读条 5 秒后施放孢子爆炸，然后消失。", "The boss channels for 8 seconds and keeps spawning mushrooms under several players. Each one casts Spore Explosion after 5 seconds and despawns."],
         "how": ["近战、远程各自抱团，朝约定方向一起小步挪，把蘑菇甩在身后。别散开，别回头，最后一批炸完再回位。", "Melee and ranged each stay stacked and shuffle together in the agreed direction, leaving the mushrooms behind. Don't scatter or double back, and return only after the last ones explode."]
       },
       {
@@ -1514,7 +1514,7 @@
         "tags": ["burst", "defensive"],
         "who": "all",
         "what": ["卡斯里斯每次钻回尸体复活加拉里斯，他就叠一层：造成的伤害提高 5%，受到的伤害提高 20%。", "Every time Kathris re-enters the corpse and revives Gharalis he gains a stack: 5% more damage dealt and 20% more damage taken."],
-        "how": ["爆发留给卡斯里斯的窗口，少打一轮是一轮。后面几轮加拉里斯死得更快也更疼，团队减伤往后留。", "Save cooldowns for the Kathris window to cut the number of rounds. Later rounds of Gharalis die faster but hit harder, so hold raid defensives for them."]
+        "how": ["爆发留给卡斯里斯现身时，少打一轮是一轮。后面几轮加拉里斯死得更快也更疼，团队减伤往后留。", "Save cooldowns for the Kathris window to cut the number of rounds. Later rounds of Gharalis die faster but hit harder, so hold raid defensives for them."]
       },
       {
         "name": ["沸水", "Boiling Water"],
@@ -1885,8 +1885,8 @@
         "ids": [1269048, 1269525, 1269526, 1269532, 1269558, 1269573, 1269933],
         "tags": ["move"],
         "who": "all",
-        "what": ["同化水池会伤到池内的人，也会给首领回血。实战中一次普通回血约为首领生命上限的 3%，暴击约 4.5%。", "Pools damage players and heal the boss. In recorded pulls, one normal heal restored about 3% of his maximum health, a critical heal about 4.5%."],
-        "how": ["脚下出池立刻走，坦克带首领往干净的地面挪。复盘看首领收到的治疗，别用玩家承伤估算回血。", "Leave the pool at once. Tanks move the boss onto clear floor. Check actual healing received by the boss separately from player damage taken."]
+        "what": ["同化水池会伤到池内的人，也会给首领回血。一次普通回血约为首领生命上限的 3%，暴击约 4.5%。", "Pools damage players and heal the boss, about 3% of his maximum health at a time, 4.5% on a critical heal."],
+        "how": ["脚下出池立刻走，坦克带首领往干净的地面挪。", "Leave the pool at once. Tanks move the boss onto clear floor."]
       },
       {
         "name": ["重度撕裂", "Dire Laceration"],

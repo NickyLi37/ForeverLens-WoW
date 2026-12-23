@@ -45,7 +45,7 @@ local function nativeButton()
     b:SetSize(32,32)
     b:SetFrameStrata("MEDIUM")
     b:SetFrameLevel(Minimap:GetFrameLevel()+8)
-    b:SetPoint("TOPRIGHT",Minimap,"TOPRIGHT",-3,-3)
+    b:SetPoint("TOPLEFT",Minimap,"TOPLEFT",3,-3)
     b.icon=b:CreateTexture(nil,"ARTWORK")
     b.icon:SetPoint("TOPLEFT",b,"TOPLEFT",0,0)
     b.icon:SetSize(32,32)
@@ -93,8 +93,6 @@ function F.minimap()
     visible=F.db.button
 end
 function F.iconStatus()
-    if F.iconPending then return T("图标将在脱战后更新","Icon updates after combat") end
-    if not F.db.button then return T("小地图图标已关闭","Minimap icon off") end
-    return F.iconLibrary and T("小地图 · LibDBIcon","Minimap · LibDBIcon")
-        or T("小地图 · 原生按钮","Minimap · Native")
+    if F.iconPending then return T("按钮将在脱战后更新","Icon updates after combat") end
+    return F.db.button and T("小地图按钮已开启","Minimap icon on") or T("小地图按钮已关闭","Minimap icon off")
 end

@@ -3,8 +3,18 @@ import json
 import os
 from run import launch
 
-# Fights for the list and the glance card. Mock members are Test1..TestN.
-FIGHTS = """
+# The demo roster for pictures of real fights. Mock members are Test1..TestN.
+ROSTER = """
+local cast = {
+    {"流光","Starlit","MAGE"}, {"凝霜","Frost","MAGE"}, {"雾行","Mist","ROGUE"}, {"渡鸦","Raven","ROGUE"},
+    {"余烬","Ember","WARLOCK"}, {"枫红","Maple","HUNTER"}, {"惊雷","Storm","SHAMAN"}, {"晨风","Dawn","HUNTER"},
+    {"霜火","Cinder","WARLOCK"}, {"白露","Dew","MAGE"}, {"云雀","Lark","HUNTER"}, {"青岚","Haze","DRUID"},
+    {"燧石","Flint","WARRIOR"}, {"远澜","Tides","SHAMAN"}, {"橡木","Oak","WARRIOR"}, {"铁砧","Anvil","WARRIOR"},
+    {"拾穗","Harvest","PRIEST"}, {"林歌","Pine","DRUID"}, {"溪声","Brook","PRIEST"}, {"垂柳","Willow","DRUID"},
+}
+"""
+# Fights for the list.
+FIGHTS = ROSTER + """
 F.leaveDemo()
 local raid = F.zones["2981"].guide
 for id = 1, 7 do
@@ -13,7 +23,14 @@ for id = 1, 7 do
     if id ~= 4 then
         F.results[id] = {result=(id == 3 or id == 7) and "kill" or "wipe", size=20, encounter=boss.encounter}
     end
+    F.seen[id] = "21:" .. 10+id*5
+    for _, metric in pairs(Data[id]) do
+        for i, row in ipairs(metric.combatSources) do
+            row.name, row.classFilename = F.T(cast[i][1], cast[i][2]), cast[i][3]
+        end
+    end
 end
+for _, recap in pairs(Recaps) do recap[1].spellName = F.T("星辰坠落", "Starfall") end
 F.refresh(true)
 """
 SCENES = {
@@ -24,23 +41,23 @@ SCENES = {
     "actions": 'F.open("Interrupts")',
     "deaths": 'F.open("Deaths")',
     "guide": 'F.openGuide("3341")',
-    "loot": 'F.openJournal("loot", F.encounters[3349])',
+    "loot": 'F.openJournal("loot", F.encounters[1084])',
+    "loot2": 'F.openJournal("loot", F.encounters[484])',
+    "loot4": 'F.openJournal("loot", F.encounters[449])',
+    "loot3": 'F.openJournal("loot", F.encounters[3349])',
+    "stock": 'local list = F.zones["229"].shelf; F.openJournal("loot", list[#list])',
+    "search": 'F.openLoot(F.items[F.loot[1084][2]][F.locale == "zhCN" and 3 or 4])',
+    "lab": 'F.open("lab")',
     "settings": 'F.open("Overview"); F.open("settings")',
     "desktop": 'F.open("desktop")',
     "empty": 'F.leaveDemo(); F.open()',
     "picker": FIGHTS + 'F.open("picker")',
-    "glance": """
+    "glance": ROSTER + """
         F.ui.root:Hide()
         local boss = F.encounters[3341]
+        start(boss.name)
         session(8, boss.name, 214, 20)
-        -- The demo roster with plausible figures, so the card reads like a real kill.
-        local cast = {
-            {"流光","Starlit","MAGE"}, {"凝霜","Frost","MAGE"}, {"雾行","Mist","ROGUE"}, {"渡鸦","Raven","ROGUE"},
-            {"余烬","Ember","WARLOCK"}, {"枫红","Maple","HUNTER"}, {"惊雷","Storm","SHAMAN"}, {"晨风","Dawn","HUNTER"},
-            {"霜火","Cinder","WARLOCK"}, {"白露","Dew","MAGE"}, {"云雀","Lark","HUNTER"}, {"青岚","Haze","DRUID"},
-            {"燧石","Flint","WARRIOR"}, {"远澜","Tides","SHAMAN"}, {"橡木","Oak","WARRIOR"}, {"铁砧","Anvil","WARRIOR"},
-            {"拾穗","Harvest","PRIEST"}, {"林歌","Pine","DRUID"}, {"溪声","Brook","PRIEST"}, {"垂柳","Willow","DRUID"},
-        }
+        -- Plausible figures, so the card reads like a real kill.
         local share = {
             DamageDone = function(i) return i <= 16 and math.floor(812400*(1-(i-1)*.047)) end,
             HealingDone = function(i) return i >= 17 and math.floor(463800*(1-(i-17)*.13)) end,
@@ -62,13 +79,61 @@ SCENES = {
             end
             data.combatSources = kept
         end
-        Recaps[3][2].spellName = F.T("星辰坠落", "Starfall")
-        start(boss.name)
+        Recaps[3][1].spellName = F.T("星辰坠落", "Starfall")
         advance(214)
         finish(boss.name, 1)
         advance(3)
         assert(F.ui.glance.shown)
     """,
+    # A five-player dungeon kill, by far the most common group.
+    "five": """
+        F.hideGlance()
+        Zone, InstanceID = "party", 329
+        local boss = F.encounters[484]
+        session(9, boss.name, 96, 5)
+        local names = {[133]={"火球术","Fireball",135812}, [116]={"寒冰箭","Frostbolt",135846}, [2136]={"火焰冲击","Fire Blast",135807},
+            [6603]={"近战攻击","Melee",132223}, [2061]={"快速治疗","Flash Heal",135907}, [139]={"恢复","Renew",135953},
+            [1752]={"影袭","Sinister Strike",136189}, [75]={"自动射击","Auto Shot",132369}, [585]={"惩击","Smite",135924}}
+        local known, icon = C_Spell.GetSpellName, C_Spell.GetSpellTexture
+        C_Spell.GetSpellName = function(id) return names[id] and F.T(names[id][1], names[id][2]) or known(id) end
+        C_Spell.GetSpellTexture = function(id) return names[id] and names[id][3] or icon(id) end
+        local cast = {{"流光","Starlit","MAGE"}, {"雾行","Mist","ROGUE"}, {"枫红","Maple","HUNTER"}, {"拾穗","Harvest","PRIEST"}, {"橡木","Oak","WARRIOR"}}
+        local uses = {{{133,.58},{116,.27},{2136,.15}}, {{1752,.55},{6603,.45}}, {{75,.62},{6603,.38}}, {{2061,.64},{139,.36}}, {{6603,1}}}
+        local share = {
+            DamageDone = function(i) return ({61200,54800,49900,3100,30400})[i] end,
+            HealingDone = function(i) return i == 4 and 88400 end,
+            Interrupts = function(i) return ({[2]=5,[5]=3})[i] end,
+            Dispels = function(i) return i == 4 and 4 end,
+            Deaths = function(i) return i == 1 and 1 end,
+            Absorbs = function(i) return i == 4 and 12400 end,
+            DamageTaken = function(i) return ({9800,14100,7200,5100,96300})[i] end,
+            AvoidableDamageTaken = function(i) return ({6100,8400,1200})[i] end,
+        }
+        for _, meta in ipairs(F.metrics) do
+            local data, kept = Data[9][meta.index], {}
+            for i, row in ipairs(data.combatSources) do
+                local amount = share[meta.key](i)
+                if amount then
+                    row.name, row.classFilename, row.isLocalPlayer = F.T(cast[i][1], cast[i][2]), cast[i][3], i == 3
+                    row.totalAmount, row.amountPerSecond = amount, amount/96
+                    kept[#kept+1] = row
+                    if Details[9] and Details[9][meta.index] and Details[9][meta.index][row.sourceGUID] then
+                        local list = {}
+                        for n, use in ipairs(uses[i]) do list[n] = {spellID=use[1], totalAmount=math.floor(amount*use[2])} end
+                        Details[9][meta.index][row.sourceGUID].combatSpells = list
+                    end
+                end
+            end
+            data.combatSources = kept
+        end
+        for _, recap in pairs(Recaps) do for _, e in ipairs(recap) do e.spellName = F.T("暗影箭", "Shadow Bolt") end end
+        F.results[9] = {result="kill", size=5, encounter=484}
+        F.refresh(true)
+        F.select(1)
+        F.open("Overview")
+    """,
+    "fivedmg": 'F.open("DamageDone")',
+    "guide2": 'F.openGuide("3491")',
     "locked": 'F.hideGlance(); start("Test"); F.open("DamageDone")',
 }
 
@@ -83,18 +148,19 @@ def collect(g, root):
     visible = {}
     for idx in range(root.id, len(g.UIObjects) + 1):
         o = g.UIObjects[idx]
-        if not o.shown or (idx != root.id and o.parent.id not in visible):
+        # Font objects have no parent and are never drawn themselves.
+        if not o.shown or (idx != root.id and (o.parent is None or o.parent.id not in visible)):
             continue
         assert o.kind != "mask", "The panel draws no masks"
         record = {k: o[k] for k in (
-            "id kind x y w h layer level alpha align valign wrap size text scale desaturated iconID itemID elide"
+            "id kind x y w h layer level alpha align valign wrap size text scale desaturated iconID itemID elide shadow"
         ).split() if o[k] is not None}
         if idx != root.id:
             record["parent"] = o.parent.id
             assert o.at in ("TOPLEFT", None), "Unhandled anchor"
         else:
             record["x"] = record["y"] = 0
-        for key in ("uv", "fill", "color", "vertex"):
+        for key in ("uv", "fill", "color", "vertex", "grad"):
             if o[key] is not None:
                 record[key] = vector(o[key])
         visible[idx] = record
@@ -113,7 +179,9 @@ def main():
                 RAID_CLASS_COLORS.PALADIN={r=.96,g=.55,b=.73}
                 Zone,InstanceID="raid",2981
                 function GetItemInfo() end
-                function ChatEdit_InsertLink() end
+                local names = LOCALE=="enUS" and {HEAD="Head",NECK="Neck",SHOULDER="Shoulder",BODY="Shirt",CHEST="Chest",WAIST="Waist",LEGS="Legs",FEET="Feet",WRIST="Wrist",HAND="Hands",FINGER="Finger",TRINKET="Trinket",WEAPON="One-Hand",SHIELD="Off Hand",RANGED="Ranged",CLOAK="Back",["2HWEAPON"]="Two-Hand",TABARD="Tabard",ROBE="Chest",WEAPONMAINHAND="Main Hand",WEAPONOFFHAND="Off Hand",HOLDABLE="Held In Off-hand",THROWN="Thrown",RANGEDRIGHT="Ranged",RELIC="Relic"}
+                  or {HEAD="头部",NECK="颈部",SHOULDER="肩部",BODY="衬衣",CHEST="胸部",WAIST="腰部",LEGS="腿部",FEET="脚",WRIST="手腕",HAND="手",FINGER="手指",TRINKET="饰品",WEAPON="单手",SHIELD="副手",RANGED="远程",CLOAK="背部",["2HWEAPON"]="双手",TABARD="战袍",ROBE="胸部",WEAPONMAINHAND="主手",WEAPONOFFHAND="副手",HOLDABLE="副手物品",THROWN="投掷",RANGEDRIGHT="远程",RELIC="圣物"}
+                for k,v in pairs(names) do _G["INVTYPE_"..k]=v end
                 setup()
                 F.showDemo()
             """)

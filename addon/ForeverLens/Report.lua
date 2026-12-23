@@ -8,11 +8,15 @@ F.pages.report, F.sections = page, sections
 local labels = {Overview = T("概览","Overview"), Actions = T("打断与驱散","Interrupts & dispels")}
 local tabIndex = {}
 for i, key in ipairs(F.tabs) do tabIndex[key] = i end
+-- The page below the tabs. Every section draws inside this box.
+local bodyTop, bodyTall = 80, 400
+K.bodyTall = bodyTall
 function K.tabLabel(key) return labels[key] or F.metric[key].label end
+-- Won or lost. A fight without a known result says nothing.
 function F.outcome(s)
     if s.result == "wipe" then return T("未击杀","Wipe"), "red" end
     if s.result == "kill" then return T("击杀","Kill"), "green" end
-    return T("分段","Segment"), "muted"
+    return "", "muted"
 end
 
 -- A partial metric has no trustworthy team total, so it has no shares either.
@@ -20,6 +24,11 @@ function K.total(s, key)
     local data = s and s.stats and s.stats[key]
     if not data or not data.known or data.partial then return end
     return data.total
+end
+-- Confirmed deaths. A record that waits for confirmation is not one of them, and
+-- none at all is only certain when the list is complete.
+function K.fallen(data)
+    return data.known and (data.total > 0 or not data.partial) and tostring(data.total) or "—"
 end
 function K.rate(key, data)
     if data and data.byAmount then return nil end
@@ -37,18 +46,6 @@ function K.metricKey()
     local tab = F.tab
     if tab == "Deaths" then return tab end
     return F.metric[tab] and (ui.variant[tab] or tab) or nil
-end
--- One row per person, or none: two sources with one identity are never summed.
-function K.personRow(s, key, person)
-    local data, found = s.stats[key], nil
-    if not person or not data or not data.known or data.partial then return end
-    for i, row in ipairs(data.rows) do
-        if row.person == person then
-            if found then return end
-            found = row
-        end
-    end
-    return found
 end
 function K.remember(row)
     ui.focus = nil
@@ -86,23 +83,35 @@ function K.jump(tab, row, variant)
     ui.variant[tab] = variant
     F.resetPages()
     K.remember(row)
+    if row and not ui.focus then
+        -- A member without a name can only be found by the row itself.
+        for i, r in ipairs(K.rows(F.current, K.metricKey())) do
+            if r == row then ui.selected = i end
+        end
+    end
     ui.revealing = true
     F.draw()
 end
-function K.source(s, locked)
-    if locked then
-        return T("战斗期间暂停刷新，仅展示上一场结果，脱战后自动更新。","Paused during combat—showing the previous result until combat ends.")
-    end
-    local text = s.demo and T("演示数据","Demo data") or T("客户端战后统计","Post-combat stats from the game")
-    if s.at then text = text .. "  ·  " .. s.at .. T(" 更新"," updated") end
-    local whole = true
+-- What this fight's numbers lack, one metric per line. Nothing when they are
+-- whole. A hunter who may have feigned death is marked on the row instead.
+function K.gaps(s)
+    local list = {}
     for _, meta in ipairs(F.metrics) do
         local data = s.stats[meta.key]
-        if not data.known or data.partial then whole = false end
+        if not data.known then
+            if not data.silent then list[#list+1] = meta.label .. "  ·  " .. T("无数据","No data") end
+        elseif data.partial and (data.gap or not data.pending) then
+            list[#list+1] = meta.label .. "  ·  " .. (data.reported and (fmt(data.total) .. " / " .. fmt(data.reported))
+                or T("部分数据","Partial"))
+        end
     end
-    if not whole then return text .. "  ·  " .. T("部分统计不完整","Some stats are incomplete") end
-    if s.people > 0 then text = text .. "  ·  " .. string.format(T("%d 人数据完整","Roster of %d, complete"), s.people) end
-    return text
+    return #list > 0 and table.concat(list, "\n") or nil
+end
+-- One word for an empty list: nothing happened, or the game did not say.
+-- Beside a figure the 0 has said the first already.
+function K.nothing(data, counted)
+    if not data.known or data.partial then return T("无数据","No data") end
+    return counted and "" or T("无记录","None")
 end
 function K.primary(b)
     K.fill(b.bg, "accent")
@@ -110,25 +119,55 @@ function K.primary(b)
     return b
 end
 
--- A member row: class-coloured bar behind, then rank, icon, name and figures.
+-- A member row. The bar ends before the figures, so no number ever sits on
+-- a colour edge. The body is quiet and the cap carries the class colour.
+-- A short list gets taller rows: Fit moves every part to the new height.
+local Row = {}
+function Row.Fit(b, tall)
+    if b.tall == tall then return end
+    b.tall = tall
+    local big = tall >= 30
+    local size, thick = big and 24 or 16, big and tall-10 or tall-4
+    local left = big and 54 or 42
+    b.left, b.top, b.thick, b.size = left, (tall-thick)/2, thick, big and 13 or 12
+    b:SetHeight(tall)
+    b.hover:SetHeight(tall)
+    b.chosen:SetHeight(tall)
+    b.mark:SetHeight(tall)
+    b.rank:SetHeight(tall)
+    b.icon:Resize(size, big and 23 or 22, (tall-size)/2)
+    b.icon:Move(big and 23 or 22, (tall-size)/2)
+    b.reach = b.edge-left-6
+    K.put(b.track, b, left, b.top, b.reach, thick)
+    K.put(b.bar, b, left, b.top, 1, thick)
+    K.font(b.name, b.size)
+    for i, cell in ipairs(b.cells) do
+        cell:SetHeight(tall)
+        K.font(cell, b.size)
+    end
+end
 function K.memberRow(parent, x, y, w, h, cols, action)
     local b = K.button(parent, x, y, w, h, "", action, nil, "plain")
-    b.wide, b.tall = w, h
-    b.chosen = K.block(b, 0, 0, w, h, "surface")
+    b.wide = w
+    b.chosen = K.block(b, 0, 0, w, h, "pick")
+    b.mark = K.block(b, 0, 0, 2, h, "accent", "ARTWORK")
     b.chosen:Hide()
-    b.bar = K.block(b, 0, 2, w, h-4, nil, "BORDER")
-    b.rank = K.text(b, 0, 0, 16, h, "", 12, "secondary", "RIGHT")
+    b.mark:Hide()
+    b.track = K.block(b, 42, 2, w, h-4, "text", "BACKGROUND", .03)
+    b.bar = K.block(b, 42, 2, w, h-4, nil, "BORDER")
+    b.cap = K.block(b, 42, 2, 2, h-4, nil, "ARTWORK")
+    b.rank = K.text(b, 0, 0, 17, h, "", 12, "faint", "RIGHT")
     b.icon = K.icon(b, 22, (h-16)/2, 16)
-    b.name = K.elide(K.text(b, 44, 0, 10, h, "", 12))
-    b.me = K.text(b, 44, 0, 10, h, F.me, 12, "gold")
+    b.name = K.elide(K.text(b, 48, 0, 10, h, "", 12))
+    b.me = K.text(b, 48, 0, 10, h, F.me, 12, "gold")
     b.meWidth = K.measure(F.me, 12)+2
-    b.cells, b.room = {}, w
+    b.cells, b.edge = {}, w
     for i, c in ipairs(cols) do
         b.cells[i] = K.text(b, c[1], 0, c[2], h, "", 12, c[3] or "text", "RIGHT")
-        b.room = math.min(b.room, c[1])
+        b.edge = math.min(b.edge, c[1])
     end
-    b.reach = b.room-6
-    b.room = b.room-50
+    b.Fit = Row.Fit
+    b:Fit(h)
     return b
 end
 function K.paintMember(b, s, row, rank, value, top, chosen)
@@ -136,19 +175,29 @@ function K.paintMember(b, s, row, rank, value, top, chosen)
     b.icon:Unit(row)
     local name = F.displayName(s, row)
     local mine = row.mine and not F.db.hideNames or false
-    local span = math.min(K.measure(name, 12)+2, b.room-(mine and b.meWidth+6 or 0))
-    K.put(b.name, b, 44, 0, span, b.tall)
+    local at = b.left+6
+    local span = math.min(K.measure(name, b.size)+2, b.reach-8-(mine and b.meWidth+6 or 0))
+    K.put(b.name, b, at, 0, span, b.tall)
     b.name:SetText(name)
     b.me:SetShown(mine)
-    if mine then K.put(b.me, b, 48+span, 0, b.meWidth, b.tall) end
+    if mine then K.put(b.me, b, at+4+span, 0, b.meWidth, b.tall) end
     local filled = value and top and top > 0 and value > 0 or false
     b.bar:SetShown(filled)
+    b.cap:SetShown(filled)
     if filled then
-        K.classFill(b.bar, row, .30)
-        b.bar:SetWidth(math.max(1, b.reach*math.min(1, value/top)))
+        local r, g, bl = K.classRGB(row)
+        local w = math.max(3, b.reach*math.min(1, value/top))
+        b.bar:SetColorTexture(1, 1, 1, 1)
+        b.bar:SetGradient("HORIZONTAL", CreateColor(r, g, bl, .06), CreateColor(r, g, bl, F.db.light and .34 or .36))
+        b.bar:SetWidth(w)
+        b.cap:SetColorTexture(r, g, bl, .95)
+        K.put(b.cap, b, b.left-2+w, b.top, 2, b.thick)
+        -- A short bar ends under the name. The cap would cut through the letters there.
+        b.cap:SetShown(w > 8+span+(mine and b.meWidth+4 or 0) or w < 6)
     end
     b.chosen:SetShown(chosen or false)
-    K.ink(b.rank, chosen and "text" or "secondary")
+    b.mark:SetShown(chosen or false)
+    K.ink(b.rank, chosen and "accent" or "faint")
 end
 
 local function step(delta)
@@ -172,11 +221,12 @@ end
 function page.create(stage)
     local p = K.frame("Frame", stage, 0, 0, K.width, K.stage)
     ui.report = p
-    p.face = K.icon(p, 12, 6, 32)
-    p.name = K.elide(K.text(p, 52, 5, 200, 18, "", 15))
-    p.badge = K.panel(p, 0, 6, 40, 16, nil, "line")
-    p.badge.caption = K.text(p.badge, 0, 0, 40, 16, "", 12, "muted", "CENTER")
-    p.sub = K.elide(K.text(p, 52, 24, 400, 15, "", 12, "muted"))
+    p.scene = K.scene(p, 260, 1, 559, 72, .75)
+    p.face = K.icon(p, 12, 5, 36)
+    p.name = K.elide(K.text(p, 56, 4, 200, 20, "", 17))
+    p.badge = K.pill(p, 0, 6, 16)
+    p.flag = K.pill(p, 0, 6, 16, true)
+    p.sub = K.elide(K.text(p, 56, 25, 400, 16, "", 12, "secondary"))
     local all = T("全部场次","All fights")
     local w = K.measure(all, 12)+30
     p.all = K.button(p, K.width-12-w, 11, w, 22, all, function() F.toggleMenu("picker") end, nil, "control")
@@ -184,24 +234,23 @@ function page.create(stage)
     p.all.caption:SetJustifyH("LEFT")
     p.all.glyph = K.glyph(p.all, "caret", w-18, 5, 12, "muted")
     local x = K.width-20-w
-    local span = K.measure(T("场次 ","Fight ") .. "30 / 30", 12)+8
+    local span = K.measure("30 / 30", 12)+12
     p.newer = K.iconButton(p, x-22, 11, 22, "next", function() step(-1) end, T("较新的战斗","Newer fight"))
-    p.count = K.text(p, x-22-span, 11, span, 22, "", 12, "muted", "CENTER")
+    p.count = K.text(p, x-22-span, 11, span, 22, "", 12, "secondary", "CENTER")
     p.older = K.iconButton(p, x-44-span, 11, 22, "prev", function() step(1) end, T("较早的战斗","Older fight"))
     p.reload = K.iconButton(p, x-72-span, 11, 22, "refresh", reload, T("刷新统计","Refresh"))
     p.paged, p.single = x-72-span, x-22
-    local leave = T("退出演示","End demo")
+    local leave = T("退出示例","Close sample")
     w = K.measure(leave, 12)+20
     p.leave = K.button(p, K.width-12-w, 11, w, 22, leave, function() F.leaveDemo() end, nil, "control")
     p.demo = K.width-12-w
-    K.line(p, 0, 44, K.width)
     p.tabs = {}
     x = 12
     for _, key in ipairs(F.tabs) do
         local label = K.tabLabel(key)
         w = K.measure(label, 12)+20
         local b = K.button(p, x, 49, w, 20, label, function() switch(key) end, nil, "plain")
-        b.bg = K.block(b, 0, 0, w, 20, "surface")
+        b.bg = K.block(b, 0, 0, w, 20, "pick")
         b.base = w
         p.tabs[key] = b
         x = x+w+2
@@ -224,7 +273,7 @@ function page.create(stage)
     end
     p.variants = {HealingDone=variant("HealingDone", "Absorbs"), DamageTaken=variant("DamageTaken", "AvoidableDamageTaken")}
     p.rule = K.line(p, 0, 73, K.width)
-    p.body = K.frame("Frame", p, 12, 84, 796, 373)
+    p.body = K.frame("Frame", p, 12, bodyTop, 796, bodyTall)
     return p
 end
 function page.render(p, locked)
@@ -232,57 +281,64 @@ function page.render(p, locked)
     if not tabIndex[F.tab] then F.tab = "Overview" end
     local key = F.tab
     local boss, zone = F.bossFor(s), F.instFor(s)
+    local ready = s and s.stats and true or false
     p.face:Boss(boss)
-    local name = s and s.name or T("等待战斗","Waiting for combat")
-    local result, tone = "", "muted"
-    if s then result, tone = F.outcome(s) end
+    p.face:SetShown(s ~= nil)
+    K.paintScene(p.scene, ready and zone)
     local demo = F.demo and true or false
     local paged = not demo and #F.history > 1
     -- The pager leaves the header when there is nothing to page through.
     local edge = demo and p.demo or (paged and p.paged or p.single)
-    if p.edge ~= edge then
+    if not demo and p.edge ~= edge then
         p.edge = edge
-        if not demo then K.put(p.reload, p, edge, 11) end
+        K.put(p.reload, p, edge, 11)
     end
-    local room = edge-60
-    local tag = s and K.measure(result, 12)+12 or 0
-    local span = math.min(K.measure(name, 15)+4, room-tag-8)
-    K.put(p.name, p, 52, 5, span, 18)
-    p.name:SetText(name)
-    p.badge:SetShown(s ~= nil)
+    local room = edge-64
+    p.name:SetShown(s ~= nil)
+    p.sub:SetShown(s ~= nil)
+    local gaps = ready and not s.demo and K.gaps(s) or nil
+    p.flag:SetShown(gaps ~= nil)
+    local result, tone = "", nil
+    if s then result, tone = F.outcome(s) end
+    p.badge:SetShown(result ~= "")
     if s then
-        K.put(p.badge, p, 60+span, 6)
-        K.resize(p.badge, tag, 16)
-        K.put(p.badge.caption, p.badge, 0, 0, tag, 16)
-        K.say(p.badge.caption, result, tone)
-        K.edgeInk(p.badge, tone == "muted" and "line" or tone)
+        local tag = result ~= "" and K.paintPill(p.badge, result, tone, true)+6 or 0
+        local mark = gaps and K.paintPill(p.flag, T("数据不全","Incomplete"), "gold")+6 or 0
+        local span = math.min(K.measure(s.name or F.title, 17)+4, room-tag-mark-2)
+        K.put(p.name, p, 56, 4, span, 20)
+        p.name:SetText(s.name or F.title)
+        K.put(p.badge, p, 64+span, 6)
+        K.put(p.flag, p, 64+span+tag, 6)
+        p.flag.tip = gaps
+        local parts = {}
+        if zone then parts[1] = zone.name end
+        if s.size then parts[#parts+1] = string.format(T("%d 人","%d-player"), s.size) end
+        parts[#parts+1] = F.time(s.duration)
+        -- When the fight was seen, as in the list. A later read does not move it.
+        local clock = s.id and F.seen[s.id]
+        if clock then parts[#parts+1] = clock end
+        K.put(p.sub, p, 56, 25, room, 16)
+        p.sub:SetText(table.concat(parts, "  ·  "))
     end
-    local parts = {zone and zone.name or F.title}
-    if s and s.size then parts[#parts+1] = string.format(T("%d 人","%d-player"), s.size) end
-    if s then parts[#parts+1] = F.time(s.duration) end
-    if not s then parts = {T("进入五人本或团本，脱战后查看统计","Enter a dungeon or raid, then review after combat")} end
-    K.put(p.sub, p, 52, 24, room, 15)
-    p.sub:SetText(table.concat(parts, "  ·  "))
     p.older:SetShown(paged)
     p.newer:SetShown(paged)
     p.count:SetShown(paged)
     K.can(p.older, not locked and F.index and F.index < #F.history)
     K.can(p.newer, not locked and F.index and F.index > 1)
-    p.count:SetText(F.index and (T("场次 ","Fight ") .. (#F.history-F.index+1) .. " / " .. #F.history) or "")
-    p.all:SetShown(not demo)
+    p.count:SetText(F.index and ((#F.history-F.index+1) .. " / " .. #F.history) or "")
+    p.all:SetShown(not demo and s ~= nil)
     K.can(p.all, not locked)
     K.tint(p.all.glyph, ui.menu == "picker" and "accent" or "muted")
-    p.reload:SetShown(not demo)
+    p.reload:SetShown(not demo and s ~= nil)
     K.can(p.reload, not locked)
     p.leave:SetShown(demo)
-    local ready = s and s.stats and true or false
     for k, b in pairs(p.tabs) do
         b:SetShown(ready)
         b.bg:SetShown(k == key)
         K.ink(b.caption, k == key and "text" or "muted")
     end
     p.rule:SetShown(ready)
-    local fallen = ready and #s.stats.Deaths.rows or 0
+    local fallen = ready and s.stats.Deaths.total or 0
     local deaths = p.tabs.Deaths
     local extra = fallen > 0 and K.measure(tostring(fallen), 12)+6 or 0
     if deaths.extra ~= extra then
@@ -301,10 +357,11 @@ function page.render(p, locked)
         if section.frame and id ~= which then section.frame:SetShown(false) end
     end
     local section = sections[which]
-    -- Without tabs the first-use card moves up into their place.
-    if p.ready ~= ready then
-        p.ready = ready
-        K.put(p.body, p, 12, ready and 84 or 56)
+    -- Without tabs the first card moves up, and to the top when there is no fight at all.
+    local y = ready and bodyTop or (s and 52 or 12)
+    if p.bodyY ~= y then
+        p.bodyY = y
+        K.put(p.body, p, 12, y)
     end
     if not section.frame then section.frame = section.create(p.body) end
     section.frame:SetShown(true)
@@ -315,157 +372,358 @@ end
 -- states. Each keeps a way to the sample, the guides and the log settings.
 local start = {}
 sections.Start = start
-local function action(v, x, label, run, primary)
-    local w = K.measure(label, 12)+24
-    local b = K.button(v, x, 126, w, 26, label, run, nil, "control")
+local function action(v, label, run, primary)
+    local b = K.button(v, 24, 0, K.measure(label, 12)+28, 26, label, run, nil, "control")
     if primary then K.primary(b) end
-    return b, x+w+8
+    return b
+end
+-- What a report needs, one line each: its state and, when it is off, the
+-- button that turns it on.
+local function check(v, i, title, run)
+    local b = K.frame("Frame", v, 24, 0, 460, 30)
+    b.dot = K.block(b, 0, 12, 6, 6, "green", "ARTWORK")
+    b.title = K.text(b, 16, 0, 200, 30, title, 13)
+    b.value = K.text(b, 220, 0, 110, 30, "", 12, "muted")
+    if i < 3 then K.line(b, 0, 29, 460) end
+    if run then
+        local label = T("开启","Turn on")
+        local w = K.measure(label, 12)+24
+        b.fix = K.primary(K.button(b, 460-w, 4, w, 22, label, run))
+    end
+    return b
+end
+local function paintCheck(b, good, value)
+    local tone = good and "green" or (good == nil and "faint" or "gold")
+    K.fill(b.dot, tone)
+    K.say(b.value, value, good and "muted" or tone)
+    if b.fix then b.fix:SetShown(good == false) end
 end
 function start.create(parent)
-    local v = K.panel(parent, 0, 0, 796, 401, "panel", "line")
-    local x
-    v.caption = K.text(v, 24, 26, 748, 28, "", 18)
-    v.note = K.text(v, 24, 60, 640, 52, "", 13, "secondary", "LEFT", true)
-    v.try, x = action(v, 24, T("看一场示例战报","See a sample report"), F.showDemo, true)
-    v.segment = action(v, 24, T("查看分段","View segment"), F.openSegment, true)
-    v.browse = action(v, 24, T("全部场次","All fights"), F.findSegments, true)
-    x=math.max(x,32+v.segment:GetWidth(),32+v.browse:GetWidth())
-    v.guide, x = action(v, x, T("浏览首领攻略","Browse guides"), function() F.openGuide("", true) end)
-    v.reload = action(v, x, T("刷新统计","Refresh"), reload)
-    K.line(v, 24, 176, 748)
-    K.text(v, 24, 190, 300, 20, T("战斗日志","Combat log"), 13)
-    v.dot = K.block(v, 24, 221, 6, 6, "green", "ARTWORK")
-    v.state = K.text(v, 36, 214, 300, 20, "", 12, "muted")
-    v.logging = K.text(v, 24, 238, 640, 44, "", 12, "muted", "LEFT", true)
-    v.settings = K.button(v, 24, 292, K.measure(T("日志设置","Log settings"), 12)+24, 26, T("日志设置","Log settings"),
-        function() F.toggleMenu("settings") end, nil, "control")
+    local v = K.panel(parent, 0, 0, 796, 425, "panel", "line")
+    v.scene = K.scene(v, 1, 1, 794, 230, .9)
+    v.shade = K.block(v, 1, 1, 520, 230, nil, "ARTWORK")
+    v.caption = K.text(v, 24, 60, 700, 32, "", 24)
+    v.note = K.text(v, 24, 100, 520, 52, "", 13, "secondary", "LEFT", true)
+    v.segment = action(v, T("查看分段","View segment"), F.openSegment, true)
+    v.browse = action(v, T("全部场次","All fights"), F.findSegments, true)
+    v.reload = action(v, T("刷新统计","Refresh"), reload)
+    v.try = action(v, T("看示例战报","See a sample report"), F.showDemo, true)
+    v.guide = action(v, T("首领攻略","Boss guides"), function() F.openGuide("", true) end)
+    v.lead = K.text(v, 24, 256, 460, 20, T("状态","Status"), 13, "secondary")
+    v.checks = {
+        check(v, 1, F.text(_G.DAMAGE_METER_LABEL) or T("伤害统计","Damage meter")),
+        check(v, 2, T("副本自动记录","Auto logging"), function()
+            if not F.db.auto then F.db.auto = true end
+            F.syncLog(true)
+            F.checkInstance()
+            F.draw()
+        end),
+        check(v, 3, T("高级战斗日志","Advanced combat logging"), function() F.setAdvanced(true) end),
+    }
+    for i, b in ipairs(v.checks) do K.put(b, v, 24, 280+(i-1)*30) end
     return v
 end
 function start.render(v, s, locked)
-    local copy = F.copy
     local caption, note
-    local unavailable = F.hint and not locked and (F.hint
-        .. T("。请确认游戏已开启战斗统计，再点击「刷新统计」。",". Check the in-game damage meter, then click Refresh."))
+    local unavailable = F.hint and not locked and F.hint or nil
     local candidate = s and s==F.unlinked and not unavailable and (s.preview or s.candidate)
-    if s then
-        -- The result of the pull is known even when its numbers are not.
-        caption = s.name
-        note = unavailable or s.dirty and T("脱战后更新","Updates after combat")
+    if unavailable then
+        caption = T("读不到伤害统计","Damage meter unavailable")
+        note = unavailable ~= caption and unavailable or nil
+    elseif s then
+        -- The header names the pull and its result. This says why there are no numbers.
+        caption = s.dirty and T("脱战后更新","Updates after combat")
             or candidate and F.previewNote(candidate)
-            or T("本场结果已记录，暂未可靠匹配到客户端统计分段。","Result recorded; waiting for a reliable game meter segment match.")
-        if not candidate and not unavailable and not s.dirty and not F.pending then
-            note=note.."\n"..T("请在「全部场次」按时长核对分段，或刷新统计。","Check durations in All fights, or refresh the meter.")
-        end
+            or F.pending and T("正在读取统计…","Reading the meter…")
+            or T("没有匹配到这一场的统计。","No meter segment matches this fight.")
     elseif locked then
-        caption = T("脱战后查看战报","Reports unlock after combat")
-        note = T("战斗中不读取统计。脱战后将自动更新，你可以先查看首领攻略。","Stats pause during combat and refresh when it ends. You can still open the boss guides.")
-    elseif unavailable then
-        caption = T("暂时无法读取战报","Reports unavailable")
-        note = unavailable
+        caption, note = T("战斗中","In combat"), T("脱战后更新","Updates after combat")
     else
-        caption = T("等待第一场战斗","Ready for your first fight")
-        note = T("打完一场首领战并脱战后，查看团队表现、个人技能和阵亡经过。","Finish a boss fight and leave combat to see team results, spell breakdowns and death recaps.")
+        caption = T("还没有战斗记录","No fights yet")
     end
     v.caption:SetText(caption)
-    v.note:SetText(note)
+    v.note:SetText(note or "")
     local browse = s and s==F.unlinked and not unavailable and not candidate and #F.history>1
-    v.try:SetShown(not F.demo and not candidate and not browse)
     v.browse:SetShown(browse and true or false)
-    K.can(v.browse, browse and not locked)
     v.segment:SetShown(candidate and true or false)
-    K.can(v.segment, candidate and not locked)
-    K.can(v.reload, not locked and not F.demo)
-    local logging, advanced = F.logging(), F.advanced()
-    local tone = logging and advanced and "green" or ((logging or F.suppressed or logging == nil) and "gold" or "faint")
-    K.fill(v.dot, tone)
-    K.say(v.state, F.logLabel(), tone == "faint" and "muted" or tone)
-    v.logging:SetText(logging and not advanced and T("正在记录基础日志。要回看站位，请在系统设置中开启高级战斗日志。",
-        "Basic logging is active. Enable Advanced Combat Logging in System settings for position replays.")
-        or logging and not F.db.auto and T("当前正在记录。副本自动记录已关闭，下次进本请手动确认记录状态。",
-        "Logging is active. Auto logging is off, so check the log again when you enter another instance.")
-        or not F.db.auto and copy.manual
-        or F.suppressed and logging == false and T("本次副本记录已暂停。脱战后在日志设置里恢复，或输入 /fl log on。",
-        "Logging is paused. Resume in Log settings after combat or use /fl log on.")
-        or advanced and copy.automatic
-        or T("已开启副本自动记录。要回看站位，请在游戏系统设置中开启高级战斗日志。",
-        "Instance logging is enabled. Turn on Advanced Combat Logging in System settings for position replays."))
-    K.status(locked and K.source(s, true) or T("点击上方日志状态可调整自动记录。进入副本后用 /fl status 核对。",
-        "Click the log status for settings. Use /fl status inside an instance to check logging."), "")
+    v.reload:SetShown((unavailable or s) and not locked and true or false)
+    v.try:SetShown(not F.demo and not s and not locked)
+    v.guide:SetShown(not s or locked)
+    for _, b in ipairs({v.browse, v.segment}) do K.can(b, not locked) end
+    local x = 24
+    for _, b in ipairs({v.segment, v.browse, v.reload, v.try, v.guide}) do
+        if b:IsShown() then
+            K.put(b, v, x, 166)
+            x = x+b:GetWidth()+8
+        end
+    end
+    local zone = F.instFor(s) or F.instFor({encounter=3341})
+    K.paintScene(v.scene, zone)
+    K.fade(v.scene.veil, "panel", 1, 0, true)
+    K.fade(v.shade, "panel", 1, 0)
+    local logging = F.logging()
+    paintCheck(v.checks[1], not unavailable, unavailable and T("不可用","Unavailable") or T("已开启","On"))
+    paintCheck(v.checks[2], F.db.auto and not K.resumable() and true or false,
+        not F.db.auto and T("未开启","Off") or K.resumable() and T("已暂停记录","Log paused")
+        or logging and T("记录中","Recording") or T("已开启","On"))
+    -- The client's setting, and whether our own running log has it too. The button
+    -- cannot change a log the player started, so that one does not count.
+    local advanced = F.advancedOn() and (F.advanced() or not F.ownLog)
+    paintCheck(v.checks[3], advanced, advanced and T("已开启","On") or T("未开启","Off"))
+    for _, b in ipairs(v.checks) do if b.fix then K.can(b.fix, not locked) end end
 end
 
 -- The overview answers the first questions after a pull on one screen:
--- who did what, what is worth checking, and who fell.
-local overview = {}
+-- what happened, the five team figures, who did what, and who fell.
+local overview, listTop = {}, 56
 sections.Overview = overview
-local function heading(v, x, y, w, run)
+local function heading(v, x, y, w, run, metric)
     local h = K.button(v, x, y, w, 20, "", run, nil, "plain")
-    h.wide = w
-    K.put(h.caption, h, 0, 0, w-120, 20)
+    h.wide, h.x = w, x
+    if K.metricGlyph[metric] then h.glyph = K.glyph(h, K.metricGlyph[metric], 0, 3, 13, K.metricTone[metric]) end
+    K.put(h.caption, h, 0, 0, w-120, 18)
     h.caption:SetJustifyH("LEFT")
-    K.ink(h.caption, "secondary")
-    h.figure = K.text(h, w-134, 0, 120, 20, "", 12, "muted", "RIGHT")
-    K.glyph(h, "next", w-10, 5, 10, "faint")
+    K.font(h.caption, 13)
+    K.ink(h.caption, "text")
+    h.figure = K.text(h, w-134, 0, 120, 18, "", 12, "muted", "RIGHT")
+    K.glyph(h, "next", w-10, 4, 10, "faint")
     h.rule = K.line(v, x, y+19, w)
-    h.note = K.text(v, x+4, y+24, w-8, 34, "", 12, "faint", "LEFT", true)
+    h.note = K.text(v, x, y+24, w, 17, "", 12, "faint", "LEFT")
     return h
 end
-local function move(v, h, x, y)
-    K.put(h, v, x, y)
-    K.put(h.rule, v, x, y+19)
-    K.put(h.note, v, x+4, y+24)
+local function move(v, h, y)
+    K.put(h, v, h.x, y)
+    K.put(h.rule, v, h.x, y+19)
+    K.put(h.note, v, h.x, y+24)
 end
--- The figure is as wide as it needs; the title keeps what is left. A long
--- figure falls back to its short form before the title is cut.
+-- A long figure falls back to its short form before the title is cut.
 local function caption(h, label, figure, key, short)
-    if short and K.measure(label, 12)+K.measure(figure, 12)+26 > h.wide then figure = short end
+    if short and K.measure(label, 13)+K.measure(figure, 12)+26 > h.wide then figure = short end
     local span = math.min(K.measure(figure, 12)+2, h.wide-60)
-    K.put(h.figure, h, h.wide-14-span, 0, span, 20)
+    K.put(h.figure, h, h.wide-14-span, 0, span, 18)
     K.say(h.figure, figure, key or "muted")
-    K.put(h.caption, h, 0, 0, h.wide-22-span, 20)
+    -- The symbol gives way before the title is cut.
+    local left = h.glyph and K.measure(label, 13)+span+42 <= h.wide and 18 or 0
+    if h.glyph then h.glyph:SetShown(left > 0) end
+    K.put(h.caption, h, left, 0, h.wide-22-left-span, 18)
     h.caption:SetText(label)
 end
-local function members(v, x, y, w, count, cols, tab, variant)
-    local c = {rows={}, head=heading(v, x, y, w, function() K.jump(tab, nil, variant) end)}
+local function members(v, x, w, count, cols, tab, variant, metric)
+    local c = {rows={}, x=x, head=heading(v, x, listTop, w, function() K.jump(tab, nil, variant) end, metric or variant or tab)}
     for i = 1, count do
-        c.rows[i] = K.memberRow(v, x, y+20+(i-1)*20, w, 20, cols, function(b)
+        c.rows[i] = K.memberRow(v, x, 0, w, 20, cols, function(b)
             if b.row then K.jump(tab, b.row, variant) end
         end)
     end
     return c
 end
+-- A party of up to six gets one table with every metric. Six lists of one to
+-- five rows leave most of the page empty and scatter one person over it.
+local party = {
+    {"DamageDone", 86}, {"HealingDone", 86}, {"DamageTaken", 86}, {"AvoidableDamageTaken", 86},
+    {"Interrupts", 84}, {"Dispels", 82}, {"Deaths", 82},
+}
+local function partyTable(v)
+    local t = K.frame("Frame", v, 0, listTop, 796, bodyTall-listTop)
+    K.text(t, 52, 0, 140, 18, T("成员","Member"), 12, "faint")
+    K.line(t, 0, 19, 796)
+    t.heads, t.rows = {}, {}
+    local x = 204
+    for i, c in ipairs(party) do
+        local key, w = c[1], c[2]
+        local b = K.button(t, x, 0, w, 20, "", function()
+            local avoid = key == "AvoidableDamageTaken"
+            K.jump((key == "Interrupts" or key == "Dispels") and "Actions" or avoid and "DamageTaken" or key, nil, avoid and key or nil)
+        end, nil, "plain")
+        b.key, b.x0, b.wide = key, x, w
+        b.glyph = K.glyph(b, K.metricGlyph[key], 0, 3, 13, K.metricTone[key])
+        t.heads[i] = b
+        x = x+w
+    end
+    for i = 1, 6 do
+        local b = K.button(t, 0, 21+(i-1)*52, 796, 52, "", function(self)
+            if self.row then K.jump(self.metric, self.row, self.variant) end
+        end, nil, "plain")
+        -- Rows grow with the space a small party leaves. Their content stays in the middle.
+        b.pad = K.frame("Frame", b, 0, 0, 796, 52)
+        b.icon = K.icon(b.pad, 8, 9, 34)
+        b.name = K.elide(K.text(b.pad, 52, 7, 150, 20, "", 15))
+        b.me = K.text(b.pad, 52, 7, 10, 20, F.me, 12, "gold")
+        b.main, b.cells = {}, {}
+        for n = 1, 3 do
+            b.main[n] = {icon=K.icon(b.pad, 52+(n-1)*50, 29, 15), share=K.text(b.pad, 70+(n-1)*50, 28, 40, 17, "", 12, "muted")}
+        end
+        for n, head in ipairs(t.heads) do
+            local right = head.x0+head.wide-6
+            local cell = {text=K.text(b.pad, head.x0, 8, head.wide-6, 20, "", 15, "text", "RIGHT")}
+            if n <= 4 then
+                cell.track = K.block(b.pad, right-72, 35, 72, 4, "hair", "BORDER")
+                cell.bar = K.block(b.pad, right-72, 35, 72, 4, nil, "ARTWORK")
+            elseif head.key == "Deaths" then cell.note = K.elide(K.text(b.pad, head.x0-60, 28, head.wide+54, 17, "", 12, "red", "RIGHT")) end
+            b.cells[n] = cell
+        end
+        b.rule = K.line(b, 0, 51, 796)
+        t.rows[i] = b
+    end
+    return t
+end
+-- The person's row, and how many there are. With an incomplete list a missing
+-- name means unknown, not zero, and so does a death that is not confirmed.
+function K.own(data, person)
+    if not data.known or not person then return end
+    local found, open, n = nil, nil, 0
+    for _, row in ipairs(data.rows) do
+        if row.person == person then
+            if row.unconfirmed then open = open or row else found, n = found or row, n+1 end
+        end
+    end
+    if not found and (open or data.partial and (data.gap or not data.pending)) then return open end
+    return found, n
+end
+-- Everyone in any of the tables, damage dealers first: a healer who dealt no
+-- damage still gets a row. The game stops naming members who left. Such a row
+-- cannot be matched across tables and keeps only the figure it came with.
+local function roster(s)
+    local list, seen = {}, {}
+    for n, c in ipairs(party) do
+        local data = s.stats[c[1]]
+        for _, row in ipairs(data.known and data.rows or {}) do
+            local new = n == 1 and not row.person or row.person and not seen[row.person]
+            if new and #list < 6 then
+                if row.person then seen[row.person] = true end
+                list[#list+1] = {row=row, key=c[1]}
+            end
+        end
+    end
+    return list
+end
+local function drawParty(t, s, spare)
+    local list, tops = roster(s), {}
+    local tall = math.min(64, math.floor((bodyTall-listTop-21-spare)/math.max(1, #list)))
+    -- Symbols stand beside every column name or beside none.
+    local symbol = true
+    for _, head in ipairs(t.heads) do
+        head.label = K.rate(head.key, s.stats[head.key]) or F.metric[head.key].label
+        head.full = K.measure(head.label, 12)+2
+        if head.full+17 > head.wide-4 then symbol = false end
+    end
+    for n, head in ipairs(t.heads) do
+        local data = s.stats[head.key]
+        local rate = K.rate(head.key, data)
+        local span = math.min(head.full, head.wide-4)
+        head.glyph:SetShown(symbol)
+        K.put(head.glyph, head, head.wide-6-span-17, 3, 13, 13)
+        K.put(head.caption, head, head.wide-6-span, 0, span, 18)
+        head.caption:SetJustifyH("RIGHT")
+        K.ink(head.caption, data.known and data.partial and (data.gap or not data.pending) and "gold" or "muted")
+        head.caption:SetText(head.label)
+        tops[n] = 0
+        if head.key ~= "Deaths" then
+            for _, row in ipairs(data.rows) do tops[n] = math.max(tops[n], K.value(row, rate) or 0) end
+        end
+    end
+    for i, b in ipairs(t.rows) do
+        local item = list[i]
+        local row = item and item.row
+        b:SetShown(row ~= nil)
+        if row then
+            -- The spells below the name and the click follow what this person mostly did.
+            local hits, heals = K.own(s.stats.DamageDone, row.person), K.own(s.stats.HealingDone, row.person)
+            local key, base = item.key, row
+            if heals and (not hits or heals.amount > hits.amount) then key, base = "HealingDone", heals
+            elseif hits then key, base = "DamageDone", hits end
+            K.put(b, t, 0, 21+(i-1)*tall)
+            K.resize(b, 796, tall)
+            K.put(b.pad, b, 0, math.floor((tall-52)/2))
+            K.put(b.rule, b, 0, tall-1)
+            b.row, b.variant = base, key == "AvoidableDamageTaken" and key or nil
+            b.metric = b.variant and "DamageTaken" or (key == "Interrupts" or key == "Dispels") and "Actions" or key
+            b.icon:Unit(row)
+            local name = F.displayName(s, row)
+            local mine = row.mine and not F.db.hideNames or false
+            local tag = K.measure(F.me, 12)+2
+            local span = math.min(K.measure(name, 15)+2, 148-(mine and tag+6 or 0))
+            K.put(b.name, b.pad, 52, 7, span, 20)
+            b.name:SetText(name)
+            b.me:SetShown(mine)
+            if mine then K.put(b.me, b.pad, 56+span, 7, tag, 20) end
+            local spells = F.metric[key].rate and F.details(s, key, base) or {}
+            for n, m in ipairs(b.main) do
+                local e = spells[n]
+                local known = e and e.amount and base.amount > 0 and not base.conflictingSpells or false
+                m.icon:SetShown(known)
+                m.share:SetShown(known)
+                if known then m.icon:File(e.icon); m.share:SetText(string.format("%.0f%%", 100*e.amount/base.amount)) end
+            end
+            for n, head in ipairs(t.heads) do
+                local cell, data = b.cells[n], s.stats[head.key]
+                local found, count = K.own(data, row.person)
+                if not row.person and head.key == item.key then found = row end
+                local value
+                -- Two sources with one identity are never summed, and neither is taken for the person.
+                if head.key == "Deaths" then value = count
+                -- Two sources with one identity: neither is this member's figure for certain.
+                elseif found and (count or 1) == 1 then value = K.value(found, K.rate(head.key, data))
+                elseif count == 0 then value = 0 end
+                K.say(cell.text, value and (n > 4 and F.whole(value) or fmt(value)) or "—",
+                    (value or 0) == 0 and "faint" or (head.key == "Deaths" and "red" or "text"))
+                if cell.bar then
+                    local filled = (value or 0) > 0 and tops[n] > 0
+                    cell.track:SetShown(value ~= nil)
+                    cell.bar:SetShown(filled)
+                    if filled then
+                        local r, g, c = K.classRGB(row)
+                        cell.bar:SetColorTexture(r, g, c, 1)
+                        cell.bar:SetWidth(math.max(2, 72*math.min(1, value/tops[n])))
+                    end
+                end
+                if cell.note then
+                    local open = found and found.unconfirmed
+                    K.say(cell.note, open and T("待核实","Unconfirmed") or found and found.time and F.time(found.time) or "", open and "gold" or "red")
+                end
+            end
+        end
+    end
+    return listTop+21+tall*#list
+end
+local tiles = {
+    {"DamageDone", "DamageDone"}, {"HealingDone", "HealingDone"}, {"Interrupts", "Actions"},
+    {"Dispels", "Actions"}, {"Deaths", "Deaths"},
+}
+local damageRows = math.floor((bodyTall-listTop-20)/20)
 function overview.create(parent)
-    local v = K.frame("Frame", parent, 0, 0, 796, 373)
-    v.strip = K.panel(v, 0, 0, 796, 30, "panel", "line")
-    v.tone = K.block(v.strip, 1, 1, 3, 28, "accent", "ARTWORK")
-    v.headline = K.elide(K.text(v.strip, 14, 0, 600, 30, "", 13))
-    v.more = K.link(v.strip, 0, 4, 22, T("看阵亡经过","Open deaths"), function() K.jump("Deaths") end)
-    K.put(v.more, v.strip, 786-v.more:GetWidth(), 4)
-    v.headline:SetWidth(760-v.more:GetWidth())
-    v.damage = members(v, 0, 38, 292, 15, {{204, 44}, {250, 40, "secondary"}}, "DamageDone")
-    v.remaining = K.text(v, 0, 358, 292, 15, "", 12, "faint")
+    local v = K.frame("Frame", parent, 0, 0, 796, bodyTall)
+    v.tiles = {}
+    local step = 70
+    for i, item in ipairs(tiles) do
+        v.tiles[i] = K.tile(v, 796-(#tiles-i+1)*step+4, 0, step-4, 48, "", function() K.jump(item[2]) end)
+    end
+    local wide = 796-#tiles*step-4
+    v.strip = K.panel(v, 0, 0, wide, 48, "panel")
+    v.tone = K.block(v.strip, 0, 0, 3, 48, "accent", "ARTWORK")
+    v.wash = K.block(v.strip, 3, 0, 180, 48, nil, "BORDER")
+    v.headline = K.elide(K.text(v.strip, 14, 5, wide-24, 20, "", 15))
+    v.wide = wide
+    v.more = K.link(v.strip, 0, 25, 18, T("看阵亡经过","See deaths"), function() K.jump("Deaths") end)
+    v.more.x0 = wide-8-v.more:GetWidth()
+    K.put(v.more, v.strip, v.more.x0, 25)
+    v.cause = K.elide(K.text(v.strip, 14, 25, wide-32-v.more:GetWidth(), 18, "", 12, "secondary"))
+    v.damage = members(v, 0, 292, damageRows, {{200, 44, "muted"}, {248, 42}}, "DamageDone")
+    v.thumb = K.thumb(v, 294, listTop+20, damageRows*20)
     K.wheel(v, function(delta)
         local total = #K.rows(F.current, "DamageDone")
-        local target = K.clamp((ui.overviewOffset or 0)+delta*3, 15, total)
+        local target = K.clamp((ui.overviewOffset or 0)+delta*3, damageRows, total)
         if target == ui.overviewOffset then return end
         ui.overviewOffset = target
         F.draw()
     end)
-    v.healing = members(v, 304, 38, 250, 7, {{162, 44}, {208, 40, "secondary"}}, "HealingDone")
-    v.avoid = members(v, 304, 210, 250, 7, {{196, 52}}, "DamageTaken", "AvoidableDamageTaken")
-    v.avoid.head.tip = T("由游戏标注为可规避。请核对当时的站位、分摊和控制效果。","Flagged by the game. Check position, soaks and crowd control.")
-    v.interrupts = members(v, 566, 38, 230, 3, {{176, 52}}, "Actions")
-    v.dispels = members(v, 566, 124, 230, 3, {{176, 52}}, "Actions")
-    v.checks = {rows={}, head=heading(v, 566, 210, 230, function() K.jump("Actions") end)}
-    for i = 1, 2 do
-        local b = K.button(v, 566, 230+(i-1)*26, 230, 26, "", function() K.jump("Actions") end, nil, "plain")
-        b.icon = K.icon(b, 2, 5, 16)
-        b.name = K.elide(K.text(b, 24, 0, 150, 26, "", 12, "gold"))
-        b.count = K.text(b, 176, 0, 52, 26, "", 12, "text", "RIGHT")
-        b.tipSide = "ANCHOR_LEFT"
-        v.checks.rows[i] = b
-    end
-    v.deaths = {rows={}, head=heading(v, 566, 288, 230, function() K.jump("Deaths") end)}
-    for i = 1, 7 do
+    v.healing = members(v, 308, 246, 7, {{154, 44, "muted"}, {202, 42}}, "HealingDone")
+    v.avoid = members(v, 308, 246, 10, {{192, 52}}, "DamageTaken", "AvoidableDamageTaken")
+    v.deaths = {rows={}, head=heading(v, 566, listTop, 230, function() K.jump("Deaths") end, "Deaths")}
+    v.lane = K.block(v, 566, 0, 230, 12, "panel", "BACKGROUND")
+    v.ticks = {}
+    for i = 1, 40 do v.ticks[i] = K.block(v, 566, 0, 2, 12, "red", "ARTWORK") end
+    for i = 1, 8 do
         local b = K.button(v, 566, 0, 230, 20, "", function(self)
             if self.row then K.jump("Deaths", self.row) end
         end, nil, "plain")
@@ -476,90 +734,54 @@ function overview.create(parent)
         b.tipSide = "ANCHOR_LEFT"
         v.deaths.rows[i] = b
     end
+    v.interrupts = members(v, 566, 230, 3, {{176, 52}}, "Actions", nil, "Interrupts")
+    v.dispels = members(v, 566, 230, 3, {{176, 52}}, "Actions", nil, "Dispels")
+    -- A key cast that got through, or a debuff nobody removed. Shown only when the numbers prove it.
+    v.alarms = {}
+    for i = 1, 2 do
+        local b = K.button(v, 566, 0, 230, 26, "", function() K.jump("Actions") end, nil, "plain")
+        b.back = K.block(b, 0, 0, 230, 24, "gold", "BACKGROUND", .1)
+        b.side = K.block(b, 0, 0, 2, 24, "gold", "ARTWORK")
+        b.icon = K.icon(b, 8, 4, 16)
+        b.name = K.elide(K.text(b, 30, 0, 110, 24, "", 12, "gold"))
+        b.note = K.elide(K.text(b, 142, 0, 82, 24, "", 12, "secondary", "RIGHT"))
+        b.tipSide = "ANCHOR_LEFT"
+        v.alarms[i] = b
+    end
+    v.party = partyTable(v)
+    v.party:Hide()
     return v
 end
-local function fill(c, s, key, offset, exact)
-    local data = s.stats[key]
-    local rows, rate = data.rows, K.rate(key, data)
-    local top = 0
-    for _, row in ipairs(rows) do top = math.max(top, K.value(row, rate) or 0) end
-    for i, b in ipairs(c.rows) do
-        local n = offset+i
-        local row = rows[n]
-        b.row = row
-        b:SetShown(row ~= nil)
-        if row then
-            K.paintMember(b, s, row, n, K.value(row, rate), top)
-            b.cells[1]:SetText(exact and F.whole(row.amount) or fmt(row.amount))
-            if b.cells[2] then b.cells[2]:SetText(rate and fmt(row.rate) or "") end
-            b.tip = F.displayName(s, row) .. "\n" .. F.metric[key].label .. "  " .. row.amount
+-- Deaths are listed with what is known about them, never more.
+local function fallen(v, s, y, room)
+    local deaths, used, x = s.stats.Deaths, 0, 566
+    move(v, v.deaths.head, y)
+    local figure = K.fallen(deaths)
+    if deaths.pending then figure = figure .. "  ·  " .. deaths.pending .. T(" 待核实"," unconfirmed") end
+    caption(v.deaths.head, F.metric.Deaths.label, figure, deaths.total > 0 and "red" or deaths.pending and "gold" or "muted",
+        K.fallen(deaths))
+    v.deaths.head.note:SetText(#deaths.rows > 0 and "" or K.nothing(deaths, true))
+    local d = s.duration and s.duration > 0 and s.duration
+    local lane = #deaths.rows > 0 and d and true or false
+    v.lane:SetShown(lane)
+    K.put(v.lane, v, x, y+24, 230, 12)
+    for i, tick in ipairs(v.ticks) do
+        local row = lane and deaths.rows[i]
+        tick:SetShown(row and row.time and true or false)
+        if row and row.time then
+            K.put(tick, v, x+math.min(228, 228*row.time/d), y+24, 2, 12)
+            K.fill(tick, row.unconfirmed and "gold" or "red")
         end
     end
-    c.head.note:SetText(#rows > 0 and "" or (data.known and T("本场没有此类记录。","No entries for this metric.")
-        or T("客户端未提供此项统计","Metric unavailable")))
-    return data, rows
-end
-local function title(c, s, key, counted)
-    local data, meta = s.stats[key], F.metric[key]
-    local total, d = K.total(s, key), s.duration and s.duration > 0 and s.duration
-    local figure = "—"
-    if counted then
-        if total then figure = string.format(T("成功 %d 次","%d successful"), total) end
-    elseif total and meta.rate then
-        figure = d and (T("团队","Team ") .. meta.rate .. "  " .. fmt(total/d)) or fmt(total)
-    elseif total then figure = fmt(total) end
-    caption(c.head, meta.label .. (data.known and data.partial and T("  部分数据","  Partial") or ""), figure)
-end
-function overview.render(v, s, locked)
-    local r = s.review
-    K.fill(v.tone, #r.group > 0 and "red" or (r.first and "gold" or "green"))
-    v.headline:SetText((F.headline(s):gsub("\n", "  ·  ")))
-    v.more:SetShown(#s.stats.Deaths.rows > 0)
-    local _, rows = fill(v.damage, s, "DamageDone", K.clamp(ui.overviewOffset, 15, #s.stats.DamageDone.rows))
-    ui.overviewOffset = K.clamp(ui.overviewOffset, 15, #rows)
-    title(v.damage, s, "DamageDone")
-    v.remaining:SetText(#rows > 15 and string.format(T("共 %d 人，滚动查看其余成员","%d players. Scroll for the rest."), #rows) or "")
-    fill(v.healing, s, "HealingDone", 0)
-    title(v.healing, s, "HealingDone")
-    fill(v.avoid, s, "AvoidableDamageTaken", 0)
-    title(v.avoid, s, "AvoidableDamageTaken")
-    fill(v.interrupts, s, "Interrupts", 0, true)
-    title(v.interrupts, s, "Interrupts", true)
-    fill(v.dispels, s, "Dispels", 0, true)
-    title(v.dispels, s, "Dispels", true)
-    local y, shown = 210, 0
-    for i, b in ipairs(v.checks.rows) do
-        local entry = r.checkIndex and r.rows[r.checkIndex+i-1]
-        if entry and not entry.row.check then entry = nil end
-        b:SetShown(entry ~= nil)
-        if entry then
-            shown = shown+1
-            b.icon:File(entry.row.icon)
-            b.name:SetText(entry.name)
-            K.say(b.count, entry.count and F.whole(entry.count) or "—", entry.count and "text" or "faint")
-            b.tip = entry.label .. "  ·  " .. entry.name .. "  " .. entry.ids .. "\n" .. entry.advice
-        end
-    end
-    v.checks.head:SetShown(shown > 0)
-    v.checks.head.rule:SetShown(shown > 0)
-    caption(v.checks.head, T("关键技能核对","Key casts to check"), "")
-    v.checks.head.note:SetText("")
-    if shown > 0 then y = y+26+shown*26 end
-    local deaths = s.stats.Deaths
-    move(v, v.deaths.head, 566, y)
-    caption(v.deaths.head, F.metric.Deaths.label .. (deaths.known and deaths.partial and T("  部分数据","  Partial") or ""),
-        deaths.known and (tostring(#deaths.rows) .. (deaths.pending and
-        ("  ·  " .. deaths.pending .. T(" 待核"," pending")) or "")) or "—", #deaths.rows > 0 and "red" or "muted",
-        deaths.known and tostring(#deaths.rows) or nil)
-    v.deaths.head.note:SetText(#deaths.rows > 0 and "" or (deaths.known and T("本场没有此类记录。","No entries for this metric.")
-        or T("客户端未提供此项统计","Metric unavailable")))
-    local room = math.floor((373-y-20)/20)
+    y = y+(lane and 40 or 22)
+    room = room(y)
     for i, b in ipairs(v.deaths.rows) do
         local row = i <= room and deaths.rows[i] or nil
         b.row = row
         b:SetShown(row ~= nil)
         if row then
-            K.put(b, v, 566, y+20+(i-1)*20)
+            used = used+1
+            K.put(b, v, x, y+(i-1)*20)
             K.say(b.time, F.time(row.time), row.unconfirmed and "gold" or "red")
             b.icon:Unit(row)
             b.name:SetText(F.displayName(s, row))
@@ -567,5 +789,119 @@ function overview.render(v, s, locked)
             b.tip = F.displayName(s, row) .. "\n" .. F.time(row.time) .. (row.lastHit and ("  ·  " .. row.lastHit.name) or "")
         end
     end
-    K.status(K.source(s, locked), F.copy.reportHint)
+    return y+math.max(1, used)*20+10
+end
+local function hide(v)
+    for _, c in ipairs({v.damage, v.healing, v.avoid, v.interrupts, v.dispels, v.deaths}) do
+        c.head:SetShown(false)
+        c.head.rule:SetShown(false)
+        c.head.note:SetText("")
+        for _, b in ipairs(c.rows) do b:SetShown(false) end
+    end
+    v.lane:SetShown(false)
+    for _, tick in ipairs(v.ticks) do tick:SetShown(false) end
+    K.slide(v.thumb, 0, 1, 1)
+end
+local function fill(v, c, s, key, y, limit, offset, exact)
+    local data = s.stats[key]
+    local rows, rate = data.rows, K.rate(key, data)
+    local top, used = 0, 0
+    for _, row in ipairs(rows) do top = math.max(top, K.value(row, rate) or 0) end
+    move(v, c.head, y)
+    for i, b in ipairs(c.rows) do
+        local n = offset+i
+        local row = i <= limit and rows[n] or nil
+        b.row = row
+        b:SetShown(row ~= nil)
+        if row then
+            used = used+1
+            K.put(b, v, c.x, y+20+(i-1)*20)
+            K.paintMember(b, s, row, n, K.value(row, rate), top)
+            b.cells[1]:SetText(exact and F.whole(row.amount) or fmt(row.amount))
+            if b.cells[2] then b.cells[2]:SetText(rate and fmt(row.rate) or "") end
+            b.tip = F.displayName(s, row) .. "\n" .. F.metric[key].label .. "  " .. row.amount
+        end
+    end
+    c.head.note:SetText(#rows > 0 and "" or K.nothing(data, true))
+    local figure, total = "—", K.total(s, key)
+    if total then figure = exact and F.whole(total) or fmt(total) end
+    caption(c.head, F.metric[key].label, figure)
+    return y+20+math.max(20, used*20)+10
+end
+function overview.render(v, s, locked)
+    local tone = F.tone(s)
+    K.fill(v.tone, tone)
+    K.fade(v.wash, tone, .16, 0)
+    local text = F.headline(s)
+    local first, second = text:match("^(.-)\n(.*)$")
+    v.headline:SetText(first or text)
+    K.put(v.headline, v.strip, 14, second and 5 or 14)
+    v.cause:SetText(second or "")
+    K.put(v.more, v.strip, v.more.x0, second and 25 or 15)
+    v.more:SetShown(#s.stats.Deaths.rows > 0)
+    -- On one line the link sits beside the headline.
+    v.headline:SetWidth(second and v.wide-24 or v.wide-32-v.more:GetWidth())
+    local d = s.duration and s.duration > 0 and s.duration
+    for i, item in ipairs(tiles) do
+        local b, key = v.tiles[i], item[1]
+        local meta, total = F.metric[key], K.total(s, key)
+        -- Without a length there is no team rate. The total then goes by its own name.
+        local rate = d and meta.rate or nil
+        local value = total and (rate and fmt(total/d) or meta.rate and fmt(total) or F.whole(total)) or "—"
+        if key == "Deaths" then value = K.fallen(s.stats.Deaths) end
+        K.say(b.value, value, key == "Deaths" and s.stats.Deaths.total > 0 and "red" or "text")
+        local label = rate and (T("团队","Team ") .. rate) or meta.label
+        -- "Gruppe DPS" and "Gruppe HPS" would both be cut to "Gruppe …".
+        if rate and K.measure(label, 12) > 62 then label = rate end
+        b.label:SetText(label)
+    end
+    local damage = s.stats.DamageDone.rows
+    local alarms = F.alarms(s)
+    local small = (s.people or 0) > 0 and s.people <= 6 and #damage > 0 and #damage <= 6
+    v.party:SetShown(small)
+    local last, x = nil, 566
+    if small then
+        hide(v)
+        last, x = drawParty(v.party, s, #alarms > 0 and 34 or 0)+10, 0
+    else
+        for _, c in ipairs({v.damage, v.healing, v.avoid, v.interrupts, v.dispels, v.deaths}) do
+            c.head:SetShown(true)
+            c.head.rule:SetShown(true)
+        end
+        ui.overviewOffset = K.clamp(ui.overviewOffset, damageRows, #damage)
+        fill(v, v.damage, s, "DamageDone", listTop, damageRows, ui.overviewOffset)
+        K.slide(v.thumb, ui.overviewOffset, damageRows, #damage)
+        local y = fill(v, v.healing, s, "HealingDone", listTop, 6, 0)
+        fill(v, v.avoid, s, "AvoidableDamageTaken", y, math.floor((bodyTall-y-20)/20), 0)
+        -- Right column: who fell and when, then the counted actions. Three members
+        -- each when the column has room for them, two when an alarm needs it.
+        local function need(cap)
+            return 2*30+20*(math.min(cap, math.max(1, #s.stats.Interrupts.rows))+math.min(cap, math.max(1, #s.stats.Dispels.rows)))
+                +#alarms*28
+        end
+        local cap
+        y = fallen(v, s, listTop, function(at)
+            cap = bodyTall-at-10-need(3) >= 40 and 3 or 2
+            return math.max(2, math.floor((bodyTall-at-10-need(cap))/20))
+        end)
+        y = fill(v, v.interrupts, s, "Interrupts", y, cap, 0, true)
+        last = fill(v, v.dispels, s, "Dispels", y, cap, 0, true)
+    end
+    -- One below the other in the column, side by side under the table of a party.
+    for i, b in ipairs(v.alarms) do
+        local y = last+(small and 0 or (i-1)*28)
+        local alarm = y+28 <= bodyTall+6 and alarms[i] or nil
+        b:SetShown(alarm ~= nil)
+        if alarm then
+            K.put(b, v, x+(small and (i-1)*246 or 0), y)
+            b.icon:File(alarm.icon)
+            -- The note takes what it needs, the rest is for the name.
+            local span = math.min(110, K.measure(alarm.note, 12)+4)
+            K.put(b.name, b, 30, 0, 186-span, 24)
+            K.put(b.note, b, 224-span, 0, span, 24)
+            b.name:SetText(alarm.name)
+            b.note:SetText(alarm.note)
+            b.tip = alarm.name .. "  ·  " .. alarm.note .. "\n" .. alarm.advice
+        end
+    end
 end

@@ -5,18 +5,23 @@ if not F.active then return end
 local T, K, ui = F.T, F.kit, F.ui
 local pane = {}
 F.lootPane = pane
-local size, columns = 18, 2
-local rarity = {[0]="faint", "text", "green", "power", "accent", "gold", "gold", "power"}
+local size, columns = 20, 2
+local rarity = {[0]="faint", "text", "green", "rare", "epic", "legend", "legend", "rare"}
 local sources = {
     token=T("兑换凭证","Tier token"), chest=T("宝箱","Chest"),
     tribute=T("贡品","Tribute"), event=T("事件奖励","Event reward"),
     quest=T("任务物品","Quest item"), alliance=T("联盟任务","Alliance quest"),
     horde=T("部落任务","Horde quest"), hunter=T("猎人任务","Hunter quest"),
     hordeOnly=T("仅限部落","Horde only"),
+    companion=T("随从","Companion"),
     hunterBook=T("猎人技能书","Hunter book"), shard=T("开门碎片","Key shard"),
     mount=T("坐骑","Mount"), blueprint=T("图纸","Blueprint"),
-    recipe=T("配方","Recipe"), book=T("技能书","Skill book"),
+    recipe=T("配方","Recipe"), plan=T("配方","Recipe"), book=T("技能书","Skill book"),
     key=T("钥匙","Key"), other=T("其他物品","Other item"),
+}
+local kinds = {
+    rare=T("稀有怪","Rare mob"), elite=T("精英怪","Elite mob"), chest=T("宝箱","Chest"), trash=T("小怪","Trash"),
+    unconfirmed=T("首领待确认","Boss not confirmed"),
 }
 local itemLoading = T("正在读取物品名称…","Loading item name…")
 local itemMissing = T("物品名称暂不可用","Item name unavailable")
@@ -160,6 +165,11 @@ local function linker()
     if type(info) == "function" and type(insert) == "function" then return insert, info end
 end
 local function share(b)
+    if b.fold then
+        ui.loot.mode, ui.loot.page = "other", 0
+        F.draw()
+        return
+    end
     local id = b.itemID
     if not id or F.locked() or not F.call(IsShiftKeyDown) then return end
     local insert, info = linker()
@@ -169,22 +179,22 @@ local function share(b)
     if type(link) == "string" and link:find("|Hitem:" .. id, 1, true) then pcall(insert, link) end
 end
 function pane.create(parent)
-    local p = K.frame("Frame", parent, 0, 0, 623, 422)
+    local p = K.frame("Frame", parent, 0, 0, 623, 444)
     ui.loot = p
     p.rows, p.cache, p.retry, p.probe, p.denied, p.waiting, p.checked = {}, {}, {}, {}, {}, {}, {}
     p.page = 0
     p:SetScript("OnEvent", loaded)
     p:SetScript("OnHide", stop)
-    p.title = K.elide(K.text(p, 12, 8, 300, 22, "", 15))
-    p.count = K.text(p, 12, 8, 120, 22, "", 12, "faint")
+    p.face = K.icon(p, 12, 8, 32)
+    p.title = K.elide(K.text(p, 52, 6, 300, 19, "", 15))
     p.filter = K.segment(p, 0, 8, 22, {T("全部","All"), T("装备","Gear"), T("其他","Other")}, function(i)
         local mode = i == 2 and "gear" or (i == 3 and "other" or nil)
         if p.mode == mode then return end
         p.mode, p.page = mode, 0
         F.draw()
     end)
-    K.put(p.filter, p, 611-p.filter.width, 8)
-    p.empty = K.text(p, 60, 140, 500, 60, T("该首领的掉落尚未核实。","Loot for this boss is unverified."), 13, "muted", "CENTER", true)
+    K.put(p.filter, p, 611-p.filter.width, 13)
+    p.empty = K.text(p, 60, 180, 500, 40, T("还没有这个首领的掉落资料。","No loot listed for this boss yet."), 13, "muted", "CENTER", true)
     local function inspect(b)
         if p.locale ~= F.locale or p.client ~= clientLocale() then F.draw() end
         local id = b.itemID
@@ -204,17 +214,21 @@ function pane.create(parent)
         end
     end
     for i = 1, size do
-        local b = K.button(p, 12+((i-1)%columns)*306, 40+math.floor((i-1)/columns)*36, 293, 36, "", share, nil, "plain")
+        local b = K.button(p, 12+((i-1)%columns)*306, 50+math.floor((i-1)/columns)*36, 293, 36, "", share, nil, "plain")
+        b.found = K.block(b, 0, 0, 293, 35, "pick")
+        b.side = K.block(b, 0, 0, 2, 35, "accent", "ARTWORK")
+        b.rule = K.line(b, 0, 35, 293)
         b.tipSide, b.loadDetails = "ANCHOR_LEFT", loadDetails
         b:SetScript("OnEnter", inspect)
-        b.icon = K.icon(b, 4, 4, 28)
-        K.put(b.caption, b, 40, 0, 190, 36)
+        b.icon = K.icon(b, 5, 4, 28)
+        K.put(b.caption, b, 41, 0, 190, 36)
         b.caption:SetJustifyH("LEFT")
-        b.caption:SetWordWrap(true)
+        b.caption:SetWordWrap(false)
         K.font(b.caption, 13)
         K.elide(b.caption)
-        b.detail = K.elide(K.text(b, 40, 19, 190, 15, "", 12, "muted"))
-        b.grade = K.text(b, 222, 0, 67, 36, "", 12, "muted", "RIGHT")
+        b.detail = K.elide(K.text(b, 41, 19, 190, 15, "", 12, "muted"))
+        b.rate = K.text(b, 236, 0, 52, 36, "", 15, "text", "RIGHT")
+        b.arrow = K.glyph(b, "next", 0, 13, 10, "faint")
         p.rows[i] = b
     end
     local function move(n)
@@ -223,33 +237,76 @@ function pane.create(parent)
         p.page = target
         F.draw()
     end
-    p.position = K.text(p, 12, 372, 300, 22, "", 12, "faint")
-    p.prev = K.iconButton(p, 567, 372, 22, "prev", function() move(-1) end, T("上一页","Previous page"), "control")
-    p.next = K.iconButton(p, 589, 372, 22, "next", function() move(1) end, T("下一页","Next page"), "control")
+    p.prev = K.iconButton(p, 519, 415, 22, "prev", function() move(-1) end, nil, "control")
+    p.position = K.text(p, 543, 415, 44, 22, "", 12, "secondary", "CENTER")
+    p.next = K.iconButton(p, 589, 415, 22, "next", function() move(1) end, nil, "control")
     K.wheel(p, function(delta) move(delta) end)
     return p
 end
+-- The chance of one item, and nothing where it is not known. An item has its
+-- own figure, the one that all gear of this boss shares, or an equal part of
+-- the one for all shared recipes.
+local function chance(odds, id, gear, recipes)
+    if not odds then return "" end
+    local p = odds[id]
+    if p == nil and gear then p = odds.gear end
+    if p == nil and recipes and odds.recipe then p = odds.recipe/recipes end
+    if not p then return "" end
+    return p < .95 and string.format("%.1f%%", p) or math.floor(p+.5) .. "%"
+end
+-- Who drops an item that no boss has. A creature without a verified name goes by its kind.
+local function dealers(rows)
+    local names, seen = {}, {}
+    for _, row in ipairs(rows) do
+        local name = row.name or kinds[row.kind]
+        if not seen[name] then seen[name] = true; names[#names+1] = name end
+    end
+    return table.concat(names, T("、",", "))
+end
 function pane.render(p, boss, locked)
-    local list = F.loot and F.loot[boss.encounter]
-    local origin = F.lootSource and F.lootSource[boss.encounter]
+    local list = boss.stock or F.loot and F.loot[boss.encounter]
+    local origin = boss.origin or F.lootSource and F.lootSource[boss.encounter]
+    local odds = F.odds and F.odds[boss.encounter]
+    local found = ui.book.theirs and ui.book.theirs[boss] or ui.book.items
     if list ~= p.original or not p.gear then
         -- Partition once per encounter. The client may notify us once for
         -- every visible item. Never start requests for off-screen groups.
-        p.original, p.gear, p.other = list, {}, {}
+        p.original, p.gear, p.other, p.short, p.recipes = list, {}, {}, {}, 0
         for _, id in ipairs(list or {}) do
             local source = origin and origin[id]
             local data = F.items and F.items[id]
-            if source ~= "recipe" and source ~= "blueprint" and data and ((data[8] or 0) > 0 or source == "token") then
+            if source ~= "recipe" and source ~= "plan" and source ~= "blueprint" and data and ((data[8] or 0) > 0 or source == "token") then
                 p.gear[#p.gear+1] = id
             else p.other[#p.other+1] = id end
+            if source == "recipe" then
+                p.recipes = p.recipes+1
+                if p.recipes == 1 then p.scroll = data and data[1] end
+            else p.short[#p.short+1] = id end
         end
-        p.mode, p.page = nil, 0
+        -- One row stands for the long list of recipes that many bosses share. It goes last.
+        if p.recipes >= 6 then p.short[#p.short+1] = -1 else p.short = list end
+        p.mode, p.page, p.sought = nil, 0, nil
+    end
+    -- A search opens the page that holds the first item it found. The name of the boss
+    -- opens the first page, even if one of the items carries it as well.
+    if p.sought ~= found then
+        p.sought, p.mode, p.page = found, nil, 0
+        for i, id in ipairs(found and not ui.book.named[boss] and list or {}) do
+            if found[id] then
+                local folded = p.recipes >= 6 and origin and origin[id] == "recipe"
+                if folded then p.mode = "other" end
+                for n, other in ipairs(folded and p.other or p.short) do
+                    if other == id then p.page = math.floor((n-1)/size) end
+                end
+                break
+            end
+        end
     end
     local filtered = #p.gear > 0 and #p.other > 0
     p.filter:SetShown(filtered)
     if filtered then
         K.choose(p.filter, p.mode == "gear" and 2 or (p.mode == "other" and 3 or 1))
-        list = p.mode == "gear" and p.gear or p.mode == "other" and p.other or list
+        list = p.mode == "gear" and p.gear or p.mode == "other" and p.other or p.short
     end
     local count = list and #list or 0
     local page = math.max(0, math.min(p.page, math.ceil(count/size)-1))
@@ -264,56 +321,59 @@ function pane.render(p, boss, locked)
         p.boss, p.pageShown, p.visibleList = boss, page, list
     end
     p.page, p.total = page, count
-    -- The name gives way to the count beside it and to the filter on the right.
-    local total = count > 0 and string.format(T("%d 件","Items: %d"), count) or ""
-    local wide = K.measure(total, 12)+2
-    local span = math.min(K.measure(boss.name, 15)+4, (filtered and 603-p.filter.width or 611)-20-wide)
-    K.put(p.title, p, 12, 8, span, 22)
+    p.face:Boss(boss)
     p.title:SetText(boss.name)
-    K.put(p.count, p, 20+span, 8, wide, 22)
-    p.count:SetText(total)
+    K.put(p.title, p, 52, 15, (filtered and 603-p.filter.width or 611)-52, 19)
     for i, b in ipairs(p.rows) do
         local id = list and list[offset+i]
-        b.itemID, b.tip, b.inspect = id, nil, nil
+        local fold = id == -1
+        b.itemID, b.tip, b.inspect, b.fold = not fold and id or nil, nil, nil, fold
         b:SetShown(id ~= nil)
-        if id then
+        local hit = id and found and found[id] or false
+        b.found:SetShown(hit)
+        b.side:SetShown(hit)
+        b.arrow:SetShown(fold)
+        if fold then
+            b.icon:File(p.scroll)
+            K.fill(b.icon.edge, "line")
+            K.put(b.caption, b, 41, 0, 190, 36)
+            K.say(b.caption, string.format(T("共享配方 %d 种","%d shared recipes"), p.recipes), "text")
+            K.put(b.arrow, b, 49+K.measure(b.caption:GetText(), 13), 13, 10, 10)
+            b.detail:SetText("")
+            b.rate:SetText(chance(odds, "recipe"))
+        elseif id then
             local data = F.items and F.items[id]
-            local name, icon, tone, inspect = readItem(p, id, data, locked)
+            local name, icon, tone, readable = readItem(p, id, data, locked)
             local source = origin and origin[id]
             if source == nil and data then source = data[7] end
-            local tag = sources[source]
+            local from = boss.from and boss.from[id]
+            local tag = from and dealers(from) or sources[source]
+            local only = from and #from == 1 and from[1].name and kinds[from[1].kind]
             local level, slot = gearInfo(data, p.native)
             local text = name or (p.waiting[id] and itemLoading or itemMissing)
-            b.tip = text .. "   #" .. id .. (tag and ("   ·   " .. tag) or "")
+            b.tip = text .. "   #" .. id .. (only and ("   ·   " .. only) or "")
+                .. (tag and ("   ·   " .. tag) or "")
                 .. (slot and ("   ·   " .. slot) or "") .. (level and ("   ·   " .. level) or "")
-            b.inspect = inspect
+            b.inspect = readable
             b.icon:File(icon)
             K.fill(b.icon.edge, name and tone or "line")
             K.say(b.caption, text, name and tone or "faint")
-            local right = level or ""
-            local span = right ~= "" and K.measure(right, 12)+2 or 0
-            local room = 249-(span > 0 and span+8 or 0)
-            local extra = tag and slot and (tag .. "  ·  " .. slot) or tag or slot
-            -- A long name takes both lines. Its slot and source stay in the tooltip.
-            if extra and K.measure(text, 13) > room-4 then extra = nil end
-            K.put(b.caption, b, 40, extra and 2 or 0, room, extra and 17 or 36)
-            b.detail:SetShown(extra ~= nil)
-            if extra then
-                K.put(b.detail, b, 40, 19, room, 15)
-                K.say(b.detail, extra, source == "token" and "gold" or "muted")
-            end
-            K.put(b.grade, b, 289-span, 0, span, 36)
-            b.grade:SetText(right)
+            local parts = {}
+            if tag then parts[#parts+1] = tag end
+            if slot then parts[#parts+1] = slot end
+            local gear = data and (data[8] or 0) > 0
+            if gear then parts[#parts+1] = tostring(data[8]) end
+            local reach = boss.stock and 246 or 190
+            K.put(b.caption, b, 41, #parts > 0 and 2 or 0, reach, #parts > 0 and 17 or 36)
+            K.put(b.detail, b, 41, 19, reach, 15)
+            K.say(b.detail, table.concat(parts, "  ·  "), source == "token" and "gold" or "muted")
+            b.rate:SetText(chance(odds, id, gear, source == "recipe" and p.recipes))
         end
     end
     p.empty:SetShown(count == 0)
-    p.position:SetText(count > size and ((offset+1) .. "–" .. math.min(offset+size, count) .. " / " .. count) or "")
-    p.prev:SetShown(count > size)
-    p.next:SetShown(count > size)
+    local pages = math.ceil(count/size)
+    p.position:SetText((page+1) .. " / " .. pages)
+    for _, part in ipairs({p.prev, p.next, p.position}) do part:SetShown(pages > 1) end
     K.can(p.prev, page > 0)
-    K.can(p.next, offset+size < count)
-    -- Only promise the chat link on a client that can make one.
-    K.status(linker() and T("悬停看游戏内的物品提示 · 按住 Shift 点击可发到聊天框","Hover for the game's item tooltip · Shift-click to link in chat")
-        or T("悬停看游戏内的物品提示","Hover for the game's item tooltip"),
-        T("掉落表来自内置图鉴，不代表这一次实际掉了什么","A catalogue of possible drops, not what dropped this time"))
+    K.can(p.next, page+1 < pages)
 end

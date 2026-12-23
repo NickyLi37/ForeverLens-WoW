@@ -9,6 +9,8 @@ ROOT = Path(__file__).resolve().parents[2]
 PROBE = ROOT / "addon" / "ForeverLensProbe"
 SNAPSHOT = json.loads((ROOT / "src/gear/loot.json").read_text())
 SOURCE = (PROBE / "Probe.lua").read_text()
+GAPS = sum(1 for row in SNAPSHOT["items"] if not row[3])
+GAPS_CN = sum(1 for row in SNAPSHOT["items"] if not row[1])
 MOCK = """
 function GetBuildInfo() return "1.60.1", build, "", 16001 end
 function GetLocale() return language end
@@ -57,9 +59,10 @@ function loot(e, id, alt)
     fire("ENCOUNTER_LOOT_RECEIVED", e, id, link(alt or id), 1, "Private", "Private")
 end
 """
-SLOTS = {1:"HEAD", 2:"NECK", 3:"SHOULDER", 5:"CHEST", 6:"WAIST", 7:"LEGS", 8:"FEET",
-         10:"HAND", 11:"FINGER", 12:"TRINKET", 13:"WEAPON", 16:"CLOAK",
-         17:"2HWEAPON", 21:"WEAPONMAINHAND", 28:"RELIC"}
+SLOTS = {0:"NON_EQUIP_IGNORE", 1:"HEAD", 2:"NECK", 3:"SHOULDER", 5:"CHEST", 6:"WAIST", 7:"LEGS", 8:"FEET",
+         9:"WRIST", 10:"HAND", 11:"FINGER", 12:"TRINKET", 13:"WEAPON", 14:"SHIELD", 15:"RANGED", 16:"CLOAK",
+         17:"2HWEAPON", 18:"BAG", 20:"ROBE", 21:"WEAPONMAINHAND", 22:"WEAPONOFFHAND", 23:"HOLDABLE",
+         25:"THROWN", 26:"RANGEDRIGHT", 28:"RELIC"}
 
 
 def launch(runtime, language='zhTW', build='71542', db=None, project=18):
@@ -74,7 +77,8 @@ def launch(runtime, language='zhTW', build='71542', db=None, project=18):
         if slot not in SLOTS:
             continue
         name = cn if language == 'zhCN' else tw
-        g.cache[i] = lua.table_from([name or '測試物品', q, level, 'INVTYPE_'+SLOTS[slot], icon, kind, sub])
+        kept = '' if not slot and language == 'zhTW' else 'INVTYPE_'+SLOTS[slot]
+        g.cache[i] = lua.table_from([name or '測試物品', q, level, kept, icon, kind, sub])
     return lua
 
 
@@ -87,16 +91,17 @@ def check(runtime):
     broken.execute('probe(); loot(3312,123); assert(ForeverLensProbeDB=="foreign string")')
     lua = launch(runtime)
     g = lua.globals()
+    g.all = f'{GAPS}/{GAPS}'
     lua.execute('''
         combat=true; probe(); assert(not next(calls)); combat=false
         deferred[278990]="later"
         probe(); probe(); flush()
         assert(calls[278990]==2 and calls[5191]==1)
-        assert(message:find("24/24"))
+        assert(message:find(all))
     ''')
     observed = {i for i in g.calls if i > 20000}
     assert observed == {r[0] for r in SNAPSHOT['items'] if not r[3]}
-    assert g.ForeverLensProbeDB.count(';zhTW:') == 32
+    assert g.ForeverLensProbeDB.count(';zhTW:') == GAPS + 8
     lua.execute('''
         local before=ForeverLensProbeDB
         here=567
@@ -132,16 +137,17 @@ def check(runtime):
         assert(not ForeverLensProbeDB:find("Private") and not ForeverLensProbeDB:find("AFFFF"))
     ''')
     sv = g.ForeverLensProbeDB
-    assert sv.count(';') == 39
+    assert sv.count(';') == GAPS + 15
     assert all(key in sv.split(';') for key in ['fight:2959:3312', 'kill:2959:3312', 'member:2959:3312:246931'])
     assert all(key in sv.split(';') for key in ['unit:2959:246931:918', 'event:2959:3312:273031',
         'history:2959:3312:101', 'journal:2959:3312:102'])
     cn = launch(runtime, 'zhCN', db=sv)
     cn.execute("probe(); flush(); probe(); flush()")
     out = cn.globals().ForeverLensProbeDB
-    assert out.startswith(sv) and out.count(';zhCN:') == 9
+    assert out.startswith(sv) and out.count(';zhCN:') == GAPS_CN + 8
     assert {i for i in cn.globals().calls if i > 20000} == {r[0] for r in SNAPSHOT['items'] if not r[1]}
     bad = launch(runtime)
+    bad.globals().most = f'{GAPS - 5}/{GAPS}'
     bad.execute('''
         cache[278990][1]="[Left Tusk of Umbrinoth]"
         cache[280573][1]=secret
@@ -149,7 +155,7 @@ def check(runtime):
         cache[278459][1]="|cffffffff測試"
         deferred[278488]=true
         probe(); flush()
-        assert(message:find("19/24"))
+        assert(message:find(most))
         local prior=ForeverLensProbeDB
         wrong=999
         probe(); flush()

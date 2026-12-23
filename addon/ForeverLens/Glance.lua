@@ -3,7 +3,7 @@
 local _, F = ...
 if not F.active then return end
 local T, K, ui, fmt = F.T, F.kit, F.ui, F.fmt
-local W, H, token = 300, 258, 0
+local W, H, token = 300, 276, 0
 ui.glanceMode = "DamageDone"
 
 local function hide()
@@ -62,50 +62,46 @@ local function create()
         local cx, cy = UIParent:GetCenter()
         if x and cx then F.db.glanceX, F.db.glanceY = x-cx/self:GetScale(), y-cy/self:GetScale() end
     end)
-    c:SetScript("OnHide", function()
-        token = token+1
-        K.syncTip()
-    end)
+    c:SetScript("OnHide", K.syncTip)
     K.block(c, 0, 0, W, H, "panel")
     K.edge(c, W, H, "line", "ARTWORK")
-    c.face = K.icon(c, 8, 8, 20)
-    c.name = K.elide(K.text(c, 34, 4, 150, 16, "", 13))
-    c.zone = K.elide(K.text(c, 34, 20, 150, 14, "", 12, "muted"))
-    c.result = K.text(c, 186, 4, 86, 16, "", 12, "muted", "RIGHT")
-    c.length = K.text(c, 186, 20, 86, 14, "", 12, "muted", "RIGHT")
-    c.close = K.iconButton(c, W-22, 2, 18, "close", hide, T("关闭","Close"))
-    c.close.tipSide = "ANCHOR_LEFT"
-    K.line(c, 1, 36, W-2)
-    c.tone = K.block(c, 1, 37, 3, 34, "accent", "ARTWORK")
-    c.headline = K.elide(K.text(c, 12, 38, 278, 32, "", 12, "text", "LEFT", true))
-    K.line(c, 1, 71, W-2)
-    c.modes = K.segment(c, 10, 75, 22, {F.metric.DamageDone.label, F.metric.HealingDone.label}, function(i)
+    c.scene = K.scene(c, 60, 1, 239, 42, .8)
+    c.face = K.icon(c, 8, 6, 32)
+    c.name = K.elide(K.text(c, 48, 5, 150, 18, "", 15))
+    c.zone = K.elide(K.text(c, 48, 24, 226, 15, "", 12, "secondary"))
+    c.result = K.pill(c, 0, 6, 16)
+    c.close = K.iconButton(c, W-22, 2, 18, "close", hide)
+    c.tone = K.block(c, 1, 44, 3, 34, "accent", "ARTWORK")
+    c.wash = K.block(c, 4, 44, 200, 34, nil, "BORDER")
+    c.headline = K.elide(K.text(c, 12, 45, 278, 32, "", 12, "text", "LEFT", true))
+    c.modes = K.segment(c, 8, 84, 22, {F.metric.DamageDone.label, F.metric.HealingDone.label}, function(i)
         ui.glanceMode = i == 2 and "HealingDone" or "DamageDone"
         F.draw()
     end, 14)
-    c.figure = K.text(c, 130, 75, 160, 22, "", 12, "muted", "RIGHT")
+    c.figure = K.text(c, 130, 84, 160, 22, "", 13, "text", "RIGHT")
     c.rows = {}
     for i = 1, 5 do
-        c.rows[i] = K.memberRow(c, 8, 100+(i-1)*20, 284, 20, {{196, 44}, {242, 40, "secondary"}}, function(b)
+        c.rows[i] = K.memberRow(c, 8, 108+(i-1)*20, 284, 20, {{190, 44, "muted"}, {238, 44}}, function(b)
             if b.row then expand(ui.glanceMode, b.row) end
         end)
     end
-    c.waiting = K.text(c, 16, 104, 268, 90, "", 12, "muted", "CENTER", true)
-    c.rule = K.line(c, 1, 200, W-2)
-    c.counts = K.text(c, 10, 201, 280, 34, "", 12, "secondary", "LEFT", true)
-    K.line(c, 1, 235, W-2)
-    c.open = K.link(c, 10, 237, 20, T("展开战报","Open the report"), function() expand("Overview") end)
-    c.loot = K.link(c, 0, 237, 20, T("看掉落","See loot"), function()
+    c.waiting = K.text(c, 16, 110, 268, 84, "", 12, "muted", "CENTER", true)
+    c.rule = K.line(c, 1, 211, W-2)
+    c.tiles = {}
+    for i, item in ipairs({{"Interrupts","Actions"},{"Dispels","Actions"},{"Deaths","Deaths"},{"AvoidableDamageTaken","DamageTaken"}}) do
+        c.tiles[i] = K.tile(c, 4+(i-1)*73, 213, 72, 36, F.metric[item[1]].label, function() expand(item[2]) end)
+        c.tiles[i].back:Hide()
+        c.tiles[i].key = item[1]
+    end
+    K.line(c, 1, 249, W-2)
+    c.open = K.button(c, 1, 250, W-2, 25, T("展开战报","Open the report"), function() expand("Overview") end, nil, "plain")
+    c.half = K.line(c, W/2, 250, 25, true)
+    c.loot = K.button(c, W/2, 250, W/2-1, 25, T("看掉落","See loot"), function()
         local boss = F.bossFor(F.current)
         hide()
         F.openJournal("loot", boss, boss and boss.zone)
-    end)
-    K.put(c.loot, c, W-10-c.loot:GetWidth(), 237)
-    local fade = T("15 秒后自动收起","Closes in 15 seconds")
-    local span = K.measure(fade, 12)+2
-    c.fade = K.text(c, 290-span, 237, span, 20, fade, 12, "faint", "RIGHT")
-    -- The reminder gives way when the link beside it needs the room.
-    c.roomy = 18+c.open:GetWidth() <= 290-span
+    end, nil, "plain")
+    for _, b in ipairs({c.open, c.loot}) do K.ink(b.caption, "accent") end
     F.placeGlance()
 end
 local function wanted(p)
@@ -133,38 +129,43 @@ function F.drawGlance()
     s=preview or s
     local boss, zone = F.bossFor(s), F.instFor(s)
     c.face:Boss(boss)
-    c.name:SetText(preview and T("当前统计 · 未关联","Current meter · Unlinked") or s.name or "")
-    c.zone:SetText(zone and zone.name or "")
+    c.name:SetText(preview and T("未对上的分段","Unmatched segment") or s.name or "")
+    K.paintScene(c.scene, zone)
+    K.fade(c.scene.veil, "panel", .9, 0, true)
     local result, tone = F.outcome(s)
-    local length = F.time(s.duration)
-    local span = math.max(K.measure(result, 12), K.measure(length, 12))+2
-    K.put(c.result, c, 272-span, 4, span, 16)
-    K.say(c.result, result, tone)
-    K.put(c.length, c, 272-span, 20, span, 14)
-    c.length:SetText(length)
-    K.put(c.name, c, 34, 4, 230-span, 16)
-    K.put(c.zone, c, 34, 20, 230-span, 14)
+    local wide = result ~= "" and K.measure(result, 12)+12 or 0
+    c.result:SetShown(result ~= "")
+    local span = math.min(K.measure(c.name:GetText(), 15)+4, 218-wide)
+    K.put(c.name, c, 48, 5, span, 18)
+    K.paintPill(c.result, result, tone, true)
+    K.put(c.result, c, 56+span, 6)
+    c.zone:SetText((zone and zone.name .. "  ·  " or "") .. F.time(s.duration))
     local ready = s.stats and true or false
     -- The countdown starts again once, when late numbers arrive.
     if ready and ui.glanceReady == false then arm(15) end
     ui.glanceReady = ready
-    for _, part in ipairs({c.modes, c.figure, c.counts, c.rule}) do part:SetShown(ready) end
+    for _, part in ipairs({c.modes, c.figure, c.rule, c.tiles[1], c.tiles[2], c.tiles[3], c.tiles[4]}) do part:SetShown(ready) end
     c.waiting:SetShown(not ready)
-    c.loot:SetShown(ready and s.result == "kill" and boss ~= nil)
-    c.fade:SetShown(c.roomy and not (ready and s.result == "kill" and boss ~= nil))
+    -- Loot matters after a kill. Otherwise one button takes the whole foot.
+    local loot = ready and s.result == "kill" and boss ~= nil and boss.guide ~= nil
+    c.loot:SetShown(loot)
+    c.half:SetShown(loot)
+    K.resize(c.open, (loot and W/2 or W)-2, 25)
+    K.put(c.open.caption, c.open, 4, 0, (loot and W/2 or W)-10, 25)
     if not ready then
         for _, b in ipairs(c.rows) do b:SetShown(false) end
+        local waits = F.pending or s.dirty
         K.fill(c.tone, "gold")
-        c.headline:SetText(s.candidate and T("查看分段","View segment") or (F.pending or s.dirty)
-            and T("正在等客户端给出战后统计","Waiting for the game's post-combat stats") or T("全部场次","All fights"))
-        c.waiting:SetText(F.hint or s.candidate and F.previewNote(s.candidate)
-            or (F.pending or s.dirty) and T("脱战后几秒内到达。届时这里会列出前五名、打断、驱散与阵亡。",
-            "They arrive a few seconds after combat. The top five, interrupts, dispels and deaths will be listed here.")
-            or T("请在「全部场次」按时长核对分段，或刷新统计。","Check durations in All fights, or refresh the meter."))
+        K.fade(c.wash, "gold", .16, 0)
+        local off = F.hint and T("读不到伤害统计","Damage meter unavailable")
+        c.headline:SetText(off or s.candidate and F.previewNote(s.candidate)
+            or waits and T("正在读取统计…","Reading the meter…") or T("没有匹配到这一场的统计。","No meter segment matches this fight."))
+        c.waiting:SetText(off and F.hint ~= off and F.hint or "")
         return
     end
-    local r = s.review
-    K.fill(c.tone, #r.group > 0 and "red" or (r.first and "gold" or "green"))
+    local ink = F.tone(s)
+    K.fill(c.tone, ink)
+    K.fade(c.wash, ink, .16, 0)
     c.headline:SetText(F.headline(s))
     local key = ui.glanceMode
     K.choose(c.modes, key == "HealingDone" and 2 or 1)
@@ -172,9 +173,9 @@ function F.drawGlance()
     local rows, rate = data.rows, K.rate(key, data)
     local total, d = K.total(s, key), s.duration and s.duration > 0 and s.duration
     local figure = total and d and (T("团队","Team ") .. meta.rate .. "  " .. fmt(total/d)) or ""
-    if K.measure(figure, 12)+2 > 272-c.modes.width then figure = meta.rate .. "  " .. fmt(total/d) end
-    span = K.measure(figure, 12)+2
-    K.put(c.figure, c, 290-span, 75, span, 22)
+    if K.measure(figure, 13)+2 > 272-c.modes.width then figure = meta.rate .. "  " .. fmt(total/d) end
+    span = K.measure(figure, 13)+2
+    K.put(c.figure, c, 290-span, 84, span, 22)
     c.figure:SetText(figure)
     local top, mine = 0, nil
     for i, row in ipairs(rows) do
@@ -191,28 +192,14 @@ function F.drawGlance()
             K.paintMember(b, s, row, n, K.value(row, rate), top, false)
             b.cells[1]:SetText(fmt(row.amount))
             b.cells[2]:SetText(rate and fmt(row.rate) or "")
-            b.tip = F.displayName(s, row) .. "\n" .. meta.label .. "  " .. row.amount
         end
     end
     c.waiting:SetShown(#rows == 0)
-    if #rows == 0 then
-        c.waiting:SetText(data.known and T("本场没有此类记录。","No entries for this metric.") or T("客户端未提供此项统计","Metric unavailable"))
+    if #rows == 0 then c.waiting:SetText(K.nothing(data)) end
+    for _, b in ipairs(c.tiles) do
+        local value = K.total(s, b.key)
+        local text = b.key == "Deaths" and K.fallen(s.stats.Deaths)
+            or value and (b.key == "AvoidableDamageTaken" and fmt(value) or F.whole(value)) or "—"
+        K.say(b.value, text, b.key == "Deaths" and text ~= "0" and text ~= "—" and "red" or "text")
     end
-    local function count(name, exact)
-        local value = K.total(s, name)
-        return F.metric[name].label .. " " .. (value and (exact and F.whole(value) or fmt(value)) or "—")
-    end
-    local deaths = s.stats.Deaths
-    -- One line when the four counts fit, two when the labels are long.
-    local lines, line = {}, ""
-    for _, cell in ipairs({count("Interrupts", true), count("Dispels", true),
-        F.metric.Deaths.label .. " " .. (deaths.known and #deaths.rows or "—"), count("AvoidableDamageTaken")}) do
-        local joined = line == "" and cell or (line .. "  ·  " .. cell)
-        if line ~= "" and K.measure(joined, 12) > 278 then
-            lines[#lines+1] = line
-            line = cell
-        else line = joined end
-    end
-    lines[#lines+1] = line
-    c.counts:SetText(table.concat(lines, "\n"))
 end

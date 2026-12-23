@@ -45,20 +45,10 @@ local function title(raw)
     local bare, marked = name:gsub("^%s*%(!%)%s*", "")
     return bare ~= "" and bare or nil, marked > 0 or nil
 end
-function F.available()
-    if F.locked() then return nil, T("脱战后更新", "Updates after combat") end
-    local api = C_DamageMeter
-    if not api or not api.GetAvailableCombatSessions then
-        return nil, T("此客户端没有战斗统计接口", "Meter API unavailable")
-    end
-    if api.IsDamageMeterAvailable then
-        local ok, enabled, reason = pcall(api.IsDamageMeterAvailable)
-        if not ok or not F.plain(enabled) then
-            return nil, str(reason) or T("客户端暂未开放统计", "Meter unavailable")
-        end
-    end
-    local raw = call(api.GetAvailableCombatSessions)
-    if type(raw) ~= "table" then return nil, T("战斗分段暂不可读", "Sessions not ready") end
+-- The list of segments stays readable in combat. The numbers in them do not.
+function F.segments()
+    local raw = C_DamageMeter and call(C_DamageMeter.GetAvailableCombatSessions)
+    if type(raw) ~= "table" then return end
     local result = {}
     for _, item in list(raw, 200) do
         local id = num(read(item, "sessionID"))
@@ -73,6 +63,22 @@ function F.available()
     table.sort(result, function(a, b) return a.id > b.id end)
     return result
 end
+function F.available()
+    if F.locked() then return nil, T("脱战后更新", "Updates after combat") end
+    local api = C_DamageMeter
+    if not api or not api.GetAvailableCombatSessions then
+        return nil, T("读不到伤害统计","Damage meter unavailable")
+    end
+    if api.IsDamageMeterAvailable then
+        local ok, enabled, reason = pcall(api.IsDamageMeterAvailable)
+        if not ok or not F.plain(enabled) then
+            return nil, str(reason) or T("读不到伤害统计","Damage meter unavailable")
+        end
+    end
+    local result = F.segments()
+    if not result then return nil, T("暂时读不到战斗分段", "Segments cannot be read yet") end
+    return result
+end
 
 -- Falling, drowning and lava have no spell. The client names them itself.
 local natural = {
@@ -82,7 +88,7 @@ local natural = {
 local function environment(kind)
     kind = (kind or ""):upper()
     -- The Chinese client calls a fall 掉落, which on these pages means loot.
-    local fall = kind == "FALLING" and F.locale == "zhCN" and "坠落"
+    local fall = kind == "FALLING" and F.zh and (F.locale == "zhCN" and "坠落" or "墜落")
     return fall or str(_G["ACTION_ENVIRONMENTAL_DAMAGE_"..kind]) or T("环境伤害", "Environment"),
         "Interface\\Icons\\"..(natural[kind] or "ability_creature_cursed_05")
 end
@@ -104,11 +110,11 @@ local function recap(id)
         -- Health before this event. Zero means that the client does not know it.
         local hp, over = num(read(ev, "currentHP")), num(read(ev, "overkill"))
         if hp == 0 then hp = nil end
-        -- Only a creature is named. The client credits some boss abilities to the
-        -- member who carries them, and "Hide names" has to hold here as well.
+        -- A heal names its healer, a hit only a creature: the client credits some
+        -- boss abilities to the member who carries them.
         local from = str(read(ev, "sourceGUID")) or ""
         local mob = from:find("^Creature%-") or from:find("^Vehicle%-")
-        local by = mob and read(ev, "hideCaster") ~= true and str(read(ev, "sourceName")) or nil
+        local by = (mob or heal) and read(ev, "hideCaster") ~= true and str(read(ev, "sourceName")) or nil
         if ts and (not last or ts > last) then last = ts end
         if amount or spell or kind ~= "" then
             entries[#entries + 1] = {
@@ -131,7 +137,7 @@ local function recap(id)
     for _, e in ipairs(entries) do
         if e.hit then e.fatal = true; break end
     end
-    return entries
+    return entries, full and full > 0 and full or nil
 end
 -- The client's recap puts a made-up last name behind a creature's name, a new
 -- one with each hit. What the names of one kind share is the real one.
@@ -182,8 +188,10 @@ local function spells(snap, key, row)
             sum=sum+amount
             local melee = id == 0 and (key == "DamageDone" or key == "DamageTaken")
             local name, icon = F.spell(id, nil, melee)
+            -- A pet's spell names the pet, a hit taken names the attacker.
+            local by = str(read(e, "creatureName")) or str(read(read(e, "combatSpellDetails"), "unitName"))
             result[#result+1] = {
-                spell = id, name = name, icon = icon, amount = amount,
+                spell = id, name = name, icon = icon, amount = amount, by = by,
                 rate = num(read(e, "amountPerSecond")),
                 avoidable = read(e, "isAvoidable") == true, deadly = read(e, "isDeadly") == true,
             }
@@ -207,6 +215,8 @@ function F.details(snap, key, row)
     return row.entries
 end
 
+-- A recap may add a last name or the realm to a name that the meter gives without.
+local function bare(name) return name:match("^[^ %-]+") or name end
 local function readMetric(snap, meta)
     local key, id, api = meta.key, meterType(meta.key), C_DamageMeter
     local data = {rows = {}, total = 0, known = false}
@@ -235,7 +245,7 @@ local function readMetric(snap, meta)
         if validDeath or (not deaths and amount and amount > 0) then
             if validDeath then
                 seen[deathKey] = true
-                if not hasRecap or not t then data.partial = true end
+                if hasRecap and not t then data.partial = true end
             end
             local row = {
                 guid = guid, cid = cid, mine = mine, person = keyID, order = i,
@@ -243,12 +253,14 @@ local function readMetric(snap, meta)
                 amount = deaths and 1 or amount, rate = meta.rate and num(read(src, "amountPerSecond")) or nil,
                 rid = deaths and hasRecap and rid or nil,
             }
+            if name and not snap.member[bare(name)] then snap.member[bare(name)] = row end
+            if guid and not snap.member[guid] then snap.member[guid] = row end
             if keyID and not snap.alias[keyID] then
                 snap.people = snap.people + 1
                 snap.alias[keyID] = snap.people
             end
             if validDeath then
-                row.entries = recap(row.rid)
+                row.entries, row.top = recap(row.rid)
                 for _, e in ipairs(row.entries) do
                     if e.fatal then row.lastHit = e; break end
                 end
@@ -258,7 +270,6 @@ local function readMetric(snap, meta)
                 if not hasRecap or (row.class == "HUNTER" and not (row.lastHit and row.lastHit.lethal)) then
                     row.unconfirmed = true
                     data.pending = (data.pending or 0) + 1
-                    data.partial = true
                 end
             end
             data.rows[#data.rows+1] = row
@@ -269,6 +280,8 @@ local function readMetric(snap, meta)
             data.partial = true
         end
     end
+    -- A record that waits for confirmation is known. Only a gap means that some may be missing.
+    if data.pending then data.gap, data.partial = data.partial, true end
     if deaths then creatures(snap, data.rows) end
     if not deaths then
         local total = num(read(raw, "totalAmount"))
@@ -276,6 +289,9 @@ local function readMetric(snap, meta)
             data.reported, data.partial = total, true
         end
     end
+    -- Under an empty list the client itself says that avoidable damage may not be
+    -- tracked in this place. So an empty list does not prove that nobody was hit.
+    if key == "AvoidableDamageTaken" and #data.rows == 0 and not data.partial then data.known, data.silent = false, true end
 end
 local function rank(snap,meta)
     local data=snap.stats[meta.key]
@@ -318,18 +334,19 @@ end
 function F.snapshot(info)
     if F.locked() or not info or not (info.id or info.currentType) then return end
     local s = {
-        id = info.id, name = info.name, result = info.result, encounter = info.encounter, currentType=info.currentType,
+        id = info.id, name = info.name, boss = info.boss, result = info.result, encounter = info.encounter, currentType=info.currentType,
         duration = info.duration and info.duration>0 and info.duration or nil,
-        size = info.size, stats = {}, alias = {}, people = 0,
-        at = F.text(F.call(date, "%H:%M")),
+        size = info.size, stats = {}, alias = {}, member = {}, people = 0,
     }
     for _, meta in ipairs(F.metrics) do readMetric(s, meta) end
     for _, meta in ipairs(F.metrics) do rank(s,meta) end
     s.named, s.hidden = named(s)
     local kept = info.id and F.kept[info.id]
-    -- Unless the fight went on since then. Its length alone proves nothing: the
-    -- client still corrects it for a few seconds after the end.
-    if kept and kept.named > s.named and s.hidden > kept.hidden
+    -- A later read that finds nothing at all does not replace a report either.
+    local lost = kept and s.named+s.hidden == 0 and kept.named+kept.hidden > 0
+    -- Names win unless the fight went on since then. Its length alone proves nothing:
+    -- the client still corrects it for a few seconds after the end.
+    if lost or kept and kept.named > s.named and s.hidden > kept.hidden
         and s.stats.DamageDone.total <= kept.stats.DamageDone.total then
         kept.result, kept.encounter, kept.size = info.result, info.encounter, info.size
         kept.dirty, kept.expired = nil, nil
@@ -337,9 +354,27 @@ function F.snapshot(info)
     end
     if info.id then F.kept[info.id] = s end
     F.review(s)
+    -- The client answers only while it keeps the segment. The spell list that
+    -- can prove a key cast is read with it, not when somebody opens the report.
+    F.alarms(s)
     return s
 end
 
+-- Who is behind a hit or a heal. Whoever healed before a death can be a member
+-- of the group, and hidden names cover them.
+function F.actor(s, e)
+    if not e.by or not F.db.hideNames then return e.by end
+    local unit = e.from or ""
+    if unit:find("^Creature%-") or unit:find("^Vehicle%-") then return e.by end
+    local row = s.member and (s.member[unit] or s.member[bare(e.by)])
+    if row then return F.displayName(s, row) end
+    -- Anyone else in a recap is a player from outside, and so may be a healer without an ID.
+    return not e.from and not e.heal and e.by or nil
+end
+function F.spellLabel(s, e)
+    local by = F.actor(s, e)
+    return by and e.name .. " · " .. by or e.name
+end
 function F.hasMeterRows(s)
     return s and s.stats and #s.stats.DamageDone.rows+#s.stats.HealingDone.rows+#s.stats.DamageTaken.rows>0
 end
@@ -349,8 +384,8 @@ function F.peekCurrent(p)
     local key = Enum and Enum.DamageMeterSessionType and num(Enum.DamageMeterSessionType.Current)
     if not key or F.locked() or F.hint or not C_DamageMeter or not C_DamageMeter.GetCombatSessionFromType
         or not p.duration or p.duration<5 then return end
-    local s=F.snapshot({currentType=key,name=T("当前统计 · 未关联","Current meter · Unlinked")})
-    if not s or not s.duration or math.abs(s.duration-p.duration)>math.max(4,p.duration*.05) then return end
+    local s=F.snapshot({currentType=key,name=T("未对上的分段","Unmatched segment")})
+    if not s or not s.duration or math.abs(s.duration-(p.length or p.duration))>math.max(4,p.duration*.05) then return end
     if F.hasMeterRows(s) then return s end
 end
 

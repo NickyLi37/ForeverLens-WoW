@@ -22,7 +22,7 @@ atlas = (ADDON / 'RaidFaces.tga').read_bytes()
 assert len(atlas) == 18 + 512 * 256 * 4 and atlas[2] == 2
 assert atlas[12:18] == bytes([0, 2, 0, 1, 32, 0x28])
 
-def launch(runtime=Lua51, project=18, locale='zhCN', store=False):
+def launch(runtime=Lua51, project=18, locale='zhCN'):
     lua = runtime(unpack_returned_tuples=True)
     g = lua.globals()
     g.WOW_PROJECT_ID, g.LOCALE = project, locale
@@ -30,10 +30,6 @@ def launch(runtime=Lua51, project=18, locale='zhCN', store=False):
     lua.execute((HERE / 'mock.lua').read_text(encoding='utf-8'))
     for module in modules:
         body = (ADDON / module).read_text(encoding='utf-8')
-        if store and module == 'Core.lua':
-            # The listing build sets this flag when it is packaged. Its wording
-            # is chosen at load, so a scenario about it has to load that way.
-            body = body.replace('F.store = false', 'F.store = true')
         fn = lua.compile(body, name='@'+module)
         fn('ForeverLens', g.F)
     return lua
@@ -41,18 +37,26 @@ def launch(runtime=Lua51, project=18, locale='zhCN', store=False):
 LANGUAGES = {
     'enUS': 'Damage', 'zhCN': '伤害', 'zhTW': '傷害',
     'deDE': 'Schaden', 'frFR': 'Dégâts', 'esES': 'Daño', 'esMX': 'Daño',
-    'koKR': '공격량', 'ptBR': 'Dano', 'ruRU': 'Урон',
+    'koKR': '피해량', 'ptBR': 'Dano', 'ruRU': 'Урон',
 }
 
 
-def localized(runtime, store=False):
+def localized(runtime):
     for code, damage in LANGUAGES.items():
         lua = launch(runtime, locale=code)
         g = lua.globals()
-        assert g.F.locale == code and bool(g.F.store) == store, code
+        assert g.F.locale == code, code
         assert g.F.metric.DamageDone.label == damage, (code, g.F.metric.DamageDone.label)
         assert g.F.encounters[3349].name, code
         assert g.F.encounters[3312] is None and g.F.loot[3312] is None
+        # Loot outside the encounters. A creature is named only where a name was verified.
+        for key, rows in g.F.zoneLoot.items():
+            assert g.F.zones[key], key
+            assert all(g.F['items'][i] for row in rows.values() for i in row['items'].values()), key
+        bly, trash = g.F.zoneLoot['209'][4], g.F.zoneLoot['2981'][1]
+        assert (bly.kind, bly.npc, bly.en, trash.kind, trash.name) == ('elite', 7604, 'Sergeant Bly', 'trash', None)
+        assert bly.name == {'zhCN': '布莱中士', 'enUS': 'Sergeant Bly', 'zhTW': '布萊中士'}.get(code), code
+        assert g.F.zoneLoot['429'][2].object == 179501
         assert g.F.bossLabels[3312] is None
         assert len(g.F.zones["2959"].guide) == 8
         assert g.F.zones["2959"].guide[8].encounter == 3303
@@ -71,6 +75,7 @@ def localized(runtime, store=False):
             source = 'esES' if code == 'esMX' else code
             locales = HERE.parent.parent / 'src' / 'locales'
             replacements = json.loads((locales / 'guide-esMX.json').read_text(encoding='utf-8'))
+            spells = json.loads((locales / 'guide-spells-esMX.json').read_text(encoding='utf-8'))
             for group, count in (('raids', 23), ('dungeons', 245)):
                 file = locales / f'{group}-{source}.json'
                 cards = json.loads(file.read_text(encoding='utf-8'))
@@ -78,8 +83,10 @@ def localized(runtime, store=False):
                 if group == 'dungeons':
                     del cards['3312']  # Client data is retained while the entry is hidden.
                 for key, lines in cards.items():
-                    if code == 'esMX' and key in replacements:
-                        lines = [x.replace(*replacements[key]) for x in lines]
+                    if code == 'esMX':
+                        pairs = spells.get(key, []) + ([replacements[key]] if key in replacements else [])
+                        for pair in pairs:
+                            lines = [x.replace(*pair) for x in lines]
                     encounter = g.F.encounters[int(key)]
                     actual = [encounter.guide[i] for i in range(1, 4)]
                     if encounter.alerts:
@@ -125,52 +132,36 @@ def localized(runtime, store=False):
             assert(ui.menu=="settings")
             cmd("logs")
             assert(ui.menu=="desktop" and ui.desktop.catcher.shown and not ui.settings.catcher.shown)
-            if not F.store then
-                -- Every language keeps the key name, so a macOS client can swap it for its own.
-                local keys = 0
-                for _, region in ipairs(UIObjects) do
-                    if (region.text or ""):find("Ctrl+C",1,true) then keys = keys+1 end
-                end
-                assert(keys == 1)
+            -- The note names the file and links nowhere, so every channel can carry it.
+            local found
+            for _, region in ipairs(UIObjects) do
+                local text = ((region.text or "") .. " " .. (region.tip or "")):lower()
+                assert(not text:find("github") and not text:find("http",1,true))
+                if region.text and region.text:find("Logs/WoWCombatLog*.txt",1,true) then found = true end
             end
-            if F.store then
-                assert(not ui.desktop.link and not ui.desktop.select)
-                assert(ui.desktop.path.text:find("Logs/WoWCombatLog*.txt",1,true))
-                for _, region in ipairs(UIObjects) do
-                    local text = ((region.text or "") .. " " .. (region.tip or "")):lower()
-                    assert(not text:find("github") and not text:find("https://",1,true))
-                end
-                cmd("settings")
-                click(ui.settings.more)
-                assert(ui.menu=="desktop")
-            end
+            assert(found)
+            cmd("settings")
+            click(ui.settings.more)
+            assert(ui.menu=="desktop")
             assert(Violations == 0 and #LogWrites == 0)
         """)
     for code in ('enGB', 'itIT', 'unsupported'):
         lua = launch(runtime, locale=code)
         lua.execute('assert(F.locale == "enUS" and F.title == "ForeverLens")')
-    print(f"PASS {len(LANGUAGES)} client languages + 3 fallbacks ({'store' if store else 'private'})")
+    print(f"PASS {len(LANGUAGES)} client languages + 3 fallbacks")
 
 
 def main():
-    store = sys.argv[1:] == ["--store"]
     body = (HERE / 'spec.lua').read_text(encoding='utf-8')
     tests = [piece.split('\n',1) for piece in body.split('-- CASE ')[1:]]
-    if store:
-        # Only the internal desktop download page is omitted from this build.
-        filtered = [test for test in tests if not test[0].startswith('Desktop link stays selectable')]
-        assert len(tests) == len(filtered) + 1
-        tests = filtered
     assert len(tests) > 5
     for version, runtime in [('5.1',Lua51),('5.4',Lua54)]:
-        localized(runtime, store)
+        localized(runtime)
         for project in (1,2,14):
             launch(runtime,project).execute('assert(not F.active and not next(Subscriptions) and not next(SlashCmdList))')
         for label, script in tests:
             try:
-                # A scenario about the listing build loads the addon the way that build does.
-                lua = launch(runtime, locale='enUS' if label.startswith('English') else 'zhCN',
-                             store='store' in label.lower())
+                lua = launch(runtime, locale='enUS' if label.startswith('English') else 'zhCN')
                 lua.execute(script + '\nassert(Violations==0, "protected field or combat API violation")', name='@'+label)
             except Exception:
                 print('FAIL',version,label,file=sys.stderr)

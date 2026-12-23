@@ -1,10 +1,10 @@
--- The window: title bar, top-level pages and a status line. Pages and
--- popovers register themselves and are built the first time they are shown.
+-- The window: title bar and top-level pages. Pages and popovers register
+-- themselves and are built the first time they are shown.
 local _, F = ...
 if not F.active then return end
 local T, K, ui = F.T, F.kit, F.ui
 local width, height = 820, 520
-K.width, K.height, K.stage = width, height, height-53
+K.width, K.height, K.stage = width, height, height-31
 F.pages, F.menus = {}, {}
 ui.variant, ui.view = {}, "report"
 
@@ -73,24 +73,8 @@ function F.watching()
     if ui.glance and ui.glance:IsShown() then return true end
     return ui.root and ui.root:IsShown() and ui.view == "report" or false
 end
-function K.font(label, size)
-    local face = GameFontNormal:GetFont()
-    if face then label:SetFont(face, size, "") end
-end
 function K.resumable()
     return F.suppressed and F.db.auto and F.logging() == false and not F.locked() and F.zone()
-end
--- Left: what the numbers are. Right: what this page cannot tell you.
-function K.status(left, right)
-    left, right = left or "", right or ""
-    local need = K.measure(left, 12)+4
-    local span = right ~= "" and K.measure(right, 12)+4 or 0
-    -- The line on the left says what the numbers are. It keeps its room.
-    if need+span > width-48 then right, span = "", 0 end
-    K.put(ui.hint, ui.root, width-12-span, height-22, span, 22)
-    ui.hint:SetText(right)
-    K.put(ui.status, ui.root, 12, height-22, width-36-span, 22)
-    ui.status:SetText(left)
 end
 
 local function create()
@@ -121,9 +105,7 @@ local function create()
     table.insert(UISpecialFrames, "ForeverLensPanel")
     K.block(panel, 0, 0, width, height, "ground")
     K.block(panel, 0, 0, width, 30, "panel", "BORDER")
-    K.block(panel, 0, height-23, width, 23, "panel", "BORDER")
     K.line(panel, 0, 30, width, false, "hair", "ARTWORK")
-    K.line(panel, 0, height-23, width, false, "hair", "ARTWORK")
     K.edge(panel, width, height, "line", "ARTWORK")
     local mark = K.block(panel, 10, 7, 16, 16, nil, "ARTWORK")
     mark:SetTexture(F.icon)
@@ -144,19 +126,14 @@ local function create()
         x = x+w
     end
     ui.navEnd = x
-    ui.close = K.iconButton(panel, width-30, 4, 22, "close", function() panel:Hide() end, T("关闭 · Esc","Close · Esc"))
-    ui.close.tipSide = "ANCHOR_LEFT"
-    ui.config = K.iconButton(panel, width-56, 4, 22, "settings", function() F.toggleMenu("settings") end, T("设置","Settings"))
-    ui.config.tipSide = "ANCHOR_LEFT"
+    ui.close = K.iconButton(panel, width-30, 4, 22, "close", function() panel:Hide() end)
+    ui.config = K.iconButton(panel, width-56, 4, 22, "settings", function() F.toggleMenu("settings") end)
     ui.logButton = K.button(panel, 0, 4, 100, 22, "", function() F.toggleMenu("settings") end, nil, "plain")
-    ui.logButton.tipSide = "ANCHOR_LEFT"
     ui.logDot = K.block(ui.logButton, 8, 8, 6, 6, "green", "ARTWORK")
     ui.log = ui.logButton.caption
     ui.log:SetJustifyH("LEFT")
     ui.lock = K.text(panel, 0, 1, 190, 29, "", 12, "gold", "RIGHT")
     ui.stage = K.frame("Frame", panel, 0, 30, width, K.stage)
-    ui.status = K.text(panel, 12, height-22, 440, 22, "", 12, "faint")
-    ui.hint = K.text(panel, width-352, height-22, 340, 22, "", 12, "faint", "RIGHT")
     F.position()
 end
 
@@ -165,8 +142,10 @@ local function render()
     if not ui.root or not ui.root:IsShown() then return end
     K.retheme()
     local locked = F.locked()
-    K.say(ui.lock, F.demo and T("演示数据","Demo data") or (locked and T("战斗中 · 暂停更新","In combat · Updates paused") or ""),
-        locked and not F.demo and "red" or "gold")
+    -- Loot and guides are real even while the sample report is open.
+    local demo = F.demo and ui.view == "report"
+    K.say(ui.lock, demo and T("示例数据","Sample data") or (locked and T("战斗中","In combat") or ""),
+        locked and not demo and "red" or "gold")
     local advanced = F.logging() and F.advanced()
     local tone = advanced and "green" or ((F.logging() or F.suppressed or F.logging() == nil) and "gold" or "faint")
     local label = F.logLabel()
@@ -180,9 +159,6 @@ local function render()
         K.put(ui.log, ui.logButton, 20, 0, w-24, 22)
         K.put(ui.lock, ui.root, ui.navEnd+8, 1, width-80-w-ui.navEnd, 29)
     end
-    ui.logButton.tip = T("打开日志设置","Open log settings") .. (F.logging() and not advanced and
-        T("\n要回看站位，请在系统设置中开启高级战斗日志。","\nEnable Advanced Combat Logging in System settings for position replays.")
-        or (K.resumable() and T("\n可恢复本次副本的记录。","\nResume logging in this instance.") or ""))
     local page = F.pages[ui.view]
     for name, b in pairs(ui.nav) do
         local on = ui.view == name
