@@ -219,6 +219,7 @@ function Tree({
               type="button"
               className={'lo-node' + state}
               style={{ left: n.col * CELL, top: n.row * CELL }}
+              data-raw="1"
               aria-label={label}
               data-spell={n.spell}
               tabIndex={n.rank ? 0 : -1}

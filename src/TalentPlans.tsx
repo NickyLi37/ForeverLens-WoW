@@ -67,13 +67,13 @@ function Plan({ profile, mode, en }: { profile: BestProfile; mode: 'pvp' | 'pve'
   const points = (n: number) => {
     const { first, last } = plan.steps[n]
     const range = first === last ? String(first) : first + '–' + last
-    return en ? (first === last ? 'Point ' : 'Points ') + range : '第 ' + range + ' 点'
+    return en ? (first === last ? 'Point ' : 'Points ') + range : t('第 ' + range + ' 点')
   }
   return <>
     <div className="plan-summary">
       <b>{plan.split}</b>
       <strong>{plan.total} / 51</strong>
-      <span>{note || (en ? 'Pick a highlighted talent to find its place in the order.' : '点亮的天赋都要学。点一下图标，就能看到该在哪一步学。')}</span>
+      <span data-raw="1">{note || (en ? 'Select a highlighted talent to see when to learn it.' : t('点一下亮起的天赋，就能看到第几步学它。'))}</span>
     </div>
     <div className="plan-trees">
       {plan.tabs.map((tab, i) => {
@@ -95,7 +95,7 @@ function Plan({ profile, mode, en }: { profile: BestProfile; mode: 'pvp' | 'pve'
                 const events = trigger(preview)
                 const ratio = n.rank + '/' + n.max
                 return (
-                  <button type="button" key={n.node} data-spell={n.spell} aria-label={preview.name + ' ' + ratio}
+                  <button type="button" key={n.node} data-spell={n.spell} data-raw="1" aria-label={preview.name + ' ' + ratio}
                     aria-current={step.talent === n ? 'step' : undefined}
                     className={'lo-node ' + (n.rank === n.max ? 'full' : n.rank ? 'some' : 'none')}
                     style={{ gridRow: n.row + 1, gridColumn: n.col + 1 }}
@@ -119,7 +119,7 @@ function Plan({ profile, mode, en }: { profile: BestProfile; mode: 'pvp' | 'pve'
         <small>{index + 1} / {plan.steps.length}</small>
         <button disabled={index === 0} aria-label={en ? 'Previous step' : '上一步'} onClick={() => go(index - 1)}><ChevronLeft /></button>
         <output aria-live="polite">
-          <span>{points(index)}</span>
+          <span data-raw="1">{points(index)}</span>
           <b data-raw="1">{labels[step.tree]} · {previews.get(step.talent.node)!.name} +{step.talent.rank}</b>
         </output>
         <button disabled={index === plan.steps.length - 1} aria-label={en ? 'Next step' : '下一步'} onClick={() => go(index + 1)}><ChevronRight /></button>
@@ -129,7 +129,7 @@ function Plan({ profile, mode, en }: { profile: BestProfile; mode: 'pvp' | 'pve'
           const preview = previews.get(n.node)!
           return (
             <li key={n.node}>
-              <button type="button" aria-label={points(j) + ' · ' + preview.name} aria-current={j === index ? 'step' : undefined}
+              <button type="button" data-raw="1" aria-label={points(j) + ' · ' + preview.name} aria-current={j === index ? 'step' : undefined}
                 {...trigger(preview)} onClick={() => go(j)}>
                 {preview.icon ? <img alt="" src={preview.icon} /> : <Network aria-hidden />}
                 <b>+{n.rank}</b>
@@ -140,7 +140,7 @@ function Plan({ profile, mode, en }: { profile: BestProfile; mode: 'pvp' | 'pve'
       </ol>
     </div>
     <footer className="best-footer">
-      <span>{en ? 'ForeverLens suggests the order, taking prerequisites into account.' : '加点顺序由无限战记按层数和前置要求整理。'}</span>
+      <span>{en ? 'Follow this order to unlock each tier and meet the prerequisites.' : '按这个顺序加点，就能逐层解锁需要的天赋。'}</span>
       <Reference site={'talents:' + profile.id} url={plan.guide}>{en ? 'Wowhead guide' : 'Wowhead 天赋攻略'}</Reference>
     </footer>
     {tooltip}

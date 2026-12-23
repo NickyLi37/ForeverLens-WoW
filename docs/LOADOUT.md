@@ -2,7 +2,7 @@
 
 **English** · With Advanced Combat Logging enabled, WoW writes one `COMBATANT_INFO` snapshot per player on pull. The Loadout view reads all 19 equipment slots, permanent and temporary enchants, and selected talent nodes from that snapshot, pairing them with offline tables built by [`scripts/gamedata.mjs`](../scripts/gamedata.mjs). Displayed item level comes directly from the client log. Enchant checks only flag slots that raiders almost always enchant, and a missing snapshot simply means the log didn't capture one—never that a player had empty gear.
 
-## 1.3.0 装备预览与配装
+## 1.3.1 装备预览与配装
 
 战斗总览、成员详情和回放中的装备与天赋支持鼠标悬停、键盘聚焦和 Esc 关闭。装备提示列出已核实的装等、基础属性、伤害、速度、套装、来源和开战时的附魔。开战快照装等若与离线表不同，提示会说明基础属性采用的装等。随机词缀、角色加成和临时效果不能从一件物品的编号推算。衬衣没有战斗属性。
 

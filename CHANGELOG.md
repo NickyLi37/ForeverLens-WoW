@@ -1,10 +1,11 @@
 # Changelog · 更新记录
 
-## 1.3.0 · 2026-12-24 · Enemy portraits, BiS and talent builds / 敌人头像、毕业配装和推荐天赋
+## 1.3.1 · 2026-12-24 · Enemy portraits, BiS and talent builds / 敌人头像、毕业配装和推荐天赋
 
 - Identify the enemy in a pull, including packs and wipes. The fight list and journal now show animated portraits by default. Choose still icons in settings. Four Barrow Deeps encounters keep their journal icons in the offline viewer.
 - Preview a complete Phase 1 outfit on a rotatable model. Choose idle or combat ready, then select an item to trace its drop or exchange. All 28 profiles have their own artwork.
 - Follow a 51-point PvE or PvP build for each profile. Hover over a talent for ranks and requirements. Three full trees replace the character illustration. The old My Gear shortcut opens BiS.
+- Keep the Traditional Chinese spell names from the client in talent tooltips, point order and screen reader labels. The earlier 1.3.0 tag was a test build.
 - Use `/fl guide` to copy a short briefing or send it to your group. A message goes out only when you click Send. Hovering over sidebar buttons now keeps the labels readable.
 
 ### 中文说明
@@ -12,6 +13,7 @@
 - 首领战、小怪和团灭记录会按场次匹配头像。默认显示 3D 模型，设置里可换成 2D 图标。深穴有四场暂时保留原头像。
 - 九个职业共 28 套第一阶段 BiS 配装。拖动模型看整套外观，点普通待机或战斗待机切换动作，选中装备查掉落和获取方式。
 - 插件里移除了「我的装备」，原命令 `/fl gear` 会打开 BiS。推荐天赋用三棵完整的天赋树展示 PvE 和 PvP 的 51 点分配。悬停看效果和前置条件，点箭头看顺序。
+- 繁中版的天赋提示、加点顺序和读屏标签统一使用客户端的原名。1.3.0 为测试标签。
 - 输入 `/fl guide` 可复制简明攻略，也能点一下直接发到小队、团队或副本频道。修复了按钮悬停时背景过亮的问题。
 
 ## 1.2.2 · 2026-12-24 · Interactive 3D fitting room / 整套试穿

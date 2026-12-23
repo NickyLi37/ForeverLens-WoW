@@ -1,6 +1,6 @@
-# ForeverLens 无限战纪 1.3.0 上架文案
+# ForeverLens 无限战纪 1.3.1 上架文案
 
-以下文案对应插件包 `ForeverLens-Addon-1.3.0.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
+以下文案对应插件包 `ForeverLens-Addon-1.3.1.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
 
 ## English
 
@@ -40,7 +40,7 @@ Type /fl demo outside combat to look around with a sample fight.
 
 ### Changelog
 
-1.3.0
+1.3.1
 
 - Follow all 51 talent points in PvE and PvP. Each spec has a complete three-tree view. The old My Gear tab has been removed.
 - Preview your full BiS set in idle and combat stances. The fight list recognizes enemies in a pack or a wipe. Switch to still portraits in settings.
@@ -88,7 +88,7 @@ ForeverLens 无限战纪是《魔兽世界：无限》（1.60.1）的免费独�
 
 ### 版本更新
 
-1.3.0
+1.3.1
 
 - 推荐天赋按职业和专精列出 PvE、PvP 两套点法。三系并排，悬停看详情，按箭头看 51 点怎么分。移除了「我的装备」。
 - BiS 整套试穿新增普通待机和战斗待机。战斗列表会自动匹配首领和小怪，设置里可以切换 3D 头像和 2D 图标。

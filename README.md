@@ -8,9 +8,9 @@ A free, open-source **in-game addon and local combat log analyzer** built specif
 
 The addon starts logging when you enter an instance. After a wipe, check who died first, see the last few hits and share a short guide with the group. Open the same log on your desktop to replay the pull or compare attempts. Your logs stay on your computer.
 
-[**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Setup-1.3.0-x64.exe) · [In-game Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Addon-1.3.0.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Offline-1.3.0.zip) · [1.3.0 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.0) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
+[**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Setup-1.3.1-x64.exe) · [In-game Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Addon-1.3.1.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Offline-1.3.1.zip) · [1.3.1 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.1) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**New in 1.3.0** · Match [enemies to their portraits](docs/ENEMIES.md), preview a full [BiS set](docs/BEST.md) in two stances and follow a [51-point talent build](docs/TALENTS.md) one point at a time. You can browse gear, talents and guides before importing a log.
+**New in 1.3.1** · Match [enemies to their portraits](docs/ENEMIES.md), preview a full [BiS set](docs/BEST.md) in two stances and follow a [51-point talent build](docs/TALENTS.md) one point at a time. You can browse gear, talents and guides before importing a log.
 
 ![Home screen showing The Barrow Deeps, Hyjal Summit, Onyxia’s Lair, and dungeon sections](docs/screenshots/home-en.png)
 
@@ -20,16 +20,16 @@ The addon starts logging when you enter an instance. After a wipe, check who die
 
 | What you want | Download | Notes |
 | --- | --- | --- |
-| In-game auto-logging, post-fight reports, boss guides & loot | [`ForeverLens-Addon-1.3.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Addon-1.3.0.zip) | Extract to `_forever_\Interface\AddOns\`. Works without the desktop app. |
-| Live log tracking, movement replay, and multi-pull wipe review | [`ForeverLens-Setup-1.3.0-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Setup-1.3.0-x64.exe) | Windows x64 app. Includes one-click addon install. If Windows blocks the unsigned installer (Smart App Control), the offline viewer below shows the same reports without installing. |
-| No install: try the demo or import log files in your browser | [`ForeverLens-Offline-1.3.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Offline-1.3.0.zip) | Extract and open `ForeverLens.html` in Edge or Chrome. |
+| In-game auto-logging, post-fight reports, boss guides & loot | [`ForeverLens-Addon-1.3.1.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Addon-1.3.1.zip) | Extract to `_forever_\Interface\AddOns\`. Works without the desktop app. |
+| Live log tracking, movement replay, and multi-pull wipe review | [`ForeverLens-Setup-1.3.1-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Setup-1.3.1-x64.exe) | Windows x64 app. Includes one-click addon install. If Windows blocks the unsigned installer (Smart App Control), the offline viewer below shows the same reports without installing. |
+| No install: try the demo or import log files in your browser | [`ForeverLens-Offline-1.3.1.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Offline-1.3.1.zip) | Extract and open `ForeverLens.html` in Edge or Chrome. |
 
 > The installer includes the same addon as the standalone ZIP. If you're upgrading from 1.0, either edition can be replaced with this one.
 
 ## Getting Started
 
 1. **Install the desktop app (optional)**
-   Grab `ForeverLens-Setup-1.3.0-x64.exe` from [GitHub Releases](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.0) (or [build from source](#build-on-windows)). The installer is currently unsigned, so Windows SmartScreen may warn you; verify the hash against `SHA256SUMS` before running.
+   Grab `ForeverLens-Setup-1.3.1-x64.exe` from [GitHub Releases](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.1) (or [build from source](#build-on-windows)). The installer is currently unsigned, so Windows SmartScreen may warn you; verify the hash against `SHA256SUMS` before running.
 2. **Install the addon**
    Close WoW, then use **Logs & shortcuts** inside the desktop app, or extract the addon ZIP manually into `_forever_\Interface\AddOns\` so that `ForeverLens\ForeverLens.toc` sits directly inside `AddOns`. The same page updates an older addon and keeps the old folder in `_forever_\Interface\`. When updating by hand, replace the old `ForeverLens` folder and keep your `WTF` settings intact.
 3. **Enable Advanced Combat Logging**
