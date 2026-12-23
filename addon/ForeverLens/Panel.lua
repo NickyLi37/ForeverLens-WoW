@@ -132,8 +132,7 @@ local function create()
     entry("loot", 198, "crate", T("掉落图鉴","Loot journal"), function() F.browse("loot") end, T("掉落","Loot"))
     K.line(panel, 12, 244, rail-24, false, "hair", "ARTWORK")
     entry("best", 257, 27, T("BiS 配装","BiS gear"), function() F.bestMode("best") end, T("毕业推荐","Best in slot"))
-    entry("gear", 294, "shirt", T("我的装备","My gear"), function() F.bestMode("gear") end)
-    entry("talents", 331, "talents", T("天赋","Talents"), function() F.bestMode("talents") end)
+    entry("talents", 294, "talents", T("推荐天赋","Talent builds"), function() F.bestMode("talents") end)
     K.line(panel, 12, 381, rail-24, false, "hair", "ARTWORK")
     ui.recent = K.button(panel, 9, 398, rail-18, 48, "", function() F.show("report") end, nil, "soft")
     ui.portrait = K.icon(ui.recent, 8, 9, 30)
@@ -202,7 +201,7 @@ local function render()
     local last = F.current
     ui.recent:SetShown(last ~= nil)
     if last then
-        ui.portrait:Boss(F.bossFor(last))
+        ui.portrait:Boss(F.bossFor(last), last)
         ui.recent.tip = last.name or F.title
         ui.recent.caption:SetText(ui.recent.tip)
         ui.recentTime:SetText(F.demo and T("示例数据","Sample data") or F.time(last.duration))

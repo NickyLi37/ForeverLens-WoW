@@ -623,7 +623,7 @@ async function verifyWorkspace() {
       'Page overflow at ' + width,
     )
     const nav = at('.workspace-header nav')
-    assert.equal(await nav.locator('button').count(), 7)
+    assert.equal(await nav.locator('button').count(), 8)
     assert.ok(
       await nav.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       'Navigation cropped at ' + width,
@@ -674,6 +674,30 @@ async function verifyWorkspace() {
   await at('nav [data-page=summary]').press('ArrowDown')
   assert.ok(await focused('nav [data-page=battle]'))
   await at('nav [data-page=battle]').press('End')
+  assert.ok(await focused('nav [data-page=talents]'))
+  await p.keyboard.press('Enter')
+  await at('.plan-grid').waitFor()
+  await verifyCorners('Talent builds')
+  await at('.plan-page .best-classes [data-class="1485"]').click()
+  await at('.plan-page [data-profile="hunter/marksmanship"]').click()
+  assert.match(await at('.plan-summary').innerText(), /7\/39\/5/)
+  await at('.plan-page .best-switch [role="group"]:last-child button:last-child').click()
+  assert.match(await at('.plan-summary').innerText(), /0\/40\/11/)
+  const node = at('.plan-grid [aria-current="step"]')
+  await node.focus()
+  await at('.loot-tooltip[role="tooltip"]').waitFor()
+  assert.match(await at('.loot-tip-lines').innerText(), /Rank 1|等[级級] 1/)
+  await p.keyboard.press('Escape')
+  await at('.loot-tooltip').waitFor({ state: 'detached' })
+  const spell = await node.getAttribute('data-spell')
+  await at('.plan-order > div button:last-of-type').click()
+  assert.notEqual(await node.getAttribute('data-spell'), spell)
+  for (const width of [1440, 1024, 847, 680, 412, 320]) {
+    await resize(width)
+    assert.equal(await p.locator('.plan-grid button[data-spell]').count(), 50)
+  }
+  await resize(1500)
+  await at('nav [data-page=talents]').press('ArrowUp')
   assert.ok(await focused('nav [data-page=best]'))
   await p.keyboard.press('Enter')
   await at('.best-doll').waitFor()

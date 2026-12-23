@@ -1,3 +1,4 @@
+import { EnemyPortrait } from './EnemyPortrait.tsx'
 import { abilityName } from './abilityNames.ts'
 import { metricInk } from './palette.ts'
 import { AbilityIcon, abilityHint } from './Ability.tsx'
@@ -40,7 +41,7 @@ import {
 } from './analysis.ts'
 import type { Query } from './finder.ts'
 import { watchDeath, type Seek } from './watch.ts'
-import { bossIcon, classIcon } from './art.ts'
+import { classIcon } from './art.ts'
 import { LoadoutStrip } from './Loadout.tsx'
 import {
   contributor,
@@ -122,7 +123,7 @@ function Unit({
   linked?: (id: string) => void
 }) {
   const a = r.actors.get(id)
-  const url = a?.kind === 'player' ? classIcon(a.spec || 0) : a?.kind === 'boss' ? bossIcon(f) : ''
+  const url = a?.kind === 'player' ? classIcon(a.spec || 0) : ''
   const credit = contributor(r, id)
   const label = unitLabel(r, id)
   const title =
@@ -131,6 +132,8 @@ function Unit({
   const content = (
     <span className="pr-unit" style={{ color: a ? nameColor(a) : undefined }} title={title}>
       {!!url && <img src={url} alt="" />}
+      {a?.kind === 'boss' && <EnemyPortrait fight={f} actor={a} />}
+      {a?.kind === 'enemy' && <EnemyPortrait actor={a} />}
       <span className={a?.kind === 'player' ? 'pr-character' : undefined}>{label}</span>
     </span>
   )

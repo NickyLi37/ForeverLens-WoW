@@ -1,3 +1,4 @@
+import type { TalentPlan } from './plans.ts'
 import { routeFor, routeText } from './best.ts'
 import { gameIcon } from './art.ts'
 import { currentLocale, type Locale } from './locale.ts'
@@ -66,7 +67,7 @@ export function equipmentPreview(id: number, locale: Locale = currentLocale(), a
   return { ...result, lines }
 }
 
-export function talentPreview(n: TalentNode, locale: Locale = currentLocale()): PreviewItem {
+export function talentPreview(n: TalentNode, locale: Locale = currentLocale(), plan?: TalentPlan): PreviewItem {
   talentIndex ??= new Map((tips as TalentRow[]).map((row) => [row[0], row]))
   const data = talentIndex.get(n.spell)
   const lang = locale === 'en' ? 1 : locale === 'zh-TW' ? 2 : 0
@@ -79,9 +80,28 @@ export function talentPreview(n: TalentNode, locale: Locale = currentLocale()): 
     if (next) lines.push({ text: t('下一等级 ', 'Next rank ') + rank, tone: 'gold', gap: true })
     lines.push({ text: value[lang], tone: next ? 'muted' : 'normal' })
   }
-  if (n.rank) describe(n.rank, false)
-  if (n.rank < n.max) describe(n.rank + 1, true)
-  lines.push({ text: t('基础效果，实际数值受角色属性影响。', 'Base effects. Actual values may scale with your character.'), tone: 'muted', gap: true })
+  if (plan) {
+    const step = plan.path.get(n.node)
+    const range = step && (step.first === step.last ? String(step.first) : step.first + '–' + step.last)
+    lines.push({ text: step
+      ? t('第 ' + range + ' 点，投入 ' + n.rank + ' 点', (n.rank === 1 ? 'Point ' : 'Points ') + range + ' · Spend ' + n.rank)
+      : t('这套方案不点此天赋', 'Skip this talent in this build'), tone: step ? 'gold' : 'muted' })
+    if (n.row) lines.push({ text: t('本系先投入 ' + (n.row * 5) + ' 点', 'Requires ' + (n.row * 5) + ' points in this tree'), tone: 'muted' })
+    for (const parent of plan.parents.get(n.node) ?? []) {
+      const title = talentPreview(parent, locale).name
+      lines.push({ text: t('先点满', 'Requires ') + title + ' ' + parent.max + '/' + parent.max, tone: 'muted' })
+    }
+    for (let rank = 1; rank <= n.max; rank++) {
+      const value = data?.[1 + rank]
+      if (!Array.isArray(value) || !value[lang]) continue
+      const label = t('等级 ', 'Rank ') + rank + (rank === n.rank ? t(' · 推荐', ' · Recommended') : '')
+      lines.push({ text: label, tone: rank === n.rank ? 'gold' : 'muted', gap: true }, { text: value[lang], tone: 'normal' })
+    }
+  } else {
+    if (n.rank) describe(n.rank, false)
+    if (n.rank < n.max) describe(n.rank + 1, true)
+  }
+  lines.push({ text: t('实际数值会随角色属性变化。', 'Values can change with your stats.'), tone: 'muted', gap: true })
   return {
     id: n.spell, name, terms: name, group: 'other', spell: true, quality: n.rank ? 2 : 1,
     icon: gameIcon(n.icon), level: 0, lines,

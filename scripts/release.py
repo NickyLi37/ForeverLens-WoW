@@ -16,7 +16,7 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 # Single list for rendered scenes, gallery controls, and the release allowlist.
 PREVIEW_SCENES = {
     "dark-overview": "概览", "dark-damage": "伤害", "dark-actions": "打断与驱散", "dark-deaths": "阵亡",
-    "dark-picker": "场次", "light-guide": "攻略", "dark-loot": "掉落", "dark-logs": "本地日志",
+    "dark-picker": "场次", "dark-guide": "攻略", "dark-loot": "掉落", "dark-logs": "本地日志",
     "dark-best": "BiS 配装", "dark-talents": "天赋",
 }
 

@@ -1,3 +1,4 @@
+import { EnemyPortrait } from './EnemyPortrait.tsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
@@ -13,13 +14,12 @@ import {
   Filter,
   History,
   Search,
-  Skull,
   Swords,
   UsersRound,
   X,
 } from 'lucide-react'
 import { clock, dayOf, fightLength, fightName } from './analysis.ts'
-import { raidCover, zoneIcon, zoneFocus, raidName, bossIcon, encounterIcon } from './art.ts'
+import { raidCover, zoneIcon, zoneFocus, raidName } from './art.ts'
 import { englishTerm, t } from './locale.ts'
 import { homeData, homeSearch, type HomeZone, type HomeHit } from './homeData.ts'
 import type { Fight } from './model.ts'
@@ -88,7 +88,6 @@ function RaidTrack({ z, en, pick, journal }: TileProps) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
   const slots = z.slots || []
   const active = preview == null ? undefined : slots[preview]
-  const portrait = active && encounterIcon(active.boss.encounter)
   const text = (slot: (typeof slots)[number]) =>
     slot.chosen
       ? result(slot.chosen, en) + ' · ' + (en ? count(slot.pulls, 'pull') : slot.pulls + ' 次尝试')
@@ -151,7 +150,7 @@ function RaidTrack({ z, en, pick, journal }: TileProps) {
       })}
       {active && (
         <span className="home-boss-hint" aria-hidden="true">
-          {portrait && <img src={portrait} alt="" />}
+          {active && <EnemyPortrait encounter={active.boss.encounter} />}
           <span>
             <strong>{en ? active.boss.nameEn : active.boss.name}</strong>
             <small>
@@ -291,7 +290,6 @@ export function Recent({
         {fights.slice(0, 5).map((f) => {
           const name = fightName(f, en)
           const zone = en ? englishTerm(raidName(f)) : raidName(f)
-          const icon = bossIcon(f)
           const reach = reached.get(f.id)
           const far = reach && progressText(reach, en)
           const full = [
@@ -312,7 +310,7 @@ export function Recent({
               title={full}
               aria-label={full}
             >
-              {icon ? <img src={icon} draggable={false} alt="" /> : <Swords />}
+              <EnemyPortrait fight={f} />
               <span className="home-recent-name">
                 <strong>{name}</strong>
                 <small>
@@ -341,7 +339,6 @@ function CurrentFight({ data, current: f, en, saved, resume, replay, supplies }:
   if (!f) return null
   const reach = reached.get(f.id)
   const zone = raidName(f)
-  const icon = bossIcon(f)
   const label = saved
     ? en
       ? 'Saved fight'
@@ -352,7 +349,7 @@ function CurrentFight({ data, current: f, en, saved, resume, replay, supplies }:
   return (
     <section className="home-current" aria-label={label}>
       <InstanceArt zone={zone} wide />
-      {icon && <img className="current-portrait" src={icon} alt="" />}
+      <EnemyPortrait className="current-portrait" fight={f} />
       <div className="current-title">
         <div>
           <b>{label}</b>
@@ -614,7 +611,7 @@ export function HomeSearch({
         <div role="listbox" id="home-results" aria-label={name}>
           {hits.map((hit, i) => {
             const { zone: z, boss, chosen } = hit
-            const img = boss ? encounterIcon(boss.encounter) : zoneIcon(z.zone)
+            const img = zoneIcon(z.zone)
             const zone = zoneName(z, en)
             const label = boss ? (en ? boss.nameEn : boss.name) : zone
             return (
@@ -628,10 +625,10 @@ export function HomeSearch({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => open(hit)}
               >
-                {img ? (
-                  <img src={img} className={boss ? 'home-face' : 'home-view'} alt="" />
+                {boss ? <EnemyPortrait encounter={boss.encounter} className="home-face" /> : img ? (
+                  <img src={img} className="home-view" alt="" />
                 ) : (
-                  <i>{boss ? <Skull /> : <Castle />}</i>
+                  <i><Castle /></i>
                 )}
                 <span>
                   <b>{label}</b>

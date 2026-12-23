@@ -222,9 +222,13 @@ const trees = talentData as unknown as Record<string, Tree>
 export const hasTalentTree = (spec?: number) => !!spec && Object.hasOwn(trees, spec)
 /** Lays the logged talent ranks onto the three classic tabs of the class. */
 export function talentBuild(actor: Actor): TalentBuild | undefined {
-  const tree = actor.spec ? trees[actor.spec] : undefined
-  if (!tree || !actor.talents) return
-  const ranks = new Map(actor.talents.map((t) => [t.node, t.rank]))
+  if (actor.spec && actor.talents) return talentLayout(actor.spec, actor.talents)
+}
+
+export function talentLayout(spec: number, talents: { node: number; rank: number }[]): TalentBuild | undefined {
+  const tree = trees[spec]
+  if (!tree) return
+  const ranks = new Map(talents.map((t) => [t.node, t.rank]))
   const tabs = tree.tabs.map(([zh, en]) => ({
     zh,
     en,
@@ -252,7 +256,7 @@ export function talentBuild(actor: Actor): TalentBuild | undefined {
       icon: n[8] as string,
     })
   }
-  const total = actor.talents.reduce((sum, t) => sum + t.rank, 0)
+  const total = talents.reduce((sum, t) => sum + t.rank, 0)
   const points = tabs.map((t) => t.points)
   return {
     tabs,

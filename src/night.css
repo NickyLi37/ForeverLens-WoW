@@ -227,7 +227,8 @@
 .nt-boss:hover {
   background: var(--wash);
 }
-.nt-boss > :is(img, svg) {
+.nt-boss > :is(img, svg),
+.nt-boss > .foe-view img {
   width: 38px;
   height: 38px;
   border: 1px solid var(--line);

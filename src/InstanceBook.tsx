@@ -1,3 +1,4 @@
+import { EnemyPortrait } from './EnemyPortrait.tsx'
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import {
   Castle,
@@ -8,13 +9,10 @@ import {
   CircleX,
   FileQuestion,
   ListFilter,
-  Skull,
   UsersRound,
 } from 'lucide-react'
 import { fightLength } from './analysis.ts'
 import {
-  bossIcon,
-  encounterIcon,
   raidName,
   zoneFocus,
   zoneIcon,
@@ -91,7 +89,6 @@ function BossItem({ row, f, pick }: { row: BossRow; f: Fight; pick: Props['pick'
   const suggested = pulls.length ? chooseDefault(pulls) : undefined
   const visible = active ? f : suggested
   const name = bossName(row, en)
-  const src = boss ? encounterIcon(boss.encounter) : visible ? bossIcon(visible) : ''
   const Icon = { untried: CircleDashed, partial: FileQuestion, wipe: CircleX, kill: Check }[state]
   const optional = boss?.encounter === 3488
   const desc = status(row, en)
@@ -128,7 +125,7 @@ function BossItem({ row, f, pick }: { row: BossRow; f: Fight; pick: Props['pick'
       disabled={!suggested}
       onClick={suggested ? () => pick(suggested.id) : undefined}
     >
-      {src ? <img className="boss-image" src={src} alt="" /> : <Skull aria-hidden />}
+      <EnemyPortrait className="boss-image" encounter={boss?.encounter} fight={visible} />
       <span>
         <strong>
           {name}

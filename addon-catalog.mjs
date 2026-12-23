@@ -1,5 +1,8 @@
 // Same lookup tables as the desktop. Never include logs in the addon.
 import { readFile, writeFile } from 'node:fs/promises'
+import units from './src/gear/units.json' with { type: 'json' }
+import { creatureFallback, subject } from './src/enemies.ts'
+import { traditional } from './src/traditional.ts'
 import { catalog, encounterEntry, raidZones, zoneArtKey } from './src/catalog.ts'
 import { guideDate, guides } from './src/guidebook.ts'
 import { localeLua, tacticsLua } from './scripts/addon-locales.mjs'
@@ -22,10 +25,10 @@ const out = [
   '    zones[key] = {key=key, name=name, texture=F.art.."Scene"..key, y=y,',
   '        aspect=raid and 2 or 4, raid=raid, en=en, bosses={}}',
   'end',
-  'local function register(key, id, name, face, portrait, ...)',
+  'local function register(key, id, npc, name, face, portrait, ...)',
   '    local z = zones[key]',
   '    name = F.bossLabels[id] or name',
-  '    local boss = {zone=z, encounter=id, name=name, face=face, portrait=portrait}',
+  '    local boss = {zone=z, encounter=id, npc=npc, name=name, face=face, portrait=portrait}',
   '    encounters[id] = boss',
   '    if face then z.bosses[#z.bosses+1] = boss end',
   '    for _, text in ipairs({name, ...}) do',
@@ -54,6 +57,7 @@ for (const row of catalog) {
   const args = [
     q(zoneArtKey(row.zone)),
     row.encounter,
+    units.encounters[row.encounter],
     label(row.name, row.nameEn),
     row.raid ? ++face : 'nil',
     row.raid ? 'nil' : ++portrait,
@@ -65,6 +69,45 @@ for (let id = 1; id <= Math.max(...catalog.map((b) => b.encounter)); id++) {
   const entry = encounterEntry(id)
   if (entry && entry.encounter !== id)
     out.push('encounters[' + id + '] = encounters[' + entry.encounter + ']')
+}
+// A shared display covers many NPCs. Index aliases only when unambiguous.
+// The session API can identify other creatures that are absent from this list.
+out.push('F.displays = {')
+// Client triggers have invisible marker models. Never replace their icons.
+const iconOnly = new Set([11686, 144567, 145450])
+const actors = Object.entries(units.units).filter(([, [id]]) => !iconOnly.has(id))
+for (let i = 0; i < actors.length; i += 12) {
+  out.push('    ' + actors.slice(i, i + 12).map(([id, [display]]) => '[' + id + ']=' + display + ',').join(''))
+}
+out.push('}', 'F.creatureNames = {}',
+  'local function alias(label, id)',
+  '    local key = F.nameKey(label)',
+  '    local before = F.creatureNames[key]',
+  '    F.creatureNames[key] = (before == nil or before == id) and id or false',
+  'end')
+for (const [id, names] of Object.entries(units.aliases)) {
+  for (const name of new Set([...names, ...names.map(traditional)]))
+    if (name) out.push('alias(' + q(name) + ',' + id + ')')
+}
+for (const [id, name] of units.names)
+  out.push('alias(' + q(name) + ',' + id + ')')
+out.push('F.noModel = {')
+for (const [npc, [display]] of Object.entries(units.units)) {
+  if (iconOnly.has(display)) out.push('    [' + npc + ']=true,')
+}
+out.push('}', 'F.creatureIcons = {')
+const fallbacks = new Map()
+for (const npc of new Set([...Object.keys(units.units), ...Object.keys(units.icons)])) {
+  const icon = creatureFallback(subject(+npc))
+  if (!icon) continue
+  if (!fallbacks.has(icon)) fallbacks.set(icon, [])
+  fallbacks.get(icon).push(npc)
+}
+out.push('}', 'local function iconFor(icon, ids)', '    for _,id in ipairs(ids) do F.creatureIcons[id] = icon end', 'end')
+for (const [icon, ids] of fallbacks) {
+  out.push('iconFor(' + q('Interface\\Icons\\' + icon) + ', {')
+  for (let i = 0; i < ids.length; i += 18) out.push('    ' + ids.slice(i, i + 18).join(',') + ',')
+  out.push('})')
 }
 // Committed, so a review shows every change. Rebuild both with --write.
 async function tracked(name, generated) {

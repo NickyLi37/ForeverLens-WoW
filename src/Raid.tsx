@@ -1,3 +1,4 @@
+import { EnemyPortrait } from './EnemyPortrait.tsx'
 import { useNavStrip } from './NavStrip.tsx'
 import { memberMatches } from './playerNames.ts'
 import { SonyaDesk } from './SonyaDesk.tsx'
@@ -62,7 +63,7 @@ import {
   shieldNote,
   type Roster,
 } from './analysis.ts'
-import { raidTheme, raidName, bossIcon, classIcon } from './art.ts'
+import { raidTheme, raidName, classIcon } from './art.ts'
 import { BossList, InstanceArt } from './InstanceBook.tsx'
 import { abilityName } from './abilityNames.ts'
 import {
@@ -112,8 +113,7 @@ const speedText = new Intl.NumberFormat('zh-CN', {
 })
 type Common = { f: Fight; r: Roster; all: Fight[]; pick: (id: string) => void; library: () => void }
 function Avatar({ f }: { f: Fight }) {
-  const src = bossIcon(f)
-  return src ? <img className="boss-image" src={src} alt={f.name} /> : <Skull />
+  return <EnemyPortrait className="boss-image" fight={f} alt={f.name} />
 }
 function Medal({ f }: { f: Fight }) {
   return (

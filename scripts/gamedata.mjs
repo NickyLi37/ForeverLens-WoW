@@ -350,9 +350,11 @@ async function buildTalents() {
       ])
     }
     list.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3])
-    const ids = new Set(list.map((n) => n[0]))
+    // The client also stores return edges for Nature’s Splendor and Bestial Wrath.
+    // A prerequisite can sit on the same tier, but never on a later one.
+    const tiers = new Map(list.map((n) => [n[0], n[2]]))
     const arrows = edges
-      .filter((e) => ids.has(+e.LeftTraitNodeID) && ids.has(+e.RightTraitNodeID))
+      .filter((e) => tiers.get(+e.LeftTraitNodeID) <= tiers.get(+e.RightTraitNodeID))
       .map((e) => [+e.LeftTraitNodeID, +e.RightTraitNodeID])
     out[spec] = { tabs: classTabs[spec], nodes: list, arrows }
   }

@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+import { portraitMarkup } from './portraits.mjs'
 import { fittingMarkup } from './fitting.mjs'
 import { profile } from '../art/profile.mjs'
 import { verifyEmbeddedArt } from './artwork.mjs'
@@ -140,6 +141,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
     'package.json',
     'src/guides/sources.json',
     'src/gear/best.json',
+    'src/gear/plans.json',
     'dist/ForeverLens.html',
     'dist/Brief.html',
     'desktop/brand.ico',
@@ -173,6 +175,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
   for (const field of ['name', 'version', 'main', 'license']) assert.equal(shipped[field], pkg[field])
   assert.ok(!shipped.scripts && !shipped.devDependencies, 'Build-only scripts or packages')
   const html = get('dist/ForeverLens.html').toString()
+  assert.ok(html.includes(portraitMarkup()), 'Missing or stale 3D portraits')
   assert.ok(html.includes(fittingMarkup()), 'Missing or stale 3D outfits')
   assert.ok(html.includes('data-art-profile="' + profile + '"'))
   assert.doesNotMatch(html, /data-mode="private">[\w+/=]{10}/)

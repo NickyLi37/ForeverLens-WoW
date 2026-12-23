@@ -6,9 +6,9 @@
 
 - **桌面端和离线网页**打开「BiS 配装」，选职业、专精和阵营。左右两列放防具和饰品，下方放武器。鼠标悬停或用 Tab 聚焦查看属性，Esc 关闭。点选一个部位，在模型下方查看获取途径，点击带箭头的来源打开掉落图鉴。从成员的装备栏进入，还能对照开战时身上的装备。
 - **查一件装备**可以切换到「列表」。在搜索框里输入中英文物品名、首领、物品编号或凭证编号，自动列出跨专精的匹配项。例如搜 `279028` 可以找到对应的兑换装备。
-- **游戏内**输入 `/fl bis` 查看毕业推荐，`/fl gear` 查看身上的装备。点侧栏「天赋」查看各层天赋和客户端可用的已学等级。进度只计当前穿戴的目标物品。选择部位查看下方路线，有对应掉落时可打开图鉴。
+- **游戏内**输入 `/fl bis` 查看毕业推荐，旧命令 `/fl gear` 也会打开这里。选中装备后，下方会写明获取路线，有对应掉落时可以点进图鉴。`/fl talents` 可以查看该专精的 PvE 和 PvP 加点。
 - **桌面 3D 试衣间**直接拖动装备栏中间的人物，滚轮对准部位缩放，双击或右键复位。左下角选种族和体型，右上角放大。近战与远程武器共用握点，点击武器栏或弓箭按钮切换。按 Tab 聚焦模型后，左右键旋转，上下键缩放，Home 复位。桌面使用[离线展示模型](FITTING.md)，不读取角色捏脸。
-- **游戏内试穿**脱战后打开 BiS 即可看到自己穿上整套推荐装备的外观。切换专精、阵营或阶段会自动换装。拖动旋转，滚轮缩放，右键复位视角。「还原」恢复当前穿戴外观，「试穿」单独预览选中的部位。试穿不会更换身上的装备。外观加载期间、战斗中或模型不可用时显示职业立绘。
+- **游戏内试穿**脱战后打开 BiS 即可看到整套推荐装备。切换专精、阵营或阶段时会自动换装。拖动旋转，滚轮缩放，右键复位视角。点「普通待机」或「战斗待机」切换动作。预览不会更换身上的装备。战斗中或模型不可用时显示职业立绘。
 
 ![射击猎配装与凭证来源](screenshots/best-zh.png)
 
@@ -18,7 +18,7 @@
 
 ## Guides by specialization
 
-Select **Best in Slot** in the app or use `/fl bis` in game. Pick a class, spec and faction. Select a slot on the character sheet, switch to the list or search across specs. The offline 3D model follows the selected set. Pick one of 18 display models, enlarge the view or click a weapon slot to switch grips. In game, the complete outfit is previewed on your character automatically outside combat. You can also try one piece. Drag to rotate, scroll to zoom, right-click to recenter and choose Reset to restore your appearance. This does not equip items. Open the journal from an encounter source to see what actually drops. Hover or focus a piece to inspect it. The desktop compares the opening snapshot, while `/fl gear` shows the local character. No bag scan or character upload. These curated Phase 1 PvE targets are starting points, and gear interactions may change the best choice for a given character.
+Select **Best in Slot** or use `/fl bis` in game. Pick a class, spec and faction. Select a slot to trace a drop or exchange. Hover or focus the item for details. On desktop you can also search across specs, change the model or compare against the gear recorded at the start of a pull. In game you see the outfit on your character outside combat. Drag to rotate, scroll to zoom, right-click to recenter and switch between idle and combat ready. The preview leaves your equipment alone. Open `/fl talents` for PvE and PvP builds.
 
 | 职业 | 专精 · Wowhead Forever | Guide revision | Additional P1 check |
 | --- | --- | --- | --- |

@@ -401,6 +401,17 @@ nav.rail-entries,
     min-height: 45px;
   }
 }
+/* Keep the eight destinations and the bottom actions in a short sidebar. */
+@media (max-height: 1000px) {
+  [data-layout='wide'] .rail-content { gap: 10px; }
+  [data-layout='wide'] .rail-entries { gap: 2px; }
+  [data-layout='wide'] nav.rail-entries button { min-height: 38px; }
+}
+@media (max-height: 800px) {
+  [data-layout='wide'] .rail-content { gap: 6px; padding-block: 6px; }
+  [data-layout='wide'] .rail-entries { gap: 1px; }
+  [data-layout='wide'] nav.rail-entries button { min-height: 34px; }
+}
 /* Low windows list fewer recent fights, so that saving and help stay in view. */
 @media (max-height: 954px) {
   .workspace-rail .home-recent-row:nth-child(n + 5) {
@@ -562,7 +573,7 @@ nav.rail-entries,
   min-height: 44px;
   font-size: 14px;
 }
-@media (min-width: 641px) and (max-width: 847px) {
+@media (min-width: 641px) and (max-width: 984px) {
   [data-layout='top'] .rail-content nav.rail-entries svg { display: none; }
   [data-layout='top'] .rail-content nav.rail-entries button { padding-inline: 5px; }
 }
@@ -618,6 +629,23 @@ nav.rail-entries,
   .rail-trigger {
     width: 34px;
   }
+}
+
+@media (min-width: 641px) and (max-width: 710px) {
+  [data-layout='top'] .rail-content nav.rail-entries button { padding-inline: 2px; }
+}
+@media (max-width: 445px) {
+  [data-layout='top']:lang(en) .rail-content nav.rail-entries {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  [data-layout='top']:lang(en) .rail-content nav.rail-entries button {
+    flex-direction: row;
+    min-height: 34px;
+    height: 34px;
+    padding: 0 1px;
+  }
+  [data-layout='top']:lang(en) .rail-content nav.rail-entries button svg { display: none; }
 }
 
 /* Selected modes stand apart from colours that encode a class, outcome or metric. */

@@ -29,7 +29,7 @@ export const artFile =
   /^art\/(?:boss\/\d+\.webp|(?:class|boss|zones|raids)\/\d+(?:-upper)?\.(?:jpg|png)|heroes\/[a-z]+\.png|specs\/[a-z]+-[a-z-]+\.jpg|spell\/[a-z0-9_-]+\.(?:webp|jpg|png)|(?:banners(?:\/wide)?|maps)\/\d+(?:-upper|-en)?\.webp|raid-faces\.tga)$/
 
 export function checkImage(name, data) {
-  assert.ok(artFile.test(name) || /^art\/fitting\/plate-\d{2}\.webp$/.test(name), name)
+  assert.ok(artFile.test(name) || /^art\/(?:fitting\/plate-\d{2}|portraits\/tile-\d+)\.webp$/.test(name), name)
   if (name.endsWith('.tga')) {
     assert.equal(data.length, 18 + 512 * 256 * 4, name)
     assert.equal(data.subarray(0, 18).toString('hex'), '000002000000000000000000000200012028', name)

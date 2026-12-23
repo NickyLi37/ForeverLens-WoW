@@ -1,3 +1,4 @@
+import { EnemyPortrait, PortraitSetting } from './EnemyPortrait.tsx'
 import { Strategy } from './Strategy.tsx'
 import { JournalPanels, ZonePanel, type JournalTab } from './JournalLoot.tsx'
 import {
@@ -26,7 +27,6 @@ import {
   UsersRound,
   FileUp,
   Search,
-  Skull,
   Swords,
   Check,
   BookOpen,
@@ -36,7 +36,7 @@ import {
 } from 'lucide-react'
 import { bossNames, zoneNames } from './clientNames.ts'
 import { catalog, hiddenJournalName, identifyBoss, zoneArtKey } from './catalog.ts'
-import { encounterIcon, gameIcon, zoneFocus, zoneIcon } from './art.ts'
+import { gameIcon, zoneFocus, zoneIcon } from './art.ts'
 import { InstanceArt } from './InstanceBook.tsx'
 import { clock, dayOf, fightLength, resultName } from './analysis.ts'
 import { chooseDefault } from './summary.ts'
@@ -329,6 +329,7 @@ export function Journal({
               : `${zones.filter((z) => z.raid).length} 个团本　·　${zones.filter((z) => !z.raid).length} 个地下城分区　·　${catalog.length} 条遭遇`}
           </p>
         </div>
+        <PortraitSetting en={en} compact />
         <label className="journal-check">
           <input type="checkbox" checked={mine} onChange={(e) => only(e.target.checked)} />
           {en ? 'In current logs' : '仅看有记录的首领'}
@@ -436,7 +437,6 @@ export function Journal({
                 aria-label={en ? 'Encounters' : '首领列表'}
               >
                 {here.filtered.map((b) => {
-                  const src = encounterIcon(b.encounter)
                   const count = fights.get(b.encounter)?.length || 0
                   const summary = bossSummary(count, lootCount(b.encounter), en)
                   return (
@@ -447,7 +447,7 @@ export function Journal({
                       aria-pressed={b === detail}
                       onClick={() => enter(here.zone, b.encounter)}
                     >
-                      {src ? <img src={src} alt="" decoding="async" /> : <Skull />}
+                      <EnemyPortrait encounter={b.encounter} />
                       <span>
                         <strong>{title(b)}</strong>
                         <small>{summary}</small>
@@ -493,11 +493,7 @@ export function Journal({
               )}
               {detail && <div className="journal-info" key={detail.encounter}>
                 <div className="journal-id">
-                  {encounterIcon(detail.encounter) ? (
-                    <img src={encounterIcon(detail.encounter)} alt="" />
-                  ) : (
-                    <Skull />
-                  )}
+                  <EnemyPortrait encounter={detail.encounter} detail />
                   <div>
                     <h2>{title(detail)}</h2>
                     <small>

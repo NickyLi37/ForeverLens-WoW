@@ -1,3 +1,4 @@
+import { PortraitSetting } from './EnemyPortrait.tsx'
 import { useState, type ReactNode } from 'react'
 import {
   Activity,
@@ -482,6 +483,7 @@ export function DesktopControls({
             <AppWindow />
             {t('窗口行为', 'Window behavior')}
           </div>
+          <PortraitSetting en={en} />
           <div className="text-size">
             <span id="text-size">{t('文字大小', 'Text size')}</span>
             <div className="at-switch" role="group" aria-labelledby="text-size">

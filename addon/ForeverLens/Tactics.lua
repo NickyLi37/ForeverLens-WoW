@@ -24,12 +24,121 @@ local notes = {
     route=T("稀有目标","Rare spawn"), legacy=T("经典旧世打法，未在无限服核实","From Classic, not confirmed in Forever"),
     unverified=T("技能未核实","Abilities unconfirmed"), summon=T("需要召唤","Must be summoned"),
 }
+-- Build one ordinary chat line from the open, bundled guide. Keep uncertainty
+-- notices and complete sentences. Lua string lengths here are UTF-8 bytes.
+local function clean(s)
+    return (s:gsub("[|%c]", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+local function sentence(s)
+    return s:match("^.-。") or s:match("^.-！") or s:match("^(.-[%.!%?])%s") or s
+end
+local function brief(boss)
+    local out = "[" .. clean(boss.name) .. "]"
+    if notes[boss.note] then out = out .. " " .. notes[boss.note] end
+    if boss.brief then
+        local line = out .. " " .. clean(boss.brief)
+        if #line <= 245 then return line end
+    end
+    local parts, seen = {}, {}
+    for _, s in ipairs(boss.alerts or {}) do
+        parts[#parts+1] = sentence(clean(s))
+    end
+    for i, s in ipairs(boss.guide) do
+        parts[#parts+1] = roleNames[i] .. " · " .. sentence(clean(s))
+    end
+    local count = 0
+    for _, s in ipairs(parts) do
+        if s ~= "" and not seen[s] and #out+1+#s <= 245 then
+            seen[s], count = true, count+1
+            out = out .. " " .. s
+            if count == 4 then break end
+        end
+    end
+    return count > 0 and out or nil
+end
+local channels = {
+    RAID=T("发到团队","Send to raid"), PARTY=T("发到小队","Send to party"),
+    INSTANCE_CHAT=T("发到副本","Instance chat"),
+}
+local function channel()
+    if LE_PARTY_CATEGORY_INSTANCE and F.call(IsInGroup, LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+    if F.call(IsInRaid) then return "RAID" end
+    if F.call(IsInGroup) then return "PARTY" end
+end
+local function sender()
+    return C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+end
+local function updateShare(p)
+    p.channel = channel()
+    local label = channels[p.channel] or channels.RAID
+    p.send.caption:SetText(label)
+    p.send.tip = label .. "\n" .. (p.brief or "")
+    p.copy.tip = p.brief
+    K.can(p.copy, p.brief ~= nil)
+    K.can(p.send, p.brief and p.channel and type(sender()) == "function" and not p.cooldown and not F.locked())
+end
+local function copy(p)
+    if not p.brief then return end
+    local box = p.clip
+    box:Show()
+    box.edit:SetText(p.brief)
+    box.edit:SetFocus()
+    box.edit:HighlightText()
+end
+local function shareControls(p)
+    local box = K.panel(p, 12, 49, 599, 160, "panel", "line")
+    box:SetFrameLevel(p:GetFrameLevel()+20)
+    box:EnableMouse(true)
+    p.clip = box
+    K.text(box, 14, 6, 528, 23, T("简明攻略","Quick guide"), 14, "gold")
+    K.iconButton(box, 564, 4, 26, "close", function() box:Hide() end)
+    K.round(box, 12, 34, 575, 86, "surface")
+    local edit = K.frame("EditBox", box, 21, 40, 555, 74)
+    box.edit = edit
+    edit:SetAutoFocus(false)
+    edit:SetMultiLine(true)
+    K.font(edit, 13)
+    K.ink(edit, "text")
+    edit:SetScript("OnEscapePressed", function() box:Hide() end)
+    edit:SetScript("OnEnterPressed", function() box:Hide() end)
+    box:SetScript("OnHide", function() edit:ClearFocus() end)
+    K.text(box, 14, 123, 571, 30, T("按 Ctrl+C（Mac 上按 ⌘C）复制，再粘贴到聊天框。","Copy with Ctrl+C (⌘C on Mac), then paste into chat."), 12, "muted")
+    box:Hide()
+    p.copy = K.button(p, 378, 9, 106, 30, T("复制攻略","Copy guide"), function() copy(p) end, nil, "field")
+    p.send = K.button(p, 490, 9, 121, 30, "", function()
+        -- Direct hardware click only. Recheck the visible destination at the
+        -- last moment. Never retry, queue a send, or fall back to local chat.
+        local target = channel()
+        if p.cooldown or F.locked() or not p.brief then return end
+        if not target or p.channel ~= target or type(sender()) ~= "function" then
+            updateShare(p)
+            copy(p)
+            return
+        end
+        local ok, result = pcall(sender(), p.brief, target)
+        if not ok or F.plain(result) == false then copy(p); return end
+        box:Hide()
+        p.cooldown = true
+        updateShare(p)
+        C_Timer.After(3, function()
+            p.cooldown = nil
+            if p:IsVisible() then updateShare(p) end
+        end)
+    end, nil, "field")
+    for _, b in ipairs({p.send, p.copy}) do K.elide(b.caption) end
+    K.fill(p.send.bg, "accent")
+    K.ink(p.send.caption, "onAccent")
+    p:SetScript("OnHide", function() box:Hide() end)
+    p:SetScript("OnEvent", function() if p:IsVisible() then updateShare(p) end end)
+    pcall(p.RegisterEvent, p, "GROUP_ROSTER_UPDATE")
+end
 function pane.create(parent)
     local p = K.frame("Frame", parent, 0, 0, 623, 444)
     ui.tactics = p
-    p.face = K.icon(p, 12, 8, 32)
-    p.title = K.elide(K.text(p, 52, 6, 559, 19, "", 15))
-    p.code = K.elide(K.text(p, 52, 25, 559, 16, "", 12, "muted"))
+    shareControls(p)
+    p.face = K.icon(p, 10, 3, 42)
+    p.title = K.elide(K.text(p, 60, 6, 312, 19, "", 15))
+    p.code = K.elide(K.text(p, 60, 25, 312, 16, "", 12, "muted"))
     p.alertsTitle = K.text(p, 12, 50, 599, 18, T("开打前","Before the pull"), 12, "secondary")
     p.alerts = {}
     for i = 1, 4 do
@@ -76,6 +185,11 @@ function pane.create(parent)
 end
 function pane.render(p, boss)
     local alerts = boss.alerts
+    if p.boss ~= boss then
+        p.clip:Hide()
+        p.boss, p.brief = boss, brief(boss)
+    end
+    updateShare(p)
     p.face:Boss(boss)
     p.title:SetText(boss.name)
     p.code:SetText(T("更新于 ","Updated ") .. (boss.checked or F.guideDate) .. (notes[boss.note] and "  ·  " .. notes[boss.note] or ""))

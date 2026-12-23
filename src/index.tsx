@@ -27,6 +27,7 @@ import { ArrowLeft, GitCompareArrows } from 'lucide-react'
 import { Insights } from './Insights.tsx'
 import { ProjectLinks, Reference } from './Reference.tsx'
 import { Review } from './Review.tsx'
+import { TalentPlans } from './TalentPlans.tsx'
 import { Best, type BestChoice } from './Best.tsx'
 import { OpenBest } from './Loadout.tsx'
 import { Journal } from './Journal.tsx'
@@ -96,6 +97,7 @@ type Page =
   | 'review'
   | 'journal'
   | 'best'
+  | 'talents'
 type View =
   | 'control'
   | 'library'
@@ -271,7 +273,7 @@ function App({
   }
   function navigate(p: Page, zone?: string, encounter?: number, card?: number, drop?: number) {
     if (page === 'home') homeScroll.current = p === 'home' ? 0 : window.scrollY
-    if (p === 'home' && !['home', 'night', 'journal', 'best'].includes(page)) previousPage.current = page
+    if (p === 'home' && !['home', 'night', 'journal', 'best', 'talents'].includes(page)) previousPage.current = page
     if (p === 'journal' && page !== 'journal') journalOrigin.current = page
     if (p === 'home' || p === 'night') leaveNight(undefined)
     showZone(zone)
@@ -369,7 +371,7 @@ function App({
     choseAuto('')
     refine({})
     previousPage.current = 'summary'
-    navigate(target || (page === 'journal' || page === 'best' || acrossFights ? 'summary' : page))
+    navigate(target || (page === 'journal' || page === 'best' || page === 'talents' || acrossFights ? 'summary' : page))
     setT(initialTime(next))
     run(false)
     open(null)
@@ -866,7 +868,7 @@ function App({
           pick={(fight) => pick(fight.id)}
         />
         <div className="wrap workspace-tools">
-          {page === 'best' ? (
+          {page === 'best' || page === 'talents' ? (
             <button className="workspace-back" onClick={() => navigate(f ? 'summary' : 'home')}>
               <ArrowLeft /><span>{f ? (en ? 'Back to report' : '返回战报') : (en ? 'Back to home' : '返回主页')}</span>
             </button>
@@ -911,7 +913,7 @@ function App({
             </button>
           )}
           <div className="grow" />
-          {!acrossFights && page !== 'best' && (
+          {!acrossFights && page !== 'best' && page !== 'talents' && (
             <button
               className="lensAi"
               title="复盘助手"
@@ -1072,6 +1074,10 @@ function App({
               leaveNight(y)
             }}
           />
+        </main>
+      ) : page === 'talents' ? (
+        <main className="wrap" tabIndex={-1}>
+          <TalentPlans en={en} choice={bestChoice} change={selectBest} />
         </main>
       ) : page === 'best' ? (
         <main className="wrap" tabIndex={-1}>

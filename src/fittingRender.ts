@@ -6,8 +6,7 @@ export interface Renderer {
   dispose(): void
 }
 
-// Baked surfaces share a coordinate system. Keep a single program and upload
-// only on outfit changes. A drag changes two uniforms, never the buffers.
+// Upload indices and textures once per outfit. Only the skinned vertices change.
 function hardware(gl: WebGL2RenderingContext): Renderer {
   const program = gl.createProgram()!
   function compile(type: number, source: string) {
@@ -59,7 +58,7 @@ function hardware(gl: WebGL2RenderingContext): Renderer {
   const facing = gl.getUniformLocation(program, 'facing')
   const frame = gl.getUniformLocation(program, 'frame')
   const textures = new Map<HTMLCanvasElement, WebGLTexture>()
-  const parts: { v: WebGLBuffer; t: WebGLBuffer; count: number; tex: WebGLTexture; flags: number }[] = []
+  const parts: { moving?: Float32Array; v: WebGLBuffer; t: WebGLBuffer; count: number; tex: WebGLTexture; flags: number }[] = []
   function clear() {
     for (const part of parts) {
       gl.deleteBuffer(part.v)
@@ -89,10 +88,10 @@ function hardware(gl: WebGL2RenderingContext): Renderer {
         }
         const v = gl.createBuffer()!, t = gl.createBuffer()!
         gl.bindBuffer(gl.ARRAY_BUFFER, v)
-        gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW)
+        gl.bufferData(gl.ARRAY_BUFFER, vertices, scene.move ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW)
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, t)
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, triangles, gl.STATIC_DRAW)
-        parts.push({ v, t, count: triangles.length, tex, flags })
+        parts.push({ moving: scene.move && vertices, v, t, count: triangles.length, tex, flags })
       }
     },
     paint({ axis, scale, x, y }) {
@@ -109,6 +108,7 @@ function hardware(gl: WebGL2RenderingContext): Renderer {
         gl.uniform1i(mode, part.flags)
         gl.bindTexture(gl.TEXTURE_2D, part.tex)
         gl.bindBuffer(gl.ARRAY_BUFFER, part.v)
+        if (part.moving) gl.bufferSubData(gl.ARRAY_BUFFER, 0, part.moving)
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, part.t)
         gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0)
         gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12)

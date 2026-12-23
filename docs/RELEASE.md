@@ -2,6 +2,12 @@
 
 The public [repository](https://github.com/NickyLi37/ForeverLens-WoW) starts with the reviewed v1.0.0 tree. This document covers Windows x64, the offline web viewer and the addon. You can build all of them locally. A release takes its files from the [tag's own build](#build-and-provenance-on-github) on GitHub. Upload and platform review are separate steps.
 
+## Publication language and images
+
+**English first, Chinese second.** Lead the repository README, changelog, GitHub release title and notes with English. Keep the Chinese README linked at the top. Put the Chinese release summary after the English instructions and known issues. Check the version, filenames and download URLs in both languages. For an untagged playtest, keep download links on the latest published build and label the difference.
+
+Publish dark screenshots only. Use synthetic data for all README, release and platform pictures. Keep both themes in the visual tests. The platform kit is for the author and stays out of GitHub release assets.
+
 ## 1. Prepare the source tree
 
 1. The desktop version comes from `package.json` and its lockfile. In `package.json`, `addonVersion` tracks the addon TOCs and `Core.lua` independently. Check both numbers in release notes and download links. When `addonVersion` changes, put the desktop version into `X-ForeverLens-Desktop` in the TOC: an older desktop app reads it from the installed addon and shows that a newer one exists. Leave that line alone in a desktop patch, because the app reports a changed file under the same addon version. Regenerate shared catalog files if needed (see [Contributing](../CONTRIBUTING.md)).
@@ -10,7 +16,7 @@ The public [repository](https://github.com/NickyLi37/ForeverLens-WoW) starts wit
 4. Run the full [test sequence](../TESTING.md), including Lua 5.1 & 5.4 addon tests, [supported languages](LOCALIZATION.md), both themes, packaged smoke/workflow tests, and payload verification. Review `npm audit` output, and re-run affected checks if anything changes.
 5. Complete the in-game checks in [TESTING.md](../TESTING.md) and document known limitations honestly in the release notes. If the packaging changed, install and remove a locally built installer under a disposable Windows account before you tag.
 
-Refresh the twenty desktop captures with `npm run screenshots` and the twelve addon renders with `npm run preview:addon -- --docs` from the synthetic Full Art build. Review the images before staging. Use [the testing instructions](../TESTING.md) for the Lua environment.
+Refresh the 22 desktop captures with `npm run screenshots` and the 14 addon renders with `npm run preview:addon -- --docs` from the synthetic Full Art build. Review them before staging. See the [testing instructions](../TESTING.md) for the Lua environment.
 
 For a cross-built draft, isolate the Windows x64 Electron runtime from the host installation, verify its pinned checksum, and compare the unpacked app, embedded NSIS payload, demo and ZIP contents with the staged source. On a Mac the Windows runtime is read from `.cache/electron/win32-x64` or from `FL_ELECTRON_WIN`. Record which smoke tests ran on the host. Leave Windows execution and in-game checks marked pending until performed on those platforms.
 
@@ -80,5 +86,7 @@ gh attestation verify ForeverLens-Setup-<version>-x64.exe --repo NickyLi37/Forev
 With the same Node version from nodejs.org, `dist/ForeverLens.html` is the same on every system. Packages that use the system's zlib, such as Homebrew's, pack the demo differently. [`check.yml`](../.github/workflows/check.yml) compares Linux with Windows on every run. Compare your own build with the page inside the Offline ZIP. `BUILD-INFO.json` names the Node version.
 
 ## 中文要点
+
+项目首页、更新记录、GitHub 版本标题和发布正文都以英文为先，中文放在英文之后或单独链接。README 和分发材料只使用深色主题的示例截图，回归测试仍覆盖深浅两套主题。
 
 在干净检出中按[测试说明](../TESTING.md)完成打包和验收。运行 `npm run release:full -- --submission` 后核对 Git 树、插件、安装包、离线版和校验值。公开源码、发布 GitHub 版本、向插件平台提交是三个独立步骤。先把提交推到名为 `release-<版本>` 的分支，让自动检查和整套构建先跑一遍，包括在全新的 Windows 上安装、启动和卸载。再用 `git push <远端> v<版本>` 只推这一个标签，不要用 `--tags`，那会把本机的旧标签和旧提交一起公开。推送版本标签后，GitHub 会自己构建一遍，启动打包好的程序，并签署来源证明。发布用这次构建的文件和校验值，不用本机的。打包方式有变化时，再在一次性 Windows 账号里手动试装。GitHub 版本发布之后，再用 `git push <远端> 'v<版本>^{commit}:main'` 把 main 推到同一个提交，早推的话，首页的下载链接还打不开。只更新桌面端时，不发布这次构建的插件包和离线版。作者工作材料及物品核对插件留给维护者。个人日志、账号、存档和战报不得随包分发。

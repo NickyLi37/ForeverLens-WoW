@@ -140,7 +140,7 @@ function picker.render(box, locked)
                 b:SetAlpha(1)
             else K.can(b, not locked and not item.unreadable and (not item.id or not hint or fresh(item) ~= nil)) end
             if item then
-                b.face:Boss(line.boss)
+                b.face:Boss(line.boss, item)
                 b.title:SetText(item.name)
                 local result, tone = F.outcome(item)
                 K.say(b.result, result, tone)
@@ -210,7 +210,7 @@ local function room(line, left)
     K.put(line.caption, line, 8, 0, left-20, 30)
 end
 function settings.create(root)
-    local box = K.popover(root, K.width-wide-8, 32, wide, 342, F.closeMenu)
+    local box = K.popover(root, K.width-wide-8, 32, wide, 372, F.closeMenu)
     ui.settings = box
     box.switches = {}
     local line, y = row(box, 1, T("战斗日志","Combat log"))
@@ -279,7 +279,15 @@ function settings.create(root)
     end, 14)
     K.put(box.theme, box, wide-8-box.theme.width, y+4)
     room(line, wide-8-box.theme.width)
-    line, y = row(box, 10, T("窗口位置","Window position"))
+    line, y = row(box, 10, T("首领和小怪头像","Enemy portraits"))
+    still(line)
+    box.faces = K.segment(box, 0, y+4, 22, {"3D", "2D"}, function(i)
+        F.db.iconsOnly = i == 2
+        F.draw()
+    end, 24)
+    K.put(box.faces, box, wide-8-box.faces.width, y+4)
+    room(line, wide-8-box.faces.width)
+    line, y = row(box, 11, T("窗口位置","Window position"))
     still(line)
     local reset = T("重置位置与缩放","Reset position and scale")
     w = K.measure(reset, 12)+16
@@ -288,11 +296,11 @@ function settings.create(root)
         F.draw()
     end, nil, "control")
     room(line, wide-8-w)
-    K.line(box, 1, 310, wide-2)
+    K.line(box, 1, 340, wide-2)
     local version = "v" .. F.version .. "  ·  /fl  /flens"
-    box.version = K.text(box, 12, 311, K.measure(version, 12)+2, 30, version, 12, "faint")
-    box.more = K.link(box, 0, 316, 20, F.copy.tool, function() F.open("desktop") end)
-    K.put(box.more, box, wide-10-box.more:GetWidth(), 316)
+    box.version = K.text(box, 12, 341, K.measure(version, 12)+2, 30, version, 12, "faint")
+    box.more = K.link(box, 0, 346, 20, F.copy.tool, function() F.open("desktop") end)
+    K.put(box.more, box, wide-10-box.more:GetWidth(), 346)
     return box
 end
 function settings.render(box, locked)
@@ -320,6 +328,7 @@ function settings.render(box, locked)
     K.can(box.smaller, scale > .7001)
     K.can(box.larger, scale < limit-.0001)
     K.choose(box.theme, F.db.light and 2 or 1)
+    K.choose(box.faces, F.db.iconsOnly and 2 or 1)
 end
 
 -- Where the game keeps the full log and what can read it.

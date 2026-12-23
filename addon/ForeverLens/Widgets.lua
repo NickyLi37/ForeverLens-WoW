@@ -127,6 +127,7 @@ local function outline(box)
 end
 local function inset(ic)
     K.put(ic.tex, ic.parent, ic.x+unit, ic.y+unit, ic.size-2*unit, ic.size-2*unit)
+    if ic.model then K.put(ic.model, ic.parent, ic.x+unit, ic.y+unit, ic.size-2*unit, ic.size-2*unit) end
 end
 function K.rescale()
     local root, util = ui.root or ui.glance, PixelUtil
@@ -320,7 +321,8 @@ local Icon = {}
 Icon.__index = Icon
 function Icon:SetShown(shown)
     self.edge:SetShown(shown)
-    self.tex:SetShown(shown)
+    self.tex:SetShown(shown and not self.loaded)
+    if self.model then self.model:SetShown(shown and self.subject ~= nil) end
 end
 function Icon:Show() self:SetShown(true) end
 function Icon:Hide() self:SetShown(false) end
@@ -350,15 +352,110 @@ function Icon:Unit(row)
     local index = classTiles[row.class]
     if not row.icon and index then self:Tile("Glyphs", index, 16, 4) else self:File(row.icon) end
 end
-function Icon:Boss(boss)
+-- One reusable widget per visible icon slot. Do not subscribe to combat
+-- events or drive the pose on every frame. The client loops Stand itself.
+-- Keep recovered visuals only for this login. Creature IDs, not player
+-- names or complete GUIDs, key the table. The client may have newer data.
+local resolved = {}
+local function stillPortrait(ic, display)
+    if not display or F.locked() or type(SetPortraitTextureFromCreatureDisplayID) ~= "function" then return end
+    local ok, result = pcall(SetPortraitTextureFromCreatureDisplayID, ic.tex, display)
+    if ok and F.plain(result) ~= false then ic.still = display end
+end
+local function faceReady(ic)
+    local model, npc = ic.model, ic.subject
+    if not npc or F.locked() then return end
+    if model.GetModelFileID and (F.number(F.call(model.GetModelFileID, model)) or 0) <= 0 then return end
+    local display = F.number(F.call(model.GetDisplayInfo, model))
+    if display and display > 0 then
+        if ic.requested and display ~= ic.requested then return end
+        if not ic.requested then resolved[npc] = display end
+    end
+    if ic.probe then
+        ic.subject, ic.probe = nil, nil
+        model:Hide()
+        if resolved[npc] then stillPortrait(ic, resolved[npc]) end
+        return
+    end
+    if F.db.iconsOnly then return end
+    F.call(model.SetPortraitZoom, model, .86)
+    F.call(model.SetRotation, model, .15, false)
+    F.call(model.SetAnimation, model, 0)
+    ic.loaded = true
+    model:SetAlpha(1)
+    ic.tex:Hide()
+end
+local portraitUnsupported = false
+local function modelFor(ic)
+    if ic.model then return ic.model end
+    if portraitUnsupported or ic.unavailable then return end
+    local ok, model = pcall(K.frame, "PlayerModel", ic.parent, ic.x+1, ic.y+1, ic.size-2, ic.size-2)
+    if not ok or not model then ic.unavailable = true; return end
+    model:Hide()
+    if not (model.SetDisplayInfo or model.SetCreature) then portraitUnsupported = true; return end
+    ic.model = model
+    model:EnableMouse(false)
+    if model.EnableMouseWheel then model:EnableMouseWheel(false) end
+    if model.SetKeepModelOnHide then F.call(model.SetKeepModelOnHide, model, true) end
+    pcall(model.SetScript, model, "OnModelLoaded", function() faceReady(ic) end)
+    inset(ic)
+    return model
+end
+function Icon:Boss(boss, session)
+    local npc = F.portraitID(boss, session)
+    local display = npc and (resolved[npc] or F.displays[npc])
+    local locked = F.locked()
+    local hint = (session and session.enemyIcon) or (npc and F.creatureIcons[npc])
+    -- SetCreature may know an NPC missing from the offline catalogue. In
+    -- icon mode use it only to ask the client for a portrait texture.
+    local probe = F.db.iconsOnly and not display and not boss and type(SetPortraitTextureFromCreatureDisplayID) == "function"
+    local use = npc and not F.noModel[npc] and not locked and (not F.db.iconsOnly or probe)
+    if self.model and (self.subject ~= (use and npc or nil) or self.probe ~= probe) then
+        self.subject, self.loaded, self.probe, self.requested = nil, nil, nil, nil
+        self.model:Hide()
+    end
+    if self.loaded and self.subject == npc then
+        self.tex:Hide()
+        self.model:Show()
+        return
+    end
+    self.tex:Show()
+    if boss or self.still ~= display then self.still = nil end
     if not boss then
-        self.tex:SetTexture(F.icon)
-        self.tex:SetTexCoord(0, 1, 0, 1)
+        if not self.still then
+            self.tex:SetTexture(hint or F.icon)
+            self.tex:SetTexCoord(0, 1, 0, 1)
+            stillPortrait(self, display)
+        end
     elseif boss.stock then self:File(132594)
     elseif boss.face then self:Tile("RaidFaces", boss.face-1, 8, 4)
     else
         local n = boss.portrait-1
         self:Tile("DungeonFaces" .. (n < 128 and "1" or "2"), n%128, 16, 8)
+    end
+    if not use then return end
+    local m = modelFor(self)
+    if not m then return end
+    if self.subject == npc then
+        m:Show()
+        faceReady(self)
+        return
+    end
+    m:SetAlpha(0)
+    if m.ClearModel then F.call(m.ClearModel, m) end
+    m:Show()
+    self.subject, self.loaded, self.probe, self.requested = npc, nil, probe, display
+    local ok, result
+    if display and m.SetDisplayInfo then ok, result = pcall(m.SetDisplayInfo, m, display) end
+    if (not ok or F.plain(result) == false) and m.SetCreature then
+        self.requested = nil
+        ok, result = pcall(m.SetCreature, m, npc)
+    end
+    if ok and F.plain(result) ~= false then
+        faceReady(self)
+    else
+        self.subject = nil
+        m:Hide()
     end
 end
 function K.icon(parent, x, y, size, layer)
@@ -504,10 +601,9 @@ local function leave(b)
 end
 local function enter(b)
     if not b:IsEnabled() then return end
-    if b.hover then
-        b.hover:SetAlpha(1)
-        b.hover:Show()
-    end
+    -- SetAlpha overrides SetVertexColor's opacity on a WoW texture.
+    -- Keep the tint in the palette and the overlay under the label.
+    if b.hover then b.hover:Show() end
     if b.tip and GameTooltip then showTip(b) end
 end
 K.enter, K.leave = enter, leave
@@ -532,7 +628,9 @@ function K.button(parent, x, y, w, h, value, action, tip, look)
         b.bg = K.round(b, 1, 1, w-2, h-2, "panel", "BORDER")
     elseif look == "soft" then b.bg = K.round(b, 0, 0, w, h, "surface")
     elseif look ~= "plain" then b.bg = K.block(b, 0, 0, w, h, "surface") end
-    b.hover = K.round(b, 0, 0, w, h, "text", "HIGHLIGHT", .07)
+    b.hover = K.round(b, 0, 0, w, h, "text", "ARTWORK", .07)
+    -- A separate texture alpha also caps the tint on older clients.
+    b.hover:SetAlpha(.07)
     b.hover:Hide()
     if look == "control" then K.edge(b, w, h, "line") end
     b.caption = K.text(b, 4, 0, w-8, h, value, 12, "text", "CENTER")

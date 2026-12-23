@@ -128,7 +128,7 @@ function F.drawGlance()
     local preview=s.preview
     s=preview or s
     local boss, zone = F.bossFor(s), F.instFor(s)
-    c.face:Boss(boss)
+    c.face:Boss(boss, s)
     c.name:SetText(preview and T("未对上的分段","Unmatched segment") or s.name or "")
     K.paintScene(c.scene, zone)
     K.fade(c.scene.veil, "panel", .9, 0, true)

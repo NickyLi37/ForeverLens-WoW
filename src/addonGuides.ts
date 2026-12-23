@@ -1,4 +1,6 @@
 // Lua source of the in-game guide page. Pure, so the export is tested without writing files.
+import { raidBriefs } from './raidBriefs.ts'
+import { traditional } from './traditional.ts'
 import { roles, type Advice } from './guidebook.ts'
 
 /** The guide page has room for four alerts and eight mechanics a boss. */
@@ -51,6 +53,13 @@ export function guideLua(encounters: number[], guides: Record<number, Advice>, d
     // A guide checked after the shared date carries its own.
     const own = card.checked ? [quote(card.checked, encounter)] : []
     records.push('add(' + [encounter, status, language(0), language(1), ...own].join(', ') + ')')
+    const short = raidBriefs[encounter]
+    if (short) {
+      const values = [short[0], traditional(short[0]), short[1]].map((s) => quote(s, encounter))
+      records.push('F.encounters[' + encounter + '].brief = ' +
+        'F.locale == "zhCN" and ' + values[0] + ' or F.locale == "zhTW" and ' + values[1] +
+        ' or F.locale == "enUS" and ' + values[2] + ' or nil')
+    }
     const alerts = card.alerts || []
     if (alerts.length > addonAlertLimit) throw Error('Too many alerts ' + encounter)
     if (alerts.length)

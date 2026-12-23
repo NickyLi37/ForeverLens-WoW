@@ -1,4 +1,5 @@
 import './addon-catalog.mjs'
+import { portraitMarkup } from './scripts/portraits.mjs'
 import { fittingMarkup } from './scripts/fitting.mjs'
 import './addon-icon.mjs'
 import './icon.mjs'
@@ -112,6 +113,7 @@ const app = await compile('src/index.tsx', {
 // Pictures and tables stay outside it, as text that nothing executes.
 const library = [
   fittingMarkup(),
+  portraitMarkup(),
   ...Object.entries({ ...pictures, ...maps }).map(
     ([key, url]) => '<script id="art/' + key + '" type="text/plain">' + url + '</script>',
   ),
@@ -146,6 +148,7 @@ const css =
   (await compile('src/supplies.css')) +
   (await compile('src/loadout.css')) +
   (await compile('src/best.css')) +
+  (await compile('src/plans.css')) +
   (await compile('src/fitting.css')) +
   (await compile('src/coaching.css')) +
   (await compile('src/strategy.css')) +

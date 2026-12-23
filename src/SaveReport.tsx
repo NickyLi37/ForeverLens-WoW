@@ -61,7 +61,7 @@ export function SaveReport({
                 {en ? 'Slim' : '精简'}
                 <small>
                   {about(sizes.slim)}
-                  {en ? ' · pictures of these fights only' : '，只带这些战斗用到的图片'}
+                  {en ? ' · fight pictures and build icons, no 3D models' : '，保留战斗配图和配装、天赋图标，不含 3D 模型'}
                 </small>
               </span>
             </label>
@@ -76,7 +76,7 @@ export function SaveReport({
                 {en ? 'Full' : '完整'}
                 <small>
                   {about(sizes.full)}
-                  {en ? ' · every picture of the journal' : '，图鉴图片全部带上'}
+                  {en ? ' · all journal pictures and 3D models' : '，包含全部图鉴图片和 3D 模型'}
                 </small>
               </span>
             </label>

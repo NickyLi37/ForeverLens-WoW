@@ -1,10 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { inflateSync } from 'node:zlib'
+import { animate } from '../src/motion.ts'
 import { readFitting } from '../scripts/fitting.mjs'
 import { defaultModel, framing, initialView, models, outfitKey, pose } from '../src/fitting.ts'
 
-const { surfaces, plates, index } = readFitting()
+const { surfaces, plates, index, motion } = readFitting()
 const best = JSON.parse(readFileSync('src/gear/best.json'))
 const presets = models.flatMap(([id]) => [id, id + 1])
 
@@ -87,4 +89,30 @@ test('Every pose stays inside the viewport at normal zoom, including shields and
     }
   }
   assert.equal(count, (32 + 21) * 18) // 11 combinations have a relic instead of a ranged weapon
+})
+
+test('Each body animates in both stances and returns to its original shape without drift', () => {
+  const outfit = Object.values(index.wardrobe)[0]
+  for (const { id, meta, zipped } of motion) {
+    const pieces = outfit[id]
+    const parts = [...pieces.body, ...pieces.hands, ...pieces.ranged].map(([shape, , mount]) => ({
+      shape, mount, ...pose(Uint8Array.from(surfaces[shape]).buffer, index.mounts[mount]),
+    }))
+    const move = animate(parts, meta, Uint8Array.from(inflateSync(zipped)).buffer)
+    const snapshot = () => Buffer.concat(parts.map(({ vertices }) => Buffer.from(new Uint8Array(vertices.buffer))))
+    move(0, 0)
+    const initial = snapshot()
+    for (const [code, [ms]] of Object.entries(meta.clips)) {
+      move(0, Number(code))
+      const start = snapshot()
+      if (+code) assert.ok(!initial.equals(start), 'Distinct stance ' + id + '/' + code)
+      move(ms * .32, Number(code))
+      assert.ok(!start.equals(snapshot()), 'Moving ' + id + '/' + code)
+      for (const { vertices } of parts) assert.ok(vertices.every(Number.isFinite))
+      move(ms, Number(code))
+      assert.ok(start.equals(snapshot()), 'Loop ' + id + '/' + code)
+    }
+    move(0, 0)
+    assert.ok(initial.equals(snapshot()))
+  }
 })

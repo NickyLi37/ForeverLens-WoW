@@ -177,3 +177,38 @@
   .fit-tools .fit-weapon { display: none; }
   .fit-preset { max-width: 100%; }
 }
+
+.fit-poses {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--edge);
+  background: var(--glass);
+  border-radius: var(--radius-lg);
+}
+.fit-model .fit-poses button {
+  width: auto;
+  height: 24px;
+  padding-inline: 8px;
+  font: 600 12px/1 var(--heading);
+  color: var(--art-secondary);
+  border-color: transparent;
+  background: transparent;
+}
+.fit-model .fit-poses button[aria-pressed='true'] {
+  color: var(--art-gold);
+  background: var(--art-surface);
+  border-color: var(--art-line);
+}
+.fit-large .fit-poses { left: 14px; top: 14px; }
+.fit-large .fit-poses button { padding-inline: 12px; font-size: 14px; height: 30px; }
+@container dressing (max-width: 243px) {
+  .fit-poses { left: 4px; top: 5px; }
+  .fit-model .fit-poses button { font-size: 11px; padding-inline: 4px; }
+}
+@container dressing (max-width: 165px) {
+  .fit-poses { flex-direction: column; }
+}

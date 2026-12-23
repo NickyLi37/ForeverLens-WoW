@@ -1,14 +1,17 @@
 // Validate only the staged Git blobs, including the reviewed game artwork.
+import { PNG } from 'pngjs'
 import { execFileSync } from 'node:child_process'
 import { posix } from 'node:path'
 import { createHash } from 'node:crypto'
 import { TextDecoder } from 'node:util'
 import assert from 'node:assert/strict'
+import { portraitFile, readPortraits } from './portraits.mjs'
+import { motionFile } from './motion.mjs'
 import { fittingFile, readFitting } from './fitting.mjs'
 import { artFile, checkImage, checkLibrary } from './artwork.mjs'
 
 function git(args, input) {
-  return execFileSync('git', args, { input, maxBuffer: 96 * 1024 * 1024, windowsHide: true })
+  return execFileSync('git', args, { input, maxBuffer: 160 * 1024 * 1024, windowsHide: true })
 }
 // Empty when Git refuses. Its own message can quote an address, so it is not shown.
 function ask(...args) {
@@ -75,7 +78,7 @@ const allow = [
   /^demo\.d\.mts$/,
   /^\.github\/(?:ISSUE_TEMPLATE\/(?:bug_report|guide|loot)|pull_request_template)\.md$/,
   /^\.github\/workflows\/(?:check|provenance)\.yml$/,
-  /^src\/(?:desktop\.d\.ts|[A-Za-z][A-Za-z0-9_-]*\.(?:tsx?|mjs|css)|(?:abilities|consumables|en|spellVariants)\.json|guides\/(?:raids|dungeons|sources)\.json|gear\/(?:items|enchants|talents|loot|lootLocales|lootDetails|odds|worn|talentTips|best)\.json)$/,
+  /^src\/(?:desktop\.d\.ts|[A-Za-z][A-Za-z0-9_-]*\.(?:tsx?|mjs|css)|(?:abilities|consumables|en|spellVariants)\.json|guides\/(?:raids|dungeons|sources)\.json|gear\/(?:items|enchants|talents|loot|lootLocales|lootDetails|odds|worn|talentTips|best|plans|units)\.json)$/,
   /^src\/locales\/(?:(?:raids-|dungeons-)?(?:deDE|esES|esMX|frFR|koKR|ptBR|ruRU)|zhTW|encounters|spells|guide-esMX|guide-spells-esMX)\.json$/,
   /^tests\/(?:[A-Za-z][\w-]*(?:\.test)?\.(?:ts|mjs)|addon\/(?:(?:run|preview|measure|probe)\.py|(?:mock|spec)\.lua))$/,
   /^scripts\/(?:addon-locales\.mjs|data-check\.mjs|locales\.mjs|loot\.mjs|loot-review\.mjs|loot-sources\.json|odds\.mjs|odds-counts\.(?:mjs|json)|submission\.py|listing\.html|artwork\.mjs|gamedata\.mjs|gear-icons\.json|media\.mjs|preflight\.mjs|python\.mjs|reconcile\.mjs|verify-package\.mjs|release\.py)$/,
@@ -84,11 +87,17 @@ const allow = [
   /^addon\/ForeverLensProbe\/(?:Probe\.lua|ForeverLensProbe\.toc)$/,
   /^art\/(?:profile\.mjs|manifest\.json|checksums\.json|banners\/(?:index|prompts)\.json|maps\/sources\.json)$/,
   artFile,
+  portraitFile,
+  /^art\/portraits\/index\.json$/,
+  /^scripts\/(?:bake-portraits\.mjs|portraits\.(?:py|mjs))$/,
+  motionFile,
+  /^art\/motion\/index\.json$/,
+  /^scripts\/motion\.(?:py|mjs)$/,
   fittingFile,
   /^art\/fitting\/index\.json$/,
   /^scripts\/(?:bake-fitting\.mjs|fitting\.(?:py|mjs))$/,
   /^licenses\/(?:ASSETS\.md|THIRD_PARTY\.md|WoWSims-MIT)$/,
-  /^docs\/(?:[A-Z]+\.md|screenshots\/(?:addon(?:-(?:overview|deaths|guide|loot|best))?|home|guide|loot|night|overview|member|replay|review|supplies|best)-(?:en|zh)\.png)$/,
+  /^docs\/(?:[A-Z]+\.md|screenshots\/(?:addon(?:-(?:overview|deaths|guide|loot|best|talents))?|talents|home|guide|loot|night|overview|member|replay|review|supplies|best)-(?:en|zh)\.png)$/,
 ]
 const checks = [
   [
@@ -182,7 +191,7 @@ for (const { sha, file } of rows) {
   assert.equal(data.length, Number(size))
   bytes += data.length
   pos = end + 2 + data.length
-  if (fittingFile.test(file)) {
+  if (fittingFile.test(file) || motionFile.test(file) || portraitFile.test(file)) {
     files.set(file, data)
     continue
   }
@@ -206,6 +215,14 @@ for (const { sha, file } of rows) {
       index += 12 + data.readUInt32BE(index)
     }
     assert.equal(last, 'IEND')
+    // A light-theme capture can slip in when replacing individual images by hand.
+    const pixels = PNG.sync.read(data).data
+    let dark = 0, samples = 0
+    for (let i = 0; i < pixels.length; i += 4 * 613) {
+      if (pixels[i] + pixels[i + 1] + pixels[i + 2] < 3 * 110) dark++
+      samples++
+    }
+    assert.ok(dark > samples / 2, 'Use a dark-theme screenshot for ' + file)
     assert.equal(index, data.length)
     files.set(file, createHash('sha256').update(data).digest('hex'))
     continue
@@ -230,6 +247,7 @@ for (const { sha, file } of rows) {
 }
 assert.equal(pos, batch.length)
 readFitting(files)
+readPortraits(files)
 const media = checkLibrary(files)
 let previews = 0
 for (const [lang, file] of [
@@ -237,7 +255,7 @@ for (const [lang, file] of [
   ['en', 'README.md'],
 ]) {
   const doc = files.get(file)
-  for (const key of ['addon', 'home', 'night', 'overview', 'member', 'replay', 'supplies', 'review', 'guide', 'loot', 'best', 'addon-best']) {
+  for (const key of ['addon', 'home', 'night', 'overview', 'member', 'replay', 'supplies', 'review', 'guide', 'loot', 'best', 'addon-best', 'talents', 'addon-talents', 'addon-overview', 'addon-deaths', 'addon-guide', 'addon-loot']) {
     const path = 'docs/screenshots/' + key + '-' + lang + '.png'
     assert.ok(files.has(path) && doc.includes('](' + path + ')'), 'Missing preview ' + path)
     previews++
@@ -254,6 +272,8 @@ for (const file of [
   'TESTING.md',
   'CHANGELOG.md',
   'docs/RELEASE.md',
+  'docs/TALENTS.md',
+  'docs/ENEMIES.md',
   'docs/LOCALIZATION.md',
   'docs/SUBMISSION.md',
   'docs/CHINA.md',
@@ -265,6 +285,7 @@ for (const file of [
   'docs/LOOT.md',
   'docs/BEST.md',
   'src/gear/best.json',
+  'src/gear/plans.json',
   'src/gear/worn.json',
   'src/gear/talentTips.json',
   'addon/ForeverLens/Best.lua',
@@ -320,6 +341,18 @@ for (const path of ['CHANGELOG.md', 'README.md', 'README.zh-CN.md'])
   assert.ok(files.get(path).includes(pkg.version), 'Update version in ' + path)
 for (const path of ['docs/SUBMISSION.md', 'docs/LISTING.md', 'docs/CHINA.md'])
   assert.ok(files.get(path).includes(pkg.addonVersion), 'Update addon version in ' + path)
+// The repository entry page and current release notes start in English.
+const intro = files.get('README.md')
+assert.match(intro, /^# ForeverLens [^\n\p{Script=Han}]+\n/u)
+assert.ok(intro.includes('](README.zh-CN.md)'))
+const entry = files.get('CHANGELOG.md').split(/^## /m)[1]
+assert.ok(entry.startsWith(pkg.version + ' '))
+const lead = entry.split('\n').slice(1).join('\n').trimStart().split('\n')[0]
+assert.match(lead, /[A-Za-z]{3}/)
+assert.doesNotMatch(lead, /\p{Script=Han}/u)
+assert.match(entry, /\n.*\p{Script=Han}/u)
+assert.ok(files.get('docs/RELEASE.md').includes('English first, Chinese second.'))
+assert.ok(files.get('docs/RELEASE.md').includes('Publish dark screenshots only.'))
 for (const [name, item] of Object.entries(lock.packages))
   if (name) {
     if (

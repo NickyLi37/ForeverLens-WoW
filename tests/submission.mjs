@@ -15,6 +15,9 @@ const sha = createHash('sha256').update(readFileSync(new URL(zip, folder))).dige
 // Check every file and the case-sensitive order independently of Python's path sort.
 const material = readdirSync(folder).filter((name) => name !== 'SHA256SUMS').sort()
 assert.ok(material.includes('SUBMISSION.md') && material.includes('Start.html'))
+const previews = material.filter((file) => file.startsWith('Preview-'))
+assert.equal(previews.length, 30)
+for (const file of previews) assert.match(file, /^Preview-(zh|zhTW|en)-dark-[a-z]+\.png$/)
 const expectedSums = material.map((name) => {
   const hash = createHash('sha256').update(readFileSync(new URL(name, folder))).digest('hex')
   return hash + '  ' + name + '\n'

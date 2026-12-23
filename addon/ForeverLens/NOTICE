@@ -65,3 +65,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+NPC names, appearances and families adapted from EG Link by Efficient Games
+(https://efficient.games, CC BY 4.0, creativecommons.org/licenses/by/4.0/).
+Source: JIVESCORP/eg-link-output-wowf, revision ae3e0bd6a490924fc550dc2e6e4ec3224945d630.
+ForeverLens selects representative displays, matches encounter IDs and merges
+localized names. Talent allocations reference Wowhead's WoW Forever class
+guides. See docs/TALENTS.md in the source repository for per-spec sources
+and corrections. The suggested point order is by ForeverLens contributors.

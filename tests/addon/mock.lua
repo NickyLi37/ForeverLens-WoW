@@ -144,6 +144,7 @@ function obj:SetVertexColor(r,g,b,a) self.vertex={r,g,b,a} end
 function obj:SetAutoFocus(value) self.autoFocus=value end
 function obj:SetFocus() self.focused=true end
 function obj:ClearFocus() self.focused=false end
+function obj:SetMultiLine(value) self.multiline=value end
 function obj:HighlightText() self.selected=self.text end
 function obj:SetText(text)
     assert(not issecretvalue(text))

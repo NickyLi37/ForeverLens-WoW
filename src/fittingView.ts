@@ -1,4 +1,5 @@
 import { clamp, dressModel, framing, initialView, type Scene, type View } from './fitting.ts'
+import { readyStance } from './best.ts'
 import { renderer } from './fittingRender.ts'
 
 export type ViewState = 'loading' | 'ready' | 'failed'
@@ -8,11 +9,18 @@ export function fittingView(canvas: HTMLCanvasElement, view: View, notify: (stat
   const signal = listeners.signal
   let request: AbortController | undefined
   let model: Scene | undefined
-  let queued = 0
+  let queued = 0, last = -Infinity, start = 0, stance = 26
+  let combat = false, visible = true, changed = true
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+  let frame: ReturnType<typeof framing> | undefined
   const touches = new Map<number, [number, number]>()
-  function draw() {
+  function draw(now = performance.now()) {
     queued = 0
-    if (!model) return
+    if (!model || !visible || document.hidden || signal.aborted) return
+    const moving = model.move && !reduced.matches
+    if (moving) queued = requestAnimationFrame(draw)
+    if (!changed && now - last < (canvas.dataset.renderer === 'webgl' ? 32 : 90)) return
+    last = now
     const { clientWidth: w, clientHeight: h } = canvas
     if (!w || !h) return
     const fast = canvas.dataset.renderer === 'webgl'
@@ -22,11 +30,32 @@ export function fittingView(canvas: HTMLCanvasElement, view: View, notify: (stat
       canvas.width = width
       canvas.height = height
     }
-    painter.paint(framing(model, view, width, height))
+    const action = combat ? stance : 0
+    const elapsed = reduced.matches ? 0 : Math.max(0, now - start)
+    model.move?.(elapsed, action)
+    // A fixed camera lets the shoulders and weapon move without making the
+    // whole figure shrink on each breath. Refit only on a view change.
+    if (!frame || changed) {
+      frame = framing(model, { ...view, zoom: view.zoom * (model.move ? .963 : 1) }, width, height)
+      changed = false
+    }
+    painter.paint(frame)
+    canvas.dataset.pose = combat ? 'combat' : 'idle'
+    canvas.dataset.animation = String(action)
     canvas.dataset.yaw = view.yaw.toFixed(3)
     canvas.dataset.zoom = view.zoom.toFixed(2)
   }
-  const refresh = () => { if (!queued) queued = requestAnimationFrame(draw) }
+  const refresh = () => {
+    changed = true
+    if (!queued && !signal.aborted) queued = requestAnimationFrame(draw)
+  }
+  const visibility = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting
+    refresh()
+  })
+  visibility.observe(canvas)
+  document.addEventListener('visibilitychange', refresh, { signal })
+  reduced.addEventListener('change', refresh, { signal })
   const resize = new ResizeObserver(refresh)
   resize.observe(canvas)
   function reset() {
@@ -104,6 +133,12 @@ export function fittingView(canvas: HTMLCanvasElement, view: View, notify: (stat
 
   return {
     reset, orbit, zoom,
+    pose(ready: boolean) {
+      if (ready === combat) return
+      combat = ready
+      start = performance.now()
+      refresh()
+    },
     async equip(key: string, body: number, ranged: boolean) {
       request?.abort()
       const ticket = request = new AbortController()
@@ -114,6 +149,10 @@ export function fittingView(canvas: HTMLCanvasElement, view: View, notify: (stat
         if (ticket.signal.aborted) return
         painter.install(next)
         model = next
+        const weapon = Number(key.split('-')[ranged ? 11 : 9])
+        stance = readyStance(weapon)
+        start = performance.now()
+        changed = true
         if (queued) cancelAnimationFrame(queued)
         draw()
         notify('ready')
@@ -125,6 +164,7 @@ export function fittingView(canvas: HTMLCanvasElement, view: View, notify: (stat
       request?.abort()
       listeners.abort()
       resize.disconnect()
+      visibility.disconnect()
       cancelAnimationFrame(queued)
       painter.dispose()
     },

@@ -1,8 +1,9 @@
 // Compile the same slot order, hand-ins and estimates as the offline journal.
 // The client never downloads guides or depends on a desktop connection.
+import { planNote, talentPlan } from './plans.ts'
 import { specArt } from './specArt.ts'
 import { classes } from './analysis.ts'
-import { best, bestClasses, bestItems, bestLabel, bestSlots, routeFor, routeText, slotLabel, sourceLabel, specLabel } from './best.ts'
+import { best, bestClasses, bestItems, bestLabel, bestSlots, readyStance, routeFor, routeText, slotLabel, sourceLabel, specLabel } from './best.ts'
 import { provisionalLootName } from './lootCache.ts'
 import { equipmentPreview } from './gearPreview.ts'
 import { item } from './loadout.ts'
@@ -62,7 +63,7 @@ export function bestLua() {
     const file = lootRow(id)?.[7] || Number(gear.icon.match(/^file_(\d+)$/)?.[1]) || 'Interface\\Icons\\' + gear.icon
     const names = languages.map((l) => q(equipmentPreview(id, l).name))
     lines.push('B.items[' + id + ']={' + [q(file), gear.quality, ...names].join(',') +
-      ',level=' + equipmentPreview(id, 'en').level +
+      ',level=' + equipmentPreview(id, 'en').level + ',stance=' + readyStance(id) +
       ',method=' + words((l) => sourceLabel(route.kind, l) + (route.rate ? ' · ' + route.rate : '')) +
       ',path=' + words((l) => routeText(routeFor(id, l)!, l)) +
       (route.drop ? ',drop=' + route.drop : '') +
@@ -119,6 +120,16 @@ export function talentsLua() {
   ]
   bestClasses.forEach((tree, i) => {
     const d = data[tree]
+    const profiles = best.sets.filter((s) => s.tree === tree)
+    const models = profiles.map((profile) => (['pve', 'pvp'] as const).map((mode) => {
+      const plan = talentPlan(profile, mode)
+      const note = words((l) => planNote(profile.id, mode, l))
+      const path = plan.steps.map(({ talent: n, first, last, tree }) =>
+        '{id=' + n.node + ',rank=' + n.rank + ',first=' + first + ',last=' + last + ',tab=' + (tree + 1) + '}')
+      return '{points=' + numbers(plan.tabs.map((tab) => tab.points)) + ',note=' + note + ',steps={' + path.join(',') + '}}'
+    }))
+    lines.push('F.bis.classes[' + (i + 1) + '].plans={', ...models.map((p) => '    {' + p.join(',') + '},'), '}')
+    const { parents } = talentPlan(profiles[0], 'pve')
     lines.push('F.bis.classes[' + (i + 1) + '].talents={')
     for (const [tab, name] of d.tabs.entries()) {
       lines.push('    {name=' + words((l) => bestLabel(name, l)) + ',nodes={')
@@ -131,6 +142,7 @@ export function talentsLua() {
           words((l) => (row[rank + 2] as string[])[languages.indexOf(l)]))
         const file = Number(icon.match(/^file_(\d+)$/)?.[1]) || 'Interface\\Icons\\' + icon
         lines.push('        {id=' + id + ',tier=' + (tier + 1) + ',col=' + (col + 1) +
+          ',requires=' + numbers((parents.get(id) ?? []).map((node) => node.node)) +
           ',icon=' + q(file) + ',name=' + name + ',ranks={' + descriptions.join(',') + '}},')
       }
       lines.push('    }},')

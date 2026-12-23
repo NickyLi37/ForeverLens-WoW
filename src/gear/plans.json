@@ -1,0 +1,142 @@
+{
+  "mage/arcane": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/mage/arcane/talent-builds-pve-dps",
+    "pve": "050205203100311531-525000012001-003",
+    "pvp": "050205220102211531-505230012001"
+  },
+  "mage/fire": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/mage/fire/talent-builds-pve-dps",
+    "pve": "0502052001001-55500001230133031-003",
+    "pvp": "050205220002201-35523001230103-002"
+  },
+  "mage/frost": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/mage/frost/talent-builds-pve-dps",
+    "pve": "2032250100003--053500020120331251",
+    "pvp": "203204220002--050530300121331241"
+  },
+  "druid/balance": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/druid/balance/talent-builds-pve-dps",
+    "pve": "5532220115001341--505303",
+    "pvp": "5532220115021301--50533001001"
+  },
+  "druid/feral": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/druid/feral/talent-builds-pve-dps",
+    "pve": "050022-53200032123012124001-055",
+    "pvp": "-55202002123112124011-05433000001"
+  },
+  "druid/feral-tank": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/druid/feral/talent-builds-pve-tank",
+    "pve": "050022-50230302123110124011-055",
+    "pvp": "053222011-052120001-555330010011"
+  },
+  "druid/restoration": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/druid/restoration/talent-builds-pve-healer",
+    "pve": "55002001--5553005103113051",
+    "pvp": "500222311-052021001-555330010011"
+  },
+  "hunter/beast-mastery": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/hunter/beast-mastery/talent-builds-pve-dps",
+    "pve": "5320001505101251-00530520014",
+    "pvp": "5023001505121231-0550050001-4"
+  },
+  "hunter/marksmanship": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/hunter/marksmanship/talent-builds-pve-dps",
+    "pve": "502-0053552501520051-5",
+    "pvp": "-0553050511503151-500050001"
+  },
+  "hunter/survival": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/hunter/survival/talent-builds-pve-dps",
+    "pve": "51202005001-005005-5002302300502201",
+    "pvp": "5023001504101--5022030310512221"
+  },
+  "paladin/holy": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/paladin/holy/talent-builds-pve-healer",
+    "pve": "50320115022101251-50002-050330002",
+    "pvp": "50320215022101251-5002-052300002"
+  },
+  "paladin/protection": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/paladin/protection/talent-builds-pve-tank",
+    "pve": "-05302102313501531-50233000201",
+    "pvp": "50325210020021-503221300130215"
+  },
+  "paladin/retribution": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/paladin/retribution/talent-builds-pve-dps",
+    "pve": "050050002-503-05233011201301351",
+    "pvp": "050050002-503-50233011201301351"
+  },
+  "priest/discipline": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/priest/discipline/talent-builds-pve-healer",
+    "pve": "005005031330011531-0350501303",
+    "pvp": "0053002013332115-320500330001-05"
+  },
+  "priest/holy": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/priest/holy/talent-builds-pve-healer",
+    "pve": "00500502133001-33205003030111531",
+    "pvp": "005305201333011331-3020511302"
+  },
+  "priest/shadow": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/priest/shadow/talent-builds-pve-dps",
+    "pve": "00530200103-3-50042201251312051",
+    "pvp": "00530020033-3-45002221211312051"
+  },
+  "rogue/assassination": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/rogue/assassination/talent-builds-pve-dps",
+    "pve": "00530311231251031-32030302020103-001",
+    "pvp": "30520021251301231-3203-0250300011"
+  },
+  "rogue/combat": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/rogue/combat/talent-builds-pve-dps",
+    "pve": "00530320201-3200132202012321551",
+    "pvp": "32501020201-3203002202-023213231020101"
+  },
+  "rogue/subtlety": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/rogue/subtlety/talent-builds-pve-dps",
+    "pve": "005320011-320003-035230031321001151",
+    "pvp": "32501020201-3203002202-023213231020101"
+  },
+  "shaman/elemental": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/shaman/elemental/talent-builds-pve-dps",
+    "pve": "3500331023101351-04-053150001001",
+    "pvp": "0505301303121351-2522000130012"
+  },
+  "shaman/enhancement": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/shaman/enhancement/talent-builds-pve-dps",
+    "pve": "053303102-053030310051212151-01",
+    "pvp": "05350310001-2502300130212122-050002"
+  },
+  "shaman/restoration": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/shaman/restoration/talent-builds-pve-healer",
+    "pve": "-055-5530003315513151",
+    "pvp": "-2552000100002-5330003315013151"
+  },
+  "warlock/affliction": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/warlock/affliction/talent-builds-pve-dps",
+    "pve": "25500020135201351-0050203001-05",
+    "pvp": "00520303131211351-00502-25050001"
+  },
+  "warlock/demonology": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/warlock/demonology/talent-builds-pve-dps",
+    "pve": "011-0305003201220301351-0050055003",
+    "pvp": "0052030313021-0050233201201131151"
+  },
+  "warlock/destruction": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/warlock/destruction/talent-builds-pve-dps",
+    "pve": "2530000013-0004-0050355103101351",
+    "pvp": "-1050203201221101-20550551031003"
+  },
+  "warrior/arms": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/warrior/arms/talent-builds-pve-dps",
+    "pve": "30303213132215201-05050005012-1",
+    "pvp": "03303213132215231-55000105"
+  },
+  "warrior/fury": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/warrior/fury/talent-builds-pve-dps",
+    "pve": "30303213002-050530045122100231",
+    "pvp": "03303213002-550011350102122231"
+  },
+  "warrior/protection": {
+    "guide": "https://www.wowhead.com/forever/guide/classes/warrior/protection/talent-builds-pve-tank",
+    "pve": "04-05050005-050530120301021351",
+    "pvp": "-05050135-253030123001201351"
+  }
+}

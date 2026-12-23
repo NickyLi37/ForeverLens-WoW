@@ -3,7 +3,7 @@ import test from 'node:test'
 import { exampleBattle } from '../demo.mjs'
 import { catalog } from '../src/catalog.ts'
 import { parseLog } from '../src/parser.ts'
-import { picturesOf } from '../src/slim.ts'
+import { picturesOf, reportPictures } from '../src/slim.ts'
 
 const { fights } = parseLog(exampleBattle(), 'slim.txt')
 const deep = fights.filter((f) => f.mapId === 3052)
@@ -33,4 +33,15 @@ test('worn gear, talents, classes and spells without an ID bring their icons', (
   assert.ok(extra({ ...bare, actors: [{ ...player, gear: undefined }] }).length > 30)
   const fall = { t: 1, kind: 'damage' as const, src: '', dst: player.id, spell: 'Falling' }
   assert.deepEqual(extra({ ...bare, events: [fall] }), ['spell/spell_magic_featherfall'])
+})
+
+test('slim reports keep creature icons plus the talent and BiS icons for unplayed classes', () => {
+  const source = deep[0]
+  const enemy = { ...source.actors[0], id: 'Creature-0-1-2-3-268252-9', kind: 'enemy' as const, name: 'Cat' }
+  const f = { ...source, result: 'pack' as const, name: 'Cat', encounter: 0, actors: [enemy], events: [] }
+  const keep = reportPictures([f])
+  assert.ok(keep.has('spell/ability_hunter_pet_cat'))
+  assert.ok(keep.has('class/1485'))
+  assert.ok([...keep].filter(k => k.startsWith('spell/')).length > 400)
+  assert.ok(![...keep].some(k => k.startsWith('portrait/') || k.startsWith('fitting/')))
 })

@@ -281,7 +281,7 @@ function page.render(p, locked)
     local key = F.tab
     local boss, zone = F.bossFor(s), F.instFor(s)
     local ready = s and s.stats and true or false
-    p.face:Boss(boss)
+    p.face:Boss(boss, s)
     p.face:SetShown(s ~= nil)
     K.paintScene(p.scene, ready and zone)
     local demo = F.demo and true or false

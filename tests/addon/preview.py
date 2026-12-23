@@ -50,31 +50,22 @@ SCENES = {
     "best": """
         function UnitClass() return "Hunter","HUNTER" end
         function GetInventoryItemID(_, slot) return ({[3]=280897,[15]=278962,[13]=13965})[slot] end
-        local ranks = {[104960]=5,[104996]=5,[105013]=3,[105011]=5,[105009]=5,[105008]=5,
-            [105005]=2,[105006]=5,[105007]=1,[105004]=1,[105002]=5,[105001]=3,[104998]=5,[104997]=1}
+        -- Select a hunter by highest branch, without learned ranks. The builds
+        -- on the next page must come from the recommendation table alone.
         C_SpecializationInfo = {
             GetSpecializationInfo=function(i)
                 return i, nil, nil, nil, nil, nil, ({5,41,5})[i]
             end,
-            GetTalentInfo=function(q)
-                local tree = F.bis.classes[3].talents[q.specializationIndex]
-                local n = tree.nodes[q.talentIndex]
-                return {tier=n.tier,column=n.col,maxRank=#n.ranks,rank=ranks[n.id] or 0}
-            end
         }
-        for i, branch in ipairs(F.bis.classes[3].talents) do
-            local spent = 0
-            for _, n in ipairs(branch.nodes) do
-                local points = ranks[n.id] or 0
-                assert(points <= #n.ranks)
-                spent = spent + points
-            end
-            assert(spent == ({5,41,5})[i])
-        end
         F.showBest(false)
         F.ui.best.rows[3].scripts.OnClick()
     """,
-    "talents": 'F.ui.best.modes.talents.scripts.OnClick()',
+    "talents": """
+        F.ui.nav.talents.scripts.OnClick()
+        local p = F.ui.best
+        assert(p.talentGrid.shown and not p.hero.shown)
+        assert(table.concat(p.plan.points, "/") == "7/39/5")
+    """,
     "lab": 'F.open("lab")',
     "settings": 'F.open("Overview"); F.open("settings")',
     "desktop": 'F.open("desktop")',

@@ -195,9 +195,11 @@ SlashCmdList.FOREVERLENS = function(msg)
     elseif cmd=="loot" or cmd=="掉落" or cmd:match("^loot%s") or cmd:match("^掉落%s") then
         F.openLoot(cmd:match("^%S+%s+(.+)$"))
     elseif cmd == "bis" or cmd == "best" or cmd == "毕业" or cmd == "畢業" or cmd == "配装" or cmd == "配裝" then
-        F.showBest(false)
+        F.showBest()
     elseif cmd == "gear" or cmd == "装备" or cmd == "裝備" then
-        F.showBest(true)
+        F.showBest()
+    elseif cmd == "talents" or cmd == "天赋" or cmd == "天賦" then
+        F.showBest("talents")
     elseif cmd == "lab" then
         F.open("lab")
     elseif cmd == "theme" or cmd == "主题" or cmd == "主題" then
@@ -238,7 +240,7 @@ SlashCmdList.FOREVERLENS = function(msg)
         end
     else
         F.say(T("/fl 开关面板   /fl home 全部场次   /fl settings 设置   /fl demo 示例","/fl Toggle panel   /fl home All fights   /fl settings Settings   /fl demo Sample"))
-        F.say("/fl bis   /fl gear")
+        F.say("/fl bis   /fl talents")
         F.say(T("/fl loot [装备或首领]   /fl guide [首领]","/fl loot [item or boss]   /fl guide [boss]"))
         F.say(T("/fl status 日志状态   /fl log on|off 自动记录   /fl logs 日志文件","/fl status Log status   /fl log on|off Auto logging   /fl logs Log files"))
         F.say(T("/fl theme 配色   /fl icon 小地图按钮   /fl reset 重置窗口","/fl theme Light or dark   /fl icon Minimap icon   /fl reset Reset window"))

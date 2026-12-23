@@ -11,6 +11,7 @@ import {
   LibraryBig,
   List,
   Menu,
+  Network,
   PanelLeftClose,
   PanelLeftOpen,
   ScanLine,
@@ -30,6 +31,7 @@ const entries = [
   ['analysis', '数据分析', ChartNoAxesCombined],
   ['journal', '首领图鉴', LibraryBig],
   ['best', 'BiS 配装', Crown],
+  ['talents', '推荐天赋', Network],
 ] as const
 
 type Entry = (typeof entries)[number][0] | 'home'
@@ -112,8 +114,8 @@ export function WorkspaceRail({
   // Phones show the name under the icon, and so does the narrow rail.
   const below = layout === 'compact'
   const short = en
-    ? ['Night', 'Overview', 'Replay', 'Review', 'Analysis', 'Journal', 'BiS']
-    : ['今晚', '总览', '回放', '复盘', '分析', '图鉴', 'BiS']
+    ? ['Night', 'Overview', 'Replay', 'Review', 'Analysis', 'Journal', 'BiS', 'Talents']
+    : ['今晚', '总览', '回放', '复盘', '分析', '图鉴', 'BiS', '天赋']
   const menu = useRef<HTMLDivElement>(null)
   function action(fn: () => void) {
     return () => {
@@ -228,7 +230,7 @@ export function WorkspaceRail({
               data-page={page}
               className={page === 'journal' ? 'home-journal' : undefined}
               aria-current={active === page ? 'page' : undefined}
-              disabled={!current && page !== 'journal' && page !== 'best'}
+              disabled={!current && page !== 'journal' && page !== 'best' && page !== 'talents'}
               onClick={() => navigate(page)}
               title={label}
               aria-label={label}

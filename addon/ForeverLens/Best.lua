@@ -6,26 +6,24 @@ local K, T, B = F.kit, F.T, F.bis
 local page, menu = {}, {}
 F.pages.best, F.menus.classes = page, menu
 local state = {class=1, spec=1, picked=1, mode="best"}
-local myGear, talents = T("我的装备","My gear"), T("天赋","Talents")
+local talents = T("天赋","Talents")
 local worn, empty = T("已装备","Equipped"), T("空","Empty")
-local tryOn, reset = T("试穿","Try on"), T("还原","Reset")
-local missing = T("无数据","No data")
+local idle, combat = T("普通待机","Idle"), T("战斗待机","Combat ready")
 local tryLater = T("暂时无法预览","Preview unavailable")
-local talentNote = T("基础效果，实际数值受角色属性影响。","Base effects may scale with your character.")
 local function className(c)
     return F.text(F.read(LOCALIZED_CLASS_NAMES_MALE, c.class)) or c.name
 end
 local function chooseClass(index, spec)
     state.class, state.spec, state.picked = index, spec or 1, 1
-    state.prep, state.mode = nil, "best"
+    state.prep = nil
 end
 function F.bestMode(mode)
     if not mode then return state.mode end
     state.mode = mode
     F.show("best")
 end
-function F.showBest(gear)
-    state.mode = gear and "gear" or "best"
+function F.showBest(mode)
+    state.mode = mode == "talents" and "talents" or "best"
     F.open("best")
 end
 function menu.create(root)
@@ -84,7 +82,7 @@ local function readPlayer(p)
     local ok, _, file = pcall(UnitClass, "player")
     local token = ok and F.text(file)
     local old = p.items
-    p.player, p.points, p.items, p.ranks = nil, {}, {}, nil
+    p.player, p.points, p.items = nil, {}, {}
     for i, c in ipairs(B.classes) do if c.class == token then p.player = i end end
     local main, high = 1, 0
     for tab = 1, 3 do
@@ -131,27 +129,6 @@ local function playerChanged(p)
         if p:IsVisible() then F.draw() end
     end)
 end
-local function readRanks(p, c)
-    local api = C_SpecializationInfo
-    if not api or not api.GetTalentInfo then return {} end
-    local ranks = {}
-    for tab, tree in ipairs(c.talents) do
-        for i = 1, #tree.nodes do
-            local node = F.call(api.GetTalentInfo, {specializationIndex=tab, talentIndex=i})
-            local tier, col = F.number(F.read(node, "tier")), F.number(F.read(node, "column"))
-            local n, max = F.number(F.read(node, "rank")), F.number(F.read(node, "maxRank"))
-            if tier and col and n and max and n <= max then
-                for _, target in ipairs(tree.nodes) do
-                    if target.tier == tier and target.col == col and #target.ranks == max then
-                        ranks[target.id] = n
-                    end
-                end
-            end
-        end
-    end
-    return ranks
-end
-
 -- A single native dressing room, owned by this page. Only mouse drags
 -- install an OnUpdate. No unit or appearance calls run during combat.
 -- Melee and ranged weapons share a grip. The ranged column on these
@@ -164,7 +141,6 @@ for _, i in ipairs(visibleSlots) do wearable[i] = true end
 local function visible(i)
     return wearable[i] or i == 17 and not relic[B.classes[state.class].class]
 end
-local fullSet = T("整套试穿","Try set")
 local myCharacter = T("我的角色","My character")
 local artOnly = T("职业立绘","Class art")
 local rotateTip = T("拖动旋转，滚轮缩放，右键复位","Drag to rotate, scroll to zoom, right-click to reset")
@@ -227,9 +203,22 @@ local function modelFrame(p)
     return m
 end
 local function restore(p)
-    p.tried, p.outfit, p.pending, p.failed, p.partial = nil, nil, nil, nil, nil
+    p.stance, p.outfit, p.pending, p.failed, p.partial = nil, nil, nil, nil, nil
     p.dressed, p.ready, p.loading = nil, false, nil
     p.previewed, p.ranged = nil, nil
+end
+
+-- Stand and Ready are looping client sequences. Change them only when
+-- the model, weapon or stance changes so a panel redraw never restarts a loop.
+local function pose(p)
+    local m = p.model
+    if not p.ready or p.pending or not m.SetAnimation or F.locked() then return end
+    local item = B.items[p.rows[p.ranged and 17 or 15].itemID]
+    local id = p.combat and (item and item.stance or 25) or 0
+    if id ~= 0 and F.call(m.HasAnimation, m, id) == false then id = 25 end
+    if id == 25 and F.call(m.HasAnimation, m, id) == false then id = 0 end
+    if id == p.stance then return end
+    if pcall(m.SetAnimation, m, id) then p.stance = id end
 end
 
 -- An appearance can be pending even after the item name is cached.
@@ -259,45 +248,27 @@ local function tryItems(p, request, drawing)
     else
         p.pending = nil
         if request.count == 0 then
-            p.failed = request.id or true
+            p.failed = true
             F.call(p.model.Dress, p.model)
             F.call(p.model.SetSheathed, p.model, true)
-        elseif request.id then p.tried = request.id
         else p.outfit, p.partial = true, request.failed end
     end
     if not drawing then F.draw() end
 end
 
-local function fit(p, all, drawing)
+local function fit(p)
     local m = p.model
-    p.previewed = true
-    p.ranged = all and state.picked == 17 and visible(17) or false
-    if all and m.Undress then
-        -- Start clean so a tabard, off hand or shirt from the real character
-        -- cannot leak into the set. Only the private widget is changed.
+    p.previewed, p.stance = true, nil
+    p.ranged = state.picked == 17 and visible(17) or false
+    if m.Undress then
         F.call(m.Undress, m)
-    elseif p.outfit or p.tried or p.pending then
+    elseif p.outfit or p.pending then
         F.call(m.Dress, m)
     end
-    p.tried, p.outfit, p.failed, p.partial = nil, nil, nil, nil
-    local slots = all and (p.ranged and rangedSlots or visibleSlots) or {state.picked}
-    local request = {count=0, round=0, slots=slots}
-    if not all then request.id = p.active end
+    p.outfit, p.failed, p.partial = nil, nil, nil
+    local request = {count=0, round=0, slots=p.ranged and rangedSlots or visibleSlots}
     p.pending = request
-    tryItems(p, request, drawing)
-end
-local function preview(p, all)
-    if F.locked() or not p.ready or p.pending or not p.model.TryOn or state.mode ~= "best" then return end
-    if (all and p.outfit) or (not all and p.tried and (p.tried == p.active or not visible(state.picked))) then
-        -- Stay in the player's own clothes until a new outfit is selected.
-        p.tried, p.outfit, p.partial, p.failed, p.ranged = nil, nil, nil, nil, nil
-        F.call(p.model.Dress, p.model)
-        F.call(p.model.SetSheathed, p.model, true)
-        F.draw()
-        return
-    end
-    if not all and not (p.active and visible(state.picked)) then return end
-    fit(p, all)
+    tryItems(p, request, true)
 end
 
 -- A successful SetUnit does not guarantee that the geometry is on hand.
@@ -344,14 +315,14 @@ local function dress(p, locked, c, set)
     local canTry = live and p.model.TryOn and state.mode == "best" or false
     if canTry then
         local ranged = state.picked == 17 and visible(17) or false
-        local whole = p.outfit or p.pending and not p.pending.id
+        local whole = p.outfit or p.pending
         if not p.previewed or (whole and p.ranged ~= ranged) then
-            fit(p, true, true)
+            fit(p)
         end
     end
     -- A cold client can return DataPending for all pieces. Keep the model
     -- in the scene to load it, but never show the intermediate undressed frame.
-    local waiting = p.pending and not p.pending.id
+    local waiting = p.pending
     local shown = live and not waiting
     if p.model then
         p.model:SetShown(live or p.loading ~= nil)
@@ -382,7 +353,7 @@ local function dress(p, locked, c, set)
     end
     p.figure:SetShown(not shown)
     p.liveLabel:SetShown(shown)
-    p.liveText:SetText(p.partial and tryOn or p.outfit and "BiS · 3D" or p.pending and "…" or p.tried and tryOn or myCharacter)
+    p.liveText:SetText(p.partial and T("部分装备","Partial set") or p.outfit and "BiS · 3D" or p.pending and "…" or myCharacter)
     p.badge:SetShown(not live)
     p.badge:Unit(c)
     p.center:SetShown(not live)
@@ -391,17 +362,17 @@ local function dress(p, locked, c, set)
     p.place:SetText(locked and T("战斗中","In combat") or p.loading and T("加载外观中","Loading appearance") or artOnly)
     p.prev:SetShown(live)
     p.next:SetShown(live)
-    p.look:SetShown(canTry)
-    p.fit:SetShown(canTry)
-    p.hint:SetShown(live and not canTry)
+    local animate = live and p.model.SetAnimation ~= nil
+    p.hint:SetShown(live and not animate)
     p.hint.tip = rotateTip
-    K.can(p.look, canTry and not p.pending and (p.tried or p.active and visible(state.picked)))
-    K.can(p.fit, canTry and not p.pending)
-    local undo = p.tried and (p.tried == p.active or not visible(state.picked))
-    K.say(p.look.caption, undo and reset or tryOn, undo and "gold" or "text")
-    K.say(p.fit.caption, p.outfit and reset or fullSet, "onAccent")
-    p.look.tip = undo and reset or p.active and p.names[p.active]
-    p.fit.tip = p.outfit and reset or fullSet
+    if animate then pose(p) end
+    for i, b in ipairs(p.poses) do
+        b:SetShown(animate)
+        K.can(b, animate and not waiting)
+        local selected = i == (p.stance and p.stance ~= 0 and 2 or 1)
+        K.fill(b.bg, selected and "accent" or "panel")
+        K.ink(b.caption, selected and "onAccent" or "text")
+    end
 end
 
 local function createHero(p)
@@ -433,22 +404,21 @@ local function createHero(p)
     p.place = K.elide(K.text(h, 211, 279, 83, 37, "", 11, "muted", "RIGHT"))
     p.prev = K.iconButton(h, 7, 284, 27, "prev", function() turn(p,-1) end, rotateTip)
     p.next = K.iconButton(h, 270, 284, 27, "next", function() turn(p,1) end, rotateTip)
-    p.look = K.button(h, 41, 284, 108, 27, tryOn, function() preview(p) end, nil, "field")
-    p.fit = K.button(h, 155, 284, 108, 27, fullSet, function() preview(p, true) end, nil, "soft")
-    K.fill(p.fit.bg, "accent")
-    K.elide(p.look.caption)
-    K.elide(p.fit.caption)
+    p.poses = {}
+    for i, name in ipairs({idle, combat}) do
+        local b = K.button(h, 41+(i-1)*114, 284, 108, 27, name, function()
+            if F.locked() or not p.ready or p.pending then return end
+            p.combat = i == 2
+            F.draw()
+        end, name, "field")
+        K.elide(b.caption)
+        p.poses[i] = b
+    end
     p.hint = K.button(h, 37, 284, 230, 27, rotateTip, nil, rotateTip, "plain")
     K.elide(p.hint.caption)
     K.font(p.hint.caption, 11)
     K.ink(p.hint.caption, "muted")
-    p.build = K.button(p, 0, 370, 304, 41, "", nil, nil, "soft")
-    K.fill(p.build.bg, "panel")
-    K.put(p.build.caption, p.build, 10, 2, 284, 37)
-    p.build.caption:SetWordWrap(true)
-    K.elide(p.build.caption)
-    K.ink(p.build.caption, "secondary")
-    p.modes = {best=F.ui.nav.best, gear=F.ui.nav.gear, talents=F.ui.nav.talents}
+    p.modes = {best=F.ui.nav.best, talents=F.ui.nav.talents}
 end
 
 local function createGrid(p, inspect, load)
@@ -490,63 +460,115 @@ local function createGrid(p, inspect, load)
     K.fill(p.jump.bg, "accent")
     K.ink(p.jump.caption, "onAccent")
 end
+-- The recommendation never consults the player's learned ranks. The compiler
+-- has already checked every step against the rank, tier and parent limits.
+local function range(step)
+    local n = step.first == step.last and tostring(step.first) or step.first .. "–" .. step.last
+    return string.format(T("第 %s 点","Points %s"), n)
+end
+local function selectStep(p, i)
+    local step = p.plan.steps[i]
+    if not step then return end
+    if p.focus then p.focus:Hide() end
+    local button = p.byId[step.id]
+    p.step, p.focus = i, button.focus
+    p.focus:Show()
+    K.say(p.name, range(step) .. "    " .. button.node.name .. "  +" .. step.rank, "gold")
+    p.steps:SetText(i .. " / " .. #p.plan.steps)
+    p.pointsLabel:SetText(table.concat(p.plan.points, "/") .. "   ·   51/51")
+    p.path:SetText(p.plan.note ~= "" and p.plan.note or
+        T("按箭头逐步加点，也可以点击亮起的天赋查看顺序。","Use the arrows to step through the build, or pick a lit talent to see when to learn it."))
+    K.can(p.backStep, i > 1)
+    K.can(p.nextStep, i < #p.plan.steps)
+end
 local function talentGrid(p)
-    local frame = K.frame("Frame", p, 314, 46, 506, 365)
+    local frame = K.frame("Frame", p, 0, 46, K.width, 365)
     p.talentGrid, p.trees = frame, {}
+    p.backStep = K.iconButton(p.footer, 689, 19, 32, "prev", function() selectStep(p, p.step-1) end, T("上一步","Previous step"))
+    p.steps = K.text(p.footer, 721, 19, 55, 32, "", 12, "secondary", "CENTER")
+    p.nextStep = K.iconButton(p.footer, 776, 19, 32, "next", function() selectStep(p, p.step+1) end, T("下一步","Next step"))
     for tab = 1, 3 do
-        local box = K.card(frame, (tab-1)*171, 0, 164, 365)
-        box.title = K.elide(K.text(box, 6, 4, 152, 29, "", 14, "gold", "CENTER"))
-        K.line(box, 9, 35, 146)
-        box.nodes = {}
+        local box = K.card(frame, (tab-1)*277, 0, 266, 365)
+        box.title = K.elide(K.text(box, 14, 3, 195, 29, "", 14))
+        box.score = K.text(box, 210, 3, 40, 29, "", 16, "gold", "RIGHT")
+        K.line(box, 12, 34, 242)
+        box.nodes, box.links = {}, {}
         for i = 1, 24 do
-            local b = K.button(box, 0, 0, 38, 38, "", function(self)
-                p.name:SetText(self.title)
-                p.path:SetText(self.effect)
+            local b = K.button(box, 0, 0, 40, 40, "", function(self)
+                if self.order then selectStep(p, self.order) end
             end, nil, "plain")
-            b.icon = K.icon(b, 2, 2, 34)
-            b.rankBg = K.block(b, 17, 23, 22, 15, "ground", "OVERLAY", .95)
-            b.rank = K.text(b, 17, 23, 22, 15, "", 12, "green", "CENTER")
-            b.tipSide = "ANCHOR_LEFT"
+            b.focus = K.round(b, -2, -2, 44, 44, "accent", "BORDER")
+            b.focus:Hide()
+            b.icon = K.icon(b, 2, 2, 36)
+            b.rankBg = K.block(b, 12, 24, 31, 18, "ground", "OVERLAY", .96)
+            b.rank = K.text(b, 12, 24, 31, 18, "", 12, "green", "CENTER")
+            b.tipSide = tab == 1 and "ANCHOR_RIGHT" or "ANCHOR_LEFT"
             box.nodes[i] = b
         end
         p.trees[tab] = box
     end
 end
-local function showTalents(p, c, locked)
+local function line(box, x, y, w, h, active)
+    local i = box.linkCount+1
+    local link = box.links[i] or K.block(box, 0, 0, 1, 1, nil, "ARTWORK")
+    box.links[i], box.linkCount = link, i
+    K.put(link, box, x, y, w, h)
+    K.fill(link, active and "gold" or "line")
+    link:Show()
+end
+local function talentTip(box, byId, b)
+    local n, step = b.node, b.step
+    local max, rank = #n.ranks, step and step.rank or 0
+    local text = {n.name .. "    " .. rank .. "/" .. max,
+        step and (range(step) .. "    +" .. rank) or T("这套方案不点此天赋","Skip this talent in this build")}
+    if n.tier > 1 then
+        text[#text+1] = string.format(T("本系先投入 %d 点","Requires %d points in this tree"), (n.tier-1)*5)
+    end
+    for _, id in ipairs(n.requires) do
+        local parent = byId[id]
+        text[#text+1] = string.format(T("先点满%s","Requires %s"), parent.node.name) .. "  " .. #parent.node.ranks .. "/" .. #parent.node.ranks
+        if b.cx ~= parent.cx then line(box, math.min(b.cx, parent.cx), parent.cy-1, math.abs(b.cx-parent.cx), 2, step) end
+        if b.cy > parent.cy then line(box, b.cx-1, parent.cy, 2, b.cy-parent.cy, step) end
+    end
+    for i, effect in ipairs(n.ranks) do
+        text[#text+1] = "\n" .. T("等级 ","Rank ") .. i .. (i == rank and T(" · 推荐"," · Recommended") or "") .. "\n" .. effect
+    end
+    b.tip = table.concat(text, "\n")
+end
+local function showTalents(p, c)
     if not p.talentGrid then talentGrid(p) end
     p.talentGrid:Show()
-    local own = state.class == p.player
-    if own and not p.ranks and not locked then p.ranks = readRanks(p, c) end
-    local ranks = own and p.ranks or {}
+    for _, part in ipairs({p.steps, p.backStep, p.nextStep}) do part:Show() end
+    local plan = c.plans[state.spec][state.pvp and 2 or 1]
+    if p.plan == plan then selectStep(p, p.step); return end
+    p.byId, p.plan = {}, plan
+    local order = {}
+    for i, step in ipairs(plan.steps) do order[step.id] = i end
     for tab, tree in ipairs(c.talents) do
         local box = p.trees[tab]
-        local points = own and p.points[tab]
-        box.title:SetText(tree.name .. (points and ("  ·  " .. points) or ""))
-        K.ink(box.title, c.specs[state.spec].tab == tab and "gold" or "secondary")
+        box.title:SetText(tree.name)
+        box.score:SetText(tostring(plan.points[tab]))
+        box.linkCount = 0
         for i, b in ipairs(box.nodes) do
             local node = tree.nodes[i]
             b:SetShown(node ~= nil)
             if node then
-                K.put(b, box, 6+(node.col-1)*38, 45+(node.tier-1)*45)
-                local rank, max = ranks[node.id], #node.ranks
+                b.node, b.cx, b.cy = node, 43+(node.col-1)*60, 62+(node.tier-1)*45
+                K.put(b, box, b.cx-20, b.cy-20)
+                b.order, b.step = order[node.id], plan.steps[order[node.id]]
+                p.byId[node.id] = b
+                local rank, max = b.step and b.step.rank or 0, #node.ranks
                 b.icon:File(node.icon)
                 b.icon.tex:SetDesaturated(rank == 0)
-                K.fill(b.icon.edge, rank == max and "gold" or rank and rank > 0 and "green" or "line")
-                b.rankBg:SetShown(rank ~= nil)
-                K.say(b.rank, rank and tostring(rank) or "", rank == max and "gold" or rank == 0 and "muted" or "green")
-                b.title = node.name .. (rank and "   " .. rank .. "/" .. max or "")
-                b.effect = node.ranks[rank and rank > 0 and rank or 1]
-                local also = rank and rank > 0 and rank < max and rank+1 or not rank and max > 1 and max
-                b.tip = b.title .. "\n" .. T("等级 ","Rank ") .. (rank and rank > 0 and rank or 1)
-                    .. "  ·  " .. b.effect
-                    .. (also and "\n\n" .. T("等级 ","Rank ") .. also .. "  ·  " .. node.ranks[also] or "")
-                    .. "\n\n" .. talentNote
+                b.icon.tex:SetAlpha(rank == 0 and .48 or 1)
+                K.fill(b.icon.edge, rank == max and "gold" or rank > 0 and "green" or "line")
+                K.say(b.rank, rank .. "/" .. max, rank == max and "gold" or rank == 0 and "muted" or "green")
             end
         end
+        for i = 1, #tree.nodes do talentTip(box, p.byId, box.nodes[i]) end
+        for i = box.linkCount+1, #box.links do box.links[i]:Hide() end
     end
-    p.name:SetText(className(c) .. "  ·  " .. talents)
-    K.ink(p.name, "gold")
-    p.path:SetText(talentNote)
+    selectStep(p, 1)
 end
 
 function page.create(stage)
@@ -567,7 +589,6 @@ function page.create(stage)
     for i = 1, 4 do
         local b = K.button(p, 218+(i-1)*98, 3, 96, 30, "", function()
             state.spec, state.prep, state.picked = i, nil, 1
-            if state.mode == "gear" then state.mode = "best" end
             F.draw()
         end, nil, "plain")
         b.line = K.round(b, 0, 0, 96, 30, "panel")
@@ -583,7 +604,13 @@ function page.create(stage)
         state.horde = not state.horde
         F.draw()
     end, nil, "field")
-    p.status = K.elide(K.text(p, 625, 0, 195, 36, "", 12, "muted", "RIGHT"))
+    p.styles = {}
+    for i, name in ipairs({"PvE", "PvP"}) do
+        p.styles[i] = K.button(p, 626+(i-1)*102, 0, 92, 36, name, function()
+            state.pvp = i == 2
+            F.draw()
+        end, nil, "field")
+    end
     K.elide(p.phase.caption)
     K.elide(p.faction.caption)
     createHero(p)
@@ -600,9 +627,10 @@ function page.hide(p)
     restore(p)
 end
 
-local function fillRow(p, b, i, id, equipped, mine, locked)
+local function fillRow(p, b, i, id, equipped, locked)
     local slot, rowWidth = B.slots[i][2], b:GetWidth()
     local pick, gear = i == state.picked, p.items[i]
+    if gear and gear.id ~= id then gear = nil end
     b.itemLink, b.origin, b.facts = nil, nil, nil
     K.edgeInk(b, pick and "accent" or "hair")
     K.fill(b.bg, pick and "pick" or "panel")
@@ -620,15 +648,15 @@ local function fillRow(p, b, i, id, equipped, mine, locked)
         name, tone = label or info and info[4] or "#" .. id, color
         p.names[id] = name
         level = info and info.level or data and data[8]
-        b.inspect, b.itemLink = readable, mine and gear and gear.link or nil
+        b.inspect, b.itemLink = readable, equipped and gear and gear.link or nil
         b.origin, b.facts = info and info.path, data and data.facts
         b.icon:File(icon)
         K.fill(b.icon.edge, tone)
         b.tip = name .. "  ·  #" .. id .. (level and level > 0 and "  ·  " .. T("物品等级 ","iLvl ") .. level or "")
-        b.method:SetText(not mine and not equipped and info and info.method or "")
+        b.method:SetText(not equipped and info and info.method or "")
         local detail = level and level > 0 and "  ·  " .. level or ""
         local short = slot .. detail
-        local wide = not info or mine or equipped
+        local wide = not info or equipped
         if b.wide ~= wide then
             local span = wide and rowWidth-74 or 94
             K.put(b.detail, b, i <= 7 and rowWidth-47-span or 47, 21, span, 17)
@@ -642,8 +670,7 @@ local function fillRow(p, b, i, id, equipped, mine, locked)
         end
     else
         b.tip, b.inspect = nil, nil
-        if mine and (not p.unavailable or p.unavailable[i]) then name = missing end
-        if i == 16 and not mine then name = T("双手武器占用","Two-handed weapon") end
+        if i == 16 then name = T("双手武器占用","Two-handed weapon") end
         K.say(b.detail, slot, "muted")
         if pick then p.path:SetText(slot) end
     end
@@ -663,14 +690,11 @@ function page.render(p, locked)
         readPlayer(p)
     end
     F.lootPane.language(p)
-    if state.mode == "gear" and p.player and state.class ~= p.player then
-        state.class, state.spec, state.prep = p.player, p.playerSpec, nil
-    end
     local c = B.classes[state.class]
     local set = c.specs[state.spec]
     local prep = set.prep and state.prep
     local ids = prep and set.prep or set.ids
-    local mine, tree = state.mode == "gear", state.mode == "talents"
+    local tree = state.mode == "talents"
     if p.group ~= ids or p.mode ~= state.mode or p.horde ~= state.horde then
         F.lootPane.stop(p)
         p.group, p.mode, p.horde = ids, state.mode, state.horde
@@ -690,26 +714,39 @@ function page.render(p, locked)
             b.line:SetWidth(width-2)
             K.say(b.caption, spec.name, i == state.spec and "text" or "muted")
             b.line:SetShown(i == state.spec)
-            b.tip = spec.name .. "\n" .. spec.note
+            b.tip = tree and spec.name or spec.name .. "\n" .. spec.note
         end
     end
     K.say(p.faction.caption, state.horde and T("部落","Horde") or T("联盟","Alliance"), state.horde and "red" or "power")
     K.say(p.phase.caption, prep and T("团本前","Pre-raid") or "P" .. B.phase, "gold")
     p.phase.tip = set.prep and ("P" .. B.phase .. "  /  " .. T("团本前","Pre-raid")) or nil
-    K.can(p.phase, set.prep and not mine and not tree)
-    if not set.prep and not mine and not tree then p.phase:SetAlpha(1) end
-    K.can(p.faction, not mine and not tree)
-    p.faction:SetShown(not mine and not tree)
-    p.phase:SetShown(not mine and not tree)
-    p.status:SetShown(mine or tree)
+    K.can(p.phase, set.prep and not tree)
+    if not set.prep and not tree then p.phase:SetAlpha(1) end
+    K.can(p.faction, not tree)
+    p.faction:SetShown(not tree)
+    p.phase:SetShown(not tree)
+    for i, b in ipairs(p.styles) do
+        b:SetShown(tree)
+        local active = i == (state.pvp and 2 or 1)
+        K.fill(b.bg, active and "accent" or "panel")
+        K.ink(b.caption, active and "onAccent" or "text")
+    end
+    p.hero:SetShown(not tree)
+    for _, b in ipairs(p.rows) do b:SetShown(not tree) end
+    if tree then
+        p.banner:Hide()
+        p.shade:Hide()
+        p.jump:Hide()
+        p.path:SetWidth(661)
+        showTalents(p, c)
+        return
+    elseif p.talentGrid then
+        p.talentGrid:Hide()
+        for _, part in ipairs({p.steps, p.backStep, p.nextStep}) do part:Hide() end
+    end
     local points = p.points
     local spent = state.class == p.player and points[1] and points[2] and points[3]
         and talents .. "  ·  " .. table.concat(points, " / ")
-    p.status:SetText(spent or (tree and talents or myGear))
-    K.put(p.hero, p, tree and 0 or 258, 46)
-    p.build:SetShown(tree)
-    p.build.tip = set.note
-    p.build.caption:SetText(set.note)
     local compare = p.player == state.class and p.readable
     local total, count, wornIds = 0, 0, {}
     for _, v in pairs(p.items) do wornIds[v.id] = (wornIds[v.id] or 0)+1 end
@@ -721,28 +758,20 @@ function page.render(p, locked)
         if owned then
             wornIds[id], count = wornIds[id]-1, count+1
         end
-        local b = p.rows[i]
-        b:SetShown(not tree)
-        if not tree then
-            if mine then id = p.items[i] and p.items[i].id or 0 end
-            fillRow(p, b, i, id, owned and not mine, mine, locked)
-        end
+        fillRow(p, p.rows[i], i, id, owned, locked)
     end
-    if tree then showTalents(p, c, locked)
-    elseif p.talentGrid then p.talentGrid:Hide() end
     p.jump:SetShown(p.drop and true or false)
     p.path:SetWidth(p.drop and 668 or 792)
     K.say(p.header, compare and worn or set.name, "secondary")
     p.progress:SetText(compare and count .. " / " .. total or "BiS")
-    p.dock:SetShown(compare and not tree or false)
+    p.dock:SetShown(compare or false)
     p.bar:SetShown(compare and count > 0 or false)
     if count > 0 then p.bar:SetWidth(66*count/total) end
     dress(p, locked, c, set)
-    local text = not tree and not mine and spent or nil
-    if p.failed == true or p.failed and p.failed == p.active then text = tryLater
+    local text = spent or nil
+    if p.failed then text = tryLater
     elseif p.pending then text = T("加载外观中","Loading appearance")
     elseif p.outfit then text = p.partial and T("部分装备无法预览","Some items unavailable") or rotateTip
-    elseif p.tried then text = tryOn .. "  ·  " .. (p.names[p.tried] or "#" .. p.tried)
     elseif not text and p.active then text = "#" .. p.active end
     K.say(p.pointsLabel, text or set.name, p.failed and "gold" or "muted")
 end

@@ -1,10 +1,11 @@
+import { EnemyPortrait } from './EnemyPortrait.tsx'
 import { useNavStrip } from './NavStrip.tsx'
 import { AbilityIcon, EventAbility } from './Ability.tsx'
 import { abilityName } from './abilityNames.ts'
 import { englishTerm, language } from './locale.ts'
 import { traditional } from './traditional.ts'
 import { identifyBoss } from './catalog.ts'
-import { bossIcon, raidName } from './art.ts'
+import { raidName } from './art.ts'
 import { LoadoutFold } from './Loadout.tsx'
 import { dialogChanged } from './useHistory.ts'
 import { useState, useEffect, useId, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
@@ -237,7 +238,7 @@ export function Library({
               {dayOf(f.started, 5)}　{f.started.slice(11, 19)}
             </time>
             <strong>
-              {bossIcon(f) && <img className="miniBoss" alt="" src={bossIcon(f)} />}
+              <EnemyPortrait className="miniBoss" fight={f} />
               {fightName(f)}
             </strong>
             <span>{raidName(f)}</span>

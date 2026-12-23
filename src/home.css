@@ -693,14 +693,14 @@
   background: var(--wash);
 }
 .home-hit img,
-.home-hit > i {
+.home-hit > i:not(.foe-view) {
   width: 36px;
   height: 36px;
   object-fit: cover;
   border-radius: var(--radius-sm);
   flex: none;
 }
-.home-hit > i {
+.home-hit > i:not(.foe-view) {
   display: grid;
   place-items: center;
   background: var(--surface);
@@ -1077,7 +1077,7 @@
     --small-gap: 8px;
   }
   .home-hit img,
-  .home-hit > i {
+  .home-hit > i:not(.foe-view) {
     width: 28px;
     height: 28px;
   }

@@ -3,7 +3,7 @@ local addon, F = ...
 if WOW_PROJECT_ID ~= (WOW_PROJECT_CAMELOT or 18) then return end
 F.active = true
 F.addon = addon
-F.version = "1.2.2"
+F.version = "1.3.0"
 local T = F.T
 F.title = T("无限战纪", "ForeverLens")
 F.art = "Interface\\AddOns\\ForeverLens\\"
@@ -102,7 +102,7 @@ end
 
 function F.setup(db)
     local d = type(db) == "table" and db or {}
-    for _, key in ipairs({"auto", "notify", "hideNames", "button", "light"}) do
+    for _, key in ipairs({"auto", "notify", "hideNames", "button", "light", "iconsOnly"}) do
         if type(d[key]) ~= "boolean" then d[key] = key == "auto" or key == "notify" end
     end
     -- 0.13 replaced "open the review after a wipe" with the glance card after every boss.

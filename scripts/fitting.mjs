@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
+import { readMotion } from './motion.mjs'
 import { checkImage } from './artwork.mjs'
 
 const directory = 'art/fitting/'
@@ -89,16 +90,20 @@ export function readFitting(staged) {
   assert.deepEqual(paints, new Set(Object.keys(index.tiles).map(Number)), 'Missing or unused materials')
   for (const [n, x, y, w, h] of Object.values(index.tiles))
     assert.ok(range(n, plates.length) && range(x, 1024) && range(y, 1024) && w > 0 && h > 0 && x + w <= 1024 && y + h <= 1024)
-  return { index, surfaces, plates }
+  const motion = readMotion({ index, surfaces }, staged)
+  return { index, surfaces, plates, motion }
 }
 
 // Separate inert nodes keep large meshes out of the JS parser. The app
 // decodes only what the displayed character uses.
 export function fittingMarkup() {
-  const { index, surfaces, plates } = readFitting()
+  const { index, surfaces, plates, motion } = readFitting()
   const tag = (id, data) => '<script type="text/plain" id="fitting/' + id + '">' + data + '</script>'
   return [
     tag('index', JSON.stringify({ wardrobe: index.wardrobe, tiles: index.tiles, mounts: index.mounts }).replaceAll('<', '\\u003c')),
+    ...motion.flatMap(({ id, meta, zipped }) => [
+      tag('rig' + id, JSON.stringify(meta)), tag('motion' + id, zipped.toString('base64')),
+    ]),
     ...plates.map((data, n) => tag('p' + n, 'data:image/webp;base64,' + data.toString('base64'))),
     ...surfaces.map((data, n) => tag('s' + n, data.toString('base64'))),
   ].join('')

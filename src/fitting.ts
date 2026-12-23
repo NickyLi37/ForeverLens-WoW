@@ -1,3 +1,5 @@
+import { animate, inflate, type Rig } from './motion.ts'
+
 // All inputs come from inert, checked nodes in the offline report. The
 // center of the paper doll uses the same resolved slot IDs as the tooltips.
 const visible = [0, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15, 16]
@@ -28,12 +30,14 @@ type Library = {
   mounts: number[][]
 }
 export type Surface = {
+  mount: number
+  shape: number
   vertices: Float32Array
   triangles: Uint16Array
   texture: HTMLCanvasElement
   flags: number
 }
-export type Scene = { parts: Surface[] }
+export type Scene = { parts: Surface[]; move?: ReturnType<typeof animate> }
 let library: Library | undefined
 function asset(id: string) {
   const data = document.getElementById('fitting/' + id)?.textContent
@@ -72,7 +76,7 @@ export function releasePlates() {
 
 function surface([id, tile, mount, flags]: Piece, textures: Map<number, HTMLCanvasElement>): Surface {
   const bytes = Uint8Array.from(atob(asset('s' + id)), (s) => s.charCodeAt(0))
-  return { ...pose(bytes.buffer, index().mounts[mount]), flags, texture: textures.get(tile)! }
+  return { shape: id, mount, ...pose(bytes.buffer, index().mounts[mount]), flags, texture: textures.get(tile)! }
 }
 
 export function pose(bytes: ArrayBuffer, m: readonly number[]) {
@@ -129,7 +133,15 @@ export async function dressModel(key: string, model: number, ranged: boolean, si
   }
   const parts = equipped.map((row) => surface(row, textures))
   parts.sort((a, b) => (a.flags & 7) - (b.flags & 7))
-  return { parts }
+  // A viewer without DecompressionStream can still rotate the fitted model.
+  let move: Scene['move']
+  if (typeof DecompressionStream !== 'undefined') {
+    const rig = JSON.parse(asset('rig' + model)) as Rig
+    const data = await inflate(asset('motion' + model))
+    signal.throwIfAborted()
+    move = animate(parts, rig, data)
+  }
+  return { parts, move }
 }
 
 export const initialView = () => ({ yaw: -0.39, pitch: 0.065, zoom: 1, x: 0, y: 0 })

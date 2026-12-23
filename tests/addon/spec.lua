@@ -4843,7 +4843,7 @@ assert(u.theme.x+u.theme.w+4==u.config.x)
 assert(u.title.text=="无限战纪" and u.title.x+u.title.w<=u.stage.x)
 assert(u.stage.x+u.stage.w<u.root.w and u.stage.y+u.stage.h<u.root.h)
 local y=u.title.y+u.title.h
-for _,id in ipairs({"picker","report","guide","loot","best","gear","talents","desktop","settings"}) do
+for _,id in ipairs({"picker","report","guide","loot","best","talents","desktop","settings"}) do
     local b=u.nav[id]
     assert(b.y>y and b.x+b.w<u.stage.x and b.glyph and b.caption.text~="")
     y=b.y+b.h
@@ -5398,7 +5398,7 @@ for _,obj in ipairs(UIObjects) do
         else taking=taking+1; assert(obj.enabled and obj.scripts.OnClick) end
     end
 end
-assert(resting==4 and taking==6 and set.log.mouseEnabled==false)
+assert(resting==5 and taking==6 and set.log.mouseEnabled==false)
 -- A click outside the popover closes it and draws again, so the gear lets go of its accent.
 local accent=ui.config.glyph.vertex[1]
 click(set.catcher)
@@ -6905,7 +6905,7 @@ local ui=F.ui
 SlashCmdList.FOREVERLENS("bis")
 local p=ui.best
 assert(ui.view=="best" and p.shown and ui.nav.best.line.shown and not F.watching() and #F.bis.classes==9)
-assert(not p.ready and not p.look.shown and p.badge.tex.shown)
+assert(not p.ready and not p.poses[1].shown and p.badge.tex.shown)
 local profiles,talents,unique=0,0,{}
 for index,c in ipairs(F.bis.classes) do
     click(p.class);click(F.menus.classes.frame.buttons[index])
@@ -6944,9 +6944,36 @@ for index,c in ipairs(F.bis.classes) do
             talents=talents+1
             local b=p.trees[t].nodes[i]
             assert(b.shown and b.tip:find(n.name,1,true) and b.tip:find(n.ranks[1],1,true))
-            assert(not b.rankBg.shown and not b.tip:find("$",1,true))
+            assert(b.rankBg.shown and b.rank.text:match("^%d/%d$") and not b.tip:find("$",1,true))
         end
     end
+    assert(p.talentGrid.w==820 and not p.hero.shown and not p.rows[1].shown)
+    for j in ipairs(c.specs) do
+        click(p.specs[j])
+        for mode=1,2 do
+            click(p.styles[mode])
+            local plan=c.plans[j][mode]
+            assert(p.plan==plan and p.step==1 and not p.backStep.enabled)
+            local spent,byTree=0,{0,0,0}
+            for k,s in ipairs(plan.steps) do
+                local b=p.byId[s.id]
+                assert(b.step==s and b.order==k and b.rank.text==s.rank.."/"..#b.node.ranks)
+                assert(s.first==spent+1 and s.last==spent+s.rank and s.rank<=#b.node.ranks)
+                assert(b.tip:find(b.node.ranks[#b.node.ranks],1,true))
+                for _,parent in ipairs(b.node.requires) do
+                    local prev=p.byId[parent]
+                    assert(prev.order<k and prev.step.rank==#prev.node.ranks and b.tip:find(prev.node.name,1,true))
+                end
+                assert(byTree[s.tab]>=(b.node.tier-1)*5)
+                byTree[s.tab]=byTree[s.tab]+s.rank
+                spent=s.last
+                click(b);assert(p.step==k and b.focus.shown and p.name.text:find(b.node.name,1,true))
+            end
+            assert(spent==51 and not p.nextStep.enabled and table.concat(byTree,"/")==table.concat(plan.points,"/"))
+            click(p.backStep);assert(p.step==#plan.steps-1);click(p.nextStep)
+        end
+    end
+    click(p.modes.best)
 end
 local n=0
 for _ in pairs(unique) do n=n+1 end
@@ -6975,9 +7002,10 @@ function CreateFrame(kind,...)
         function frame:Dress() safe();dressed=dressed+1 end
         function frame:TryOn(item)
             safe();views=views+1
-            if views==11 then assert(item=="item:280897") end
+            assert(item:match("^item:%d+$"))
             return 0
         end
+        function frame:SetAnimation(id) safe();self.pose=id end
         function frame:SetRotation(value) safe();angle=value end
     end
     return frame
@@ -7015,39 +7043,47 @@ assert(models==1 and dressed==1 and read==17 and p.ready and not p.badge.tex.sho
 assert(p.specs[2].line.shown and p.class.caption.text=="猎人" and p.faction.caption.text=="部落")
 assert(p.progress.text=="3 / 16" and p.rows[11].check.shown and p.rows[12].check.shown)
 click(p.next);assert(angle>0);click(p.prev);assert(angle==0)
-click(p.rows[3]);click(p.look)
-assert(p.tried==280897 and views==11)
-click(p.look)
-assert(not p.tried and dressed==3 and models==1 and not p.outfit)
+assert(not F.ui.nav.gear and p.outfit and p.model.pose==0)
+click(p.rows[3]);click(p.poses[2])
+assert(views==10 and p.model.pose==27 and p.outfit)
+click(p.poses[1]);assert(p.model.pose==0 and dressed==1 and models==1)
 click(p.modes.talents)
 local b=p.trees[1].nodes[1]
-assert(b.rank.text=="2" and b.tip:find("2/5") and b.tip:find("等级 3") and not p.trees[1].nodes[2].rankBg.shown)
+assert(p.pointsLabel.text:find("7/39/5") and b.rank.text~="2" and b.tip:find("等级 3") and b.rankBg.shown)
 b.scripts.OnEnter(b);assert(GameTooltip.text:find("致命守护"));b.scripts.OnLeave(b)
+click(p.styles[2]);assert(p.pointsLabel.text:find("0/40/11") and b.rank.text=="0/5")
 SlashCmdList.FOREVERLENS("gear")
+assert(p.hero.shown and p.outfit and not p.talentGrid.shown and models==1)
+inventory[16]=p.rows[15].itemID
+function GetInventoryItemLink(_,slot)
+    safe()
+    if slot==16 then return "|Hitem:"..inventory[16]..":2564::::::0:0:60|h[abc]|h" end
+    return SECRET
+end
+fire("PLAYER_EQUIPMENT_CHANGED");advance(.2)
 b=p.rows[15]
-assert(b.itemID==279910 and b.caption.text:find("三叉戟"))
 b.scripts.OnEnter(b)
-assert(hover==1 and GameTooltip.text=="item:279910:2564::::::0:0:60")
+assert(b.check.shown and hover==1 and GameTooltip.text=="item:"..inventory[16]..":2564::::::0:0:60")
 Combat=true;fire("PLAYER_REGEN_DISABLED")
-assert(not p.model.shown and GameTooltip.text:find("敏捷") and hover==1)
-click(p.modes.best)
+assert(not p.model.shown and hover==1 and not p.poses[2].shown)
 click(p.modes.talents)
 fire("PLAYER_EQUIPMENT_CHANGED")
 advance(1)
-assert(read==17 and models==1)
+assert(read==34 and models==1 and p.pointsLabel.text:find("0/40/11"))
 inventory[3]=nil
 Combat=false;fire("PLAYER_REGEN_ENABLED");advance(3)
-assert(read==34 and p.progress.text=="2 / 16" and p.model.shown)
+assert(not p.hero.shown and models==1)
+click(p.modes.best)
+assert(read==51 and p.progress.text=="3 / 16" and p.model.shown)
 inventory[3]=280897
 fire("PLAYER_EQUIPMENT_CHANGED");fire("PLAYER_TALENT_UPDATE");advance(.2)
-assert(read==51 and p.progress.text=="3 / 16")
+assert(read==68 and p.progress.text=="4 / 16")
 click(p.class);click(F.menus.classes.frame.buttons[1])
 assert(not p.pointsLabel.text:find("41 /"))
-click(p.modes.gear)
-assert(p.class.caption.text=="猎人" and p.specs[2].line.shown)
+click(p.class);click(F.menus.classes.frame.buttons[3]);click(p.specs[2])
 inventory[3]=SECRET
 fire("PLAYER_EQUIPMENT_CHANGED");advance(.2)
-assert(p.rows[3].caption.text=="无数据" and p.rows[1].caption.text=="空" and p.progress.text=="BiS")
+assert(not p.rows[3].check.shown and p.progress.text=="BiS")
 F.ui.root:Hide()
 assert(not Subscriptions.PLAYER_EQUIPMENT_CHANGED and not Subscriptions.PLAYER_TALENT_UPDATE)
 
@@ -7078,8 +7114,8 @@ assert(row.caption.text=="缓存"..row.itemID and GameTooltip.text:find("缓存"
 click(F.ui.nav.report)
 assert(not Subscriptions.ITEM_DATA_LOAD_RESULT and not GameTooltip.shown)
 click(F.ui.nav.best);assert(reads==1)
-click(p.modes.gear)
-assert(p.rows[1].caption.text=="无数据")
+click(p.modes.talents)
+assert(not p.hero.shown and p.talentGrid.shown)
 
 -- CASE BiS dressing room waits for geometry, rotates only during a drag and fits weapons to the correct hands
 setup()
@@ -7105,6 +7141,8 @@ function CreateFrame(kind,...)
         function f:Undress() safe();clears=clears+1 end
         function f:SetRotation(r,animate) safe();assert(not animate);rotation=r end
         function f:SetCamDistanceScale(n) safe();distance=n end
+        function f:HasAnimation(id) safe();return id~=29 end
+        function f:SetAnimation(id) safe();self.pose=id;self.changes=(self.changes or 0)+1 end
         function f:SetSheathed(v) safe();self.sheathed=v end
         function f:TryOn(link,hand)
             safe()
@@ -7119,7 +7157,7 @@ end
 F.showBest(false)
 local p=F.ui.best
 local m=p.model
-assert(p.loading and p.figure.shown and not p.look.shown and m.alpha==0)
+assert(p.loading and p.figure.shown and not p.poses[1].shown and m.alpha==0)
 advance(.2)
 assert(p.loading and binds==2 and dresses==1 and not p.ready)
 geo=true;advance(.5)
@@ -7147,37 +7185,36 @@ click(p.rows[17])
 assert(#calls==21 and calls[21][1]=="item:"..p.rows[17].itemID and not calls[21][2] and p.ranged)
 click(p.rows[16])
 assert(#calls==32 and not p.ranged and p.outfit and clears==4)
-click(p.fit)
+local before=m.changes
+assert(m.pose==0)
+click(p.poses[2])
 F.draw();advance(2)
-assert(m.sheathed and not p.outfit and #calls==32 and models==1)
+assert(m.pose==26 and m.changes==before+1 and p.outfit and #calls==32 and models==1)
+click(p.poses[1]);assert(m.pose==0 and m.changes==before+2)
 calls={}
-click(p.rows[2]);assert(not p.look.enabled)
-click(p.rows[3]);later=true;click(p.look)
-assert(p.pending and not p.look.enabled and #calls==1)
+later=true;click(p.specs[1]);assert(p.pending and not p.poses[1].enabled and #calls==10)
 later=false;advance(.3)
-assert(p.tried==p.active and #calls==2 and not p.pending)
-click(p.rows[11]);click(p.look);assert(not p.tried)
-failed=true
-click(p.rows[1]);click(p.look)
-assert(not p.tried and p.failed==p.active)
-failed=false;later=true;click(p.look)
+assert(p.outfit and #calls==20 and not p.pending)
+failed=true;click(p.specs[2])
+assert(not p.outfit and p.failed and m.sheathed)
+failed=false;later=true;click(p.faction)
 local prior=#calls
 later=false;click(p.specs[1]);advance(6)
-assert(#calls==prior+10 and not p.pending and not p.tried and p.outfit)
-later=true;click(p.look);assert(p.pending)
+assert(#calls==prior+10 and not p.pending and p.outfit)
+later=true;click(p.specs[2]);assert(p.pending)
 prior=#calls
 Combat=true;fire("PLAYER_REGEN_DISABLED");advance(6)
 assert(not p.ready and not m.shown and not p.pending and p.figure.shown and #calls==prior)
 later=false;Combat=false;fire("PLAYER_REGEN_ENABLED")
-assert(p.ready and m.shown and p.outfit and #calls==prior+10)
-later=true;click(p.look);prior=#calls
+assert(p.ready and m.shown and p.outfit and #calls==prior+11)
+later=true;click(p.specs[1]);prior=#calls
 click(F.ui.nav.loot);advance(7)
 assert(not p.pending and #calls==prior and models==1)
 click(F.ui.nav.best)
 assert(p.pending and m.alpha==0 and p.figure.shown)
 advance(6)
 assert(#calls==prior+60 and not p.pending and p.failed and m.sheathed)
-later=false;click(p.fit)
+later=false;click(p.faction)
 assert(p.outfit and not p.failed and #calls==prior+70)
 geo=false;click(p.specs[2]);advance(7)
 assert(not p.ready and not p.loading and p.figure.shown and not m.shown and models==1)
@@ -7230,7 +7267,7 @@ for i,c in ipairs(F.bis.classes) do
                 local prior=clears
                 click(p.rows[17])
                 if c.class=="DRUID" or c.class=="SHAMAN" or c.class=="PALADIN" then
-                    assert(not p.look.enabled and not p.ranged and clears==prior)
+                    assert(not p.poses[1].shown and not p.ranged and clears==prior)
                 else
                     assert(p.ranged and clears==prior+1)
                     verify({17})
@@ -7243,12 +7280,10 @@ for i,c in ipairs(F.bis.classes) do
 end
 assert(sets==60)
 fail="item:"..p.rows[1].itemID
-click(p.fit);click(p.fit)
+click(p.faction)
 assert(p.outfit and p.partial and p.pointsLabel.text=="部分装备无法预览")
-click(p.fit);F.draw()
-assert(not p.outfit and not p.partial)
 fail=nil
-click(F.ui.nav.gear);assert(not p.outfit)
+click(F.ui.nav.talents);assert(not p.outfit)
 click(F.ui.nav.best);verify({15,16})
 
 -- CASE BiS paper doll aligns every slot around the model and follows all 28 subjects in both themes
@@ -7286,5 +7321,180 @@ click(F.ui.theme)
 assert(F.db.light and F.ui.brand.uv[1]~=mark)
 click(F.ui.theme)
 assert(not F.db.light and F.ui.brand.uv[1]==mark)
-click(F.ui.nav.talents);assert(p.build.shown and p.talentGrid.shown and F.ui.nav.talents.line.shown)
-click(F.ui.nav.gear);assert(not p.build.shown and not p.talentGrid.shown and F.ui.nav.gear.line.shown)
+click(F.ui.nav.talents);assert(not p.hero.shown and p.talentGrid.shown and F.ui.nav.talents.line.shown)
+click(F.ui.nav.best);assert(p.hero.shown and not p.talentGrid.shown and not F.ui.nav.gear)
+
+-- CASE The brief guide goes to one explicit group channel on one click, or to a selected edit box
+setup()
+local group,sent=nil,{}
+LE_PARTY_CATEGORY_INSTANCE=2
+function IsInRaid() return group=="RAID" end
+function IsInGroup(n)
+    if n==2 then return group=="INSTANCE_CHAT" end
+    return group~=nil
+end
+function C_ChatInfo.SendChatMessage(text,channel)
+    assert(not Combat and group and group==channel)
+    sent[#sent+1]={text,channel}
+end
+F.open();click(F.ui.nav.guide)
+local p=F.ui.tactics
+assert(not p.send.enabled and p.copy.enabled and not p.clip.shown)
+click(p.copy)
+assert(p.clip.shown and p.clip.edit.selected==p.brief and #sent==0)
+p.clip.edit.scripts.OnEscapePressed();assert(not p.clip.shown and not p.clip.edit.focused)
+for i,v in ipairs({"RAID","PARTY","INSTANCE_CHAT"}) do
+    group=v;fire("GROUP_ROSTER_UPDATE")
+    assert(p.send.enabled and #sent==i-1)
+    click(p.send)
+    assert(sent[i][1]==p.brief and sent[i][2]==v and not p.send.enabled)
+    p.send.scripts.OnClick(p.send);F.draw();advance(3.1)
+    assert(#sent==i and p.send.enabled)
+end
+group="RAID";click(p.send)
+assert(#sent==3 and p.clip.shown)
+C_ChatInfo.SendChatMessage=function() error("restricted") end
+click(p.send);assert(#sent==3 and p.clip.shown)
+Combat=true;fire("PLAYER_REGEN_DISABLED");p.send.scripts.OnClick(p.send)
+assert(not p.send.enabled and #sent==3)
+Combat=false;fire("PLAYER_REGEN_ENABLED")
+SendChatMessage,C_ChatInfo.SendChatMessage=function(text,target) sent[#sent+1]={text,target} end,nil
+click(p.send);assert(sent[4][2]=="RAID" and #sent==4)
+local count=0
+for id,boss in pairs(F.encounters) do
+    if boss.guide and id==boss.encounter then
+        F.guidePane.render(p,boss)
+        assert(p.brief:find(boss.name,1,true) and #p.brief<=245 and not p.brief:find("[|%c]"))
+        if boss.face then assert(boss.brief and p.brief:find(boss.brief,1,true)) end
+        count=count+1
+    end
+end
+assert(count==267 and #sent==4)
+
+-- CASE The hover tint remains translucent in both palettes and the navigation stays readable
+setup();F.open()
+for _,theme in ipairs({false,true}) do
+    if theme then click(F.ui.theme) end
+    for key,b in pairs(F.ui.nav) do
+        b.scripts.OnEnter(b)
+        assert(b.hover.alpha<=.08 and b.hover.vertex[4]<=.08,key)
+        b.scripts.OnLeave(b)
+        assert(not b.hover.shown)
+    end
+end
+
+-- CASE Enemy portraits match the session even with multiple creatures, no death and unknown NPCs
+setup()
+local reads,targets=0,{}
+Enum.DamageMeterType.EnemyDamageTaken=10
+function C_DamageMeter.GetCombatSessionFromID(id, kind)
+    assert(not Combat and kind==10)
+    reads=reads+1
+    return {combatSources=targets}
+end
+local function add(n,name,dmg)
+    targets[#targets+1]={sourceGUID="Creature-0-1-2-3-"..n.."-1",name=name,totalAmount=dmg}
+end
+add(10470,"通灵学院新学徒",200)
+add(10472,"通灵学院神秘学者",90)
+add(10472,"通灵学院神秘学者",130)
+targets[#targets+1]={sourceCreatureID=SECRET,sourceGUID=SECRET,name=SECRET,totalAmount=SECRET}
+targets[#targets+1]={sourceCreatureID=22,sourceGUID="Player-1-9",name="Player",totalAmount=1000}
+local pull={name="通灵学院新学徒 (2)",id=2}
+assert(F.portraitID(nil,pull)==10470 and reads==1)
+assert(F.portraitID(nil,pull)==10470 and reads==1)
+assert(F.portraitID(nil,{name="一群敌人",id=3})==10472)
+assert(F.portraitID(nil,{name="?",id=4,boss=true})==nil)
+add(10470,"通灵学院新学徒",20)
+assert(F.portraitID(nil,{name="一群敌人",id=5})==nil)
+targets={{name="新怪",sourceCreatureID=999123,totalAmount=200}}
+assert(F.portraitID(nil,{name="新怪",id=6})==999123)
+Enum.DamageMeterSourceDisplayType = {None=0, Ally=1, Enemy=2}
+targets={
+    {sourceCreatureID=22, isLocalPlayer=true, totalAmount=400},
+    {sourceCreatureID=23, sourceDisplayType=1, totalAmount=500},
+    {name="New enemy",sourceCreatureID=900124,sourceDisplayType=0,specIconID=135555,totalAmount=40},
+}
+local noGuid={name="Group",id=10}
+assert(F.portraitID(nil,noGuid)==900124 and noGuid.enemyIcon==135555)
+targets={{name="黑手精英",sourceDisplayType=2,totalAmount=120}}
+assert(F.portraitID(nil,{name="Group",id=11})==10317)
+targets={{name="New caster",sourceDisplayType=2,specIconID=137001,totalAmount=100}}
+add(10470,"通灵学院新学徒",500)
+local iconOnly={name="New caster",id=21}
+assert(not F.portraitID(nil,iconOnly) and iconOnly.enemyIcon==137001)
+local knownSource={name="New caster",id=22,stats={Deaths={rows={{entries={
+    {hit=true,from="Creature-0-2-3-4-999876-6",by="New caster",amount=20},
+}}}}}}
+assert(F.portraitID(nil,knownSource)==999876)
+targets={{name="A",specIconID=137001},{name="B",specIconID=137002}}
+iconOnly={name="Pack",id=23}
+assert(not F.portraitID(nil,iconOnly) and not iconOnly.enemyIcon)
+targets={{name="A",specIconID=134400},{name="B",specIconID=137002},{name="B",specIconID=90010,sourceDisplayType=1}}
+iconOnly={name="Pack",id=24}
+assert(not F.portraitID(nil,iconOnly) and iconOnly.enemyIcon==137002)
+assert(F.creatureIcons[268252]=="Interface\\Icons\\ability_hunter_pet_cat")
+assert(F.creatureIcons[10470]=="Interface\\Icons\\ability_tracking")
+targets={}
+assert(F.portraitID(nil,{name="联盟弓箭手 #8",id=7})==13358)
+assert(F.portraitID(nil,{name="Frostwolf Bowman",id=8})==13359)
+assert(not F.portraitID(nil,{name="Frostwolf Bowman",id=8,encounter=999900}))
+add(13359,"Frostwolf Bowman",500)
+assert(F.portraitID(nil,{name="Frostwolf Bowman",id=8,encounter=999900})==13359)
+targets={}
+local incoming={rows={{entries={{hit=true,by="新怪",from="Vehicle-0-2-3-4-999000-6",amount=77}}}}}
+assert(F.portraitID(nil,{name="新怪",stats={Deaths=incoming}})==999000)
+local count=reads
+Combat=true
+assert(F.portraitID(nil,{name="?",id=12})==nil and reads==count)
+assert(F.portraitID(F.encounters[3491],pull)==259867)
+for id,b in pairs(F.encounters) do if b.guide then assert(b.npc and b.npc>0) end end
+
+-- CASE Native portraits reuse a frame and fall back to a matching still in icon mode or lockdown
+setup()
+local old=CreateFrame
+local function safe() assert(not Combat) end
+function CreateFrame(kind,...)
+    local m=old(kind,...)
+    if kind=="PlayerModel" then
+        safe()
+        function m:SetDisplayInfo(id) safe();self.display=id end
+        function m:SetCreature(npc) safe();self.npc=npc end
+        function m:SetAnimation(id) safe();self.idle=id end
+        function m:GetModelFileID() safe();return self.ready and 42 or nil end
+    end
+    return m
+end
+function SetPortraitTextureFromCreatureDisplayID(tex,id) safe();tex:SetTexture(id) end
+F.open()
+local icon=F.kit.icon(F.ui.root,0,0,30)
+local s={npc=13358,name="联盟弓箭手"}
+icon:Boss(nil,s)
+local m=icon.model
+assert(m.shown and m.alpha==0 and icon.tex.shown and m.display==13390)
+m.ready=true;m.scripts.OnModelLoaded()
+assert(m.idle==0 and m.alpha==1 and not icon.tex.shown)
+icon:Boss(nil,{npc=900001,name="Test"})
+assert(m==icon.model and m.npc==900001)
+icon:Boss(F.encounters[3491])
+assert(m.display==F.displays[259867] and m.shown)
+click(F.ui.config);click(F.ui.settings.faces.items[2])
+assert(F.db.iconsOnly)
+icon:Boss(nil,s)
+assert(not m.shown and icon.tex.shown and icon.tex.iconID==13390)
+-- Lookup a new creature in 2D, without showing an animated frame.
+function m:GetDisplayInfo() safe();return self.npc==900002 and 720021 or self.display end
+icon:Boss(nil,{npc=900002,name="Future enemy"})
+assert(not m.shown and icon.tex.shown and icon.tex.iconID==720021)
+icon:Boss(nil,s)
+icon:Boss(nil,{npc=900002,name="Future enemy"})
+assert(not m.shown and icon.tex.iconID==720021)
+icon:Boss(nil,{npc=264006,name="Invisible trigger"})
+assert(not m.shown and icon.tex.shown and icon.tex.iconID==F.creatureIcons[264006])
+m.GetDisplayInfo=nil
+click(F.ui.settings.faces.items[1]);assert(not F.db.iconsOnly)
+icon:Boss(nil,s);assert(m.shown)
+Combat=true
+icon:Boss(nil,s)
+assert(not m.shown and icon.tex.shown)
+m.scripts.OnModelLoaded();assert(icon.tex.shown)

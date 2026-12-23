@@ -331,6 +331,99 @@ local function named(s)
     end
     return known, hidden
 end
+-- Resolve a portrait, never a fight result. Use the finished session, not the
+-- current target. This works for pulls with no deaths and for new creatures
+-- that do not have an entry in the bundled directory.
+local function creatureID(guid)
+    if not guid or not (guid:find("^Creature%-") or guid:find("^Vehicle%-")) then return end
+    return tonumber(guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
+end
+local function enemyID(s)
+    local key = F.segmentKey(s.name or "")
+    local totals, matches, exact, icons = {}, {}, false, {}
+    local namedIcon, onlyIcon
+    local function distinct(previous, icon)
+        if previous == nil or previous == icon then return icon end
+        return false
+    end
+    local function add(id, label, amount, texture)
+        local named = label and key ~= "" and F.segmentKey(label) == key
+        local valid = id and id > 0 and id <= 2147483647 and id%1 == 0
+        if texture and texture > 0 and texture <= 2147483647 and texture%1 == 0 and texture ~= 134400 then
+            -- Some clients return only the name and the texture of an enemy.
+            if named then namedIcon = distinct(namedIcon, texture) end
+            onlyIcon = distinct(onlyIcon, texture)
+            if valid then icons[id] = distinct(icons[id], texture) end
+        end
+        if not valid then return end
+        totals[id] = (totals[id] or 0) + math.max(0, amount or 0)
+        if named then matches[id], exact = true, true end
+    end
+    local kind = Enum and Enum.DamageMeterType and Enum.DamageMeterType.EnemyDamageTaken
+    local api = C_DamageMeter
+    if kind and s.id and api and not s.expired and not s.demo then
+        local data = call(api.GetCombatSessionFromID, s.id, kind)
+        for _, source in list(read(data, "combatSources"), 250) do
+            local guid = str(read(source, "sourceGUID"))
+            local role = num(read(source, "sourceDisplayType"))
+            local ally = Enum.DamageMeterSourceDisplayType and Enum.DamageMeterSourceDisplayType.Ally
+            if read(source, "isLocalPlayer") ~= true and (not ally or role ~= ally)
+                and (not guid or guid:find("^Creature%-") or guid:find("^Vehicle%-")) then
+                local id = num(read(source, "sourceCreatureID"))
+                local fromGuid = creatureID(guid)
+                if not id or id == 0 then id = fromGuid end
+                local name = str(read(source, "name"))
+                if not id and not guid and name and not s.encounter then id = F.creatureNames[F.segmentKey(name)] end
+                if not fromGuid or fromGuid == id then
+                    add(id, name, num(read(source, "totalAmount")), num(read(source, "specIconID")))
+                end
+            end
+        end
+    end
+    if (not next(totals) or (namedIcon and not exact)) and s.stats and s.stats.Deaths then
+        for _, row in ipairs(s.stats.Deaths.rows) do
+            for _, e in ipairs(row.entries or {}) do
+                if e.hit and (e.from or e.by) then
+                    local id = creatureID(e.from)
+                    if not id and not e.from and e.by and not s.encounter then id = F.creatureNames[F.segmentKey(e.by)] end
+                    if not namedIcon or (e.by and F.segmentKey(e.by) == key) then add(id, e.by, e.amount) end
+                end
+            end
+        end
+    end
+    local top, amount, tie = nil, -1, false
+    for id, value in pairs(totals) do
+        if not exact or matches[id] then
+            if value > amount then top, amount, tie = id, value, false
+            elseif value == amount then tie = true end
+        end
+    end
+    if namedIcon and (not exact or tie) then
+        s.enemyIcon = namedIcon
+    elseif not tie and top and (exact or not (s.boss or s.encounter)) then
+        s.enemyIcon = icons[top] or nil
+        return top
+    elseif not top and onlyIcon and not (s.boss or s.encounter) then
+        s.enemyIcon = onlyIcon
+    end
+end
+function F.portraitID(boss, s)
+    if boss and boss.npc then return boss.npc end
+    if not s or not s.name then return end
+    local cache = s.id and F.cache and F.cache[s.id]
+    if cache and cache.name == s.name then
+        s.enemyIcon = cache.enemyIcon or s.enemyIcon
+        if cache.npc then return cache.npc end
+    end
+    if not s.npc and not s.portraitChecked and not F.locked() then
+        s.npc = enemyID(s)
+        s.portraitChecked = true
+    end
+    -- An unlisted encounter may share a name with a boss in another instance.
+    -- It needs a creature ID from the session itself to disambiguate the two.
+    return s.npc or (not s.encounter and F.creatureNames[F.segmentKey(s.name)]) or nil
+end
+
 function F.snapshot(info)
     if F.locked() or not info or not (info.id or info.currentType) then return end
     local s = {
@@ -351,6 +444,12 @@ function F.snapshot(info)
         kept.result, kept.encounter, kept.size = info.result, info.encounter, info.size
         kept.dirty, kept.expired = nil, nil
         s = kept
+    end
+    if not F.bossFor(s) then
+        s.enemyIcon = info.enemyIcon or s.enemyIcon
+        s.npc = info.npc or s.npc or enemyID(s)
+        s.portraitChecked = true
+        info.npc, info.enemyIcon = s.npc, s.enemyIcon
     end
     if info.id then F.kept[info.id] = s end
     F.review(s)

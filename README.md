@@ -6,11 +6,11 @@ The code is under the [MIT license](LICENSE). The game artwork is not part of th
 
 A free, open-source **in-game addon and local combat log analyzer** built specifically for *World of Warcraft: Forever* (`1.60.1` / `_forever_`).
 
-Auto-log raids and dungeons in game, check post-combat meters, deaths, interrupts, and boss loot with drop chances without alt-tabbing, then open the desktop app or offline HTML viewer whenever you want full timelines, positioning replay, consumable audits, wipe reviews, or the whole evening on one page. Everything runs locally, with no accounts and no uploads.
+The addon starts logging when you enter an instance. After a wipe, check who died first, see the last few hits and share a short guide with the group. Open the same log on your desktop to replay the pull or compare attempts. Your logs stay on your computer.
 
-[**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Setup-1.1.0-x64.exe) · [In-game Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Addon-1.1.0.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Offline-1.1.0.zip) · [1.1.0 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.1.0) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
+[**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Setup-1.3.0-x64.exe) · [In-game Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Addon-1.3.0.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Offline-1.3.0.zip) · [1.3.0 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.0) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**Version 1.2.2 is on main for playtesting.** The downloads above are the published 1.1.0 builds. Browse [28 Phase 1 builds](docs/BEST.md) on a character sheet or in a list. Drag the offline 3D model to inspect the full outfit or scroll to zoom. In game, `/fl bis` automatically previews the set on your character outside combat. Use `/fl gear` to inspect your equipment. See the [changelog](CHANGELOG.md).
+**New in 1.3.0** · Match [enemies to their portraits](docs/ENEMIES.md), preview a full [BiS set](docs/BEST.md) in two stances and follow a [51-point talent build](docs/TALENTS.md) one point at a time. You can browse gear, talents and guides before importing a log.
 
 ![Home screen showing The Barrow Deeps, Hyjal Summit, Onyxia’s Lair, and dungeon sections](docs/screenshots/home-en.png)
 
@@ -20,16 +20,16 @@ Auto-log raids and dungeons in game, check post-combat meters, deaths, interrupt
 
 | What you want | Download | Notes |
 | --- | --- | --- |
-| In-game auto-logging, post-fight reports, boss guides & loot | [`ForeverLens-Addon-1.1.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Addon-1.1.0.zip) | Extract to `_forever_\Interface\AddOns\`. Works without the desktop app. |
-| Live log tracking, movement replay, and multi-pull wipe review | [`ForeverLens-Setup-1.1.0-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Setup-1.1.0-x64.exe) | Windows x64 app. Includes one-click addon install. If Windows blocks the unsigned installer (Smart App Control), the offline viewer below shows the same reports without installing. |
-| No install: try the demo or import log files in your browser | [`ForeverLens-Offline-1.1.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Offline-1.1.0.zip) | Extract and open `ForeverLens.html` in Edge or Chrome. |
+| In-game auto-logging, post-fight reports, boss guides & loot | [`ForeverLens-Addon-1.3.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Addon-1.3.0.zip) | Extract to `_forever_\Interface\AddOns\`. Works without the desktop app. |
+| Live log tracking, movement replay, and multi-pull wipe review | [`ForeverLens-Setup-1.3.0-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Setup-1.3.0-x64.exe) | Windows x64 app. Includes one-click addon install. If Windows blocks the unsigned installer (Smart App Control), the offline viewer below shows the same reports without installing. |
+| No install: try the demo or import log files in your browser | [`ForeverLens-Offline-1.3.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Offline-1.3.0.zip) | Extract and open `ForeverLens.html` in Edge or Chrome. |
 
-> **One addon for everybody**: the separate Store and companion editions of 1.0 are gone. Replace the old `ForeverLens` folder with the new one.
+> The installer includes the same addon as the standalone ZIP. If you're upgrading from 1.0, either edition can be replaced with this one.
 
 ## Getting Started
 
 1. **Install the desktop app (optional)**
-   Grab `ForeverLens-Setup-1.1.0-x64.exe` from [GitHub Releases](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.1.0) (or [build from source](#build-on-windows)). The installer is currently unsigned, so Windows SmartScreen may warn you; verify the hash against `SHA256SUMS` before running.
+   Grab `ForeverLens-Setup-1.3.0-x64.exe` from [GitHub Releases](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.0) (or [build from source](#build-on-windows)). The installer is currently unsigned, so Windows SmartScreen may warn you; verify the hash against `SHA256SUMS` before running.
 2. **Install the addon**
    Close WoW, then use **Logs & shortcuts** inside the desktop app, or extract the addon ZIP manually into `_forever_\Interface\AddOns\` so that `ForeverLens\ForeverLens.toc` sits directly inside `AddOns`. The same page updates an older addon and keeps the old folder in `_forever_\Interface\`. When updating by hand, replace the old `ForeverLens` folder and keep your `WTF` settings intact.
 3. **Enable Advanced Combat Logging**
@@ -49,16 +49,32 @@ Close the game and select **Update addon** in **Logs & shortcuts**. If you insta
 
 Type `/fl demo` outside combat to test-drive the interface with sample data (type `/fl demo` again to exit).
 
-- **Report (`/fl`)**: Every fight opens with what mattered most, for example three members down within eight seconds and the spell that did it. Below are the team's numbers and the ranks. Groups of up to six get one table with a row per member. Click a number or a member for the spells behind it.
-- **Deaths**: The last hits before each death, with the health every one took and the healing in between.
-- **Loot (`/fl loot`)**: What each boss drops and how often, followed by trash, rares and chests. Search by item name, Shift-click an item into the search box, or type `/fl loot` with an item link.
-- **Guides (`/fl guide`)**: What to remember before the pull, then the notes for tanks, damage dealers or healers.
-- **Combat logging and glance card**: Dungeons and raids are logged on their own. After a boss fight a card shows the result, the first death and the top numbers for 15 seconds.
-- **Settings and commands**: Dark and light theme, 70%–135% scale, hidden member names (`/fl settings`), `/fl icon` for the minimap button, `/fl status` for the logging state, and `/fl reset` for the window position. Full reference in the [addon guide](docs/ADDON.md) (Chinese).
+- **Fight list and reports** (`/fl`) show the boss or the enemy named in a pull. Open a report to see the result and the team’s numbers. Select a player or a total for a spell breakdown.
+- **Deaths** shows the hits and heals leading up to each death, in order.
+- **Loot** (`/fl loot`) lists boss drops, estimates per kill, rares and chests. Search by name or paste an item link. Hover over an item to see its stats.
+- **Guides** (`/fl guide`) cover the pull and each role. Copy a short briefing or send it to your group with a click.
+- **Best in Slot** (`/fl bis`) previews the set on your character outside combat. Drag to rotate, scroll to zoom and switch between idle and combat stances.
+- **Talent builds** (`/fl talents`) shows the three trees side by side. Choose PvE or PvP and hover over a talent to see its effects and when to put points into it.
+- **Settings** (`/fl settings`) lets you switch from animated portraits to still icons, change the theme, scale the window or hide player names. Check `/fl status` to see whether logging is on. See the [addon guide](docs/ADDON.md) for all commands.
 
 ![In-game addon report overview](docs/screenshots/addon-en.png)
 
 ![BiS targets and how to obtain each item, shown in the offline addon preview](docs/screenshots/addon-best-en.png)
+
+![Addon talent trees with recommended ranks, prerequisites and point order](docs/screenshots/addon-talents-en.png)
+
+<details>
+<summary>More addon previews</summary>
+
+![Party report](docs/screenshots/addon-overview-en.png)
+
+![Death recap](docs/screenshots/addon-deaths-en.png)
+
+![Boss guide](docs/screenshots/addon-guide-en.png)
+
+![Loot lookup](docs/screenshots/addon-loot-en.png)
+
+</details>
 
 ## Desktop App & Offline Viewer
 
@@ -102,20 +118,28 @@ Pick any boss pull to scan the raid DPS curve, death markers, and effective dama
 
 ### 5. Boss Journal & Loot Lookup
 
-Available even before importing a log. Covers **3 raids (23 bosses) and 29 dungeon sections (244 bosses), totaling 267 encounters and 2,038 items** verified for WoW Forever `1.60.1.71542`.
+Available even before importing a log. Covers **3 raids (23 bosses) and 29 dungeon sections (244 bosses), totaling 267 encounters and 2,038 items** verified for WoW Forever `1.60.1.71619`.
 
 - **Role guides**: Filter by Tank, Damage, or Healer. Raid "Watch out" notes stay synced between the desktop app and in-game addon. Sources are listed in [sources.json](src/guides/sources.json).
 - **Loot with drop chances**: Gear shows its chance per kill, worked out from public loot records and left blank where they are too few. 29 instances end with a list of what trash, rares and chests drop. [LOOT.md](docs/LOOT.md) explains the method, the sources and the gaps.
 - **Reverse loot search**: Search by item name or ID (e.g. `item:17075`) to find where it drops, then hover or click to inspect stats, effects, and set bonuses. In game, `/fl loot` with an item name or link does the same.
 - City of Dalaran currently lists 8 encounters (Mana Wraith stays hidden pending a confirmed kill log). Missing localized item names on Chinese clients can be filled in memory from a matching client cache or the optional [in-game probe](docs/PROBE.md).
 
-![Boss role guides in light theme](docs/screenshots/guide-en.png)
+![Role notes and a map for the Priestess of the Eclipse](docs/screenshots/guide-en.png)
 
 ![Boss journal loot search with item tooltip](docs/screenshots/loot-en.png)
 
 ![Marksmanship hunter gear and token hand-ins](docs/screenshots/best-en.png)
 
-### 6. Pull Comparison
+### 6. BiS gear and talent builds
+
+Pick a class, spec and faction to see a complete Phase 1 outfit. Select an item to trace a boss drop, token exchange, craft or quest. A token's drop rate applies to that token. Drag the [3D preview](docs/FITTING.md) to inspect the set from any angle.
+
+In **Talent builds**, choose PvE or PvP. Use the step controls to plan each point. Hover or focus a node for rank effects and prerequisites. The [source table](docs/TALENTS.md) covers all 28 profiles, including separate feral cat and bear builds.
+
+![Marksmanship hunter talents and the next recommended point](docs/screenshots/talents-en.png)
+
+### 7. Pull Comparison
 
 Under **Analysis**, switch between Breakdown, Events (`Ctrl+K` / `⌘K`), and Compare. After a wipe, **Compare with previous** in the overview and the review opens the pull next to the one before it. Compare equal pull durations first to inspect boss damage, healing received, net damage, and target switches, then compare full pulls to see how the finish played out. On single-boss fights with continuous HP samples, jump straight to the lowest HP point or first boss heal in replay.
 

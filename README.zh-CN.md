@@ -6,11 +6,11 @@
 
 一套专为《魔兽世界：无限》（1.60.1 / `_forever_`）做的免费开源工具，包含**游戏内插件**和**本地桌面复盘工具**。
 
-进本自动开战斗日志，打完 Boss 直接在游戏里看伤害、治疗、打断、死因，查掉落和掉落几率；需要深挖灭团原因时，打开桌面端或离线网页，就能查全团时间轴、转火分布、合剂药水、机制复盘和站位回放，还有一整晚的总结。纯本地运行，不用注册账号，也不会上传你的战斗日志。
+进副本自动记日志。灭团后，在游戏里看谁先倒、最后吃了哪些技能，也可以把简明攻略发到队伍里。想对比几次尝试，或回看当时的站位，再用桌面端打开这份日志。战斗记录只保存在本机。
 
-[**下载 Windows 安装包**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Setup-1.1.0-x64.exe) · [游戏内插件](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Addon-1.1.0.zip) · [免安装离线网页版](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Offline-1.1.0.zip) · [1.1.0 与校验值](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.1.0) · [问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
+[**下载 Windows 安装包**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Setup-1.3.0-x64.exe) · [游戏内插件](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Addon-1.3.0.zip) · [免安装离线网页版](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Offline-1.3.0.zip) · [1.3.0 与校验值](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.0) · [问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**主分支 1.2.2 正在实测。** 上方下载链接指向已发布的 1.1.0。打开 [BiS 配装](docs/BEST.md)，查看九职业 28 套推荐和获取路线。拖动面板中央的 3D 模型看整套外观，滚轮缩放，右键复位。游戏内输入 `/fl bis` 可在脱战后自动为自己的角色试穿整套，`/fl gear` 可查看身上装备。详见[更新记录](CHANGELOG.md)。
+**1.3.0 更新** · 战斗列表会自动匹配[首领和小怪头像](docs/ENEMIES.md)。在 [BiS 配装](docs/BEST.md)里可以旋转整套模型、切换待机动作。打开[推荐天赋](docs/TALENTS.md)，可以按顺序查看 51 点怎么分。查装备、天赋和攻略都不用先导入日志。
 
 ![主页界面：深穴、海加尔峰、奥妮克希亚的巢穴与五人地下城](docs/screenshots/home-zh.png)
 
@@ -20,16 +20,16 @@
 
 | 你想怎么用 | 下载哪个 | 说明 |
 | --- | --- | --- |
-| 只在游戏里自动记日志、看战报、查 Boss 攻略和掉落 | [`ForeverLens-Addon-1.1.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Addon-1.1.0.zip) | 解压到 `_forever_\Interface\AddOns\`，不装桌面端也能用 |
-| 实时追踪日志 + 站位回放 + 多把开荒对比复盘 | [`ForeverLens-Setup-1.1.0-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Setup-1.1.0-x64.exe) | Windows x64 桌面端，内置一键安装插件。Windows 拦下未签名的安装包时（智能应用控制），用下面的离线网页版，复盘功能一样，不用安装 |
-| 不想装软件，先试手感或偶尔导入旧日志看一眼 | [`ForeverLens-Offline-1.1.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Offline-1.1.0.zip) | 解压后用新版 Edge / Chrome 打开 `ForeverLens.html` |
+| 只在游戏里自动记日志、看战报、查 Boss 攻略和掉落 | [`ForeverLens-Addon-1.3.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Addon-1.3.0.zip) | 解压到 `_forever_\Interface\AddOns\`，不装桌面端也能用 |
+| 实时追踪日志 + 站位回放 + 多把开荒对比复盘 | [`ForeverLens-Setup-1.3.0-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Setup-1.3.0-x64.exe) | Windows x64 桌面端，内置一键安装插件。Windows 拦下未签名的安装包时（智能应用控制），用下面的离线网页版，复盘功能一样，不用安装 |
+| 不想装软件，先试手感或偶尔导入旧日志看一眼 | [`ForeverLens-Offline-1.3.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.0/ForeverLens-Offline-1.3.0.zip) | 解压后用新版 Edge / Chrome 打开 `ForeverLens.html` |
 
-> **插件只有一个版本了**：1.0 的独立版和配套版已经合并，用新的 `ForeverLens` 文件夹替换旧的就行。
+> Windows 安装包内的插件和单独下载的插件包相同。还在用 1.0 的话，两个旧版都能直接换成这个版本。
 
 ## 安装与上手
 
 1. **安装桌面端（可选）**
-   从 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.1.0)下载 `ForeverLens-Setup-1.1.0-x64.exe`（或[从源码构建](#windows)）。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前可先对照 `SHA256SUMS` 核对校验值。
+   从 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.0)下载 `ForeverLens-Setup-1.3.0-x64.exe`（或[从源码构建](#windows)）。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前可先对照 `SHA256SUMS` 核对校验值。
 2. **安装游戏内插件**
    先退出游戏，在桌面端「日志与快捷键」里点一键安装；或者手动把插件 ZIP 解压到 `_forever_\Interface\AddOns\`，确认目录结构是 `AddOns\ForeverLens\ForeverLens.toc`（别多套一层文件夹）。已装的插件较旧时，同一页可以点「更新插件」，旧文件夹会留在 `_forever_\Interface\` 里。手动升级时直接替换插件目录即可，`WTF` 里的个人设置会自动保留。
 3. **打开「高级战斗日志」**
@@ -49,16 +49,32 @@
 
 装好后在脱战状态输入 `/fl demo`，可以先拿示例战报逛一圈（再输一次关闭示例）。
 
-- **战报（`/fl`）**：最上面是这一场最要紧的一件事，例如 3 人在 8 秒内阵亡、死于哪个技能，下面是全队数字和排名。六人以内的小队换成一张表，每人一行。点数字或队员的名字看技能明细。
-- **阵亡**：倒地前每一下掉了多少血，中间补回来多少。
-- **掉落（`/fl loot`）**：每个首领掉什么、几率多少，后面还有小怪、稀有和宝箱。可以搜物品名，可以按住 Shift 点物品填进搜索框，也可以在 `/fl loot` 后面贴物品链接。
-- **攻略（`/fl guide`）**：先看开打前要记住的几条，再看坦克、输出、治疗各自要做的事。
-- **自动记日志和战后速览卡**：进团本和五人本自动记录。打完首领，右侧弹出结果、最先阵亡的人和排名，15 秒后收起。
-- **设置与常用命令**：深色和浅色，70%–135% 缩放，隐藏队员名字（`/fl settings`），`/fl icon` 开关小地图按钮，`/fl status` 看日志状态，`/fl reset` 恢复窗口位置。更多命令见[插件指南](docs/ADDON.md)。
+- **战斗列表和战报**（`/fl`）会显示这场战斗对应的首领或小怪。点队员名字或统计数字，能看到具体技能。
+- **阵亡**按时间列出倒地前吃到的伤害和治疗。
+- **掉落图鉴**（`/fl loot`）可以查首领、小怪、稀有和宝箱掉落。搜名字或贴物品链接，鼠标移到装备上就能看属性。
+- **首领攻略**（`/fl guide`）按坦克、输出、治疗分开写。想在开怪前提醒队友，可以复制简明攻略，也可以直接发到队伍或团队。
+- **BiS 配装**（`/fl bis`）脱战后自动给当前角色试穿整套装备。拖动旋转，滚轮缩放，点「普通待机」或「战斗待机」切换动作。
+- **推荐天赋**（`/fl talents`）并排展示三棵天赋树。选 PvE 或 PvP，悬停看效果、前置条件和加点顺序。
+- **设置**（`/fl settings`）里可以把默认的 3D 头像改为 2D 图标，也能换主题、调大小或隐藏姓名。输入 `/fl status` 查看日志状态。其他命令见[插件指南](docs/ADDON.md)。
 
 ![游戏内插件战报概览](docs/screenshots/addon-zh.png)
 
 ![插件 BiS 配装和获取路线，使用演示数据离线渲染](docs/screenshots/addon-best-zh.png)
+
+![插件里的三棵天赋树和推荐加点顺序](docs/screenshots/addon-talents-zh.png)
+
+<details>
+<summary>更多插件截图</summary>
+
+![战斗总览](docs/screenshots/addon-overview-zh.png)
+
+![阵亡经过](docs/screenshots/addon-deaths-zh.png)
+
+![首领攻略](docs/screenshots/addon-guide-zh.png)
+
+![掉落图鉴](docs/screenshots/addon-loot-zh.png)
+
+</details>
 
 ## 桌面端与离线网页：把灭团看明白
 
@@ -109,13 +125,21 @@
 - **物品反查掉落**：直接搜装备名或编号（如 `物品：17075`），就能反查哪个 Boss 掉、鼠标悬停看属性和套装加成；游戏里用 `/fl loot` 加物品名或链接也一样。
 - 达拉然城目前列出 8 场（法力怨魂暂隐藏待独立击杀数据确认）；如有缺失的中文物品名，可用同版本缓存或可选的[物品核对插件](docs/PROBE.md)在当前窗口临时补全。
 
-![浅色模式下的首领职责攻略](docs/screenshots/guide-zh.png)
+![月蚀女祭司的职责攻略和场地示意图](docs/screenshots/guide-zh.png)
 
 ![首领图鉴掉落查询与装备属性悬浮窗](docs/screenshots/loot-zh.png)
 
 ![射击猎 BiS 清单、兑换路线与凭证掉率](docs/screenshots/best-zh.png)
 
-### 6. 多把尝试对比
+### 6. BiS 配装和推荐天赋
+
+选好职业、专精和阵营，点装备就能查掉落、兑换、制作或任务路线。需要先拿凭证的装备，会单独标明凭证掉率。拖动[试衣间](docs/FITTING.md)中央的角色，可以从不同角度看整套外观。
+
+切到「推荐天赋」，选 PvE 或 PvP，用上一步、下一步查看每一点怎么投。鼠标悬停或用 Tab 聚焦到天赋上，可以查看各级效果和前置条件。九个职业共 28 组方案，猫德和熊德分开列，详见[加点与来源](docs/TALENTS.md)。
+
+![射击猎的推荐天赋和下一点的位置](docs/screenshots/talents-zh.png)
+
+### 7. 多把尝试对比
 
 在「数据分析」里可切换统计明细、事件查找和尝试对比。灭团后，总览和机制复盘里的「和上一次对比」直接拿同一首领的上一把作参照。先按「相同时长」对比两把的 Boss 承伤、回血与净伤害，配合「目标伤害」查转火变化，再切「各自整场」看收尾阶段。单首领有连续血量采样时，还能点「首领血量」跳到最低血量或首次回血前 3 秒回放。
 

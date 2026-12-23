@@ -14,7 +14,9 @@ type Props = {
   choose: (slot: number) => void
 }
 
-function Model({ en, art, hero, profile, outfit, horde, selected, choose, preset, select, view, large, toggle }: Props & {
+function Model({ combat, choosePose, en, art, hero, profile, outfit, horde, selected, choose, preset, select, view, large, toggle }: Props & {
+  combat: boolean
+  choosePose: (combat: boolean) => void
   preset: number
   select: (model: number) => void
   view: View
@@ -48,6 +50,9 @@ function Model({ en, art, hero, profile, outfit, horde, selected, choose, preset
   useLayoutEffect(() => {
     void controller.current?.equip(outfit, body, ranged)
   }, [outfit, body, ranged, cpu])
+  useLayoutEffect(() => {
+    controller.current?.pose(combat)
+  }, [combat, cpu])
   return (
     <div className="fit-model" data-status={status}>
       <img className="fit-scenery" src={art} alt="" draggable={false} />
@@ -60,6 +65,10 @@ function Model({ en, art, hero, profile, outfit, horde, selected, choose, preset
         <img className="best-figure" src={hero} alt={en ? 'Class illustration' : '职业立绘'} />
         <div role="status" className="fit-wait">{en ? '3D unavailable · /fl bis in game' : '3D 暂不可用 · 游戏内输入 /fl bis'}</div>
       </>}
+      <div className="fit-poses" role="group" aria-label={en ? 'Stance' : '待机动作'}>
+        <button type="button" aria-pressed={!combat} onClick={() => choosePose(false)}>{en ? 'Idle' : '普通待机'}</button>
+        <button type="button" aria-pressed={combat} onClick={() => choosePose(true)}>{en ? 'Combat' : '战斗待机'}</button>
+      </div>
       <div className="fit-actions">
         <button type="button" onClick={() => controller.current?.reset()} title={reset} aria-label={reset}><RotateCcw /></button>
         <button type="button" onClick={toggle} aria-label={size} title={size}>{large ? <X /> : <Maximize2 />}</button>
@@ -89,6 +98,7 @@ function Model({ en, art, hero, profile, outfit, horde, selected, choose, preset
 
 export function FittingRoom(props: Props) {
   const [preset, select] = useState(0)
+  const [combat, choosePose] = useState(false)
   const [large, expand] = useState(false)
   const view = useRef(initialView())
   const pane = useRef<HTMLDialogElement>(null)
@@ -105,7 +115,7 @@ export function FittingRoom(props: Props) {
     expand(!large)
     if (large) requestAnimationFrame(() => holder.current?.querySelector('canvas')?.focus({ preventScroll: true }))
   }
-  const model = <Model {...props} preset={preset} select={select} view={view.current} large={large} toggle={toggle} />
+  const model = <Model {...props} combat={combat} choosePose={choosePose} preset={preset} select={select} view={view.current} large={large} toggle={toggle} />
   return <div className="fit-holder" ref={holder}>
     {large ? <dialog ref={pane} className="fit-large" aria-label={props.en ? '3D outfit preview' : '3D 配装预览'}
       onClick={(e) => { if (e.target === pane.current) toggle() }}

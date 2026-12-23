@@ -1,30 +1,50 @@
 # Changelog · 更新记录
 
+## 1.3.0 · 2026-12-24 · Enemy portraits, BiS and talent builds / 敌人头像、毕业配装和推荐天赋
+
+- Identify the enemy in a pull, including packs and wipes. The fight list and journal now show animated portraits by default. Choose still icons in settings. Four Barrow Deeps encounters keep their journal icons in the offline viewer.
+- Preview a complete Phase 1 outfit on a rotatable model. Choose idle or combat ready, then select an item to trace its drop or exchange. All 28 profiles have their own artwork.
+- Follow a 51-point PvE or PvP build for each profile. Hover over a talent for ranks and requirements. Three full trees replace the character illustration. The old My Gear shortcut opens BiS.
+- Use `/fl guide` to copy a short briefing or send it to your group. A message goes out only when you click Send. Hovering over sidebar buttons now keeps the labels readable.
+
+### 中文说明
+
+- 首领战、小怪和团灭记录会按场次匹配头像。默认显示 3D 模型，设置里可换成 2D 图标。深穴有四场暂时保留原头像。
+- 九个职业共 28 套第一阶段 BiS 配装。拖动模型看整套外观，点普通待机或战斗待机切换动作，选中装备查掉落和获取方式。
+- 插件里移除了「我的装备」，原命令 `/fl gear` 会打开 BiS。推荐天赋用三棵完整的天赋树展示 PvE 和 PvP 的 51 点分配。悬停看效果和前置条件，点箭头看顺序。
+- 输入 `/fl guide` 可复制简明攻略，也能点一下直接发到小队、团队或副本频道。修复了按钮悬停时背景过亮的问题。
+
 ## 1.2.2 · 2026-12-24 · Interactive 3D fitting room / 整套试穿
+
+Drag the full BiS outfit on the character sheet in the app or offline HTML. Switch between 18 display models and inspect melee or ranged weapons. In game, the addon fits the set automatically on your own character outside combat. Reset restores the preview. Your equipment stays unchanged.
 
 - 桌面端和离线网页在装备栏中央直接展示所选 BiS。支持九个种族的两种体型、拖动旋转、滚轮缩放和放大查看。点选远程武器可切换手持外观。
 - 游戏内脱战后打开 `/fl bis`、切换专精或更改阵营时，插件自动在当前角色模型上试穿整套。可以还原或单独试穿。外观加载期间保留立绘，进入战斗即停止试穿。
 
-Drag the full BiS outfit on the character sheet in the app or offline HTML. Switch between 18 display models and inspect melee or ranged weapons. In game, the addon fits the set automatically on your own character outside combat. Reset restores the preview. Your equipment stays unchanged.
-
 ## 1.2.1 · 2026-12-24 · Character sheet and spec artwork / 角色面板与专精原画
+
+The app and addon now share a character sheet with distinct banners for 28 builds. Pick a slot to trace the item's source. Desktop retains the searchable list and shows class artwork offline. Use `/fl bis` in game to preview one item or a full set on your character outside combat. Drag to rotate, scroll to zoom and right-click to recenter. The addon sidebar also opens your equipment and talents directly.
 
 - BiS 默认按角色面板排列。防具和饰品分列两侧，武器在下方，选中装备即可查看来源。桌面端可切到列表，跨专精搜索自动列出结果。
 - 九职业 28 套配装各有对应的天赋背景，猫、熊分开。桌面端和离线网页展示职业立绘。插件在脱战后可用自己的角色预览单件或整套外观，支持旋转、缩放和还原。进入战斗或模型不可用时显示立绘。
 - 插件侧栏、导航、战报和掉落页沿用桌面端的图标、配色和层级。我的装备与天赋可以从侧栏直接打开。
 
-The app and addon now share a character sheet with distinct banners for 28 builds. Pick a slot to trace the item's source. Desktop retains the searchable list and shows class artwork offline. Use `/fl bis` in game to preview one item or a full set on your character outside combat. Drag to rotate, scroll to zoom and right-click to recenter. The addon sidebar also opens your equipment and talents directly.
-
 ## 1.2.0 · 2026-12-24 · Gear, talents and BiS / 装备、天赋和毕业推荐
+
+Both apps include Phase 1 targets for all nine classes, item sources and rank-by-rank talent previews. The addon compares the local player's gear and supports a dressing room outside combat. Desktop previews separate base stats from enchants at pull. Updated loot estimates retain unknowns and distinguish tokens from rewards. Camping buffs now explain how another buff can suppress their benefit.
 
 - 桌面端和游戏内新增 P1 配装，覆盖 9 个职业的 27 系天赋。野性分猫和熊，另有生存猎、戒律牧的团本前清单。每件装备都能查获取方式，套装从掉落凭证追到任务。
 - 战报和回放的装备与天赋可悬停或键盘聚焦。装备区分基础属性、开战时附魔和临时效果。露营光环注明同类增益覆盖规则。
 - 插件新增 /fl bis、/fl gear、天赋查看和脱战试穿。增加离线属性提示，优化战报数值和掉落列表。使用当前客户端名称，缺少正式译名的项目标明暂译。
 - 刷新地下城掉落样本，区分一张配方和任意配方、凭证和成品。存疑几率留空。同步守望者的储物箱拾取条件和特定生物套装加成的远程说明。
 
-Both apps include Phase 1 targets for all nine classes, item sources and rank-by-rank talent previews. The addon compares the local player's gear and supports a dressing room outside combat. Desktop previews separate base stats from enchants at pull. Updated loot estimates retain unknowns and distinguish tokens from rewards. Camping buffs now explain how another buff can suppress their benefit.
-
 ## 1.1.0 · 2026-12-23 · New addon look, drop chances, the evening at a glance / 插件新界面、掉落几率与整晚总结
+
+### Highlights
+
+- **Addon**: a new look that opens every fight with what mattered most and gives small groups one table, drop chances for boss loot, item search by name or by Shift-clicking an item, trash, rares and chests for 29 instances, a switch for advanced logging, results that survive /reload, and a log that keeps running for five minutes after you leave. One file replaces the Store and companion editions.
+- **Desktop**: a page for the whole evening with every attempt, the time spent and the five deadliest abilities; the newest logs on the home page; two members' logs of the same pull counted once; boss fights without an end marker kept, with a kill marked as estimated; the boss's health after a wipe and the closest attempt; hits under crowd control no longer held against a member; absorbs in the healing ranking; exports about a fifth of the size; three text sizes; a question before unsaved work is lost; and an app that also works from a path with a small drive letter such as `d:\`, without a 160 MB copy of the installer left behind. Logs saved by 1.1.0 do not show up in 1.0.2. They are back once 1.1.0 is installed again.
+- **Loot data**: chances per kill from public loot records (EG Link, Forever Drop Tables), 41 wrong entries removed, missing raid epics, belts, bracers, tribute items and shared recipes added. 2,038 items and 3,744 boss drops in all.
 
 **One addon file for every channel. Update both the addon and the desktop app. / 插件只剩一个文件，插件和桌面端都要更新。**
 
@@ -68,13 +88,13 @@ Both apps include Phase 1 targets for all nine classes, item sources and rank-by
 - 九套 60 级地下城套装的每一件都能查到出处。更正或补上 127 件物品的耐久度。
 - 现在共 2,038 种物品、3,744 条首领掉落。
 
+## 1.0.2 · 2026-12-23 · Boss results, shields and names / 首领胜负、护盾与姓名
+
 ### Highlights
 
-- **Addon**: a new look that opens every fight with what mattered most and gives small groups one table, drop chances for boss loot, item search by name or by Shift-clicking an item, trash, rares and chests for 29 instances, a switch for advanced logging, results that survive /reload, and a log that keeps running for five minutes after you leave. One file replaces the Store and companion editions.
-- **Desktop**: a page for the whole evening with every attempt, the time spent and the five deadliest abilities; the newest logs on the home page; two members' logs of the same pull counted once; boss fights without an end marker kept, with a kill marked as estimated; the boss's health after a wipe and the closest attempt; hits under crowd control no longer held against a member; absorbs in the healing ranking; exports about a fifth of the size; three text sizes; a question before unsaved work is lost; and an app that also works from a path with a small drive letter such as `d:\`, without a 160 MB copy of the installer left behind. Logs saved by 1.1.0 do not show up in 1.0.2. They are back once 1.1.0 is installed again.
-- **Loot data**: chances per kill from public loot records (EG Link, Forever Drop Tables), 41 wrong entries removed, missing raid epics, belts, bracers, tribute items and shared recipes added. 2,038 items and 3,744 boss drops in all.
-
-## 1.0.2 · 2026-12-23 · Boss results, shields and names / 首领胜负、护盾与姓名
+- **Addon**: boss kills and wipes are linked again (the client writes "(!) " before boss names), names stay after members leave, deaths show health before each hit and which creature dealt it, ranks are easier to read. It also names patch 1.60.2, so patch day does not mark it as out of date.
+- **Desktop**: logs from the Americas and from half-hour time zones can be read. A minus sign in the time zone made earlier versions refuse the whole log. Damage on enemy shields counts for its dealer and every shield is listed. Reports saved or exported with an earlier version keep their old numbers. Import the log again in 1.0.2 to update them. Mechanic hits include boss abilities that the log does not credit to an enemy. Unavoidable hits are no longer put on a member. Falls and hits without a source carry one name everywhere. Leaving a guide card that was opened from a review tip no longer empties the whole page. Trash fights are no longer titled after a mind-controlled member. Rulings survive a new scan. Reports are exported without names, realms, dates and log file names unless you choose otherwise. An older companion addon can be updated from the app. The English interface no longer shows Chinese while a log is imported. The copy buttons and the full-screen replay work.
+- **Loot and guides**: 33 vendor patterns removed from 40 dungeon bosses, six raid guides corrected, and each guide shows when it was last checked.
 
 **Update both the addon and the desktop app. / 插件和桌面端都要更新。**
 
@@ -108,19 +128,14 @@ Both apps include Phase 1 targets for all nine classes, item sources and rank-by
 - 按近期热修和实战记录更正 6 篇团本攻略：阿拉罗的复苏、腐朽古树、希尔维斯翠丝与风暴怨灵、深渊者加拉里斯、萨亚德的折磨、德利纳尔·歌木。
 - 每篇攻略显示自己的核对日期。
 
-### Highlights
-
-- **Addon**: boss kills and wipes are linked again (the client writes "(!) " before boss names), names stay after members leave, deaths show health before each hit and which creature dealt it, ranks are easier to read. It also names patch 1.60.2, so patch day does not mark it as out of date.
-- **Desktop**: logs from the Americas and from half-hour time zones can be read. A minus sign in the time zone made earlier versions refuse the whole log. Damage on enemy shields counts for its dealer and every shield is listed. Reports saved or exported with an earlier version keep their old numbers. Import the log again in 1.0.2 to update them. Mechanic hits include boss abilities that the log does not credit to an enemy. Unavoidable hits are no longer put on a member. Falls and hits without a source carry one name everywhere. Leaving a guide card that was opened from a review tip no longer empties the whole page. Trash fights are no longer titled after a mind-controlled member. Rulings survive a new scan. Reports are exported without names, realms, dates and log file names unless you choose otherwise. An older companion addon can be updated from the app. The English interface no longer shows Chinese while a log is imported. The copy buttons and the full-screen replay work.
-- **Loot and guides**: 33 vendor patterns removed from 40 dungeon bosses, six raid guides corrected, and each guide shows when it was last checked.
-
 ## 1.0.1 · 2026-12-22 · Desktop addon detection / 桌面端插件识别修复
 
 **Update the Windows app only.** Both addon editions and the offline viewer remain at 1.0.0.
 
+- The desktop app recognizes both the standalone and companion addons. It identifies mixed installations and names the first missing, unreadable or changed file. Rechecking leaves the installed files untouched.
+
 **只需更新 Windows 桌面端。** 新手盒子独立插件、桌面配套插件和离线网页版均保持 1.0.0。
 
-- The desktop app recognizes both the standalone and companion addons. It identifies mixed installations and names the first missing, unreadable or changed file. Rechecking leaves the installed files untouched.
 - 修复桌面端误报新手盒子等渠道安装的独立插件。设置页会显示独立版或配套版，遇到混装、文件缺失或暂时无法读取时给出具体提示。重新检查不会覆盖插件。
 
 ## 1.0.0 · 2026-12-22 · First public release / 首个公开正式版

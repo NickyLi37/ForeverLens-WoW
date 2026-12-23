@@ -1,5 +1,7 @@
 # Contributing · 参与开发
 
+Write the README, changelog and GitHub release notes in English first. Put Chinese summaries below the English or in the linked Chinese README. Publish dark screenshots with sample data. Follow the [release checklist](docs/RELEASE.md#publication-language-and-images).
+
 ForeverLens is open for contributions. Report bugs with the built-in demo or synthetic fixtures. Contributions should keep the app genuinely local-first—no web account, no game-client modification, and no required cloud backend. Everything targets **World of Warcraft: Forever (project 18)** only. Keep evidence transparent, guidance short and actionable, and make sure real player identities, ratings, automatic chat announcements, and personal data stay out of the repository.
 
 1. Start from a clean checkout and follow the [Windows build steps](README.md#build-on-windows) or the [Mac steps](README.md#build-on-macos) (see [Testing](TESTING.md) for the full verification flow).

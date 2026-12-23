@@ -57,6 +57,15 @@ export function bestItems(set: BestProfile, horde: boolean, prep = false) {
   const ids = (prep && set.prep) || set.items
   return ids.map((id) => horde ? best.horde[id] ?? id : id)
 }
+// Client AnimationData IDs used by both the native preview and the offline rig.
+export function readyStance(id: number) {
+  const gear = item(id)
+  if (!gear) return 25
+  if (gear.kind === 202) return 29 // bow
+  if (gear.kind === 203 || gear.kind === 218) return 48 // gun or crossbow
+  if (gear.kind === 206 || gear.kind === 210) return 28 // polearm or staff
+  return gear.type === 17 ? 27 : 26
+}
 export function slotLabel(index: number, locale: Locale) {
   const label = slots[bestSlots[index]]
   return bestLabel([label.zh, label.en], locale)

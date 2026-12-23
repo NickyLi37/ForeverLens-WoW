@@ -16,6 +16,7 @@ import type { Actor } from './model.ts'
 
 export type BestChoice = {
   profile: string
+  pvp?: boolean
   prep?: boolean
   horde?: boolean
   search?: string

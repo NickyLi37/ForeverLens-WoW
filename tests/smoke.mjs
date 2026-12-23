@@ -400,8 +400,22 @@ try {
     (t) => Math.abs(Number(document.querySelector('.transport input')?.value) - t - 5) < 0.01,
     paused,
   )
+  assert.equal(await page.locator('header nav button').count(), 8)
+  await click('header nav [data-page=talents]')
+  await click('.plan-page [data-class="1485"]')
+  await click('.plan-page [data-profile="hunter/marksmanship"]')
+  assert.match(await at('.plan-summary').innerText(), /7\/39\/5/)
+  await click('.plan-page .best-switch button:has-text("PvP")')
+  assert.match(await at('.plan-summary').innerText(), /0\/40\/11/)
+  await click('header nav [data-page=best]')
+  await at('.best-switch [data-profile="hunter/marksmanship"][aria-pressed=true]').waitFor()
+  await at('.fit-model[data-status=ready] canvas').waitFor()
+  await click('.fit-poses button:last-child')
+  await at('.fit-poses button:last-child[aria-pressed=true]').waitFor()
+  await click('.fit-poses button:first-child')
+  await at('.fit-poses button:first-child[aria-pressed=true]').waitFor()
+  console.log('PASS talent modes, shared BiS profile and both model stances')
   await nav('数据分析')
-  assert.equal(await page.locator('header nav button').count(), 7)
   assert.equal(await page.locator('.analysis-tools button').count(), 3)
   await click('[data-tool=compare]')
   await at('header nav [data-page=analysis][aria-current=page]').waitFor()
@@ -695,8 +709,12 @@ try {
     await app.evaluate(({ session, app }, { file, partition }) => {
       const source = partition ? session.fromPartition(partition) : session.defaultSession
       app.testDownload = new Promise((resolve) => {
-        const timer = setTimeout(() => resolve('did not start'), 12000)
+        // A full offline replay includes the 3D library. Starting a download
+        // and finishing the write are separate events, especially on Windows.
+        const starting = setTimeout(() => resolve('did not start'), 12000)
         source.once('will-download', (_e, item) => {
+          clearTimeout(starting)
+          const timer = setTimeout(() => resolve('write did not finish'), 90000)
           app.testName = item.getFilename()
           item.setSavePath(file)
           item.once('done', (_event, state) => {
@@ -903,6 +921,12 @@ try {
   await press('button[title="使用帮助"]')
   assert.match(await seen('dialog .prose').innerText(), /EG Link（.+CC BY 4\.0）和 Forever Drop Tables（CC BY-SA 4\.0）/)
   await press('dialog [title^="关闭"]')
+  await press('header nav [data-page=talents]')
+  await press('.plan-page [data-class="1485"]')
+  await press('.plan-page [data-profile="hunter/marksmanship"]')
+  await seen('.plan-grid button[data-spell] img').waitFor()
+  assert.equal(await reader.locator('.plan-grid button[data-spell] img').count(), 50)
+  assert.deepEqual(await holes(), [])
   // A log added here brings names and dates of its own. The next export drops those too.
   await seen('input[type=file]').setInputFiles({
     name: 'WoWCombatLog-010126_235945.txt',

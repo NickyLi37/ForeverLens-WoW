@@ -1,3 +1,4 @@
+import { EnemyPortrait } from './EnemyPortrait.tsx'
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   Check,
@@ -5,14 +6,12 @@ import {
   ChevronRight,
   ClipboardCopy,
   Clock3,
-  Skull,
   Target,
   X,
 } from 'lucide-react'
 import { AbilityIcon } from './Ability.tsx'
 import { abilityName } from './abilityNames.ts'
 import { clock, fightLength } from './analysis.ts'
-import { bossIcon } from './art.ts'
 import { InstanceArt } from './InstanceBook.tsx'
 import { currentLocale } from './locale.ts'
 import { useNavStrip } from './NavStrip.tsx'
@@ -275,7 +274,6 @@ function BossLine({ row, en, open }: { row: NightBoss; en: boolean; open: Open }
   const last = pulls[pulls.length - 1].fight
   const kills = pulls.filter(({ fight }) => fight.result === 'kill')
   const guess = !!kills.length && kills.every(({ fight }) => fight.inferred)
-  const portrait = bossIcon(last)
   return (
     <li
       className="nt-boss"
@@ -283,7 +281,7 @@ function BossLine({ row, en, open }: { row: NightBoss; en: boolean; open: Open }
       data-state={state}
       data-long={pulls.length > 3 ? '' : undefined}
     >
-      {portrait ? <img className="boss-image" src={portrait} alt="" /> : <Skull />}
+      <EnemyPortrait className="boss-image" fight={last} />
       <div className="nt-who">
         <button
           className="nt-name"

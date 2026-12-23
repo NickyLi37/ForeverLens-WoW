@@ -3,7 +3,7 @@ import { currentLocale } from './locale.ts'
 import type { Fight, Parsed } from './model.ts'
 import { nameless } from './nameless.ts'
 import { pack, unpack } from './pack.ts'
-import { picturesOf } from './slim.ts'
+import { reportPictures } from './slim.ts'
 declare const WORKER_JS: string
 /** `nameless` marks a report exported without names. Its times count from the first pull. */
 export type Book = Parsed & {
@@ -113,7 +113,7 @@ function shell() {
 export function exportSizes(books: Book[]): Record<Profile, number> {
   const { head, pictures, code, license } = shell()
   const fights = books.flatMap((b) => b.fights)
-  const keep = picturesOf(fights)
+  const keep = reportPictures(fights)
   let rows = 0
   for (const f of fights)
     rows += f.actors.reduce((n, a) => n + a.samples.length, f.events.length)
@@ -133,7 +133,7 @@ export async function saveBook(
   for (let i = 0; i < buf.length; i += 0x6000)
     chunks.push(btoa(String.fromCharCode(...buf.subarray(i, i + 0x6000))))
   const { head, pictures, code, license } = shell()
-  const keep = wanted === 'slim' && picturesOf(books.flatMap((b) => b.fights))
+  const keep = wanted === 'slim' && reportPictures(books.flatMap((b) => b.fights))
   const art = pictures.filter((p) => !keep || keep.has(key(p))).map((p) => p.outerHTML)
   const locale = currentLocale()
   const text = locale === 'en' ? 'Opening local combat data…' : locale === 'zh-TW' ? '正在讀取本機戰鬥資料…' : '正在读取本地战斗数据…'

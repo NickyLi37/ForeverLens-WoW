@@ -297,7 +297,18 @@ class Model:
         self.texlu = un("<%dH" % h[32], b, h[33])
         self.geos = [un("<12H", s, j[8] + 48 * i) for i in range(j[7])]
         self.layers = [un("<BBh10H", s, j[10] + 24 * i) for i in range(j[9])]
-        self.seq = un("<%dh" % h[9], b, h[10])
+        self.sequences = self.anchors = b
+        # Some NPC races share an external skeleton. The three payloads
+        # use their own origins for sequence, bone and attachment offsets.
+        if "SKID" in a:
+            skel = dict(chunks(blob(asset("skel", ints(a["SKID"])[0]))))
+            self.sequences = skel["SKS1"]
+            self.anchors = skel["SKA1"]
+            self.b = b = skel["SKB1"]
+            h[7:11] = un("<4I", self.sequences, 8)
+            h[11:13] = un("<2I", b, 0)
+            h[60:62] = un("<2I", self.anchors, 0)
+        self.seq = un("<%dh" % h[9], self.sequences, h[10])
         self.bones = []
         grip = set()
         for i in range(h[11]):
@@ -324,7 +335,7 @@ class Model:
         self.bones = np.array(self.bones)
         self.mounts = {}
         for i in range(h[60]):
-            k, index, _, x, y, z = un("<IHH3f", b, h[61] + 40 * i)
+            k, index, _, x, y, z = un("<IHH3f", self.anchors, h[61] + 40 * i)
             off = np.eye(4)
             off[:3, 3] = [x, y, z]
             self.mounts[k] = self.bones[index] @ off
