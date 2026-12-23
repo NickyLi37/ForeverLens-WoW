@@ -18,7 +18,7 @@ ForeverLens is a free, standalone addon for World of Warcraft: Forever (1.60.1).
 
 After a boss fight
 - Report (/fl): damage, healing, damage taken, interrupts, dispels and deaths of every pull. Click a member for the spells behind the number.
-- Deaths: who fell first, to what, and the last five seconds before it, with health lost and healed.
+- Deaths: who fell first, to what, and the last hits before it, with health lost and healed.
 - Glance card: result, first deaths and top numbers on the right of your screen, gone after 15 seconds.
 
 Before a boss fight
@@ -68,7 +68,7 @@ ForeverLens 无限战纪是《魔兽世界：无限》（1.60.1）的免费独�
 
 打完首领
 - 战报（/fl）：每一把的伤害、治疗、承伤、打断、驱散和阵亡。点队员的名字看他用了什么技能。
-- 阵亡：谁先倒、死于什么，倒地前 5 秒每一下掉了多少血、补回来多少。
+- 阵亡：谁先倒、死于什么，倒地前每一下掉了多少血、补回来多少。
 - 战后速览卡：在屏幕右侧显示结果、最先阵亡的人和排名，15 秒后自动收起。
 
 开打前
@@ -116,7 +116,7 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 
 《魔獸世界：無限》（1.60.1）的免費獨立外掛。
 
-- 戰報（/fl）：每一次首領戰的傷害、治療、承傷、中斷、驅散和陣亡。點隊員的名字看技能，陣亡頁列出倒地前 5 秒的經過。
+- 戰報（/fl）：每一次首領戰的傷害、治療、承傷、中斷、驅散和陣亡。點隊員的名字看技能，陣亡頁列出倒地前的經過。
 - 掉落（/fl loot）：每個首領掉什麼、機率多少。可以搜尋物品名稱，也可以按住 Shift 點物品直接查。
 - 攻略（/fl guide）：先看開打前要記住的幾條，再看坦克、輸出、治療各自要做的事。
 - 進團隊副本或地城自動開始記錄戰鬥日誌，離開後停止。進階戰鬥日誌可以直接在外掛裡開啟。

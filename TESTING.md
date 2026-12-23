@@ -1,8 +1,8 @@
 # Testing · 测试说明
 
-Run tests from a clean Windows x64 checkout in a short directory path—no real combat logs, game installation, external AI service, or GitHub token are required. Never point automated tests at a personal game, Electron, or browser profile. Desktop suites launch with a temporary user-data directory and hidden windows, model tests talk to a local loopback mock, and browser checks default to Microsoft Edge (set `FL_BROWSER` to use another local Chromium binary).
+Run tests from a clean Windows x64 checkout in a short directory path—no real combat logs, game installation, external AI service, or GitHub token are required. Never point automated tests at a personal game, Electron, or browser profile. Desktop suites launch with a temporary user-data directory and hidden windows. On Windows they need a free screen area of at least 1316 by 840 pixels. Model tests talk to a local loopback mock, and browser checks default to Microsoft Edge (set `FL_BROWSER` to use another local Chromium binary).
 
-建议在 Windows x64 的短路径下使用全新检出执行测试。所有常规测试均使用合成日志与独立临时目录，模型测试仅访问本地模拟服务，切勿将真实日志放进测试目录。以下命令基于 PowerShell、Node.js 24 LTS、npm、Python 3.11+ 和 Git。
+建议在 Windows x64 的短路径下使用全新检出执行测试。所有常规测试均使用合成日志与独立临时目录，模型测试仅访问本地模拟服务，切勿将真实日志放进测试目录。桌面测试要求 Windows 屏幕的可用区域不小于 1316 × 840 像素。以下命令基于 PowerShell、Node.js 24 LTS、npm、Python 3.11+ 和 Git。
 
 The same suites run on an Apple silicon Mac. See [macOS (Apple silicon)](#macos-apple-silicon) for the commands and for what a Mac cannot check. 同一套测试也能在 Apple 芯片的 Mac 上运行，命令和限制见下文。
 
@@ -43,7 +43,7 @@ After a clean Full Art build, run `npm.cmd run screenshots` to refresh the [desk
 
 ## On GitHub · 自动检查
 
-[`check.yml`](.github/workflows/check.yml) runs on every push to main and on pull requests, with read access only. Linux: type check, unit tests, build, addon scenarios and both audits. Windows: build and the smoke test. A last job fails when `dist/ForeverLens.html` differs between the two systems by a single byte. The other suites on this page run on your own computer. A version tag also runs `package` and `verify:desktop` on Windows, see the [release checklist](docs/RELEASE.md#build-and-provenance-on-github).
+[`check.yml`](.github/workflows/check.yml) runs on every push to main or a release branch and on pull requests, with read access only. Linux: type check, unit tests, build, addon scenarios and both audits. Windows: build and the smoke test. A last job fails when `dist/ForeverLens.html` differs between the two systems by a single byte. The other suites on this page run on your own computer. A release branch and a version tag also run `package`, `verify:desktop`, `release:full` and the installation test on Windows, see the [release checklist](docs/RELEASE.md#build-and-provenance-on-github).
 
 ## Totals of a real log · 用真实日志核对
 
@@ -68,7 +68,7 @@ npm.cmd run test:addon:layout
 
 The harness builds the addon and runs [`tests/addon/spec.lua`](tests/addon/spec.lua) under both Lua 5.1 and Lua 5.4, testing the client/project gate, mock frames, login inside an instance, log ownership across UI reloads, throttling, minimap drawers and delayed libraries, the six report pages, the fight list, the glance card and its three modes, loot paging and the gated chat link, the desktop link, combat lockdown rules, encounter matching, themes, guides/alerts, post-combat stats, incomplete death recaps, and rejection of three unsupported project IDs. It forces `LC_CTYPE=C` so Lua's `%c` pattern operates byte-wise instead of tripping over UTF-8 Chinese characters on macOS. Keep in mind that mocked APIs cannot replace testing Blizzard's protected fields, font rendering, or live client event ordering in game.
 
-The [addon preview](tests/addonPreview.mjs) collects real Lua frame positions from the [mock client](tests/addon/preview.py), reads the generated TGA files, and renders 23 scenes in Simplified Chinese and English in both themes, or 460 views across ten locales with `--locales`, under `test-results/addon/`. Set `PYTHON` to the interpreter containing Lupa and `FL_BROWSER` to your local Chromium executable if needed. The optional `--docs` flag refreshes the ten addon previews alongside the sixteen desktop captures. All use synthetic fixtures. Real WoW typography, protected APIs, minimap drawers and combat behavior require in-game checks.
+The [addon preview](tests/addonPreview.mjs) collects real Lua frame positions from the [mock client](tests/addon/preview.py), reads the generated TGA files, and renders 23 scenes in Simplified Chinese and English in both themes, or 460 views across ten locales with `--locales`, under `test-results/addon/`. Set `PYTHON` to the interpreter containing Lupa and `FL_BROWSER` to your local Chromium executable if needed. The optional `--docs` flag refreshes the ten addon previews alongside the eighteen desktop captures. All use synthetic fixtures. Real WoW typography, protected APIs, minimap drawers and combat behavior require in-game checks.
 
 ## Submission kit · 上架材料
 
@@ -92,13 +92,13 @@ npm.cmd run verify:desktop
 python.exe scripts/release.py --verify-only
 ```
 
-`package` re-runs type, unit, smoke, and workflow suites, builds the NSIS installer, and verifies packaged files, demo data, notices, and version strings. `verify:desktop` runs smoke and workflow checks against the unpacked executable. `release.py --verify-only` inspects the embedded 7z payload against unpacked files (pass `--sevenzip <path>` if needed). See [`docs/RELEASE.md`](docs/RELEASE.md).
+`package` re-runs type, unit, smoke, and workflow suites, builds the NSIS installer, and verifies packaged files, demo data, notices, and version strings. `verify:desktop` runs smoke and workflow checks against the unpacked executable. `release.py --verify-only` inspects the embedded 7z payload against unpacked files (pass `--sevenzip <path>` if needed). On GitHub, `tests/installer.mjs` also installs the result over the previous version and into a folder of its own, starts the app and removes it again. See [`docs/RELEASE.md`](docs/RELEASE.md).
 
 For a desktop patch, use `python scripts/release.py --desktop-only`. The packaged app and home page must display the desktop version. The game TOC and addon status must display `addonVersion`. Verify the previously published addon ZIP in a temporary Forever client. For a full kit, `python scripts/release.py --submission` also builds and verifies the author materials and the optional name checker. Only the addon ZIP goes to addon platforms.
 
 ## macOS (Apple silicon)
 
-A Mac runs the unit, browser, addon and desktop suites and builds a local app. It does not build or run the Windows installer, and `release:full` stays a Windows command. Only Apple silicon is supported.
+A Mac runs the unit, browser, addon and desktop suites and builds a local app. Given the [Windows runtime](docs/RELEASE.md#1-prepare-the-source-tree), it also builds the Windows installer and the release kit, but it cannot run them. Only Apple silicon is supported.
 
 ```bash
 python3 -m venv .venv
@@ -195,6 +195,6 @@ In the real client:
 - Inside WoW Forever, enable Advanced Combat Logging, enter a dungeon, check `/fl status`, and confirm that a manually started log stays active when leaving. Test a login inside a raid, `/reload` and an exit. Verify the addon never starts logging in a city or battleground. Check `/fl icon` with and without a drawer, then `/fl desktop`, `/fl demo`, `/fl guide 3341`, `/fl review`, `/fl home` and `/fl lab`, then exit demo mode and confirm protected stats remain locked during combat.
 - Play a real pull with group consent, reopen the raw log locally, and compare recorded outcomes, deaths, and pull snapshots against what happened in game—covering a missing snapshot, death, resurrection, intentional soak, and interrupted cast. Never commit real logs, saved reviews, personal HTML, or real-team screenshots.
 - On Windows, install the game outside the usual folders and start the app with a fresh profile. It finds the game through Battle.net's list, also before the game has run once, and starts following by itself once the game has made its `Logs` folder.
-- Test install and uninstall of the very file you will publish under a disposable Windows account, confirming original combat logs, other addons, `SavedVariables`, and user preferences survive intact.
+- If the packaging changed, test install and uninstall of the very file you will publish under a disposable Windows account, confirming original combat logs, other addons, `SavedVariables`, and user preferences survive intact.
 
 0.12.1 一轮另在本机读取 6 份原始日志，共 148 场战斗，包含 49 次首领战与 99 场小怪。逐场交叉核对总览、目标、成员与分析汇总，并独立复算首领战的伤害、承伤、有效治疗和吸收。原始记录、角色信息与个人战报均留在本机。自动化与离线预览无法替代 Windows 安装和游戏内验收，也没有覆盖所有首领、分支、难度与后续热修。

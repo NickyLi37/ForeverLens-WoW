@@ -179,7 +179,7 @@ test('发布检查也读提交说明，点出带本机目录的提交，不显�
 
 test('只有公开仓库的 main 算已发布，旧私有仓库里的提交照样检查', (t) => {
   const repo = repository(t)
-  repo.git('remote', 'add', 'origin', 'https://github.com/NickyLi37/ForeverLens.git')
+  repo.git('remote', 'add', 'origin', 'https://github.com/NickyLi37/ForeverLens-WoW-old.git')
   const old = [repo.commit(secret, secret), repo.commit(), repo.commit(secret, secret)]
   repo.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
   assert.ok(repo.preflight().includes('noreply address: ' + old[2] + ', ' + old[0] + '.'))
@@ -205,7 +205,7 @@ test('只有公开仓库的 main 算已发布，旧私有仓库里的提交照�
     assert.doesNotMatch(repo.preflight(), address, url)
   }
   for (const url of [
-    'https://github.com/NickyLi37/ForeverLens.git',
+    'https://github.com/NickyLi37/ForeverLens-WoW-old.git',
     'https://github.com/sample/ForeverLens-WoW.git',
     'https://git.example/github.com/NickyLi37/ForeverLens-WoW.git',
   ]) {
@@ -214,7 +214,7 @@ test('只有公开仓库的 main 算已发布，旧私有仓库里的提交照�
   }
   // A remote that is pushed elsewhere says nothing about the public repository.
   repo.git('remote', 'set-url', 'public', home)
-  repo.git('remote', 'set-url', '--push', 'public', 'https://github.com/NickyLi37/ForeverLens.git')
+  repo.git('remote', 'set-url', '--push', 'public', 'https://github.com/NickyLi37/ForeverLens-WoW-old.git')
   assert.match(repo.preflight(), address)
 })
 

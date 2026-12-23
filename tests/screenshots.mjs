@@ -63,10 +63,10 @@ try {
       })
       await page.waitForTimeout(180)
       if (key === 'loot') {
-        await at('.loot-match [data-item="278427"] .loot-trigger').hover()
+        await at('.loot-match [data-item="17075"] .loot-trigger').hover()
         const tip = at('.loot-tooltip[role="tooltip"]')
         await tip.waitFor()
-        assert.match(await tip.innerText(), /187\s*–\s*282/)
+        assert.match(await tip.innerText(), /93\s*–\s*175/)
         await tip.locator('img').evaluate((img) => img.decode())
       }
       assert.deepEqual(errors, [])
@@ -111,6 +111,8 @@ try {
     await at('.raid-member').waitFor()
     await click('.record-tabs .supplies')
     await shoot('supplies', '.su-track i')
+    await click('header nav [data-page=night]')
+    await shoot('night', '.nt-pulls')
     await click('header nav [data-page=review]')
     await page.locator('.co-nav button').nth(1).click()
     await click('.co-skill details[open] summary')
@@ -127,8 +129,8 @@ try {
     await at('.journal-map').waitFor()
     assert.equal(await page.locator('.journal-boss').count(), 13)
     await shoot('guide', '.st-row', false)
-    await at('.journal-search input').fill(lang === 'en' ? 'item:278427' : '物品：278427')
-    await at('.journal-loot .loot-match [data-item="278427"]').waitFor()
+    await at('.journal-search input').fill(lang === 'en' ? 'item:17075' : '物品：17075')
+    await at('.journal-loot .loot-match [data-item="17075"]').waitFor()
     await shoot('loot', '.journal-loot img', false)
     await page.close()
   }

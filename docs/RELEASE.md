@@ -8,13 +8,13 @@ The public [repository](https://github.com/NickyLi37/ForeverLens-WoW) starts wit
 2. Audit the staged diff, filenames, screenshots, licenses, and asset provenance with `git status --short`, `git diff --cached --check`, and `npm run preflight`. Preflight validates the staged allowlist, PNG metadata/dimensions, local markdown links, and common private-data patterns—treat it as a safety net, not a substitute for manual review.
 3. Build from a clean checkout with `art/manifest.json`, `art/checksums.json`, `art/raid-faces.tga`, map indices, and tracked game assets intact. Set `$env:FOREVERLENS_PROFILE = 'full'` for the entire build (no game installation is needed; never zip a dirty working tree).
 4. Run the full [test sequence](../TESTING.md), including Lua 5.1 & 5.4 addon tests, [supported languages](LOCALIZATION.md), both themes, packaged smoke/workflow tests, and payload verification. Review `npm audit` output, and re-run affected checks if anything changes.
-5. Complete the in-game checks in [TESTING.md](../TESTING.md) and document known limitations honestly in the release notes. If the packaging changed, run the [installation test](#3-publish-the-reviewed-files) with a local installer before you tag.
+5. Complete the in-game checks in [TESTING.md](../TESTING.md) and document known limitations honestly in the release notes. If the packaging changed, install and remove a locally built installer under a disposable Windows account before you tag.
 
-Refresh the sixteen desktop captures with `npm run screenshots` and the ten addon renders with `npm run preview:addon -- --docs` from the synthetic Full Art build. Review the images before staging. Use [the testing instructions](../TESTING.md) for the Lua environment.
+Refresh the eighteen desktop captures with `npm run screenshots` and the ten addon renders with `npm run preview:addon -- --docs` from the synthetic Full Art build. Review the images before staging. Use [the testing instructions](../TESTING.md) for the Lua environment.
 
 For a cross-built draft, isolate the Windows x64 Electron runtime from the host installation, verify its pinned checksum, and compare the unpacked app, embedded NSIS payload, demo and ZIP contents with the staged source. On a Mac the Windows runtime is read from `.cache/electron/win32-x64` or from `FL_ELECTRON_WIN`. Record which smoke tests ran on the host. Leave Windows execution and in-game checks marked pending until performed on those platforms.
 
-`npm run package:mac` builds an ad hoc signed `release/mac-arm64/ForeverLens.app` for the Apple silicon Mac it runs on, and `npm run verify:package:mac` checks it. That app is a local build, not a release artifact: it is not notarized and is not part of the kit below. `release:full` stays a Windows command. See [the Mac notes](../TESTING.md#macos-apple-silicon).
+`npm run package:mac` builds an ad hoc signed `release/mac-arm64/ForeverLens.app` for the Apple silicon Mac it runs on, and `npm run verify:package:mac` checks it. That app is a local build, not a release artifact: it is not notarized and is not part of the kit below. See [the Mac notes](../TESTING.md#macos-apple-silicon).
 
 ## 2. Assemble a release kit
 
@@ -58,17 +58,17 @@ Get-Content -LiteralPath SHA256SUMS | ForEach-Object {
 ## 3. Publish the reviewed files
 
 1. Compare `git rev-parse 'HEAD^{tree}'` with `sourceGitTree` in `BUILD-INFO.json`. Confirm the release version, tag, licence notices, synthetic screenshots, new commits and contact links. Keep personal addresses, raw logs, reports and settings out of all refs and attachments.
-2. Push the commit to a branch and open a pull request, so that [`check.yml`](../.github/workflows/check.yml) runs before the tag. Leave `main` alone for now: the new README links to files that do not exist yet.
+2. Push the commit to a branch named `release-<version>`. [`check.yml`](../.github/workflows/check.yml) and the whole [release build](#build-and-provenance-on-github) run for it, so nothing is tagged that does not build, install and start. Leave `main` alone for now: the new README links to files that do not exist yet.
 3. Tag that commit and push the tag alone with `git push <remote> v<version>`. `--tags` would publish every tag of your copy, with the commits behind it. When the [tag's own build](#build-and-provenance-on-github) has finished, download its files and check them against their `SHA256SUMS` as shown above. Publish these files, not the local ones.
-4. Install and uninstall the app with the downloaded installer under a disposable Windows account. Existing combat logs, addons and settings must stay untouched.
+4. The build has installed, started and removed the app on a fresh Windows machine. If the packaging changed, repeat that by hand under a disposable Windows account with a game folder. Existing combat logs, addons and settings must stay untouched.
 5. Prepare the release with the Windows installer, offline viewer, addon, source and build information. For the public checksum list, take the downloaded `SHA256SUMS` and remove the files you leave out. Keep the author kit and diagnostic Probe local.
-6. Publish the release, then move `main` to the same commit with `git push <remote> 'v<version>^{commit}:main'`.
+6. Publish the release, then move `main` to the same commit with `git push <remote> 'v<version>^{commit}:main'` and delete the release branch.
 7. Verify every public asset by size and SHA-256. Test the tag and download links. Enable private vulnerability reports and review the [issue templates](../.github/ISSUE_TEMPLATE).
 8. Follow [platform submission steps](SUBMISSION.md). A public GitHub release says nothing about review on CurseForge or 新手盒子. Document the actual platforms tested, including gaps in in-game validation.
 
 ### Build and provenance on GitHub
 
-Pushing a tag such as `v1.0.2` starts [`provenance.yml`](../.github/workflows/provenance.yml). A Windows machine at GitHub runs `package`, `verify:desktop` and `release:full`. It keeps the installer, the Addon ZIP, the Offline ZIP and the source archive with their `BUILD-INFO.json` and `SHA256SUMS` for 90 days as the run's `ForeverLens` artifact. A second job signs a public statement that ties each file to the commit and the workflow. The workflow needs no secret and cannot create or change a release.
+Pushing a branch such as `release-1.1.0` or a tag such as `v1.1.0` starts [`provenance.yml`](../.github/workflows/provenance.yml). A Windows machine at GitHub runs `package`, `verify:desktop`, `release:full` and the installation test. It keeps the installer, the Addon ZIP, the Offline ZIP and the source archive with their `BUILD-INFO.json` and `SHA256SUMS` for 90 days as the run's `ForeverLens` artifact. For a tag, a second job signs a public statement that ties each file to the commit and the workflow. The workflow needs no secret and cannot create or change a release.
 
 The statement covers those exact files. Building the same commit again gives an installer with other bytes. The first command downloads the files. The second checks one of them, and works for anyone who has it from the release:
 
@@ -81,4 +81,4 @@ With the same Node version from nodejs.org, `dist/ForeverLens.html` is the same 
 
 ## 中文要点
 
-在干净检出中按[测试说明](../TESTING.md)完成打包和验收。运行 `npm run release:full -- --submission` 后核对 Git 树、插件、安装包、离线版和校验值。公开源码、发布 GitHub 版本、向插件平台提交是三个独立步骤。先把提交推到一个分支并开合并请求，让自动检查跑一遍。再用 `git push <远端> v<版本>` 只推这一个标签，不要用 `--tags`，那会把本机的旧标签和旧提交一起公开。推送版本标签后，GitHub 会自己构建一遍，启动打包好的程序，并签署来源证明。发布用这次构建的文件和校验值，不用本机的。下载后先在一次性 Windows 账号里试装。GitHub 版本发布之后，再用 `git push <远端> 'v<版本>^{commit}:main'` 把 main 推到同一个提交，早推的话，首页的下载链接还打不开。只更新桌面端时，不发布这次构建的插件包和离线版。作者工作材料及物品核对插件留给维护者。个人日志、账号、存档和战报不得随包分发。
+在干净检出中按[测试说明](../TESTING.md)完成打包和验收。运行 `npm run release:full -- --submission` 后核对 Git 树、插件、安装包、离线版和校验值。公开源码、发布 GitHub 版本、向插件平台提交是三个独立步骤。先把提交推到名为 `release-<版本>` 的分支，让自动检查和整套构建先跑一遍，包括在全新的 Windows 上安装、启动和卸载。再用 `git push <远端> v<版本>` 只推这一个标签，不要用 `--tags`，那会把本机的旧标签和旧提交一起公开。推送版本标签后，GitHub 会自己构建一遍，启动打包好的程序，并签署来源证明。发布用这次构建的文件和校验值，不用本机的。打包方式有变化时，再在一次性 Windows 账号里手动试装。GitHub 版本发布之后，再用 `git push <远端> 'v<版本>^{commit}:main'` 把 main 推到同一个提交，早推的话，首页的下载链接还打不开。只更新桌面端时，不发布这次构建的插件包和离线版。作者工作材料及物品核对插件留给维护者。个人日志、账号、存档和战报不得随包分发。

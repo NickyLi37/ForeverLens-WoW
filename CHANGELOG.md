@@ -1,5 +1,55 @@
 # Changelog · 更新记录
 
+## 1.1.0 · 2026-12-23 · New addon look, drop chances, the evening at a glance / 插件新界面、掉落几率与整晚总结
+
+**One addon file for every channel. Update both the addon and the desktop app. / 插件只剩一个文件，插件和桌面端都要更新。**
+
+### 插件
+
+- 界面重做。概览先写这一场最要紧的一件事，再列全队数字和排名，六人以内的小队换成一张总表。阵亡页列出倒地前每一下掉的血和补回来的血。
+- 掉落页写明装备的掉落几率。
+- 掉落可以按物品名、英文名或编号搜索。按住 Shift 点物品会填进搜索框，`/fl loot` 后面也可以跟物品名或链接。
+- 29 个副本的首领列表最后多了「小怪、稀有与宝箱」。
+- 高级战斗日志可以直接在插件里打开。离开副本 5 分钟后才停止记录，跑尸不再把日志切成两段。战场和竞技场不记录。
+- 首领战的胜负在 `/reload` 之后还在，看过的首领战不再受 30 段上限影响。别人打到的小怪也不会顶掉你正在看的战报。
+- 首领的关键读条没断住时，打断页会标出来。
+- 解释界面和提醒常识的文字都去掉了。
+- 1.0 的独立版和配套版合并，各渠道都用 `ForeverLens-Addon-1.1.0.zip`。
+
+### 桌面端
+
+- 新增「今晚」页：击杀首领、开怪次数、时间花在哪里、每个首领的每次尝试，以及致死最多的五个技能。「复制文字」生成几行总结，不含队员姓名。
+- 图鉴写明装备的掉落几率，也列出小怪、稀有和宝箱的掉落。
+- 主页列出日志文件夹里最新的六份日志，点一下就读。设好目录后，启动时直接读你自己的日志。
+- 两名队员的日志一起导入时，两人都录到的同一把只算一次，电脑时钟不一致也认得出。
+- 日志缺少结束标记的首领战算到最后一次交手，首领全部倒下记为「击杀（推定）」。奥妮克希亚巢穴的小怪不再漏掉。夏令时切换的那一夜，场次顺序不再错乱。
+- 导入出错时逐份写明原因。
+- 未击杀的场次写明首领还剩多少血，标出最接近的一把，可以和上一次对比。
+- 被控时吃到的伤害不再记到个人。治疗排名计入护盾。首领名字与战斗名不同时，最后一击也算得出来。
+- 从阵亡记录进回放，提前 6 秒开始播，按 Esc 回到原处。
+- 启动更快，浅色主题不再先闪一下深色。文字大小可选 100%、110%、125%。窄窗口的图标下有名称。
+- 存档按日志分份保存，设置里可以逐份移除。存档换成了新格式，退回 1.0.2 会看不到，装回 1.1.0 就又有了。
+- 导出默认「精简」，演示数据从 48.3 MB 降到 10.6 MB。
+- 退出前会先问未保存的日志和判定。页面出错时自动恢复，浏览器的后退键也能用。
+- 装在小写盘符的路径（如 `d:\ForeverLens`）里也能正常使用。安装后不再留下一份约 160 MB 的安装包，旧版留下的也会清掉。
+- 更新插件没成功时，写明接下来怎么做。
+- 没启动过游戏也能先装插件。设置里多了「打开发布页」和「反馈问题」。插件里记着更新的桌面端版本时会提示，不联网。
+- 复盘助手按系统代理联网。
+- 使用帮助和各页说明重写，只留需要知道的。
+
+### 掉落数据
+
+- 掉落几率整理自 [EG Link](https://github.com/JIVESCORP/eg-link-output-wowf)（CC BY 4.0）和 [Forever Drop Tables](https://github.com/valcheffnet/DropTables)（CC BY-SA 4.0）的公开拾取记录。荒野之王、奥普国王、苏斯、塞尔德林、亚雷恩和索托斯，以及践踏者克雷格还没有足够的记录，几率留空。
+- 去掉 41 条错误的掉落：世界掉落、商人出售的腰带，以及从未见该首领掉过的物品。补上深穴和海加尔峰的 5 件史诗、军需官兹格雷斯的腰带和护腕、戈多克贡品的 19 件物品，以及失踪的矮人和哈卡的化身的共享配方。和首领一起出场的单位掉的物品标为「随从」。
+- 九套 60 级地下城套装的每一件都能查到出处。更正或补上 127 件物品的耐久度。
+- 现在共 2,038 种物品、3,744 条首领掉落。
+
+### Highlights
+
+- **Addon**: a new look that opens every fight with what mattered most and gives small groups one table, drop chances for boss loot, item search by name or by Shift-clicking an item, trash, rares and chests for 29 instances, a switch for advanced logging, results that survive /reload, and a log that keeps running for five minutes after you leave. One file replaces the Store and companion editions.
+- **Desktop**: a page for the whole evening with every attempt, the time spent and the five deadliest abilities; the newest logs on the home page; two members' logs of the same pull counted once; boss fights without an end marker kept, with a kill marked as estimated; the boss's health after a wipe and the closest attempt; hits under crowd control no longer held against a member; absorbs in the healing ranking; exports about a fifth of the size; three text sizes; a question before unsaved work is lost; and an app that also works from a path with a small drive letter such as `d:\`, without a 160 MB copy of the installer left behind. Logs saved by 1.1.0 do not show up in 1.0.2. They are back once 1.1.0 is installed again.
+- **Loot data**: chances per kill from public loot records (EG Link, Forever Drop Tables), 41 wrong entries removed, missing raid epics, belts, bracers, tribute items and shared recipes added. 2,038 items and 3,744 boss drops in all.
+
 ## 1.0.2 · 2026-12-23 · Boss results, shields and names / 首领胜负、护盾与姓名
 
 **Update both the addon and the desktop app. / 插件和桌面端都要更新。**

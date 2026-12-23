@@ -1,6 +1,6 @@
 # Security & Privacy · 安全与隐私
 
-The supported release line is 1.0.x for WoW Forever. We distribute a Windows x64 installer and an offline viewer. Apple silicon builds are local and unnotarized. There is no built-in auto-updater. The desktop app shows that a newer version exists when the installed addon names one in its TOC file, without a network request. Check the [release](https://github.com/NickyLi37/ForeverLens-WoW/releases/latest) for fixes.
+The supported release line is 1.1.x for WoW Forever. We distribute a Windows x64 installer and an offline viewer. Apple silicon builds are local and unnotarized. There is no built-in auto-updater. The desktop app shows that a newer version exists when the installed addon names one in its TOC file, without a network request. Check the [release](https://github.com/NickyLi37/ForeverLens-WoW/releases/latest) for fixes.
 
 ## Reporting a vulnerability privately
 
