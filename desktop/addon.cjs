@@ -3,7 +3,6 @@
 // There is no path argument in renderer IPC.
 const fs = require('node:fs')
 const path = require('node:path')
-const { hash } = require('node:crypto')
 const scenes = [
   33,
   34,
@@ -44,6 +43,7 @@ const members = [
   'Catalog.lua',
   'Guides.lua',
   'Loot.lua',
+  'Odds.lua',
   'Directory.lua',
   'Meter.lua',
   'Review.lua',
@@ -69,7 +69,6 @@ const members = [
   'DungeonFaces1.tga',
   'DungeonFaces2.tga',
   'Glyphs.tga',
-  'Shapes.tga',
   ...scenes.map((key) => 'Scene' + key + '.tga'),
   'Mark.tga',
   'LICENSE',
@@ -117,7 +116,8 @@ function layout(dir) {
     return
   const int = path.join(root, 'Interface'),
     addons = path.join(int, 'AddOns')
-  if (![root, logs].every(normalDir) || !client(root)) return
+  // Logs is missing until the game has run once.
+  if (!normalDir(root) || (stat(logs) && !normalDir(logs)) || !client(root)) return
   for (const d of [int, addons]) if (stat(d) && !normalDir(d)) return
   return { root, int, addons, target: path.join(addons, 'ForeverLens') }
 }
@@ -174,33 +174,13 @@ function checkFiles(target, pkg) {
   if (!version) return { state: 'different', version, file: 'ForeverLens.toc' }
   const order = compareVersions(version, pkg.version)
   if (order > 0) return { state: 'newer', version, expectedVersion: pkg.version }
-  if (order < 0) {
-    const older = { state: 'older', version, expectedVersion: pkg.version }
-    // The standalone edition says so in Core.lua. The addon site it came from updates it.
-    const { bytes } = installedFile(target, 'Core.lua', version)
-    return /^F\.store = true$/m.test(bytes?.toString('latin1')) ? { ...older, edition: 'store' } : older
-  }
-  const storeHashes = require('./store-addon.json')
-  let edition
+  if (order < 0) return { state: 'older', version, expectedVersion: pkg.version }
   for (const [name, expected] of pkg.entries) {
     const { bytes, issue } = name === 'ForeverLens.toc' ? toc : installedFile(target, name, version)
     if (issue) return issue
-    const same = bytes.equals(canonical(name, expected))
-    if (!Object.hasOwn(storeHashes, name)) {
-      if (!same) return { state: 'different', version, file: name }
-      continue
-    }
-    // Every variant file must belong to the same build. A flag, version string,
-    // or even a mixture of authentic files is not enough to identify a release.
-    if (!same && hash('sha256', bytes) !== storeHashes[name])
-      return { state: 'different', version, file: name }
-    const kind = same ? 'companion' : 'store'
-    if (edition && kind !== edition) return { state: 'different', version, mixed: true }
-    edition = kind
+    if (!bytes.equals(canonical(name, expected))) return { state: 'different', version, file: name }
   }
-  return edition === 'store'
-    ? { state: 'current', version, edition }
-    : { state: 'current', version }
+  return { state: 'current', version }
 }
 function status(dir, bundle) {
   try {
@@ -275,8 +255,8 @@ function install(dir, bundle) {
 // files changed by hand survive too. Settings live in WTF and are not touched.
 function update(dir, bundle) {
   const game = layout(dir)
-  const { state, version, edition } = status(dir, bundle)
-  if (!game || state !== 'older' || edition)
+  const { state, version } = status(dir, bundle)
+  if (!game || state !== 'older')
     throw Error('没有可更新的插件 / No addon to update here.')
   let backup = 'ForeverLens-' + version
   for (let n = 2; stat(path.join(game.int, backup)); n++) backup = 'ForeverLens-' + version + '-' + n

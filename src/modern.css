@@ -20,6 +20,7 @@ body,
 }
 button.gold,
 .replay-cta,
+.review-cta,
 .journal .gold {
   color: var(--on-accent);
   background: var(--accent);
@@ -33,7 +34,8 @@ button.gold,
   padding-inline: var(--space-7);
 }
 button.gold:hover,
-.replay-cta:hover {
+.replay-cta:hover,
+.review-cta:hover {
   box-shadow: none;
   background: var(--accent-hover);
   filter: none;
@@ -47,7 +49,7 @@ button.gold:hover,
 .raid-banner .boss-image,
 .boss-scroll .boss-image,
 .miniBoss,
-.journal-boss img,
+.journal-pick img,
 .journal-id img {
   object-fit: cover;
   object-position: center;

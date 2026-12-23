@@ -647,10 +647,18 @@ export function sonyaReport(f: Fight) {
   return report
 }
 
+/** Her pulls on the evening of f, whichever log holds them. Four hours without a fight end it. */
 export function sonyaPulls(all: Fight[], f: Fight) {
-  return all
-    .filter((a) => a.encounter === SONYA && a.file === f.file && a.difficulty === f.difficulty)
-    .sort((a, b) => a.started.localeCompare(b.started))
+  const evenings: Fight[][] = []
+  let last = -Infinity
+  for (const a of [...all].sort((a, b) => a.started.localeCompare(b.started))) {
+    const start = Date.parse(a.started + 'Z')
+    if (start - last > 4 * 3600000) evenings.push([])
+    evenings.at(-1)!.push(a)
+    last = start
+  }
+  const evening = evenings.find((list) => list.includes(f)) ?? []
+  return evening.filter((a) => a.encounter === SONYA && a.difficulty === f.difficulty)
 }
 
 // Keep the denominator at one player per round. Two marks on the same

@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseLog } from '../src/parser.ts'
+import { resultName } from '../src/analysis.ts'
+import { clientCatalog } from '../src/catalog.ts'
+import { instanceMaps, parseLog } from '../src/parser.ts'
 
 // Small synthetic v22 fragments. Keep production names, GUIDs and files out of the repository.
 const member = 'Player-1,"队员,甲",0x511,0'
@@ -66,6 +68,29 @@ test('首领的名字和战斗名不同时，击杀后落地的最后一击也�
   }
 })
 
+test('没有单位和战斗同名时，血量最高的敌人当作首领，击杀瞬间打在它身上的伤害也计入', () => {
+  const strike = (id: string, name: string, hp: number, max: number) =>
+    `SPELL_DAMAGE,${member},${id},"${name}",0xa48,0,1,"法术",4,${id},0000000000000000,${hp},${max}` +
+    ',0,0,0,0,0,0,0,0,0,0,65.1,20,0,1.2,30,80,110,-1,4,0,0,0,nil,nil,nil,ST'
+  const { fights } = parse([
+    '01.0008 ' + start,
+    '02.0008 ' + strike('Creature-5', '男爵', 5000, 6000),
+    '03.0008 ' + strike('Creature-6', '护卫', 500, 1000),
+    '11.0008 ' + kill,
+    '11.0018 ' + strike('Creature-6', '护卫', 0, 1000),
+    '11.0018 ' + strike('Creature-5', '男爵', 0, 6000),
+    '11.0248 UNIT_DIED,' + nobody + ',Creature-5,"男爵",0xa48,0,0',
+  ])
+  const [f] = fights
+  assert.deepEqual(f.actors.filter((a) => a.kind === 'boss').map((a) => a.name), ['男爵'])
+  assert.deepEqual(f.events.map((e) => [e.kind, e.dst, e.t]), [
+    ['damage', 'Creature-5', 1],
+    ['damage', 'Creature-6', 2],
+    ['damage', 'Creature-5', 10],
+    ['death', 'Creature-5', 10],
+  ])
+})
+
 test('毫秒后面的时区写法各地不同，都能读，结果相同', () => {
   const rows = [...header, '01.0008 ' + start, '02.1238 ' + hit, '11.0008 ' + kill]
   const read = (zone: string) =>
@@ -82,7 +107,42 @@ test('毫秒后面的时区写法各地不同，都能读，结果相同', () =>
     assert.deepEqual(read(zone), china, 'offset ' + zone)
 })
 
-test('重叠战斗以各自开始时间计时，缺少结束的战斗在切换区域时截断', () => {
+test('夜里拨钟时接着原来的时钟走，场次不乱序，下一晚按新的时钟', () => {
+  const zone = 'ZONE_CHANGE,1,"训练场",1'
+  const read = (rows: string[]) => parseLog(rows.join('\n'), 'clock.txt').fights
+  // Europe sets the clock back from 3:00 to 2:00. The first pull goes on through the change.
+  const autumn = read([
+    '10/25/2026 02:59:00.0002  ' + info,
+    '10/25/2026 02:59:00.0002  ' + zone,
+    '10/25/2026 02:59:50.0002  ' + start,
+    '10/25/2026 02:00:05.0001  ' + hit,
+    '10/25/2026 02:00:10.0001  ' + kill,
+    '10/25/2026 02:45:00.0001  ' + start,
+    '10/25/2026 02:45:20.0001  ' + kill,
+    '10/25/2026 20:00:00.0001  ' + start,
+    '10/25/2026 20:00:30.0001  ' + kill,
+  ])
+  assert.deepEqual(
+    autumn.map((f) => [f.started, f.duration]),
+    [
+      ['2026-10-25T02:59:50.000', 20],
+      ['2026-10-25T03:45:00.000', 20],
+      ['2026-10-25T20:00:00.000', 30],
+    ],
+  )
+  assert.equal(autumn[0].events[0].t, 15)
+  const spring = read([
+    '3/8/2026 01:50:00.000-5  ' + info,
+    '3/8/2026 01:50:00.000-5  ' + zone,
+    '3/8/2026 01:50:00.000-5  ' + start,
+    '3/8/2026 01:51:00.000-5  ' + kill,
+    '3/8/2026 03:10:00.000-4  ' + start,
+    '3/8/2026 03:11:00.000-4  ' + kill,
+  ])
+  assert.deepEqual(spring.map((f) => f.started.slice(11, 16)), ['01:50', '02:10'])
+})
+
+test('重叠战斗以各自开始时间计时，缺少结束的战斗止于最后一次交手', () => {
   const { fights } = parse([
     '01.0008 ' + start,
     '04.0008 ENCOUNTER_START,9002,"另一敌人",1,5,1',
@@ -96,9 +156,150 @@ test('重叠战斗以各自开始时间计时，缺少结束的战斗在切换�
     fights.map((f) => [f.result, f.duration, f.events.map((e) => e.t)]),
     [
       ['kill', 10, [4.1]],
-      ['partial', 12, [1.1, 9.1]],
+      ['partial', 9.1, [1.1, 9.1]],
     ],
   )
+})
+
+test('没有结束标记时止于最后一次交手，首领全部倒下才推定击杀', () => {
+  const fall = 'UNIT_DIED,' + nobody + ',' + foe + ',0'
+  const trash = hit.replace(foe, 'Creature-9,"小怪",0xa48,0')
+  const outcome = (...rows: string[]) =>
+    parse(['01.0008 ' + start, '02.0008 ' + hit, ...rows, '55.0008 ZONE_CHANGE,2,"野外",0']).fights
+      .map((f) => [f.result, f.inferred, f.duration, f.events.length])
+  // The way out, and trash met on it, are not part of the pull.
+  assert.deepEqual(outcome('06.0008 ' + hit), [['partial', undefined, 5, 2]])
+  assert.deepEqual(outcome('06.0008 ' + hit, '30.0008 ' + trash), [['partial', undefined, 5, 2]])
+  // A boss that comes back after a silence still is.
+  assert.deepEqual(outcome('30.0008 ' + hit, '34.0008 ' + trash), [['partial', undefined, 33, 3]])
+  // The member's death a moment after the last blow counts, as in a trash fight.
+  const death = 'UNIT_DIED,' + nobody + ',' + member + ',0'
+  assert.deepEqual(outcome('06.0008 ' + hit, '06.0508 ' + death), [['partial', undefined, 5.05, 3]])
+
+  assert.deepEqual(outcome('06.0008 ' + hit, '06.0208 ' + fall, '06.0308 ' + hit, '30.0008 ' + trash), [
+    ['kill', true, 5.03, 4],
+  ])
+  // Neither is who was met only then.
+  const [pull] = parse(['01.0008 ' + start, '02.0008 ' + hit, '30.0008 ' + trash]).fights
+  assert.deepEqual(pull.actors.map((a) => a.id), ['Player-1', 'Creature-1'])
+  // Feigned, or up again: no kill.
+  assert.deepEqual(outcome('06.0008 ' + fall.replace(/0$/, '1')), [['partial', undefined, 1, 1]])
+  assert.deepEqual(outcome('06.0008 ' + fall, '08.0008 ' + hit), [['partial', undefined, 7, 3]])
+
+  const council = (npc: number) => `Creature-0-1-329-1-${npc}-1,"首领${npc}",0xa48,0`
+  const open = 'ENCOUNTER_START,3760,"双首领",1,5,329'
+  const pair = (...rows: string[]) =>
+    parse(['01.0008 ' + open, ...[16101, 16102].map((n) => '02.0008 ' + hit.replace(foe, council(n))), ...rows])
+      .fights.map((f) => [f.result, f.inferred, f.duration])
+  const first = '06.0008 ' + fall.replace(foe, council(16102))
+  assert.deepEqual(pair(first), [['partial', undefined, 1]])
+  assert.deepEqual(pair(first, '09.0008 ' + fall.replace(foe, council(16101))), [['kill', true, 8]])
+})
+
+test('有首领没露面、没倒下或又站起来时不推定击杀', () => {
+  const unit = (npc: number, n = 1) => `Creature-0-1-329-1-${npc}-${n},"首领${npc}",0xa48,0`
+  const blow = (at: number, who: string) => at + '.0008 ' + hit.replace(foe, who)
+  const falls = (at: number, who: string) => `${at}.0008 UNIT_DIED,${nobody},${who},0`
+  const outcome = (id: number, ...rows: string[]) =>
+    parse([
+      `10.0008 ENCOUNTER_START,${id},"对手",1,5,329`,
+      ...rows,
+      '59.0008 ZONE_CHANGE,2,"野外",0',
+    ]).fights.map((f) => [f.result, f.duration])[0]
+
+  // The second and third of three bosses, or two of four, never showed up.
+  const [first, second, third] = [250080, 250081, 261790].map((n) => unit(n))
+  assert.deepEqual(outcome(3339, blow(11, second), falls(20, second)), ['partial', 1])
+  const all = [blow(11, first), blow(12, second), blow(13, third), falls(20, third), falls(21, first)]
+  assert.deepEqual(outcome(3339, ...all), ['partial', 3])
+  assert.deepEqual(outcome(3339, ...all, falls(25, second)), ['kill', 15])
+
+  // The commander is raised again after his first death.
+  const [commander, inquisitor] = [unit(3976), unit(3977)]
+  const church = [blow(11, commander), falls(15, commander), blow(16, inquisitor)]
+  assert.deepEqual(outcome(450, ...church, falls(20, inquisitor)), ['kill', 10])
+  const raised = `18.0008 SPELL_RESURRECT,${inquisitor},${commander},9232,"血色复活",0x2`
+  assert.deepEqual(outcome(450, ...church, raised, falls(20, inquisitor)), ['partial', 6])
+  assert.deepEqual(
+    outcome(450, ...church, raised, falls(20, inquisitor), blow(21, commander), falls(22, commander)),
+    ['kill', 12],
+  )
+  // This one changes its shape and falls under its first number.
+  assert.deepEqual(outcome(478, blow(11, unit(10812)), falls(20, unit(10812))), ['kill', 10])
+
+  // A boss that acts seconds after its death is up again. What it left on the floor is not.
+  const boss = unit(250077)
+  const down = [blow(11, boss), falls(20, boss)]
+  const burn = (at: number, type: string) =>
+    `${at}.0008 ${type},${boss},${member},90004,"裂地",0x1,500,500,-1,1,0,0,0,nil,nil,nil,ST`
+  assert.deepEqual(outcome(3346, ...down, burn(21, 'SPELL_DAMAGE'), burn(25, 'SPELL_PERIODIC_DAMAGE')), [
+    'kill',
+    10,
+  ])
+  assert.deepEqual(outcome(3346, ...down, burn(31, 'SPELL_DAMAGE')), ['partial', 21])
+
+  // Nobody listed the bosses of this one. An enemy that fights on for long may be another of them.
+  const [guard, late] = [unit(7, 2), unit(8, 3)]
+  const named = ['11.0008 ' + hit, blow(12, guard), '20.0008 UNIT_DIED,' + nobody + ',' + foe + ',0']
+  assert.deepEqual(outcome(9001, ...named, blow(29, guard)), ['kill', 10])
+  assert.deepEqual(outcome(9001, ...named, blow(29, guard), blow(31, guard)), ['partial', 21])
+  assert.deepEqual(outcome(9001, ...named, blow(29, guard), blow(31, guard), falls(35, guard)), ['kill', 25])
+  assert.deepEqual(outcome(9001, ...named, blow(25, late), blow(33, late), blow(41, late)), ['kill', 10])
+})
+
+test('没有结束标记的击杀不拖到下一个首领，也不算作战斗重叠', () => {
+  const { fights, warnings } = parse([
+    '01.0008 ' + start,
+    '02.0008 ' + hit,
+    '06.0008 ' + hit,
+    '06.0008 UNIT_DIED,' + nobody + ',' + foe + ',0',
+    '40.0008 ' + start.replace('9001', '9002'),
+    '41.0008 ' + hit,
+    '45.0008 ' + kill.replace('9001', '9002'),
+  ])
+  assert.deepEqual(
+    fights.map((f) => [f.encounter, f.result, f.inferred, f.duration]),
+    [
+      [9001, 'kill', true, 5],
+      [9002, 'kill', undefined, 5],
+    ],
+  )
+  assert.deepEqual(fights.map(resultName), ['击杀（推定）', '击杀'])
+  assert.deepEqual(warnings, [])
+})
+
+test('没有结束标记的首领战之后，小怪和战前用药照常记录，首领回来则都算同一场', () => {
+  const add = 'Creature-9,"小怪",0xa48,0'
+  const trash = (...at: number[]) =>
+    at.map((t) => String(t).padStart(2, '0') + '.0008 ' + hit.replace(foe, add))
+  const potion = `27.0008 SPELL_CAST_SUCCESS,${member},${nobody},17531,"恢复法力",0x1`
+  const read = (...rows: string[]) =>
+    parse(['01.0008 ' + start, '02.0008 ' + hit, '06.0008 ' + hit, ...rows]).fights
+  const list = (...rows: string[]) => read(...rows).map((f) => [f.result, f.duration, f.events.length])
+  const fall = '06.0008 UNIT_DIED,' + nobody + ',' + foe + ',0'
+  const next = ['40.0008 ' + start.replace('9001', '9002'), '41.0008 ' + hit, '45.0008 ' + kill.replace('9001', '9002')]
+  const packs = [...trash(8, 10, 12, 14), ...trash(30, 32, 34, 36)]
+  const after = [['pack', 6, 4], ['pack', 6, 4]]
+
+  // A kill, then a pull that was lost.
+  assert.deepEqual(list(fall, ...packs, ...next), [['kill', 5, 3], ...after, ['kill', 5, 1]])
+  assert.deepEqual(list(...trash(20, 22, 24, 26), ...next), [['partial', 5, 2], after[0], ['kill', 5, 1]])
+  assert.deepEqual(list(...trash(20, 22, 24, 26)), [['partial', 5, 2], after[0]])
+  const [, , boss] = read(...trash(18, 20, 22, 24), potion, ...next)
+  assert.deepEqual(boss.actors.find((a) => a.kind === 'player')?.prep, [{ t: -13, spell: 17531 }])
+
+  // The boss was only away for a while, or its marker came late.
+  assert.deepEqual(list(...trash(20, 22, 24, 26), potion, '30.0008 ' + hit), [['partial', 29, 8]])
+  assert.deepEqual(list(fall, ...trash(8, 10, 12, 14), '15.0008 ' + kill), [['kill', 14, 7]])
+})
+
+test('日志时间往回跳超过几秒时只提示一次，几毫秒的错位不提示', () => {
+  const at = (...rows: string[]) =>
+    parse(['31.0008 ' + start, '32.0008 ' + hit, ...rows, '41.0008 ' + kill]).warnings
+  assert.deepEqual(at('31.9958 ' + hit), [])
+  assert.deepEqual(at('10.0008 ' + hit, '09.0008 ' + hit), [
+    '日志的时间中途往回跳过，那前后的战斗时长可能不准。',
+  ])
 })
 
 test('近战优先使用落地数值，只有出手事件的日志仍可统计', () => {
@@ -170,6 +371,44 @@ test('小怪按交战伤害间隔切分，忽略短片段与野外', () => {
   )
 })
 
+test('小怪战不用队员或其他玩家的角色名作标题', () => {
+  // A mind-controlled member has the flags of an enemy and here takes the most damage.
+  const charmed = hit.replace(foe, 'Player-2,"队员乙-测试甲",0x548,0').replace(',80,110,', ',800,1100,')
+  const name = (...rows: string[]) =>
+    parse(['01', '02', '03', '06'].flatMap((s) => rows.map((row, i) => `${s}.${i}008 ${row}`)))
+      .fights.map((f) => f.name)
+  assert.deepEqual(name(charmed, hit), ['对手 等 2 个目标'])
+  assert.deepEqual(name(charmed), ['其他玩家'])
+})
+
+test('进本时难度写成 0 的已知副本照常记录小怪，主城和野外仍不记录', () => {
+  const trash = (...at: number[]) => at.map((s) => String(s).padStart(2, '0') + '.0008 ' + hit)
+  const { fights } = parse([
+    '00.5008 ZONE_CHANGE,1,"主城",0',
+    ...trash(1, 2, 3, 6),
+    '10.0008 ZONE_CHANGE,249,"奥妮克希亚的巢穴",0',
+    ...trash(11, 12, 13, 16),
+    // The first boss tells the difficulty. Another 0 on the way changes nothing.
+    '30.0008 ' + start,
+    ...trash(31),
+    '32.0008 ZONE_CHANGE,249,"奥妮克希亚的巢穴",0',
+    ...trash(35),
+    '36.0008 ' + kill,
+    ...trash(40, 41, 42, 45),
+    '50.0008 ZONE_CHANGE,1,"野外",0',
+    ...trash(51, 52, 53, 56),
+  ])
+  assert.deepEqual(
+    fights.map((f) => [f.result, f.mapId, f.difficulty, f.duration]),
+    [
+      ['pack', 249, 0, 5],
+      ['kill', 1, 1, 6],
+      ['pack', 249, 1, 5],
+    ],
+  )
+  assert.deepEqual([...instanceMaps], [...new Set(clientCatalog.map((b) => b.mapId))].sort((a, b) => a - b))
+})
+
 test('混合近战流按攻击方向去重，不吞掉另一方向仅有的伤害', () => {
   const reverse = landed.replace(member + ',' + foe, foe + ',' + member)
   const [f] = parse([
@@ -209,7 +448,14 @@ test('副本记录长时间中断只报告时间范围，残缺尝试在最后�
     { from: '2026-12-01T08:00:30.000', to: '2026-12-01T11:48:36.000', mapId: 2981 },
   ])
   assert.equal(read(rows.map((r) => r.replace('11:48', '08:02'))).gaps, undefined)
-  assert.equal(read(rows.map((r) => r.replace('2981,"海加尔峰",1', '1,"主城",0'))).gaps, undefined)
+  const city = read(rows.map((r) => r.replace('2981,"海加尔峰",1', '1,"主城",0')))
+  assert.equal(city.gaps, undefined)
+  // When the log was written does not depend on the place or on the length of the break.
+  assert.deepEqual(city.recordings, [
+    { from: '2026-12-01T08:00:00.000', to: '2026-12-01T08:00:30.000' },
+    { from: '2026-12-01T11:48:36.000', to: '2026-12-01T11:48:36.000' },
+  ])
+  assert.equal(read([]).recordings, undefined)
 })
 
 test('同一对目标的落地流中途缺失，逐击配对且保留补计在同毫秒死亡之前', () => {
@@ -362,16 +608,6 @@ test('有的护盾在自己那行多记一点，仍和同一击合成一行，�
       [4, 30, undefined, undefined],
     ],
   )
-})
-
-test('小怪战不用队员或其他玩家的角色名作标题', () => {
-  // A mind-controlled member has the flags of an enemy and here takes the most damage.
-  const charmed = hit.replace(foe, 'Player-2,"队员乙-测试甲",0x548,0').replace(',80,110,', ',800,1100,')
-  const name = (...rows: string[]) =>
-    parse(['01', '02', '03', '06'].flatMap((s) => rows.map((row, i) => `${s}.${i}008 ${row}`)))
-      .fights.map((f) => f.name)
-  assert.deepEqual(name(charmed, hit), ['对手 等 2 个目标'])
-  assert.deepEqual(name(charmed), ['其他玩家'])
 })
 
 test('护盾移除时日志写明还剩多少，普通光环没有这个数', () => {

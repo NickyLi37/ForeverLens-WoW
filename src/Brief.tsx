@@ -28,6 +28,7 @@ import {
 import type { QuickData } from './brief.ts'
 import type { ViewTarget, RaidSection } from './feed.ts'
 import type { Metric } from './model.ts'
+import { runUp } from './watch.ts'
 
 type Pocket = { brief: QuickData | null; pinned: boolean; watch: string; en: boolean; locale?: Locale }
 declare const BRAND_URL: string
@@ -62,12 +63,14 @@ function App() {
   const tw = !en && host?.locale === 'zh-TW'
   const label = (s: string) => tw ? traditional(s) : s
   const t = (cn: string, us: string) => (en ? us : label(cn))
-  const name = (s: string) =>
-    s === 'kill'
-      ? t('击杀', 'Kill')
-      : s === 'wipe'
+  const name = ({ result, inferred }: Pick<QuickData, 'result' | 'inferred'>) =>
+    result === 'kill'
+      ? inferred
+        ? t('击杀（推定）', 'Kill (inferred)')
+        : t('击杀', 'Kill')
+      : result === 'wipe'
         ? t('未击杀', 'Wipe')
-        : s === 'pack'
+        : result === 'pack'
           ? t('小怪', 'Trash')
           : t('片段', 'Partial')
   const send = (type: string, detail?: object) =>
@@ -115,7 +118,7 @@ function App() {
   // The quick view receives damage taken as a total, not a per-second rate.
   const metricLabels = {
     damage: t('秒伤', 'DPS'),
-    heal: t('秒疗', 'HPS'),
+    heal: t('含盾秒疗', 'HPS + shields'),
     taken: t('总承伤', 'Taken'),
   }
   const rows = b ? [...b.team].sort((a, b) => b.values[metric] - a.values[metric]) : []
@@ -187,7 +190,8 @@ function App() {
                 {b.example && <b>{t('演示', 'Demo')}</b>}
                 <span title={label(b.zone)}>{label(b.zone)}</span> <Clock3 />
                 {b.duration > 0 && b.duration < 1 ? t('<1 秒', '<1 s') : clock(b.duration)}{' '}
-                <i className={b.result}>{name(b.result)}</i>
+                <i className={b.result}>{name(b)}</i>
+                {b.reach && <b>{label(b.reach)}</b>}
               </div>
               <h1 title={label(b.name)}>{label(b.name)}</h1>
             </div>
@@ -221,7 +225,7 @@ function App() {
               >
                 {b.fights.map((x) => (
                   <option key={x.id} value={x.id}>
-                    {x.attempt}　{label(x.name)} · {name(x.result)}
+                    {x.attempt}　{label(x.name)} · {name(x)}
                   </option>
                 ))}
               </select>
@@ -230,7 +234,7 @@ function App() {
           <nav {...nav} aria-label={t('战后速览', 'Quick review')}>
             <button aria-pressed={tab === 'cause'} onClick={() => setTab('cause')}>
               <ShieldAlert />
-              {wipe ? t('团灭线索', 'Wipe review') : t('机制回顾', 'Mechanics')}
+              {wipe ? t('团灭经过', 'Wipe summary') : t('机制回顾', 'Mechanics')}
             </button>
             <button aria-pressed={tab === 'team'} onClick={() => setTab('team')}>
               <ChartNoAxesColumn />
@@ -241,7 +245,7 @@ function App() {
             <main className="cause" key="cause">
               <div className="headline">
                 <h2>{label(b.label)}</h2>
-                <p>{label(b.hint)}</p>
+                {b.hint && <p>{label(b.hint)}</p>}
               </div>
               {spot && (
                 <div className="focus">
@@ -273,21 +277,22 @@ function App() {
                     <time>{clock(spot.time)}</time>
                     <Play />
                   </button>
-                  <div className="tip">
-                    <Lightbulb />
-                    <div>
-                      <b>{t('如何提升', 'How to improve')}</b>
-                      <p>{label(spot.advice)}</p>
+                  {spot.advice && (
+                    <div className="tip">
+                      <Lightbulb />
+                      <div>
+                        <b>{t('如何提升', 'How to improve')}</b>
+                        <p>{label(spot.advice)}</p>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
               {!!b.deaths.length && (
                 <section className="loss">
                   <h3>
                     <Skull />
-                    {t('减员过程', 'Deaths')} · {b.deathCount} <span className="space" />
-                    <small>{t('选择成员，回看阵亡前 5 秒', 'Replay from 5s before')}</small>
+                    {t('减员过程', 'Deaths')} · {b.deathCount}
                   </h3>
                   <div>
                     {b.deaths.map((d, i) => (
@@ -296,7 +301,7 @@ function App() {
                         onClick={() =>
                           go(
                             'battle',
-                            Math.max(0, d.at - 5),
+                            Math.max(0, d.at - runUp),
                             undefined,
                             d.member >= 0 ? d.member : undefined,
                           )
@@ -406,7 +411,7 @@ function App() {
             </button>
             <button className="primary" onClick={() => go('review')}>
               <ShieldAlert />
-              {t('机制复盘', wipe ? 'Wipe Review' : 'Mechanics')}
+              {t('机制复盘', 'Review')}
             </button>
           </footer>
         </>

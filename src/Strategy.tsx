@@ -63,14 +63,14 @@ const audienceNames: Record<Exclude<Audience, Role>, [string, string]> = {
 }
 const statuses = {
   legacy: [
-    '召唤战 · 机制参考经典旧世，请结合实战微调。',
-    'Quest summon · based on Classic tactics, verify on your pull.',
+    '召唤战 · 机制参考经典旧世',
+    'Quest summon · based on Classic tactics',
   ],
   unverified: [
-    '机制待实测 · 以下为开荒记录建议。',
-    'Unverified mechanics · scouting and logging notes.',
+    '机制待实测',
+    'Unverified mechanics',
   ],
-  route: ['可选稀有 · 技能资料尚不完整。', 'Optional rare · ability details are still incomplete.'],
+  route: ['可选稀有 · 技能资料不完整', 'Optional rare · ability details incomplete'],
   summon: ['任务召唤', 'Quest summon'],
 }
 const brands: Record<string, string> = {
@@ -346,7 +346,9 @@ export function Strategy({
                       onClick={() => inspect(selected.id, use.spells)}
                     >
                       <FileSearch />
-                      {en ? use.count + ' events from ' : '本场 ' + use.count + ' 条 · 首次 '}
+                      {en
+                        ? use.count + (use.count === 1 ? ' event from ' : ' events from ')
+                        : '本场 ' + use.count + ' 条 · 首次 '}
                       <time>{clock(use.t)}</time>
                     </button>
                   )}
@@ -432,13 +434,7 @@ export function Strategy({
           <ChevronDown />
           {en ? 'Sources' : '资料依据'} · {a.sources.length}
           {a.evidence === 'log' && (
-            <em
-              title={
-                en
-                  ? 'Timings and spell IDs were checked against recorded pulls'
-                  : '技能编号与时间轴已用实战日志核对'
-              }
-            >
+            <em>
               <ClipboardCheck />
               {en ? 'Checked against logs' : '已用实战日志核对'}
             </em>

@@ -18,12 +18,19 @@ const app = await _electron.launch({
   timeout: 30000,
 })
 const problems = [],
-  posts = []
+  posts = [],
+  closed = []
 const server = createServer(async (req, res) => {
   let body = ''
   for await (const chunk of req) body += chunk
-  posts.push({ body, url: req.url })
+  posts.push({ body, url: req.url, headers: req.headers })
+  res.setHeader('Set-Cookie', 'visitor=1; Max-Age=9999')
   res.setHeader('Content-Type', 'application/json')
+  if (req.url.startsWith('/moved')) return res.writeHead(307, { Location: '/v1' }).end()
+  // These two never end their reply. Only the app can close the connection.
+  res.on('close', () => closed.push(req.url.split('/')[1]))
+  if (req.url.startsWith('/broken')) return res.writeHead(500).write('x')
+  if (req.url.startsWith('/slow')) return res.write('{')
   res.end(JSON.stringify({ choices: [{ message: { content: '00:08.500 查阅原始事件' } }] }))
 })
 try {
@@ -40,12 +47,16 @@ try {
   }
   const nav = (label) => click('nav button:has-text("' + label + '")')
   await at('.home-page').waitFor()
-  assert.equal(await at('.home-page footer span:last-child').innerText(), 'ForeverLens v' + pkg.version)
+  assert.equal(await at('.home-foot span').innerText(), 'ForeverLens v' + pkg.version)
   await at('.lang-btn').selectOption('zh-CN')
   assert.equal(await at('html').getAttribute('data-art-profile'), 'full')
   assert.equal(await page.locator('.home-raid').count(), 3)
   assert.equal(await page.locator('.home-dungeon').count(), 6)
   assert.equal(await at('.brand-home').getAttribute('aria-current'), 'page')
+  assert.deepEqual(
+    await page.locator('.home-start button').allInnerTexts(),
+    ['选择日志文件夹', '先看演示'],
+  )
   await at('.home-search').focus()
   await page.keyboard.press('Enter')
   await page.getByRole('dialog', { name: '查找副本或首领' }).waitFor()
@@ -88,6 +99,23 @@ try {
   console.log('PASS home, 32 entrances, boss search to a real pull or untried journal entry')
   await at('.raid-member').waitFor()
   assert.equal(await page.locator('.raid-member').count(), 10)
+  // About what a laptop with 1366 by 768 leaves a maximized window.
+  const resize = (...size) =>
+    app.evaluate(({ BrowserWindow }, size) => {
+      const [win] = BrowserWindow.getAllWindows()
+      const before = win.getContentSize()
+      win.setContentSize(...size)
+      return before
+    }, size)
+  const normal = await resize(1366, 700)
+  await at('.small-banner').waitFor()
+  await at('.live-bar').waitFor()
+  const inView = await page
+    .locator('.raid-member')
+    .evaluateAll((rows) => rows.filter((r) => r.getBoundingClientRect().bottom <= innerHeight).length)
+  assert.ok(inView >= 6, 'Only ' + inView + ' members in view on a small laptop')
+  await resize(...normal)
+  await at('.wide-banner').waitFor()
   assert.equal(await page.locator('.boss-scroll .boss-pick').count(), 9)
   const notAttempted = at('.boss-pick[data-encounter="3488"]')
   assert.equal(await notAttempted.isDisabled(), true)
@@ -183,12 +211,27 @@ try {
   await at('.su-buffs').waitFor()
   await click('.su-back')
   await at('.pr-supplies').waitFor()
+  // Back in the table, the keyboard goes on from the member that was open last.
+  await click('[aria-label="下一位成员"]')
+  const open = await at('.pr-selector label b').innerText()
+  await at('.pr-action').press('Enter')
+  await page.waitForFunction(
+    (name) => document.activeElement?.closest('.raid-member')?.querySelector('b').innerText === name,
+    open,
+  )
+  // A death opens a member too. There is no table to go back to, so its tab takes the focus.
+  await click('.record-tabs .death')
+  await click('.pr-profile')
+  await at('.pr-action').press('Enter')
+  await page.waitForFunction(() => document.activeElement?.matches('.record-tabs .death'))
   console.log('PASS supplies, potion timestamp, replay and member detail')
   await nav('战斗总览')
   const attempt = at('.pullPicker select')
   const kill = await attempt.inputValue()
+  assert.match(await attempt.locator('option').first().textContent(), /未击杀　最低 50\.0%/)
   await attempt.selectOption({ index: 0 })
   await at('.raid-result.wipe').waitFor()
+  assert.equal(await at('.raid-reach').innerText(), '最低 50.0%')
   for (const isEnglish of [false, true]) {
     if (isEnglish) await at('.lang-btn').selectOption('en')
     await click('header .lensAi')
@@ -204,9 +247,34 @@ try {
     await click('.dialogHead button')
     if (isEnglish) await at('.lang-btn').selectOption('zh-CN')
   }
+  await click('.review-cta')
+  await at('.rv-lead').waitFor()
+  await nav('战斗总览')
   await attempt.selectOption(kill)
   await at('.raid-result.kill').waitFor()
   console.log('PASS bilingual offline wipe questions and return to kill')
+  // A death opens the replay a little earlier, playing, on the member. Esc leads back to it.
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await at('.loss-tick').press('Enter')
+  await at('.play[title*="暂停"]').waitFor()
+  const early = Number(await at('.transport input').inputValue())
+  assert.ok(early >= 29.6 && early < 35, 'six seconds before the death at 35.63, not ' + early)
+  assert.match(await at('[aria-label="回放镜头"] option:checked').textContent(), /星砂-猫薄荷/)
+  // Held down, the key closes the dialog on top and nothing else.
+  await at('.pin.death').press('Enter')
+  await at('dialog[open]').waitFor()
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.down('Escape')
+    await page.waitForTimeout(50)
+  }
+  await page.keyboard.up('Escape')
+  assert.equal(await page.locator('dialog[open]').count(), 0)
+  assert.ok(await at('.replay').isVisible())
+  await page.keyboard.press('Escape')
+  await at('.raid-member').waitFor()
+  await page.waitForFunction(() => document.activeElement?.className === 'loss-tick')
+  await page.emulateMedia({ reducedMotion: null })
+  console.log('PASS death to replay and back by keyboard')
   await nav('机制复盘')
   await page.locator('.co-nav button').nth(1).click()
   await click('.co-event-main')
@@ -325,7 +393,7 @@ try {
     paused,
   )
   await nav('数据分析')
-  assert.equal(await page.locator('header nav button').count(), 5)
+  assert.equal(await page.locator('header nav button').count(), 6)
   assert.equal(await page.locator('.analysis-tools button').count(), 3)
   await click('[data-tool=compare]')
   await at('header nav [data-page=analysis][aria-current=page]').waitFor()
@@ -410,6 +478,15 @@ try {
   })
   await page.locator('.raid-member').nth(39).waitFor({ state: 'attached' })
   await click('.message')
+  const newest = await at('.pullPicker select').inputValue()
+  await at('.pullPicker select').selectOption({ index: 0 })
+  await at('.raid-result.wipe').waitFor()
+  const left = await at('.raid-reach').innerText()
+  await click('.brand-home')
+  assert.equal(await at('.current-reach').innerText(), left)
+  await click('.home-resume')
+  await at('.pullPicker select').selectOption(newest)
+  await at('.raid-result.kill').waitFor()
   // An import from a different instance replaces the demo. A missing raid
   // opens its journal, never a leftover demo pull or an empty player table.
   await click('.raid-switch')
@@ -505,6 +582,49 @@ try {
   await at('.dashboard').waitFor()
   assert.equal(await at('.transport time').getAttribute('title'), '00:08.500')
   console.log('PASS synthetic raid, filter, private preview and loopback AI')
+  const ask = (base) =>
+    page.evaluate(async (base) => {
+      const model = 'mock'
+      await window.lens.configure({ base, model, key: 'test-only', remember: false })
+      return window.lens.ask({ base, model, locale: 'zh-CN', text: 'synthetic', reviewed: true })
+    }, base)
+  const reached = []
+  const proxy = createServer().on('connect', (req, socket) => {
+    reached.push([req.url, req.headers['user-agent']])
+    socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n')
+  })
+  await new Promise((r) => proxy.listen(0, '127.0.0.1', r))
+  await app.evaluate(
+    ({ session }, port) =>
+      session.fromPartition('assistant').setProxy({ proxyRules: 'http://127.0.0.1:' + port }),
+    proxy.address().port,
+  )
+  const service = 'http://127.0.0.1:' + server.address().port
+  posts.length = 0
+  for (const _ of [1, 2]) assert.match(await ask(service + '/v1'), /查阅原始事件/)
+  for (const { headers } of posts)
+    assert.deepEqual(
+      ['cookie', 'user-agent', 'accept-language', 'authorization'].map((name) => headers[name]),
+      [undefined, 'ForeverLens', '*', 'Bearer test-only'],
+    )
+  const until = async (list, count) => {
+    while (list.length < count) await new Promise((r) => setTimeout(r, 20))
+  }
+  closed.length = 0
+  await assert.rejects(ask(service + '/moved'), /连接模型失败/)
+  await assert.rejects(ask(service + '/broken'), /返回 HTTP 500/)
+  await until(closed, 1)
+  const stopped = assert.rejects(ask(service + '/slow'), /已停止请求/)
+  await until(posts, 5)
+  await page.evaluate(() => window.lens.cancel())
+  await stopped
+  await until(closed, 2)
+  assert.deepEqual(closed, ['broken', 'slow'])
+  assert.deepEqual(reached, [])
+  await assert.rejects(ask('https://model.example/v1'), /系统代理没有连上模型服务/)
+  assert.deepEqual(reached, [['model.example:443', 'ForeverLens']])
+  proxy.close()
+  console.log('PASS system proxy for the assistant, no cookies or redirects, stopping a reply')
   await click('button[title="另存个人复盘"]')
   await click('button:has-text("保存到本机")')
   await at('.message:has-text("已保存到本机")').waitFor()
@@ -512,12 +632,12 @@ try {
   await at('.home-page').waitFor()
   await click('.home-resume')
   await page.locator('.raid-member').nth(39).waitFor({ state: 'attached' })
-  await click('.message')
   await click('button[title="另存个人复盘"]')
-  // The second half of a double click must not answer the question.
-  await at('button:has-text("清除本机存档")').dblclick()
-  await click('button:has-text("确认清除存档")')
-  await at('.message:has-text("已清除")').waitFor()
+  await click('button:has-text("管理存档")')
+  assert.match(await at('.saved-logs li').innerText(), /^2026-01-01 23:59\s+2 场\s+\d+ KB\s+移除$/)
+  await click('.saved-logs li button')
+  await click('.saved-logs button:has-text("确认移除")')
+  await at('.saved-logs p').waitFor()
   await page.reload()
   await click('.home-resume')
   await at('.raid-member').waitFor()
@@ -534,7 +654,7 @@ try {
   await at('[aria-label="切换本首领尝试"]').selectOption({ index: 0 })
   await at('.enemy-shields').waitFor()
   assert.match(await at('.enemy-shields').textContent(), /≈00:00\.000.*≈20\.0 秒打破/)
-  assert.match(await at('.boss-recovery p').textContent(), /首领净伤害不含打盾伤害/)
+  assert.match(await at('.boss-recovery p').textContent(), /不含打在护盾上的伤害/)
   // The row for hits without a source leads to these hits, not to all of them.
   await nav('数据分析')
   await click('.is-modes button:has-text("承受伤害")')
@@ -590,10 +710,18 @@ try {
     gunzipSync(Buffer.from(html.match(/data-mode="private">([^<]+)/)[1], 'base64')).toString()
   await click('button[title="另存个人复盘"]')
   assert.ok(await at('.option:has-text("不含姓名") input').isChecked())
+  assert.equal(await page.locator('dialog:has-text("取得许可")').count(), 0)
   await at('.option:has-text("保留姓名") input').check()
-  const named = unpack(await saveFile('names.html', 'button:has-text("保存 HTML")'))
+  await at('dialog:has-text("取得许可")').waitFor()
+  assert.ok(await at('.option:has-text("精简") input').isChecked())
+  await at('.option:has-text("完整") input').check()
+  const full = await saveFile('names.html', 'button:has-text("保存 HTML")')
+  const named = unpack(full)
   assert.match(await app.evaluate(({ app }) => app.testName), /^ForeverLens-个人复盘-[\d-]{10}\.html$/)
-  assert.equal(JSON.parse(named)[0].fights.length, 17)
+  // A line for the log and one for each of its fights.
+  const rows = (text) => text.trim().split('\n').map((row) => JSON.parse(row))
+  assert.equal(rows(named)[0].fights, 18)
+  assert.equal(rows(named).length, 19)
   assert.match(named, /风栖-长弓-PvP-CN/)
   console.log('PASS CSV and portable replay export with names')
   await at('input[type=file]').setInputFiles({
@@ -634,12 +762,31 @@ try {
   })
   await at('.message:has-text("已读取")').waitFor()
   await click('.message')
+  // Files that cannot be used are listed one by one until the list is closed.
+  await at('input[type=file]').setInputFiles(
+    [
+      ['retail.txt', raidLog(10).replace('PROJECT_ID,18', 'PROJECT_ID,1')],
+      ['notes.txt', 'synthetic'],
+      ['cut.txt', raidLog(10).replace(/^.*\r\n/, '')],
+    ].map(([name, text]) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(text) })),
+  )
+  await at('.import-report').waitFor()
+  assert.deepEqual(await page.locator('.import-report li').allTextContents(), [
+    'retail.txt这不是无限服的日志。请从游戏的 _forever_ 文件夹里选。',
+    'notes.txt这不是战斗日志。战斗日志的文件名以 WoWCombatLog 开头。',
+    'cut.txt日志开头缺失，读不了。',
+  ])
+  assert.equal(await page.locator('.message').count(), 0)
+  await click('.import-report button')
+  assert.equal(await page.locator('.import-report').count(), 0)
   // The choice made for the last export is not kept.
   await click('button[title="另存个人复盘"]')
   assert.ok(await at('.option:has-text("不含姓名") input').isChecked())
+  assert.ok(await at('.option:has-text("精简") input').isChecked())
   const portable = await saveFile('no-names.html', 'button:has-text("保存 HTML")')
+  assert.ok(portable.length < full.length / 3, portable.length + ' of ' + full.length)
   assert.equal(await app.evaluate(({ app }) => app.testName), 'ForeverLens-不含姓名.html')
-  assert.equal(JSON.parse(unpack(portable)).length, 2)
+  assert.equal(rows(unpack(portable)).filter((row) => row.nameless).length, 2)
   assert.doesNotMatch(unpack(portable), /"(?:review|assigned|verdict|decision)":/)
   // Search the page and everything encoded in it, unpacked where it is compressed.
   const layers = [portable]
@@ -678,6 +825,23 @@ try {
   const press = (s) => seen(s).dispatchEvent('click')
   // On its own the page follows the language of the system.
   await seen('.lang-btn').selectOption('zh-CN')
+  const holes = () =>
+    reader.evaluate(() =>
+      [...document.images]
+        .filter((i) => !i.getAttribute('src') || (i.complete && !i.naturalWidth))
+        .map((i) => i.className || i.parentElement.className),
+    )
+  await seen('.home-raid').waitFor()
+  assert.deepEqual(await holes(), [])
+  await press('.home-search')
+  await seen('.home-hit > i').waitFor()
+  assert.deepEqual(await holes(), [])
+  // Back closes a dialog on the first page too.
+  await reader.evaluate(() => history.back())
+  await seen('dialog').waitFor({ state: 'detached' })
+  await press('button[title="另存个人复盘"]')
+  assert.equal(await reader.locator('.option').count(), 2)
+  await press('dialog [title^="关闭"]')
   await press('.home-resume')
   await seen('.raid-member').waitFor()
   // This raid was the evening after next, 43 hours after the first pull of the other log.
@@ -690,14 +854,45 @@ try {
   await press('.replay-cta')
   await seen('.dashboard').waitFor()
   assert.ok((await seen('[aria-label="回放镜头"]').innerText()).includes(codes[0]))
+  // Back and forward walk through the pages. A dialog closes first.
+  const walk = async (step, view) => {
+    await reader.evaluate((step) => history.go(step), step)
+    await seen('[data-view=' + view + ']').waitFor()
+  }
+  await walk(-1, 'summary')
+  await walk(-1, 'home')
+  await walk(1, 'summary')
+  await press('button[title="战斗列表"]')
+  await walk(-1, 'summary')
+  await seen('dialog').waitFor({ state: 'detached' })
+  // Closed by hand it leaves no step behind.
+  await press('button[title="战斗列表"]')
+  await press('dialog [title^="关闭"]')
+  await reader.waitForFunction(() => history.state.dialog === false)
+  await walk(-1, 'home')
+  await walk(1, 'summary')
+  // Leaving is only held up when something would be lost.
+  const free = () =>
+    reader.evaluate(() => dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  assert.equal(await free(), true)
   await press('nav button:has-text("机制复盘")')
   await reader.locator('.co-nav button').nth(1).click()
   await press('.co-event-main')
   await press('.co-ruling button:has-text("确认失误")')
   assert.match(await seen('.co-ruling b').innerText(), /已确认/)
+  assert.equal(await free(), false)
   await press('nav button:has-text("数据分析")')
   await press('[data-tool=compare]')
   assert.match((await reader.locator('.at-intro time').allInnerTexts()).join(' '), /第 2 天.+第 2 天/)
+  await press('nav button:has-text("首领图鉴")')
+  await press('.journal-zone:has-text("斯坦索姆")')
+  await press('[role=tab][data-view=loot]')
+  await seen('.loot-list .lo-icon svg').waitFor()
+  assert.deepEqual(await holes(), [])
+  // The records behind the chances are credited where whoever gets the file can read it.
+  await press('button[title="使用帮助"]')
+  assert.match(await seen('dialog .prose').innerText(), /EG Link（.+CC BY 4\.0）和 Forever Drop Tables（CC BY-SA 4\.0）/)
+  await press('dialog [title^="关闭"]')
   // A log added here brings names and dates of its own. The next export drops those too.
   await seen('input[type=file]').setInputFiles({
     name: 'WoWCombatLog-010126_235945.txt',
@@ -707,13 +902,17 @@ try {
   await seen('.message:has-text("已读取")').waitFor()
   await press('button[title="另存个人复盘"]')
   const again = unpack(await saveFile('again.html', 'button:has-text("保存 HTML")', press, 'reader'))
-  assert.equal(JSON.parse(again).length, 3)
+  assert.equal(rows(again).filter((row) => typeof row.fights === 'number').length, 3)
   assert.equal(search.exec(again)?.[0], undefined)
   await reader.close()
   assert.deepEqual(problems, [])
   console.log('PASS export without names: nothing left in any layer, opens, works and exports on its own')
 } finally {
   server.close()
+  // A window with an unsaved ruling refuses to close, which would hide the failure behind a hang.
+  await app
+    .evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.destroy()))
+    .catch(() => {})
   await app.close()
   if (
     path.dirname(temp) === path.resolve(tmpdir()) &&

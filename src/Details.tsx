@@ -1,12 +1,13 @@
 import { useNavStrip } from './NavStrip.tsx'
 import { AbilityIcon, EventAbility } from './Ability.tsx'
 import { abilityName } from './abilityNames.ts'
-import { englishTerm } from './locale.ts'
+import { englishTerm, language } from './locale.ts'
 import { traditional } from './traditional.ts'
 import { identifyBoss } from './catalog.ts'
 import { bossIcon, raidName } from './art.ts'
 import { LoadoutFold } from './Loadout.tsx'
-import { useState, useId, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { dialogChanged } from './useHistory.ts'
+import { useState, useEffect, useId, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import {
   X,
   Search,
@@ -28,12 +29,15 @@ import {
   labels,
   metrics,
   results,
+  fightName,
+  resultName,
   kinds,
   describe,
   shieldNote,
   type Roster,
 } from './analysis.ts'
 import { type Replay } from './Battle.tsx'
+import { progressNote, progressOf, progressText, type Progress } from './progress.ts'
 import type { Book } from './storage.ts'
 
 export function Modal({
@@ -58,6 +62,10 @@ export function Modal({
       if (trigger instanceof HTMLElement && trigger.isConnected && trigger !== document.body)
         trigger.focus({ preventScroll: true })
     }
+  }, [])
+  useEffect(() => {
+    dialogChanged()
+    return dialogChanged
   }, [])
   return (
     <dialog
@@ -91,7 +99,20 @@ export function Result({ f }: { f: Fight }) {
   return (
     <span className={'result ' + f.result}>
       <Icon />
-      {results[f.result]}
+      {resultName(f)}
+    </span>
+  )
+}
+/** How far a wipe got, next to its result. */
+function Reach({ p }: { p: Progress }) {
+  const en = language()
+  const { label, who, value } = progressText(p, en)
+  return (
+    <span className={'fight-reach' + (p.closest ? ' is-closest' : '')} title={progressNote(p, en)}>
+      {label && <em>{label}</em>}{' '}
+      <span>
+        {who} {value}
+      </span>
     </span>
   )
 }
@@ -108,13 +129,15 @@ function fightKeywords(f: Fight) {
 
 export function Library({
   books,
-  all,
+  fights: all,
+  find,
   current,
   pick,
   hidden,
 }: {
   books: Book[]
-  all: Fight[]
+  fights: Fight[]
+  find: (id: string) => Fight | undefined
   current: Fight
   pick: (id: string) => void
   hidden: boolean
@@ -125,13 +148,19 @@ export function Library({
   const [result, choose] = useState(current.result === 'pack' ? 'pack' : 'boss')
   const resultNav = useNavStrip<HTMLDivElement>(result)
   const needle = normalize(query.trim())
+  // A pull that two logs hold is listed once, but belongs to both of them.
+  const logged = useMemo(
+    () => new Set(books.find((b) => b.file === file)?.fights.map((f) => find(f.id))),
+    [books, file, find],
+  )
   // Resolve client names once per library search, even on long multi-file reports.
   const searching = !!needle
   const terms = useMemo(() => searching ? all.map(fightKeywords) : null, [all, searching])
+  const reached = useMemo(() => progressOf(all), [all])
   const counts = { boss: 0, kill: 0, wipe: 0, partial: 0, pack: 0 }
   const found: Fight[] = []
   for (const [i, f] of all.entries()) {
-    if (file && file !== f.file) continue
+    if (file && !logged.has(f)) continue
     if (zone && zone !== raidName(f)) continue
     if (terms && !terms[i].includes(needle)) continue
     // All result chips describe the same search, file and instance scope.
@@ -209,21 +238,17 @@ export function Library({
             </time>
             <strong>
               {bossIcon(f) && <img className="miniBoss" alt="" src={bossIcon(f)} />}
-              {f.name}
+              {fightName(f)}
             </strong>
             <span>{raidName(f)}</span>
             <span>{f.size} 人</span>
             <time title={clock(f.duration, true)}>{fightLength(f.duration)}</time>
             <Result f={f} />
+            {reached.has(f.id) && <Reach p={reached.get(f.id)!} />}
             <ChevronRight />
           </button>
         ))}
         {!found.length && <div className="empty">没有匹配的战斗，请调整筛选条件。</div>}
-      </div>
-      <div className="footnote">
-        {result === 'pack'
-          ? '小怪战斗根据交战间隔推算，连续拉怪可能合并。'
-          : '同名首领按每次开战分别记录。重叠的战斗时段请勿相加。'}
       </div>
     </>
   )
@@ -284,7 +309,6 @@ export function Deaths({ r, f, seek, selected }: Replay & { selected?: LogEvent 
         ))}
       </div>
       <div className="footnote pageNav">
-        同一时刻可能有多次结算，悬停查看过杀与过量。
         <div className="grow" />
         <button className="gold" onClick={() => seek(Math.max(0, death.t - 8))}>
           <TimerReset />
@@ -390,7 +414,6 @@ export function Member({
           ))}
         {!rows.size && <div className="empty">所选时段没有此类记录</div>}
       </div>
-      <div className="footnote">宠物与召唤物归属可识别的主人。点击一行可追溯相关事件。</div>
     </>
   )
 }

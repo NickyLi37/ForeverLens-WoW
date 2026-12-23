@@ -1,0 +1,92 @@
+import { useMemo, useState } from 'react'
+import { Download } from 'lucide-react'
+import { exportSizes, slim, type Book, type Profile } from './storage.ts'
+
+// Opening the dialog again always starts at the small report without names.
+export function SaveReport({
+  en,
+  books,
+  save,
+}: {
+  en: boolean
+  books: Book[]
+  save: (names: boolean, profile: Profile) => void
+}) {
+  const [names, keep] = useState(false)
+  const [profile, choose] = useState<Profile>('slim')
+  const sizes = useMemo(() => (slim ? undefined : exportSizes(books)), [books])
+  const about = (bytes: number) =>
+    (en ? 'About ' : '约 ') + Math.max(1, Math.round(bytes / 1048576)) + ' MB'
+  return (
+    <>
+      <div className="export-choices">
+        <div role="radiogroup" aria-labelledby="export-names">
+          <b id="export-names">{en ? 'Names' : '姓名'}</b>
+          <label className="option">
+            <input type="radio" name="names" checked={!names} onChange={() => keep(false)} />
+            <span>
+              {en ? 'Without names' : '不含姓名'}
+              <small>
+                {en
+                  ? 'Players become codes such as Tank 1. No dates, no file names.'
+                  : '队员写成「坦克 1」等代号，不带日期和文件名'}
+              </small>
+            </span>
+          </label>
+          <label className="option">
+            <input type="radio" name="names" checked={names} onChange={() => keep(true)} />
+            <span>
+              {en ? 'With names' : '保留姓名'}
+              {names && (
+                <small>
+                  {en
+                    ? 'Get permission before you save or share data about others.'
+                    : '保存或分享他人的数据前，请先取得许可'}
+                </small>
+              )}
+            </span>
+          </label>
+        </div>
+        {sizes && (
+          <div role="radiogroup" aria-labelledby="export-pictures">
+            <b id="export-pictures">{en ? 'Pictures' : '图片'}</b>
+            <label className="option">
+              <input
+                type="radio"
+                name="pictures"
+                checked={profile === 'slim'}
+                onChange={() => choose('slim')}
+              />
+              <span>
+                {en ? 'Slim' : '精简'}
+                <small>
+                  {about(sizes.slim)}
+                  {en ? ' · pictures of these fights only' : '，只带这些战斗用到的图片'}
+                </small>
+              </span>
+            </label>
+            <label className="option">
+              <input
+                type="radio"
+                name="pictures"
+                checked={profile === 'full'}
+                onChange={() => choose('full')}
+              />
+              <span>
+                {en ? 'Full' : '完整'}
+                <small>
+                  {about(sizes.full)}
+                  {en ? ' · every picture of the journal' : '，图鉴图片全部带上'}
+                </small>
+              </span>
+            </label>
+          </div>
+        )}
+      </div>
+      <button className="gold" onClick={() => save(names, profile)}>
+        <Download />
+        {en ? 'Save HTML' : '保存 HTML'}
+      </button>
+    </>
+  )
+}

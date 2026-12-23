@@ -38,6 +38,8 @@ test('图鉴覆盖所有独立遭遇和三种职责，双语条目及来源不�
       assert.equal(cn.trim(), cn)
       assert.equal(en.trim(), en)
       assert.ok(cn.length <= 60 && en.length > 6 && en.length <= 190, encounter + ' ' + r)
+      // What is still open belongs in the status, not in the advice to a player.
+      assert.doesNotMatch(cn, /待核实|未核实/)
     }
     assert.ok(a.sources.length >= 2)
     if (raid) assert.ok(a.sources.includes('hotfix') && a.sources.length >= 3)
@@ -245,7 +247,7 @@ test('官方热修和实战日志改正过的内容不会退回旧说法', () =>
   // One hotfix, dated 16 December in the west and 17 December in China, changed these after the
   // pulls were recorded. The logs still show the old values: 6 mushrooms a second, 2 s, 8 and 5
   // players, 1.5 s and 25 s.
-  both(card(3344, 'Putrefaction').what, /12 月 17 日热修后频率减半/, /half as often since the December 16 hotfix/)
+  assert.doesNotMatch(card(3344, 'Putrefaction').what.join(' '), /每秒 6 个|6 mushrooms a second/)
   both(card(3338, 'Writhing Agony').what, /每 3 秒/, /every 3 seconds/)
   both(card(3340, 'Ruination').what, /5 名玩家/, /5 players/)
   both(card(3341, 'Lunar Mark').what, /点 3 人/, /3 players/)

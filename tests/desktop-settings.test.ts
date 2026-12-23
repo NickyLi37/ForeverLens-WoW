@@ -1,5 +1,6 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -7,10 +8,14 @@ import path from 'node:path'
 const require = createRequire(import.meta.url)
 const kit = require('../desktop/addon.cjs')
 const {
-  settings, options, keys, logsWithin, validKey, possibleDirectories, defaultKeys, staysOpen,
-  keyLabel,
+  settings, options, keys, logsWithin, recentLogs, validKey, possibleDirectories,
+  installedDirectories, detectDirectory, defaultKeys, staysOpen, keyLabel, textSizes,
 } = require('../desktop/preferences.cjs')
-import { defaultShortcuts, shortcutChoices, shortcutLabel } from '../src/platform.ts'
+const { zooming } = require('../desktop/zoom.cjs')
+import {
+  defaultShortcuts, shortcutChoices, shortcutLabel, textSizes as offered,
+} from '../src/platform.ts'
+import { LogFollower } from '../desktop/follower.ts'
 const bundle = path.resolve('addon/ForeverLens')
 function temp(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lens-addon-'))
@@ -46,6 +51,34 @@ test('只识别本机无限服客户端，不向正式服、任意日志目录�
   assert.equal(kit.status(logs, bundle).state, 'unavailable')
   assert.throws(() => kit.install(logs, bundle))
   assert.deepEqual(fs.readdirSync(other.client).sort(), ['Logs', 'Wow.exe'])
+})
+
+test('最近日志只交出最新六份的文件名、大小和时间，顺序与跟读一致', async (t) => {
+  const root = temp(t)
+  assert.deepEqual(await recentLogs(''), [])
+  assert.deepEqual(await recentLogs(path.join(root, 'none')), [])
+  const log = (day: number, year = 26) =>
+    'WoWCombatLog-01' + String(day).padStart(2, '0') + year + '_200000.txt'
+  const write = (name: string, minutes: number) => {
+    fs.writeFileSync(path.join(root, name), 'x'.repeat(minutes))
+    fs.utimesSync(path.join(root, name), minutes * 60, minutes * 60)
+  }
+  for (let day = 1; day <= 8; day++) write(log(day), day)
+  write('WoWCombatLog.txt', 9)
+  write('notes.txt', 20)
+  write(log(1) + '.bak', 21)
+  fs.mkdirSync(path.join(root, log(20)))
+  fs.symlinkSync(root, path.join(root, log(21)), 'junction')
+  const list = await recentLogs(root)
+  assert.deepEqual(list.map((x: { file: string }) => x.file), [
+    'WoWCombatLog.txt', log(8), log(7), log(6), log(5), log(4),
+  ])
+  assert.deepEqual(list[1], { file: log(8), size: 8, changed: 8 * 60000 })
+  // Two logs with the same write time: the later start leads, also across New Year.
+  write(log(3, 27), 9)
+  const [first] = await recentLogs(root, 1)
+  assert.equal(first.file, log(3, 27))
+  assert.equal((await new LogFollower(root).poll()).info.file, first.file)
 })
 
 test('Mac 客户端以游戏程序包为标志，安装结果与 Windows 相同', (t) => {
@@ -87,6 +120,116 @@ test('自动查找按系统列出候选目录', () => {
   assert.ok(listed.every((p: string) => !p.includes('Applications')))
 })
 
+test('战网的安装记录只用来取路径，要有无限服的游戏程序才算，否则回到固定位置', (t) => {
+  const root = temp(t)
+  // The list is a protocol buffer: a tag, the length, the content, one record per game.
+  const field = (tag: number, content: Buffer | string) => {
+    const body = Buffer.from(content)
+    const size = body.length > 127 ? [(body.length & 127) | 128, body.length >> 7] : [body.length]
+    return Buffer.concat([Buffer.from([tag, ...size]), body])
+  }
+  const game = (code: string, folder: string) =>
+    field(10, Buffer.concat([
+      field(10, code + '_uid'),
+      field(18, code),
+      field(26, Buffer.concat([field(10, folder), field(18, 'cn'), Buffer.from([32, 1])])),
+      field(34, Buffer.concat([field(10, '_retail_'), field(50, 'path /elsewhere')])),
+    ]))
+  const file = path.join(root, 'product.db')
+  const write = (...games: Buffer[]) => fs.writeFileSync(file, Buffer.concat(games))
+  const at = (name: string, flavor = '_forever_', mac = false) => {
+    const parent = path.join(root, name)
+    const made = mock(parent, flavor, mac)
+    return { ...made, parent }
+  }
+  const short = at('World of Warcraft', '_forever_', true)
+  const long = at('d'.repeat(90) + path.sep + '魔兽世界'.repeat(12))
+  const retail = at('retail only', '_retail_')
+  assert.ok(Buffer.byteLength(long.parent) > 127)
+  // A folder that was left behind without the program does not count.
+  const empty = path.join(root, 'left over')
+  fs.mkdirSync(path.join(empty, '_forever_', 'Logs'), { recursive: true })
+  write(
+    game('agent', path.join(root, 'agent')),
+    game('hs', 'relative/path'),
+    game('wow', '\\\\server\\World of Warcraft'),
+    game('wow', retail.parent),
+    game('wow_f', empty),
+    game('wow_f', long.parent),
+    game('wow_f', short.parent),
+    game('wow_f', short.parent),
+  )
+  assert.deepEqual(installedDirectories(file), [long.logs, short.logs])
+  assert.equal(detectDirectory(installedDirectories(file)), long.logs)
+  // Before the first start there is no Logs folder. One that has been played comes first.
+  fs.rmdirSync(long.logs)
+  assert.equal(detectDirectory(installedDirectories(file)), short.logs)
+  fs.rmdirSync(short.logs)
+  assert.equal(detectDirectory(installedDirectories(file)), long.logs)
+  fs.writeFileSync(long.logs, 'a file')
+  assert.equal(detectDirectory(installedDirectories(file)), short.logs)
+  assert.equal(detectDirectory([path.join(empty, '_forever_', 'Logs')]), path.join(empty, '_forever_', 'Logs'))
+  fs.rmdirSync(path.join(empty, '_forever_', 'Logs'))
+  assert.equal(detectDirectory([path.join(empty, '_forever_', 'Logs')]), '')
+  // Cut short, far too large, a folder, or not there.
+  write(game('wow_f', short.parent).subarray(0, 60))
+  assert.deepEqual(installedDirectories(file), [])
+  write(game('wow_f', short.parent), Buffer.alloc(1024 * 1024))
+  assert.deepEqual(installedDirectories(file), [])
+  assert.deepEqual(installedDirectories(root), [])
+  assert.deepEqual(installedDirectories(path.join(root, 'none')), [])
+})
+
+test('没有 Logs 的无限服也能选，插件照样安装，不替游戏建日志文件夹', (t) => {
+  const root = temp(t)
+  const { client, logs, target } = mock(root)
+  fs.rmdirSync(logs)
+  assert.equal(logsWithin(root), logs)
+  assert.equal(logsWithin(client), logs)
+  // The Logs folder of an older client does not get in the way.
+  fs.mkdirSync(path.join(root, 'Logs'))
+  assert.equal(logsWithin(root), logs)
+  assert.equal(logsWithin(path.join(root, 'Logs')), path.join(root, 'Logs'))
+  assert.equal(kit.status(logs, bundle).state, 'missing')
+  assert.equal(kit.install(logs, bundle).state, 'current')
+  assert.ok(fs.existsSync(path.join(target, 'ForeverLens.toc')))
+  assert.deepEqual(fs.readdirSync(client).sort(), ['Interface', 'Wow.exe'])
+  // The saved choice survives a restart.
+  const profile = temp(t)
+  fs.writeFileSync(path.join(profile, 'desktop-v5.json'), JSON.stringify({ directory: logs, enabled: true }))
+  const { directory, enabled } = settings(profile, true).get()
+  assert.deepEqual([directory, enabled], [logs, true])
+  // A file in its place, another client or no program at all stay out.
+  fs.writeFileSync(logs, 'a file')
+  assert.throws(() => logsWithin(client), /_forever_/)
+  assert.equal(kit.status(logs, bundle).state, 'unavailable')
+  const retail = mock(root, '_retail_')
+  fs.rmdirSync(retail.logs)
+  assert.throws(() => logsWithin(retail.client))
+  fs.rmSync(logs)
+  fs.rmSync(path.join(client, 'Wow.exe'))
+  assert.throws(() => logsWithin(client))
+})
+
+test('还没有日志目录时每次启动都再找一次游戏，选过的目录和损坏的设置不动', (t) => {
+  const { logs } = mock(temp(t))
+  const profile = temp(t)
+  const prefs = path.join(profile, 'desktop-v5.json')
+  const detect = t.mock.fn(() => logs)
+  const start = (saved?: object | string) => {
+    if (saved) fs.writeFileSync(prefs, typeof saved === 'string' ? saved : JSON.stringify(saved))
+    const { directory, enabled, locale } = settings(profile, false, 'win32', detect).get()
+    return [directory, enabled, locale]
+  }
+  assert.deepEqual(start(), [logs, true, 'zh-CN'])
+  assert.deepEqual(start({ directory: '', enabled: false, locale: 'en' }), [logs, true, 'en'])
+  assert.equal(detect.mock.callCount(), 2)
+  assert.deepEqual(start({ directory: logs, enabled: false }), [logs, false, 'zh-CN'])
+  assert.deepEqual(start({ enabled: true }), ['', false, 'zh-CN'])
+  assert.deepEqual(start('{'), ['', false, 'zh-CN'])
+  assert.equal(detect.mock.callCount(), 2)
+})
+
 test('插件安装只写固定文件，检测版本与改动，永不覆盖用户的同名插件', (t) => {
   const { logs, target } = mock(temp(t))
   const version = require('../package.json').addonVersion
@@ -118,43 +261,17 @@ test('插件安装只写固定文件，检测版本与改动，永不覆盖用�
   assert.equal(fs.readFileSync(toc, 'utf8'), '## Version: 0.5.0\nCore.lua\nPanel.lua\n')
 })
 
-test('完整独立版与配套版均可用，逐个交叉替换四个差异文件时仅接受完整的一套', async (t) => {
+test('已装插件只容许文本换行差异，其余内容、图片及版本号逐个核对', (t) => {
   const { logs, target } = mock(temp(t))
-  const { version } = kit.install(logs, bundle)
-  const store: Map<string, string> = await require('../scripts/addon-locales.mjs').standaloneFiles()
-  assert.deepEqual([...store.keys()].sort(), ['Controller.lua', 'Copy.lua', 'Core.lua', 'Locales.lua'])
-  const variants = [...store].map(([name, body]) => {
-    const file = path.join(target, name)
-    const original = fs.readFileSync(file, 'utf8')
-    assert.notEqual(original, body)
-    return { file, original, body }
-  })
-  const all = (1 << variants.length) - 1
-  for (let mask = 0; mask <= all; mask++) {
-    variants.forEach(({ file, original, body }, i) =>
-      fs.writeFileSync(file, mask & (1 << i) ? body : original),
-    )
-    if (mask === 0) assert.deepEqual(kit.status(logs, bundle), { state: 'current', version })
-    else if (mask === all)
-      assert.deepEqual(kit.status(logs, bundle), { state: 'current', version, edition: 'store' })
-    else assert.deepEqual(kit.status(logs, bundle), { state: 'different', version, mixed: true })
-  }
-  assert.throws(() => kit.install(logs, bundle), /Existing addon preserved/)
-  for (const { file, body } of variants) assert.equal(fs.readFileSync(file, 'utf8'), body)
-})
-
-test('独立版仅容许文本换行差异，仍检查原始内容、共用文件、图片及版本号', async (t) => {
-  const { logs, target } = mock(temp(t))
-  const { version } = kit.install(logs, bundle)
-  const store: Map<string, string> = await require('../scripts/addon-locales.mjs').standaloneFiles()
-  for (const [name, body] of store) fs.writeFileSync(path.join(target, name), body)
-  for (const name of [...store.keys(), 'Meter.lua', 'ForeverLens.toc']) {
+  const ok = kit.install(logs, bundle)
+  const { version } = ok
+  const checked = ['Core.lua', 'Controller.lua', 'Copy.lua', 'Locales.lua', 'Meter.lua', 'Mark.tga', 'NOTICE', 'ForeverLens.toc']
+  for (const name of checked.filter((file) => /lua|toc$/.test(file))) {
     const file = path.join(target, name)
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\r?\n/g, '\r\n'))
   }
-  const ok = { state: 'current', version, edition: 'store' }
   assert.deepEqual(kit.status(logs, bundle), ok)
-  for (const name of [...store.keys(), 'Meter.lua', 'Mark.tga', 'NOTICE', 'ForeverLens.toc']) {
+  for (const name of checked) {
     const file = path.join(target, name)
     const original = fs.readFileSync(file)
     const changed = Buffer.from(original)
@@ -360,14 +477,13 @@ test('ForeverLens 或 AddOns 是链接时不更新也不安装，链接指向的
   assert.throws(() => kit.update(retail.logs, bundle), /No addon to update/)
 })
 
-test('旧的独立版由原插件网站更新，桌面端不动它', (t) => {
-  const { client, logs } = installedVersion(t, '0.9.9', true)
-  const before = contents(client)
-  assert.deepEqual(kit.status(logs, bundle), {
-    state: 'older', version: '0.9.9', expectedVersion: kit.readPayload(bundle).version, edition: 'store',
-  })
-  assert.throws(() => kit.update(logs, bundle), /No addon to update/)
-  assert.deepEqual(contents(client), before)
+// Versions before 1.1 came in two editions. Both are replaced by the one there is now.
+test('从插件网站装的旧独立版也能直接更新', (t) => {
+  const { logs, int } = installedVersion(t, '0.9.9', true)
+  const { version } = kit.readPayload(bundle)
+  assert.deepEqual(kit.status(logs, bundle), { state: 'older', version: '0.9.9', expectedVersion: version })
+  assert.deepEqual(kit.update(logs, bundle), { state: 'current', version, backup: 'ForeverLens-0.9.9' })
+  assert.match(fs.readFileSync(path.join(int, 'ForeverLens-0.9.9', 'Core.lua'), 'utf8'), /F\.store = true/)
 })
 
 test('空的 ForeverLens 文件夹可以直接安装，失败时留下空文件夹', (t) => {
@@ -463,6 +579,49 @@ test('Mac 的全局快捷键用 ⌘ 和 ⌥ 配数字键，界面列出的选项
   assert.equal(keyLabel('Command+Alt+0', 'darwin'), '⌥⌘0')
   assert.equal(keyLabel('Control+Command+F5', 'darwin'), '⌃⌘F5')
   assert.equal(keyLabel('Control+Shift+F10', 'win32'), 'Ctrl+Shift+F10')
+})
+
+test('文字大小只有三档，按键、滚轮和菜单逐档调整，设置和主进程一致', (t) => {
+  assert.deepEqual(offered, textSizes)
+  for (const system of ['win32', 'darwin']) {
+    let cfg = settings(temp(t), true, system).get()
+    assert.equal(cfg.textSize, 1)
+    assert.equal(options(cfg, { textSize: 1.2 }, system).textSize, 1)
+    const shown: number[] = []
+    const page = Object.assign(new EventEmitter(), {
+      setZoomFactor: (n: number) => shown.push(n),
+    })
+    const win = { webContents: page }
+    const save = (textSize: number) => {
+      cfg = options(cfg, { textSize }, system)
+      zoom.apply()
+    }
+    const zoom = zooming(win, () => cfg.textSize, save, system === 'darwin')
+    const press = (key: string, more = {}) => {
+      let prevented = false
+      const held = system === 'darwin' ? { meta: true } : { control: true }
+      page.emit('before-input-event', { preventDefault: () => (prevented = true) }, {
+        type: 'keyDown', key, code: '', ...held, ...more,
+      })
+      return prevented
+    }
+    page.emit('did-navigate')
+    assert.ok(press('=') && press('+') && press('+') && press('-') && press('0'))
+    // On a French keyboard the digit needs Shift.
+    assert.ok(press('+') && press('à', { code: 'Digit0' }))
+    for (const more of [{ alt: true }, { type: 'keyUp' }, { meta: false, control: false }])
+      assert.equal(press('+', more), false)
+    assert.equal(press('k'), false)
+    for (const direction of ['in', 'in', 'in', 'out']) page.emit('zoom-changed', {}, direction)
+    assert.deepEqual(shown, [1, 1.1, 1.25, 1.1, 1, 1.1, 1, 1.1, 1.25, 1.1])
+    const [actual, larger, smaller] = zoom.menu((cn: string) => cn)
+    assert.deepEqual([actual.enabled, larger.enabled, smaller.enabled], [true, true, true])
+    larger.click({}, {})
+    assert.equal(cfg.textSize, 1.1)
+    larger.click({}, win)
+    assert.equal(cfg.textSize, 1.25)
+    assert.equal(zoom.menu((cn: string) => cn)[1].enabled, false)
+  }
 })
 
 test('关闭主窗口：Mac 留在程序坞，Windows 只在选择托盘时保留', () => {

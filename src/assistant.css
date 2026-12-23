@@ -9,7 +9,8 @@
   font-size: 12px;
   margin-bottom: var(--space-4);
 }
-.assistant .warn {
+.assistant .warn,
+.assistant textarea + .providerRow {
   margin: var(--space-6) 0 0;
 }
 @media (max-width: 900px) {

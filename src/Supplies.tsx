@@ -23,7 +23,7 @@ import { caption, labels, suppliesTable, supplyName } from './supplyReport.ts'
 import { downloadCsv } from './csv.ts'
 import { AbilityIcon } from './Ability.tsx'
 import { nameColor, type Roster, clock } from './analysis.ts'
-import { language } from './locale.ts'
+import { language, t } from './locale.ts'
 import { classIcon } from './art.ts'
 import type { Fight, Actor } from './model.ts'
 import type { Query } from './finder.ts'
@@ -183,8 +183,8 @@ function BuffList({ row, auras }: { row: MemberSupplies; auras: Props['auras'] }
       {!row.actor.opening && (
         <small>
           {en
-            ? 'No snapshot at pull. Buffs already active may be missing.'
-            : '缺少开战快照，可能看不到开打前已有的增益。'}
+            ? 'No snapshot at the pull, so earlier buffs are incomplete.'
+            : '没有开战快照，开打前的增益不全。'}
         </small>
       )}
       <ul>{visible.map(buff)}</ul>
@@ -381,18 +381,18 @@ export function Supplies({ f, r, initial, back, find, seek, auras }: Props) {
           </summary>
           <p>
             {en
-              ? 'Each count uses members with a snapshot or evidence for that buff. A dash means unobserved, ? means unknown, and a clock means the effect only appeared during combat. Raid buffs cover the whole fight. XP food is separate.'
-              : '各项分母只计有快照或有该项开场依据的成员。横线表示未见记录，问号表示未知，时钟表示仅在战中见到变化。团辅按全场统计，经验食物单列。'}
+              ? 'Counts use members with a snapshot or other evidence for that buff. A dash means unobserved, ? means unknown, and a clock means it only appeared during combat.'
+              : '分母只计有快照或有该项依据的成员。横线是没有记录，问号是未知，时钟是只在战中见到。'}
           </p>
           <p>
             {en
-              ? 'A flask can be active across several pulls. ≈ marks an estimate from an earlier aura or snapshot in the same recording, or an incomplete time range. Each pre-pull cast is counted once. The usual lookback is 30 seconds, extended to two hours for flasks.'
-              : '一瓶合剂可持续多场。≈ 表示按同一段日志里的战前光环或此前快照推定，或时长缺少完整起止记录。战前成功施放只记一次，常规回看 30 秒，合剂最多回看 2 小时。'}
+              ? '≈ marks an estimate from an aura or a snapshot before the pull. The lookback is 30 seconds, two hours for flasks.'
+              : '≈ 是按开怪前的光环或快照推定的。往前找 30 秒，合剂找 2 小时。'}
           </p>
           <p>
             {en
-              ? 'An empty cell does not prove an item was unused. Reimport older raw logs to populate snapshots and resource gains. “Other” covers healthstones, mana gems, protection potions, and recognized on-use gear.'
-              : '日志可能缺少部分使用记录。若使用旧版存档，请重新导入原始日志，补全开场增益和法力恢复数据。「其他」包含治疗石、法力宝石、防护药水及已识别的装备主动效果。'}
+              ? '“Other” covers healthstones, mana gems, protection potions, and on-use gear.'
+              : '「其他」包括治疗石、法力宝石、防护药水和装备主动效果。'}
           </p>
         </details>
       </div>
@@ -477,11 +477,6 @@ export function Supplies({ f, r, initial, back, find, seek, auras }: Props) {
               <strong>{data.length - flaskRoster.length}</strong>
             </button>
           )}
-          <small>
-            {en
-              ? 'Counts show active buffs. Casts are listed separately below.'
-              : '上方按生效人数统计，下方按使用记录计次。'}
-          </small>
         </div>
       ) : (
         <p className="su-help">
@@ -658,13 +653,11 @@ export function Supplies({ f, r, initial, back, find, seek, auras }: Props) {
                 {en ? 'Team timeline' : '全团使用记录'}
               </b>
             )}
-            {visible ? (
+            {visible && (
               <button onClick={() => change('')}>
                 <ArrowLeft />
                 {en ? 'Team' : '回到全团'}
               </button>
-            ) : (
-              <small>{en ? 'Select a row for details' : '点成员看明细'}</small>
             )}
           </div>
           {visible && !(targetUse || group) && <BuffList row={visible} auras={auras} />}
@@ -692,8 +685,8 @@ export function Supplies({ f, r, initial, back, find, seek, auras }: Props) {
                   ? 'There is evidence of a flask at pull. No matching use is shown in this time range.'
                   : '开场有合剂依据。当前范围内未见匹配的使用记录。'
                 : en
-                  ? 'No matching use recorded. An active buff may have started earlier.'
-                  : '未见匹配的使用记录，增益可能在更早时已生效。'}
+                  ? 'No use recorded.'
+                  : '没有使用记录。'}
             </div>
           )}
           <ol>
@@ -716,7 +709,7 @@ export function Supplies({ f, r, initial, back, find, seek, auras }: Props) {
                   </time>
                   <AbilityIcon id={u.id} name={name} kind="cast" size={30} />
                   <div>
-                    <b title={tag + ' · #' + u.id} data-raw="1">
+                    <b title={t(tag) + ' · #' + u.id} data-raw="1">
                       {name}
                     </b>
                     <small>

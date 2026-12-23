@@ -63,6 +63,62 @@ try {
     assert.equal(await rows.count(), count)
     assert.equal(await groups.nth(n).getAttribute('aria-pressed'), 'true')
   }
+  // The group of an instance follows its bosses. Its creatures and items lead there.
+  const extra = page.locator('.journal-extra')
+  await input.fill('Sergeant Bly')
+  await one('.loot-match [data-item="274648"]').waitFor()
+  assert.equal(await page.locator('.journal-boss').count(), 0)
+  assert.equal(await page.locator('.loot-match li').count(), 3)
+  // Folded recipes inside the open list of other drops must not look unfolded.
+  assert.equal(await one('.loot-related[open] .loot-related summary svg')
+    .evaluate((el) => getComputedStyle(el).transform), 'none')
+  for (const [code, title, name] of [
+    ['zh-CN', '小怪、稀有与宝箱', '布莱中士'], ['en', 'Trash, rares and chests', 'Sergeant Bly'],
+    ['zh-TW', '小怪、稀有與寶箱', '布萊中士'],
+  ]) {
+    await menu.selectOption(code)
+    await waitFor(one('.journal-id h2'), title)
+    await waitFor(one('.loot-kind h4'), name)
+  }
+  await one('.loot-count button').click()
+  assert.equal(await input.inputValue(), '')
+  await one('.journal-cover h2').filter({ hasText: '祖爾法拉克' }).waitFor()
+  assert.equal(await page.locator('.journal-boss').count(), 8)
+  assert.equal(await extra.getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('.loot-kind > .loot-list li').count(), 21)
+  // The recipes that a creature shares with bosses fold into one line under its name.
+  const shared = page.locator('.loot-kind > .loot-related')
+  assert.equal(await shared.count(), 4)
+  await shared.first().locator('summary').click()
+  await shared.first().locator('[data-item="251401"]').waitFor()
+  await input.fill('item:251401')
+  await one('.loot-match [data-item="251401"]').waitFor()
+  await input.fill('item:16696')
+  await one('.journal-tabs').waitFor()
+  assert.equal(await page.locator('.journal-boss').count(), 1)
+  await extra.click()
+  await one('.loot-kind .loot-match [data-item="16696"]').waitFor()
+  assert.equal(await page.locator('.loot-match li').count(), 1)
+  // An exact name of an item or a creature opens first. The other matches stay in the list.
+  await menu.selectOption('zh-CN')
+  const cover = one('.journal-cover h2')
+  const instances = page.locator('.journal-zone')
+  for (const [query, zone, id, count] of [
+    ['裹尸布', '血色修道院', 7691, 2], ['大地之石', '黑石深渊', 11786, 2], ['切割者', '祖尔法拉克', 12469, 3],
+    ['吉尔', '沉没之城', 286646, 2],
+  ]) {
+    await input.fill(query)
+    await one('.loot-match [data-item="' + id + '"]').waitFor()
+    await waitFor(cover, zone)
+    assert.equal(await instances.count(), count, query)
+  }
+  await instances.filter({ hasText: '暴风城监狱' }).click()
+  await waitFor(one('.journal-id h2'), '巴吉尔·特雷德')
+  await waitFor(cover, '暴风城监狱')
+  await menu.selectOption('zh-TW')
+  await one('.journal-check input').check()
+  await one('.journal .empty .more').waitFor()
+  await one('.journal-check input').uncheck()
   for (const query of ['#3312', '3312', 'Mana Wraith', '法力怨魂', '法力怨靈']) {
     await input.fill(query)
     await one('.journal .empty .more').waitFor()
@@ -87,21 +143,19 @@ try {
     name: 'ForeverLensProbe.lua', mimeType: 'text/plain', buffer: Buffer.from(data),
   })
   await input.fill('item:278990')
-  await waitFor(caption, '名稱待核實')
-  await one('.loot-match .loot-original summary').click()
-  await waitFor(one('.loot-match .loot-original span'), 'Left Tusk of Umbrinoth')
+  await waitFor(caption, 'Left Tusk of Umbrinoth')
   await one('.loot-native summary').click()
   await one('.loot-native code').filter({ hasText: '/zhTW/DBCache.bin' }).waitFor()
   await supply(fixture(1, [[278990, '测试用名', 1]]))
   await one('.loot-native [role=status]').filter({ hasText: '無法讀取' }).waitFor()
-  await waitFor(caption, '名稱待核實')
+  await waitFor(caption, 'Left Tusk of Umbrinoth')
   await supply(fixture(3, [[278990, '測試物品', 1]]))
   await waitFor(caption, '測試物品')
   await input.fill('測試物品')
   await waitFor(caption, '測試物品')
   await input.fill('物品：278990')
   for (const [locale, expected] of [
-    ['zh-CN', '名称待核实'], ['en', 'Left Tusk of Umbrinoth'], ['zh-TW', '測試物品'],
+    ['zh-CN', 'Left Tusk of Umbrinoth'], ['en', 'Left Tusk of Umbrinoth'], ['zh-TW', '測試物品'],
   ]) {
     await menu.selectOption(locale)
     await waitFor(caption, expected)
@@ -110,7 +164,7 @@ try {
   await page.reload()
   await open()
   await input.fill('278990')
-  await waitFor(caption, '名稱待核實')
+  await waitFor(caption, 'Left Tusk of Umbrinoth')
   await one('.loot-native summary').click()
   await probe(probeFixture(['zhTW:278990:4:72:INVTYPE_TRINKET:237378:4:0:用戶端測試',
     'kill:2959:3312', 'event:2959:3312:273031']))

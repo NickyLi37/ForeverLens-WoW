@@ -1,0 +1,522 @@
+/* One evening at a glance: when and where, the totals with the time split, a line per boss
+   and what killed people. The banner is the one of the fight pages. */
+.nt-head .raid-crumb {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+}
+/* The narrow banner of a fight drops the last part of this line. */
+.nt-head .raid-crumb > span {
+  display: inline;
+}
+.nt-head .raid-crumb span:not(:last-of-type):after {
+  content: '·';
+  margin-left: var(--space-5);
+  color: var(--gold);
+}
+.nt-head h1 time {
+  font-variant-numeric: tabular-nums;
+}
+.nt-switch {
+  display: flex;
+  gap: var(--space-2);
+}
+.nt-switch button,
+.nt-copy {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--art-scrim) 62%, transparent);
+  color: var(--text);
+}
+.nt-switch button {
+  width: 32px;
+  height: 32px;
+}
+.nt-switch button:disabled {
+  opacity: 0.4;
+}
+.nt-copy {
+  flex: none;
+  gap: var(--space-4);
+  height: 40px;
+  padding-inline: var(--space-7);
+  font-weight: 600;
+}
+.nt-switch button:not(:disabled):hover,
+.nt-copy:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.nt-switch svg,
+.nt-copy svg {
+  width: 16px;
+  height: 16px;
+}
+.nt-manual {
+  display: flex;
+  align-items: start;
+  gap: var(--space-5);
+  margin-bottom: var(--space-8);
+}
+.nt-manual textarea {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-5) var(--space-6);
+  font: inherit;
+  line-height: 1.6;
+  color: var(--text);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+.nt-manual button {
+  width: 36px;
+  height: 36px;
+  color: var(--secondary);
+  border-radius: var(--radius-md);
+}
+.nt-manual button:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.nt-totals,
+.nt-bosses,
+.nt-causes {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+}
+.nt :is(dl, dd, ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-totals {
+  padding: var(--space-10) var(--space-12);
+}
+.nt-totals dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.nt-totals dl > div + div {
+  border-left: 1px solid var(--hair);
+  padding-left: var(--space-12);
+}
+.nt-totals dt,
+.nt-totals dd small {
+  font-size: 13px;
+  color: var(--secondary);
+}
+.nt-totals dd {
+  margin-top: var(--space-1);
+  font: 650 26px/1.35 var(--numeric);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.nt-totals dd small {
+  font-weight: 500;
+  word-spacing: 1px;
+}
+.nt-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  margin-top: var(--space-10);
+}
+.nt-bar i {
+  flex: 0 1 0;
+  min-width: 2px;
+  background: var(--part);
+  border-radius: 1px;
+}
+.nt-bar i:first-child {
+  border-start-start-radius: var(--radius-sm);
+  border-end-start-radius: var(--radius-sm);
+}
+.nt-bar i:last-child {
+  border-start-end-radius: var(--radius-sm);
+  border-end-end-radius: var(--radius-sm);
+}
+.nt [data-part='boss'] {
+  --part: var(--accent);
+}
+.nt [data-part='trash'] {
+  --part: color-mix(in srgb, var(--accent) 52%, var(--panel));
+}
+.nt [data-part='rest'] {
+  --part: var(--line);
+}
+.nt [data-part='missing'] {
+  --part: repeating-linear-gradient(-50deg, var(--control-edge) 0 1px, transparent 1px 4px);
+}
+.nt .nt-parts {
+  margin-top: var(--space-4);
+}
+.nt-parts {
+  display: flex;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+/* Each label starts below its part. If a part is too narrow, the last one makes room. */
+.nt-parts li {
+  min-width: max-content;
+}
+.nt-parts li:last-child {
+  flex-shrink: 999;
+}
+.nt-parts :is(span, small) {
+  display: block;
+  padding-right: var(--space-7);
+}
+.nt-parts b {
+  font-weight: 650;
+}
+.nt-parts small {
+  color: var(--muted);
+}
+
+.nt-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 25%, 340px);
+  align-items: start;
+  gap: var(--space-8);
+  margin-block: var(--space-8) var(--space-16);
+}
+.nt-zone {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-7);
+  min-height: 46px;
+  padding: var(--space-3) var(--space-9);
+  border-bottom: 1px solid var(--hair);
+}
+.nt-bosses > div + div .nt-zone {
+  border-top: 1px solid var(--edge);
+}
+.nt-zone h2 {
+  min-width: 0;
+  white-space: normal;
+  font: 650 16px/1.4 var(--heading);
+}
+.nt-zone h2 span {
+  flex: none;
+  margin-left: var(--space-5);
+  font: 500 14px/1.4 var(--numeric);
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+}
+.nt-zone small {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.nt-boss {
+  position: relative;
+  display: grid;
+  grid-template-columns: 38px minmax(168px, 4fr) 62px minmax(0, 7fr) 62px;
+  align-items: center;
+  column-gap: var(--space-7);
+  min-height: 62px;
+  padding: var(--space-4) var(--space-9);
+}
+.nt-boss + .nt-boss {
+  border-top: 1px solid var(--hair);
+}
+.nt-boss:hover {
+  background: var(--wash);
+}
+.nt-boss > :is(img, svg) {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.nt-boss > svg {
+  padding: 8px;
+  color: var(--muted);
+}
+.nt-who {
+  min-width: 0;
+}
+.nt-name {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+/* The whole line opens the last pull. The columns lie above it. A transform would tie the
+   area to the name while the button is down. */
+.nt-name:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.nt-name:active:not(:disabled) {
+  transform: none;
+}
+.app .nt-name:focus-visible {
+  outline: none;
+}
+.nt-name:focus-visible:before {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.nt-result {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-5);
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.nt-result > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--secondary);
+}
+.nt-result svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.4;
+}
+[data-state='kill'] .nt-result > span {
+  color: var(--green);
+}
+[data-state='wipe'] .nt-result > span {
+  color: var(--red);
+}
+.nt-result b {
+  white-space: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.nt-count,
+.nt-spent {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.nt-count small {
+  color: var(--muted);
+}
+
+/* Only the columns take clicks. The blank rest of the strip belongs to the line. */
+.nt-pulls {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--space-3);
+  pointer-events: none;
+}
+.nt-pulls button {
+  pointer-events: auto;
+  align-items: end;
+  width: 15px;
+  height: 36px;
+  border-radius: var(--radius-xs);
+  background: linear-gradient(var(--wash) 0 0) center / 11px 100% no-repeat;
+}
+.nt-pulls i {
+  width: 11px;
+  min-height: 6px;
+  border-radius: 1px;
+  background: var(--control-edge);
+}
+.nt-pulls [data-result='kill'] i {
+  background: var(--green);
+}
+.nt-pulls [data-result='partial'] i:not([data-unknown]) {
+  border: 1px solid var(--control-edge);
+  background: none;
+}
+.nt-pulls svg {
+  display: block;
+  width: 9px;
+  height: 9px;
+  margin: 2px auto 0;
+  stroke-width: 4;
+  color: var(--panel);
+}
+.nt-pulls i[data-unknown] {
+  height: 2px;
+  min-height: 0;
+}
+.nt-pulls button:hover i {
+  background: var(--accent);
+}
+
+.nt-causes ol {
+  padding: var(--space-3) var(--space-9) var(--space-6);
+}
+.nt-causes li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-6);
+  padding-block: var(--space-4);
+}
+.nt-causes .fl-ability {
+  grid-row: span 2;
+}
+.nt-causes b {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.nt-causes li > div {
+  grid-column: 2 / -1;
+  height: 4px;
+  margin-top: var(--space-1);
+  border-radius: 1px;
+  background: var(--wash);
+}
+.nt-causes i {
+  display: block;
+  height: 100%;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--taken-stroke) 72%, var(--panel));
+}
+.nt-none {
+  min-height: 190px;
+  display: grid;
+  place-content: center;
+  color: var(--secondary);
+}
+
+@container report (max-width: 900px) {
+  .nt-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container report (min-width: 561px) and (max-width: 900px) {
+  .nt-causes li {
+    grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1.6fr) 44px;
+  }
+  .nt-causes b {
+    grid-column: 4;
+    text-align: right;
+  }
+  .nt-causes li > div {
+    grid-area: 1 / 3;
+    height: 6px;
+    margin: 0;
+  }
+}
+@container report (max-width: 680px) {
+  .nt-totals {
+    padding: var(--space-8);
+  }
+  .nt-totals dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--space-7);
+  }
+  .nt-totals dl > div:nth-child(3) {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .nt-totals dd {
+    font-size: 23px;
+  }
+}
+@container report (max-width: 560px) {
+  /* The button joins the time so that the date keeps the whole width. */
+  .nt-head .banner-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 0;
+  }
+  .nt-head .raid-name {
+    display: contents;
+  }
+  .nt-head :is(.raid-crumb, .boss-name) {
+    grid-column: 1 / -1;
+  }
+  .nt-head .grow {
+    display: none;
+  }
+  .nt-head .nt-copy {
+    height: 34px;
+    padding-inline: var(--space-5);
+    font-size: 13px;
+  }
+  .nt-parts li:last-child > * {
+    padding-right: 0;
+  }
+  :lang(en) .nt-parts:not([data-many]) b {
+    display: block;
+  }
+  /* Four labels do not fit side by side. They get a line each and the look of their part. */
+  .nt-parts[data-many] {
+    flex-direction: column;
+  }
+  .nt-parts[data-many] li {
+    display: flex;
+    align-items: center;
+  }
+  .nt-parts[data-many] li:before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    margin-right: var(--space-4);
+    border-radius: 1px;
+    background: var(--part);
+  }
+  .nt-parts[data-many] small {
+    margin-left: auto;
+    padding: 0;
+  }
+  .nt-zone,
+  .nt-boss,
+  .nt-causes ol {
+    padding-inline: var(--space-7);
+  }
+  /* Up to three pulls fit beside the name. More get a line of their own. */
+  .nt-boss {
+    grid-template-columns: 38px minmax(0, 1fr) 60px 54px;
+    column-gap: var(--space-5);
+    row-gap: var(--space-4);
+    padding-block: var(--space-5);
+  }
+  .nt-boss:not([data-long]) .nt-count {
+    display: none;
+  }
+  .nt-pulls button {
+    justify-content: start;
+    width: 20px;
+    background-position: left;
+  }
+  [data-long] .nt-who {
+    grid-area: 1 / 2 / 2 / 4;
+  }
+  [data-long] .nt-spent {
+    grid-area: 1 / 4;
+  }
+  [data-long] .nt-pulls {
+    grid-area: 2 / 1 / 3 / 4;
+  }
+  [data-long] .nt-pulls button {
+    width: clamp(15px, 100% / var(--pulls), 24px);
+  }
+  [data-long] .nt-count {
+    grid-area: 2 / 4;
+    align-self: end;
+  }
+}
+@container report (max-width: 320px) {
+  /* Room for the longest words in English names. */
+  .nt-boss {
+    grid-template-columns: 38px minmax(0, 1fr) 45px 54px;
+    column-gap: var(--space-4);
+  }
+  .nt-name {
+    font-size: 14px;
+  }
+  .nt-pulls button {
+    width: 15px;
+  }
+}

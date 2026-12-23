@@ -143,16 +143,17 @@ test('配置文件被占用时清除失败，状态与重启后一致，解除�
   assert.equal((await assistant(dir, storage).status()).hasKey, false)
 })
 test('仅核对通过的本次请求会发送，清除配置阻止已取消请求返回旧回答', async (t) => {
-  const api = assistant(temporary(t), storage)
-  const { base, model } = await api.configure(sample)
-  const request = { base, model, locale: 'en', text: 'synthetic', reviewed: true }
   let resolveReply!: (value: Response) => void
   const reply = new Promise<Response>((resolve) => { resolveReply = resolve })
-  const mock = t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+  const mock = t.mock.fn(async (_url: string, init: RequestInit) => {
     assert.equal(init.redirect, 'error')
+    assert.equal(init.credentials, 'omit')
     assert.equal(JSON.parse(String(init.body)).messages.at(-1).content, request.text)
     return reply
   })
+  const api = assistant(temporary(t), storage, mock)
+  const { base, model } = await api.configure(sample)
+  const request = { base, model, locale: 'en', text: 'synthetic', reviewed: true }
   for (const change of [{ reviewed: false }, { reviewed: 1 }, { model: 'old' }, { locale: 'bad' }])
     await assert.rejects(api.query({ ...request, ...change }), /Review this request/)
   assert.equal(mock.mock.callCount(), 0)
@@ -161,8 +162,42 @@ test('仅核对通过的本次请求会发送，清除配置阻止已取消请�
   await assert.rejects(api.query(request), /上一个问题/)
   await api.clear()
   resolveReply(Response.json({ choices: [{ message: { content: 'old' } }] }))
-  await assert.rejects(query, /已停止/)
+  await assert.rejects(query, /Request stopped/)
   assert.equal(mock.mock.callCount(), 1)
+})
+test('模型服务出错时说明原因，不等没有结尾的回复', async (t) => {
+  // The rest of these replies never comes.
+  const endless = (status: number, bytes: number) =>
+    new Response(new ReadableStream({ start: (c) => c.enqueue(new Uint8Array(bytes)) }), { status })
+  let answer: () => Response, signal: AbortSignal
+  const api = assistant(temporary(t), storage, async (_url: string, init: RequestInit) => {
+    signal = init.signal!
+    return answer()
+  })
+  const { base, model } = await api.configure(sample)
+  const fails = (name: string) => () => { throw Error(name) }
+  const cases: [() => Response, RegExp, RegExp][] = [
+    [() => endless(500, 1), /返回 HTTP 500/, /returned HTTP 500/],
+    [() => endless(200, 2000001), /回复过长/, /too long/],
+    [() => Response.json({ choices: [] }), /未收到文本回答/, /has no text/],
+    [() => new Response('<html>'), /核对服务地址/, /service address/],
+    [fails('net::ERR_CONNECTION_REFUSED'), /连接模型失败/, /Could not connect/],
+    [fails("Attempted to redirect, but redirect policy was 'error'"), /连接模型失败/, /Could not connect/],
+    [fails('net::ERR_PROXY_CONNECTION_FAILED'), /^系统代理没有连上/, /^The system proxy/],
+    [fails('net::ERR_TUNNEL_CONNECTION_FAILED'), /^系统代理没有连上/, /^The system proxy/],
+    [() => endless(407, 1), /^系统代理没有连上/, /^The system proxy/],
+  ]
+  for (const [reply, cn, en] of cases)
+    for (const [locale, message] of [['zh-CN', cn], ['en', en]] as const) {
+      answer = reply
+      await assert.rejects(
+        api.query({ base, model, locale, text: 'synthetic', reviewed: true }),
+        ({ message: text }: Error) => message.test(text) && !text.includes('net::'),
+      )
+    }
+  answer = () => endless(500, 1)
+  await assert.rejects(api.query({ base, model, locale: 'en', text: 'synthetic', reviewed: true }))
+  assert.ok(signal!.aborted)
 })
 test('恢复设置时无效快捷键不影响暂停和目录，不采用其他服或非目录路径', (t) => {
   const dir = temporary(t)

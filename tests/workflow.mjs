@@ -3,14 +3,15 @@ import electronPath from 'electron'
 import { _electron } from 'playwright-core'
 import { raidLog } from './fixture.ts'
 import { exampleBattle } from '../demo.mjs'
-import { standaloneFiles } from '../scripts/addon-locales.mjs'
 import pkg from '../package.json' with { type: 'json' }
-import { mkdtemp, mkdir, readFile, writeFile, appendFile, rename, rm } from 'node:fs/promises'
+import {
+  mkdtemp, mkdir, readFile, writeFile, appendFile, rename, rm, stat, utimes,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 const temp = await mkdtemp(path.join(tmpdir(), 'ForeverLens-follow-'))
-const game = path.join(temp, '_forever_')
+const game = path.join(temp, '魔兽世界', '_forever_')
 const folder = path.join(game, 'Logs')
 const profile = path.join(temp, 'profile')
 const file = path.join(folder, 'WoWCombatLog-010126_235945.txt')
@@ -38,6 +39,22 @@ async function click(s, p = main) {
   await locator.dispatchEvent('click')
 }
 const wait = (s, p = main) => el(s, p).waitFor()
+/** Waits for a state of the host. waitForFunction takes the promise of an async test for a yes. */
+async function desktop(test) {
+  for (let i = 0; i < 200; i++) {
+    if (test(await main.evaluate(() => window.lens.desktop()))) return
+    await main.waitForTimeout(100)
+  }
+  assert.fail('Not reached: ' + test)
+}
+/** The text size of the main window and of the quick window, in percent. */
+const textSizes = () =>
+  app.evaluate(({ BrowserWindow }) =>
+    ['ForeverLens.html', 'Brief.html'].map((page) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith(page))
+      return Math.round(win.webContents.getZoomFactor() * 100)
+    }),
+  )
 const ss = async (n, p = main) => {
   if (!process.env.FL_TEST_SHOTS) return
   await app.evaluate(
@@ -65,7 +82,8 @@ const ss = async (n, p = main) => {
     )
 }
 try {
-  await mkdir(folder, { recursive: true })
+  // The game has been installed but never started, so there is no Logs folder yet.
+  await mkdir(game, { recursive: true })
   await mkdir(profile)
   if (mac) await mkdir(path.join(game, 'World of Warcraft.app'))
   else await writeFile(path.join(game, 'Wow.exe'), 'TEST (non-executable)')
@@ -78,7 +96,10 @@ try {
   main = await app.firstWindow()
   observe(main)
   await el('.lang-btn').selectOption('zh-CN')
-  await wait('.live-state:has-text("等待新日志")')
+  await wait('.live-state:has-text("等待第一次启动游戏")')
+  // With a folder set there is no demo, not even while there is nothing to read.
+  await wait('.home-start:has-text("启动一次游戏后会出现日志文件夹")')
+  assert.equal(await main.locator('.home-meta, .home-recent-row').count(), 0)
   const options = await main.evaluate(async () => {
     const { options } = await window.lens.desktopSettings({ directory: 'ignored' })
     return options
@@ -88,7 +109,7 @@ try {
     main.evaluate(() => window.lens.desktopSettings({ mainKey: 'F10' })),
     /Invalid shortcut/,
   )
-  await click('.desktop-config')
+  await click('.home-start button:has-text("安装插件")')
   await wait('.desktop-body')
   await wait('[data-addon=missing]')
   await click('.addon-install')
@@ -97,7 +118,7 @@ try {
   const toc = await readFile(path.join(target, 'ForeverLens.toc'), 'utf8')
   assert.match(toc, /^## Interface: 16001/m)
   assert.ok(toc.split(/\r?\n/).includes('## Version: ' + pkg.addonVersion))
-  assert.match(toc, /Guides\.lua\r?\nLoot\.lua\r?\nDirectory\.lua/)
+  assert.match(toc, /Guides\.lua\r?\nLoot\.lua\r?\nOdds\.lua\r?\nDirectory\.lua/)
   assert.ok((await readFile(path.join(target, 'Loot.lua'))).length)
   const notice = path.join(target, 'NOTICE')
   assert.ok((await readFile(notice, 'utf8')).trim())
@@ -121,24 +142,6 @@ try {
   await click('.addon-check')
   await wait('[data-addon=current]')
   console.log('PASS explicit user action creates just the Forever addon once in a test client')
-  const store = await standaloneFiles()
-  const saved = new Map()
-  for (const [name, data] of store) {
-    const dest = path.join(target, name)
-    saved.set(name, await readFile(dest))
-    await writeFile(dest, data)
-  }
-  await click('.addon-check')
-  await wait('[data-addon=current] b:has-text("独立版")')
-  assert.ok((await el('.addon-controls b').innerText()).endsWith('v' + pkg.addonVersion))
-  assert.equal(await main.locator('.addon-controls .warn-status, .addon-install').count(), 0)
-  await writeFile(path.join(target, 'Core.lua'), saved.get('Core.lua'))
-  await click('.addon-check')
-  await wait('[data-addon=different] b:has-text("混装")')
-  for (const [name, data] of saved) await writeFile(path.join(target, name), data)
-  await click('.addon-check')
-  await wait('[data-addon=current] b:has-text("配套版")')
-  console.log('PASS standalone and companion rechecks, mixed edition warning and recovery')
   const tocFile = path.join(target, 'ForeverLens.toc')
   const versioned = async (version) => {
     await writeFile(tocFile, toc.replace('## Version: ' + pkg.addonVersion, '## Version: ' + version))
@@ -148,11 +151,7 @@ try {
   await wait('[data-addon=newer] p:has-text("可以直接使用")')
   assert.equal(await main.locator('.addon-controls .warn-status, .addon-install').count(), 0)
   await ss('addon-newer')
-  await writeFile(path.join(target, 'Core.lua'), 'F.store = true\n')
   await versioned('0.9.9')
-  await wait('[data-addon=older] p:has-text("插件网站更新")')
-  assert.equal(await main.locator('.addon-controls .warn-status, .addon-install').count(), 0)
-  await ss('addon-older-store')
   await writeFile(path.join(target, 'Core.lua'), '-- my changes\n')
   await click('.addon-check')
   await wait('.addon-install:has-text("更新插件")')
@@ -171,10 +170,35 @@ try {
   const moved = path.join(game, 'Interface', 'ForeverLens-0.9.9')
   assert.equal(await readFile(path.join(moved, 'Core.lua'), 'utf8'), '-- my changes\n')
   await click('.addon-check')
-  await wait('[data-addon=current] b:has-text("配套版")')
+  await wait('[data-addon=current] b:has-text("已安装")')
   console.log('PASS newer addon left alone, older one updated after a confirmation, old folder kept')
+  await app.evaluate(({ shell }) => {
+    shell.opened = []
+    shell.openExternal = async (url) => void shell.opened.push(url)
+  })
+  assert.equal(await main.locator('.new-version').count(), 0)
+  await writeFile(tocFile, toc.replace(/^(## X-ForeverLens-Desktop: ).*/m, '$1999.0.0'))
+  await click('.addon-check')
+  await click('.new-version:has-text("有新版本 999.0.0")')
+  for (const i of [0, 1]) await click('.desktop-body .project-links button >> nth=' + i)
+  const project = 'https://github.com/NickyLi37/ForeverLens-WoW/'
+  assert.deepEqual(await app.evaluate(({ shell }) => shell.opened), [
+    project + 'releases',
+    project + 'releases',
+    project + 'issues',
+  ])
+  await writeFile(tocFile, toc)
+  await click('.addon-check')
+  await wait('[data-addon=current]')
+  assert.equal(await main.locator('.new-version').count(), 0)
+  console.log('PASS newer desktop version named by the installed addon')
   await main.locator('.addon-controls').evaluate((el) => el.scrollIntoView({ block: 'nearest' }))
   await ss('settings')
+  // Following starts by itself once the game has made the folder.
+  await mkdir(folder)
+  await wait('.live-state:has-text("等待新日志")')
+  await wait('.home-start:has-text("文件夹里还没有日志")')
+  assert.ok(await el('nav [data-page=night]').isDisabled())
   assert.equal(await el('[data-option=autoPop]').isChecked(), true)
   if (mac) {
     // macOS keeps the program in the Dock, so the tray choice gives way to a note,
@@ -188,7 +212,8 @@ try {
         keys: menu.submenu.items.map((item) => item.accelerator).filter(Boolean),
       })),
     )
-    assert.equal(menus.length, 3)
+    assert.equal(menus.length, 4)
+    assert.deepEqual(menus[2].keys, ['Command+0', 'Command+Plus', 'Command+-'])
     assert.deepEqual(menus[0].roles.filter((role) => role !== 'separator' && role !== 'normal'), [
       'about', 'hide', 'hideothers', 'unhide', 'quit',
     ])
@@ -197,6 +222,7 @@ try {
       menus.slice(1).map((menu) => [menu.label, menu.roles.filter((role) => role !== 'separator')]),
       [
         ['编辑', ['undo', 'redo', 'cut', 'copy', 'paste', 'selectall']],
+        ['显示', ['normal', 'normal', 'normal']],
         ['窗口', ['minimize', 'zoom', 'close', 'front']],
       ],
     )
@@ -235,9 +261,12 @@ try {
   observe(pocket)
   await wait('.cause', pocket)
   await wait('.loss button', pocket)
-  assert.equal(await el('.tip b', pocket).innerText(), '如何提升')
+  // No rule and no guide card cover this boss, so there is no advice to give.
+  assert.equal(await pocket.locator('.tip').count(), 0)
   assert.match(await el('.loss button', pocket).innerText(), /队员20-测试甲/)
   assert.match(await el('h1', pocket).innerText(), /模拟首领/)
+  assert.equal(await el('.raid-reach').innerText(), '最低 14.6%')
+  assert.equal(await el('.subline b', pocket).innerText(), '14.6%')
   assert.equal(await el('.chooseFight b').innerText(), '1')
   assert.equal(await pocket.evaluate(() => typeof window.lens), 'undefined')
   assert.equal(await main.evaluate(() => typeof window.pocket), 'undefined')
@@ -330,18 +359,37 @@ try {
   )
   await click('nav button:nth-child(1)', pocket)
   await click('.loss button', pocket)
-  await wait('.transport time[title="00:12.350"]')
+  // The replay runs from six seconds before the death, as it does from every other page.
+  await wait('.transport [title="暂停 (空格)"]')
+  const from = (time) =>
+    main.waitForFunction((t) => document.querySelector('.transport time').title > t, time)
+  await from('00:11.350')
+  // While it runs, another click makes it go on from there.
+  await pocket.evaluate(
+    (id) => window.pocket.command({ type: 'open', link: { id, page: 'battle', time: 2 } }),
+    id,
+  )
+  await main.waitForFunction(() => {
+    const { title } = document.querySelector('.transport time')
+    return title > '00:02.200' && title < '00:11'
+  })
+  await click('.loss button', pocket)
+  await from('00:11.350')
+  await click('.transport .play')
+  await wait('.transport [title="播放 (空格)"]')
+  const paused = await el('.transport time').getAttribute('title')
+  assert.ok(paused < '00:17.350', paused)
   const camera = await el('[aria-label="回放镜头"]').inputValue()
   assert.ok(camera.startsWith('Player-'))
   await appendFile(file, rest)
   await wait('.latest-pull')
   await wait('.raid-result.wipe')
-  assert.equal(await el('.transport time').getAttribute('title'), '00:12.350')
+  assert.equal(await el('.transport time').getAttribute('title'), paused)
   await click('.latest-pull')
   await wait('.raid-result.kill')
   await wait('.raid-member')
   assert.equal(await el('.chooseFight b').innerText(), '2')
-  console.log('PASS stats, pin, death −5s, preserving replay on a new kill')
+  console.log('PASS stats, pin, replay from before a death, preserving replay on a new kill')
   await click('.desktop-config')
   await click('[data-option=enabled]')
   await wait('.live-state:has-text("监控已暂停")')
@@ -352,10 +400,17 @@ try {
       await app.evaluate(({ globalShortcut }, key) => globalShortcut.isRegistered(key), hotkeys[0]),
       false,
     )
+  await click('.text-size button:has-text("125%")')
+  await wait('.text-size button[aria-pressed=true]:has-text("125%")')
+  assert.deepEqual(await textSizes(), [125, 100])
   await click('.dialogHead button')
   await el('.lang-btn').selectOption('zh-TW')
-  await main.waitForFunction(async () => (await window.lens.desktop()).options.locale === 'zh-TW')
+  await desktop(({ options }) => options.locale === 'zh-TW')
   await pocket.waitForFunction(() => document.documentElement.lang === 'zh-TW' && document.title.includes('戰後速覽'))
+  // A path keeps its spelling in every language.
+  await click('.desktop-config')
+  assert.equal(await el('.log-path strong').innerText(), folder)
+  await click('.dialogHead button')
   assert.equal((await el('.quick-pull span',pocket).innerText()).trim(), '2/2')
   await el('.lang-btn').selectOption('en')
   await click('.theme-btn')
@@ -393,11 +448,66 @@ try {
   )
   await main.reload()
   await wait('.live-state:has-text("Paused")')
+  assert.deepEqual(await textSizes(), [125, 100])
+  assert.equal(
+    JSON.parse(await readFile(path.join(profile, 'desktop-v5.json'), 'utf8')).textSize,
+    1.25,
+  )
+  await app.evaluate(({ BrowserWindow }, modifiers) => {
+    const win = BrowserWindow.getAllWindows().find((w) =>
+      w.webContents.getURL().endsWith('ForeverLens.html'),
+    )
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: '0', modifiers })
+  }, [mac ? 'meta' : 'control'])
   await click('.desktop-config')
+  await wait('.text-size button[aria-pressed=true]:has-text("100%")')
+  assert.deepEqual(await textSizes(), [100, 100])
+  console.log('PASS text size of the main window from the settings and the keyboard')
+  // As if the last pull had ended just now: the first one is there before it has settled.
+  await utimes(file, new Date(), new Date())
   await click('[data-option=enabled]')
+  await wait('.home-raids .home-meta:has-text("1 boss pull")')
   await wait('.live-state:has-text("Live")')
   await click('.dialogHead button')
+  await wait('.home-raids .home-meta:has-text("2 boss pulls")')
   await wait('.home-resume:has-text("模拟首领")')
+  // Read anew because its date has changed, the log keeps its last pull until that has settled.
+  await click('.home-resume')
+  await wait('.raid-result.kill')
+  const settling = main.evaluate(
+    () =>
+      new Promise((done) => {
+        const stop = window.lens.updates((m) => m.info.state === 'settling' && done(stop()))
+      }),
+  )
+  await utimes(file, new Date(), new Date())
+  await settling
+  await main.waitForTimeout(400)
+  assert.equal(await main.locator('.raid-result.kill').count(), 1)
+  assert.equal(await el('.chooseFight b').innerText(), '2')
+  await wait('.live-state:has-text("Live")')
+  await click('.brand-home')
+  // Trash that is over meanwhile leaves the reader's place in the replay alone.
+  await click('.home-replay')
+  await main.keyboard.press('Home')
+  for (let i = 0; i < 4; i++) await main.keyboard.press('Shift+ArrowRight')
+  await wait('.transport time[title="00:20.000"]')
+  await click('.brand-home')
+  const blow = list.find((l) => l.includes('  SPELL_DAMAGE,')).replace(/^.*?  /, '')
+  const trash = ['00', '02', '04', '06', '40']
+    .map((s) => `01/02/2026 01:00:${s}.0008  ${blow.replaceAll('91000-', '93000-')}\r\n`)
+    .join('')
+  await appendFile(file, trash)
+  await wait('.home-current')
+  const { size } = await stat(file)
+  await desktop(({ info }) => info.read === size)
+  await main.waitForTimeout(400)
+  await click('.home-resume')
+  await wait('.transport time[title="00:20.000"]')
+  await click('.brand-home')
+  await click('.home-supplies')
+  await wait('.su-person')
+  await click('.brand-home')
   await click('.home-resume')
   await wait('.raid-result.kill')
   await wait('.chooseFight b:text-is("2")')
@@ -406,11 +516,90 @@ try {
   await click('.dialogHead button')
   await wait('.live-state:has-text("Live")')
   assert.equal(await el('.chooseFight b').innerText(), '2')
-  assert.equal(await readFile(file, 'utf8'), toWrite + end + rest)
-  console.log('PASS pause, persisted preferences and rescan without duplicates')
+  assert.equal(await readFile(file, 'utf8'), toWrite + end + rest + trash)
+  console.log('PASS pause, persisted preferences, rescan without duplicates and no HTTP')
+  // A newer log without a boss fight takes over. After a restart only that one is read.
+  const newer = 'WoWCombatLog-010226_000056.txt'
+  await writeFile(
+    path.join(folder, newer),
+    list.filter((row) => !/ENCOUNTER_(START|END)/.test(row)).join('\r\n') + '\r\n',
+  )
+  await wait('.live-source:has-text("010226_000056")')
+  await main.reload()
+  await wait(`[data-log="${newer}"][data-followed=true][data-state=read]`)
+  await wait(`[data-log="${path.basename(file)}"][data-state=new]`)
+  await wait('.home-logs .home-meta:has-text("No boss fight in the newest log")')
+  for (const wrong of ['../' + newer, path.join(folder, newer), 'WoWCombatLog.txt', 1, null])
+    await assert.rejects(
+      main.evaluate((name) => window.lens.readLog(name), wrong),
+      /no longer on the list/,
+    )
+  // A wrong folder changes nothing and is named in one language. The log is read to its end
+  // even if the same folder is chosen again meanwhile.
+  const pick = (dir) => app.evaluate(({ app, dialog }, dir) => {
+    dialog.showOpenDialog = async (_, { title }) => {
+      app.asked = title
+      return { canceled: false, filePaths: [dir] }
+    }
+  }, dir)
+  await click('.desktop-config')
+  await pick(temp)
+  await click('.choose-folder')
+  await wait('.desktop-body [role=alert]')
+  assert.match(await el('.desktop-body [role=alert]').innerText(), /^Forever is not here\.[ -~]+$/)
+  assert.equal(await app.evaluate(({ app }) => app.asked), 'Pick the _forever_ folder of the game')
+  await pick(folder)
+  await click('.home-previous-log')
+  await click('.choose-folder')
+  await wait('.desktop-body:not(:has([role=alert]))')
+  await click('.dialogHead button')
+  await wait(`[data-log="${path.basename(file)}"][data-state=read][aria-current=true]`)
+  await wait('.home-current:has-text("模拟首领")')
+  assert.equal(await main.locator('.home-previous-log').count(), 0)
+  const loaded = async () => [
+    await main.locator('.home-raids .home-meta').innerText(),
+    await main.locator('.home-current').innerText(),
+    await main.locator('.home-log').allInnerTexts(),
+  ]
+  const before = await loaded()
+  assert.match(before[0], /2 boss pulls/)
+  await click(`[data-log="${path.basename(file)}"]`)
+  assert.deepEqual(await loaded(), before)
+  assert.equal(await main.locator('.latest-pull').count(), 0)
+  assert.equal(await readFile(file, 'utf8'), toWrite + end + rest + trash)
+  // Each log that cannot be read keeps its own line.
+  const broken = []
+  for (const version of [23, 21]) {
+    const name = `WoWCombatLog-12${version}25_200000.txt`
+    await writeFile(path.join(folder, name), list[0].replace(',22,', `,${version},`) + '\r\n')
+    await utimes(path.join(folder, name), 1766500000 + version, 1766500000 + version)
+    broken.push(name)
+  }
+  await main.evaluate(() => window.dispatchEvent(new Event('focus')))
+  for (const [i, name] of broken.entries()) {
+    await click(`[data-log="${name}"]`)
+    await wait(`.import-report li:nth-child(${i + 1}):has-text("${name}")`)
+  }
+  assert.deepEqual(errors, [])
+  console.log('PASS recent logs: quiet newest log, earlier log on request, only listed files')
+  // Two more pulls, logged without positions.
+  const plain = raidLog(20, false)
+    .replace(/^01\/0(\d)/gm, (_, day) => '01/0' + (+day + 2))
+    .replaceAll('-00000000AA', '-00000000AB')
+  await click('.home-resume')
+  await writeFile(path.join(folder, 'WoWCombatLog-010326_235945.txt'), plain)
+  await wait('.live-state.caution')
+  await wait('.chooseFight b:text-is("4")')
+  await click('nav [data-page=battle]')
+  await wait('.waiting:has-text("Turn on Advanced Combat Logging")')
+  await ss('no-positions')
+  assert.deepEqual(errors, [])
+  console.log('PASS warning and reason for a log without positions')
   // A saved ruling belongs to its pull, not to one reading of the log.
   await el('.lang-btn').selectOption('zh-CN')
-  await writeFile(path.join(folder, 'WoWCombatLog-010226_000056.txt'), exampleBattle())
+  const watched = path.join(folder, 'WoWCombatLog-010526_000056.txt')
+  await writeFile(watched, exampleBattle())
+  await click('.latest-pull')
   await wait('h1:has-text("歌木")')
   await click('nav button:has-text("机制复盘")')
   await click('.co-nav button:nth-child(2)')
@@ -423,19 +612,27 @@ try {
   await click('.home-resume')
   await click('nav button:has-text("机制复盘")')
   await wait('.co-nav > span:has-text("已确认 1 次")')
-  await main.evaluate(() => {
-    window.readAgain = new Promise((done) => {
-      window.lens.updates((m) => m.compressed && m.info.state === 'ready' && done())
+  // The second time only the date of the file changes, as when the game closes it.
+  for (const again of [
+    async () => {
+      await click('.desktop-config')
+      await click('.rescan')
+      await click('.dialogHead button')
+    },
+    () => utimes(watched, new Date(), new Date()),
+  ]) {
+    await main.evaluate(() => {
+      window.readAgain = new Promise((done) => {
+        window.lens.updates((m) => m.compressed && m.info.state === 'ready' && done())
+      })
     })
-  })
-  await click('.desktop-config')
-  await click('.rescan')
-  await click('.dialogHead button')
-  await main.evaluate(() => window.readAgain)
-  await new Promise((resolve) => setTimeout(resolve, 600))
-  assert.match(await el('.co-nav > span').innerText(), /已确认 1 次/)
+    await again()
+    await main.evaluate(() => window.readAgain)
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    assert.match(await el('.co-nav > span').innerText(), /已确认 1 次/)
+  }
   assert.deepEqual(errors, [])
-  console.log('PASS saved rulings survive a new scan of the same log, no HTTP')
+  console.log('PASS saved rulings and the open page survive reading the same log again, no HTTP')
 } catch (e) {
   console.log('Errors', errors)
   if (main)
@@ -460,7 +657,11 @@ try {
     )
   throw e
 } finally {
-  if (app) await app.close()
+  // A window with something unsaved asks before it closes, which would hide the failure behind a hang.
+  await app
+    ?.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.destroy()))
+    .catch(() => {})
+  await app?.close()
   if (
     path.dirname(temp) === path.resolve(tmpdir()) &&
     path.basename(temp).startsWith('ForeverLens-follow-')

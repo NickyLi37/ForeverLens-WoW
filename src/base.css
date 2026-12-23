@@ -454,7 +454,14 @@ canvas {
   top: 45%;
   color: var(--secondary);
   text-align: center;
+  text-wrap: balance;
   pointer-events: none;
+}
+.waiting p {
+  margin: 0;
+}
+.waiting p + p {
+  margin-top: var(--space-2);
 }
 .transport {
   gap: var(--space-5);
@@ -605,6 +612,11 @@ select:hover {
   color: var(--muted);
   height: 39px;
   flex-shrink: 0;
+}
+/* A heading wider than its column grows to the left, over the names. */
+.titles span:not(:first-child) {
+  justify-self: end;
+  white-space: nowrap;
 }
 .titles span:first-child,
 .totals span:first-child {
@@ -857,6 +869,17 @@ select:hover {
   width: 20px;
   height: 20px;
 }
+.pin.death b {
+  min-width: 20px;
+  padding: 0 var(--space-1);
+  font: 700 12px/20px var(--numeric);
+  text-align: center;
+  background: color-mix(in srgb, currentColor 14%, var(--panel));
+  border-radius: var(--radius-sm);
+}
+.pin.is-crowd {
+  z-index: 1;
+}
 .cursor,
 .hoverline {
   position: absolute;
@@ -1098,6 +1121,20 @@ footer svg {
   width: 15px;
   height: 15px;
 }
+.project-links {
+  display: flex;
+  gap: var(--space-8);
+}
+.project-links .more {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  text-decoration: none;
+}
+.project-links svg {
+  width: 13px;
+  height: 13px;
+}
 dialog {
   width: min(660px, 94vw);
   max-width: none;
@@ -1208,8 +1245,32 @@ dialog::backdrop {
   color: var(--secondary);
 }
 .fightRow {
-  grid-template-columns: 142px minmax(110px, 1fr) 130px 55px 65px 70px 18px;
+  grid-template-columns: 132px minmax(110px, 1fr) 130px 64px 65px 70px 110px 18px;
   height: 52px;
+}
+.fightRow > svg {
+  grid-column-end: -1;
+}
+.fight-reach {
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  text-align: right;
+  white-space: normal;
+}
+.fight-reach > * {
+  white-space: nowrap;
+}
+.fight-reach em {
+  color: var(--muted);
+  font-style: normal;
+}
+.fight-reach.is-closest em {
+  color: var(--gold);
+  font-weight: 600;
+}
+.fight-reach.is-closest span {
+  color: var(--text);
 }
 .fightRow strong {
   color: var(--text);
@@ -1217,6 +1278,11 @@ dialog::backdrop {
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* A long instance name takes a second line instead of the next column. */
+.fightRow > span:nth-child(3) {
+  white-space: normal;
+  line-height: 1.25;
 }
 .fightRow time,
 .eventRow time,
@@ -1315,32 +1381,100 @@ dialog::backdrop {
 .prose button {
   margin-top: var(--space-5);
 }
+/* A short message stands above the report of an import. */
+.notices {
+  position: fixed;
+  z-index: 10;
+  bottom: 30px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: var(--space-5);
+  width: max-content;
+  max-width: 93vw;
+  pointer-events: none;
+}
+.notices > * {
+  pointer-events: auto;
+}
 .message,
 .cover {
   display: flex;
   align-items: center;
   justify-content: center;
-  position: fixed;
-  z-index: 10;
   gap: var(--space-6);
   font-size: 14px;
 }
 .message {
-  bottom: 30px;
-  left: 50%;
-  translate: -50% 0;
   background: var(--panel);
   border: 1px solid var(--line);
   box-shadow: 0 6px 30px var(--shade);
   border-radius: var(--radius-md);
   padding: var(--space-7) var(--space-9);
+  width: max-content;
   max-width: 93vw;
   white-space: normal;
 }
-.message svg:first-child {
+.message > svg:first-child {
   color: var(--accent);
 }
+.left-out {
+  padding-block: var(--space-5);
+}
+.left-out > svg:first-child {
+  color: var(--gold);
+}
+.left-out .square {
+  width: 34px;
+  height: 34px;
+  margin-inline: calc(-1 * var(--space-3));
+}
+.left-out button:not(.square),
+.stopped button:not(.gold, .more) {
+  min-height: 34px;
+  padding-inline: var(--space-7);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.left-out button:hover,
+.stopped button:not(.gold, .more):hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+:is(.left-out, .stopped) button.warn-status {
+  color: var(--red);
+  border-color: var(--red);
+}
+.stopped {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-7);
+  padding: var(--space-12);
+  color: var(--text);
+  background: var(--ground);
+}
+.stopped > svg {
+  width: 30px;
+  height: 30px;
+  color: var(--gold);
+}
+.stopped > div:not(.project-links) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-5);
+}
+.stopped p {
+  min-height: 1.5em;
+  color: var(--secondary);
+}
 .cover {
+  position: fixed;
+  z-index: 10;
   inset: 0;
   background: color-mix(in srgb, var(--ground) 86%, transparent);
   backdrop-filter: blur(4px);
@@ -1432,8 +1566,25 @@ dialog::backdrop {
     margin-left: var(--space-4);
   }
   .fightRow {
-    grid-template-columns: 130px 1fr 112px 40px 55px 70px 15px;
+    grid-template: 24px 18px / 130px 1fr 112px 64px 55px 104px 15px;
+    align-content: center;
+    row-gap: 0;
     padding: 0 var(--space-7);
+  }
+  .fightRow > * {
+    grid-row: 1/3;
+  }
+  .fightRow .result {
+    justify-self: end;
+  }
+  /* How far a wipe got stands below its result and leaves the names their room. */
+  .fightRow:where(:has(.fight-reach)) .result {
+    grid-row: 1;
+  }
+  .fightRow .fight-reach {
+    grid-area: 2/6;
+    justify-self: end;
+    white-space: nowrap;
   }
   .eventRow {
     grid-template-columns: 76px 50px 1fr 15px 1fr 1.4fr 50px 15px;
@@ -1487,7 +1638,10 @@ dialog::backdrop {
     font-size: 12px;
   }
   .fightRow {
-    grid-template-columns: 114px 1fr 86px 50px 65px;
+    grid-template-columns: 104px 1fr 96px 50px 104px;
+  }
+  .fightRow .fight-reach {
+    grid-column: 5;
   }
   .fightRow > svg,
   .fightRow span:nth-child(4) {
@@ -1577,10 +1731,11 @@ dialog::backdrop {
   }
   footer {
     flex-wrap: wrap;
-    gap: var(--space-3);
+    gap: var(--space-3) var(--space-6);
     font-size: 10px;
   }
-  footer span {
+  footer span,
+  footer .more {
     font-size: 11px;
   }
   .filters,
@@ -1600,7 +1755,7 @@ dialog::backdrop {
     padding: var(--space-3) var(--space-4);
   }
   .fightRow {
-    grid-template-columns: 1fr 53px 55px;
+    grid-template-columns: 1fr auto auto;
     grid-template-rows: 24px 20px;
     gap: 0 var(--space-2);
     height: 62px;
@@ -1619,12 +1774,16 @@ dialog::backdrop {
     grid-row: 2;
   }
   .fightRow time:nth-child(5) {
-    grid-column: 2;
-    grid-row: 1/3;
+    grid-column: 2/4;
+    grid-row: 1;
+    justify-self: end;
   }
   .fightRow .result {
     grid-column: 3;
-    grid-row: 1/3;
+    grid-row: 2;
+  }
+  .fightRow .fight-reach {
+    grid-column: 2;
   }
   .eventRow {
     height: 62px;
@@ -1760,6 +1919,22 @@ label.option {
 .credits .more svg {
   width: 13px;
 }
+.export-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--space-4) var(--space-12);
+  margin: var(--space-7) 0 var(--space-4);
+}
+.export-choices b {
+  color: var(--text);
+  font-size: 13px;
+}
+.export-choices label.option {
+  margin: var(--space-3) 0;
+}
+.export-choices small {
+  line-height: 1.55;
+}
 .assistant {
   padding: var(--space-9) var(--space-12) var(--space-12);
   overflow: auto;
@@ -1820,6 +1995,7 @@ label.option {
   display: none !important;
 }
 .replay-cta,
+.review-cta,
 .play {
   color-scheme: dark;
 }

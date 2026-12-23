@@ -213,10 +213,15 @@
   stroke-width: 2.4;
 }
 .when {
-  gap: var(--space-9);
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-9);
   font-size: 13px;
 }
+.when > * {
+  white-space: nowrap;
+}
 .when span,
+.pull-compare,
 .pullPicker {
   gap: var(--space-3);
 }
@@ -229,6 +234,18 @@
   position: relative;
   border-bottom: 1px dashed color-mix(in srgb, var(--gold) 48%, transparent);
 }
+.pull-compare {
+  color: var(--art-text);
+  background: color-mix(in srgb, var(--art-scrim) 78%, transparent);
+  border: 1px solid var(--art-line);
+  border-radius: var(--radius-xs);
+  min-height: 24px;
+  padding: 0 var(--space-4);
+  font: inherit;
+}
+.pull-compare:hover {
+  background: var(--art-surface);
+}
 .pullPicker select {
   position: absolute;
   inset: 0;
@@ -238,11 +255,25 @@
 .pullPicker:focus-within {
   outline: 1px solid var(--gold);
 }
-.replay-cta {
+.banner-actions {
+  display: flex;
+  gap: var(--space-4);
+}
+.replay-cta,
+.review-cta {
   font-size: 15px;
   letter-spacing: 0.6px;
   height: 43px;
   min-width: 136px;
+}
+.of-wipe .replay-cta {
+  min-width: 0;
+  color: var(--art-text);
+  background: color-mix(in srgb, var(--art-scrim) 78%, transparent);
+  border: 1px solid var(--art-line);
+}
+.of-wipe .replay-cta:hover {
+  background: var(--art-surface);
 }
 .small-banner {
   margin-block: var(--space-6);
@@ -515,6 +546,62 @@
   stroke-width: 2.1;
   border-radius: 50%;
 }
+.loss-tick b {
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 16px;
+  padding: 0 var(--space-1);
+  font: 700 11px/16px var(--numeric);
+  text-align: center;
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 12%, var(--ground));
+  border-radius: var(--radius-sm);
+}
+.loss-tick.is-crowd {
+  z-index: 2;
+}
+.death-list {
+  inset: auto;
+  margin: 0;
+  max-width: min(300px, 92vw);
+  /* Ten rows and half of the next, so a longer list shows that it goes on. */
+  max-height: min(346px, 70dvh);
+  overflow: auto;
+  padding: var(--space-2);
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 24px var(--shade-deep);
+}
+.death-list button {
+  display: flex;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--space-5) 0 var(--space-4);
+  gap: var(--space-4);
+  justify-content: flex-start;
+  font-size: 13px;
+  border-radius: var(--radius-sm);
+}
+.death-list button:hover {
+  background: var(--wash);
+}
+.death-list time {
+  color: var(--muted);
+}
+.death-list img {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-xs);
+}
+.death-list b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .cross {
   pointer-events: none;
   background: color-mix(in srgb, var(--text) 50%, transparent);
@@ -579,6 +666,12 @@
   font-size: 14px;
   border-bottom: 1px solid var(--wash);
 }
+/* Healing has one column more: shields, next to the healing they are added to. */
+.raid-row.with-shield {
+  grid-template-columns:
+    clamp(136px, 50% - 236px, 218px) minmax(110px, 2fr) minmax(74px, 0.85fr) minmax(58px, 0.7fr)
+    minmax(70px, 0.77fr) minmax(56px, 0.68fr) minmax(58px, 0.7fr) 14px;
+}
 .raid-row > * {
   min-width: 0;
 }
@@ -598,16 +691,10 @@
   gap: var(--space-1);
   line-height: 1.25;
 }
-.roster-scale {
-  font-size: 12px;
-  color: var(--muted);
-}
-.board-note .roster-scale {
-  display: none;
-}
-@container (max-width: 735px) {
-  .roster-toolbar .roster-scale { display: none }
-  .board-note .roster-scale { display: block }
+.raid-label button[data-sort='share'] {
+  justify-content: flex-start;
+  text-align: left;
+  word-break: keep-all;
 }
 @container (max-width: 500px) {
   .cross span {
@@ -683,6 +770,7 @@
   gap: var(--space-4);
 }
 .raid-contrib > span {
+  display: flex;
   flex: 1;
   border-radius: 1px;
   height: 8px;
@@ -710,6 +798,30 @@
   padding: var(--space-6) var(--space-10);
   font-size: 12px;
 }
+/* In a low window everything above the members leaves room for them. */
+@media (max-height: 800px) {
+  .record-tabs button {
+    min-height: 44px;
+  }
+  .team-trend {
+    min-height: 84px;
+    padding-block: var(--space-3);
+  }
+  .team-trend .graph {
+    height: 46px;
+  }
+  .team-stat strong {
+    font-size: 25px;
+    line-height: 1.2;
+  }
+  .roster-toolbar {
+    min-height: 42px;
+    padding-block: var(--space-2);
+  }
+  .raid-label button {
+    min-height: 31px;
+  }
+}
 @media (max-width: 1250px) {
   .record-tabs button {
     font-size: 13px;
@@ -736,7 +848,7 @@
     width: 115px;
   }
   .when {
-    gap: var(--space-5);
+    column-gap: var(--space-5);
   }
   .banner-content {
     padding-inline: var(--space-7);
@@ -767,7 +879,8 @@
   .boss-name h1 {
     font-size: 24px;
   }
-  .replay-cta {
+  .replay-cta,
+  .review-cta {
     min-width: 106px;
     font-size: 13px;
   }
@@ -783,9 +896,9 @@
   }
 }
 @media (max-width: 735px) {
-  .raid-member > :nth-child(4),
-  .raid-label > :nth-child(4),
+  .raid-row:not(.with-shield) > :nth-child(4),
   .raid-row > :nth-child(5),
+  .raid-row.with-shield > :nth-child(6),
   .record-tabs small,
   .record-tabs svg,
   .raid-crumb > span:last-of-type,
@@ -801,6 +914,9 @@
     padding-inline: var(--space-4);
     font-size: 12px;
   }
+  .raid-row.with-shield {
+    grid-template-columns: minmax(85px, 1fr) minmax(74px, 1fr) 62px 56px 54px 11px;
+  }
   .raid-member strong,
   .raider b {
     font-size: 12px;
@@ -814,7 +930,6 @@
   }
   .when {
     font-size: 12px;
-    flex-wrap: wrap;
   }
   .team-trend {
     grid-template-columns: 119px minmax(0, 1fr);
@@ -863,6 +978,9 @@
     gap: 4px;
     padding-inline: 6px;
   }
+  .app .raid-row.with-shield {
+    grid-template-columns: minmax(0, 1fr) 52px 54px 48px 50px 10px;
+  }
   .raid-contrib {
     flex-direction: column-reverse;
     align-items: stretch;
@@ -875,6 +993,17 @@
   .raid-contrib small,
   .raid-label > span:nth-child(2) {
     text-align: center;
+  }
+  .raid-label button[data-sort='share'] {
+    justify-content: center;
+  }
+}
+@container (max-width: 350px) {
+  .app .raid-row.with-shield {
+    grid-template-columns: minmax(0, 1fr) 52px 54px 48px 10px;
+  }
+  .raid-row.with-shield > :nth-child(7) {
+    display: none;
   }
 }
 .summary-back {
@@ -927,6 +1056,10 @@
   gap: var(--space-6);
   min-width: 0;
 }
+.boss-name:has(.raid-reach) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
 .raid-banner .boss-name button {
   min-width: 0;
   max-width: 100%;
@@ -951,6 +1084,16 @@
   letter-spacing: 0.1px;
   flex: none;
   border-radius: var(--radius-sm);
+}
+.raid-reach {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--art-scrim) 85%, transparent);
+  color: color-mix(in srgb, var(--gold) 70%, var(--text));
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .raid-result.kill {
   color: color-mix(in srgb, var(--green) 55%, var(--text));
@@ -983,6 +1126,15 @@
 .small-banner .when {
   font-size: 12px;
 }
+@media (max-height: 800px) {
+  .raid-banner.small-banner {
+    margin-block: var(--space-4);
+  }
+  .small-banner .banner-content {
+    min-height: 84px;
+    padding-block: var(--space-3);
+  }
+}
 .record-tabs button.selected {
   color: var(--accent);
   background: var(--accent-soft);
@@ -1003,6 +1155,9 @@ button.raid-member:hover {
 .raid-contrib > span > i {
   background: var(--ink);
   box-shadow: none;
+}
+.raid-contrib > span > i.is-shield {
+  background: color-mix(in srgb, var(--ink) 45%, var(--panel));
 }
 .raid-member .raider b {
   font-weight: 600;
@@ -1099,6 +1254,23 @@ html[data-theme='light'] .raid-banner :is(.chooseFight, .raid-crumb, .when, .pul
     font-size: 0;
     gap: 0;
   }
+  /* A wipe has a second button. Both get a row of their own, with their words. */
+  .raid-banner .banner-content:has(.of-wipe) {
+    flex-wrap: wrap;
+  }
+  .raid-banner .banner-content:has(.of-wipe) > .grow {
+    display: none;
+  }
+  .raid-banner .of-wipe {
+    width: 100%;
+  }
+  .raid-banner .of-wipe button {
+    position: static;
+    flex: 1;
+    height: 36px;
+    font-size: 13px;
+    gap: var(--space-3);
+  }
   .record-tabs button {
     min-height: 34px;
   }
@@ -1108,6 +1280,9 @@ html[data-theme='light'] .raid-banner :is(.chooseFight, .raid-crumb, .when, .pul
     bottom: 7px;
     font-size: 12px;
     min-height: 28px;
+  }
+  .small-banner:has(.summary-back) .when {
+    padding-right: 108px;
   }
   .raid-banner .raid-name {
     width: 100%;
@@ -1203,7 +1378,7 @@ html[data-theme='light']
 }
 .record-tabs button.selected b {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-hover);
 }
 html[data-theme='light'] .app :is(.raid-member, .pr-unit, .is-rowname, .rv-person) {
   font-weight: 550;

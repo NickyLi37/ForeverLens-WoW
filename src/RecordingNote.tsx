@@ -33,13 +33,29 @@ function interval(gap: RecordingGap, en: boolean) {
   )
 }
 
-export function RecordingNote({ books, pull, en }: { books: Book[]; pull?: Fight; en: boolean }) {
+export function RecordingNote({
+  books,
+  time,
+  pull,
+  en,
+}: {
+  books: Book[]
+  /** Turns a time of any log into one by the clock the pulls are shown by. */
+  time: (file: string, at: string) => string
+  pull?: Fight
+  en: boolean
+}) {
   const gaps = books.flatMap((b, index) =>
     pull && b.file !== pull.file
       ? []
       : (b.gaps || [])
           .filter((g) => !pull || g.mapId === pull.mapId)
-          .map((gap) => ({ ...gap, index: index + 1 })),
+          .map((gap) => ({
+            ...gap,
+            from: time(b.file, gap.from),
+            to: time(b.file, gap.to),
+            index: index + 1,
+          })),
   )
   const hits = pull?.meleeFallback
   if (!hits && !gaps.length) return null
@@ -67,8 +83,8 @@ export function RecordingNote({ books, pull, en }: { books: Book[]; pull?: Fight
       {hits && (
         <p>
           {en
-            ? 'Some swings have no matching landed event within 150 ms. The recorded source damage is included. Other hits may still be missing.'
-            : '部分近战命中在前后 150 毫秒内没有匹配的落地记录，已按出手端记录补计。日志仍可能缺少其他伤害。'}
+            ? 'Some swings have no landed event. The recorded source damage is included.'
+            : '这些近战命中没有落地记录，按出手记录补上了。'}
         </p>
       )}
       {!!gaps.length && (
@@ -81,13 +97,8 @@ export function RecordingNote({ books, pull, en }: { books: Book[]; pull?: Fight
           ))}
           <p>
             {en
-              ? 'A new recording started after a gap of at least 15 minutes in one file. This can be a break or missing data. Progress counts logged fights only. Import any additional logs to fill in pulls.'
-              : '上一条记录来自副本。至少 15 分钟后，同一文件才出现新的日志头。期间可能在休息，也可能漏记了战斗。进度只统计日志里的场次，可导入其他文件补充。'}
-          </p>
-          <p>
-            {en
-              ? 'ForeverLens can start recording on entry to a dungeon or raid. Check with /fl status.'
-              : '插件默认在五人本和团本内自动记录，进本后用 /fl status 查看状态。'}
+              ? 'Nothing was recorded in this time.'
+              : '这段时间没有记录。'}
           </p>
         </>
       )}

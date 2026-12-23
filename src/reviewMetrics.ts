@@ -1,4 +1,4 @@
-import { candidates } from './attempts.ts'
+import { candidates, recordOf } from './attempts.ts'
 import type { Fight, LogEvent } from './model.ts'
 import { fmt, clock, roster, type Roster } from './analysis.ts'
 import {
@@ -65,9 +65,18 @@ export type Call = {
   first: number
   last: number
 }
-type PullData = { f: Fight; r: Roster; data: ReviewData; late: number }
+/** From `late` on hits count as cleanup: half of the group lay dead a moment before. `most` is
+ * when it was more than half. */
+type PullData = { f: Fight; r: Roster; data: ReviewData; late: number; most: number }
 const past = new WeakMap<Fight, PullData>()
+/** By record, as the log holds it. */
 export const notes: Notebook = new WeakMap()
+/** Sends a change event for every ruling. */
+export const ruled = new EventTarget()
+export const hasRuling = (record: Fight) =>
+  Object.values(notes.get(record) ?? {}).some(
+    ({ assigned, verdict = 'check' }) => assigned || verdict !== 'check',
+  )
 export function keyOf(kind: Cause, e: LogEvent) {
   return kind + '|' + (e.spellId || e.spell)
 }
@@ -78,6 +87,7 @@ export function canRule(i: Finding) {
   return canAssign(i) || i.kind === 'position' || i.kind === 'spread'
 }
 function needsContext(issue: Finding) {
+  if (issue.held) return true
   if (issue.kind === 'spread') {
     const debuff = issue.evidence.find((e) => e.kind === 'debuff' && e.dst === issue.focus)
     // Miasma slows its carrier and ticks every 2 s, or 1.5 s in logs from before the
@@ -101,21 +111,26 @@ function pullData(f: Fight, result?: ReviewData): PullData {
   if (entry && !result) return entry
   const r = roster(f, true)
   const data = result ?? reviewFight(f, r)
-  let late = Infinity
+  let half = Infinity,
+    most = Infinity
   if (f.result === 'wipe') {
-    const dead = new Set<string>()
-    const threshold = Math.max(2, Math.ceil(r.team.length / 2))
+    const dead = new Map<string, number>()
     for (const e of f.events) {
+      // A soulstone or Reincarnation leaves no resurrect event. Whoever casts again is back,
+      // except for a priest, who heals on for 15 seconds as a spirit.
+      if (e.kind === 'cast' && e.t - (dead.get(e.src) ?? e.t) > 15.5) dead.delete(e.src)
       if (r.actors.get(e.dst)?.kind !== 'player') continue
       if (e.kind === 'resurrect') dead.delete(e.dst)
-      if (e.kind === 'death') dead.add(e.dst)
-      if (dead.size >= threshold) {
-        late = e.t + 0.5
+      if (e.kind === 'death') dead.set(e.dst, e.t)
+      const share = dead.size > 1 ? dead.size / r.team.length : 0
+      if (share >= 0.5) half = Math.min(half, e.t)
+      if (share > 0.5) {
+        most = e.t
         break
       }
     }
   }
-  const item = { f, r, data, late }
+  const item = { f, r, data, late: half + 0.5, most }
   past.set(f, item)
   return item
 }
@@ -296,7 +311,7 @@ export function pressureWindows(rows: Observation[], late = Infinity) {
 export function coaching(f: Fight, all: Fight[], data: ReviewData, notebook: Notebook = notes) {
   const pulls = priorPulls(f, all).map((p) => pullData(p, p === f ? data : undefined))
   const rows = pulls.map((p) => {
-    const rulings = notebook.get(p.f) || {}
+    const rulings = notebook.get(recordOf(p.f)) || {}
     return p.data.issues.map((_, index) => observation(p, index, rulings))
   })
   const raw = rows[0]
@@ -373,6 +388,7 @@ export function coaching(f: Fight, all: Fight[], data: ReviewData, notebook: Not
     team: measure(team),
     pulls: pulls.length,
     late: pulls[0].late,
+    later: laterFall(data, pulls[0].most),
     excused: raw.filter((x) => x.verdict === 'excused').length,
     repeat: members.filter((m) => m.repeated.length).length,
     involved: members.filter((m) => m.current.length > 0).length,
@@ -381,6 +397,13 @@ export function coaching(f: Fight, all: Fight[], data: ReviewData, notebook: Not
   }
 }
 export type Coaching = ReturnType<typeof coaching>
+
+/** When more than half of the group was down, if the first wave was over more than a minute
+ * before. */
+function laterFall({ cause }: ReviewData, most: number) {
+  const wave = cause?.cluster.at(-1)
+  return wave && Number.isFinite(most) && most - wave.death.t > 60 ? most : undefined
+}
 
 /** Whom to talk to first: linked deaths, then repeats across pulls, then this pull's records. */
 export function byPriority(a: MemberCheck, b: MemberCheck) {
@@ -442,9 +465,13 @@ export function reminder(member: MemberCheck, f: Fight, r: Roster, en: boolean) 
     (en ? (skill.current.length === 1 ? ' incident this pull' : ' incidents this pull') : ' 次') +
     repeat +
     (skill.totals.damage ? ' · ' + fmt(skill.totals.damage) + (en ? ' damage' : ' 关联伤害') : '') +
-    '\n' +
-    adviceText(first, f, en)
+    advised(first, f, en)
   )
+}
+/** The advice on a line of its own, if there is one. */
+function advised(issue: Finding, f: Fight, en: boolean) {
+  const text = adviceText(issue, f, en)
+  return text && '\n' + text
 }
 export function planLine(call: Call, f: Fight, en: boolean) {
   const { casts, totals, issue } = call
@@ -464,7 +491,6 @@ export function planLine(call: Call, f: Fight, en: boolean) {
         totals.losses +
         (en ? (totals.losses === 1 ? ' linked death' : ' linked deaths') : ' 次关联阵亡')
       : '') +
-    '\n' +
-    adviceText(issue, f, en)
+    advised(issue, f, en)
   )
 }

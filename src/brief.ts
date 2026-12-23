@@ -1,13 +1,12 @@
 import type { Fight, Metric } from './model.ts'
-import { clock, color, roster, summarize } from './analysis.ts'
+import { clock, color, fightName, roster, summarize } from './analysis.ts'
 import { raidName, classIcon, spellIcon, bossIcon } from './art.ts'
 import { reviewFight, adviceText, skillName } from './reviewRules.ts'
 import { englishTerm } from './locale.ts'
-import { identifyBoss, zoneArtKey } from './catalog.ts'
-import { groupsFor } from './summary.ts'
+import { zoneArtKey } from './catalog.ts'
+import { progressOf, progressText } from './progress.ts'
+import { contribution, groupsFor, teamProfile } from './summary.ts'
 
-const nameFor = (f: Fight, en: boolean) =>
-  en ? identifyBoss(f)?.nameEn || englishTerm(f.name) : f.name
 export function briefData(
   f: Fight,
   all: Fight[],
@@ -23,12 +22,16 @@ export function briefData(
   const group = cause?.cluster || [],
     last = cause?.common || []
   const { rows, total } = summarize(f)
+  // With their shields, so that the healers come in the order of the overview.
+  const healed = new Map(
+    teamProfile(f, r, 'heal').rows.map((row) => [row.actor.id, contribution(row, 'heal')]),
+  )
   const rate = (value: number) => value / Math.max(0.001, f.duration)
   const team = r.team.map((a, member) => {
     const row = rows.get(a.id)
     const values: Record<Metric, number> = {
       damage: rate(row?.damage || 0),
-      heal: rate(row?.heal || 0),
+      heal: rate(healed.get(a.id) || 0),
       taken: row?.taken || 0,
     }
     return { member, name: r.name(a.id), color: color(a), spec: a.spec || 0, values }
@@ -46,7 +49,7 @@ export function briefData(
       : wipe
         ? cause
           ? t('建议回看首次阵亡', 'Start with the first death')
-          : t('未记录到阵亡，首领可能提前重置', 'No recorded deaths — possible early reset')
+          : t('没有阵亡记录', 'No recorded deaths')
         : t(
             report.packets.length +
               ' 次阵亡 · ' +
@@ -62,9 +65,7 @@ export function briefData(
         clock(group[0].death.t) + ' 起，8 秒内有 ' + group.length + ' 人阵亡。',
         group.length + ' deaths within 8s from ' + clock(group[0].death.t) + '.',
       )
-    : wipe && !cause
-      ? t('仅凭结束标记无法确认团灭原因。', 'The end marker cannot establish a cause.')
-      : t('请结合战术分工和控制效果核对命中记录。', 'Check raid assignments before drawing conclusions.')
+    : ''
   const event =
     lead?.kind === 'death'
       ? lead.evidence.filter((x) => x.kind === 'damage').at(-1) || lead.event
@@ -103,6 +104,8 @@ export function briefData(
   }))
   const attempts = groupsFor(f, all).find((group) => group.includes(f)) || [f]
   const index = attempts.indexOf(f)
+  const reached = progressOf(attempts).get(f.id)
+  const { who, value } = reached ? progressText(reached, en) : {}
   const pull = {
     at: index + 1,
     total: attempts.length,
@@ -116,10 +119,11 @@ export function briefData(
     if (alt && !recent.includes(alt)) recent.push(alt)
   recent.sort((a, b) => b.started.localeCompare(a.started))
   const fights = recent.map((x) => ({
-    name: nameFor(x, en),
+    name: fightName(x, en),
     id: x.id,
     attempt: x.started.slice(5, 10) + ' ' + x.started.slice(11, 19),
     result: x.result,
+    inferred: x.inferred,
   }))
   return {
     id: f.id,
@@ -129,10 +133,13 @@ export function briefData(
     pull,
     zone: en ? englishTerm(raidName(f)) : raidName(f),
     sceneKey: zoneArtKey(raidName(f)),
-    name: nameFor(f, en),
+    name: fightName(f, en),
     portrait: bossIcon(f),
     duration: f.duration,
     result: f.result,
+    inferred: f.inferred,
+    /** The boss's health after a wipe, for example 「3.2%」. */
+    reach: [who, value].filter(Boolean).join(' '),
     fights,
     team,
     classes,
@@ -141,7 +148,11 @@ export function briefData(
     spot,
     label,
     hint,
-    totals: { damage: rate(total.damage), heal: rate(total.heal), taken: total.taken },
+    totals: {
+      damage: rate(total.damage),
+      heal: rate([...healed.values()].reduce((sum, value) => sum + value, 0)),
+      taken: total.taken,
+    },
     tools: {
       interrupt: r.tools.filter(
         (x) =>

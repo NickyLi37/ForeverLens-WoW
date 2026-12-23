@@ -6,8 +6,15 @@ import {
   candidates,
   compareAttempts,
   difference,
+  duplicate,
+  foldPulls,
+  preferable,
+  previousAttempt,
+  recordOf,
   tracePath,
 } from '../src/attempts.ts'
+import { homeData } from '../src/homeData.ts'
+import type { Fight } from '../src/model.ts'
 import { parseLog } from '../src/parser.ts'
 import { raidLog } from './fixture.ts'
 
@@ -76,6 +83,199 @@ test('同首领匹配排除小怪与其他首领，合并跨文件重复场次�
   assert.equal(result.reference.result, 'kill')
   assert.equal(candidates(pack, [a, b]).list.length, 0)
   assert.equal(candidates(a, [a, copy]).reference, undefined)
+})
+
+/** The same pull as another member logged it, by a clock that runs ahead. */
+const elsewhere = (f: Fight, ahead: number, change: Partial<Fight> = {}): Fight => ({
+  ...f,
+  file: 'mate.txt',
+  id: 'mate|' + f.id,
+  started: new Date(Date.parse(f.started + 'Z') + ahead * 1000).toISOString().slice(0, -1),
+  ...change,
+})
+/** Another pull of the same log. */
+const later = (f: Fight, seconds: number): Fight => ({
+  ...elsewhere(f, seconds),
+  file: f.file,
+  id: f.id + seconds,
+})
+const trash = (f: Fight, unit: string): Fight => ({
+  ...f,
+  id: f.id + unit,
+  encounter: 0,
+  result: 'pack',
+  actors: f.actors.map((x) => (x.kind === 'boss' ? { ...x, id: unit, kind: 'enemy' } : x)),
+})
+test('两份日志里的同一把按首领单位编号识别，时钟差很多也算；同一首领重置后再开是另一把', () => {
+  for (const ahead of [0.3, 3, 47, -3 * 3600])
+    for (const f of [a, b]) assert.ok(duplicate(f, elsewhere(f, ahead)), ahead + ' s')
+  assert.ok(duplicate(a, elsewhere(a, 3, { result: 'partial', duration: 9 })))
+  // Both pulls of the fixture are fought against one unit that never respawned.
+  assert.equal(duplicate(a, elsewhere(b, 0)), false)
+  assert.equal(duplicate(a, elsewhere(a, 60, { duration: 45 })), false)
+  assert.equal(duplicate(a, { ...elsewhere(a, 35), file: a.file }), false)
+  assert.equal(duplicate(a, elsewhere(a, 3, { encounter: 9903 })), false)
+  assert.equal(duplicate(a, elsewhere(a, 3, { difficulty: a.difficulty + 1 })), false)
+  assert.ok(duplicate(a, elsewhere(a, 3, { difficulty: 0 })))
+  // One log does not know the boss. The raid was the same at the same time.
+  const vague = { actors: a.actors.filter((x) => x.kind !== 'boss') }
+  for (const ahead of [20, -20]) assert.ok(duplicate(a, elsewhere(a, ahead, vague)), ahead + ' s')
+  assert.equal(duplicate(a, elsewhere(a, 47, vague)), false)
+  assert.equal(duplicate(a, elsewhere(a, 20, { actors: [] })), false)
+})
+const death = (t: number, dst: string) => ({ t, src: '', dst, kind: 'death' as const, spell: '死亡' })
+/** Member number n falls at second t, or nobody at all. */
+const falls = (f: Fight, ...list: [n: number, t: number][]): Fight => ({
+  ...f,
+  events: [
+    ...f.events.filter((e) => e.kind !== 'death'),
+    ...list.map(([n, t]) => death(t, f.actors[n].id)),
+  ],
+})
+test('同一首领活着重置后又灭一次，时长相同也不算同一把：看谁在第几秒倒下，或另一场给出的时差', () => {
+  const [first, second] = [falls(a, [1, 9], [2, 20], [3, 28]), falls(a, [1, 21], [4, 25], [3, 28])]
+  // Two of the three who fell in the mate's log fell at the same second in this one.
+  assert.ok(duplicate(first, elsewhere(falls(a, [1, 9.4], [2, 20.3], [5, 30]), 95)))
+  assert.equal(duplicate(first, elsewhere(second, 95)), false)
+  assert.equal(duplicate(first, elsewhere(second, 5)), false)
+  const quiet = falls(a)
+  assert.equal(duplicate(quiet, elsewhere(quiet, 95)), false)
+  assert.ok(duplicate(quiet, elsewhere(quiet, 20)), 'two attempts do not overlap')
+  assert.ok(duplicate(quiet, elsewhere(quiet, 95), 95_000))
+  assert.equal(duplicate(quiet, elsewhere(quiet, 20), -75_000), false)
+
+  const count = (mine: Fight[], theirs: Fight[]) =>
+    foldPulls([
+      { file: a.file, fights: mine },
+      { file: 'mate.txt', fights: theirs },
+    ]).fights.length
+  assert.equal(count([quiet], [elsewhere(quiet, 95)]), 2)
+  assert.equal(count([first], [elsewhere(second, 95)]), 2)
+  // A second attempt as far apart, or a kill, shows that only the clocks differ.
+  const again = later(quiet, 95)
+  assert.equal(count([quiet, again], [quiet, again].map((f) => elsewhere(f, 3600))), 2)
+  assert.equal(count([quiet, b], [elsewhere(quiet, 3600), elsewhere(b, 3600)]), 2)
+  // One log missed the first attempt, the other one the second.
+  assert.equal(count([quiet, b], [elsewhere(again, 3600), elsewhere(b, 3600)]), 3)
+})
+test('小怪战要有同一个敌人且时间相符，两台电脑的时差可另行给出', () => {
+  const pack = trash(a, 'Creature-1')
+  assert.ok(duplicate(pack, elsewhere(pack, 3, { duration: 12 })))
+  assert.equal(duplicate(pack, elsewhere(trash(a, 'Creature-2'), 3)), false)
+  assert.equal(duplicate(pack, elsewhere(pack, 180)), false)
+  assert.ok(duplicate(pack, elsewhere(pack, 180), 180_000))
+  assert.equal(duplicate(pack, a), false)
+  // An enemy dies once, so its death tells whatever the clocks say.
+  const dead = { ...pack, events: [death(9, 'Creature-1')] }
+  assert.ok(duplicate(dead, elsewhere(dead, 7200)))
+})
+/** Three pulls of one log, each against a boss that respawned. */
+const evening = [a, a, b].map((f, i) => ({
+  ...later(f, i * 300),
+  actors: f.actors.map((x) => (x.kind === 'boss' ? { ...x, id: x.id + i } : x)),
+  events: f.events.map((e) => (e.dst === boss.id ? { ...e, dst: e.dst + i } : e)),
+}))
+test('截断的片段和半路开始的记录不另算，时钟不同也一样', () => {
+  const count = (...rest: Fight[]) =>
+    foldPulls([
+      { file: a.file, fights: evening },
+      { file: 'mate.txt', fights: rest.map((f) => elsewhere(f, 120)) },
+    ]).fights.length
+  const early = evening[0].events.filter((e) => e.t < 12)
+  assert.equal(count({ ...evening[0], result: 'partial', duration: 12, events: early }), 3)
+  // Logging began in the middle of the kill, so that log has no marker for it.
+  const actors = evening[2].actors.map((x) =>
+    x.kind === 'boss' ? { ...x, kind: 'enemy' as const } : x,
+  )
+  assert.equal(count({ ...evening[2], result: 'pack', encounter: 0, actors }), 3)
+})
+test('战斗按第一份日志的时钟排列和显示', () => {
+  const thin = (f: Fight) => ({ ...f, events: f.events.filter((e, i) => i % 2 || e.kind === 'death') })
+  // Each log is the fuller one for some pulls, and the mate's clock runs an hour ahead.
+  const mine = [thin(evening[0]), evening[1], evening[2]]
+  const theirs = [evening[0], thin(evening[1]), thin(evening[2])].map((f) => elsewhere(f, 3600))
+  const logs = [
+    { file: a.file, fights: mine },
+    { file: 'mate.txt', fights: theirs },
+  ]
+  const { fights, find, time } = foldPulls(logs)
+  assert.deepEqual(fights.map((f) => [f.file, f.started]).reverse(), [
+    ['mate.txt', evening[0].started],
+    [a.file, evening[1].started],
+    [a.file, evening[2].started],
+  ])
+  // The same object every time, and the way back to the record of the log.
+  assert.equal(foldPulls(logs).find(mine[0].id), find(theirs[0].id))
+  assert.equal(recordOf(find(mine[0].id)!), theirs[0])
+  assert.equal(recordOf(mine[1]), mine[1])
+  assert.equal(time('mate.txt', theirs[1].started), mine[1].started)
+  assert.equal(time(a.file, mine[1].started), mine[1].started)
+  // Whoever is loaded first gives the time.
+  assert.deepEqual(
+    foldPulls([logs[1], logs[0]]).fights.map((f) => f.started),
+    theirs.map((f) => f.started).reverse(),
+  )
+  // A third log that shares nothing with the first is compared by way of the second.
+  const far = { ...elsewhere(evening[0], -7200), file: 'third.txt', id: 'third' }
+  const chain = foldPulls([
+    { file: a.file, fights: mine.slice(1) },
+    logs[1],
+    { file: far.file, fights: [far] },
+  ])
+  assert.equal(chain.fights.length, 3)
+  assert.equal(chain.time(far.file, far.started), evening[0].started)
+})
+test('下过判断的记录不被另一份更完整的日志顶替', () => {
+  const thin = { ...a, events: a.events.slice(200) }
+  const logs = [
+    { file: a.file, fights: [thin] },
+    { file: 'mate.txt', fights: [elsewhere(a, 3600)] },
+  ]
+  assert.equal(foldPulls(logs).fights[0].file, 'mate.txt')
+  assert.deepEqual(foldPulls(logs, (f) => f === thin).fights, [thin])
+  assert.equal(foldPulls(logs, (f) => f === thin).find(logs[1].fights[0].id), thin)
+})
+test('保留更完整的一份：有结束标记，其次推定，再看坐标和记录条数', () => {
+  const inferred = { ...b, inferred: true as const }
+  const partial = { ...b, result: 'partial' as const }
+  const flat = { ...b, advanced: false }
+  const short = { ...b, events: b.events.slice(9) }
+  for (const [x, y] of [
+    [b, inferred],
+    [inferred, partial],
+    [partial, { ...b, duration: 0 }],
+    [short, flat],
+    [b, short],
+  ]) {
+    assert.equal(preferable(x, y), true)
+    assert.equal(preferable(y, x), false)
+  }
+})
+test('多份日志只在合并处去重一次，主页、尝试次数和对比口径一致', () => {
+  const mine = [trash(a, 'Creature-1'), a, { ...b, result: 'partial' as const, duration: 20 }]
+  const later = trash(b, 'Creature-2')
+  // The other log joined after the trash, saw the kill, and went on alone.
+  const theirs = [a, b, trash(a, 'Creature-1'), later].map((f) => elsewhere(f, 47))
+  const { fights, find } = foldPulls([
+    { file: a.file, fights: mine },
+    { file: 'mate.txt', fights: theirs },
+  ])
+  assert.deepEqual(new Set(fights.map(recordOf)), new Set([mine[0], mine[1], theirs[1], theirs[3]]))
+  assert.equal(recordOf(find(mine[2].id)!), theirs[1])
+  assert.equal(find(theirs[0].id), a)
+  assert.equal(find('nothing'), undefined)
+  const home = homeData(fights.map((f) => ({ ...f, encounter: f.encounter && 3346 })))
+  assert.deepEqual([home.pulls, home.kills, home.packs], [2, 1, 2])
+  const { list, duplicates } = candidates(a, fights)
+  assert.deepEqual([list.length, duplicates], [1, 0])
+  // A few rows more or less must not move an evening from one log to the other.
+  const whole = [a, b].map((f) => elsewhere(f, 2))
+  const thin = [a, b].map((f) => ({ ...f, events: f.events.slice(5) }))
+  const kept = foldPulls([
+    { file: a.file, fights: thin },
+    { file: 'mate.txt', fights: whole },
+  ]).fights
+  assert.deepEqual(new Set(kept), new Set(thin))
 })
 test('共同起点截断事件、承伤和减员，整场统计保留差异与匿名', () => {
   const partial = {
@@ -189,4 +389,46 @@ test('对比按目标合并多波同类怪，只保留共同窗口内的伤害�
     compareAttempts(first, last, false, true).first.skills.targets.get(delta.key)?.value,
     2100,
   )
+})
+
+const at = (id: string, minute: number, more = {}) => ({
+  ...b,
+  id,
+  started: '2026-01-02T00:' + String(minute).padStart(2, '0') + ':00.000',
+  ...more,
+})
+test('上一次尝试取同首领中时间在前的最近一次，第一次和小怪没有', () => {
+  const all = [
+    at('first', 5),
+    at('second', 12),
+    at('another boss', 14, { encounter: b.encounter + 1 }),
+    at('unfinished', 15, { duration: 0 }),
+    at('third', 16),
+    at('fourth', 21),
+  ]
+  const before = (id: string) => previousAttempt(all.find((f) => f.id === id)!, all)?.id
+  assert.equal(before('first'), undefined)
+  assert.equal(before('second'), 'first')
+  assert.equal(before('third'), 'second')
+  assert.equal(before('fourth'), 'third')
+  assert.equal(previousAttempt({ ...b, result: 'pack' }, all), undefined)
+})
+test('一开就重置的场次不拿来对比，断掉的记录和别的难度没有更合适的才用', () => {
+  const wipe = { result: 'wipe' }
+  const long = at('long', 0, { ...wipe, duration: 200 })
+  const reset = at('reset', 5, { ...wipe, duration: 1.2 })
+  const last = at('last', 8, { ...wipe, duration: 240 })
+  const before = (f: typeof b, ...others: (typeof b)[]) => previousAttempt(f, [...others, f])?.id
+  assert.equal(before(last, long, reset), 'long')
+  assert.equal(before(last, reset), undefined)
+  assert.equal(before(reset, long), undefined)
+  // Without the button the comparison opens with the nearest pull. A reset comes last there too.
+  assert.equal(candidates(last, [long, reset, last]).reference, long)
+  const cut = at('cut', 6, { result: 'partial', duration: 23 })
+  const other = at('other', 7, { ...wipe, duration: 90, difficulty: b.difficulty + 1 })
+  assert.equal(before(last, long, cut, other), 'long')
+  assert.equal(before(last, cut, other), 'other')
+  assert.equal(before(last, cut), 'cut')
+  // A dungeon boss can fall this fast.
+  assert.equal(before(last, at('kill', 3, { duration: 12 })), 'kill')
 })

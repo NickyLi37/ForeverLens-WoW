@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   Activity,
   AppWindow,
@@ -7,6 +7,7 @@ import {
   CircleAlert,
   FolderOpen,
   Gauge,
+  Info,
   Keyboard,
   PanelsTopLeft,
   Radio,
@@ -14,24 +15,36 @@ import {
   Settings2,
   TriangleAlert,
 } from 'lucide-react'
-import type { DesktopOptions, DesktopState, LiveInfo } from './feed.ts'
+import {
+  failed,
+  unusable,
+  type DesktopOptions,
+  type DesktopState,
+  type LiveInfo,
+} from './feed.ts'
 import type { Fight } from './model.ts'
+import { readerProblem } from './logProblems.ts'
 import { Modal } from './Details.tsx'
-import { englishTerm } from './locale.ts'
-import { folder, mac, shortcutChoices, shortcutLabel } from './platform.ts'
+import { ProjectLinks } from './Reference.tsx'
+import { englishTerm, hostError } from './locale.ts'
+import { folder, mac, shortcutChoices, shortcutLabel, textSizes } from './platform.ts'
 
 const entries: Record<LiveInfo['state'], [string, string]> = {
   off: ['监控已暂停', 'Paused'],
   starting: ['正在连接日志', 'Connecting'],
   waiting: ['等待新日志', 'Waiting for a log'],
-  reading: ['同步战报', 'Reading'],
+  reading: ['正在读取', 'Reading'],
   active: ['战斗记录中', 'Recording'],
   settling: ['正在结算', 'Finalizing'],
   ready: ['实时监控中', 'Live'],
-  missing: ['请选择日志目录', 'Select Logs folder'],
-  invalid: ['非无限服 v22 日志', 'Expected Forever v22'],
-  blocked: ['日志暂不可读', 'Cannot read log'],
-  oversize: ['异常日志行', 'Invalid record'],
+  unmade: ['等待第一次启动游戏', 'Waiting for the game’s first start'],
+  missing: ['请选择日志文件夹', 'Select Logs folder'],
+  invalid: ['不是无限服的日志', 'Not a Forever log'],
+  newer: ['日志版本太新', 'Newer log version'],
+  older: ['日志版本太旧', 'Older log version'],
+  headless: ['日志开头缺失', 'Log start missing'],
+  blocked: ['日志暂时读不了', 'Cannot read log'],
+  oversize: ['日志已损坏', 'Damaged log'],
   error: ['需要重新扫描', 'Rescan required'],
 }
 const stateLabel = (info: LiveInfo, en: boolean) =>
@@ -39,8 +52,7 @@ const stateLabel = (info: LiveInfo, en: boolean) =>
   (info.state === 'reading' && info.total
     ? ' ' + Math.min(99, Math.round((info.read / info.total) * 100)) + '%'
     : '')
-const bad = (info: LiveInfo) =>
-  ['invalid', 'blocked', 'missing', 'oversize', 'error'].includes(info.state)
+const bad = (info: LiveInfo) => failed(info.state)
 export function LiveBar({
   host,
   open,
@@ -62,16 +74,22 @@ export function LiveBar({
   const t = (cn: string, us: string) => (en ? us : cn)
   const key = !!o.briefKey && o.briefOK
   const conflict = !o.mainOK || !o.briefOK
+  const basic = info.advanced === false
+  const tone = bad(info) || conflict ? 'alert' : !o.enabled ? 'paused' : basic ? 'caution' : ''
   return (
     <section className="live-bar" aria-label={t('桌面工具', 'Desktop tools')}>
       <div className="wrap">
         <button
-          className={'live-state ' + (bad(info) || conflict ? 'alert' : !o.enabled ? 'paused' : '')}
-          title={t('日志与快捷键设置', 'Logs and shortcuts')}
+          className={'live-state ' + tone}
+          title={
+            tone === 'caution'
+              ? t('未开启高级战斗日志', 'Advanced Combat Logging is off')
+              : t('日志与快捷键设置', 'Logs and shortcuts')
+          }
           onClick={open}
         >
-          {conflict ? <TriangleAlert /> : <Radio />}
-          {!o.directory ? t('选择日志目录', 'Choose log folder') : stateLabel(info, en)}
+          {conflict || tone === 'caution' ? <TriangleAlert /> : <Radio />}
+          {!o.directory ? t('选择日志文件夹', 'Choose log folder') : stateLabel(info, en)}
           {info.state === 'reading' && (
             <span className="read-progress">
               <i style={{ width: (100 * info.read) / (info.total || 1) + '%' }} />
@@ -83,7 +101,7 @@ export function LiveBar({
             ? t('快捷键冲突', 'Shortcut conflict')
             : info.file && !hidden
               ? info.file.replace(/^WoWCombatLog-/i, '').replace(/\.txt$/i, '')
-              : t('仅在本机处理', 'Local only')}
+              : ''}
         </span>
         {other && (
           <button className="latest-pull" onClick={jump}>
@@ -92,6 +110,11 @@ export function LiveBar({
           </button>
         )}
         <span className="grow" />
+        {o.newVersion && (
+          <button className="new-version" onClick={() => window.lens?.reference('releases')}>
+            {t('有新版本 ', 'New version ') + o.newVersion} <ArrowUpRight />
+          </button>
+        )}
         <button className="open-brief" onClick={quick}>
           <PanelsTopLeft />
           {t('战后速览', 'Quick review')}
@@ -119,19 +142,11 @@ function addonMessage(
           folder('The old addon is in Interface\\' + addon.backup + '. Delete it when you no longer need it.'),
         ),
       ]
-    if (addon.edition === 'store')
-      return [
-        t('已安装 · 独立版', 'Installed · Standalone'),
-        t(
-          '独立版支持桌面复盘，无需重复安装。进本用 /fl status 检查日志，脱战后用 /fl 查看战报。',
-          'No second install is needed. Use /fl status in the instance to check logging and /fl after combat to view reports.',
-        ),
-      ]
     return [
-      t('已安装 · 配套版', 'Installed · Companion'),
+      t('已安装', 'Installed'),
       t(
-        '安装后请重启游戏。进本用 /fl status 检查日志，脱战后用 /fl 看战报，用 /fl settings 调整设置。',
-        'Restart WoW after installing or updating. Use /fl status in the instance to check logging, /fl after combat for reports and /fl settings for preferences.',
+        '重启游戏后生效，输入 /fl 打开。',
+        'Restart WoW, then type /fl to open it.',
       ),
     ]
   }
@@ -139,8 +154,8 @@ function addonMessage(
     return [
       t('待安装', 'Ready to install'),
       t(
-        folder('安装到当前无限服的 Interface\\AddOns\\ForeverLens，重启游戏即可在进本时自动记录日志。'),
-        folder('Installs to Interface\\AddOns\\ForeverLens for this Forever client. Restart WoW for automatic instance logging.'),
+        folder('安装到 Interface\\AddOns\\ForeverLens。重启游戏后，进本会自动记录日志。'),
+        folder('Installs to Interface\\AddOns\\ForeverLens. After a restart the game logs by itself inside instances.'),
       ),
     ]
   if (addon.state === 'newer')
@@ -154,30 +169,17 @@ function addonMessage(
   if (addon.state === 'older')
     return [
       t('版本较旧', 'Outdated'),
-      addon.edition === 'store'
+      updating
         ? t(
-            '桌面端随附的插件为 v' + addon.expectedVersion + '。你装的是独立版，请在下载它的插件网站更新。',
-            'The bundled addon is v' + addon.expectedVersion + '. Yours is the standalone edition. Update it on the addon site it came from.',
+            '请先退出游戏。旧插件会移到 Interface 文件夹备份，插件设置不变。',
+            'Close the game first. The old addon moves to the Interface folder as a backup. Your addon settings stay.',
           )
-        : updating
-          ? t(
-              '请先退出游戏。旧插件会移到 Interface 文件夹备份，插件设置不变。',
-              'Close the game first. The old addon moves to the Interface folder as a backup. Your addon settings stay.',
-            )
-          : t(
-              '桌面端随附的插件为 v' + addon.expectedVersion + '，可以直接更新。',
-              'The bundled addon is v' + addon.expectedVersion + '. You can update here.',
-            ),
+        : t(
+            '桌面端随附的插件为 v' + addon.expectedVersion + '，可以直接更新。',
+            'The bundled addon is v' + addon.expectedVersion + '. You can update here.',
+          ),
     ]
   if (addon.state === 'different') {
-    if (addon.mixed)
-      return [
-        t('检测到混装', 'Mixed editions'),
-        t(
-          '目录中同时有独立版和配套版的文件。退出游戏后，选择一个渠道重新安装完整插件，再点「重新检查」。',
-          'This folder mixes standalone and companion files. Exit WoW, reinstall one complete edition from a single source, then recheck.',
-        ),
-      ]
     if (addon.unreadable && addon.file)
       return [
         t('暂时无法读取', 'Cannot read file'),
@@ -213,11 +215,13 @@ export function DesktopControls({
   close,
   en,
   hidden,
+  children,
 }: {
   host: DesktopState
   close: () => void
   en: boolean
   hidden: boolean
+  children: ReactNode
 }) {
   const { info, options: o } = host
   const t = (cn: string, us: string) => (en ? us : cn)
@@ -225,7 +229,7 @@ export function DesktopControls({
   const [updating, setUpdating] = useState(false)
   const [addonLabel, addonHint] = addonMessage(o.addon, updating, t)
   const installed = o.addon.state !== 'missing' && o.addon.state !== 'unavailable'
-  const updatable = o.addon.state === 'older' && !o.addon.edition
+  const updatable = o.addon.state === 'older'
   const [error, fail] = useState('')
   const [busy, setBusy] = useState(false)
   async function doTask(job: () => Promise<DesktopState>) {
@@ -235,7 +239,7 @@ export function DesktopControls({
       fail('')
       await job()
     } catch (e) {
-      fail((e as Error).message)
+      fail(hostError(e))
     } finally {
       setBusy(false)
     }
@@ -308,11 +312,11 @@ export function DesktopControls({
           <div className="ctrl-heading">
             <FolderOpen />
             {t('无限服战斗日志', 'WoW Forever combat logs')}
-            <b className={bad(info) ? 'warn-status' : ''}>{label}</b>
+            <b className={bad(info) ? 'warn-status' : info.state === 'off' ? 'idle-status' : ''}>{label}</b>
           </div>
           <div className="log-path">
             <div>
-              <strong>
+              <strong data-raw={(!!o.directory && !hidden) || undefined}>
                 {!o.directory
                   ? t('尚未选择文件夹', 'No folder selected')
                   : hidden
@@ -320,7 +324,9 @@ export function DesktopControls({
                     : o.directory}
               </strong>
               <span>
-                {info.file
+                {info.state === 'unmade'
+                  ? t('启动一次游戏后会出现日志文件夹', 'This folder appears once the game has run')
+                  : info.file
                   ? (hidden ? t('当前日志', 'Current log') : info.file) +
                     ' · ' +
                     info.lines.toLocaleString() +
@@ -331,8 +337,8 @@ export function DesktopControls({
                         'Check /fl status inside the instance. Use /fl log on if logging is off.',
                       )
                     : t(
-                        '安装插件可自动记录。手动记录时请先确认日志未开启，再输入 /combatlog。',
-                        'Install the addon for automatic logging. Only use /combatlog if logging is off.',
+                        '安装插件可自动记录，也可在游戏里输入 /combatlog。',
+                        'Install the addon for automatic logging, or type /combatlog in the game.',
                       )}
               </span>
             </div>
@@ -341,7 +347,7 @@ export function DesktopControls({
               disabled={busy}
               onClick={() => doTask(() => api.directory())}
             >
-              {t('选择目录', 'Browse')}
+              {t('选择文件夹', 'Browse')}
             </button>
             <button
               className="rescan"
@@ -359,13 +365,10 @@ export function DesktopControls({
           )}
           {bad(info) && (
             <p className="warn-status">
-              {info.state === 'invalid'
-                ? t(
-                    '请确认目录属于 _forever_，文件含 v22 和 PROJECT_ID 18。',
-                    'Select a Forever folder with v22, PROJECT_ID 18 logs.',
-                  )
+              {unusable(info.state)
+                ? readerProblem(info.state)
                 : t(
-                    '请检查目录和读取权限后重新扫描。',
+                    '请检查文件夹和读取权限后重新扫描。',
                     'Check the folder and read access, then rescan.',
                   )}
             </p>
@@ -378,20 +381,13 @@ export function DesktopControls({
               )}
             </p>
           )}
-          {toggle(
-            'enabled',
-            t('启动时实时监控最新日志', 'Watch the latest log at launch'),
-            t(
-              '仅只读访问本地文件；暂停后已加载的战报会保留。',
-              'Read-only local access. Pausing keeps loaded fights.',
-            ),
-          )}
+          {toggle('enabled', t('启动时实时监控最新日志', 'Watch the latest log at launch'))}
           {toggle(
             'follow',
             t('战后自动切换到新战报', 'Jump to completed fights'),
             t(
               '击杀打开总览，团灭打开机制复盘；正在回放时仅顶部提醒。',
-              'Kills open Overview and wipes open Wipe Review without interrupting replays.',
+              'Kills open Overview and wipes open Review without interrupting replays.',
             ),
           )}
         </section>
@@ -486,13 +482,24 @@ export function DesktopControls({
             <AppWindow />
             {t('窗口行为', 'Window behavior')}
           </div>
+          <div className="text-size">
+            <span id="text-size">{t('文字大小', 'Text size')}</span>
+            <div className="at-switch" role="group" aria-labelledby="text-size">
+              {textSizes.map((textSize) => (
+                <button
+                  key={textSize}
+                  aria-pressed={o.textSize === textSize}
+                  onClick={() => edit({ textSize })}
+                >
+                  {Math.round(textSize * 100)}%
+                </button>
+              ))}
+            </div>
+          </div>
           {toggle(
             'autoPop',
             t('团灭后自动弹出速览', 'Show quick review after a wipe'),
-            t(
-              '仅在新团灭结束后弹出，不会抢占游戏焦点。',
-              'Appears only on new wipes without stealing game focus.',
-            ),
+            t('不抢占游戏焦点。', 'Leaves the game in focus.'),
           )}
           {toggle('pinned', t('战后速览置顶', 'Keep quick review on top'))}
           {mac ? (
@@ -510,6 +517,17 @@ export function DesktopControls({
               t('右键托盘图标即可完全退出。', 'Right-click the tray icon to quit completely.'),
             )
           )}
+        </section>
+        {children}
+        <section>
+          <div className="ctrl-heading">
+            <Info />
+            ForeverLens v{__APP_VERSION__}
+            {o.newVersion && (
+              <b className="accent">{t('有新版本 ', 'New version ') + o.newVersion}</b>
+            )}
+          </div>
+          <ProjectLinks en={en} />
         </section>
         {error && (
           <div role="alert" className="warn-status">

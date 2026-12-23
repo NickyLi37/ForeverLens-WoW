@@ -10,6 +10,9 @@ for (const b of catalog) {
   exact.set(b.name, taiwan.bosses[b.encounter])
   exact.set(b.zone, taiwan.zones[zoneArtKey(b.zone)!])
 }
+// A sentence can hold these names already in their Taiwanese form.
+for (const name of [...Object.values(taiwan.bosses), ...Object.values(taiwan.zones)])
+  if (name) terms.set(name, name)
 const parts = new RegExp([...terms.keys()].sort((a, b) => b.length - a.length).join('|') + '|[㐀-鿿]', 'gu')
 // After a number or a counting word 只 counts animals and becomes 隻. Elsewhere it means "only".
 const counted = /([每逐一二两三四五六七八九十几哪那这]|\d ?)只(只?)(?![有能要是会])/g

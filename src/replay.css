@@ -92,10 +92,12 @@
   color: var(--rp);
   text-overflow: ellipsis;
 }
+.replay .tracking svg {
+  color: var(--rp);
+}
 .replay .tracking svg:first-child {
   left: 9px;
   right: auto;
-  color: var(--rp);
 }
 .replay .tracking option,
 .replay .tracking optgroup {

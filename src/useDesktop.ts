@@ -1,9 +1,11 @@
-import { useRef, useState, useEffect } from 'react'
-import type { Locale } from './locale.ts'
+import { useCallback, useRef, useState, useEffect } from 'react'
+import { hostError, type Locale } from './locale.ts'
 import type { Fight } from './model.ts'
 import { briefData } from './brief.ts'
-import { decompressFeed } from './feed.ts'
-import type { BriefLink, DesktopState, Feed, HostMessage } from './feed.ts'
+import { decompressFeed, failed, idle } from './feed.ts'
+import type {
+  BriefLink, DesktopState, Feed, HostMessage, LiveInfo, LogFile, LogMessage,
+} from './feed.ts'
 
 type Inputs = {
   selected?: Fight
@@ -14,10 +16,12 @@ type Inputs = {
   hidden: boolean
   example: boolean
   idle: boolean
-  receive: (feed: Feed[], follow: boolean) => Fight | undefined
+  receive: (feed: Feed[], follow: boolean, asked?: string) => Fight | undefined
   showControl: () => void
   jump: (to: BriefLink) => void
   error: (msg: string) => void
+  /** An earlier log could not be read. */
+  unread: (log: LiveInfo) => void
 }
 export function useDesktop(data: Inputs) {
   const [host, update] = useState<DesktopState>()
@@ -27,6 +31,11 @@ export function useDesktop(data: Inputs) {
   current.current = data
   const staged = useRef<Feed[]>([])
   const batches = useRef<Feed[]>([])
+  // The folder's logs, the last known state of each, and the earlier ones read on request.
+  const [logs, list] = useState<LogFile[]>([])
+  const [seen, note] = useState<Record<string, LiveInfo>>({})
+  const history = useRef<Feed[]>([])
+  const asked = useRef('')
   const showWipe = useRef(''),
     openRequested = useRef(false)
   const [flush, setFlush] = useState(0)
@@ -38,7 +47,18 @@ export function useDesktop(data: Inputs) {
     if (!api) return
     let closed = false,
       generation = -1
-    let order = Promise.resolve()
+    let order = Promise.resolve(),
+      earlier = Promise.resolve(),
+      part: Feed[] = [],
+      opening = false,
+      shown = 0,
+      before = { file: '', read: 0 }
+    const broken = () => {
+      if (!closed)
+        current.current.error(
+          current.current.en ? 'Reading failed. Rescan the logs.' : '读取失败，请重新扫描日志。',
+        )
+    }
     function accept(message: HostMessage) {
       if (closed || message.generation < generation) return
       if (message.generation > generation) {
@@ -53,23 +73,54 @@ export function useDesktop(data: Inputs) {
           const input = compressed ? await decompressFeed(compressed) : []
           if (closed || state.generation !== generation) return
           update(state)
-          staged.current.push(...input)
-          if (staged.current.length && !['reading', 'settling'].includes(state.info.state)) {
+          if (state.info.file && state.info.state !== 'reading')
+            note((all) => ({ ...all, [state.info.file]: state.info }))
+          // The reading ends with the first message after it, and that one brings its last fights.
+          const { state: now, file, read } = state.info
+          opening ||= now === 'starting' || now === 'reading'
+          // The end of the log before may arrive with the state of the one that follows it.
+          for (const x of input) {
+            const from = [state.info, before].find((info) => info.file === x.file)
+            staged.current.push({
+              ...x,
+              ...(from && { read: from.read }),
+              ...(opening && { opening }),
+            })
+          }
+          if (file) before = { file, read }
+          if (!['starting', 'reading', 'settling'].includes(now)) opening = false
+          // Finished fights show while the rest is still being read, twice a second at most.
+          // A log that is read anew replaces its fights only when all of it is there.
+          const due = staged.current.some((x) => x.reset)
+            ? !['reading', 'settling'].includes(now) && !failed(now)
+            : now !== 'reading' || Date.now() - shown > 500
+          if (staged.current.length && due) {
+            shown = Date.now()
             batches.current.push(...staged.current.splice(0))
             setFlush((i) => i + 1)
           }
         })
-        .catch(() => {
-          if (!closed)
-            current.current.error(
-              current.current.en
-                ? 'Reading failed. Rescan the logs.'
-                : '读取失败，请重新扫描日志。',
-            )
+        .catch(broken)
+    }
+    function acceptLog({ info, compressed }: LogMessage) {
+      earlier = earlier
+        .then(async () => {
+          const input = compressed ? await decompressFeed(compressed) : []
+          if (closed) return
+          if (part[0]?.file !== info.file) part = []
+          part.push(...input.map((x) => ({ ...x, read: info.read, history: true as const })))
+          note((all) => ({ ...all, [info.file]: info }))
+          if (failed(info.state)) current.current.unread(info)
+          if (info.state === 'reading' || !part.length) return
+          history.current.push(...part.splice(0))
+          asked.current = info.file
+          setFlush((i) => i + 1)
         })
+        .catch(broken)
     }
     const remove = [
       api.updates(accept),
+      api.onLog(acceptLog),
       api.onLink((to) => {
         if (!closed) current.current.jump(to)
       }),
@@ -82,16 +133,31 @@ export function useDesktop(data: Inputs) {
       .desktop()
       .then(accept)
       .catch((e) => {
-        if (!closed) current.current.error(e.message)
+        if (!closed) current.current.error(hostError(e))
       })
     return () => {
       closed = true
       remove.forEach((x) => x())
     }
   }, [])
+  const directory = host?.options.directory
+  useEffect(() => note({}), [directory])
+  const refresh = useCallback(
+    () => void window.lens?.logs().then(list, () => list([])),
+    [],
+  )
+  // A new log file, another folder or the way back from the game can change the list.
   useEffect(() => {
-    if (!data.idle || !batches.current.length) return
-    const finished = current.current.receive(batches.current.splice(0), !!host?.options.follow)
+    if (!host) return
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [!host, host?.generation, host?.info.file])
+  useEffect(() => {
+    if (!data.idle || (!batches.current.length && !history.current.length)) return
+    const feeds = [...history.current.splice(0), ...batches.current.splice(0)]
+    const finished = current.current.receive(feeds, !!host?.options.follow, asked.current)
+    asked.current = ''
     if (finished) {
       showWipe.current = host?.options.autoPop && finished.result === 'wipe' ? finished.id : ''
       change(finished.id)
@@ -103,30 +169,43 @@ export function useDesktop(data: Inputs) {
     if (api && host && host.options.locale !== data.locale)
       api
         .desktopSettings({ locale: data.locale })
-        .catch((e) => current.current.error(e.message))
+        .catch((e) => current.current.error(hostError(e)))
   }, [host?.options.locale, data.locale])
   useEffect(() => {
     const api = window.lens
     if (!api) return
-    if (!brief) {
-      void api.brief({ data: null, notify: false }).catch((e) => current.current.error(e.message))
-      return
-    }
-    const notify = showWipe.current === brief.id
+    const notify = !!brief && showWipe.current === brief.id
     const pop = openRequested.current
     showWipe.current = ''
     openRequested.current = false
-    const payload = briefData(brief, data.all, data.en, data.light, data.hidden, data.example)
+    const payload = brief
+      ? briefData(brief, data.all, data.en, data.light, data.hidden, data.example)
+      : null
     api
       .brief({ data: payload, notify })
       .then(() => {
         if (pop) return api.quick()
       })
-      .catch((e) => current.current.error(e.message))
+      .catch((e) => current.current.error(hostError(e)))
   }, [brief, data.all, data.locale, data.light, data.hidden, data.example, request])
   return {
     host,
     ready,
+    logs,
+    seen,
+    read: (log: LogFile) => {
+      note((all) => ({ ...all, [log.file]: { ...idle, state: 'reading', file: log.file, total: log.size } }))
+      window.lens?.readLog(log.file).catch((e) => {
+        note(({ [log.file]: _, ...all }) => all)
+        refresh()
+        current.current.error(hostError(e))
+      })
+    },
+    /** These logs were closed, so nothing is known about them any more. */
+    forget: (files: string[]) =>
+      note((all) =>
+        Object.fromEntries(Object.entries(all).filter(([file]) => !files.includes(file))),
+      ),
     reset: () => change(''),
     quick: () => {
       openRequested.current = true

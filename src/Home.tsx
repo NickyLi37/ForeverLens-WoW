@@ -7,31 +7,35 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  FileUp,
   FlaskConical,
   Clock3,
   Play,
   Filter,
   History,
   Search,
+  Skull,
   Swords,
   UsersRound,
   X,
-  ScrollText,
 } from 'lucide-react'
-import { clock, dayOf, fightLength } from './analysis.ts'
+import { clock, dayOf, fightLength, fightName } from './analysis.ts'
 import { raidCover, zoneIcon, zoneFocus, raidName, bossIcon, encounterIcon } from './art.ts'
-import { englishTerm } from './locale.ts'
+import { englishTerm, t } from './locale.ts'
 import { homeData, homeSearch, type HomeZone, type HomeHit } from './homeData.ts'
 import type { Fight } from './model.ts'
+import { progressLine, progressNote, progressOf, progressText } from './progress.ts'
 import { Modal } from './Details.tsx'
 import { InstanceArt } from './InstanceBook.tsx'
+import { ProjectLinks } from './Reference.tsx'
 
 type Directory = ReturnType<typeof homeData>
 type Open = (fight: Fight) => void
 type Browse = (zone: string, encounter?: number) => void
 type HomeProps = {
+  /** Shown in place of the current fight while there is none of one's own. */
+  start?: React.ReactNode
   notice?: React.ReactNode
+  logs?: React.ReactNode
   data: Directory
   en: boolean
   current?: Fight
@@ -44,7 +48,6 @@ type HomeProps = {
   pick: Open
   journal: Browse
   library: () => void
-  importLog: () => void
   resume: () => void
   showRecent: boolean
   replay: () => void
@@ -54,11 +57,10 @@ type HomeProps = {
 const count = (n: number, label: string) => n + ' ' + label + (n === 1 ? '' : 's')
 const day = (f: Fight) => dayOf(f.started, 5).replace('-', '/')
 const when = (f: Fight) => day(f) + '  ' + f.started.slice(11, 16)
-const nameOf = (f: Fight, en: boolean) => (en ? englishTerm(f.name) : f.name)
 const zoneName = (z: HomeZone, en: boolean) => (en ? z.zoneEn : z.zone)
 const result = (f: Fight, en: boolean) =>
   ({
-    kill: en ? 'Kill' : '击杀',
+    kill: f.inferred ? (en ? 'Kill (inferred)' : '击杀（推定）') : en ? 'Kill' : '击杀',
     wipe: en ? 'Wipe' : '未击杀',
     partial: en ? 'Incomplete' : '不完整',
     pack: en ? 'Trash' : '小怪',
@@ -74,7 +76,7 @@ function progress(z: HomeZone, en: boolean) {
 }
 const action = (z: HomeZone, en: boolean) =>
   z.chosen
-    ? (en ? 'Open report · ' : '进入战报 · ') + nameOf(z.chosen, en) + ' · ' + when(z.chosen)
+    ? (en ? 'Open report · ' : '进入战报 · ') + t(fightName(z.chosen, en)) + ' · ' + when(z.chosen)
     : en
       ? 'Open journal'
       : '查看首领图鉴'
@@ -86,6 +88,7 @@ function RaidTrack({ z, en, pick, journal }: TileProps) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
   const slots = z.slots || []
   const active = preview == null ? undefined : slots[preview]
+  const portrait = active && encounterIcon(active.boss.encounter)
   const text = (slot: (typeof slots)[number]) =>
     slot.chosen
       ? result(slot.chosen, en) + ' · ' + (en ? count(slot.pulls, 'pull') : slot.pulls + ' 次尝试')
@@ -148,7 +151,7 @@ function RaidTrack({ z, en, pick, journal }: TileProps) {
       })}
       {active && (
         <span className="home-boss-hint" aria-hidden="true">
-          <img src={encounterIcon(active.boss.encounter)} alt="" />
+          {portrait && <img src={portrait} alt="" />}
           <span>
             <strong>{en ? active.boss.nameEn : active.boss.name}</strong>
             <small>
@@ -186,13 +189,15 @@ function ZoneTile({ z, en, pick, journal }: TileProps) {
       title={detail}
       onClick={() => (z.chosen ? pick(z.chosen) : journal(z.zone))}
     >
-      <img
-        className="home-landscape"
-        draggable={false}
-        alt=""
-        src={art}
-        style={z.raid ? undefined : { objectPosition: '50% ' + zoneFocus(z.zone) + '%' }}
-      />
+      {art && (
+        <img
+          className="home-landscape"
+          draggable={false}
+          alt=""
+          src={art}
+          style={z.raid ? undefined : { objectPosition: '50% ' + zoneFocus(z.zone) + '%' }}
+        />
+      )}
       {z.raid && (
         <span className="home-size">
           <UsersRound />
@@ -266,6 +271,7 @@ export function Recent({
   pick: Open
   library: () => void
 }) {
+  const reached = useMemo(() => progressOf(fights), [fights])
   return (
     <section className="home-recent" aria-labelledby="recent-head">
       <div className="home-heading">
@@ -281,23 +287,21 @@ export function Recent({
         )}
       </div>
       <div className="home-history">
-        {fights.length === 0 && (
-          <p>
-            {en
-              ? 'Your recent fights will appear here.'
-              : '导入战斗日志后，最近的场次会显示在这里。'}
-          </p>
-        )}
+        {fights.length === 0 && <p>{en ? 'No fights yet' : '暂无战斗'}</p>}
         {fights.slice(0, 5).map((f) => {
-          const name = nameOf(f, en)
+          const name = fightName(f, en)
           const zone = en ? englishTerm(raidName(f)) : raidName(f)
           const icon = bossIcon(f)
+          const reach = reached.get(f.id)
+          const far = reach && progressText(reach, en)
           const full = [
             name,
             zone,
             dayOf(f.started) + ' ' + f.started.slice(11, 19),
             result(f, en),
             clock(f.duration, f.duration < 1),
+            ...(reach?.closest ? [far!.label] : []),
+            ...(reach ? [progressNote(reach, en)] : []),
           ].join(' · ')
           return (
             <button
@@ -317,9 +321,12 @@ export function Recent({
                   <time dateTime={f.started}>{when(f)}</time>
                 </small>
               </span>
-              <span className={'home-outcome is-' + f.result}>
-                <b>{result(f, en)}</b>
-                <time>{fightLength(f.duration, en)}</time>
+              <span className={'home-outcome is-' + (reach?.closest ? 'closest' : f.result)}>
+                <b>{reach?.closest ? far!.label : result(f, en)}</b>
+                <span>
+                  {far && !far.who && <em>{far.value}</em>}
+                  <time>{fightLength(f.duration, en)}</time>
+                </span>
               </span>
               <ChevronRight className="home-chevron" />
             </button>
@@ -329,21 +336,19 @@ export function Recent({
     </section>
   )
 }
-function CurrentFight({ current: f, en, saved, demo, resume, replay, supplies }: HomeProps) {
+function CurrentFight({ data, current: f, en, saved, resume, replay, supplies }: HomeProps) {
+  const reached = useMemo(() => progressOf(data.recent), [data.recent])
   if (!f) return null
+  const reach = reached.get(f.id)
   const zone = raidName(f)
   const icon = bossIcon(f)
-  const label = demo
+  const label = saved
     ? en
-      ? 'Demo fight'
-      : '演示战斗'
-    : saved
-      ? en
-        ? 'Saved fight'
-        : '存档战斗'
-      : en
-        ? 'Current fight'
-        : '当前战斗'
+      ? 'Saved fight'
+      : '存档战斗'
+    : en
+      ? 'Current fight'
+      : '当前战斗'
   return (
     <section className="home-current" aria-label={label}>
       <InstanceArt zone={zone} wide />
@@ -353,9 +358,14 @@ function CurrentFight({ current: f, en, saved, demo, resume, replay, supplies }:
           <b>{label}</b>
           <span>{en ? englishTerm(zone) : zone}</span>
         </div>
-        <h1>{nameOf(f, en)}</h1>
+        <h1>{fightName(f, en)}</h1>
         <div>
           <span className={'current-result is-' + f.result}>{result(f, en)}</span>
+          {reach && (
+            <span className="current-reach" title={progressNote(reach, en)}>
+              {progressLine(reach, en)}
+            </span>
+          )}
           <time dateTime={f.started}>{when(f)}</time>
           <Clock3 />
           <span>{fightLength(f.duration, en)}</span>
@@ -364,7 +374,7 @@ function CurrentFight({ current: f, en, saved, demo, resume, replay, supplies }:
       <div className="current-actions">
         <button className="home-resume" onClick={resume}>
           {en ? 'Resume' : '继续复盘'}
-          <span className="sr-only">{nameOf(f, en)}</span>
+          <span className="sr-only">{fightName(f, en)}</span>
           <ArrowRight />
         </button>
         <button className="home-replay" onClick={replay}>
@@ -406,27 +416,24 @@ export function HomePage(props: HomeProps) {
     ? en
       ? 'Demo data'
       : '演示数据'
-    : en
-      ? count(files, 'log') + ' · ' + count(data.pulls, 'boss pull')
-      : files + ' 份日志 · ' + data.pulls + ' 次首领战'
+    : !files
+      ? ''
+      : en
+        ? count(files, 'log') + ' · ' + count(data.pulls, 'boss pull')
+        : files + ' 份日志 · ' + data.pulls + ' 次首领战'
   return (
     <main className="wrap home-page" tabIndex={-1} aria-label={en ? 'Home' : '主页'}>
       {props.notice}
-      <CurrentFight {...props} />
+      {props.start || <CurrentFight {...props} />}
+      {props.logs}
       <section className="home-raids" aria-labelledby="raids-head">
         <div className="home-heading">
           <h2 id="raids-head">
             <Swords />
             {en ? 'Raids' : '团队副本'}
           </h2>
-          <span className={'home-meta' + (demo ? ' is-demo' : '')}>{meta}</span>
+          {meta && <span className={'home-meta' + (demo ? ' is-demo' : '')}>{meta}</span>}
           <span className="grow" />
-          {!current && (
-            <button className="home-link" onClick={props.importLog}>
-              <FileUp />
-              {en ? 'Import a log' : '导入战斗日志'}
-            </button>
-          )}
         </div>
         <div className="home-raid-grid">
           {data.raids.map((z) => (
@@ -493,18 +500,8 @@ export function HomePage(props: HomeProps) {
         )}
       </div>
       <footer className="home-foot">
-        <span>
-          <ScrollText />
-          {demo
-            ? en
-              ? 'Sample fights only. Import or drop a combat log to see your own progress.'
-              : '当前为演示数据，拖入战斗日志即可查看自己的副本进度。'
-            : en
-              ? 'Progress reflects loaded logs only. Drop files here to add more.'
-              : '进度仅统计已载入的日志，随时可拖入文件补充战报。'}
-        </span>
-        <span className="grow" />
         <span>ForeverLens v{__APP_VERSION__}</span>
+        <ProjectLinks en={en} />
       </footer>
     </main>
   )
@@ -631,7 +628,11 @@ export function HomeSearch({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => open(hit)}
               >
-                <img src={img} className={boss ? 'home-face' : 'home-view'} alt="" />
+                {img ? (
+                  <img src={img} className={boss ? 'home-face' : 'home-view'} alt="" />
+                ) : (
+                  <i>{boss ? <Skull /> : <Castle />}</i>
+                )}
                 <span>
                   <b>{label}</b>
                   <small>{boss ? zone + ' · #' + boss.encounter : summary(z, en)}</small>

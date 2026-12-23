@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, execSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { hostname, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -59,6 +59,14 @@ function repository(t, email = safe) {
       return git('rev-parse', '--short', 'HEAD')
     },
     shell: (command) => execSync(command, { cwd, env, stdio: 'pipe' }),
+    /** Checks files that are staged in another repository. */
+    tree: (staged, objects) => {
+      const options = {
+        cwd, env: { ...env, GIT_ALTERNATE_OBJECT_DIRECTORIES: objects }, encoding: 'utf8',
+      }
+      execFileSync('git', ['update-index', '-z', '--index-info'], { ...options, input: staged })
+      return spawnSync(process.execPath, [script], options)
+    },
     preflight: () => {
       const { status, stdout, stderr } = spawnSync(process.execPath, [script], { cwd, env })
       // The sample tree is not a release, so the script always stops somewhere.
@@ -70,6 +78,17 @@ function repository(t, email = safe) {
   }
 }
 const address = /noreply address/
+
+test('当前暂存的文件通得过发布检查', (t) => {
+  // The source archive has no repository to ask.
+  if (!existsSync('.git')) return t.skip('No Git checkout')
+  const git = (...args) => execFileSync('git', args, { maxBuffer: 2 ** 26 }).toString()
+  const objects = resolve(git('rev-parse', '--git-path', 'objects').trim()).replaceAll('\\', '/')
+  // The files alone. Who commits here is up to npm run preflight.
+  const { status, stdout, stderr } = repository(t).tree(git('ls-files', '--stage', '-z'), objects)
+  assert.equal(status, 0, stderr)
+  assert.match(stdout, /PASS staged source/)
+})
 
 test('发布检查拒绝用私人邮箱提交，给出改正命令，不显示邮箱', (t) => {
   const mine = repository(t, secret)

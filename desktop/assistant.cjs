@@ -47,17 +47,29 @@ function configuration(input) {
   return { base, model: model.trim(), key: key.trim() }
 }
 
-async function ask(config, payload, signal) {
+const proxyFailed = (en) =>
+  en
+    ? 'The system proxy did not reach the model service. Check the proxy and the service address.'
+    : '系统代理没有连上模型服务。请检查代理软件和服务地址。'
+
+async function ask(config, payload, signal, send) {
   const text = typeof payload === 'string' ? payload : payload?.text
   const en = payload?.locale === 'en' || payload?.en === true
   if (!config) throw Error('请先配置自己的模型服务。')
   if (typeof text !== 'string' || !text.trim() || text.length > 48000)
-    throw Error('问题和上下文过长，请缩小查询范围。')
+    throw Error(en ? 'Question and context are too long. Narrow the search.' : '问题和上下文过长，请缩小查询范围。')
   const url = endpoint(config.base)
-  const res = await fetch(url, {
+  // Closes the connection when the rest of a reply will not be read.
+  const over = new AbortController()
+  const refuse = (message) => {
+    over.abort()
+    return Error(message)
+  }
+  const res = await send(url, {
     method: 'POST',
     redirect: 'error',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(65000)]),
+    credentials: 'omit',
+    signal: AbortSignal.any([signal, over.signal, AbortSignal.timeout(65000)]),
     headers: {
       'Content-Type': 'application/json',
       ...(config.key ? { Authorization: 'Bearer ' + config.key } : {}),
@@ -78,25 +90,32 @@ async function ask(config, payload, signal) {
       stream: false,
     }),
   })
-  if (!res.ok) {
-    await res.body?.cancel().catch(() => {})
-    throw Error('模型服务返回 HTTP ' + res.status + '，请检查地址、密钥、模型及额度。')
-  }
+  if (res.status === 407) throw refuse(proxyFailed(en))
+  if (!res.ok)
+    throw refuse(
+      en
+        ? 'The model service returned HTTP ' + res.status + '. Check the address, key, model and quota.'
+        : '模型服务返回 HTTP ' + res.status + '，请检查地址、密钥、模型及额度。',
+    )
   let size = 0,
     chunks = []
   for await (const buf of res.body) {
     signal.throwIfAborted()
     size += buf.length
-    if (size > 2000000) throw Error('模型回复过长。')
+    if (size > 2000000) throw refuse(en ? 'The reply is too long.' : '模型回复过长。')
     chunks.push(buf)
   }
   signal.throwIfAborted()
   const result = JSON.parse(Buffer.concat(chunks).toString()).choices?.[0]?.message?.content
   if (typeof result !== 'string' || !result.trim())
-    throw Error('未收到文本回答，请检查服务是否兼容 Chat Completions。')
+    throw Error(
+      en
+        ? 'The reply has no text. Check that the service supports Chat Completions.'
+        : '未收到文本回答，请检查服务是否兼容 Chat Completions。',
+    )
   return result.slice(0, 26000)
 }
-function assistant(folder, safeStorage) {
+function assistant(folder, safeStorage, send) {
   const file = path.join(folder, 'provider.dat')
   let cfg,
     stored = false,
@@ -189,13 +208,21 @@ function assistant(folder, safeStorage) {
         throw Error('请核对本次内容与接收服务 / Review this request and destination.')
       if (task) throw Error('请等待上一个问题完成。')
       task = new AbortController()
+      const en = request.locale === 'en'
       try {
-        return await ask(cfg, request, task.signal)
+        return await ask(cfg, request, task.signal, send)
       } catch (e) {
-        if (e.name === 'AbortError') throw Error('已停止请求。')
-        if (e.name === 'TimeoutError') throw Error('模型响应超时。')
-        if (e instanceof TypeError || e instanceof SyntaxError)
-          throw Error('连接模型失败或回复格式错误。请核对服务地址。')
+        if (e.name === 'AbortError') throw Error(en ? 'Request stopped.' : '已停止请求。')
+        if (e.name === 'TimeoutError')
+          throw Error(en ? 'The model took too long to answer.' : '模型响应超时。')
+        if (/^net::ERR_(PROXY|TUNNEL|SOCKS)_/.test(e.message)) throw Error(proxyFailed(en))
+        // Electron reports the network's failures as plain errors.
+        if (e instanceof TypeError || e instanceof SyntaxError || /^(net::|Attempted to redirect)/.test(e.message))
+          throw Error(
+            en
+              ? 'Could not connect to the model or read its reply. Check the service address.'
+              : '连接模型失败或回复格式错误。请核对服务地址。',
+          )
         throw e
       } finally {
         task = undefined

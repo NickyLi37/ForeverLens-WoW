@@ -1,10 +1,9 @@
 import type { Fight } from './model.ts'
+import { picture } from './art.ts'
 import { language } from './locale.ts'
 
 // All maps face north. World X grows north and Y grows west. The image origin
 // is the north-west corner, never the bounding box of this particular pull.
-declare const MAP_IMAGES: Record<string, string>
-const images = typeof MAP_IMAGES === 'undefined' ? {} : MAP_IMAGES
 export type WorldRect = readonly [minX: number, minY: number, maxX: number, maxY: number]
 export type RaidMap = {
   id: number
@@ -35,8 +34,7 @@ function floor(
     kind,
     // The in-game Blackrock Spire charts have localized names in the artwork.
     get src() {
-      if (kind === 'atlas' && language() && images[id + '-en']) return images[id + '-en']
-      return images[id] || ''
+      return (kind === 'atlas' && language() && picture('map/' + id + '-en')) || picture('map/' + id)
     },
   }
   const list = floors.get(map) ?? []
@@ -202,7 +200,7 @@ export function mapOptions(f: Fight) {
   const available = floors.get(map)!.filter((m) => {
     // Source builds have measurements but no game art. Keep playback on
     // the actual sampled coordinates, with a distance grid and no empty tile.
-    if (typeof MAP_IMAGES !== 'undefined' && !m.src) return false
+    if (typeof document !== 'undefined' && !m.src) return false
     const [x1, y1, x2, y2] = m.world
     return (
       points.filter((p) => p.x >= x1 && p.x <= x2 && p.y >= y1 && p.y <= y2).length >=

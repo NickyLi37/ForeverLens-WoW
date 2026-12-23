@@ -289,14 +289,20 @@ test('双点同一人只计一轮，未见发射、光环免疫与缺失点名�
   )
   assert.equal(z.volleys[1].marks[0].missed?.extra, '免疫')
   assert.equal(z.beams.at(-1)!.target, undefined)
-  const stats = ravenHistory([f, { ...f, file: 'other' }], f)
-  assert.deepEqual(
-    stats.map((a) => [a.who, a.calls, a.rounds, a.loss]),
-    [
-      ['t', 2, 1, 60],
-      ['u', 1, 1, 0],
-    ],
-  )
+  const stats = (...others: Fight[]) =>
+    ravenHistory([f, ...others], f).map((a) => [a.who, a.calls, a.rounds, a.loss])
+  const at = (started: string, encounter = f.encounter) =>
+    ({ ...f, id: started, file: 'mate', started, encounter })
+  const once = [
+    ['t', 2, 1, 60],
+    ['u', 1, 1, 0],
+  ]
+  const twice = once.map(([who, ...n]) => [who, ...n.map((x) => 2 * +x)])
+  assert.deepEqual(stats(), once)
+  // Another log of the same evening counts, even past midnight. The next evening does not.
+  assert.deepEqual(stats(at('2026-12-01T21:50:00')), twice)
+  assert.deepEqual(stats(at('2026-12-02T00:30:00')), once)
+  assert.deepEqual(stats(at('2026-12-01T21:30:00', 0), at('2026-12-02T00:30:00')), twice)
 })
 test('追踪线位移需要接触与末次伤害附近的两个坐标，不外推旧位置', () => {
   const f = pull([
@@ -391,7 +397,7 @@ test('首次倒坦按同文件同难度逐把统计。复活后再死不入样�
     ev(33.05, 'death', 0, '', 't'),
   ])
   const a = firstTankLosses(
-    [{ ...f, file: 'second' }, f, { ...f, difficulty: 99 }, pull([p3]), g, pull([p3], 3333)],
+    [{ ...f, started: '2026-12-03T18:00:00' }, f, { ...f, difficulty: 99 }, pull([p3]), g, pull([p3], 3333)],
     f,
   )
   assert.deepEqual(

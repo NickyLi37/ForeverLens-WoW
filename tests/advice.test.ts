@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { guideFor } from '../src/guidebook.ts'
+import { preferences } from '../src/locale.ts'
 import {
   adviceCard,
   adviceFor,
@@ -238,6 +239,14 @@ test('复制的提醒只在卡名与技能名不同时注明出处', () => {
   const pool = finding('position', log(10, 'damage', 1297905, '溢出法力'))
   assert.equal(adviceText(pool, f, false), advance.how[0] + '（技能卡：无情推进）')
   assert.equal(adviceText(pool, f, true), advance.how[1] + ' (Guide card: Inexorable Advance)')
+  // The interface and the client can both be in another Chinese than the cards.
+  try {
+    preferences('zh-TW', false)
+    for (const spell of ['无情推进', '無情進擊', 'Inexorable Advance'])
+      assert.equal(adviceText(finding('position', log(10, 'damage', 1297898, spell)), f, false), advance.how[0])
+  } finally {
+    preferences(false, false)
+  }
   // A death is titled with the hit that killed.
   const toss = card(3339, 'Boulder Toss')
   assert.equal(adviceText(killedBy(1291088, '投掷巨石'), fight(3339), false), toss.how[0])
@@ -245,4 +254,15 @@ test('复制的提醒只在卡名与技能名不同时注明出处', () => {
   // Advice written here has no source to name.
   const blizzard = finding('position', log(10, 'damage', 1271394, '暴风雪'))
   assert.equal(adviceText(blizzard, fight(3410), false), adviceFor(blizzard, fight(3410), false))
+})
+
+test('没有规则也没有技能卡时不给空泛的建议', () => {
+  const f = fight(999999)
+  for (const kind of ['position', 'spread', 'raid', 'dispel', 'death'] as Cause[]) {
+    const issue = finding(kind, log(10, kind === 'death' ? 'death' : 'damage', 424242))
+    assert.equal(adviceFor(issue, f, false), '', kind)
+    assert.equal(adviceFor(issue, f, true), '', kind)
+    assert.equal(adviceText(issue, f, false), '', kind)
+    assert.equal(adviceCard(issue, f), undefined, kind)
+  }
 })

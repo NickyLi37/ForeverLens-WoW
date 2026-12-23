@@ -24,7 +24,14 @@ export function reportLocation(fights: Fight[], hash: string) {
     }
     return { id: f.id, view: 'summary', section: 'supplies', who, time: undefined } as const
   }
-  if (view !== 'summary' && view !== 'battle' && view !== 'compare' && view !== 'review') return
+  if (
+    view !== 'night' &&
+    view !== 'summary' &&
+    view !== 'battle' &&
+    view !== 'compare' &&
+    view !== 'review'
+  )
+    return
   const t = params.get('at')
   const time =
     view === 'battle' && t && /^\d+(?:\.\d+)?$/.test(t) && Number.isFinite(Number(t))
@@ -41,6 +48,14 @@ export function chooseDefault(list: Fight[]) {
     byTime.find((f) => f.result === 'kill') ||
     byTime.find((f) => f.result !== 'pack' && f.duration > 2) ||
     byTime[0]
+  )
+}
+/** The fight a log is opened for: the last boss pull. A pull reset at once does not count. */
+export function lastBoss(list: Fight[]) {
+  return list.reduce<Fight | undefined>(
+    (last, f) =>
+      f.result === 'pack' || f.duration <= 2 || (last && last.started >= f.started) ? last : f,
+    undefined,
   )
 }
 export function groupsFor(f: Fight, all: Fight[]) {
@@ -226,6 +241,10 @@ export function enemyShields(f: Fight, r: Roster) {
     .sort((a, b) => a.first - b.first)
     .map((s) => ({ ...s, by: [...s.by].sort((a, b) => b[1] - a[1]) }))
 }
+
+/** What a member is ranked by. Shields a healer put up count next to his effective healing. */
+export const contribution = (row: { total: number; shield: number }, m: Metric) =>
+  row.total + (m === 'heal' ? row.shield : 0)
 
 export function teamProfile(f: Fight, r: Roster, m: Metric, target?: DamageTarget) {
   const duration = Math.max(0.001, f.duration)

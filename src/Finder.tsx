@@ -28,6 +28,7 @@ import {
 } from './analysis.ts'
 import { downloadCsv } from './csv.ts'
 import { findEvents, near, type Query } from './finder.ts'
+import { watchDeath } from './watch.ts'
 const shortcuts: Record<string, string> = {
   all: '全部事件',
   boss: '首领施法与减益',
@@ -142,6 +143,7 @@ export function Finder({
   const active = Object.values(query).some((x) => x !== '' && x != null && x !== 'all')
   const nearby = event ? near(f, event) : []
   const eventText = (e: LogEvent) => r.origin(e) + ' → ' + r.name(e.dst)
+  const play = (e: LogEvent) => (e.kind === 'death' ? watchDeath(seek, r, e) : seek(e.t))
   return (
     <section className="findview">
       <div className="panel finder">
@@ -286,7 +288,7 @@ export function Finder({
                   aria-pressed={event === e}
                   key={i}
                   onClick={() => pick(e)}
-                  onDoubleClick={() => seek(e.t)}
+                  onDoubleClick={() => play(e)}
                   title={describe(e, r)}
                 >
                   <time>{clock(e.t, true)}</time>
@@ -316,7 +318,6 @@ export function Finder({
             )}
           </div>
           <div className="footnote pageNav">
-            单击看前后事件，双击回到现场
             <span className="grow" />
             <button
               className="square"
@@ -389,9 +390,9 @@ export function Finder({
                     <span key={i}>{x}</span>
                   ))}
               </div>
-              <button className="gold" onClick={() => seek(event.t)}>
+              <button className="gold" onClick={() => play(event)}>
                 <Play />
-                回放 {clock(event.t, true)}
+                {event.kind === 'death' ? '回放阵亡' : '回放 ' + clock(event.t, true)}
               </button>
               <div className="nearHead">关联事件 · 前后 2 秒</div>
               <div
@@ -408,7 +409,7 @@ export function Finder({
                   <button
                     key={i}
                     className={e === event ? 'current' : ''}
-                    onClick={() => seek(e.t)}
+                    onClick={() => play(e)}
                     title={describe(e, r)}
                   >
                     <time>{clock(e.t, true)}</time>

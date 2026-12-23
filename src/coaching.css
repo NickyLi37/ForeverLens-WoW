@@ -12,8 +12,7 @@
 .co-links,
 .co-sub,
 .co-info summary,
-.co-event,
-.co-stats {
+.co-event {
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -146,6 +145,9 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   min-width: 0;
+}
+.co-right:empty {
+  display: none;
 }
 .co-sub {
   margin: var(--space-5) 0;

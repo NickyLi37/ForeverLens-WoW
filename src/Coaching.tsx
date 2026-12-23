@@ -10,7 +10,6 @@ import {
   ClipboardCopy,
   CircleHelp,
   Clock3,
-  Eye,
   Flag,
   ListChecks,
   Play,
@@ -22,7 +21,7 @@ import { clock, dayOf, fmt, nameColor, type Roster } from './analysis.ts'
 import type { Fight } from './model.ts'
 import { classIcon } from './art.ts'
 import { AbilityIcon } from './Ability.tsx'
-import { skillName, adviceFor, adviceCard, type Finding } from './reviewRules.ts'
+import { skillName, adviceFor, adviceCard, heldNote, type Finding } from './reviewRules.ts'
 import {
   byPriority,
   canAssign,
@@ -163,14 +162,16 @@ export function VerdictBar({
           {verdict === 'confirmed'
             ? t('已确认', 'Confirmed')
             : verdict === 'excused'
-              ? t('已排除', 'Excluded')
+              ? t('已排除', 'Excused')
               : late
                 ? t('收尾阶段，默认排除', 'Late wipe, excluded')
-                : contextual
-                  ? t('需核实分工', 'Check assignment')
-                  : owner
-                    ? t('待复核', 'For review')
-                    : t('仅计团队', 'Team only')}
+                : issue.held
+                  ? t('当时被控，需核实', 'Crowd controlled, check first')
+                  : contextual
+                    ? t('需核实分工', 'Check assignment')
+                    : owner
+                      ? t('待复核', 'For review')
+                      : t('仅计团队', 'Team only')}
         </b>
         {id && <span data-raw="1">{r.name(id)}</span>}
         {buttons.map(([k, title, Icon]) => (
@@ -185,23 +186,9 @@ export function VerdictBar({
           </button>
         ))}
       </div>
-      <small>
-        {assignable
-          ? t(
-              '先选择负责打断或驱散的成员，再核对距离和控制效果。受到伤害的队员未必负责处理该机制。',
-              'Pick the assigned player and verify range, crowd control, and assignments first—victims are never blamed automatically.',
-            )
-          : t(
-              '请回看当时的站位。若成员被控或按分工分摊伤害，可选择「正常处理」。',
-              'Check the replay and excuse unavoidable hits or planned soaks.',
-            )}{' '}
-        {window.lens
-          ? t(
-              '如需保留判定，打开「另存个人复盘」，保存或更新本机存档。',
-              'Open Save report and save or update your local archive to keep these rulings.',
-            )
-          : t('手动判定仅在本次复盘中保留。', 'Rulings stay in this session only.')}
-      </small>
+      {assignable && !id && (
+        <small>{t('先选择负责打断或驱散的成员。', 'First pick who had to interrupt or dispel.')}</small>
+      )}
     </div>
   )
 }
@@ -239,6 +226,16 @@ export function CardSource({
     <span className="co-card">{label}</span>
   )
 }
+/** What helps against this mechanic. Nothing without a rule or a guide card. */
+function Tip(props: Parameters<typeof CardSource>[0]) {
+  const text = adviceFor(props.issue, props.f, props.en)
+  return text ? (
+    <p className="co-tip">
+      {text}
+      <CardSource {...props} />
+    </p>
+  ) : null
+}
 function Notes({ en, model }: { en: boolean; model: Coaching }) {
   return (
     <details className="co-info">
@@ -248,18 +245,18 @@ function Notes({ en, model }: { en: boolean; model: Coaching }) {
       </summary>
       <p>
         {en
-          ? 'Counts cover pending or confirmed avoidable hits and traced splash sources, grouping multi-tick ground damage into one incident. HP lost excludes overkill, and linked deaths check the last hit within 1s—timing alone does not prove fault.'
-          : '统计包括待复核和已确认的可躲避伤害，以及能确认来源的波及伤害。连续多次命中合并为一次事件，伤害已扣除过量部分。关联阵亡只看阵亡前 1 秒内的最后一击，仍需结合分工判断。'}
+          ? 'Counts avoidable hits, pending or confirmed, and splash with a known source. Ticks in a row count once, damage excludes overkill, and a linked death looks at the last hit within 1s.'
+          : '可躲避的伤害（待复核和已确认）加上能确认来源的波及伤害。连续多跳算一次，伤害不含过量部分。关联阵亡看阵亡前 1 秒内的最后一击。'}
       </p>
       <p>
         {en
-          ? 'Missed kicks and dispels only count against a member after manual assignment and confirmation. Beams, tank-sensitive abilities, the first two ticks of Reeking Miasma, and hits after half the raid has died stay excluded until confirmed. Excused cases remain in team evidence.'
-          : '漏断和漏驱需指定负责人并确认后才计入个人。追踪光线、坦克正常承伤的技能、恶臭瘴气头两跳的波及，以及全团减员过半后的记录也需手动确认。排除个人记录不会删除团队数据。'}
+          ? 'Missed kicks and dispels only count against a member after manual assignment and confirmation. Beams, tank-sensitive abilities, hits taken while feared, stunned, rooted, disoriented or mind controlled and up to 1.5s after, the first two ticks of Reeking Miasma, and hits after half the raid has died stay excluded until confirmed.'
+          : '漏断和漏驱要先指定负责人再确认，才计入个人。追踪光线、坦克正常承伤的技能、被恐惧、击晕、定身、迷惑、心控时和结束后 1.5 秒内的命中、恶臭瘴气头两跳的波及，以及全团倒下一半后的记录也需手动确认。'}
       </p>
       <p>
         {en
-          ? 'History matches character ID across this and earlier completed pulls of the same boss and difficulty. Movement mechanics divide by pulls where the player was alive and the boss actually used the skill; other types show pull counts only. An empty row does not prove flawless play.'
-          : '跨场对比按角色标识匹配同一首领、同一难度的历史尝试，只纳入完整记录。站位类机制只统计角色存活时出现过该技能的场次，其余机制仅显示涉及场次。空白表示没有可比记录。'}
+          ? 'History compares completed pulls of the same boss and difficulty. Movement mechanics divide by the pulls in which the player was alive and the ability was used.'
+          : '跨场对比只看同一首领、同一难度的完整尝试。站位类机制的分母是角色活着且出现过该技能的场次。'}
       </p>
       {Number.isFinite(model.late) && (
         <p>
@@ -309,8 +306,13 @@ function Skill({ issue, en }: { issue: Finding; en: boolean }) {
   )
 }
 function Tag({ obs, en }: { obs: Observation; en: boolean }) {
+  const { held } = obs.issue
   return (
-    <span className="co-tag" data-state={obs.verdict}>
+    <span
+      className="co-tag"
+      data-state={obs.verdict}
+      title={held && obs.verdict === 'check' ? heldNote(held, en) : undefined}
+    >
       {obs.verdict === 'confirmed'
         ? en
           ? 'Confirmed'
@@ -327,9 +329,13 @@ function Tag({ obs, en }: { obs: Observation; en: boolean }) {
               ? en
                 ? 'Review'
                 : '待复核'
-              : en
-                ? 'Team'
-                : '团队'}
+              : held
+                ? en
+                  ? 'Controlled'
+                  : '被控'
+                : en
+                  ? 'Team'
+                  : '团队'}
     </span>
   )
 }
@@ -367,7 +373,7 @@ function Evidence({
         )}
         {!!issue.deaths.length && (
           <em>
-            {en ? 'Last hit' : '末次伤害'} × {issue.deaths.length}
+            {en ? 'Last hit' : '最后一击'} × {issue.deaths.length}
           </em>
         )}
         <Tag obs={obs} en={en} />
@@ -432,8 +438,8 @@ function History({
       </div>
       <small>
         {en
-          ? 'Only pulls where the mechanic was seen. A dash means no tracked incident.'
-          : '仅列出有该机制记录的场次。横线表示未计入本场统计，点击数字可查看事件。'}
+          ? 'Pulls where the mechanic never came up are left out'
+          : '没出现该机制的场次不列'}
       </small>
     </div>
   )
@@ -446,8 +452,8 @@ function Pressure({ model, en, f, seek }: Pick<Props, 'model' | 'en' | 'f' | 'se
         <strong>{en ? 'Group pressure' : '集中承伤'}</strong>
         <small>
           {en
-            ? '6s windows · tracked hits only. Replay starts 3s earlier.'
-            : '每段 6 秒，仅统计与机制相关的伤害。点击时间可从该段开始前 3 秒回放。'}
+            ? '6s windows, mechanic damage only'
+            : '每段 6 秒，只算机制伤害'}
         </small>
       </div>
       <div className="co-peaks">
@@ -514,19 +520,16 @@ export function CoachingPanel(props: Props) {
   return (
     <section className="co-wrap">
       <div className="co-sub">
-        <span>
-          {mode === 'people'
-            ? t(
-                '同首领同难度 · 含本场共 ' + model.pulls + ' 场。点击时间查看事件。',
-                'Same boss and difficulty · ' +
-                  model.pulls +
-                  ' pulls including this one. Select a time for evidence.',
-              )
-            : t(
-                '本场按关联阵亡、受影响人数排序。排除的记录保留供复查。',
-                'Ordered by linked deaths and people affected this pull. Excused evidence stays visible.',
-              )}
-        </span>
+        {mode === 'people' && (
+          <span>
+            {t(
+              '同首领同难度 · 含本场共 ' + model.pulls + ' 场',
+              'Same boss and difficulty · ' +
+                model.pulls +
+                (model.pulls === 1 ? ' pull' : ' pulls including this one'),
+            )}
+          </span>
+        )}
         <Notes en={en} model={model} />
       </div>
       {mode === 'plan' && <Pressure {...props} />}
@@ -591,10 +594,9 @@ export function CoachingPanel(props: Props) {
             {!visible.length && (
               <div className="co-none">
                 <p>
-                  {t(
-                    '没有匹配的成员。未核实的漏断、驱散和分工请看团长计划。',
-                    'No matching members. Check Plan for unresolved interrupts, dispels and assignments.',
-                  )}
+                  {filter === 'active' && !search.trim()
+                    ? t('本场没有记到个人的失误。', 'No mistakes recorded for any member in this pull.')
+                    : t('没有匹配的成员。', 'No matching members.')}
                 </p>
                 <button
                   onClick={() => {
@@ -665,15 +667,7 @@ export function CoachingPanel(props: Props) {
                       )}
                       <History skill={s} en={en} f={f} inspect={inspect} />
                       {!!here && (
-                        <p className="co-tip">
-                          {adviceFor(first.issue, first.pull, en)}
-                          <CardSource
-                            issue={first.issue}
-                            f={first.pull}
-                            en={en}
-                            journal={props.journal}
-                          />
-                        </p>
+                        <Tip issue={first.issue} f={first.pull} en={en} journal={props.journal} />
                       )}
                       {s.current.map((obs) => (
                         <Evidence key={obs.index} obs={obs} {...props} />
@@ -697,15 +691,7 @@ export function CoachingPanel(props: Props) {
                   </div>
                 )}
               </>
-            ) : (
-              <div className="co-none">
-                <Eye />
-                {t(
-                  '选择成员，查看相关技能、触发时间和改进建议。',
-                  'Select a member for mechanics, timing and advice.',
-                )}
-              </div>
-            )}
+            ) : null}
           </div>
         </div>
       ) : active ? (
@@ -719,7 +705,9 @@ export function CoachingPanel(props: Props) {
                   en={en}
                   title={t(
                     '复制前 ' + Math.min(3, actions.length) + ' 项安排',
-                    'Copy top ' + Math.min(3, actions.length) + ' calls',
+                    actions.length > 1
+                      ? 'Copy top ' + Math.min(3, actions.length) + ' calls'
+                      : 'Copy top call',
                   )}
                 />
               )}
@@ -741,7 +729,7 @@ export function CoachingPanel(props: Props) {
                 <span>
                   {c.casts
                     ? c.totals.count + '/' + c.casts + t(' 漏断', ' missed')
-                    : c.totals.count + t(' 条', ' events')}
+                    : c.totals.count + t(' 条', c.totals.count === 1 ? ' event' : ' events')}
                 </span>
                 <span>{c.totals.affected + t(' 人', ' hit')}</span>
                 <em>{c.totals.losses ? c.totals.losses + t(' 阵亡', ' died') : '—'}</em>
@@ -779,10 +767,7 @@ export function CoachingPanel(props: Props) {
                 {t(' 次关联阵亡', active.totals.losses === 1 ? ' linked death' : ' linked deaths')}
               </p>
             )}
-            <p className="co-tip">
-              {adviceFor(active.issue, f, en)}
-              <CardSource issue={active.issue} f={f} en={en} journal={props.journal} />
-            </p>
+            <Tip issue={active.issue} f={f} en={en} journal={props.journal} />
             {active.owners.length > 0 && (
               <p className="co-links">
                 {t('涉及成员', 'Tracked members')} ·{' '}
@@ -810,10 +795,7 @@ export function CoachingPanel(props: Props) {
         </div>
       ) : (
         <div className="co-none">
-          {t(
-            '本场暂无可归类的机制记录。可在「事件证据」中查看阵亡前后的情况。',
-            'No matching mechanics here. Inspect the evidence around deaths.',
-          )}
+          {t('本场没有机制记录。', 'No mechanics recorded in this pull.')}
         </div>
       )}
     </section>

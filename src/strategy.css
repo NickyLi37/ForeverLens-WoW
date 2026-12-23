@@ -14,11 +14,11 @@
 .journal .journal-columns {
   overflow: visible;
 }
-.journal-picks .journal-boss {
+.journal-picks .journal-pick {
   gap: var(--space-4);
   padding: var(--space-4) var(--space-5);
 }
-.journal-boss span {
+.journal-pick span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -706,6 +706,12 @@
 .gs-more svg {
   width: 14px;
   height: 14px;
+}
+@media (max-height: 800px) {
+  .gs-head {
+    min-height: 36px;
+    padding-block: var(--space-2);
+  }
 }
 @media (max-width: 720px) {
   .gs-head {

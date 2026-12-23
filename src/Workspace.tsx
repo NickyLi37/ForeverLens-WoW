@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavStrip } from './NavStrip.tsx'
 import {
   BookOpen,
+  CalendarDays,
   ChartNoAxesCombined,
   CircleHelp,
   Download,
@@ -21,6 +22,7 @@ declare const BRAND_URL: string
 declare const DAY_BRAND_URL: string
 
 const entries = [
+  ['night', '今晚', CalendarDays],
   ['summary', '战斗总览', BookOpen],
   ['battle', '站位回放', ScanLine],
   ['review', '机制复盘', ShieldAlert],
@@ -33,11 +35,13 @@ const railKey = 'foreverlens.compactNavigation'
 const wide = window.matchMedia('(min-width: 1300px)')
 const narrow = window.matchMedia('(max-width: 984px)')
 const phone = window.matchMedia('(max-width: 640px)')
+const flat = window.matchMedia('(max-height: 800px)')
 const placement = () => (wide.matches ? 'wide' : narrow.matches ? 'top' : 'compact')
 
 export function useWorkspace() {
   const [mode, setMode] = useState(placement)
   const [small, setSmall] = useState(phone.matches)
+  const [low, setLow] = useState(flat.matches)
   const [compact, collapse] = useState(() => {
     try {
       return localStorage.getItem(railKey) === '1'
@@ -49,15 +53,11 @@ export function useWorkspace() {
     const update = () => {
       setMode(placement())
       setSmall(phone.matches)
+      setLow(flat.matches)
     }
-    phone.addEventListener('change', update)
-    wide.addEventListener('change', update)
-    narrow.addEventListener('change', update)
-    return () => {
-      phone.removeEventListener('change', update)
-      wide.removeEventListener('change', update)
-      narrow.removeEventListener('change', update)
-    }
+    const queries = [phone, wide, narrow, flat]
+    queries.forEach((q) => q.addEventListener('change', update))
+    return () => queries.forEach((q) => q.removeEventListener('change', update))
   }, [])
   const layout = mode === 'wide' && compact ? 'compact' : mode
   const toggle = () => {
@@ -68,7 +68,7 @@ export function useWorkspace() {
       // An offline file may be opened without access to persistent storage.
     }
   }
-  return { layout, small, toggle: mode === 'wide' ? toggle : undefined }
+  return { layout, small, low, toggle: mode === 'wide' ? toggle : undefined }
 }
 
 export function WorkspaceRail({
@@ -107,9 +107,11 @@ export function WorkspaceRail({
     : en
       ? 'Expand sidebar'
       : '展开侧栏'
+  // Phones show the name under the icon, and so does the narrow rail.
+  const below = layout === 'compact'
   const short = en
-    ? ['Overview', 'Replay', 'Review', 'Analysis', 'Journal']
-    : ['总览', '回放', '复盘', '分析', '图鉴']
+    ? ['Night', 'Overview', 'Replay', 'Review', 'Analysis', 'Journal']
+    : ['今晚', '总览', '回放', '复盘', '分析', '图鉴']
   const menu = useRef<HTMLDivElement>(null)
   function action(fn: () => void) {
     return () => {
@@ -131,12 +133,13 @@ export function WorkspaceRail({
       <button
         className="home-library"
         title="战斗列表"
+        aria-label="战斗列表"
         aria-haspopup="dialog"
         disabled={!current}
         onClick={action(library)}
       >
         <List />
-        <span>战斗列表</span>
+        <span>{below ? (en ? 'Fights' : '列表') : '战斗列表'}</span>
       </button>
     </div>
   )
@@ -144,16 +147,22 @@ export function WorkspaceRail({
     <div className="rail-entries rail-options">
       <button
         title="另存个人复盘"
+        aria-label="另存个人复盘"
         disabled={!current}
         aria-haspopup="dialog"
         onClick={action(archive)}
       >
         <Download />
-        <span>另存个人复盘</span>
+        <span>{below ? (en ? 'Save' : '另存') : '另存个人复盘'}</span>
       </button>
-      <button title="使用帮助" aria-haspopup="dialog" onClick={action(help)}>
+      <button
+        title="使用帮助"
+        aria-label="使用帮助"
+        aria-haspopup="dialog"
+        onClick={action(help)}
+      >
         <CircleHelp />
-        <span>使用帮助</span>
+        <span>{below ? (en ? 'Help' : '帮助') : '使用帮助'}</span>
       </button>
     </div>
   )
@@ -223,7 +232,7 @@ export function WorkspaceRail({
               aria-label={label}
             >
               <Icon />
-              <span>{small ? short[i] : label}</span>
+              <span>{small || below ? short[i] : label}</span>
             </button>
           ))}
         </nav>

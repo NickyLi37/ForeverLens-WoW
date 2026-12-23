@@ -273,18 +273,5 @@ export function supplyAnswer(
           .join(' · '),
       )
   }
-  if (opening.includes('flask'))
-    out.push(
-      text(
-        '合剂开场状态优先看快照。战前光环或此前快照只能推定，不重复计入施放。',
-        'Pull snapshots take priority. Earlier flask observations are estimates and do not count as new casts.',
-      ),
-    )
-  out.push(
-    text(
-      '使用记录按所选成员和时间筛选。未见记录不能说明没用，详见「总览 → 消耗品」。',
-      'Uses follow the member and time filters. Missing records are inconclusive. See Overview → Supplies.',
-    ),
-  )
   return out.join('\n')
 }

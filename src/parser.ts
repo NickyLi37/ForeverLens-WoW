@@ -1,4 +1,5 @@
 import type { Actor, EventKind, Fight, LogEvent, Parsed, Sample } from './model.ts'
+import { LogError, logProblems } from './logProblems.ts'
 import {
   canUseItem,
   flaskSeconds,
@@ -54,6 +55,7 @@ const aliases = new Map([
 // Confirmed v22 NPC IDs. The encounter label may be a group name or a title.
 // Keep lookalike summons (for example the priestess's mirror images) separate.
 const encounterUnits = new Map<number, number[]>([
+  [450, [3976, 3977]], // 莫格莱尼与怀特迈恩
   [478, [10812, 10813]], // 巴纳扎尔 / 大十字军战士达索汉
   [1084, [10184]], // 奥妮克希亚
   [3063, [10429, 10339]], // 雷德·黑手与盖斯
@@ -83,13 +85,27 @@ const encounterUnits = new Map<number, number[]>([
   [3348, [250078]], // 缚梦者尼苏斯
   [3349, [250079]], // 荒野之王
 ])
+// One boss that changes its shape. Its unit keeps the first number and falls under it.
+const shifters = new Set([478])
 const raidZones = new Map([
   [2981, '海加尔峰'],
   [3052, '深穴'],
 ])
+// Instance maps of the catalog. The client can write difficulty 0 on entry and fill it in
+// with the first boss. Anywhere else 0 means a city or the open world.
+export const instanceMaps = new Set([
+  33, 34, 36, 43, 47, 48, 70, 90, 109, 129, 189, 209, 229, 230, 249, 289, 329, 349, 389, 429, 2959,
+  2970, 2974, 2981, 2994, 2998, 2999, 3001, 3039, 3052, 3065,
+])
 const PACK_GAP = 10000
+// A boss may leave the fight for a while, and the game may write late.
+const REST = 180000
 const TAIL = 100
+// Ground effects and missiles of a dead boss still land for a moment. After that it is up again.
+const AFTERMATH = 3000
+const acts = new Set<EventKind>(['cast', 'start', 'damage', 'miss'])
 const SAME_HIT = 0.150001 // 150 ms plus floating-point tolerance
+const NIGHT_GAP = 4 * 3600000
 const isPlayer = (id: string) => id.startsWith('Player-')
 const guid = (s: string) => (!s || s === 'nil' || s === '0000000000000000' ? '' : s)
 const inGroup = (flags: number) => Boolean(flags & 0x7) // mine, party or raid
@@ -136,6 +152,16 @@ const timestamp =
 function readTime(m: RegExpExecArray) {
   return Date.UTC(+m[3], +m[1] - 1, +m[2], +m[4], +m[5], +m[6], +m[7].padEnd(3, '0'))
 }
+/** The UTC offset in hours, if the line has one. */
+function readOffset(m: RegExpExecArray) {
+  const hours = parseFloat(m[0].slice(m[0].indexOf('.') + 1 + m[7].length))
+  return Math.abs(hours) <= 14 ? hours : NaN
+}
+
+const stretch = (from: number, to: number) => ({
+  from: new Date(from).toISOString().slice(0, -1),
+  to: new Date(to).toISOString().slice(0, -1),
+})
 
 type Row = {
   time: number
@@ -407,6 +433,15 @@ type Pull = {
   prep: Map<string, NonNullable<Actor['prep']>>
   lastHit: number
   hits: number
+  /** A boss of this encounter has traded blows with the group. */
+  engaged?: boolean
+  bosses: Set<string>
+  /** When each boss was seen to fall, in log time. Infinity while it stands. */
+  falls: Map<string, number>
+  /** When the last of them fell. Infinity while one stands or has yet to show up. */
+  fell: number
+  /** Enemies fought while a boss stood. */
+  met: Set<string>
   end?: number
 }
 
@@ -417,6 +452,7 @@ function actor(p: Pull, id: string, name: string, flags: number) {
   // Keep pets/guardians distinct from hostile NPCs (e.g. 破碎之魂).
   if (isNpc(id) && hostile(flags) && !inGroup(flags) && !(flags & 0x3000)) p.hostileUnits.add(id)
   let a = p.byId.get(id)
+  const known = a?.name
   if (!a) {
     a = {
       id,
@@ -437,6 +473,7 @@ function actor(p: Pull, id: string, name: string, flags: number) {
     if (player && inGroup(flags)) a.kind = 'player'
     else if (a.kind === 'other' && enemy) a.kind = 'enemy'
   }
+  if (a.name !== known && isNpc(id) && isBoss(p.fight, a.name, id)) p.bosses.add(id)
   return a
 }
 
@@ -563,11 +600,34 @@ function ownerOf(id: string, owners: Map<string, string>) {
   }
 }
 
+const npcOf = (id: string) => Number(id.split('-')[5])
 function isBoss(f: Fight, name: string, id: string) {
   const npcIds = encounterUnits.get(f.encounter)
-  const npc = npcIds && Number(id.split('-')[5])
+  const npc = npcIds && npcOf(id)
   if (npc && npcIds) return npcIds.includes(npc)
   return f.name === name || aliases.get(f.encounter) === name
+}
+
+// Some encounters have no unit of their name. Then the enemy with the most health stands for the boss.
+function largestEnemy(units: Iterable<Actor>) {
+  let largest: Actor | undefined
+  let max = 0
+  for (const a of units) {
+    if (a.kind !== 'enemy') continue
+    for (const s of a.samples)
+      if (s.max > max) {
+        largest = a
+        max = s.max
+      }
+  }
+  return largest
+}
+
+/** Whether a hit or a death just after a kill belongs to the boss. */
+function isSlain(p: Pull, name: string, id: string) {
+  if (isBoss(p.fight, name, id)) return true
+  for (const a of p.byId.values()) if (isBoss(p.fight, a.name, a.id)) return false
+  return largestEnemy(p.byId.values())?.id === id
 }
 
 // A priest can have one marker at the fatal hit and another as the spirit
@@ -596,6 +656,55 @@ function reconcileDeaths(p: Pull) {
   f.events.sort((a, b) => a.t - b.t)
 }
 
+function fought(p: Pull, row: Row, blow: boolean) {
+  if (blow) p.hits++
+  if (blow || (row.event?.kind === 'death' && row.time - p.lastHit <= TAIL)) p.lastHit = row.time
+}
+
+function mark(p: Pull, id: string, fell: number) {
+  p.falls.set(id, fell)
+  const { encounter } = p.fight
+  const seen = [...p.falls.keys()].map(npcOf)
+  const absent = encounterUnits.get(encounter)?.some((n) => !seen.includes(n))
+  p.fell = absent && !shifters.has(encounter) ? Infinity : Math.max(...p.falls.values())
+}
+
+// Follows which bosses stand. One left over from an earlier pull only sheds its auras.
+function watch(p: Pull, { time, event, srcFlags }: Row, contact: boolean) {
+  if (!event || event.kind === 'remove') return
+  const { kind, src, dst, periodic } = event
+  if (contact && !encounterUnits.has(p.fight.encounter)) {
+    // Nobody listed the bosses of this encounter. An enemy that goes on fighting long after the
+    // named one fell may be another of them. One that is met only then is not.
+    const foe = inGroup(srcFlags) ? dst : src
+    if (p.fell === Infinity) p.met.add(foe)
+    else if (time - p.fell > PACK_GAP && p.met.has(foe)) p.bosses.add(foe)
+  }
+  if (p.bosses.has(dst)) {
+    const fell = p.falls.get(dst)
+    if (kind === 'death') mark(p, dst, time)
+    else if (fell === undefined || kind === 'resurrect') mark(p, dst, Infinity)
+    // The killing blow can be written after the death. A later one means the boss is up again.
+    else if (kind === 'damage' && time > fell) mark(p, dst, time - fell > TAIL ? Infinity : time)
+  }
+  if (p.bosses.has(src)) {
+    const fell = p.falls.get(src)
+    if (fell === undefined || (time - fell > AFTERMATH && !periodic && acts.has(kind)))
+      mark(p, src, Infinity)
+  }
+}
+
+/** Whether a pull may have ended by now without an end marker. */
+const over = (p: Pull, time: number) => time - p.lastHit > PACK_GAP || time - p.fell > TAIL
+
+// After a silence, or once its bosses fell, only a boss carries the pull on. Any other blow
+// may be trash on the way back.
+function carries(p: Pull, { event, src, dst, time }: Row, contact: boolean) {
+  if (event?.kind !== 'damage') return false
+  if (p.falls.get(src) === Infinity || p.falls.get(dst) === Infinity) return (p.engaged = true)
+  return contact && (!p.engaged || !over(p, time))
+}
+
 function complete(p: Pull, end: number, owners: Map<string, string>, names: Map<string, string>) {
   const f = p.fight
   const pack = f.result === 'pack'
@@ -609,6 +718,8 @@ function complete(p: Pull, end: number, owners: Map<string, string>, names: Map<
   if (f.markers)
     f.markers = f.markers.filter((m) => m.t <= f.duration && (m.end == null || m.end > m.t))
   const units = p.byId
+  // Without an end marker the pull goes on recording. Who was met only after it is not part of it.
+  const met = f.encounter && !p.end ? new Set(f.events.flatMap((e) => [e.src, e.dst])) : undefined
   for (const a of units.values()) {
     if (isPlayer(a.id)) {
       if (names.has(a.id)) a.name = names.get(a.id)!
@@ -627,6 +738,7 @@ function complete(p: Pull, end: number, owners: Map<string, string>, names: Map<
       } else if (!pack && isBoss(f, a.name, a.id)) a.kind = 'boss'
     }
     a.samples = a.samples.filter((s) => s.t <= f.duration).sort((a, b) => a.t - b.t)
+    if (met && !isPlayer(a.id) && !a.samples.length && !met.has(a.id)) continue
     f.actors.push(a)
   }
   const bosses = f.actors.filter((a) => a.kind === 'boss')
@@ -644,17 +756,7 @@ function complete(p: Pull, end: number, owners: Map<string, string>, names: Map<
     }
   }
   if (!pack && !bosses.length) {
-    // New multi-unit encounters can have no same-named NPC. Pick the largest hostile unit.
-    let largest: Actor | undefined
-    let max = 0
-    for (const a of f.actors) {
-      if (a.kind !== 'enemy') continue
-      for (const s of a.samples)
-        if (s.max > max) {
-          largest = a
-          max = s.max
-        }
-    }
+    const largest = largestEnemy(f.actors)
     if (largest) largest.kind = 'boss'
   }
   const team = (a?: Actor) =>
@@ -692,11 +794,13 @@ function complete(p: Pull, end: number, owners: Map<string, string>, names: Map<
 /** Stateful line parser for browser workers. No filesystem or network dependencies. */
 export function createParser(file: string, onEnd?: (id: string) => void) {
   const result: Parsed = { fights: [], lines: 0, warnings: [], version: 0 }
+  const recordings: NonNullable<Parsed['recordings']> = []
   const open = new Map<number, Pull>()
   const pending: Pull[] = []
   // Disk writes can pause immediately after ENCOUNTER_END. Publish a copy
   // after an idle period but keep the unmodified kill until log time moves
   // past its 100ms tail. A late killing blow corrects the same fight once.
+  // An open pull that rests is published the same way, and corrected if it goes on.
   const published = new WeakSet<Pull>()
   const flasks = flaskHistory()
   let prepared: Prepared[] = []
@@ -715,13 +819,24 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     return detached
   }
   let pack: Pull | undefined
+  // Trash fought while a pull without an end marker may be over. It counts once that pull does.
+  const aside: Pull[] = []
   let zone = '未知区域',
     mapId = 0,
     difficulty = 0,
     last = 0,
+    since = 0,
+    offset = NaN,
     invalid = 0,
-    overlap = false
+    overlap = false,
+    rewound = false
 
+  const inside = () => difficulty > 0 || instanceMaps.has(mapId)
+  function running(time: number) {
+    for (const p of open.values()) if (!over(p, time)) return true
+    return false
+  }
+  const unpublished = (pulls: Iterable<Pull>) => [...pulls].filter((p) => !published.has(p)).length
   function begin(time: number, id = 0, name = '', level = difficulty, size = 0, map = mapId): Pull {
     const started = new Date(time).toISOString().slice(0, -1)
     const area = raidZones.get(map) || zone
@@ -756,6 +871,10 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       fatalHits: new Map(),
       lastHit: time,
       hits: 0,
+      bosses: new Set(),
+      falls: new Map(),
+      fell: Infinity,
+      met: new Set(),
       melee: new Map(),
       absorbed: new Map(),
       fight: {
@@ -782,6 +901,15 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
   }
   function close(p: Pull, end: number) {
     if (published.has(p)) return
+    if (p.fight.encounter && !p.end) {
+      // No end marker was written. The pull was over when its last boss fell, or else with
+      // the last blow, however much later the next marker comes.
+      if (p.fell < Infinity) {
+        end = p.fell
+        p.fight.result = 'kill'
+        p.fight.inferred = true
+      } else if (p.hits) end = p.lastHit
+    }
     const fight = complete(p, end, owners, names)
     if (!fight) return
     // A pack is kept only after the last hit and minimum size are known.
@@ -798,11 +926,19 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     }
     result.fights.push(fight)
   }
+  function settle() {
+    if (!unpublished(open.values())) for (const p of aside.splice(0)) close(p, p.lastHit)
+  }
   function endPack() {
-    if (pack) {
-      close(pack, pack.lastHit)
-      pack = undefined
-    }
+    if (pack) aside.push(pack)
+    pack = undefined
+    settle()
+  }
+  // The pull went on. What looked like trash and preparation was part of it.
+  function resume() {
+    pack = undefined
+    aside.length = 0
+    prepared.length = 0
   }
   function flush(time: number, zoning = false) {
     for (const p of open.values()) close(p, time)
@@ -827,18 +963,25 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       invalid++
       return
     }
-    const time = readTime(m)
+    let time = readTime(m)
     if (!Number.isFinite(time)) {
       invalid++
       return
     }
     const prior = last
+    // The clocks can change during a raid. Go on by the one it began with.
+    const hours = readOffset(m)
+    const steady = time + ((offset - hours) * 3600000 || 0)
+    if (prior && steady - prior <= NIGHT_GAP) time = steady
+    else offset = hours
     last = time
+    since ||= time
     // Do not bridge a recording interruption even if the new header is lost.
     if (prior && (time - prior >= 15 * 60000 || time < prior - 1000)) {
       flasks.clear()
       prepared.length = 0
     }
+    if (time < prior - 5000) rewound = true
     while (pending.length && time > pending[0].end! + TAIL) {
       const p = pending.shift()!
       close(p, p.end!)
@@ -918,7 +1061,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     if (type === 'COMBAT_LOG_VERSION') {
       // A new file header is a recording boundary. A pause before it is
       // not part of a truncated pull, and does not prove a missing kill.
-      if (difficulty > 0 && mapId && prior && time - prior >= 15 * 60000) {
+      if (inside() && mapId && prior && time - prior >= 15 * 60000) {
         result.gaps ??= []
         result.gaps.push({
           from: new Date(prior).toISOString().slice(0, -1),
@@ -926,13 +1069,14 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
           mapId,
         })
       }
+      if (prior) recordings.push(stretch(since, prior))
+      since = time
       flush(prior || time)
       markers.clear()
       result.version = +f[1] || 0
       const project = f.indexOf('PROJECT_ID')
       if (project >= 0) {
-        if (+f[project + 1] !== 18)
-          throw Error('仅支持魔兽世界无限 PROJECT_ID 18，请从 _forever_ 目录选择。')
+        if (+f[project + 1] !== 18) throw new LogError(logProblems.other)
         result.project = 18
       }
       zone = '未知区域'
@@ -943,13 +1087,16 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     if (type === 'ZONE_CHANGE') {
       // Crossing between a raid and a named subzone emits another ZONE_CHANGE
       // for the same instance. Keep the encounter, summons and floor marks.
-      if (+f[1] !== mapId || +f[3] !== difficulty || !(difficulty > 0)) {
+      const level = +f[3] || 0
+      const same =
+        +f[1] === mapId && (level && difficulty ? level === difficulty : instanceMaps.has(mapId))
+      if (!same) {
         flush(time, true)
         for (const [icon, m] of markers) if (m.map !== +f[1]) markers.delete(icon)
       }
       mapId = +f[1] || 0
       zone = f[2] || '未知区域'
-      difficulty = +f[3] || 0
+      difficulty = level || (same ? difficulty : 0)
       return
     }
     if (type === 'MAP_CHANGE') return
@@ -982,13 +1129,14 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
         invalid++
         return
       }
+      for (const [id, p] of open)
+        if (id === +f[1] || over(p, time)) {
+          close(p, time)
+          open.delete(id)
+        }
       endPack()
-      const previous = open.get(+f[1])
-      if (previous) {
-        close(previous, time)
-        open.delete(+f[1])
-      }
       if (open.size) overlap = true
+      if (instanceMaps.has(mapId)) difficulty ||= +f[3] || 0
       open.set(+f[1], begin(time, +f[1], f[2], +f[3] || difficulty, +f[4] || 0, +f[5] || mapId))
       return
     }
@@ -996,7 +1144,8 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       const p = open.get(+f[1])
       if (!p) return
       p.end = time
-      prepared.length = 0
+      published.delete(p)
+      resume()
       p.fight.result = f[5] === '1' ? 'kill' : f[5] === '0' ? 'wipe' : 'partial'
       open.delete(+f[1])
       pending.push(p)
@@ -1017,8 +1166,9 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     if (!r.snap && !r.event && !r.restore) return
     if (r.event && ['cast', 'buff', 'remove', 'dispel'].includes(r.event.kind))
       flasks.record(r.event, time)
+    const fighting = running(time)
     if (
-      !open.size &&
+      !fighting &&
       r.event?.kind === 'cast' &&
       isPlayer(r.src) &&
       (!r.dst || r.dst === r.src) &&
@@ -1027,7 +1177,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       prepared = prepared.filter((v) => time - v.time <= prepSeconds(v.spell) * 1000)
       if (prepared.length >= 256) prepared.shift()
       prepared.push({ who: r.src, spell: r.event.spellId!, time })
-    } else if (!open.size && prepared.length && r.event?.aura === 'buff') {
+    } else if (!fighting && prepared.length && r.event?.aura === 'buff') {
       const id =
         r.event.kind === 'remove'
           ? r.event.spellId
@@ -1048,34 +1198,34 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     let tail = false
     if (r.event?.kind === 'damage' || r.event?.kind === 'death') {
       for (const p of pending) {
-        if (p.fight.result === 'kill' && isBoss(p.fight, r.dstName, r.dst)) {
+        if (p.fight.result === 'kill' && isSlain(p, r.dstName, r.dst)) {
           record(p, r)
           published.delete(p)
           tail = true
         }
       }
     }
-    if (open.size) {
-      for (const p of open.values()) record(p, r)
-      return
-    }
-    if (tail || difficulty <= 0) return
     const contact =
       r.event?.kind === 'damage' &&
       ((inGroup(r.srcFlags) && hostile(r.dstFlags)) || (hostile(r.srcFlags) && inGroup(r.dstFlags)))
-    if (contact) {
-      pack ??= begin(time)
-      pack.hits++
-      pack.lastHit = time
+    for (const p of open.values()) {
+      record(p, r)
+      watch(p, r, contact)
+      fought(p, r, carries(p, r, contact))
+      if (!over(p, time)) published.delete(p)
     }
+    if (running(time)) return resume()
+    if (tail || !inside()) return
+    if (contact) pack ??= begin(time)
     if (pack) {
       record(pack, r)
-      if (r.event?.kind === 'death' && time - pack.lastHit <= TAIL) pack.lastHit = time
+      fought(pack, r, contact)
     }
   }
 
   // A file at EOF may still be in combat. Only a full import or a true file
   // rotation may close an encounter for which no END marker has arrived.
+  // Until then one that rests is only shown.
   function drain(quietMs = 0): Parsed {
     if (quietMs >= 1800) {
       for (let i = pending.length - 1; i >= 0; i--) {
@@ -1090,15 +1240,24 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
         }
       }
     }
+    for (const p of open.values()) {
+      const rest = last + quietMs - p.lastHit
+      if (published.has(p) || rest < (p.fell < Infinity ? PACK_GAP + 1500 : REST)) continue
+      close(structuredClone(p), last)
+      published.add(p)
+    }
+    settle()
     if (quietMs >= PACK_GAP + 1500) endPack()
     const batch: Parsed = { ...result, fights: result.fights.splice(0), warnings: [] }
     if (batch.gaps) batch.gaps = batch.gaps.slice()
+    if (last) batch.recordings = [...recordings, stretch(since, last)]
     return seal(batch)
   }
   const progress = () => ({
     lines: result.lines,
-    open: open.size,
-    pending: pending.filter((p) => !published.has(p)).length,
+    last,
+    open: unpublished(open.values()),
+    pending: unpublished(pending),
     pack: !!pack,
   })
   function seal(result: Parsed) {
@@ -1107,6 +1266,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       for (const a of fight.actors) {
         if (a.kind === 'player' && !a.spec && specs.has(a.id)) a.spec = specs.get(a.id)
       }
+    if (rewound) result.warnings.push(logProblems.clock)
     if (invalid) result.warnings.push('跳过格式异常的行数 ' + invalid)
     if (result.version !== 22) result.warnings.push('未识别到 v22 日志头，请核对统计口径')
     if (overlap) result.warnings.push('存在时间重叠的首领战，分别保留各自时段，数据请勿相加')

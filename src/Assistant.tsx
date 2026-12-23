@@ -1,7 +1,8 @@
-import { currentLocale, t } from './locale.ts'
+import { currentLocale, hostError, t } from './locale.ts'
 import { useMemo, useEffect, useState } from 'react'
 import { Settings2, ShieldCheck, Send, LoaderCircle, Sparkles, ArrowLeft } from 'lucide-react'
 import type { Replay } from './Battle.tsx'
+import { fightName } from './analysis.ts'
 import { Modal } from './Details.tsx'
 import type { Query } from './finder.ts'
 import { tips, evidence } from './evidence.ts'
@@ -56,7 +57,7 @@ export function Assistant({
     window.lens
       ?.settings()
       .then(apply)
-      .catch((e) => warn(e.message))
+      .catch((e) => warn(hostError(e)))
     return () => {
       void window.lens?.cancel()
     }
@@ -70,7 +71,7 @@ export function Assistant({
       configure(false)
       warn('')
     } catch (e) {
-      warn((e as Error).message)
+      warn(hostError(e))
     } finally {
       wait(false)
     }
@@ -107,7 +108,7 @@ export function Assistant({
     try {
       reply(await window.lens.ask({ ...outbound, reviewed: true }))
     } catch (e) {
-      warn((e as Error).message)
+      warn(hostError(e))
     } finally {
       wait(false)
     }
@@ -132,7 +133,7 @@ export function Assistant({
         <>
           <Sparkles />
           <span>复盘助手</span>
-          <small>{f.name}</small>
+          <small>{fightName(f)}</small>
         </>
       }
     >
@@ -155,7 +156,7 @@ export function Assistant({
               </button>
               <b>接入自己的模型</b>
             </div>
-            <p>支持兼容 Chat Completions 的服务，包括本机 HTTP 服务。保存时不会发出请求。</p>
+            <p>支持兼容 Chat Completions 的服务，包括本机 HTTP 服务。</p>
             <label>
               API 基础地址
               <input
@@ -217,19 +218,21 @@ export function Assistant({
           </>
         ) : (
           <>
-            <div className="providerRow">
-              <ShieldCheck />
-              <span data-raw={settings.model ? 'provider' : undefined}>
-                {settings.model ? settings.model + ' · ' + settings.base : '本地速查可直接使用'}
-              </span>
-              <div className="grow" />
-              {window.lens && (
+            {window.lens && (
+              <div className="providerRow">
+                {settings.model && (
+                  <>
+                    <ShieldCheck />
+                    <span data-raw="provider">{settings.model + ' · ' + settings.base}</span>
+                  </>
+                )}
+                <div className="grow" />
                 <button className="more" disabled={busy} onClick={() => configure(true)}>
                   <Settings2 />
                   模型设置
                 </button>
-              )}
-            </div>
+              </div>
+            )}
             <div className="quickPrompts">
               {(f.result === 'wipe' ? ['本场团灭的主要原因是什么？', ...starters] : starters).map((s) => (
                 <button
@@ -248,14 +251,10 @@ export function Assistant({
             </div>
             {answer ? (
               <article className="answer">
-                <b>{local ? '本地速查 · 队员已匿名' : '模型回答 · 请对照原始记录'}</b>
+                <b>{local ? '本地速查 · 队员已匿名' : '模型回答'}</b>
                 <span data-raw="true">{rich(local && currentLocale() === 'zh-TW' ? t(answer) : answer)}</span>
               </article>
-            ) : (
-              <p>
-                选择上方问题即可离线查询，点击结果中的时间可回放。也可以先用「事件查找」筛选记录，再发送给模型分析。
-              </p>
-            )}
+            ) : null}
             <textarea
               value={question}
               disabled={busy}
@@ -264,10 +263,12 @@ export function Assistant({
               placeholder={t('例如，第一次减员前有没有连续命中？')}
               onChange={(e) => write(e.target.value)}
             />
-            <details>
-              <summary>预览将发送的内容 · {preview.length.toLocaleString()} 字符</summary>
-              <pre>{preview}</pre>
-            </details>
+            {window.lens && (
+              <details>
+                <summary>预览将发送的内容 · {preview.length.toLocaleString()} 字符</summary>
+                <pre>{preview}</pre>
+              </details>
+            )}
             {window.lens && settings.model && !busy ? (
               <div className="send-review">
                 <p>
@@ -289,12 +290,10 @@ export function Assistant({
                     : '我已核对本次发送内容，涉及其他玩家的数据已取得分享许可。'}</span>
                 </label>
               </div>
-            ) : !busy ? (
-              <p>{locale === 'en' ? 'Local answers stay on this computer.' : '本机速查不会向外部服务发送数据。'}</p>
             ) : null}
             <div className="providerRow">
               <button
-                className="more"
+                className={window.lens ? 'more' : 'gold'}
                 disabled={busy || !question.trim()}
                 onClick={() => {
                   reply(tips(f, query, question, hidden))

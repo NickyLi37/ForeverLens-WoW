@@ -1,22 +1,30 @@
 import { workerData, parentPort } from 'node:worker_threads'
 import { gzipSync } from 'node:zlib'
-import { LogFollower } from './follower.ts'
-const follower = new LogFollower(workerData.directory)
+import { LogFollower, readLog, type Cycle } from './follower.ts'
+const { directory, file } = workerData
+function post({ info, updates }: Cycle) {
+  const compressed = updates.length
+    ? gzipSync(JSON.stringify(updates), { level: 2 }).toString('base64')
+    : undefined
+  parentPort!.postMessage({ info, compressed })
+}
+const follower = new LogFollower(directory)
 let last = ''
 async function poll() {
   try {
-    const { info, updates, again } = await follower.poll()
-    const key = JSON.stringify(info)
-    if (last !== key || updates.length) {
-      const compressed = updates.length
-        ? gzipSync(JSON.stringify(updates), { level: 2 }).toString('base64')
-        : undefined
-      parentPort!.postMessage({ info, compressed })
+    const cycle = await follower.poll()
+    const key = JSON.stringify(cycle.info)
+    if (last !== key || cycle.updates.length) {
+      post(cycle)
       last = key
     }
-    setTimeout(poll, again ? 12 : 900)
+    setTimeout(poll, cycle.again ? 12 : 900)
   } catch {
     parentPort!.postMessage({ fault: true })
   }
 }
-void poll()
+// With a file name this worker reads that one log and ends.
+async function readOnce() {
+  for await (const cycle of readLog(directory, file)) post(cycle)
+}
+void (file ? readOnce() : poll())

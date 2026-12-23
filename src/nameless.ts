@@ -40,11 +40,11 @@ const roleOf = ({ damage, heal, swings, faced }: Tally): Role =>
   heal > damage ? 'heal' : swings * 10 > faced ? 'tank' : 'dps'
 
 /**
- * A copy of the report for the export without names. One member keeps one code in every pull,
- * and pulls keep their distance in time, so replay, gear, rulings and comparisons still line up.
- * Every string passes through text(), including those of fields added to the model later.
+ * Copies a report for the export without names, one fight at a time. One member keeps one code in
+ * every pull, and pulls keep their distance in time, so replay, gear, rulings and comparisons still
+ * line up. Every string passes through text(), including those of fields added to the model later.
  */
-export function withoutNames(books: Book[]): Book[] {
+export function nameless(books: Book[]) {
   const fights = books.flatMap((b) => b.fights)
   const names = new Map<string, string>()
   const count = { tank: 0, heal: 0, dps: 0 }
@@ -78,7 +78,9 @@ export function withoutNames(books: Book[]): Book[] {
       .sort()
   // An opened report without names counts its days already. How much later a log added
   // to it was, nobody can tell, so that log begins on the day after.
-  const last = times(books.filter((b) => b.nameless)).at(-1)
+  const opened = books.filter((b) => b.nameless)
+  const ends = opened.flatMap((b) => b.recordings || []).map(({ to }) => to)
+  const last = [...times(opened), ...ends].sort().at(-1)
   const first = last ? Date.parse(last.slice(0, 10)) + 86400000 : dayOne
   const start = Date.parse(times(books.filter((b) => !b.nameless))[0] + 'Z')
   const shift = (s: string) => {
@@ -130,14 +132,19 @@ export function withoutNames(books: Book[]): Book[] {
     for (const key in value) out[key] = copy(value[key])
     return out as T
   }
-  return books.map((book) => {
-    const out = { ...copy(book), nameless: true as const }
-    // By id, not by spelling: two characters can share a name, and pets are named freely.
-    out.fights.forEach((f, i) =>
-      f.actors.forEach((a, j) => {
-        a.name = names.get(book.fights[i].actors[j].id) ?? a.name
-      }),
-    )
-    return out
-  })
+  return {
+    head: (book: Omit<Book, 'fights'>) => ({ ...copy(book), nameless: true as const }),
+    fight(f: Fight) {
+      const out = copy(f)
+      // By id, not by spelling: two characters can share a name, and pets are named freely.
+      out.actors.forEach((a, i) => {
+        a.name = names.get(f.actors[i].id) ?? a.name
+      })
+      return out
+    },
+  }
+}
+export function withoutNames(books: Book[]): Book[] {
+  const { head, fight } = nameless(books)
+  return books.map(({ fights, ...rest }) => ({ ...head(rest), fights: fights.map(fight) }))
 }

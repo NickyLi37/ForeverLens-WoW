@@ -142,7 +142,6 @@
   gap: var(--space-3);
   color: light-dark(#3f403e, #cbc6b9);
   letter-spacing: 0.1px;
-  text-shadow: 0 2px 2px light-dark(#fbffff88, #0008);
 }
 .pr-tabs button svg {
   width: 15px;

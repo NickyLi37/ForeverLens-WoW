@@ -1,3 +1,4 @@
+import { LogError, importProblem, logProblems } from './logProblems.ts'
 import { createParser } from './parser.ts'
 
 // Split chunks on complete lines to keep large file import independent of the DOM.
@@ -15,7 +16,7 @@ self.onmessage = async ({ data }: MessageEvent<File>) => {
       total += value.byteLength
       const rows = (partial + decoder.decode(value, { stream: true })).split(/\r?\n/)
       partial = rows.pop()!
-      if (partial.length > 4000000) throw new Error('日志行过长，请选择原始 UTF-8 文本。')
+      if (partial.length > 4000000) throw new LogError(logProblems.damaged)
       for (const line of rows) if (line) parser.push(line)
       if (total - last >= 1024 * 1024) {
         self.postMessage({ progress: total / data.size })
@@ -25,10 +26,10 @@ self.onmessage = async ({ data }: MessageEvent<File>) => {
     partial += decoder.decode()
     if (partial.trim()) parser.push(partial)
     const result = parser.finish()
-    if (!result.project || result.version !== 22)
-      throw Error('请选择含无限服 v22 日志头的原始战斗文本。')
+    const problem = importProblem(result, parser.progress().last > 0)
+    if (problem) throw new LogError(problem)
     self.postMessage({ result })
   } catch (error) {
-    self.postMessage({ error: error instanceof Error ? error.message : String(error) })
+    self.postMessage({ error: error instanceof LogError ? error.message : logProblems.unreadable })
   }
 }

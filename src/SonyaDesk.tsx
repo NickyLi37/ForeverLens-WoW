@@ -311,17 +311,14 @@ function Spirits(c: Context) {
             </span>
           </div>
           <PhaseTrack {...c} p={p} />
-          <Note>
-            {p.observed &&
-              t(
+          {p.observed && (
+            <Note>
+              {t(
                 '缺少召唤记录，从首次出现时开始计时。',
-                'No summon marker. Timing starts at first evidence. ',
+                'No summon marker. Timing starts at first evidence.',
               )}
-            {t(
-              '每只复仇之魂只计一次，时间以首次出现的战斗事件为准，包括近战和受击。未留下记录的复仇之魂无法计入。点击标记可回放。',
-              'Distinct spirits in the log, including melee and incoming hits. First activity can lag the summon. Adds with no events are invisible. Click marks to replay.',
-            )}
-          </Note>
+            </Note>
+          )}
           <details>
             <summary>
               {t('逐只查看复仇之魂', 'Individual spirits')} · {p.spirits.length}
@@ -354,10 +351,7 @@ function Spirits(c: Context) {
           </details>
         </>
       )}
-      <h4>
-        {t('同一份日志 · 各场对比', 'Pulls from this log')}
-        <small>{t('按开战时间', 'In pull order')}</small>
-      </h4>
+      <h4>{t('当晚各场对比', 'Pulls of the evening')}</h4>
       <Grid
         labels={[
           t('开战', 'Pull'),
@@ -440,11 +434,7 @@ function Control(c: Active) {
           )}
           {t('最长无控制时长', 'Longest gap')} <Time c={c} time={p.longest.from} /> –{' '}
           {at(p.longest.to)} · {seconds(p.longest.to - p.longest.from)}
-          {t(
-            '。仅统计有起止记录的昏迷，重叠时段只计一次。嘲讽单独列出。',
-            ' · Only closed stuns count. Overlaps count once. Taunts are separate.',
-          )}
-          {!!unknown && t(' 缺少结束记录 ', ' Missing ends ')}
+          {!!unknown && t(' · 缺少结束记录 ', ' · Missing ends ')}
           {!!unknown && unknown}
         </Note>
       )}
@@ -469,10 +459,7 @@ function Control(c: Active) {
           })}
         </div>
       )}
-      <h4>
-        {t('控制接力', 'Control sequence')}
-        <small>{t('宠物技能计入主人', 'Pets credited to owners')}</small>
-      </h4>
+      <h4>{t('控制接力', 'Control sequence')}</h4>
       {p.controls.length ? (
         <Grid
           labels={[
@@ -530,7 +517,7 @@ function SphereGraph({ c, until }: { c: Active; until: number }) {
         <span className="sy-ok">{t('免疫', 'Immune')}</span>
         <span>
           {t('每格 ', 'Per bar ')}
-          {seconds(step)} · {t('点击柱形图回放', 'Click to replay')}
+          {seconds(step)}
         </span>
       </div>
       <div className="sy-bars">
@@ -648,10 +635,7 @@ function Spheres(c: Active) {
         </Note>
       )}
       <SphereGraph c={c} until={before ? p.cutoff : c.f.duration} />
-      <h4>
-        {t('冰箱与石化 · 接球记录', 'Ice Block and Petrification')}
-        <small>{t('仅统计效果持续期间的免疫', 'Only immunity events during the aura')}</small>
-      </h4>
+      <h4>{t('冰箱与石化 · 接球记录', 'Ice Block and Petrification')}</h4>
       {windows.length ? (
         <Grid
           labels={[
@@ -738,10 +722,7 @@ function Spheres(c: Active) {
           </details>
         )
       })}
-      <h4>
-        {t('法球承伤明细', 'Sphere recipients')}
-        <small>{t('点击成员展开明细', 'Select a player for events')}</small>
-      </h4>
+      <h4>{t('法球承伤明细', 'Sphere recipients')}</h4>
       {!rows.length ? (
         <Note>{t('未记录到法球对成员的命中或未命中事件。', 'No sphere outcome on a player.')}</Note>
       ) : (
@@ -794,12 +775,6 @@ function Spheres(c: Active) {
           ))}
         </div>
       )}
-      <Note>
-        {t(
-          '仅统计法球对成员的实际结果，不重复计算施法。队友可能同时被其他复仇之魂击中。多人的免疫时段有重叠时，队友承伤不能直接相加。',
-          'Player outcomes only. Casts are separate. Other spirits may still hit allies. Do not add up ally losses in overlapping windows.',
-        )}
-      </Note>
     </>
   )
 }
@@ -925,17 +900,19 @@ function MarkedPlayers({ c, all }: { c: Context; all: boolean }) {
       ) : (
         <Note>
           {t(
-            '本场未发现点名成员被同一条光线多次命中，也未记录到其他队友受伤。可切换至「全部轮次」查看。',
-            'No repeats on marked players or damage to others. Select All waves to inspect every mark.',
+            '没有点名成员被同一条光线多次命中，也没有扫到队友。',
+            'No repeated hits on marked players and nobody else was hit.',
           )}
         </Note>
       )}
-      <Note>
-        {t(
-          '以读条开始时的渡鸦印记确认点名目标。距离为点名至发射时的直线位移，缺少坐标时留空。两座雕像同时发射时，不按点名顺序推断光线归属。分别被两条光线命中一次不算重复命中。点击成员可回放。',
-          'Marks come from the start of the cast. Yards show displacement until launch when positions exist. Simultaneous casts identify the marked players but not which ray followed whom. One tick from each ray is not a repeat. Select a name to replay.',
-        )}
-      </Note>
+      {rows.some((v) => v.marks.some((m) => m.move)) && (
+        <Note>
+          {t(
+            '码数为点名到发射的直线位移。',
+            'Yards are the straight-line move from the mark to the launch.',
+          )}
+        </Note>
+      )}
       {!!names.length && (
         <details>
           <summary>{t('本场成员跑线统计', 'This roster across pulls')}</summary>
@@ -966,8 +943,8 @@ function MarkedPlayers({ c, all }: { c: Context; all: boolean }) {
           </Grid>
           <Note>
             {t(
-              '仅统计点名和发射记录完整的轮次。同一轮两次点名同一成员，计两次点名、一次跑线。免疫或战斗结束也可能导致未记录到伤害。',
-              'Only waves with complete marks and launches. Two marks on one player count as one wave. Immunities and encounter end can also prevent ticks.',
+              '只算点名和发射都有记录的轮次。',
+              'Only waves with complete marks and launches.',
             )}
           </Note>
         </details>
@@ -997,7 +974,7 @@ function Movement(c: Context) {
       </div>
       <h4>
         {t('多人刀扇', 'Multi-hit fans')} · {data.multi.length} / {data.fans.length}
-        <small>{t('同一轮至少两人，排除流血跳伤', 'At least two players, excluding bleeds')}</small>
+        <small>{t('不含流血', 'Without bleeds')}</small>
       </h4>
       {fans.length ? (
         <Grid
@@ -1038,12 +1015,14 @@ function Movement(c: Context) {
         {t('追踪光线 · 重复命中', 'Individual beams · repeated ticks')} · {data.repeated.length} /{' '}
         {data.beams.length}
       </h4>
-      <Note>
-        {t(
-          '按雕像区分光线，红色表示同一条光线造成至少两次伤害。距离为首次接触至最后一次受伤的直线位移，缺少同期坐标时留空。首次接触者未必是点名目标，点击成员可回看路线。',
-          'Red marks repeated hits from one beam. Yards show displacement from first contact to last hit when positions are available. First contact cannot identify the marked player. Select a name to replay.',
-        )}
-      </Note>
+      {beams.some((w) => w.contacts.some((who) => beamMovement(c.f, w, who))) && (
+        <Note>
+          {t(
+            '码数为首次接触到最后一次受伤的直线位移。',
+            'Yards are the straight-line move from the first contact to the last hit.',
+          )}
+        </Note>
+      )}
       {beams.length ? (
         <Grid
           labels={[
@@ -1131,16 +1110,13 @@ function TankHistory(c: Active) {
       </summary>
       <Note>
         {t(
-          '仅统计各场 P3 首次倒坦前 5 秒。减甲期间，受到本体近战攻击的有 ',
-          'Last 5s before the first P3 tank loss in each pull. Melee during the armor debuff · Boss ',
+          '倒坦前 5 秒内，减甲期间受到本体近战攻击的有 ',
+          'Melee under the armor debuff in the last 5s · Boss ',
         )}
         {a.boss}
         {t(' 场，受到化身近战攻击的有 ', ' · Avatar ')}
         {a.avatar}
-        {t(
-          ' 场。同一场可符合多项条件。点击开战时间切换场次。',
-          '. Clues may overlap. Select a pull to inspect it.',
-        )}
+        {t(' 场。', '')}
       </Note>
       <Grid
         labels={[
@@ -1149,7 +1125,7 @@ function TankHistory(c: Active) {
           t('减甲后近战', 'Melee under debuff'),
           t('法球 / 伤害', 'Hits / sphere loss'),
           t('外部治疗', 'Ally heals'),
-          t('末次伤害', 'Last hit'),
+          t('最后一击', 'Last hit'),
         ]}
       >
         {a.rows.map(({ pull, attempt, p, d }) => (
@@ -1335,7 +1311,7 @@ function Tanks(c: Active) {
             </p>
           </div>
           <div className="sy-caption">
-            <span>{t('末次伤害', 'Final hit')} </span>
+            <span>{t('最后一击', 'Last hit')} </span>
             {d.lethal ? (
               <>
                 <Player r={r} id={d.lethal.src} />
@@ -1390,10 +1366,7 @@ function Tanks(c: Active) {
         </>
       )}
       <TankHistory {...c} />
-      <h4>
-        {t('暗影打击 · 交接记录', 'Shadow Strike · swaps')}
-        <small>{t('减益期间观察到的事件', 'Events during the debuff')}</small>
-      </h4>
+      <h4>{t('暗影打击 · 交接记录', 'Shadow Strike · swaps')}</h4>
       {p.windows.length ? (
         <Grid
           labels={[
@@ -1439,12 +1412,6 @@ function Tanks(c: Active) {
       ) : (
         <Note>{t('未见减甲光环生效。', 'No observed armor debuff.')}</Note>
       )}
-      <Note>
-        {t(
-          '减益时长以光环记录为准，缺少移除记录时最多统计 14 秒。仅凭日志缺失，无法判断是否施放过嘲讽或治疗。',
-          'Debuffs use aura events, capped at 14s if removal is missing. Missing taunts or heals do not prove a missed cast.',
-        )}
-      </Note>
       <div className="sy-caption">
         <Go run={() => c.open('control')}>{t('核对控制', 'Check stuns')}</Go>
         <Go run={() => c.open('orbs')}>{t('核对接球', 'Check soaks')}</Go>

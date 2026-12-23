@@ -10,7 +10,7 @@
     linear-gradient(to right, var(--panel) var(--rail), transparent var(--rail)), var(--ground);
 }
 .app[data-layout='compact'] {
-  --rail: 72px;
+  --rail: 84px;
   --gutter: 24px;
 }
 .app[data-layout='top'] {
@@ -205,7 +205,7 @@ nav.rail-entries,
 .workspace-rail .home-recent-row {
   min-height: 51px;
   padding: 6px 8px;
-  gap: 8px;
+  gap: 8px var(--space-3);
   border-radius: var(--radius-md);
 }
 .workspace-rail .home-recent-row[aria-current='true'] {
@@ -227,6 +227,10 @@ nav.rail-entries,
 .workspace-rail .home-outcome b {
   font-size: 12px;
   font-weight: 520;
+  max-width: 5em;
+  white-space: normal;
+  word-break: keep-all;
+  text-align: right;
 }
 .workspace-rail .home-recent-row:before,
 .workspace-rail .home-recent-name small :is(span, i),
@@ -244,16 +248,23 @@ nav.rail-entries,
   padding: 16px 0 4px;
   flex-direction: column;
 }
-[data-layout='compact'] .brand-type,
-[data-layout='compact'] .rail-entries span {
+[data-layout='compact'] .brand-type {
   display: none;
+}
+[data-layout='compact'] .workspace-rail {
+  padding-inline: 8px;
 }
 [data-layout='compact'] .brand-home img {
   width: 44px;
 }
 [data-layout='compact'] .rail-entries button {
+  flex-direction: column;
   justify-content: center;
+  gap: 4px;
+  min-height: 48px;
   padding: 0;
+  font-size: 12px;
+  line-height: 1.2;
 }
 [data-layout='compact'] .rail-toggle {
   width: 100%;
@@ -377,6 +388,10 @@ nav.rail-entries,
   .rail-entries button {
     min-height: 36px;
   }
+  [data-layout='compact'] .rail-entries button {
+    gap: 2px;
+    min-height: 42px;
+  }
   .rail-options,
   nav.rail-entries,
   .workspace-rail .home-recent {
@@ -386,8 +401,19 @@ nav.rail-entries,
     min-height: 45px;
   }
 }
+/* Low windows list fewer recent fights, so that saving and help stay in view. */
+@media (max-height: 908px) {
+  .workspace-rail .home-recent-row:nth-child(n + 5) {
+    display: none;
+  }
+}
+@media (min-height: 801px) and (max-height: 855px), (max-height: 733px) {
+  .workspace-rail .home-recent-row:nth-child(n + 4) {
+    display: none;
+  }
+}
 
-/* Narrow windows use one navigation row. Scroll only the five report destinations. */
+/* Narrow windows use one navigation row. Scroll only the report destinations. */
 [data-layout='top'] .workspace-header {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -604,7 +630,8 @@ nav.rail-entries,
   outline-offset: -4px;
 }
 .app button.gold:focus-visible,
-.app .replay-cta:focus-visible,
+.app .review-cta:focus-visible,
+.app .banner-actions:not(.of-wipe) .replay-cta:focus-visible,
 .app .replay .play:focus-visible {
   outline-color: var(--on-accent);
   outline-offset: -4px;

@@ -111,7 +111,7 @@ try {
     await at('.raid-member').waitFor()
     await click('.record-tabs .supplies')
     await shoot('supplies', '.su-track i')
-    await page.locator('header nav button').nth(2).click()
+    await click('header nav [data-page=review]')
     await page.locator('.co-nav button').nth(1).click()
     await click('.co-skill details[open] summary')
     await shoot('review', '.co-event-main')

@@ -9,7 +9,16 @@ import { GuideStrip } from './Strategy.tsx'
 import { AuraPanel } from './Auras.tsx'
 import { englishTerm, language } from './locale.ts'
 import { traditional } from './traditional.ts'
-import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import {
   ArrowLeft,
   ChevronsUpDown,
@@ -19,6 +28,7 @@ import {
   Check,
   Clock3,
   Calendar,
+  GitCompareArrows,
   UsersRound,
   HeartPulse,
   Skull,
@@ -26,6 +36,7 @@ import {
   Sparkles,
   FlaskConical,
   Shield,
+  ShieldAlert,
   ShieldX,
   Shirt,
   Wind,
@@ -41,21 +52,34 @@ import {
   classes,
   clock,
   dayOf,
+  describe,
   fightLength,
+  fightName,
   fmt,
   barColor,
   nameColor,
-  results,
+  resultName,
   shieldNote,
   type Roster,
 } from './analysis.ts'
 import { raidTheme, raidName, bossIcon, classIcon } from './art.ts'
 import { BossList, InstanceArt } from './InstanceBook.tsx'
 import { abilityName } from './abilityNames.ts'
-import { bossHealth, damageTargets, enemyShields, groupsFor, teamProfile } from './summary.ts'
-import type { Metric, Fight } from './model.ts'
+import {
+  bossHealth,
+  contribution,
+  damageTargets,
+  enemyShields,
+  groupsFor,
+  teamProfile,
+} from './summary.ts'
+import { progressLine, progressNote, progressOf } from './progress.ts'
+import type { Metric, Fight, LogEvent } from './model.ts'
 import type { Query } from './finder.ts'
 import { PlayerReport, RaidRecords } from './PlayerReport.tsx'
+import { watchDeath, type Seek } from './watch.ts'
+import { crowdLabel, crowdNames, crowds } from './crowds.ts'
+import { DeathList } from './DeathList.tsx'
 import { supportEvents } from './playerStats.ts'
 
 type Section = RaidSection | 'loadout'
@@ -140,16 +164,33 @@ export const Masthead = memo(function Masthead({
   library,
   demo,
   overview,
+  low,
   replay,
+  review,
+  compare,
   back,
-}: { back?: () => void; demo: boolean; overview: boolean; replay: () => void } & Common) {
+  fromNight,
+}: {
+  back?: () => void
+  fromNight?: boolean
+  demo: boolean
+  overview: boolean
+  /** The window is low, so that every page gets the flat banner. */
+  low: boolean
+  replay: () => void
+  review: () => void
+  compare?: () => void
+} & Common) {
   const siblings = useMemo(() => groupsFor(f, all).find((g) => g.includes(f)) || [f], [f, all])
+  const reached = useMemo(() => progressOf(siblings), [siblings])
+  const reach = reached.get(f.id)
+  const en = language()
   const count = all.reduce((n, b) => n + Number(b.result !== 'pack'), 0)
   const zones = raidName(f)
   return (
     <div
       className={
-        'raid-banner realm-' + raidTheme(f) + (overview ? ' wide-banner' : ' small-banner')
+        'raid-banner realm-' + raidTheme(f) + (overview && !low ? ' wide-banner' : ' small-banner')
       }
     >
       <InstanceArt zone={zones} wide />
@@ -178,13 +219,18 @@ export const Masthead = memo(function Masthead({
             {demo && <em>演示战斗</em>}
           </div>
           <div className="boss-name">
-            <button onClick={library} title={f.name}>
-              <h1>{f.name}</h1>
+            <button onClick={library} title={fightName(f)}>
+              <h1>{fightName(f)}</h1>
             </button>
             <span className={'raid-result ' + f.result}>
               {f.result === 'kill' ? <Check /> : f.result === 'wipe' ? <X /> : <Target />}
-              {results[f.result]}
+              {resultName(f)}
             </span>
+            {reach && (
+              <span className="raid-reach" title={progressNote(reach, en)}>
+                {progressLine(reach, en)}
+              </span>
+            )}
           </div>
           <div className="when">
             <span>
@@ -204,29 +250,52 @@ export const Masthead = memo(function Masthead({
                   value={f.id}
                   onChange={(e) => pick(e.target.value)}
                 >
-                  {siblings.map((b, i) => (
-                    <option key={b.id} value={b.id}>
-                      第 {i + 1} {language() ? '' : '次'}　{results[b.result]}　
-                      {fightLength(b.duration)}　{dayOf(b.started, 5)} {b.started.slice(11, 19)}
-                    </option>
-                  ))}
+                  {siblings.map((b, i) => {
+                    const p = reached.get(b.id)
+                    return (
+                      <option key={b.id} value={b.id} title={p && progressNote(p, en)}>
+                        第 {i + 1} {en ? '' : '次'}　{resultName(b)}
+                        {'　' + (p ? progressLine(p, en) + '　' : '') + fightLength(b.duration) + '　'}
+                        {dayOf(b.started, 5)} {b.started.slice(11, 19)}
+                      </option>
+                    )
+                  })}
                 </select>
               </label>
+            )}
+            {compare && (
+              <button className="pull-compare" onClick={compare}>
+                <GitCompareArrows />
+                {en ? 'Compare with previous' : '和上一次对比'}
+              </button>
             )}
           </div>
         </div>
         <div className="grow" />
         {back && (
-          <button className="summary-back" onClick={back}>
+          <button
+            className="summary-back"
+            title={fromNight ? undefined : en ? 'Back to details (Esc)' : '返回明细 (Esc)'}
+            aria-keyshortcuts={fromNight ? undefined : 'Escape'}
+            onClick={back}
+          >
             <ArrowLeft />
-            返回明细
+            {!fromNight ? '返回明细' : en ? 'Back to night' : '返回今晚'}
           </button>
         )}
         {overview && (
-          <button className="replay-cta" onClick={replay}>
-            <Play fill="currentColor" />
-            战斗回放
-          </button>
+          <div className={'banner-actions' + (f.result === 'wipe' ? ' of-wipe' : '')}>
+            {f.result === 'wipe' && (
+              <button className="review-cta" onClick={review}>
+                <ShieldAlert />
+                {en ? 'Review wipe' : '去机制复盘'}
+              </button>
+            )}
+            <button className="replay-cta" onClick={replay}>
+              <Play fill="currentColor" />
+              站位回放
+            </button>
+          </div>
         )}
       </div>
     </div>
@@ -241,9 +310,18 @@ function Trend({
   data: ReturnType<typeof teamProfile>
   m: Metric
   r: Roster
-  seek: (n: number) => void
+  seek: Seek
 }) {
   const [hover, track] = useState<number>()
+  const graph = useRef<HTMLDivElement>(null)
+  const [width, measure] = useState(0)
+  useLayoutEffect(() => {
+    // A hidden report has no width. Keep the last one.
+    const observer = new ResizeObserver(([entry]) => measure((w) => entry.contentRect.width || w))
+    observer.observe(graph.current!)
+    return () => observer.disconnect()
+  }, [])
+  const [open, show] = useState<{ list: LogEvent[]; mark: HTMLElement }>()
   const path = useMemo(() => {
     const b = data.buckets,
       peak = Math.max(1, ...b)
@@ -273,7 +351,8 @@ function Trend({
       </div>
       <div
         className="graph"
-        title="点击图表，跳至此时的战斗回放"
+        ref={graph}
+        title="点击图表，跳至此时的站位回放"
         onPointerMove={(e) => track(fraction(e))}
         onPointerLeave={() => track(undefined)}
       >
@@ -341,29 +420,39 @@ function Trend({
             <small key={i}>{clock((data.duration * i) / 6)}</small>
           ))}
         </div>
-        {r.deaths.map((e, i) => (
-          <button
-            key={i}
-            className="loss-tick"
-            style={{ left: Math.min(100, (e.t / data.duration) * 100) + '%' }}
-            title={r.name(e.dst) + ' · ' + clock(e.t, true) + ' 阵亡'}
-            onClick={(ev) => {
-              ev.stopPropagation()
-              seek(e.t)
-            }}
-          >
-            <Skull />
-          </button>
-        ))}
+        {crowds(r.deaths, data.duration, width).map((list, i) => {
+          const [e] = list
+          const many = list.length > 1
+          return (
+            <button
+              key={i}
+              className={many ? 'loss-tick is-crowd' : 'loss-tick'}
+              style={{ left: Math.min(100, (e.t / data.duration) * 100) + '%' }}
+              title={many ? crowdNames(list, r) : clock(e.t, true) + '　' + describe(e, r)}
+              aria-label={many ? crowdLabel(list) : undefined}
+              aria-haspopup={many || undefined}
+              onClick={(ev) => {
+                ev.stopPropagation()
+                if (many) show({ list, mark: ev.currentTarget })
+                else watchDeath(seek, r, e)
+              }}
+            >
+              {many ? <b>{list.length}</b> : <Skull />}
+            </button>
+          )
+        })}
         {hover !== undefined && (
           <div className="cross" style={{ left: hover * 100 + '%' }}>
             <span style={hover > 0.5 ? { right: 9 } : { left: 9 }}>
-              {clock(hover * data.duration)}　{speedText.format(data.buckets[idx])} {units[m]}　·　
+              {clock(hover * data.duration)}　{speedText.format(data.buckets[idx])} {units[m]} ·{' '}
               {data.step.toFixed(1)} 秒均值
             </span>
           </div>
         )}
       </div>
+      {open && (
+        <DeathList {...open} r={r} pick={(e) => watchDeath(seek, r, e)} close={() => show(undefined)} />
+      )}
     </div>
   )
 }
@@ -383,7 +472,7 @@ function DamageFocus({
   health: ReturnType<typeof bossHealth>
   shields: ReturnType<typeof enemyShields>
   r: Roster
-  seek: (t: number, follow?: string) => void
+  seek: Seek
   pools: boolean
 }) {
   const en = language()
@@ -452,13 +541,13 @@ function DamageFocus({
           <p>
             {health.events.length
               ? en
-                ? 'Full pull. Net damage subtracts effective healing received by the boss. Select a heal to replay the preceding 3 seconds.'
-                : '按整场统计首领本体伤害，扣除首领收到的有效治疗。点击一笔回血，从发生前 3 秒开始回放。'
+                ? 'Damage to the boss minus the healing it received.'
+                : '对首领的伤害减去首领收到的治疗。'
               : en
                 ? 'No effective boss healing was recorded in this pull.'
                 : '这次尝试没有记录到首领收到的有效治疗。'}
             {shields.length > 0 &&
-              (en ? ' Net boss damage leaves out damage to shields.' : '首领净伤害不含打盾伤害。')}
+              (en ? ' Damage to shields is left out.' : '不含打在护盾上的伤害。')}
           </p>
           <div>
             {health.events.map((e, i) => (
@@ -540,14 +629,15 @@ function Standings({
   r: Roster
   metric: Metric
   choose: (id: string) => void
-  seek: (t: number, follow?: string) => void
+  seek: Seek
   selected: string
   select: (key: string) => void
 }) {
-  type Column = 'rate' | 'total' | 'crits' | 'special'
+  type Column = 'share' | 'rate' | 'total' | 'shield' | 'crits' | 'special'
+  const heal = m === 'heal'
   const [word, filter] = useState('')
   const [{ sort, ascending }, order] = useState<{ sort: Column; ascending: boolean }>({
-    sort: 'rate',
+    sort: heal ? 'share' : 'rate',
     ascending: false,
   })
   const scope = useMemo(
@@ -561,10 +651,18 @@ function Standings({
   const data = useMemo(() => teamProfile(f, r, m, target), [f, r, m, target])
   const bossDamage = m === 'damage' && !target && f.result !== 'pack'
   const special = (row: (typeof data.rows)[number]) =>
-    bossDamage ? row.boss : m === 'heal' ? row.excess : row.peak
+    bossDamage ? row.boss : heal ? row.excess : row.peak
   const crit = (row: (typeof data.rows)[number]) => (row.hits ? row.crits / row.hits : 0)
   const value = (row: (typeof data.rows)[number]) =>
-    sort === 'crits' ? crit(row) : sort === 'special' ? special(row) : row.total
+    sort === 'crits'
+      ? crit(row)
+      : sort === 'special'
+        ? special(row)
+        : sort === 'shield'
+          ? row.shield
+          : sort === 'share'
+            ? contribution(row, m)
+            : row.total
   const rows = data.rows
     .filter(({ actor }) => {
       const label = r.name(actor.id)
@@ -578,10 +676,7 @@ function Standings({
       return (ascending ? 1 : -1) * (value(a) - value(b))
     })
   const en = language()
-  const scale = en
-    ? 'Bars compare to the leader. Shares use the team total.'
-    : '条长对比最高值，占比按团队总量计算'
-  function column(id: Column, title: string) {
+  function column(id: Column, title: ReactNode) {
     const active = id === sort
     const AscOrDesc = ascending ? ArrowUpNarrowWide : ArrowDownWideNarrow
     const direction =
@@ -610,7 +705,10 @@ function Standings({
       </button>
     )
   }
-  const top = data.rows[0]?.total || 1
+  const sums = data.rows.map((row) => contribution(row, m))
+  const top = Math.max(1, ...sums)
+  const whole = sums.reduce((n, v) => n + v, 0) || 1
+  const rowClass = 'raid-row' + (heal ? ' with-shield' : '')
   return (
     <>
       {scope && (
@@ -637,7 +735,6 @@ function Standings({
           </small>
         </h2>
         <div className="grow" />
-        <small className="roster-scale">{scale}</small>
         <label className="roster-search">
           <Search />
           <input
@@ -653,11 +750,16 @@ function Standings({
           )}
         </label>
       </div>
-      <div className="raid-row raid-label">
+      <div className={rowClass + ' raid-label'}>
         <span>成员</span>
-        <span>{m === 'damage' ? '伤害占比' : m === 'taken' ? '承伤占比' : '治疗占比'}</span>
+        {heal ? (
+          column('share', en ? 'Share with shields' : <span>含盾<wbr />占比</span>)
+        ) : (
+          <span>{m === 'damage' ? '伤害占比' : '承伤占比'}</span>
+        )}
         {column('total', m === 'damage' ? '总伤害' : labels[m])}
-        {column('special', bossDamage ? '首领伤害' : m === 'heal' ? '过量治疗' : '单次峰值')}
+        {heal && column('shield', en ? 'Shields' : '护盾')}
+        {column('special', bossDamage ? '首领伤害' : heal ? '过量治疗' : '单次峰值')}
         {column('crits', '暴击率')}
         {column('rate', units[m])}
         <span />
@@ -670,19 +772,19 @@ function Standings({
         return (
           <button
             key={a.id}
-            className="raid-row raid-member"
+            data-member={a.id}
+            className={rowClass + ' raid-member'}
             style={{ '--ink': barColor(a) } as CSSProperties}
             title={
               name +
               ' · ' +
               (klass || '未知职业') +
-              ' · 点击查看个人明细' +
               (row.pet ? ' · 包含召唤物 ' + fmt(row.pet) : '') +
               (!row.shield
                 ? ''
-                : m === 'damage'
-                  ? ' · ' + shieldNote(row.shield)
-                  : ' · 另有护盾吸收 ' + fmt(row.shield))
+                : heal
+                  ? (en ? ' · with shields ' : ' · 含护盾 ') + fmt(contribution(row, m))
+                  : ' · ' + shieldNote(row.shield))
             }
             onClick={() => choose(a.id)}
           >
@@ -692,13 +794,17 @@ function Standings({
                 {name}
               </b>
             </span>
-            <span className="raid-contrib" title={scale}>
+            <span className="raid-contrib">
               <span>
-                <i style={{ width: (row.total / top) * 100 + '%' }} />
+                <i style={{ width: (100 * row.total) / top + '%' }} />
+                {heal && row.shield > 0 && (
+                  <i className="is-shield" style={{ width: (100 * row.shield) / top + '%' }} />
+                )}
               </span>
-              <small>{((100 * row.total) / (data.total || 1)).toFixed(1)}%</small>
+              <small>{((100 * contribution(row, m)) / whole).toFixed(1)}%</small>
             </span>
             <span>{fmt(row.total)}</span>
+            {heal && <span>{fmt(row.shield)}</span>}
             <span>{fmt(special(row))}</span>
             <span>{row.hits ? (100 * crit(row)).toFixed(1) + '%' : '—'}</span>
             <strong>{speedText.format(row.total / data.duration)}</strong>
@@ -707,19 +813,7 @@ function Standings({
         )
       })}
       {!rows.length && <div className="empty">未找到匹配的成员</div>}
-      <div className="board-note">
-        <span className="roster-scale">{scale}</span>
-        {target
-          ? language()
-            ? 'Share of damage to this target only. DPS uses full duration. Open a member for all targets.'
-            : '占比按当前目标计算，每秒伤害按整场时长计算。点成员查看全部目标明细'
-          : '点击任一成员查看个人明细　·　按整场时长计算'}
-        {m === 'damage'
-          ? '，包含可归属的召唤物'
-          : m === 'heal'
-            ? '，有效治疗扣除过量，吸收单列'
-            : ''}
-      </div>
+      {heal && <div className="board-note">{en ? 'HPS without shields' : '秒疗不含护盾'}</div>}
     </>
   )
 }
@@ -732,7 +826,7 @@ export const RaidHome = memo(
       onHold: (active: boolean) => void
       request?: { pull: string; who?: string; section: Section }
       consumed: () => void
-      seek: (t: number, follow?: string) => void
+      seek: Seek
       find: (q: Query) => void
       hidden: boolean
     },
@@ -916,7 +1010,16 @@ export const RaidHome = memo(
               supplies={() => open('supplies')}
               loadout={() => open('loadout')}
               select={choose}
-              back={() => choose('')}
+              back={() => {
+                choose('')
+                // Keyboard users go on from the member they looked at.
+                requestAnimationFrame(() =>
+                  (
+                    document.querySelector<HTMLElement>(`[data-member="${CSS.escape(actor.id)}"]`) ??
+                    document.querySelector<HTMLElement>('.record-tabs [aria-pressed="true"]')
+                  )?.focus({ preventScroll: true }),
+                )
+              }}
               seek={(t) => seek(t, actor.samples.length ? actor.id : undefined)}
               find={find}
             />

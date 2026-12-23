@@ -45,6 +45,7 @@ import {
   metrics,
   fmt,
   clock,
+  describe,
   labels,
   units,
   atOrBefore,
@@ -91,6 +92,7 @@ import { language } from './locale.ts'
 import type { FloorLayer } from './terrain.ts'
 import { classIcon, bossIcon, raidTheme, spellIcon } from './art.ts'
 import type { Fight, Actor, Metric } from './model.ts'
+import type { Seek } from './watch.ts'
 
 export const symbols = { damage: Swords, heal: HeartPulse, taken: Shield }
 export function Badge({ a }: { a: Actor }) {
@@ -115,7 +117,7 @@ export function Badge({ a }: { a: Actor }) {
     </span>
   )
 }
-export type Replay = { f: Fight; r: Roster; t: number; seek: (n: number) => void }
+export type Replay = { f: Fight; r: Roster; t: number; seek: Seek }
 type Controls = Replay & {
   initialCamera?: string
   focus: string
@@ -405,8 +407,9 @@ export function Battle({
       else setTool('')
       setAim(null)
     }
-    window.addEventListener('keydown', leave)
-    return () => window.removeEventListener('keydown', leave)
+    // On the document, so that it comes before the page's own use of Esc on the window.
+    document.addEventListener('keydown', leave)
+    return () => document.removeEventListener('keydown', leave)
   }, [tool, pending])
   const events = useMemo(() => {
     const deaths = new Set(r.deaths)
@@ -1080,7 +1083,16 @@ export function Battle({
         {!count && (
           <div className="waiting">
             {!bounds ? (
-              '未记录坐标，仍可播放时间轴与团队统计'
+              <>
+                <p>{english ? 'This log has no position data.' : '这场日志没有站位数据。'}</p>
+                {!f.advanced && (
+                  <p>
+                    {english
+                      ? 'Turn on Advanced Combat Logging in the game’s System settings and record again.'
+                      : '在游戏的系统设置里打开「高级战斗日志」后重新记录。'}
+                  </p>
+                )}
+              </>
             ) : t < samples.first ? (
               <button onClick={() => seek(samples.first)}>
                 跳到首次坐标　{clock(samples.first, true)}
@@ -1117,7 +1129,7 @@ export function Battle({
               {cueIcon && <img alt="" src={cueIcon} />}
               <span>
                 {cue.kind === 'death'
-                  ? r.name(cue.dst) + ' 阵亡'
+                  ? describe(cue, r)
                   : kinds[cue.kind] +
                     ' · ' +
                     cue.spell +

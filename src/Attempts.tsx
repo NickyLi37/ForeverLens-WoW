@@ -5,14 +5,13 @@ import {
   ChartNoAxesCombined,
   Clock3,
   GitCompareArrows,
-  Info,
   Search,
   Skull,
   TriangleAlert,
 } from 'lucide-react'
 import type { Fight } from './model.ts'
-import { clock, dayOf, fmt, results } from './analysis.ts'
-import { language, localName } from './locale.ts'
+import { clock, dayOf, fightName, fmt, resultName } from './analysis.ts'
+import { language, t } from './locale.ts'
 import { abilityName } from './abilityNames.ts'
 import { BossHealth, type SeekAttempt } from './BossHealth.tsx'
 import {
@@ -28,6 +27,8 @@ import {
 export type AttemptProps = {
   f: Fight
   all: Fight[]
+  /** The attempt to compare with at first, otherwise the nearest one. */
+  against?: string
   hidden: boolean
   pick: (id: string) => void
   seek: SeekAttempt
@@ -58,12 +59,10 @@ const title: Record<AttemptTab | 'deaths', string> = {
   casts: '首领施法',
   deaths: '阵亡过程',
 }
-const hints: Record<AttemptTab, string> = {
-  taken: '按两场战斗的承伤差距从大到小排列，列出承伤、命中次数和受影响人数。',
-  targets: '同类目标合并统计。百分比按本场所选时段的团队总伤害计算，目标数只包含受到伤害的单位。',
+const hints: Partial<Record<AttemptTab, string>> = {
+  targets: '百分比按所选时段的团队总伤害计算。',
   mechanics:
-    '统计首领技能和环境造成的非近战伤害，以及敌方减益。持续伤害每跳计一次，躲不开的也算，坠落不计入。',
-  casts: '仅统计首领成功施放的技能，列出总次数与首次施放时间。',
+    '首领技能和环境造成的非近战伤害，以及敌方减益。持续伤害每跳计一次，躲不开的也算。',
 }
 function Flag({ letter }: { letter: 'A' | 'B' }) {
   return <span className={'at-flag at-' + letter}>{letter}</span>
@@ -73,10 +72,10 @@ function Intro({ s, letter }: { s: PullSnapshot; letter: 'A' | 'B' }) {
     <div className="at-intro">
       <Flag letter={letter} />
       <strong>
-        {letter === 'A' ? '当前' : '参照'} · {results[s.f.result]}
+        {letter === 'A' ? '当前' : '参照'} · {resultName(s.f)}
       </strong>
       <time>{stamp(s.f)}</time>
-      <span>{s.players.length} 人</span>
+      <span>{s.players.length + ' 人'}</span>
       <span title="统计时长 / 本次日志时长">
         <Clock3 />
         {s.to < s.f.duration ? '取前 ' + shortTime(s.to) + ' / ' : ''}
@@ -153,8 +152,8 @@ function Stats({ first, second, seek }: Pair & { seek: SeekAttempt }) {
           })}
           <small>
             {language()
-              ? 'Net boss damage is damage to boss health minus effective boss healing. Bars compare absolute values per row. Counts are never normalized.'
-              : '首领净伤害为本体伤害扣除首领实收治疗。条形长度按同行绝对值比较，次数始终显示原值。'}
+              ? 'Net boss damage = damage to the boss − healing it received'
+              : '首领净伤害 = 对首领的伤害 − 首领收到的治疗'}
           </small>
         </>
       )}
@@ -180,7 +179,10 @@ function Deaths({ s, letter }: { s: PullSnapshot; letter: 'A' | 'B' }) {
   return (
     <div>
       <div className="at-death-head">
-        <Flag letter={letter} /> {s.deaths.length} 人次
+        <Flag letter={letter} />{' '}
+        {language()
+          ? s.deaths.length + (s.deaths.length === 1 ? ' death' : ' deaths')
+          : s.deaths.length + ' 人次'}
       </div>
       {s.deaths.map((d, i) => (
         <div className="at-death" key={i}>
@@ -251,13 +253,13 @@ function Mechanics({ first, second }: Pair) {
             <Deaths s={first} letter="A" />
             <Deaths s={second} letter="B" />
           </div>
-          <small>对比两场战斗中阵亡前 8 秒的承伤、治疗和护盾吸收。匿名编号仅在单场内有效。</small>
+          <small>数字为阵亡前 8 秒内的合计。</small>
         </>
       ) : (
         <>
           <div className="at-skill at-legend">
             <span>
-              {targets ? '目标 ·' : '技能 ·'} {found.length} 项
+              {(targets ? '目标 · ' : '技能 · ') + found.length + ' 项'}
             </span>
             <span>当前 A</span>
             <span>参照 B</span>
@@ -282,7 +284,10 @@ function Mechanics({ first, second }: Pair) {
               </p>
             )}
           </div>
-          <small>{hints[tab]}「—」表示未记录，计算差值时按 0 计。</small>
+          <small>
+            {hints[tab]}
+            {language() ? ' ' : ''}「—」表示未记录，计算差值时按 0 计。
+          </small>
         </>
       )}
     </div>
@@ -322,9 +327,9 @@ function RecoveryDifference({ first, second }: Pair) {
   )
 }
 
-export function Attempts({ f, all, hidden, pick, seek }: AttemptProps) {
+export function Attempts({ f, all, against = '', hidden, pick, seek }: AttemptProps) {
   const { list, duplicates, skipped, reference } = useMemo(() => candidates(f, all), [f, all])
-  const [choice, choose] = useState('')
+  const [choice, choose] = useState(against)
   const [common, align] = useState(true)
   const periodStrip = useNavStrip<HTMLDivElement>(String(common))
   const b = list.find((g) => g.id === choice) || reference
@@ -365,7 +370,7 @@ export function Attempts({ f, all, hidden, pick, seek }: AttemptProps) {
             <select aria-label="选择参照战斗" value={b.id} onChange={(e) => choose(e.target.value)}>
               {list.map((g) => (
                 <option value={g.id} key={g.id}>
-                  {stamp(g)} · {results[g.result]} · {shortTime(g.duration)} · {g.size} 人
+                  {stamp(g)} · {resultName(g)} · {shortTime(g.duration)} · {g.size} 人
                 </option>
               ))}
             </select>
@@ -395,25 +400,18 @@ export function Attempts({ f, all, hidden, pick, seek }: AttemptProps) {
             : !isAttempt(f)
               ? '本场缺少完整战斗片段，请切换到其他包含有效事件的尝试。'
               : language()
-                ? 'Only one valid pull of ' + localName(f.name) + ' so far. Import another pull on this boss to compare.'
-                : '目前只找到一次「' + f.name + '」的有效尝试，再导入一次同首领的战斗即可对比。'}
+                ? 'Only one valid pull of ' + fightName(f) + ' so far. Import another pull on this boss to compare.'
+                : '目前只找到一次「' + t(fightName(f)) + '」的有效尝试，再导入一次同首领的战斗即可对比。'}
         </div>
       )}
-      <div className="at-foot">
-        <Info />
-        {pair
-          ? common
-            ? '从开战起比较前 ' + shortTime(pair.first.to) + '。'
-            : '按各自记录比较，时长不同会影响总量。'
-          : ''}
-        仅对照团队数据，不给成员评分。
-        {!!notes.length && (
+      {pair && !!notes.length && (
+        <div className="at-foot">
           <span>
             <TriangleAlert />
             {notes.join(' · ')}
           </span>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   )
 }

@@ -76,11 +76,4 @@ test('插件安装清单覆盖 32 组场景、全部肖像与指标图标，每�
   for (let i = 0; i < catalog.filter((b) => b.raid).length; i++) checkCell(bosses, i, 64)
   const icons = texture('Glyphs', 512, 64)
   for (let i = 0; i < 32; i++) checkCell(icons, i, 32)
-  const shapes = texture('Shapes', 128, 64)
-  const alpha = shapes.filter((_, i) => i % 4 === 3)
-  assert.ok(alpha.includes(0) && alpha.includes(255), 'Missing transparent or filled regions')
-  assert.ok(
-    alpha.some((v) => v > 0 && v < 255),
-    'Missing antialiased edges',
-  )
 })

@@ -2,7 +2,18 @@ import type { Book } from './storage.ts'
 import type { Parsed, Fight } from './model.ts'
 import type { Notebook } from './reviewMetrics.ts'
 import { carryDecisions } from './reviewArchive.ts'
-export type Feed = { file: string; book: Parsed; fresh: string[]; reset: boolean }
+export type Feed = {
+  file: string
+  book: Parsed
+  fresh: string[]
+  reset: boolean
+  /** How many bytes of the file had been read by then. */
+  read?: number
+  /** Read on request from an earlier log, not from the one being followed. */
+  history?: true
+  /** Written before the followed log was opened, and part of its first reading. */
+  opening?: true
+}
 export type LiveInfo = {
   state:
     | 'off'
@@ -12,9 +23,13 @@ export type LiveInfo = {
     | 'active'
     | 'settling'
     | 'ready'
+    | 'unmade'
     | 'missing'
     | 'blocked'
     | 'invalid'
+    | 'newer'
+    | 'older'
+    | 'headless'
     | 'oversize'
     | 'error'
   file: string
@@ -44,22 +59,35 @@ export type DesktopOptions = {
   briefKey: string
   mainOK: boolean
   briefOK: boolean
+  textSize: number
+  /** A newer desktop version that the installed addon names, or empty. */
+  newVersion: string
   addon:
     | { state: 'missing' | 'unavailable'; version: string }
-    | { state: 'current'; version: string; edition?: 'store'; backup?: string }
-    | { state: 'newer'; version: string; expectedVersion: string }
-    | { state: 'older'; version: string; expectedVersion: string; edition?: 'store' }
+    | { state: 'current'; version: string; backup?: string }
+    | { state: 'newer' | 'older'; version: string; expectedVersion: string }
     | {
         state: 'different'
         version: string
         file?: string
-        mixed?: true
         unreadable?: true
       }
   locale: string
 }
 export type DesktopState = { options: DesktopOptions; info: LiveInfo; generation: number }
 export type HostMessage = DesktopState & { compressed?: string }
+/** A combat log of the chosen folder. */
+export type LogFile = { file: string; size: number; changed: number }
+/** Progress and fights of one earlier log. */
+export type LogMessage = { info: LiveInfo; compressed?: string }
+export type LogRow = LogFile & {
+  state: 'new' | 'reading' | 'read' | 'failed'
+  followed: boolean
+  progress: number
+  bosses: number
+  /** A boss is being fought in it, or its fight is about to appear. */
+  engaged: boolean
+}
 export type ViewTarget = 'summary' | 'battle' | 'review'
 export type RaidSection =
   | 'damage'
@@ -78,10 +106,19 @@ export type BriefLink = {
   section?: RaidSection
 }
 
+// Without its end marker a pull is shown as far as it is known, and may still go on.
+const unsettled = (f: Fight) => f.result === 'partial' || !!f.inferred
+// Trash has no marker either. Its record can be cut off by the end of what was written so far.
+const grew = (f: Fight, last: Fight) =>
+  f.duration > last.duration || f.events.length > last.events.length
 export function combineFiles(books: Book[], updates: Feed[], notebook?: Notebook) {
   const files = new Map(books.map((b) => [b.file, b]))
   let ready: Fight | undefined
   for (const u of updates) {
+    // The last update of a finished log can be nothing but the time it ended.
+    const known = files.get(u.file)
+    if (known && !u.book.fights.length)
+      files.set(u.file, { ...known, recordings: u.book.recordings, read: u.read ?? known.read })
     if (u.book.project !== 18 || u.book.version !== 22 || !u.book.fights.length) continue
     const before = files.get(u.file)
     const old = u.reset ? undefined : before
@@ -91,7 +128,7 @@ export function combineFiles(books: Book[], updates: Feed[], notebook?: Notebook
     for (const f of u.book.fights) {
       const last = byId.get(f.id)
       if (
-        (!last || last.result === 'partial') &&
+        (!last || unsettled(last)) &&
         u.fresh.includes(f.id) &&
         (f.result === 'kill' || f.result === 'wipe') &&
         (!ready || ready.started <= f.started)
@@ -100,7 +137,15 @@ export function combineFiles(books: Book[], updates: Feed[], notebook?: Notebook
       // A late LANDED event can correct the killing blow in place, with
       // exactly the same number of events. Prefer the latest completed
       // snapshot without announcing it as a second kill.
-      if (!last || last.result === 'partial' || f.result !== 'partial') byId.set(f.id, f)
+      // An earlier log read again only replaces what has grown since, and leaves the
+      // rulings on everything else alone.
+      if (
+        !last ||
+        (u.history
+          ? grew(f, last) || (unsettled(last) && !unsettled(f))
+          : unsettled(last) || !unsettled(f))
+      )
+        byId.set(f.id, f)
       for (const a of f.actors) if (a.kind === 'player' && a.spec) specs.set(a.id, a.spec)
     }
     // The first boss often supplies class IDs for trash fights from earlier in
@@ -118,6 +163,7 @@ export function combineFiles(books: Book[], updates: Feed[], notebook?: Notebook
     const book: Book = {
       ...u.book,
       file: u.file,
+      read: u.read ?? before?.read,
       lines: Math.max(old?.lines || 0, u.book.lines),
       fights,
       warnings: [...new Set([...(old?.warnings || []), ...u.book.warnings])].filter(
@@ -130,6 +176,53 @@ export function combineFiles(books: Book[], updates: Feed[], notebook?: Notebook
   const updated = [...files.values()]
   const selected = ready && files.get(ready.file)?.fights.find((f) => f.id === ready?.id)
   return { books: updated, ready: selected }
+}
+
+/** The log itself cannot be used, whatever is done about the folder. */
+export const unusable = (state: LiveInfo['state']) =>
+  ['invalid', 'newer', 'older', 'headless', 'oversize'].includes(state)
+export const failed = (state: LiveInfo['state']) =>
+  unusable(state) || ['blocked', 'missing', 'error'].includes(state)
+/** The logs of the folder and what is known about each. `seen` holds the last state of a log. */
+export function logRows(
+  logs: LogFile[],
+  books: Book[],
+  seen: Record<string, LiveInfo>,
+  live: LiveInfo,
+): LogRow[] {
+  return logs.map((log) => {
+    const followed = log.file === live.file
+    const info = followed ? live : seen[log.file]
+    const book = books.find((b) => b.file === log.file)
+    const size = followed ? Math.max(log.size, live.total) : log.size
+    // Nothing follows this log, and it holds more than was read of it.
+    const known = info?.total ?? book?.read
+    const more = known === undefined ? log.changed > (book?.saved ?? Infinity) : size > known
+    const grown = !followed && more
+    const state =
+      info?.state === 'reading'
+        ? 'reading'
+        : info && failed(info.state)
+          ? 'failed'
+          : grown || (!info && !book)
+            ? 'new'
+            : 'read'
+    return {
+      ...log,
+      size,
+      state,
+      followed,
+      progress: info?.total ? Math.min(0.99, info.read / info.total) : 0,
+      bosses: book?.fights.filter((f) => f.result !== 'pack').length ?? 0,
+      engaged: followed && ['active', 'settling'].includes(live.state),
+    }
+  })
+}
+/** Set when the newest log holds no boss fight, with the next log that is worth reading. */
+export function quietLog(rows: LogRow[]): { next?: LogRow } | undefined {
+  const i = rows.findIndex((r) => r.state !== 'read' || r.engaged || r.bosses > 0)
+  if (i < 0) return rows.length ? {} : undefined
+  return i > 0 && rows[i].state === 'new' ? { next: rows[i] } : undefined
 }
 
 export async function decompressFeed(base64: string): Promise<Feed[]> {

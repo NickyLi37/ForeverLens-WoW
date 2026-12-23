@@ -1,6 +1,6 @@
 import { readdir, lstat, open } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { Parsed } from '../src/model.ts'
 import { createParser } from '../src/parser.ts'
 
@@ -19,9 +19,13 @@ export type LogState =
   | 'active'
   | 'settling'
   | 'ready'
+  | 'unmade'
   | 'missing'
   | 'blocked'
   | 'invalid'
+  | 'newer'
+  | 'older'
+  | 'headless'
   | 'oversize'
 export type WatchInfo = {
   state: LogState
@@ -84,6 +88,37 @@ async function newest(dir: string): Promise<Candidate | undefined> {
   return best
 }
 
+const isFolder = (path: string) =>
+  lstat(path).then((s) => s.isDirectory(), () => false)
+/** The game client is there, but it makes its Logs folder only when it first runs. */
+const unmade = async (dir: string) =>
+  basename(dirname(dir)).toLowerCase() === '_forever_' &&
+  !(await isFolder(dir)) &&
+  (await isFolder(dirname(dir)))
+
+/** Open a log for reading, never through a link or a file swapped in between. */
+async function openLog(dir: string, file: string) {
+  const entry = join(dir, file)
+  const before = await lstat(entry)
+  if (!before.isFile()) throw Error('Expected a regular file')
+  const handle = await open(entry, 'r')
+  try {
+    const stat = await handle.stat()
+    if (!stat.isFile() || before.dev !== stat.dev || before.ino !== stat.ino)
+      throw Error('File changed while opening')
+    const source: Candidate = {
+      file,
+      size: stat.size,
+      mtime: stat.mtimeMs,
+      identity: stat.dev + ':' + stat.ino + ':' + stat.birthtimeMs,
+    }
+    return { handle, source }
+  } catch (e) {
+    await handle.close()
+    throw e
+  }
+}
+
 async function slice(file: FileHandle, start: number, n: number) {
   const buffer = Buffer.allocUnsafe(n)
   const { bytesRead } = await file.read(buffer, 0, n, start)
@@ -107,6 +142,7 @@ class Stream {
   fresh = new Set<string>()
   currentLive = false
   reset: boolean
+  sent = false
   constructor(source: Candidate, history: boolean, reset: boolean) {
     this.source = { ...source }
     this.parser = createParser(source.file, (id) => {
@@ -127,7 +163,11 @@ class Stream {
     if (!line) return
     if (!this.valid || /\sCOMBAT_LOG_VERSION,/.test(line)) {
       if (!header.test(line)) {
-        this.failed = 'invalid'
+        const [, version, project] =
+          /^[^,]*\sCOMBAT_LOG_VERSION,(\d+),(?:[^,]+,)*PROJECT_ID,(\d+)(?:,|$)/.exec(line) ?? []
+        if (project && project !== '18') this.failed = 'invalid'
+        else if (+version > 22) this.failed = 'newer'
+        else this.failed = +version < 22 ? 'older' : 'headless'
         return
       }
       this.advanced = /(?:^|,)ADVANCED_LOG_ENABLED,1(?:,|$)/.test(line)
@@ -170,9 +210,17 @@ class Stream {
     // Retain bytes instead of text so a split Chinese character is lossless.
     this.carry = Buffer.from(raw.subarray(at))
   }
+  /** For how long nothing was written. A log can be old already when it is opened. */
+  quiet(now: number) {
+    if (this.pos < this.source.size) return 0
+    // While the game keeps the file open, its time on disk may lag behind the last line in it.
+    const { last } = this.parser.progress()
+    const logged = last + new Date(last).getTimezoneOffset() * 60000
+    return now - Math.min(this.changed, Math.max(this.source.mtime, logged))
+  }
   take(now: number, final = false): Update | undefined {
     if (!this.valid || this.failed) return
-    const quiet = this.pos >= this.source.size ? now - this.changed : 0
+    const quiet = this.quiet(now)
     // Non-newline-terminated files are rare. Only accept a structurally complete
     // encounter end with a duration. Never consume a partial data row on timeout.
     if (this.carry.length && (quiet >= coldDelay || final)) {
@@ -183,7 +231,9 @@ class Stream {
       }
     }
     const book = final ? this.parser.finish() : this.parser.drain(quiet)
-    if (!book.fights.length) return
+    // A finished log can go on after its last fight. The report still needs to know until when.
+    if (!book.fights.length && !(final && this.sent)) return
+    this.sent = true
     const fresh: string[] = []
     for (const f of book.fights) {
       if (f.result !== 'kill' && f.result !== 'wipe') continue
@@ -275,20 +325,10 @@ export class LogFollower {
         }
       }
       const file = candidate.file
-      const entry = join(this.dir, file)
-      const before = await lstat(entry)
-      if (!before.isFile()) throw Error('Expected a regular file')
-      handle = await open(entry, 'r')
-      const stat = await handle.stat()
-      if (!stat.isFile() || before.dev !== stat.dev || before.ino !== stat.ino)
-        throw Error('File changed while opening')
+      const opened = await openLog(this.dir, file)
+      handle = opened.handle
+      candidate = opened.source
       this.scanned = true
-      candidate = {
-        file,
-        size: stat.size,
-        mtime: stat.mtimeMs,
-        identity: stat.dev + ':' + stat.ino + ':' + stat.birthtimeMs,
-      }
       if (active && active.source.file !== file) emit(active.take(now, true))
       const same = active?.source.file === file
       // A replace/save can change only the middle of a file, preserving
@@ -311,12 +351,42 @@ export class LogFollower {
       const info = stream.status()
       return { info, updates, again: retiring || info.state === 'reading' }
     } catch (e) {
-      const missing = (e as NodeJS.ErrnoException)?.code === 'ENOENT'
+      let state: LogState = (e as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'missing' : 'blocked'
       // Re-discover files after a rotation or intermittent access failure.
       if (this.stream) this.stream.source.size = this.stream.pos
-      return { info: placeholder(missing ? 'missing' : 'blocked'), updates, again: false }
+      if (state === 'missing' && (await unmade(this.dir))) {
+        state = 'unmade'
+        // A log that appears once the folder is there is a new one.
+        this.scanned = true
+      }
+      return { info: placeholder(state), updates, again: false }
     } finally {
       await handle?.close().catch(() => {})
     }
+  }
+}
+
+/** One log from start to end. All of it is history, so none of its fights is announced. */
+export async function* readLog(dir: string, file: string, chunk = MAX_CHUNK): AsyncGenerator<Cycle> {
+  let handle: FileHandle | undefined
+  try {
+    if (!logName.test(file)) throw Error('Expected a combat log')
+    const opened = await openLog(dir, file)
+    handle = opened.handle
+    const stream = new Stream(opened.source, true, false)
+    for (let again = true; again; ) {
+      const at = stream.pos
+      await stream.feed(handle, opened.source, 0, chunk)
+      again = !stream.failed && stream.pos > at && stream.pos < opened.source.size
+      // A file that was cut short meanwhile ends where its bytes end.
+      if (!again) stream.source.size = stream.pos
+      const update = stream.take(0, !again)
+      yield { info: stream.status(), updates: update ? [update] : [], again }
+    }
+  } catch (e) {
+    const state = (e as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'missing' : 'blocked'
+    yield { info: { ...placeholder(state), file }, updates: [], again: false }
+  } finally {
+    await handle?.close().catch(() => {})
   }
 }

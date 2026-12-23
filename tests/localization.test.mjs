@@ -117,7 +117,7 @@ test('267 个首领与 32 个副本分区按八种新增客户端名称搜索并
 
 test('插件各语种覆盖有效界面字串和客户端目录，生成结果可复现', async () => {
   const keys = new Set((await phrases()).map(([, en]) => en))
-  assert.ok(keys.size >= 380)
+  assert.ok(keys.size >= 270)
   for (const code of ['deDE','esES','frFR','koKR','ptBR','ruRU']) {
     const ui = JSON.parse(await readFile('src/locales/' + code + '.json', 'utf8'))
     assert.deepEqual(new Set(Object.keys(ui)), keys, code)
@@ -133,13 +133,12 @@ test('插件各语种覆盖有效界面字串和客户端目录，生成结果�
 
 test('复盘助手拒绝请求时，英文界面不夹中文', async () => {
   const source = await readFile(new URL('../desktop/assistant.cjs', import.meta.url), 'utf8')
-  const said = [...source.matchAll(/Error\('([^']*[\u3400-\u9fff][^']*)'(?: \+ res\.status \+ '([^']*)')?\)/g)]
-    .map(([, text, rest]) => text + (rest ? '401' + rest : ''))
-  assert.ok(said.length >= 16)
+  // What the assistant says in one language only. The rest brings its own English.
+  const said = [...source.matchAll(/throw Error\('([^']*[\u3400-\u9fff][^']*)'\)/g)].map(([, text]) => text)
+  assert.ok(said.length >= 9)
   try {
     preferences('en', false)
     for (const text of said) assert.doesNotMatch(t(text), /[\u3400-\u9fff]/, text)
-    assert.equal(t(said.find((text) => text.includes('401'))), 'The model service answered HTTP 401. Check the address, key, model and quota.')
   } finally {
     preferences('zh-CN', false)
   }

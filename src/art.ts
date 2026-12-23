@@ -3,55 +3,60 @@ import type { Fight } from './model.ts'
 import { dungeonName, encounterEntry, identifyBoss, zoneArtKey } from './catalog.ts'
 import banners from '../art/banners/index.json' with { type: 'json' }
 export type Theme = 'deep' | 'hyjal' | 'onyxia' | 'neutral'
-declare const ART_ICONS: {
-  pictures: Record<string, string>
-  spells: Record<string, string>
-  fallback: Record<string, 'item' | 'related'>
+type Icons = { spells: Record<string, string>; fallback: Record<string, 'item' | 'related'> }
+// The page carries each picture as a text element of its own, read when it is first shown.
+const stored = (id: string) =>
+  (typeof document !== 'undefined' && document.getElementById(id)?.textContent) || ''
+const icons: Partial<Icons> = JSON.parse(stored('icons') || '{}')
+const shown = new Map<string, string>()
+export function picture(key: string) {
+  let url = shown.get(key)
+  if (url === undefined) shown.set(key, (url = stored('art/' + key)))
+  return url
 }
-const archive = typeof ART_ICONS === 'undefined' ? undefined : ART_ICONS
 export function classIcon(spec?: number) {
-  return spec ? archive?.pictures['class/' + spec] || '' : ''
+  return spec ? picture('class/' + spec) : ''
 }
 const exampleIcons: Record<string, string> = {
   '演示·腐蚀': 'spell_shadow_abominationexplosion',
   '演示·裂地': 'spell_nature_earthquake',
   '演示·回响': 'spell_shadow_psychicscream',
 }
-export function spellIcon(id?: number, name = '') {
+export function spellPicture(id?: number, name = '') {
   const key = Object.hasOwn(exampleIcons, name)
     ? exampleIcons[name]
     : isMelee(id, name)
       ? 'ability_meleedamage'
       : id
-        ? archive?.spells[id]
+        ? icons.spells?.[id]
         : name === 'Falling'
           ? 'spell_magic_featherfall'
           : name === 'Fire'
             ? 'spell_fire_fire'
             : ''
-  return key && key !== 'temp' ? archive?.pictures['spell/' + key] || '' : ''
+  return key && key !== 'temp' ? 'spell/' + key : ''
 }
+export const spellIcon = (id?: number, name = '') => picture(spellPicture(id, name))
 /** An item or talent icon by its client file name. Unknown IDs have no invented icon. */
 export function gameIcon(name: string) {
-  return name ? archive?.pictures['spell/' + name] || '' : ''
+  return name ? picture('spell/' + name) : ''
 }
 export function iconSource(id?: number, name = '') {
   if (isMelee(id, name)) return 'melee'
   if (Object.hasOwn(exampleIcons, name)) return 'related'
   if (!id && spellIcon(id, name)) return 'related'
   if (!id || !spellIcon(id, name)) return 'generic'
-  return archive?.fallback[id] || 'spell'
+  return icons.fallback?.[id] || 'spell'
 }
-export function encounterIcon(encounter: number) {
-  const id = encounterEntry(encounter)?.encounter || encounter
-  return archive?.pictures['boss/' + id] || ''
-}
+const portrait = (encounter: number) =>
+  'boss/' + (encounterEntry(encounter)?.encounter || encounter)
+export const encounterIcon = (encounter: number) => picture(portrait(encounter))
 export function zoneIcon(zone: string) {
   const key = zoneArtKey(zone)
-  return key ? archive?.pictures['zones/' + key] || '' : ''
+  return key ? picture('zones/' + key) : ''
 }
 export function raidCover(map: number) {
-  return archive?.pictures['raid/' + map] || ''
+  return picture('raid/' + map)
 }
 export function zoneFocus(zone: string) {
   const key = zoneArtKey(zone)
@@ -59,7 +64,7 @@ export function zoneFocus(zone: string) {
 }
 export function wideScene(zone: string) {
   const key = zoneArtKey(zone)
-  const src = key && archive?.pictures['wide/' + key]
+  const src = key && picture('wide/' + key)
   if (!src || !key) return
   const focal: Record<string, number> = {
     33: 53,
@@ -122,11 +127,11 @@ export function raidTheme(f: Fight): Theme {
     return 'deep'
   return zoneTheme(dungeonName(f))
 }
-export function bossIcon(f: Fight) {
+export function bossPicture(f: Fight) {
   if (f.result === 'pack') return ''
-  const id = raidTheme(f) === 'onyxia' ? 1084 : (identifyBoss(f)?.encounter ?? f.encounter)
-  return encounterIcon(id)
+  return portrait(raidTheme(f) === 'onyxia' ? 1084 : (identifyBoss(f)?.encounter ?? f.encounter))
 }
+export const bossIcon = (f: Fight) => picture(bossPicture(f))
 export function raidName(f: Fight) {
   return { deep: '深穴', hyjal: '海加尔峰', onyxia: '奥妮克希亚的巢穴', neutral: dungeonName(f) }[
     raidTheme(f)

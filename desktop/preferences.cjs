@@ -21,17 +21,57 @@ function possibleDirectories(env = process.env, platform = process.platform) {
     ),
   ]
 }
-function detectDirectory(candidates = possibleDirectories()) {
-  for (const candidate of candidates) {
-    try {
-      if (
-        fs.lstatSync(path.dirname(candidate), { throwIfNoEntry: false })?.isDirectory() &&
-        fs.lstatSync(candidate, { throwIfNoEntry: false })?.isDirectory()
-      ) return candidate
-    } catch {
-      // An inaccessible drive should not prevent trying the next installation.
-    }
+const stat = (p) => fs.lstatSync(p, { throwIfNoEntry: false })
+function hasGame(root) {
+  try {
+    return (
+      !!stat(path.join(root, 'Wow.exe'))?.isFile() ||
+      !!stat(path.join(root, 'World of Warcraft.app'))?.isDirectory()
+    )
+  } catch {
+    // An inaccessible drive should not prevent trying the next installation.
+    return false
   }
+}
+// The game makes its Logs folder at the first start, so a client without one is fine.
+const beforeFirstStart = (logs) => hasGame(path.dirname(logs)) && !stat(logs)
+// Battle.net lists its installed games here.
+const installRecord = (env = process.env, platform = process.platform) =>
+  platform === 'darwin'
+    ? path.join('/Users', 'Shared', 'Battle.net', 'Agent', 'product.db')
+    : path.join(env.ProgramData || 'C:\\ProgramData', 'Battle.net', 'Agent', 'product.db')
+/** Forever clients at the install paths in Battle.net's list. Nothing else is taken from it. */
+function installedDirectories(file = installRecord()) {
+  const found = new Set()
+  try {
+    const info = stat(file)
+    if (!info?.isFile() || info.size > 1024 * 1024) return []
+    const bytes = fs.readFileSync(file)
+    // A path is stored as the byte 10, its length in one or two bytes, and the text.
+    for (let at = bytes.indexOf(10); at >= 0; at = bytes.indexOf(10, at + 1)) {
+      const long = bytes[at + 1] > 127
+      const size = long ? (bytes[at + 1] & 127) + bytes[at + 2] * 128 : bytes[at + 1]
+      const from = at + (long ? 3 : 2)
+      if (!(size <= 1024) || from + size > bytes.length) continue
+      const root = bytes.toString('utf8', from, from + size)
+      if (!isLocal(root) || /[\0-\x1f]/.test(root)) continue
+      if (hasGame(path.join(root, '_forever_'))) found.add(path.join(root, '_forever_', 'Logs'))
+    }
+  } catch {
+    // Without a readable list the usual places are tried.
+  }
+  return [...found]
+}
+function detectDirectory(candidates = [...installedDirectories(), ...possibleDirectories()]) {
+  // A client that has been played comes before one that was only installed.
+  for (const fits of [(logs) => stat(logs)?.isDirectory(), beforeFirstStart])
+    for (const candidate of candidates) {
+      try {
+        if (stat(path.dirname(candidate))?.isDirectory() && fits(candidate)) return candidate
+      } catch {
+        // An inaccessible drive should not prevent trying the next installation.
+      }
+    }
   return ''
 }
 function isLocal(value) {
@@ -47,18 +87,41 @@ function isOtherClient(p) {
   const client = path.basename(path.dirname(p))
   return /^_(?:retail|classic(?:_[a-z]+)*|ptr|beta|xptr)_$/i.test(client)
 }
+const logFile = /^WoWCombatLog(?:-(\d{4})(\d{2})_(\d{6}))?\.txt$/i
+/** The newest logs of the folder in the order the follower uses: names, sizes and times only. */
+async function recentLogs(dir, limit = 6) {
+  if (!dir) return []
+  const list = []
+  const entries = await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => [])
+  for (const entry of entries) {
+    const name = entry.isFile() && logFile.exec(entry.name)
+    if (!name) continue
+    const info = await fs.promises.lstat(path.join(dir, entry.name)).catch(() => null)
+    if (!info?.isFile()) continue
+    const started = name[1] ? name[2] + name[1] + name[3] : ''
+    list.push({ file: entry.name, size: info.size, changed: info.mtimeMs, started })
+  }
+  return list
+    .sort((a, b) =>
+      b.changed - a.changed || b.started.localeCompare(a.started) || b.file.localeCompare(a.file))
+    .slice(0, limit)
+    .map(({ file, size, changed }) => ({ file, size, changed }))
+}
 function logsWithin(folder) {
-  if (!isLocal(folder)) throw Error('请选择本机日志目录 / Choose a local Logs folder.')
+  if (!isLocal(folder)) throw Error('请选择本机的日志文件夹 / Choose a local Logs folder.')
   for (const p of [path.join(folder, '_forever_', 'Logs'), path.join(folder, 'Logs'), folder]) {
-    if (isOtherClient(p) || !fs.lstatSync(p, { throwIfNoEntry: false })?.isDirectory()) continue
+    // Beside _forever_ there may be a Logs folder that an older client has left.
+    if (path.basename(path.dirname(p)).toLowerCase() === '_forever_' && beforeFirstStart(p))
+      return path.resolve(p)
+    if (isOtherClient(p) || !stat(p)?.isDirectory()) continue
     const name = path.basename(p)
     if (
       name.toLowerCase() === 'logs' ||
-      fs.readdirSync(p).some((x) => /^WoWCombatLog(?:-\d{6}_\d{6})?\.txt$/i.test(x))
+      fs.readdirSync(p).some((x) => logFile.test(x))
     )
       return path.resolve(p)
   }
-  throw Error('请选择无限服 Logs 文件夹 / Select Forever Logs.')
+  throw Error('这里没有无限服，请选游戏目录里的 _forever_ 文件夹。 / Forever is not here. Pick the _forever_ folder of the game.')
 }
 // A Mac keyboard's F row adjusts brightness and volume unless the user changes
 // that, so macOS gets digit shortcuts with Command or Option and its own defaults.
@@ -87,6 +150,7 @@ function keyLabel(key, platform = process.platform) {
 // window there. Elsewhere that takes the tray, which is the user's choice.
 const staysOpen = ({ platform = process.platform, testing, tray, hasTray }) =>
   platform === 'darwin' ? !testing : !!(tray && hasTray)
+const textSizes = [1, 1.1, 1.25]
 function options(prev, patch, platform = process.platform) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch))
     throw Error('无效设置 / Invalid preferences.')
@@ -102,6 +166,7 @@ function options(prev, patch, platform = process.platform) {
   if (next.mainKey && next.mainKey === next.briefKey)
     throw Error('主窗口和小窗需要不同快捷键 / Choose two distinct shortcuts.')
   if (['en', 'zh-CN', 'zh-TW'].includes(patch.locale)) next.locale = patch.locale
+  if (textSizes.includes(patch.textSize)) next.textSize = patch.textSize
   return next
 }
 // The old file stays usable until its replacement has been fully written.
@@ -123,7 +188,7 @@ function writePrivateFile(file, bytes) {
     throw error
   }
 }
-function settings(dir, testing, platform = process.platform) {
+function settings(dir, testing, platform = process.platform, detect = detectDirectory) {
   const file = path.join(dir, 'desktop-v5.json')
   const defaults = {
     directory: '',
@@ -133,15 +198,19 @@ function settings(dir, testing, platform = process.platform) {
     tray: false,
     pinned: true,
     locale: 'zh-CN',
+    textSize: 1,
     ...defaultKeys(platform),
   }
   let value = { ...defaults }
+  const find = () => {
+    if (testing) return
+    value.directory = detect()
+    value.enabled = !!value.directory
+  }
   try {
     const info = fs.lstatSync(file, { throwIfNoEntry: false })
-    if (!info && !testing) {
-      value.directory = detectDirectory()
-      value.enabled = !!value.directory
-    } else if (info?.isFile() && info.size <= 256 * 1024) {
+    if (!info) find()
+    else if (info.isFile() && info.size <= 256 * 1024) {
       const prev = JSON.parse(fs.readFileSync(file, 'utf8'))
       // A malformed shortcut must not discard a user's pause, directory,
       // locale or other unrelated preferences.
@@ -150,7 +219,11 @@ function settings(dir, testing, platform = process.platform) {
         value = options(defaults, rest, platform)
         if (isLocal(directory) && !isOtherClient(path.resolve(directory)))
           value.directory = path.resolve(directory)
-        else value.enabled = false
+        else {
+          value.enabled = false
+          // The game may have been installed since the last start.
+          if (directory === '') find()
+        }
         const main = validKey(mainKey, platform) ? mainKey : defaults.mainKey
         const brief = validKey(briefKey, platform) ? briefKey : defaults.briefKey
         if (!main || main !== brief) Object.assign(value, { mainKey: main, briefKey: brief })
@@ -186,6 +259,6 @@ function keys(api, prev, next, handlers) {
   return states
 }
 module.exports = {
-  keys, options, settings, possibleDirectories, detectDirectory, logsWithin, validKey, writePrivateFile,
-  defaultKeys, staysOpen, keyLabel,
+  keys, options, settings, possibleDirectories, installedDirectories, detectDirectory, logsWithin,
+  recentLogs, validKey, writePrivateFile, defaultKeys, staysOpen, keyLabel, textSizes,
 }

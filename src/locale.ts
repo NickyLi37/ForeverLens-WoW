@@ -125,25 +125,42 @@ export function spellAlias(s: string, id?: number) {
   return resolved.get(s) ?? (spellTranslation(s, id, 2) || glossary.get(s) || commonNames.get(s) || '')
 }
 export const englishTerm = (s: string) => dictionary.get(s) || spellAlias(s) || s
-// Only exact known log terms are translated. Source names and GUIDs remain intact.
-export function t(s: string): string {
+// Only exact known log terms are translated. Source names and GUIDs remain intact. A unit that
+// stands apart from its number needs it for the singular.
+export function t(s: string, before?: unknown): string {
   if (locale === 'zh-CN' || !/[\u3400-\u9fff]/.test(s)) return s
   const key = keyOf(s)
   if (playerNames.has(s)) return s
   if (locale === 'zh-TW') return traditional(s, playerNames)
-  const value = dictionary.get(key) || spellAlias(key)
+  const value =
+    (String(before) === '1' && singular[key]) || dictionary.get(key) || spellAlias(key)
   if (value) return (s[0].trim() ? '' : ' ') + value + (s.at(-1)?.trim() ? '' : ' ')
   // A mixed tooltip may contain a full name whose second half is itself a spell.
   return s.includes('-') ? translateOutsideNames(s, playerNames, translateParts) : translateParts(s)
 }
-const translateWords = (s: string) =>
-  s.replace(/[\u3400-\u9fff]+/g, (part) =>
-    playerNames.has(part) ? part : dictionary.get(part) || spellAlias(part) || part,
-  )
+// English needs the singular after a lone 1.
+const singular: Record<string, string> = {
+  人: 'player',
+  项: 'item',
+  个来源: 'source',
+  场: 'fight',
+  条: 'entry',
+}
+const translateWords = (s: string, before: string) =>
+  s.replace(/[\u3400-\u9fff]+/g, (part, at: number) => {
+    if (playerNames.has(part)) return part
+    if (singular[part] && /(?:^|[^\d.,])1 $/.test(before + s.slice(0, at))) return singular[part]
+    return dictionary.get(part) || spellAlias(part) || part
+  })
 // A composed message holds whole sentences and halves of them. Try those before single words.
 const translateParts = (s: string) =>
   s.replace(/[，、]?[\u3400-\u9fff][\u3400-\u9fff，、：；]*。?/g, (part, at: number) => {
-    const text = dictionary.get(part) || translateWords(part)
+    const text = (!singular[part] && dictionary.get(part)) || translateWords(part, s.slice(0, at))
     return text.endsWith('.') && /^\S/.test(s.slice(at + part.length)) ? text + ' ' : text
   })
 export const localName = (s: string) => (en ? glossary.get(s) || s : t(s))
+/** The desktop program words its errors in both languages, as "中文 / English". */
+export function hostError(e: unknown) {
+  const [cn, us] = (e as Error).message.split(' / ')
+  return (en && us) || cn
+}

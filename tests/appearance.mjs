@@ -2,6 +2,8 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { access } from 'node:fs/promises'
+import { exampleBattle } from '../demo.mjs'
+import { laterLog, nightLog } from './fixture.ts'
 const url = new URL('../dist/ForeverLens.html', import.meta.url)
 await access(url)
 const lang = process.argv.includes('--en')
@@ -27,17 +29,20 @@ const p = await browser.newPage({
 p.setDefaultTimeout(12000)
 const errors = [],
   measures = []
-p.on('pageerror', (e) => errors.push(e.message))
-await p.route(/^https?:/, (route) => {
-  errors.push(route.request().url().split('?')[0])
-  return route.abort()
-})
+async function watch(page) {
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.route(/^https?:/, (route) => {
+    errors.push(route.request().url().split('?')[0])
+    return route.abort()
+  })
+}
+await watch(p)
 const at = (s) => p.locator(s).first()
 
 // Check the actual rendered corners, including compact controls nested in cards.
 // Timeline points and map markers are intentionally round.
-async function verifyCorners(view) {
-  const issues = await p.evaluate(() => {
+async function verifyCorners(view, page = p) {
+  const issues = await page.evaluate(() => {
     const bad = []
     for (const el of document.querySelectorAll('body *')) {
       if (!(el instanceof HTMLElement) || el.closest('.pr-points')) continue
@@ -129,6 +134,9 @@ async function verifyJournal(resize) {
   assert.ok(await visible(), 'A new instance should reveal the selected encounter')
   await p.locator('.journal-boss').last().press('Home')
   assert.ok(await at('.journal-boss').evaluate((el) => el === document.activeElement))
+  // The Wild King below has no recorded kill, so his items show no chance.
+  await input.fill('item:277172')
+  assert.equal(await at('[data-item="277172"] .loot-rate').innerText(), '100%')
   const names = { en: 'Worldspine Maul', 'zh-CN': '世界之脊巨锤', 'zh-TW': '世脊重錘' }
   for (const q of ['item:278427', '278427', ...Object.values(names)]) {
     await input.fill(q)
@@ -144,7 +152,6 @@ async function verifyJournal(resize) {
     }),
   )
   assert.ok(Number(await item.getAttribute('data-quality')) > 0)
-  assert.equal(await item.locator('.loot-id').innerText(), '#278427')
   assert.equal(await p.locator('.loot-match li').count(), 1)
   assert.ok(await p.locator('.loot-related li').count())
   await at('.loot-related summary').click()
@@ -164,7 +171,6 @@ async function verifyJournal(resize) {
   assert.ok((await bosses.count()) > 1, 'A shared item should find multiple bosses')
   await bosses.nth(1).click()
   assert.ok(await at('.loot-match [data-item="266436"] .loot-shared').isVisible())
-  assert.ok(await at('.loot-foot').isVisible())
   assert.equal(await loot.getAttribute('aria-selected'), 'true')
   await resize(320)
   await verifyCorners('narrow loot')
@@ -213,6 +219,12 @@ async function verifyReplay(resize) {
 }
 
 async function verifyAssistant() {
+  // The web page has nowhere to send a question to, so it offers no preview of a request.
+  await at('.lensAi').click()
+  await at('.assistant textarea').waitFor()
+  assert.equal(await p.locator('.assistant details').count(), 0)
+  await p.keyboard.press('Escape')
+  await at('dialog[open]').waitFor({ state: 'hidden' })
   // This fixture lives only in the offline HTML page. No provider is contacted,
   // and no user settings, credentials, or files are read or written.
   await p.evaluate(() => {
@@ -260,6 +272,27 @@ async function verifyAssistant() {
   })
 }
 
+// Rows of the fight list with a name cut off or two texts on top of each other.
+const crowded = () =>
+  p.locator('.fightRow').evaluateAll((rows) =>
+    rows
+      .filter((row) => {
+        const name = row.querySelector('strong')
+        const boxes = [...row.children].map((el) => {
+          const text = document.createRange()
+          text.selectNodeContents(el)
+          return text.getBoundingClientRect()
+        })
+        const meet = (a, b) =>
+          a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+        return (
+          name.scrollWidth > name.clientWidth ||
+          boxes.some((a, i) => a.width && boxes.slice(i + 1).some((b) => b.width && meet(a, b)))
+        )
+      })
+      .map((row) => row.innerText.replace(/\s+/g, ' ')),
+  )
+
 async function verifyLabels(resize) {
   const labels = {
     'zh-CN': ['团队', '秒伤', '秒疗', '每秒承伤', '每秒伤害'],
@@ -274,6 +307,20 @@ async function verifyLabels(resize) {
     await at('.record-tabs .' + key).click()
     assert.equal(await at('.team-stat span').innerText(), labels[0] + labels[index])
     assert.equal(await at('[data-sort=rate]').textContent(), labels[index])
+    if (key === 'heal') {
+      const rows = await p.locator('.raid-member').evaluateAll((list) =>
+        list.map((row) =>
+          [2, 3].map((i) => Number(row.children[i].textContent.replaceAll(',', ''))),
+        ),
+      )
+      const sums = rows.map(([healing, shields]) => healing + shields)
+      assert.ok(rows.some(([, shields]) => shields > 0), 'The demo should show shields')
+      assert.deepEqual(sums, sums.toSorted((a, b) => b - a), 'Healing is ranked with shields')
+      assert.equal(await at('[data-sort=share]').getAttribute('aria-pressed'), 'true')
+      await resize(412)
+      for (const i of [2, 3]) assert.ok(await at('.raid-member').locator('> span').nth(i).isVisible())
+      await resize(1500)
+    }
     if (key === 'taken') {
       await resize(320)
       assert.ok(
@@ -324,6 +371,225 @@ async function verifyLabels(resize) {
   await verifyAssistant()
 }
 
+// A page of its own, because the longer evening takes the place of the demo report. It goes
+// through every language and theme by itself, so the run without options is enough.
+async function verifyNight() {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+    locale: 'zh-CN',
+    deviceScaleFactor: 1,
+    reducedMotion: 'reduce',
+  })
+  page.setDefaultTimeout(12000)
+  await watch(page)
+  const at = (s) => page.locator(s).first()
+  const rows = page.locator('.nt-boss')
+  const columns = (id) => page.locator(`.nt-boss[data-encounter="${id}"] .nt-pulls button`)
+  const settle = () =>
+    page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  const load = async (name, text) => {
+    const buffer = Buffer.from(text)
+    await at('input[type=file]').setInputFiles({ name, mimeType: 'text/plain', buffer })
+    await at('.message').click()
+  }
+  await page.goto(url.href, { timeout: 45000 })
+  await at('.home-page').waitFor()
+  await at('nav [data-page=night]').click()
+  assert.equal(await at('.nt-head em').innerText(), '演示')
+  assert.equal(await rows.count(), 14)
+  assert.equal(await page.locator('.nt-switch').count(), 0)
+
+  await load('evening.txt', nightLog())
+  await at('nav [data-page=night]').click()
+  await at('.nt-switch').waitFor()
+  assert.equal(await page.locator('.nt-head em').count(), 0)
+  assert.equal(await at('.nt-head h1').innerText(), '1 月 7 日 周三')
+  assert.deepEqual(
+    (await page.locator('.nt-totals dd').allInnerTexts()).map((s) => s.replace(/\s+/g, '')),
+    ['7/10', '27次', '3小时6分钟', '1小时43分钟'],
+  )
+  assert.deepEqual(
+    await page.locator('.nt-pulls').evaluateAll((list) => list.map((el) => el.childElementCount)),
+    [1, 1, 2, 3, 2, 1, 3, 14],
+  )
+  assert.equal(await page.locator('.nt-pulls [data-result=kill] svg').count(), 7)
+  assert.equal(
+    await columns(3490).nth(12).getAttribute('title'),
+    '第 13 次 · 未击杀 · 06:07 · 首领最低 9.6%（06:06，75% 以后）',
+  )
+  // The two bosses of this encounter share one health bar.
+  assert.deepEqual(
+    await columns(3485).evaluateAll((list) => list.map((b) => [b.title, b.ariaLabel === b.title])),
+    [
+      ['第 1 次 · 未击杀 · 03:07 · 首领最低 30.0%（03:06）', true],
+      ['第 2 次 · 击杀 · 04:06', true],
+    ],
+  )
+  assert.equal(await columns(3485).locator('[data-unknown]').count(), 0)
+
+  // A column opens its pull, the blank rest of the line the last one. The way back leads to
+  // the same place and to the column of the pull. It is still there after a jump into the
+  // replay, which has a way back of its own.
+  const line = rows.last()
+  const { width, height } = await line.boundingBox()
+  const back = at('.summary-back')
+  const replay = async () => {
+    await at('.record-tabs .death').click()
+    await at('.pr-logrow').click()
+    await at('button:has-text("回看前 8 秒")').click()
+    await at('.app[data-view=battle]').waitFor()
+    assert.equal(await back.innerText(), '返回明细')
+    await back.click()
+    await at('.app[data-view=summary]').waitFor()
+  }
+  for (const [open, pull, leave] of [
+    [() => columns(3490).nth(4).click(), 5, () => back.click()],
+    [() => line.click({ position: { x: width - 110, y: height / 2 } }), 14, () => back.click()],
+    [() => columns(3490).nth(4).press('Enter'), 5, () => replay().then(() => back.press('Enter'))],
+    [() => columns(3490).nth(4).click(), 5, () => at('nav [data-page=night]').click()],
+  ]) {
+    await line.scrollIntoViewIfNeeded()
+    const place = await page.evaluate(() => scrollY)
+    assert.ok(place > 0)
+    await open()
+    await at('.raid-member').waitFor()
+    assert.ok((await at('.pullPicker').innerText()).includes(pull + ' / 14'))
+    assert.equal(await page.evaluate(() => scrollY), 0)
+    assert.equal(await back.innerText(), '返回今晚')
+    await leave()
+    await at('.nt').waitFor()
+    await page.waitForFunction((y) => scrollY === y, place)
+    const column = columns(3490).nth(pull - 1)
+    assert.ok(await column.evaluate((el) => el === document.activeElement))
+  }
+  assert.deepEqual(await columns(3490).evaluateAll((list) => list.map((b) => b.tabIndex)), [
+    ...Array(13).fill(-1),
+    0,
+  ])
+  await columns(3490).last().press('ArrowLeft')
+  assert.ok(await columns(3490).nth(12).evaluate((el) => el === document.activeElement))
+
+  const [older, newer] = [at('.nt-switch button'), page.locator('.nt-switch button').last()]
+  assert.ok(await newer.isDisabled())
+  await older.click()
+  assert.equal(await at('.nt-head h1').innerText(), '1 月 5 日 周一')
+  assert.ok(await older.isDisabled())
+  await rows.locator('.nt-name').click()
+  await at('.raid-result.kill').waitFor()
+  await at('.summary-back').click()
+  assert.equal(await at('.nt-head h1').innerText(), '1 月 5 日 周一')
+  await newer.click()
+  assert.equal(await rows.count(), 8)
+
+  // Capture the text in this disposable page, without touching the OS clipboard.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async (value) => {
+      if (window.copied) throw Error('Clipboard blocked')
+      window.copied = value
+    }
+  })
+  await at('.nt-copy').click()
+  await at('.nt-copy:has-text("已复制")').waitFor()
+  const copied = await page.evaluate(() => window.copied)
+  assert.match(copied, /^1 月 7 日 周三 · 奥妮克希亚的巢穴 1\/1 · 深穴 6\/9\n/)
+  assert.doesNotMatch(copied, /队员|测试甲/)
+  await at('.nt-copy').click()
+  const manual = at('.nt-manual textarea')
+  assert.equal(await manual.inputValue(), copied)
+  await manual.press('Escape')
+  assert.equal(await page.locator('.nt-manual').count(), 0)
+  assert.ok(await at('.nt-copy').evaluate((el) => el === document.activeElement))
+
+  async function look(evening, widths, expected) {
+    for (const theme of ['dark', 'light']) {
+      if ((await at('html').getAttribute('data-theme')) !== theme) await at('.theme-btn').click()
+      for (const [language, words] of Object.entries(expected)) {
+        await at('.lang-btn').selectOption(language)
+        await at(`html[lang="${language}"] .nt`).waitFor()
+        const content =
+          (await at('.nt').innerText()) +
+          (await page.locator('.nt [title]').evaluateAll((list) => list.map((el) => el.title).join()))
+        assert.match(content, words)
+        if (language === 'en') assert.doesNotMatch(content, /[㐀-鿿]/)
+        if (language === 'zh-TW') assert.doesNotMatch(content, /[开战击杀领时钟亚复]/)
+        for (const width of widths) {
+          const view = [evening, theme, language, width].join(' ')
+          await page.setViewportSize({ width, height: 900 })
+          await settle()
+          // Every line of text stays inside its panel and clear of the others and the columns.
+          const issues = await page.evaluate(() => {
+            const bad = []
+            const lines = [...document.querySelectorAll('.nt-pulls button')].map((column) => {
+              const { left, right, top, bottom } = column.getBoundingClientRect()
+              return { text: 'column', left, right, top, bottom }
+            })
+            if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('page')
+            const root = document.querySelector('.nt')
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+            while (walker.nextNode()) {
+              const text = walker.currentNode.textContent.trim()
+              if (!text) continue
+              const range = document.createRange()
+              range.selectNodeContents(walker.currentNode)
+              const panel = walker.currentNode.parentElement
+                .closest('.nt-head, .nt-totals, .nt-bosses, .nt-causes')
+                .getBoundingClientRect()
+              for (const { left, right, top, bottom, width } of range.getClientRects()) {
+                if (!width) continue
+                if (left < panel.left + 8 || right > panel.right - 8 || bottom > panel.bottom)
+                  bad.push(['outside', text])
+                for (const other of lines)
+                  if (
+                    Math.min(right, other.right) - Math.max(left, other.left) > 1 &&
+                    Math.min(bottom, other.bottom) - Math.max(top, other.top) > 5
+                  )
+                    bad.push(['overlap', text, other.text])
+                lines.push({ text, left, right, top, bottom })
+              }
+            }
+            return bad
+          })
+          assert.deepEqual(issues, [], view)
+          await verifyCorners(view, page)
+          if (width === 1280 || width === 375) await measure(at('.nt'), view)
+        }
+      }
+    }
+  }
+  await look('evening', [1600, 1280, 1024, 768, 375, 320], {
+    'zh-CN': /击杀首领[^]*未击杀[^]*死因/,
+    'zh-TW': /擊殺首領[^]*未擊殺[^]*死因/,
+    en: /Bosses killed[^]*Not killed[^]*Causes of death/,
+  })
+
+  // The switch was in use. A later evening comes up by itself all the same.
+  await at('.lang-btn').selectOption('zh-CN')
+  await load('later.txt', laterLog())
+  await at('nav [data-page=night]').click()
+  assert.equal(await at('.nt-head h1').innerText(), '1 月 9 日 周五')
+  assert.ok(await newer.isDisabled())
+  // Only a raid has a total.
+  assert.equal(await at('.nt-totals dd').innerText(), '3')
+  assert.deepEqual(
+    (await page.locator('.nt-bosses h2').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ')),
+    ['诺莫瑞根 击杀 1', '挖掘场：湿地 击杀 1', '深穴 1 / 9'],
+  )
+  assert.deepEqual(
+    (await page.locator('.nt-parts li').allInnerTexts()).map((s) => s.replace(/\s+/g, '')),
+    ['首领战19%21分钟', '小怪3%3分钟', '脱战20%22分钟', '无记录58%1小时2分钟'],
+  )
+  assert.equal(await at('.nt-parts [title]').getAttribute('title'), '20:18 – 21:20')
+  await look('later', [1280, 768, 375, 320], {
+    'zh-CN': /无记录[^]*击杀\s*之后最低 5\.0%[^]*坠落/,
+    'zh-TW': /無紀錄[^]*擊殺\s*之後最低 5\.0%[^]*墜落/,
+    en: /Not logged[^]*Killed\s*then lowest 5\.0%[^]*Falling/,
+  })
+  await page.close()
+  const faint = measures.splice(0).filter((row) => !(row.low >= row.min))
+  assert.deepEqual(faint.map((m) => [m.id, m.text, m.low, m.min]), [])
+  console.log('PASS night in every language, theme and width')
+}
+
 // Exercise actual keyboard and pointer transitions. The visual pass then starts
 // on the same demo report, with the rail reset to its default expanded state.
 async function verifyWorkspace() {
@@ -342,10 +608,21 @@ async function verifyWorkspace() {
       'Page overflow at ' + width,
     )
     const nav = at('.workspace-header nav')
-    assert.equal(await nav.locator('button').count(), 5)
+    assert.equal(await nav.locator('button').count(), 6)
     assert.ok(
       await nav.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       'Navigation cropped at ' + width,
+    )
+    // Every entry shows a name, which a narrow rail shortens and puts under the icon.
+    assert.ok(
+      await p.locator('.workspace-header nav button').evaluateAll((buttons) =>
+        buttons.every((b) => {
+          const name = b.querySelector('span').getBoundingClientRect()
+          const rect = b.getBoundingClientRect()
+          return name.width > 0 && name.left >= rect.left && name.right <= rect.right + 1
+        }),
+      ),
+      'A navigation entry without its name at ' + width,
     )
     assert.ok(
       await at('.lang-picker').evaluate((el) => {
@@ -372,6 +649,13 @@ async function verifyWorkspace() {
   assert.equal(await at('.lang-btn').inputValue(), lang)
   await at('.rail-toggle').click()
   await at('[data-layout=wide] .home-recent').waitFor()
+  for (const height of [690, 768, 850, 900, 1024]) {
+    await p.setViewportSize({ width: 1500, height })
+    assert.ok(
+      await at('.workspace-rail').evaluate((el) => el.scrollHeight <= el.clientHeight + 2),
+      'Sidebar cropped at a height of ' + height,
+    )
+  }
   await at('nav [data-page=summary]').press('ArrowDown')
   assert.ok(await focused('nav [data-page=battle]'))
   await at('nav [data-page=battle]').press('End')
@@ -385,6 +669,10 @@ async function verifyWorkspace() {
   await at('.workspace-back').click()
   await at('.home-library').click()
   await verifyCorners('fight list')
+  for (const width of [1024, 900, 700, 412, 1500]) {
+    await p.setViewportSize({ width, height: 920 })
+    assert.deepEqual(await crowded(), [], 'Crowded rows in the fight list at ' + width)
+  }
   const before = await p.locator('.fightRow').count()
   if (lang === 'en') assert.equal(await at('dialog h2').innerText(), 'Fights')
   await at('dialog .filters input').fill(await at('.fightRow.selected strong').innerText())
@@ -397,7 +685,8 @@ async function verifyWorkspace() {
   await at('.clear-library').click()
   assert.equal(await p.locator('.fightRow').count(), before)
   await p.keyboard.press('Escape')
-  await at('.home-supplies').click()
+  await at('.home-demo').click()
+  await at('.record-tabs .supplies').click()
   await at('.record-tabs .supplies[aria-pressed=true]').waitFor()
   await at('.su-person').waitFor()
   await verifyCorners('supplies')
@@ -417,6 +706,12 @@ async function verifyWorkspace() {
   await at('.raid-member').waitFor()
   await verifyCorners('summary')
   await verifyLabels(resize)
+  await p.setViewportSize({ width: 1366, height: 700 })
+  await at('.small-banner').waitFor()
+  const inView = await p
+    .locator('.raid-member')
+    .evaluateAll((rows) => rows.filter((r) => r.getBoundingClientRect().bottom <= innerHeight).length)
+  assert.ok(inView >= 6, 'Only ' + inView + ' members in view on a small laptop')
   await resize(1200)
   assert.ok(
     await at('.record-tabs').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
@@ -442,6 +737,18 @@ async function verifyWorkspace() {
   await verifyReplay(resize)
   await at('.summary-back').click()
   await at('.raid-member').waitFor()
+  await p.waitForFunction(() => document.activeElement?.className === 'trend-seek')
+  // With reduced motion a death opens paused. Esc puts the map tool away first, then goes back.
+  await at('.loss-tick').press('Enter')
+  await at('.replay').waitFor()
+  assert.equal(await p.locator('.play svg.lucide-pause').count(), 0)
+  await at('.replay .tool').click()
+  await at('.replayTray').waitFor()
+  await p.keyboard.press('Escape')
+  await at('.replayTray').waitFor({ state: 'detached' })
+  await p.keyboard.press('Escape')
+  await at('.raid-member').waitFor()
+  await p.waitForFunction(() => document.activeElement?.className === 'loss-tick')
   await at('nav [data-page=review]').click()
   await at('.co-nav').waitFor()
   await verifyCorners('review')
@@ -589,6 +896,7 @@ try {
       document.documentElement.lang === lang && document.documentElement.dataset.theme === theme,
     { lang, theme: dark ? 'dark' : 'light' },
   )
+  if (!process.argv[2]) await verifyNight()
   await verifyWorkspace()
   const widths = [1500, 1024, 768, 412]
   await at('.home-expand').click()
@@ -603,6 +911,11 @@ try {
       const title = await el.getAttribute('data-zone')
       await measure(el, width + '-home-' + title)
     }
+    // The wide layout keeps the recent fights in the side menu.
+    const cut = await p
+      .locator('.home-page .home-recent-name :is(strong, small span)')
+      .evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.innerText))
+    assert.deepEqual(cut, [], 'Names cut in the recent fights at ' + width)
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
   }
   const lowContrast = measures.filter((row) => !Number.isFinite(row.low) || row.low < row.min)
@@ -673,6 +986,67 @@ try {
     if (width === 1500) assert.equal(extended, 21)
     if (width === 412) assert.equal(extended, 0)
     console.log({ width, bosses, extended })
+  }
+  // The same evening twice, ten days apart: the later wipe has attempts before it.
+  const evening = exampleBattle()
+  const pulls = [...evening.matchAll(/ (\d\d:\d\d):.+ENCOUNTER_START,3487,/g)].map((m) => m[1])
+  await at('input[type=file]').setInputFiles({
+    name: 'two-evenings.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(evening + evening.replace(/^01\/0/gm, '01/1')),
+  })
+  await at('nav [data-page=summary][aria-current=page]').waitFor()
+  await at('.pullPicker select').selectOption({ index: 0 })
+  await at('.raid-result.wipe').waitFor()
+  assert.equal(await p.locator('.pull-compare').count(), 0)
+  await at('.pullPicker select').selectOption({ index: 2 })
+  for (const width of widths) {
+    await p.setViewportSize({ width, height: 960 })
+    await at('nav [data-page=summary]').click()
+    await measure(at('.raid-banner'), width + '-wipe')
+    await at('nav [data-page=review]').click()
+    await measure(at('.raid-banner'), width + '-review')
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+    await at('.pull-compare').click()
+    const times = await p.locator('.at-intro time').allInnerTexts()
+    assert.ok(times[0].includes('01-13 ' + pulls[0]))
+    assert.ok(times[1].includes('01-03 ' + pulls[1]))
+  }
+  // Sonya's demo wipe fills her whole page and ends with nine deaths behind one marker.
+  await p.setViewportSize({ width: 1500, height: 960 })
+  await p.locator('.home-recent-row').nth(3).click()
+  await at('nav [data-page=summary]').click()
+  await at('.sy-desk').waitFor()
+  const figures = await p.locator('.sy-tabs b').allInnerTexts()
+  assert.equal(figures.length, 5)
+  assert.ok(figures.every((v) => /[1-9]/.test(v)), figures.join(' | '))
+  const crowd = at('.loss-tick.is-crowd')
+  assert.equal(await crowd.innerText(), '9')
+  await crowd.press('Enter')
+  const names = p.locator('.death-list button')
+  assert.equal(await names.count(), 9)
+  assert.ok(await names.first().evaluate((el) => el === document.activeElement))
+  await p.keyboard.press('Escape')
+  await at('.death-list').waitFor({ state: 'detached' })
+  const marked = () => p.waitForFunction(() => document.activeElement?.matches('.is-crowd'))
+  await marked()
+  await crowd.press('Enter')
+  await names.nth(1).click()
+  await at('.replay').waitFor()
+  assert.ok(await at('.pin.death.is-crowd').isVisible())
+  await p.keyboard.press('Escape')
+  await marked()
+  for (const width of widths) {
+    await p.setViewportSize({ width, height: 960 })
+    for (const panel of ['adds', 'control', 'orbs', 'move', 'tank']) {
+      await at('[data-sy=' + panel + ']').click()
+      await at('[data-sy-view=' + panel + ']').waitFor()
+      assert.ok(
+        await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+        panel + ' overflow at ' + width,
+      )
+    }
+    await at('[data-sy=tank]').click()
   }
   assert.deepEqual(errors, [])
   const failures = measures.filter((box) => !Number.isFinite(box.low) || box.low < box.min)

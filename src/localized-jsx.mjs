@@ -3,7 +3,7 @@
 import { jsx as element, jsxs as elements, Fragment } from 'react/jsx-runtime'
 import { currentLocale, t } from './locale.ts'
 export { Fragment }
-const label = (v) => (typeof v === 'string' ? t(v) : v)
+const label = (v, i, all) => (typeof v === 'string' ? t(v, all[i - 1]) : v)
 function local(kind, props) {
   if (
     currentLocale() === 'zh-CN' ||

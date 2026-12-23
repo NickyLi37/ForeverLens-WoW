@@ -1,7 +1,8 @@
 import { atOrBefore, type Roster } from './analysis.ts'
 import { guideFor } from './guidebook.ts'
 import { SONYA, sonyaReport } from './sonya.ts'
-import { englishTerm } from './locale.ts'
+import { controlAuras } from './controlAuras.ts'
+import { currentLocale, englishTerm, spellAlias } from './locale.ts'
 import { abilityName } from './abilityNames.ts'
 import type { Fight, LogEvent } from './model.ts'
 import { contributor, deathPacket } from './playerStats.ts'
@@ -63,6 +64,8 @@ const hazards: Record<number, Rule> = {
     ],
   },
 }
+/** Seconds between two hits of the same exposure at most. */
+const spanOf = (id = 0) => hazards[id]?.span || 2.1
 // Debuffs that have to be removed in time.
 const curseTips: Record<number, Rule> = {
   1269624: { fight: 3349, label: 'Malignancy' },
@@ -168,7 +171,8 @@ const otherSkills: Record<number, string> = {
   1292396: 'Fan of Knives',
 }
 export const skillName = (e: LogEvent, en: boolean) => {
-  if (!en) return e.spellId ? e.spell : abilityName(e.spell)
+  // The quick window asks for the Chinese name in the English interface too.
+  if (!en) return abilityName(e.spell, e.spellId, currentLocale() === 'zh-TW' ? 'zh-TW' : 'zh-CN')
   const id = e.spellId || 0
   return (
     Object.values(tables).find((table) => table[id])?.[id].label ||
@@ -181,10 +185,19 @@ export const skillName = (e: LogEvent, en: boolean) => {
         '演示·裂地': 'Ground slam (demo)',
       } as Record<string, string>
     )[e.spell] ||
+    spellAlias(e.spell, id) ||
     englishTerm(e.spell)
   )
 }
 export type Cast = { start: LogEvent; end: LogEvent; by?: string }
+export type Control = keyof typeof controlAuras
+const controls = new Map(
+  (Object.entries(controlAuras) as [Control, number[]][]).flatMap(([kind, ids]) =>
+    ids.map((id): [number, Control] => [id, kind]),
+  ),
+)
+/** The aura that kept the member from getting out. `after`: seconds since it had ended. */
+export type Held = { aura: LogEvent; kind: Control; after?: number }
 export type Finding = {
   kind: Cause
   event: LogEvent
@@ -194,9 +207,29 @@ export type Finding = {
   evidence: LogEvent[]
   hits: LogEvent[]
   deaths: LogEvent[]
+  /** Set when the member could not act, apart from too few of the hits for a record. */
+  held?: Held
   rotation?: Cast[]
   attempts?: LogEvent[]
   prior?: LogEvent[]
+}
+const controlWords: Record<Control, Pair> = {
+  fear: ['恐惧', 'Feared'],
+  stun: ['击晕', 'Stunned'],
+  root: ['定身', 'Rooted'],
+  disorient: ['迷惑', 'Disoriented'],
+  charm: ['心控', 'Mind controlled'],
+}
+/** What kept the member from getting out, for the evidence. */
+export function heldNote({ aura, kind, after }: Held, en: boolean) {
+  const name = skillName(aura, en),
+    word = controlWords[kind][en ? 1 : 0]
+  if (after === undefined)
+    return en ? word + ' by ' + name + ' at the time' : '当时被' + name + word
+  const gap = after.toFixed(1)
+  return en
+    ? word + ' by ' + name + ' until ' + gap + 's before the hit'
+    : name + '的' + word + '刚结束 ' + gap + ' 秒'
 }
 type Death = ReturnType<typeof deathPacket>
 const unique = <T>(xs: T[]) => [...new Set(xs)]
@@ -249,10 +282,42 @@ function carried(f: Fight, who: string, ids: number[], t: number) {
   }
   return []
 }
+// Seconds to turn around and walk out once control ends.
+const recovery = 1.5
+// The end of an aura can be missing in the log. It then counts for this many seconds.
+const unended = 10
+/** Tells whether a player was feared, stunned, rooted, disoriented or charmed at a moment. */
+function controlWatch(f: Fight, r: Roster) {
+  const spans = new Map<string, { aura: LogEvent; kind: Control; end?: number }[]>()
+  for (const e of f.events) {
+    const mine = spans.get(e.dst)
+    if (e.kind === 'death' || e.kind === 'remove') {
+      for (const s of mine || [])
+        if (e.kind === 'death' || e.spellId === s.aura.spellId) s.end ??= e.t
+      continue
+    }
+    // What a victim casts on himself, like Fractured Soul, is logged as a buff.
+    if ((e.kind !== 'debuff' && e.kind !== 'buff') || e.extra || e.stackDown) continue
+    const kind = controls.get(e.spellId || 0)
+    if (!kind || r.actors.get(e.dst)?.kind !== 'player') continue
+    if (mine) mine.push({ aura: e, kind })
+    else spans.set(e.dst, [{ aura: e, kind }])
+  }
+  return (who: string, t: number): Held | undefined => {
+    let found: Held | undefined
+    for (const { aura, kind, end = aura.t + unended } of spans.get(who) || []) {
+      // A hit that applies the aura itself landed on someone who was still free.
+      if (aura.t > t - 0.1 || t > end + recovery) continue
+      const after = t > end + 0.05 ? t - end : undefined
+      if (!found || found.after !== undefined) found = { aura, kind, after }
+    }
+    return found
+  }
+}
 /** Fel Fire that came from the member's own Chaos Brand. */
 export const branded = (i: Finding) =>
   i.evidence.some((e) => e.kind === 'debuff' && brand.includes(e.spellId || 0))
-function visibleFinalHit(d: Death) {
+export function visibleFinalHit(d: Death) {
   return d.last && d.death.t - d.last.t <= 1 && didDamage(d.last) ? d.last : undefined
 }
 function collapse(f: Fight, r: Roster, packets: Death[]) {
@@ -321,6 +386,15 @@ const spire: Record<number, { spell: number | RegExp; tip: [string, string] }> =
     ],
   },
 }
+/** Whether these hits are enough for a record by themselves. */
+function suffice(kind: Cause, hits: LogEvent[]) {
+  const min = (kind === 'position' && hazards[hits[0]?.spellId || 0]?.min) || 1
+  let run = 0
+  return hits.some((h, i) => {
+    run = i && h.t - hits[i - 1].t <= spanOf(h.spellId) ? run + 1 : 1
+    return run >= min
+  })
+}
 function castRounds(f: Fight, r: Roster) {
   const active = new Map<string, LogEvent>()
   const rows = new Map<string, Cast[]>()
@@ -377,7 +451,7 @@ export function reviewFight(f: Fight, r: Roster) {
     const h = visibleFinalHit(d)
     if (h) last.set(h, d.death)
   }
-  const issues: Finding[] = []
+  let issues: Finding[] = []
   function add(
     kind: Cause,
     event: LogEvent,
@@ -486,7 +560,7 @@ export function reviewFight(f: Fight, r: Roster) {
       const key = e.dst + '|' + id
       const bucket = exposure.get(key)
       const prev = bucket?.at(-1)
-      if (!bucket || !prev || e.t - prev.t > (hazards[id].span || 2.1)) exposure.set(key, [e])
+      if (!bucket || !prev || e.t - prev.t > spanOf(id)) exposure.set(key, [e])
       else bucket.push(e)
       const rows = exposure.get(key)!
       if (rows.length === (hazards[id].min || 1))
@@ -532,12 +606,35 @@ export function reviewFight(f: Fight, r: Roster) {
     }
   }
   // Hits can grow as later pulses arrive. Finalize after all groups have closed.
-  for (const issue of issues)
-    if (issue.kind === 'position' || issue.kind === 'spread') {
-      issue.affected = unique(issue.hits.map((h) => h.dst))
-      issue.deaths = unique(issue.hits.flatMap((h) => last.get(h) || []))
-      issue.evidence = sorted([...issue.evidence, ...issue.hits, ...issue.deaths])
+  const heldAt = controlWatch(f, r)
+  issues = issues.flatMap((issue) => {
+    if (issue.kind !== 'position' && issue.kind !== 'spread') return issue
+    const before = issue.evidence.filter((e) => e.kind === 'debuff')
+    const close = (hits: LogEvent[], held?: Held): Finding => {
+      const deaths = unique(hits.flatMap((h) => last.get(h) || []))
+      return {
+        ...issue,
+        event: hits[0],
+        affected: unique(hits.map((h) => h.dst)),
+        evidence: sorted([...before, ...hits, ...deaths, ...(held ? [held.aura] : [])]),
+        hits,
+        deaths,
+        held,
+      }
     }
+    const held = new Map<LogEvent, Held>()
+    for (const h of issue.hits) {
+      const by = heldAt(issue.focus!, h.t)
+      if (by) held.set(h, by)
+    }
+    const [first] = held.values()
+    const free = issue.hits.filter((h) => !held.has(h))
+    // The hits he took while he could act stay with him if they are enough for a record. The
+    // others get one of their own.
+    return first && suffice(issue.kind, free)
+      ? [close(free), close([...held.keys()], first)]
+      : close(issue.hits, first)
+  })
   for (const group of shared) {
     if (unique(group.map((e) => e.dst)).length >= 2) add('raid', group[0], undefined, group)
   }
@@ -646,10 +743,8 @@ export function adviceSources() {
     })),
   )
 }
-const general: Pair = [
-  '对照阵亡前的伤害、治疗和护盾记录。若伤害集中在短时间内，提前开启减伤。若持续受到伤害，检查站位和治疗距离。',
-  'Check hit timing, healing, and absorbs before death: mitigate sudden bursts earlier, or verify positioning and healer range for sustained damage.',
-]
+// Without a rule or a guide card there is nothing worth saying.
+const none: Pair = ['', '']
 function advise(issue: Finding, f: Fight): Advice {
   const { event: e, kind } = issue
   const id = e.spellId || 0
@@ -657,24 +752,24 @@ function advise(issue: Finding, f: Fight): Advice {
     table[spell]?.fight === f.encounter ? quote(table[spell], spell) : undefined
   if (kind === 'position' && id === 1313148 && issue.focus && !branded(issue))
     return { text: fireNote }
-  if (kind === 'position') return known(hazards) || { text: general }
-  if (kind === 'spread') return known(splashes) || { text: general }
+  if (kind === 'position') return known(hazards) || { text: none }
+  if (kind === 'spread') return known(splashes) || { text: none }
   if (kind === 'interrupt')
     return (
       known(kickTips) ||
       // Not a listed kick, yet the guide has a card for this very cast.
       cite(cardFor(f.encounter, id)) || {
         text: [
-          '本场曾成功打断同一目标的这项技能。先确认本轮是否需要打断，再核对打断顺序、距离和补位安排。',
-          'This caster was interrupted on this spell earlier in the pull—confirm whether this cast was a priority, then check kick order, range, and backups.',
+          '本场曾成功打断同一目标的这项技能。',
+          'This spell was interrupted on the same enemy in this pull.',
         ],
       }
     )
   if (kind === 'raid')
     return spire[f.encounter]
       ? { text: spire[f.encounter].tip }
-      : known(blasts) || { text: general }
-  if (kind === 'dispel') return known(curseTips) || { text: general }
+      : known(blasts) || { text: none }
+  if (kind === 'dispel') return known(curseTips) || { text: none }
   const h = issue.evidence.filter(didDamage).at(-1),
     skill = h?.spellId || 0
   if (h && e.t - h.t <= 1) {
@@ -690,12 +785,12 @@ function advise(issue: Finding, f: Fight): Advice {
     if (['近战攻击', 'Melee'].includes(h.spell))
       return {
         text: [
-          '回看首领目标和换坦时机，检查连续普攻期间的治疗视野和减伤覆盖。确认仇恨转移原因后再调整分工。',
-          'Verify the boss target and tank-swap timing, checking consecutive swings, healer line of sight, and defensives in replay before inferring a threat loss.',
+          '回看首领的目标和换坦时机。',
+          'Check the boss target and the timing of the tank swap.',
         ],
       }
   }
-  return { text: general }
+  return { text: none }
 }
 /** How to improve. A guide card's own words wherever one covers the spell. */
 export function adviceFor(issue: Finding, f: Fight, en: boolean) {
@@ -716,6 +811,8 @@ export function adviceText(issue: Finding, f: Fight, en: boolean) {
   const subject =
     (issue.kind === 'death' && issue.evidence.filter((x) => x.kind === 'damage').at(-1)) ||
     issue.event
-  if (!name || name === skillName(subject, en)) return text[en ? 1 : 0]
+  // Cards are written in Simplified Chinese, whatever the interface shows.
+  const title = en ? skillName(subject, true) : abilityName(subject.spell, subject.spellId, 'zh-CN')
+  if (!name || name === title) return text[en ? 1 : 0]
   return text[en ? 1 : 0] + (en ? ' (Guide card: ' + name + ')' : '（技能卡：' + name + '）')
 }

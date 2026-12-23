@@ -13,36 +13,277 @@ function sameBoss(a: Fight, b: Fight) {
   return a.zone === b.zone && a.name.trim() === b.name.trim()
 }
 
-// Different clients may log the same pull a few milliseconds apart. Require a
-// shared unit before folding close timestamps, so unrelated raids are retained.
-function duplicate(a: Fight, b: Fight) {
-  if (a.id === b.id) return true
-  if (a.difficulty !== b.difficulty) return false
-  const delta = Math.abs(Date.parse(a.started + 'Z') - Date.parse(b.started + 'Z'))
-  if (delta > 1000 || !Number.isFinite(delta)) return false
-  const units = new Set(
-    a.actors
-      .filter((unit) => unit.kind === 'player' || unit.kind === 'boss')
-      .map((unit) => unit.id),
+/** The units a fight is recognized by: its bosses, or the enemies of a trash fight. */
+function foes(f: Fight) {
+  const kind = f.result === 'pack' ? 'enemy' : 'boss'
+  return f.actors.filter((a) => a.kind === kind).map((a) => a.id)
+}
+const members = (f: Fight) => f.actors.filter((a) => a.kind === 'player').map((a) => a.id)
+function shares(a: Fight, b: Fight, units: (f: Fight) => string[]) {
+  const ids = new Set(units(a))
+  return units(b).some((id) => ids.has(id))
+}
+const fallen = new WeakMap<Fight['events'], Map<string, number>>()
+/** When each unit first died, in seconds of the fight. */
+function diedAt({ events }: Fight) {
+  let times = fallen.get(events)
+  if (!times) {
+    times = new Map()
+    for (const e of events) if (e.kind === 'death' && !times.has(e.dst)) times.set(e.dst, e.t)
+    fallen.set(events, times)
+  }
+  return times
+}
+const moment = (f: Fight) => Date.parse(f.started + 'Z')
+/** Milliseconds from the start of a to the start of b, each by the clock of its own log. */
+const lag = (a: Fight, b: Fight) => moment(b) - moment(a)
+/** How far the clock of b runs ahead, by a creature that died in both. Each of them dies once. */
+function lagByDeath(a: Fight, b: Fight) {
+  const others = diedAt(b)
+  for (const [id, t] of diedAt(a)) {
+    const u = /^(Player|Pet)-/.test(id) ? undefined : others.get(id)
+    if (u !== undefined) return lag(a, b) + Math.round((u - t) * 1000)
+  }
+}
+/** Whether the same members died at the same second. Undefined where one log has no deaths. */
+function diedAlike(a: Fight, b: Fight) {
+  const until = Math.min(a.duration, b.duration)
+  const [x, y] = [a, b].map(
+    (f) => new Map([...diedAt(f)].filter(([id, t]) => id.startsWith('Player-') && t <= until)),
   )
-  if (!units.size || !b.actors.length) return delta === 0
-  return b.actors.some((unit) => units.has(unit.id))
+  const both = [...x].filter(([id, t]) => Math.abs((y.get(id) ?? Infinity) - t) <= 1).length
+  return x.size && y.size ? 2 * both >= Math.min(x.size, y.size) : undefined
 }
-function preferable(a: Fight, b: Fight) {
-  if (isAttempt(a) !== isAttempt(b)) return isAttempt(a)
-  if ((a.result === 'partial') !== (b.result === 'partial')) return b.result === 'partial'
-  return a.events.length > b.events.length
+const marked = (f: Fight) => f.result !== 'partial' && !f.inferred
+/** Whether outcome and length allow one pull. A record without a marker may end early. */
+function fits(a: Fight, b: Fight) {
+  if (a.result !== b.result && a.result !== 'partial' && b.result !== 'partial') return false
+  const longer = a.duration - b.duration
+  return (marked(b) ? longer <= 1 : true) && (marked(a) ? longer >= -1 : true)
 }
+
+/**
+ * Whether two records show one fight, logged by two members. `ahead` is how far the clock of b
+ * runs ahead of a, in milliseconds, if that is known.
+ *
+ * A respawned boss is a new unit, and a creature dies once. That settles most pulls whatever the
+ * clocks say. A boss that was reset alive keeps its id: then the time tells the pulls apart, or
+ * else who died at which second. Where a log does not know the boss, a common member at the same
+ * time will do, since nobody is in two pulls at once.
+ */
+export function duplicate(a: Fight, b: Fight, ahead?: number) {
+  if (a.id === b.id) return true
+  const trash = [a, b].filter((f) => f.result === 'pack').length
+  // A log that was begun during a boss pull holds the rest of it as trash.
+  if (trash === 1 ? a.file === b.file || !shares(a, b, foes) : !trash && !sameBoss(a, b))
+    return false
+  if (a.difficulty && b.difficulty && a.difficulty !== b.difficulty) return false
+  const away = (lag(a, b) - (ahead ?? 0)) / 1000
+  const overlap = (slack: number) => away < a.duration + slack && -away < b.duration + slack
+  if (a.file !== b.file) {
+    if (lagByDeath(a, b) !== undefined) return true
+    if (!foes(a).length || !foes(b).length) return overlap(0) && shares(a, b, members)
+    // Less than ten seconds between two blows never split a trash fight.
+    if (trash && shares(a, b, foes)) return overlap(trash === 2 ? 10 : 0)
+    if (shares(a, b, foes)) {
+      // Both logs begin a boss pull at the same moment.
+      if (Math.abs(away) <= (ahead === undefined ? 1 : 3)) return true
+      const alike = diedAlike(a, b)
+      if (!fits(a, b) || alike === false) return false
+      if (Math.abs(away) <= 10) return true
+      // Two attempts cannot overlap, and a boss is killed once.
+      const settled = alike || (a.result === 'kill' && b.result === 'kill') || overlap(0)
+      return ahead === undefined && settled
+    }
+  }
+  // Any common unit tells records of the same moment.
+  if (!(Math.abs(away) <= 1)) return false
+  const units = new Set([...members(a), ...foes(a)])
+  if (!units.size || !b.actors.length) return away === 0
+  return b.actors.some((x) => units.has(x.id))
+}
+// Seconds. Anything shorter that is not a kill was reset at once and has nothing to compare.
+const shortest = 15
+const reset = (f: Fight) => f.result !== 'kill' && f.duration < shortest
+const grade = (f: Fight) => (!isAttempt(f) ? 0 : f.result === 'partial' ? 1 : f.inferred ? 2 : 3)
+/** Whether a is the more complete record of the two. */
+export function preferable(a: Fight, b: Fight) {
+  return (
+    (grade(a) - grade(b) ||
+      Number(a.advanced) - Number(b.advanced) ||
+      a.events.length - b.events.length) > 0
+  )
+}
+
+type Log = { file: string; fights: Fight[] }
+type Pair = [a: Fight, b: Fight]
+/** Records of two logs that have an enemy or an encounter in common, the earlier log first. */
+function meetings(logs: Log[]) {
+  const buckets = new Map<string | number, Fight[]>()
+  for (const f of logs.flatMap((log) => log.fights))
+    for (const key of [...foes(f), ...(f.result === 'pack' ? [] : [f.encounter || f.name])]) {
+      const list = buckets.get(key)
+      if (list) list.push(f)
+      else buckets.set(key, [f])
+    }
+  const met = new Map<Fight, Set<Fight>>()
+  for (const list of buckets.values())
+    for (const [i, a] of list.entries())
+      for (const b of list.slice(i + 1))
+        if (a.file !== b.file) met.set(a, (met.get(a) ?? new Set()).add(b))
+  return [...met].flatMap(([a, list]) => [...list].map((b): Pair => [a, b]))
+}
+/** How far the clock of the second log runs ahead, by what both logs saw, and how sure that is. */
+function clockLag(pairs: Pair[]): { lag: number; sure: number } | undefined {
+  const boss = pairs.filter(([a, b]) => a.result !== 'pack' && shares(a, b, foes) && fits(a, b))
+  const kills = boss.filter(([a, b]) => a.result === 'kill' && b.result === 'kill')
+  const certain = [
+    ...pairs.flatMap(([a, b]) => lagByDeath(a, b) ?? []),
+    ...kills.map(([a, b]) => lag(a, b)),
+  ].sort((x, y) => x - y)
+  if (certain.length) return { lag: certain[certain.length >> 1], sure: 2 }
+  const votes = boss.flatMap(([a, b]) => {
+    const alike = diedAlike(a, b)
+    // Two attempts on one boss never overlap, so clocks that nearly agree show one pull. A record
+    // that was cut off has hardly another pull to belong to.
+    const near = Math.abs(lag(a, b)) < 1000 * Math.min(a.duration, b.duration)
+    const cut = !marked(a) || !marked(b)
+    return alike === false ? [] : { lag: lag(a, b), weight: alike ? 2 : 1, near, cut }
+  })
+  const support = (x: { lag: number }) =>
+    votes.reduce((n, v) => n + (Math.abs(v.lag - x.lag) <= 2000 ? v.weight : 0), 0)
+  const [best] = votes.sort((x, y) => support(y) - support(x) || Math.abs(x.lag) - Math.abs(y.lag))
+  // A single pair of wipes on the same boss may be two attempts. The same deaths, or a second
+  // pair as far apart, say that they are not.
+  if (best && support(best) > 1) return { lag: best.lag, sure: 1 }
+  if (best && (best.near || (votes.length === 1 && best.cut))) return { lag: best.lag, sure: 0 }
+  if (pairs.some(([a, b]) => duplicate(a, b))) return { lag: 0, sure: 0 }
+}
+/** How far each clock runs ahead of the others it can be compared with, in milliseconds. */
+function compareClocks(logs: Log[], pairs: Pair[]) {
+  const clocks = new Map(logs.map(({ file }) => [file, { group: file, ahead: 0 }]))
+  const byLogs = new Map<string, Pair[]>()
+  for (const pair of pairs) {
+    const key = JSON.stringify(pair.map((f) => f.file))
+    const list = byLogs.get(key)
+    if (list) list.push(pair)
+    else byLogs.set(key, [pair])
+  }
+  const known = [...byLogs.values()].flatMap((list) => {
+    const found = clockLag(list)
+    return found ? { ...found, logs: list[0].map((f) => clocks.get(f.file)!) } : []
+  })
+  // Two logs that share no fight are still compared through a third one, by the surest way.
+  for (const { lag, logs: pair } of known.sort((p, q) => q.sure - p.sure)) {
+    const [x, { group, ahead }] = pair
+    if (group === x.group) continue
+    for (const clock of clocks.values())
+      if (clock.group === group) {
+        clock.group = x.group
+        clock.ahead += x.ahead + lag - ahead
+      }
+  }
+  return clocks
+}
+
+const originals = new WeakMap<Fight, Fight>()
+const moved = new WeakMap<Fight, Fight>()
+/** The record as its log holds it. A fight of another log may be shown by the clock of the first. */
+export const recordOf = (f: Fight) => originals.get(f) ?? f
+function startAt(f: Fight, started: string) {
+  if (started === f.started) return f
+  let copy = moved.get(f)
+  // A log that grows moves the clocks by a second at times. What the pages know about a fight
+  // hangs on its object, so that one stays.
+  if (!copy || Math.abs(Date.parse(copy.started + 'Z') - Date.parse(started + 'Z')) > 1500) {
+    copy = { ...f, started }
+    moved.set(f, copy)
+    originals.set(copy, f)
+  }
+  return copy
+}
+
+/**
+ * All fights of the loaded logs, newest first, each one once and by the clock of the first log.
+ * `find` also accepts the id of a record that was left out and returns the one that stands for
+ * it. `time` turns a time of any log into one of the first. A record that is `ruled` on is not
+ * replaced by one of another log.
+ */
+export function foldPulls(logs: Log[], ruled?: (record: Fight) => boolean) {
+  const all = logs.flatMap((log) => log.fights)
+  const kept = new Map(all.map((f) => [f.id, f]))
+  const pairs = logs.length > 1 ? meetings(logs) : []
+  const clocks = compareClocks(logs, pairs)
+  const between = (a: Fight, b: Fight) => {
+    const [x, y] = [a, b].map((f) => clocks.get(f.file)!)
+    return x.group === y.group ? y.ahead - x.ahead : undefined
+  }
+  const away = ([a, b]: Pair) => Math.abs(lag(a, b) - (between(a, b) ?? 0))
+  const same = (a: Fight, b: Fight) => duplicate(a, b, between(a, b))
+  const groups = new Map<Fight, Fight[]>()
+  for (const [a, b] of pairs.filter((x) => same(...x)).sort((x, y) => away(x) - away(y))) {
+    const x = groups.get(a) ?? [a],
+      y = groups.get(b) ?? [b]
+    // No log holds one boss pull twice.
+    const twice = x.some(
+      (f) => f.result !== 'pack' && y.some((g) => g.result !== 'pack' && g.file === f.file),
+    )
+    if (x === y || twice) continue
+    const both = [...x, ...y]
+    for (const f of both) groups.set(f, both)
+  }
+  // One log speaks for a group. The first one loaded keeps the word unless another tells clearly
+  // more, so that an evening does not jump between two logs over a handful of events.
+  const sum = (list: Fight[], value: (f: Fight) => number) => list.reduce((n, f) => n + value(f), 0)
+  const fuller = (x: Fight[], y: Fight[]) => {
+    const by =
+      sum(x, grade) - sum(y, grade) ||
+      Number(x.every((f) => f.advanced)) - Number(y.every((f) => f.advanced))
+    return by ? by > 0 : sum(x, (f) => f.events.length) > sum(y, (f) => f.events.length) * 1.1
+  }
+  for (const group of new Set(groups.values())) {
+    const lists = logs
+      .map((log) => group.filter((f) => f.file === log.file))
+      .filter((list) => list.length)
+    const best =
+      lists.find((list) => ruled && list.some(ruled)) ??
+      lists.reduce((x, y) => (fuller(y, x) ? y : x))
+    for (const f of group)
+      if (!best.includes(f)) kept.set(f.id, best.find((k) => same(k, f)) ?? best[0])
+  }
+  const time = (file: string, at: string) => {
+    const clock = clocks.get(file)
+    const first = [...clocks.values()].find((c) => c.group === clock?.group)
+    const ahead = clock && first ? clock.ahead - first.ahead : 0
+    // Two clocks that agree to about a second need no correction.
+    if (Math.abs(ahead) < 2000) return at
+    const ms = Date.parse(at + 'Z') - Math.round(ahead / 1000) * 1000
+    return new Date(ms).toISOString().slice(0, -1)
+  }
+  const show = (f: Fight) => startAt(f, time(f.file, f.started))
+  return {
+    fights: all
+      .filter((f) => kept.get(f.id) === f)
+      .map(show)
+      .sort((a, b) => b.started.localeCompare(a.started)),
+    find: (id = '') => {
+      const f = kept.get(id)
+      return f && show(f)
+    },
+    time,
+  }
+}
+
 export function candidates(f: Fight, all: Fight[]) {
   let duplicates = 0
   const group: Fight[] = []
   for (const target of all) {
     if (target.id === f.id || !sameBoss(f, target)) continue
-    if (duplicate(f, target)) {
+    if (duplicate(f, target, 0)) {
       duplicates++
       continue
     }
-    const existing = group.findIndex((g) => duplicate(g, target))
+    const existing = group.findIndex((g) => duplicate(g, target, 0))
     if (existing < 0) group.push(target)
     else {
       duplicates++
@@ -51,6 +292,7 @@ export function candidates(f: Fight, all: Fight[]) {
   }
   const list = group.filter(isAttempt).sort((a, b) => b.started.localeCompare(a.started))
   const priority = (t: Fight) =>
+    Number(reset(t)) * 8 +
     Number(t.result === 'partial') * 4 +
     Number(t.difficulty !== f.difficulty) * 2 +
     Number(t.size !== f.size)
@@ -59,6 +301,19 @@ export function candidates(f: Fight, all: Fight[]) {
     .slice()
     .sort((a, b) => priority(a) - priority(b) || distance(a) - distance(b))[0]
   return { list, duplicates, skipped: group.length - list.length, reference }
+}
+
+/**
+ * The last attempt on the same boss before this one, without pulls that were reset at once.
+ * An unfinished recording or another difficulty only counts when there is nothing else.
+ */
+export function previousAttempt(f: Fight, all: Fight[]) {
+  if (!isAttempt(f) || reset(f)) return
+  const unlike = (g: Fight) =>
+    Number(g.result === 'partial') * 2 + Number(g.difficulty !== f.difficulty)
+  return candidates(f, all)
+    .list.filter((g) => g.started < f.started && !reset(g))
+    .sort((a, b) => unlike(a) - unlike(b))[0]
 }
 
 export type AttemptTab = 'taken' | 'mechanics' | 'casts' | 'targets'

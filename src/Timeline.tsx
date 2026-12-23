@@ -18,6 +18,9 @@ import type { Fight, LogEvent, Metric } from './model.ts'
 import { fmt, metrics, clock, labels, describe, statZero, type Roster } from './analysis.ts'
 import { language } from './locale.ts'
 import { fightPhases } from './phases.ts'
+import { abilityName } from './abilityNames.ts'
+import { crowdLabel, crowdNames, crowds } from './crowds.ts'
+import { DeathList } from './DeathList.tsx'
 
 const inks = {
   damage: 'var(--damage-stroke)',
@@ -65,6 +68,9 @@ function lanes(f: Fight, r: Roster) {
     rows.unshift({ title: '成员阵亡', events: r.deaths, tone: '#ff776e', icon: Skull })
   return rows
 }
+// The ID tells spells apart that share a name in the log's language.
+const laneName = (title: string, e: LogEvent) =>
+  e.spell === title ? abilityName(title, e.spellId) : title
 function chart(f: Fight) {
   const step = Math.max(1, Math.ceil(f.duration / 240))
   const data = Array.from({ length: Math.max(1, Math.ceil(f.duration / step)) }, statZero)
@@ -157,6 +163,8 @@ export function Timeline({
     const box = e.currentTarget.getBoundingClientRect()
     return dur * Math.max(0, Math.min(1, (e.clientX - box.left) / box.width))
   }
+  const falls = useMemo(() => crowds(r.deaths, dur, axisWidth), [r, dur, axisWidth])
+  const [open, unfold] = useState<{ list: LogEvent[]; mark: HTMLElement }>()
   const actions = useRef({ seek, death })
   actions.current = { seek, death }
   // Spell and death pins can number in the hundreds. Advancing the playhead
@@ -165,7 +173,9 @@ export function Timeline({
     () =>
       rows.map(({ events, tone }, i) => (
         <div className="lane" key={i}>
-          {events.map((e, j) => {
+          {(events === r.deaths ? falls : events.map((e) => [e])).map((list, j) => {
+            const [e] = list
+            const many = list.length > 1
             const next = events[j + 1]
             const bar =
               e.kind === 'start' &&
@@ -176,9 +186,10 @@ export function Timeline({
             return (
               <button
                 key={j}
-                title={title}
-                aria-label={title}
-                className={'pin ' + e.kind}
+                title={many ? crowdNames(list, r) : title}
+                aria-label={many ? crowdLabel(list) : title}
+                aria-haspopup={many || undefined}
+                className={'pin ' + e.kind + (many ? ' is-crowd' : '')}
                 style={{
                   color: signal(tone),
                   left: (e.t / dur) * 100 + '%',
@@ -186,17 +197,18 @@ export function Timeline({
                 }}
                 onClick={(ev) => {
                   ev.stopPropagation()
+                  if (many) return unfold({ list, mark: ev.currentTarget })
                   actions.current.seek(e.t)
                   if (e.kind === 'death') actions.current.death(e)
                 }}
               >
-                {e.kind === 'death' && <Skull />}
+                {many ? <b>{list.length}</b> : e.kind === 'death' && <Skull />}
               </button>
             )
           })}
         </div>
       )),
-    [rows, r, dur],
+    [rows, r, dur, falls],
   )
   const point = hover === null ? null : data[Math.min(data.length - 1, Math.floor(hover / step))]
   return (
@@ -233,7 +245,7 @@ export function Timeline({
             <small>峰值 {fmt(max)}</small>
           </div>
           {rows.map(({ title, events, tone, icon: Icon }, i) => (
-            <div className="laneLabel" key={i} title={title}>
+            <div className="laneLabel" key={i} title={laneName(title, events[0])}>
               <i
                 style={{
                   color: signal(tone),
@@ -247,7 +259,7 @@ export function Timeline({
                   <Icon />
                 )}
               </i>
-              <span>{title}</span>
+              <span>{laneName(title, events[0])}</span>
               <small>{events.length}</small>
             </div>
           ))}
@@ -434,8 +446,8 @@ export function Timeline({
                   {(s.approx || ends) && (
                     <small>
                       {en
-                        ? 'Times marked ≈ are estimated from guide health thresholds or timers rather than verified against a logged pull.'
-                        : '带 ≈ 的时间依据攻略血量阈值或计时估算，尚未对照实战日志核验。'}
+                        ? '≈ marks a time estimated from the guide.'
+                        : '≈ 是按攻略估算的时间'}
                     </small>
                   )}
                 </div>
@@ -455,6 +467,17 @@ export function Timeline({
           )}
         </div>
       </div>
+      {open && (
+        <DeathList
+          {...open}
+          r={r}
+          pick={(e) => {
+            seek(e.t)
+            death(e)
+          }}
+          close={() => unfold(undefined)}
+        />
+      )}
       <div className="axisNote">
         <span>
           <i className="key start" />
@@ -469,7 +492,7 @@ export function Timeline({
           施加减益
         </span>
         <span className="grow" />
-        {!rows.length ? '未记录到首领技能或关键事件' : '拖动时间轴回放 · 点击标记定位'}
+        {!rows.length && '未记录到首领技能或关键事件'}
       </div>
     </section>
   )

@@ -286,8 +286,8 @@ function EffectDetails({
     find(q)
   }
   const hint = tr(
-    '虚线或 ≈ 表示起止时间不完整；未见记录不代表没有该效果。',
-    'Dashed bars and ≈ mark estimated boundaries; no record does not prove absence.',
+    '虚线或 ≈ 表示起止时间不完整。',
+    'Dashed bars and ≈ mark estimated boundaries.',
   )
   const axis = (
     <div className="fl-aura-axis">
@@ -479,7 +479,6 @@ function EffectDetails({
       )}
       <div className="fl-legend">
         <CircleHelp />
-        {!spans && tr('点击色条定位回放。', 'Click a bar to replay. ')}
         {hint}
       </div>
     </article>

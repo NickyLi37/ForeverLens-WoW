@@ -6,13 +6,16 @@ import {
   bossHealth,
   enemyShields,
   chooseDefault,
+  lastBoss,
   groupsFor,
   instanceDirectory,
   reportLocation,
+  contribution,
   teamProfile,
 } from '../src/summary.ts'
 import { raidName, raidTheme } from '../src/art.ts'
 import { roster, summarize, metrics } from '../src/analysis.ts'
+import { briefData } from '../src/brief.ts'
 import { analyze, defaults } from '../src/insights.ts'
 import { playerStats } from '../src/playerStats.ts'
 import { snapshot } from '../src/attempts.ts'
@@ -36,6 +39,7 @@ test('私人复盘可按本地开战时间定位，重复场次或无效页面�
     assert.equal(bookmark('&view=battle&at=' + at)?.time, undefined)
   assert.equal(bookmark('&view=compare&at=9')?.time, undefined)
   assert.equal(bookmark('&view=compare')?.view, 'compare')
+  assert.equal(bookmark('&view=night')?.view, 'night')
   const supplies = bookmark('&view=supplies&member=1')
   assert.equal(supplies?.view, 'summary')
   assert.equal(supplies?.section, 'supplies')
@@ -110,6 +114,14 @@ test('首屏优先最近的团本击杀，晚些时候的团灭与小队记录�
   assert.deepEqual(groupsFor(first, group), [[first, kill, late]])
   assert.equal(group[0], late)
 })
+test('导入后打开最后一场首领战，跳过小怪和一开就重置的场次', () => {
+  const pack = { ...kill, id: 'pack', result: 'pack' as const, started: '2026-01-04T10:00:00.000' }
+  const reset = { ...late, id: 'reset', duration: 1.2, started: '2026-01-04T09:00:00.000' }
+  assert.equal(lastBoss([pack, kill, reset, late, first]), late)
+  assert.equal(lastBoss([first, kill])?.result, 'kill')
+  assert.equal(lastBoss([pack, reset]), undefined)
+  assert.equal(lastBoss([]), undefined)
+})
 test('按地图、首领或日志区名切换团本外观，小队不套用团队美术', () => {
   assert.equal(raidName(kill), '海加尔峰')
   assert.equal(raidTheme(other), 'deep')
@@ -131,6 +143,51 @@ test('团队趋势图、分项和全场口径一致，匿名不改变统计，�
       })
     }
   }
+})
+test('治疗按有效治疗加护盾排名，有效治疗和秒疗不含护盾，套在敌人身上的不算', () => {
+  const [priest, druid, mage] = first.actors.filter((a) => a.kind === 'player').map((a) => a.id)
+  const boss = first.actors.find((a) => a.kind === 'boss')!.id
+  const cast = (src: string, amount: number, kind: 'heal' | 'absorb', dst = mage) => ({
+    t: 3,
+    src,
+    dst,
+    kind,
+    amount,
+    spell: kind,
+    ...(kind === 'heal' ? { heal: src } : {}),
+  })
+  const f = {
+    ...first,
+    events: [
+      cast(priest, 300, 'heal'),
+      cast(priest, 400, 'absorb'),
+      cast(druid, 500, 'heal'),
+      cast(mage, 900, 'absorb', boss),
+    ],
+  }
+  const r = roster(f, true)
+  const data = teamProfile(f, r, 'heal')
+  const order = (list: typeof data.rows) => list.slice(0, 3).map((x) => x.actor.id)
+  // By effective healing alone the priest would come second.
+  assert.deepEqual(order(data.rows), [druid, priest, mage])
+  const ranked = [...data.rows].sort((a, b) => contribution(b, 'heal') - contribution(a, 'heal'))
+  assert.deepEqual(order(ranked), [priest, druid, mage])
+  assert.deepEqual(
+    ranked.slice(0, 3).map((x) => [x.total, x.shield, contribution(x, 'heal')]),
+    [
+      [300, 400, 700],
+      [500, 0, 500],
+      [0, 0, 0],
+    ],
+  )
+  assert.equal(data.total, 800)
+  // The quick review puts the healers in the same order.
+  const { team, totals } = briefData(f, [f], false, false, true, false)
+  const quick = [...team].sort((a, b) => b.values.heal - a.values.heal)
+  assert.deepEqual(quick.slice(0, 3).map((x) => r.team[x.member].id), [priest, druid, mage])
+  assert.deepEqual([quick[0].values.heal, totals.heal], [700 / f.duration, 1200 / f.duration])
+  // Elsewhere the field means something else: the part an enemy shield took is in the total.
+  assert.equal(contribution({ total: 500, shield: 200 }, 'damage'), 500)
 })
 test('瞬间重置与末帧命中均只计一次', () => {
   const actor = roster(kill, false).team[0]

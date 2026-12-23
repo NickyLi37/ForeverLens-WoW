@@ -19,7 +19,7 @@
 | --- | ---: | --- |
 | 三大团本（深穴、海加尔峰、奥妮克希亚的巢穴） | 9 + 13 + 1 | [Infinity Sims 团本目录](https://infinitysims.org/raid-guides/)与[暴雪团本介绍](https://worldofwarcraft.blizzard.com/en-us/news/24320506/) |
 | 地下城首领 | 244 | [DungeonEncounter](https://wago.tools/db2/DungeonEncounter?build=1.60.1.71427)、[Map](https://wago.tools/db2/Map?build=1.60.1.71427)、[官方新增九座地下城介绍](https://worldofwarcraft.blizzard.com/en-us/news/24301455/)与[等级清单](https://raventome.com/en/dungeons/) |
-| 地下城分区 | 29 | 覆盖 28 张地下城地图（黑石塔拆分为上下两层）；含斯坦索姆 20 条、黑上 5 条、黑下 10 条（包括有遭遇编号的召唤首领），不为普通击杀的常规稀有怪凭空建首领战 |
+| 地下城分区 | 29 | 覆盖 28 张地下城地图（黑石塔拆分为上下两层）；含斯坦索姆 20 条、黑上 5 条、黑下 10 条（包括有遭遇编号的召唤首领），不为普通击杀的常规稀有怪凭空建首领战，它们的掉落列在副本最后的「小怪、稀有与宝箱」 |
 | 生物编号与别名 | 按需 | [BigWigs Forever](https://github.com/BigWigsMods/BigWigs_Forever)、[WoWSims Forever](https://github.com/wowsims/forever)、[Wowhead 无限服](https://www.wowhead.com/forever)及本机日志核对（如月蚀女祭司兼容 `Anara Chillwind`，阿拉罗的复苏兼容 `Elder Minderel`） |
 
 图鉴仅收录当前无限服副本及常规难度条目，剔除了其他版本的遗留团本和测试地图。黑暗深渊与沉没的神庙存在的旧版遭遇编号已映射到当前首领，不重复计入总数。本项目不抓取外部网站的玩家战报，也不承诺与 Warcraft Logs 的 5 人本日志切分逐事件一致。
@@ -43,7 +43,7 @@
 - 用[单位与外观记录](https://github.com/superjsal/jsal-ui/blob/10715f8aa198a460cf516c02553ea8bf28976319/data/dungeons/wowhead-faces.json)、[CreatureDisplayInfo](https://wago.tools/db2/CreatureDisplayInfo?build=1.60.1.71542) 和 [CreatureModelData](https://wago.tools/db2/CreatureModelData?build=1.60.1.71542)核对编号。多目标或多形态战斗选取一名代表单位。遭遇 3478 和 3479 分别使用 260213、260274 的形象。生物显示编号可以不同，实际引用的模型与纹理可能相同。[美术清单](../art/manifest.json)保留本轮核对的外观编号和模型来源。
 - **32 组副本横幅**：取自 [LoadingScreens](https://wago.tools/db2/LoadingScreens?build=1.60.1.71427) 加载原画，详见[横幅清单](BANNERS.md)。
 - **职业与技能图标**包含 9 个职业和 2,491 个技能图标。不同等级和变体按编号复用，映射 26,385 个技能编号。参考 [SpellMisc](https://wago.tools/db2/SpellMisc/csv?build=1.60.1.71542)、[wow-listfile](https://github.com/wowdev/wow-listfile) 与 WoWSims Forever。未收录的技能保留名称与编号。
-- **装备、掉落与天赋**共用技能资源目录，合计 3,741 张图。其中掉落物品对应 786 个文件编号。详见[成员装备与天赋](LOADOUT.md)和[首领掉落](LOOT.md)。
+- **装备、掉落与天赋**共用技能资源目录，合计 3,741 张图。其中掉落物品对应 843 个文件编号。详见[成员装备与天赋](LOADOUT.md)和[首领掉落](LOOT.md)。
 
 游戏图像与第三方数据归原权利人所有，不在项目 MIT 授权范围内，详见[美术与数据来源](../licenses/ASSETS.md)。
 

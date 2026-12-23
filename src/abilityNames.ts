@@ -1,6 +1,7 @@
 import type { LogEvent } from './model.ts'
 import { spellLabels, spellTranslation } from './spellLabels.ts'
-import { spellAlias, t, language, currentLocale } from './locale.ts'
+import { spellAlias, t, currentLocale } from './locale.ts'
+import { traditional } from './traditional.ts'
 import { supplyAliases } from './supplyCatalog.ts'
 export function isMelee(id?: number, name = '') {
   return (
@@ -22,10 +23,11 @@ const environment = new Map([
   ['Slime', '软泥'],
 ])
 
-export function abilityName(name: string, id?: number) {
-  if (!id && !language() && environment.has(name)) return t(environment.get(name)!)
-  if (currentLocale() === 'zh-TW') return spellTranslation(name, id, 1) || t(name)
-  if (!language()) return spellTranslation(name, id, 0) || name
+export function abilityName(name: string, id?: number, locale = currentLocale()) {
+  const spoken = !id && locale !== 'en' && environment.get(name)
+  if (spoken) return locale === 'zh-TW' ? traditional(spoken) : spoken
+  if (locale === 'zh-TW') return spellTranslation(name, id, 1) || traditional(name)
+  if (locale === 'zh-CN') return spellTranslation(name, id, 0) || name
   return spellAlias(name, id) || t(name)
 }
 export function abilityQuery(e: LogEvent) {

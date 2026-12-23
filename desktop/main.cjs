@@ -10,12 +10,18 @@ const sites = {
   wowhead: 'https://www.wowhead.com/forever',
   wow: 'https://worldofwarcraft.blizzard.com/en-us/forever',
   wcl: 'https://forever.warcraftlogs.com/',
+  releases: 'https://github.com/NickyLi37/ForeverLens-WoW/releases',
+  issues: 'https://github.com/NickyLi37/ForeverLens-WoW/issues',
 }
 app.setName('ForeverLens')
 app.setAppUserModelId('org.foreverlens.desktop')
 let win
 function main() {
-  const ai = assistant(app.getPath('userData'), safeStorage)
+  // Chromium follows the system's proxy, Node does not. The session lives in memory,
+  // so that neither a cookie nor the name of the service reaches the disk.
+  const online = session.fromPartition('assistant', { cache: false })
+  online.setUserAgent('ForeverLens', '*')
+  const ai = assistant(app.getPath('userData'), safeStorage, (url, init) => online.fetch(url, init))
   const actions = {
     settings: ai.status,
     configure: ai.configure,
@@ -56,7 +62,10 @@ function main() {
       }
     })
   win.on('closed', () => ai.cancel())
-  win.loadURL(homeURL)
+  win.loadURL(homeURL).catch((error) => {
+    // Closing the window, a crash or opening the page again ends the first attempt.
+    if (!win.isDestroyed() && !['ERR_ABORTED', 'ERR_FAILED'].includes(error.code)) throw error
+  })
 }
 // The copy buttons and the full-screen replay need these two permissions. Reading the
 // clipboard and everything else stays denied, and so does any other page or frame.
@@ -73,7 +82,11 @@ function createWindow() {
     mayUse(contents, permission, details),
   )
   session.defaultSession.on('will-download', (_e, item) => {
-    if (!item.getURL().startsWith('blob:')) item.cancel()
+    const url = item.getURL()
+    if (!url.startsWith('blob:')) return item.cancel()
+    item.once('done', (_event, state) => {
+      if (!win.isDestroyed()) win.webContents.send('download-end', { url, state })
+    })
   })
   win = new BrowserWindow({
     width: 1510,
@@ -102,7 +115,10 @@ function createWindow() {
   })
   win.setMenu(null)
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  win.webContents.on('will-navigate', (e) => e.preventDefault())
+  // The page may only open itself again.
+  win.webContents.on('will-navigate', (e) => {
+    if (e.url !== homeURL) e.preventDefault()
+  })
   win.webContents.on('will-attach-webview', (e) => e.preventDefault())
   if (!process.argv.includes('--test-hidden')) win.once('ready-to-show', () => win.show())
 }

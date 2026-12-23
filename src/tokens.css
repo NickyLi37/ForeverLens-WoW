@@ -34,6 +34,12 @@
   --red: light-dark(#aa302c, #fe8985);
   --power: light-dark(#17599d, #82c4ff);
 
+  /* Item quality, tuned for 4.5:1 on both panel tones, and the addon's selected row */
+  --rare: light-dark(#0b5cc0, #4d9fff);
+  --epic: light-dark(#7e22ce, #c084fc);
+  --legend: light-dark(#b45309, #ff9d3c);
+  --pick: light-dark(#e4d9f4, #312a45);
+
   /* Chart strokes */
   --damage-stroke: light-dark(#965008, #f4be69);
   --heal-stroke: light-dark(#006e55, #50d5ab);

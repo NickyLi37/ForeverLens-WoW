@@ -1,6 +1,16 @@
 import { Strategy } from './Strategy.tsx'
-import { JournalPanels, type JournalTab } from './JournalLoot.tsx'
-import { bossLoot, lootCount, lootTerms } from './loot.ts'
+import { JournalPanels, ZonePanel, type JournalTab } from './JournalLoot.tsx'
+import {
+  bossLoot,
+  extraIcon,
+  groupItems,
+  lootCount,
+  lootTerms,
+  zoneLoot,
+  zoneLootCount,
+  zoneLootTerms,
+  type LootItem,
+} from './loot.ts'
 import { nameRevision } from './lootCache.ts'
 import { useNavStrip } from './NavStrip.tsx'
 import { currentLocale, t } from './locale.ts'
@@ -26,9 +36,9 @@ import {
 } from 'lucide-react'
 import { bossNames, zoneNames } from './clientNames.ts'
 import { catalog, hiddenJournalName, identifyBoss, zoneArtKey } from './catalog.ts'
-import { encounterIcon, zoneFocus, zoneIcon } from './art.ts'
+import { encounterIcon, gameIcon, zoneFocus, zoneIcon } from './art.ts'
 import { InstanceArt } from './InstanceBook.tsx'
-import { clock, dayOf, fightLength, results } from './analysis.ts'
+import { clock, dayOf, fightLength, resultName } from './analysis.ts'
 import { chooseDefault } from './summary.ts'
 import type { Fight } from './model.ts'
 
@@ -69,19 +79,20 @@ const aliases: Record<string, string> = {
 }
 // Build each static index only when a search needs it. Entries contain every
 // client language, so switching languages never invalidates the search.
+// Bars between the names let a search tell a whole name from a part of one.
 function index(read: (b: Entry) => string) {
   const terms = new Map<number, string>()
   return (b: Entry) => {
     let text = terms.get(b.encounter)
     if (text === undefined) {
-      text = clean(read(b))
+      text = clean('|' + read(b) + '|')
       terms.set(b.encounter, text)
     }
     return text
   }
 }
 const titles = index((b) => {
-  const names = [aliases[b.zone], ...(b.aliases || [])].join(' ')
+  const names = [aliases[b.zone], ...(b.aliases || [])].join('|')
   return [
     b.zone,
     b.zoneEn,
@@ -92,7 +103,7 @@ const titles = index((b) => {
     traditional(names),
     ...bossNames(b.encounter),
     ...zoneNames(zoneArtKey(b.zone)!),
-  ].join(' ')
+  ].join('|')
 })
 let loot = index((b) => lootTerms(b.encounter))
 let indexedNames = nameRevision()
@@ -100,11 +111,20 @@ const guides = index((b) => {
   const words = guideTerms(b.encounter)
   return words + ' ' + traditional(words)
 })
+// What no encounter of an instance drops. The entry follows the bosses.
+const extra = ['小怪、稀有与宝箱', 'Trash, rares and chests']
+const extras = zones.filter((z) => zoneLootCount(z.zone))
+const zoneTitles = index((z) => {
+  const names = aliases[z.zone] || ''
+  return [z.zone, z.zoneEn, names, traditional(names), ...zoneNames(zoneArtKey(z.zone)!)].join('|')
+})
+let zoneItems = index((z) => zoneLootTerms(z.zone))
 
 function searchJournal(query: string, recorded?: Map<number, Fight[]>) {
   if (indexedNames !== nameRevision()) {
     indexedNames = nameRevision()
     loot = index((b) => lootTerms(b.encounter))
+    zoneItems = index((z) => zoneLootTerms(z.zone))
   }
   const raw = query.normalize('NFKC').trim()
   const itemPrefix = /^(item|物品)\s*:\s*/i
@@ -113,30 +133,43 @@ function searchJournal(query: string, recorded?: Map<number, Fight[]>) {
   const tokens = phrase.split(/\s+/).map(clean).filter(Boolean)
   const number = /^\d+$/.test(phrase) ? Number(phrase) : undefined
   const candidates = recorded ? catalog.filter((b) => recorded.has(b.encounter)) : catalog
+  const instances = recorded ? [] : extras
   let results = candidates
-  const matched = new Map<number, number[]>()
+  let groups = instances
+  // Where items match, and what has exactly the searched name.
+  // The group of an instance goes by the instance's name.
+  const matched = new Set<number | string>()
+  const exact = new Set<number | string>()
+  const hit = (item: LootItem) =>
+    number !== undefined ? item.id === number : tokens.every((token) => clean(item.terms).includes(token))
   let suggest: JournalTab | undefined
   if (tokens.length) {
     const matches = (text: string) => tokens.every((token) => text.includes(token))
+    const whole = '|' + clean(phrase) + '|'
+    const named = (boss: (b: Entry) => string, group: (z: Entry) => string) => {
+      for (const b of candidates) if (boss(b).includes(whole)) exact.add(b.encounter)
+      for (const z of instances) if (group(z).includes(whole)) exact.add(z.zone)
+      return exact.size > 0
+    }
     results = itemOnly
       ? []
       : candidates.filter((b) =>
           number !== undefined ? b.encounter === number : matches(titles(b)),
         )
+    groups = itemOnly || number !== undefined ? [] : instances.filter((z) => matches(zoneTitles(z)))
     // Preserve explicit encounter and instance searches even when their names
-    // occur in item names. An "item:" query can always override the title match.
-    if (!results.length) {
-      for (const b of candidates) {
-        if (!matches(loot(b))) continue
-        // All words must match the same item, not unrelated rows of a loot table.
-        const ids = bossLoot(b.encounter)
-          .filter((row) => (number !== undefined ? row.id === number : matches(clean(row.terms))))
-          .map((row) => row.id)
-        if (ids.length) matched.set(b.encounter, ids)
-      }
+    // occur in item names, unless an item or a creature has exactly this name.
+    // An "item:" query can always override the title match.
+    const title = !itemOnly && named(titles, zoneTitles)
+    if ((!title && named(loot, zoneItems)) || !results.length) {
+      // All words must match the same item, not unrelated rows of a loot table.
+      for (const b of candidates)
+        if (matches(loot(b)) && bossLoot(b.encounter).some(hit)) matched.add(b.encounter)
+      for (const z of instances)
+        if (matches(zoneItems(z)) && groupItems(zoneLoot(z.zone)).some(hit)) matched.add(z.zone)
       if (matched.size) {
-        results = candidates.filter((b) => matched.has(b.encounter))
-        suggest = 'loot'
+        results = candidates.filter((b) => matched.has(b.encounter) || results.includes(b))
+        groups = instances.filter((z) => matched.has(z.zone) || groups.includes(z))
       } else if (!itemOnly && number === undefined && !hiddenJournalName(phrase)) {
         // 法力怨靈 is also part of another boss's spell 召喚法力怨靈.
         results = candidates.filter((b) =>
@@ -148,13 +181,24 @@ function searchJournal(query: string, recorded?: Map<number, Fight[]>) {
   }
   const found = new Set(results)
   const shown = zones
-    .map((z) => ({ ...z, filtered: z.bosses.filter((b) => found.has(b)) }))
-    .filter((z) => z.filtered.length)
-  return { shown, matched, suggest, count: results.length }
+    .map((z) => ({
+      ...z,
+      filtered: z.bosses.filter((b) => found.has(b)),
+      extra: groups.includes(z),
+    }))
+    .filter((z) => z.filtered.length || z.extra)
+  const leads = shown.flatMap((z) =>
+    [...z.filtered.map((b) => b.encounter), ...(z.extra ? [z.zone] : [])]
+      .filter((entry) => exact.has(entry))
+      .map((entry) => ({ zone: z.zone, entry })),
+  )
+  return { shown, matched, hit, leads, suggest, count: results.length + groups.length }
 }
 const realm = (b: Entry) =>
   b.mapId === 2981 ? 'hyjal' : b.mapId === 3052 ? 'deep' : b.mapId === 249 ? 'onyxia' : 'neutral'
 
+const dropCount = (n: number, en: boolean) =>
+  en ? n + (n === 1 ? ' drop' : ' drops') : n + ' 件掉落'
 function bossSummary(attempts: number, drops: number, en: boolean) {
   const history = en
     ? attempts
@@ -163,14 +207,7 @@ function bossSummary(attempts: number, drops: number, en: boolean) {
     : attempts
       ? attempts + ' 次尝试'
       : '暂无记录'
-  const loot = en
-    ? drops
-      ? drops + (drops === 1 ? ' drop' : ' drops')
-      : 'Loot unverified'
-    : drops
-      ? drops + ' 件掉落'
-      : '掉落待核实'
-  return history + ' · ' + loot
+  return history + ' · ' + (drops ? dropCount(drops, en) : en ? 'Loot unverified' : '掉落待核实')
 }
 
 export function Journal({
@@ -197,7 +234,10 @@ export function Journal({
   const [mine, only] = useState(false)
   const [open, show] = useState(false)
   const [zoom, scale] = useState(1)
-  const [active, setActive] = useState(initialEncounter ?? first?.encounter)
+  const [active, setActive] = useState<number | string | undefined>(
+    initialEncounter ?? first?.encounter,
+  )
+  const [picked, settle] = useState<string>()
   const [pull, choose] = useState(current?.id)
   const fights = useMemo(() => {
     const map = new Map<number, Fight[]>()
@@ -211,18 +251,34 @@ export function Journal({
     }
     return map
   }, [all])
-  const { shown, matched, suggest, count } = useMemo(
+  const { shown, matched, hit, leads, suggest, count } = useMemo(
     () => searchJournal(filter, mine ? fights : undefined),
     [filter, mine, fights, names],
   )
-  const here = shown.find((z) => z.zone === zone) || shown[0]
-  const detail = here?.filtered.find((b) => b.encounter === active) || here?.filtered[0]
+  // What has exactly the searched name opens first, until something else is picked.
+  const lead =
+    picked === filter
+      ? undefined
+      : leads.find((place) => place.entry === active)
+        ?? leads.find((place) => place.zone === zone)
+        ?? leads[0]
+  const here = shown.find((z) => z.zone === (lead?.zone ?? zone)) || shown[0]
+  const chosen = lead?.entry ?? active
+  const onExtra = !!here?.extra && (chosen === here.zone || !here.filtered.length)
+  const detail = onExtra
+    ? undefined
+    : here?.filtered.find((b) => b.encounter === chosen) || here?.filtered[0]
   const otherNames = detail?.aliases?.filter((name) => en === /^[a-z]/i.test(name))
   const items = useMemo(() => (detail ? bossLoot(detail.encounter) : []), [detail, locale, names])
-  const tab = manual ?? suggest ?? preferred
+  const groups = useMemo(
+    () => (here && onExtra ? zoneLoot(here.zone) : []),
+    [here, onExtra, locale, names],
+  )
+  const tab = manual ?? (detail && matched.has(detail.encounter) ? 'loot' : suggest) ?? preferred
   const navigation = [filter, mine, locale, here?.zone].join('/')
   const zoneNav = useNavStrip<HTMLElement>(navigation, true)
-  const bossNav = useNavStrip<HTMLDivElement>(navigation + '/' + detail?.encounter, true)
+  const entry = detail?.encounter ?? here?.zone
+  const bossNav = useNavStrip<HTMLDivElement>(navigation + '/' + entry, true)
   const changeFilter = (value: string) => {
     override(undefined)
     search(value)
@@ -242,10 +298,18 @@ export function Journal({
     }[map.kind]
   const log = detail ? fights.get(detail.encounter) || [] : []
   const selected = log.find((f) => f.id === pull) || chooseDefault(log)
-  const pickZone = (z: string) => {
+  const enter = (z: string, entry?: number | string) => {
     select(z)
-    setActive(undefined)
+    setActive(entry)
     choose(undefined)
+    settle(filter)
+  }
+  // Leave the search on the entry that it led to.
+  const showAll = () => {
+    if (here) select(here.zone)
+    setActive(entry)
+    prefer('loot')
+    changeFilter('')
   }
   const wins = (b: Entry) => fights.get(b.encounter)?.some((x) => x.result === 'kill')
   const zoneLabel = (z: Entry) => (en ? z.zoneEn : z.zone)
@@ -295,8 +359,8 @@ export function Journal({
           )}
           <span className="sr-only" role="status">
             {en
-              ? count + (count === 1 ? ' encounter' : ' encounters')
-              : '匹配 ' + count + ' 条遭遇'}
+              ? count + (count === 1 ? ' match' : ' matches')
+              : '匹配 ' + count + ' 处'}
           </span>
         </div>
       </div>
@@ -316,7 +380,7 @@ export function Journal({
                     key={z.zone}
                     className="journal-zone"
                     aria-pressed={here?.zone === z.zone}
-                    onClick={() => pickZone(z.zone)}
+                    onClick={() => enter(z.zone)}
                   >
                     {zoneIcon(z.zone) ? (
                       <img
@@ -333,14 +397,14 @@ export function Journal({
                     {z.bosses.some((b) => fights.has(b.encounter)) && (
                       <i title={en ? 'Found in logs' : '有战斗记录'} />
                     )}
-                    <small>{z.filtered.length}</small>
+                    <small>{z.filtered.length + +matched.has(z.zone)}</small>
                   </button>
                 ))}
               </section>
             ) : null
           })}
         </aside>
-        {here && detail ? (
+        {here ? (
           <section className={'journal-main realm-' + realm(here)}>
             <div className="journal-cover">
               <InstanceArt zone={here.zone} wide />
@@ -375,14 +439,11 @@ export function Journal({
                   const summary = bossSummary(count, lootCount(b.encounter), en)
                   return (
                     <button
-                      className={'journal-boss' + (!count && b.raid ? ' untried' : '')}
+                      className={'journal-pick journal-boss' + (!count && b.raid ? ' untried' : '')}
                       title={t(title(b)) + ' #' + b.encounter + ' · ' + summary}
                       key={b.encounter}
-                      aria-pressed={b.encounter === detail.encounter}
-                      onClick={() => {
-                        setActive(b.encounter)
-                        choose(undefined)
-                      }}
+                      aria-pressed={b === detail}
+                      onClick={() => enter(here.zone, b.encounter)}
                     >
                       {src ? <img src={src} alt="" decoding="async" /> : <Skull />}
                       <span>
@@ -394,8 +455,41 @@ export function Journal({
                     </button>
                   )
                 })}
+                {here.extra && (
+                  <button
+                    className="journal-pick journal-extra"
+                    aria-pressed={onExtra}
+                    onClick={() => enter(here.zone, here.zone)}
+                  >
+                    <img src={gameIcon(extraIcon)} alt="" decoding="async" />
+                    <span>
+                      <strong>{extra[+en]}</strong>
+                      <small>{dropCount(zoneLootCount(here.zone), en)}</small>
+                    </span>
+                    <ChevronRight />
+                  </button>
+                )}
               </div>
-              <div className="journal-info" key={detail.encounter}>
+              {onExtra && (
+                <div className="journal-info" key={here.zone}>
+                  <div className="journal-id">
+                    <img src={gameIcon(extraIcon)} alt="" />
+                    <div>
+                      <h2>{extra[+en]}</h2>
+                      <small>{dropCount(zoneLootCount(here.zone), en)}</small>
+                    </div>
+                  </div>
+                  <ZonePanel
+                    en={en}
+                    refresh={() => refreshNames(nameRevision())}
+                    groups={groups}
+                    matched={matched.has(here.zone) ? hit : undefined}
+                    places={count}
+                    showAll={showAll}
+                  />
+                </div>
+              )}
+              {detail && <div className="journal-info" key={detail.encounter}>
                 <div className="journal-id">
                   {encounterIcon(detail.encounter) ? (
                     <img src={encounterIcon(detail.encounter)} alt="" />
@@ -418,14 +512,9 @@ export function Journal({
                   encounter={detail.encounter}
                   tab={tab}
                   items={items}
-                  matched={matched.get(detail.encounter)}
-                  bosses={matched.size}
-                  showAll={() => {
-                    select(here.zone)
-                    setActive(detail.encounter)
-                    prefer('loot')
-                    changeFilter('')
-                  }}
+                  matched={matched.has(detail.encounter) ? hit : undefined}
+                  places={count}
+                  showAll={showAll}
                   change={(next) => {
                     prefer(next)
                     override(next)
@@ -453,7 +542,7 @@ export function Journal({
                             <span>
                               {dayOf(f.started, 5)}　{f.started.slice(11, 19)}
                             </span>
-                            <span className={f.result}>{results[f.result]}</span>
+                            <span className={f.result}>{resultName(f)}</span>
                             <time title={clock(f.duration, true)}>{fightLength(f.duration)}</time>
                           </button>
                         ))}
@@ -469,7 +558,7 @@ export function Journal({
                         </button>
                         <button onClick={() => pick(selected.id, 'review')}>
                           <ShieldAlert />
-                          {en ? 'Wipe Review' : '机制复盘'}
+                          {en ? 'Review' : '机制复盘'}
                         </button>
                       </div>
                     </div>
@@ -549,8 +638,8 @@ export function Journal({
                       <h3>{en ? 'No log' : '暂无记录'}</h3>
                       <p>
                         {en
-                          ? 'Import a WoW Forever combat log with this boss to see member stats, mechanics, and replay.'
-                          : '导入包含该首领的无限服战斗日志，即可查看成员统计、机制复盘与站位回放。'}
+                          ? 'Import a log with this boss to see your pulls here.'
+                          : '导入有这个首领的日志后，这里显示你们的战斗。'}
                       </p>
                       <button className="gold" onClick={importLog}>
                         {en ? 'Import logs' : '导入日志'}
@@ -558,7 +647,7 @@ export function Journal({
                     </div>
                   )}
                 </JournalPanels>
-              </div>
+              </div>}
             </div>
           </section>
         ) : (

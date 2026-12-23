@@ -11,6 +11,7 @@ import { preferences } from '../src/locale.ts'
 import { mapOptions } from '../src/maps.ts'
 import type { Fight } from '../src/model.ts'
 import { withoutNames } from '../src/nameless.ts'
+import { nightReport, nights, nightText } from '../src/night.ts'
 import { parseLog } from '../src/parser.ts'
 import { fightPhases } from '../src/phases.ts'
 import { coaching, type Notebook } from '../src/reviewMetrics.ts'
@@ -156,6 +157,12 @@ test('打开不含姓名的报告，追加日志后再导出，追加的日志�
   assert.deepEqual(after.map((t) => t - after[0]), before.map((t) => t - before[0]))
 })
 
+test('日志一直写到最后一场战斗的第二天，再次导出也不变', () => {
+  const recordings = [{ from: '2026-01-01T23:50:00.000', to: '2026-01-03T00:10:00.000' }]
+  const once = withoutNames([{ ...books[0], recordings }])
+  assert.deepEqual(withoutNames(once), once)
+})
+
 test('回放、装备、消耗品、复核和多场对比与原报告一致', () => {
   const view = (f: Fight, all: Fight[]) => {
     const r = roster(f, false)
@@ -213,4 +220,21 @@ test('代号使用导出时的语言', () => {
   } finally {
     preferences('zh-CN', true)
   }
+})
+
+test('「今晚」把不含姓名的战报写成第几天，数字不变', () => {
+  // The second raid is a copy of the first. With the same spawns both would count as one.
+  const spawns = (text: string) => text.replaceAll('-10001-', '-10002-')
+  const raids = books.map((b, i): Book => (i === 1 ? JSON.parse(spawns(JSON.stringify(b))) : b))
+  const [before, after] = [raids, withoutNames(raids)].map((list) => nights(list).map(nightReport))
+  const figures = (list: typeof before) =>
+    list.map(({ pulls, parts, causes }) => [pulls.length, parts.map((p) => p.percent), causes])
+  assert.deepEqual(figures(after), figures(before))
+  const days = (locale: 'zh-CN' | 'en') =>
+    after.map((night) => nightText(night, locale).split(' · ')[0])
+  assert.deepEqual(before.map((night) => night.date), ['2026-01-08', '2026-01-03', '2026-01-01'])
+  // As the banner of their first pulls has it.
+  assert.deepEqual(days('zh-CN'), after.map((night) => dayOf(night.pulls[0].started)))
+  assert.deepEqual(days('zh-CN'), ['第 8 天', '第 2 天', '第 1 天'])
+  assert.equal(days('en').at(-1), 'Day 1')
 })

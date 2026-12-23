@@ -1,12 +1,12 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, appendFile, writeFile, readFile, rm, utimes, unlink } from 'node:fs/promises'
+import { mkdir, mkdtemp, appendFile, writeFile, readFile, rm, utimes, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { LogFollower, logName } from '../desktop/follower.ts'
+import { LogFollower, logName, readLog, type Cycle } from '../desktop/follower.ts'
 import { raidLog } from './fixture.ts'
 import { parseLog } from '../src/parser.ts'
-import { combineFiles } from '../src/feed.ts'
+import { combineFiles, idle, logRows, quietLog, type Feed } from '../src/feed.ts'
 import { roster } from '../src/analysis.ts'
 import { reviewFight } from '../src/reviewRules.ts'
 import { packDecisions, restoreDecisions } from '../src/reviewArchive.ts'
@@ -57,6 +57,65 @@ test('跟读不会把写入间隔当成团灭；仅结束标记触发一次战�
   assert.deepEqual(updates[0].fresh, [updates[0].book.fights[0].id])
   assert.equal((await watch.poll(99000)).updates.length, 0)
   assert.equal(await readFile(a, 'utf8'), first + end)
+})
+
+test('首领倒下却没有结束标记：片刻后就列出推定击杀，标记补到或首领再起时换成新的记录', async (t) => {
+  const last = second.trimEnd().split('\r\n')
+  assert.match(last.at(-2)!, /UNIT_DIED/)
+  const killed = rows[0] + '\r\n' + rows[1] + '\r\n' + last.slice(0, -1).join('\r\n') + '\r\n'
+  const at = (seconds: number, row: string) =>
+    last.at(-1)!.replace(/:\d\d\.\d+  .*/, `:${seconds}.0008  ${row.replace(/^.*?  /, '')}\r\n`)
+  const blow = rows.find((l) => l.includes('SPELL_DAMAGE') && l.includes('测试射线'))!
+  const list = (c: Cycle) => c.updates[0]?.book.fights.map((f) => [f.result, f.inferred, f.duration])
+  const start = async () => {
+    const { watch, a } = await folder(t)
+    await watch.poll(0)
+    await writeFile(a, killed)
+    assert.equal((await watch.poll(1)).info.state, 'active')
+    const quiet = await watch.poll(9000)
+    assert.deepEqual([quiet.info.state, quiet.updates.length], ['active', 0])
+    const shown = await watch.poll(13000)
+    assert.equal(shown.info.state, 'ready')
+    assert.deepEqual([list(shown), shown.updates[0].fresh], [[['kill', true, 30.1]], []])
+    assert.equal((await watch.poll(90000)).updates.length, 0)
+    return { watch, a, books: combineFiles([], shown.updates).books }
+  }
+  // Left for good: nothing new to report.
+  const left = await start()
+  await appendFile(left.a, at(50, 'ZONE_CHANGE,1,"野外",0'))
+  assert.equal((await left.watch.poll(90001)).updates.length, 0)
+  // The marker came late. Only now is the kill announced.
+  const late = await start()
+  await appendFile(late.a, last.at(-1)! + '\r\n')
+  assert.equal((await late.watch.poll(93000)).info.state, 'settling')
+  const { books, ready } = combineFiles(late.books, (await late.watch.poll(96000)).updates)
+  assert.deepEqual([ready?.result, ready?.inferred, books[0].fights.length], ['kill', undefined, 1])
+  // It stood up again: the pull goes on.
+  const up = await start()
+  await appendFile(up.a, at(45, blow) + at(47, blow))
+  const again = await up.watch.poll(90001)
+  assert.deepEqual([again.info.state, again.updates.length], ['active', 0])
+  const over = await up.watch.poll(90001 + 181000)
+  assert.equal(over.info.state, 'ready')
+  assert.equal(list(over)?.[0][0], 'partial')
+  assert.deepEqual(combineFiles(up.books, over.updates).books[0].fights, over.updates[0].book.fights)
+})
+
+test('打开一份早已写完的日志：最后一场没有结束标记也马上列出，不说还在战斗', async (t) => {
+  const { watch, a } = await folder(t)
+  await writeFile(a, first)
+  const yesterday = new Date(Date.now() - 20 * 3600e3)
+  await utimes(a, yesterday, yesterday)
+  const lost = await watch.poll(Date.now())
+  assert.equal(lost.info.state, 'ready')
+  assert.deepEqual(lost.updates[0].book.fights.map((f) => f.result), ['partial'])
+  // The game still has it open: the last line is new although the date of the file is not.
+  const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString()
+  const today = `${+now.slice(5, 7)}/${+now.slice(8, 10)}/${now.slice(0, 4)} ${now.slice(11, 23)}8`
+  await writeFile(a, first + rows[cut - 1].replace(/^.*?(?=  )/, today) + '\r\n')
+  await utimes(a, yesterday, yesterday)
+  const live = await new LogFollower(path.dirname(a)).poll(Date.now())
+  assert.deepEqual([live.info.state, live.updates.length], ['active', 0])
 })
 
 test('跨日和小块 UTF-8 跟读与整份解析逐事件相同，旧结果不会触发战后弹窗', async (t) => {
@@ -116,6 +175,25 @@ test('换日志时保留上一份最后一次结算，同名截断重新计数�
   await unlink(b)
   assert.equal((await watch.poll(9000)).info.state, 'waiting')
   assert.equal((await watch.poll(12000)).updates.length, 0)
+})
+
+test('旧日志在最后一场之后又记了一段，换文件时补上它的结束时间，不多报战斗', async (t) => {
+  const { a, b, watch } = await folder(t)
+  await writeFile(a, first + end)
+  const updates = [...(await watch.poll(1)).updates, ...(await watch.poll(2500)).updates]
+  assert.equal(updates.length, 1)
+  await appendFile(a, '01/02/2026 00:20:00.0008  ZONE_CHANGE,1,"主城",0\r\n')
+  assert.equal((await watch.poll(3000)).updates.length, 0)
+  await writeFile(b, first + end)
+  await utimes(b, new Date(), new Date(Date.now() + 3000))
+  updates.push(...(await watch.poll(4000)).updates, ...(await watch.poll(7000)).updates)
+  assert.deepEqual(updates.map((u) => [u.file, u.book.fights.length]), [[file, 1], [file, 0], [file2, 1]])
+
+  const { books, ready } = combineFiles([], updates)
+  assert.deepEqual(books.map((book) => [book.file, book.fights.length]), [[file, 1], [file2, 1]])
+  assert.equal(books[0].recordings?.at(-1)?.to, '2026-01-02T00:20:00.000')
+  assert.equal(ready?.file, file2)
+  assert.deepEqual(combineFiles([], updates.slice(1, 2)).books, [])
 })
 
 test('同名等长替换只改中段时重读战斗，历史结果不会再次弹窗', async (t) => {
@@ -203,15 +281,21 @@ test('跟读拒绝错误版本、非无限服、超长行、无日志头和非�
   assert.ok(logName.test('WoWCombatLog.txt'))
   await writeFile(path.join(root, 'unrelated.txt'), sample)
   assert.equal((await watch.poll()).info.state, 'waiting')
-  for (const raw of [
-    sample.replace('PROJECT_ID,18', 'PROJECT_ID,1'),
-    sample.replace(',22,', ',21,'),
-    sample.slice(sample.indexOf('ZONE_CHANGE')),
+  for (const [raw, state] of [
+    [sample.replace('PROJECT_ID,18', 'PROJECT_ID,1'), 'invalid'],
+    [sample.replace(',22,', ',21,'), 'older'],
+    [sample.replace(',22,', ',23,'), 'newer'],
+    [sample.replace(',22,', ',23,').replace('PROJECT_ID,18', 'PROJECT_ID,1'), 'invalid'],
+    [sample.slice(sample.indexOf('\n') + 1), 'headless'],
+    [' COMBAT_LOG_VERSION,1,'.repeat(16000) + '\n', 'headless'],
   ]) {
     await writeFile(a, raw)
+    const began = performance.now()
     const cycle = await new LogFollower(root).poll()
-    assert.equal(cycle.info.state, 'invalid')
+    assert.equal(cycle.info.state, state)
     assert.equal(cycle.updates.length, 0)
+    // A made-up line of 344 KB once took ten seconds.
+    assert.ok(performance.now() - began < 3000)
   }
   await writeFile(a, rows[0] + '\r\n' + 'A'.repeat(4001000))
   const long = new LogFollower(root)
@@ -390,4 +474,112 @@ test('保存后重新读取同一份日志，手工判定和指定的打断、�
   assert.ok(later[0].fights[0].actors.find((x) => x.id === one)!.spec)
   assert.deepEqual(kept(later), rulings)
   assert.deepEqual(packDecisions(later, notebook), saved.review)
+})
+
+test('游戏还没建日志文件夹时先等着，文件夹出现后写入的日志算新战斗', async (t) => {
+  const { root } = await folder(t)
+  const game = path.join(root, '_forever_')
+  const logs = path.join(game, 'Logs')
+  const watch = new LogFollower(logs)
+  assert.equal((await watch.poll(0)).info.state, 'missing')
+  await mkdir(game)
+  assert.equal((await watch.poll(1)).info.state, 'unmade')
+  assert.equal((await watch.poll(2)).info.state, 'unmade')
+  await mkdir(logs)
+  assert.equal((await watch.poll(3)).info.state, 'waiting')
+  await writeFile(path.join(logs, file), first + end)
+  await watch.poll(4)
+  const { updates } = await watch.poll(3000)
+  assert.deepEqual(updates[0].fresh, [updates[0].book.fights[0].id])
+  // Any other folder that is gone is simply missing.
+  await mkdir(path.join(root, 'elsewhere'))
+  assert.equal((await new LogFollower(path.join(root, 'elsewhere', 'Logs')).poll()).info.state, 'missing')
+})
+
+test('按需读取较早的日志：整份算历史，已有战斗和判定不被换掉', async (t) => {
+  const { root, a } = await folder(t)
+  const read = async (name = file, chunk?: number) => {
+    const list: Cycle[] = []
+    for await (const cycle of readLog(root, name, chunk)) list.push(cycle)
+    return list
+  }
+  const feeds = (list: Cycle[]) =>
+    list.flatMap((c) => c.updates.map((u): Feed => ({ ...u, history: true })))
+  // A day later the first pull runs again, and its log stops in the middle of it.
+  const nextDay = first.replace(/^01\/0(\d)/gm, (_, day) => '01/0' + (+day + 1))
+  await writeFile(a, sample + nextDay.split('\r\n').slice(1).join('\r\n'))
+  const cycles = await read(file, 65536)
+  assert.ok(cycles.length > 3)
+  assert.ok(cycles.slice(0, -1).every((c) => c.info.state === 'reading' && c.again))
+  assert.deepEqual(
+    [cycles.at(-1)!.info.state, cycles.at(-1)!.info.read, cycles.at(-1)!.again],
+    ['ready', (await readFile(a)).length, false],
+  )
+  assert.deepEqual(cycles.flatMap((c) => c.updates.flatMap((u) => u.fresh)), [])
+  const { books, ready } = combineFiles([], feeds(cycles))
+  assert.equal(ready, undefined)
+  assert.deepEqual(books[0].fights.map((f) => f.result), ['wipe', 'kill', 'partial'])
+  const again = combineFiles(books, feeds(await read())).books[0].fights
+  assert.deepEqual(again.map((f, i) => f === books[0].fights[i]), [true, true, true])
+  assert.deepEqual((await read(file2)).map((c) => c.info.state), ['missing'])
+  // The log grew after a trash fight in it was cut off. Only that one is replaced.
+  const blow = rows.find((l) => l.includes('  SPELL_DAMAGE,'))!.replace(/^.*?  /, '')
+  const trash = (...at: number[]) =>
+    at
+      .map((s) => `01/02/2026 01:00:${String(s).padStart(2, '0')}.0008  ${blow}\r\n`)
+      .join('')
+      .replaceAll('91000-00000000AA', '93000-00000000F1')
+  await writeFile(path.join(root, file2), sample + trash(0, 2, 4, 6))
+  const half = combineFiles([], feeds(await read(file2))).books
+  await appendFile(path.join(root, file2), trash(8, 10, 12))
+  const whole = combineFiles(half, feeds(await read(file2))).books[0].fights
+  assert.deepEqual([half[0].fights[2], whole[2]].map((f) => [f.result, f.duration]), [['pack', 6], ['pack', 12]])
+  assert.deepEqual(whole.map((f, i) => f === half[0].fights[i]), [true, true, false])
+  assert.deepEqual((await read('../' + file)).map((c) => c.info.state), ['blocked'])
+  await writeFile(a, sample.replace('PROJECT_ID,18', 'PROJECT_ID,1'))
+  assert.deepEqual((await read()).map((c) => [c.info.state, c.updates.length]), [['invalid', 0]])
+})
+
+test('最近日志列表：标出监控中、已读和读了一半的，最新一份没有首领战时给出上一份', () => {
+  const book = (name: string, text = sample) => ({ ...parseLog(text, name), file: name })
+  const trash = sample.replace(/.*ENCOUNTER_(START|END).*\r\n/g, '')
+  const logs = [file2, file, 'older'].map((name) => ({ file: name, size: 900, changed: 1 }))
+  const live = { ...idle, state: 'ready' as const, file: file2, read: 1000, total: 1000 }
+  const brief = (rows: ReturnType<typeof logRows>) =>
+    rows.map((r) => [r.state, r.followed, r.bosses, r.size])
+  const quiet = logRows(logs, [book(file2, trash)], {}, live)
+  assert.deepEqual(brief(quiet), [['read', true, 0, 1000], ['new', false, 0, 900], ['new', false, 0, 900]])
+  assert.equal(quietLog(quiet)?.next?.file, file)
+  // Its first boss is being fought, or that fight is about to appear.
+  for (const state of ['active', 'settling'] as const) {
+    const busy = logRows(logs, [book(file2, trash)], {}, { ...live, state })
+    assert.deepEqual([busy[0].engaged, busy[1].engaged, quietLog(busy)], [true, false, undefined])
+  }
+  // Half read, then read, then grown while nothing follows it.
+  const seen = { [file]: { ...idle, state: 'reading' as const, file, read: 450, total: 900 } }
+  const half = logRows(logs, [], seen, live)
+  assert.deepEqual([half[1].state, half[1].progress, quietLog(half)], ['reading', 0.5, undefined])
+  const done = { [file]: { ...seen[file], state: 'ready' as const, read: 900 } }
+  const loaded = logRows(logs, [book(file)], done, live)
+  assert.deepEqual([loaded[1].state, loaded[1].bosses, quietLog(loaded)], ['read', 2, undefined])
+  assert.equal(quietLog(logRows(logs, [], done, live))?.next?.file, 'older')
+  const grown = logs.map((x) => ({ ...x, size: 2000 }))
+  assert.deepEqual(logRows(grown, [book(file)], done, live).map((r) => r.state), ['read', 'new', 'new'])
+  // Out of the archive. Without a note of an older version it counts as read to the end.
+  const saved = (read?: number) => logRows(logs, [{ ...book(file), read }], {}, live)[1].state
+  assert.deepEqual([saved(450), saved(900), saved()], ['new', 'read', 'read'])
+  // An archive of 1.0 only knows when it was saved. The log may have gone on after that.
+  const older = (saved: number) => logRows(logs, [{ ...book(file), saved }], {}, live)[1].state
+  assert.deepEqual([older(0), older(1)], ['new', 'read'])
+  const feed: Feed = { file, book: parseLog(sample, file), fresh: [], reset: false }
+  assert.equal(combineFiles([], [{ ...feed, read: 450 }, feed]).books[0].read, 450)
+  // The lines after the last fight count too.
+  const tail: Feed = { ...feed, book: { ...feed.book, fights: [] }, read: 900 }
+  assert.equal(combineFiles([], [{ ...feed, read: 450 }, tail]).books[0].read, 900)
+  // Still reading the newest one, or it has a boss fight: nothing to say.
+  assert.equal(quietLog(logRows(logs, [], {}, { ...live, state: 'reading' })), undefined)
+  assert.equal(quietLog(logRows(logs, [book(file2)], {}, live)), undefined)
+  assert.equal(quietLog([]), undefined)
+  assert.deepEqual(quietLog(quiet.slice(0, 1)), {})
+  assert.equal(logRows(logs, [], { [file]: { ...idle, state: 'invalid', file } }, live)[1].state, 'failed')
 })

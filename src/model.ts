@@ -100,6 +100,8 @@ export type Fight = {
   difficulty: number
   size: number
   result: 'kill' | 'wipe' | 'partial' | 'pack'
+  /** The client wrote no end marker. The kill is concluded from the deaths of all bosses. */
+  inferred?: true
   actors: Actor[]
   events: LogEvent[]
   /** Consumable power effects do not count as casts, heals or damage. */
@@ -123,4 +125,7 @@ export type Parsed = {
   lines: number
   warnings: string[]
   gaps?: RecordingGap[]
+  /** When the log was written: one stretch per file header, up to the last line before the
+   * next. Missing in reports saved by version 1.0. */
+  recordings?: { from: string; to: string }[]
 }

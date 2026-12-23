@@ -146,11 +146,11 @@
   background: var(--green);
 }
 .journal-zone:hover,
-.journal-boss:hover,
+.journal-pick:hover,
 .journal-history button:hover {
   background: var(--wash);
 }
-.journal :is(.journal-zone, .journal-boss, .journal-history button)[aria-pressed='true'] {
+.journal :is(.journal-zone, .journal-pick, .journal-history button)[aria-pressed='true'] {
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -204,7 +204,7 @@
   overflow: auto;
   padding: var(--space-4);
 }
-.journal-boss {
+.journal-pick {
   width: 100%;
   padding: var(--space-5) var(--space-6);
   white-space: normal;
@@ -213,8 +213,8 @@
   gap: var(--space-6);
   border-radius: var(--radius-md);
 }
-.journal-boss > img,
-.journal-boss > svg:first-child,
+.journal-pick > img,
+.journal-pick > svg:first-child,
 .journal-id img,
 .journal-id > svg {
   object-fit: cover;
@@ -225,19 +225,29 @@
   width: 39px;
   height: 39px;
 }
-.journal-boss > span {
+.journal-pick > span {
   display: grid;
   gap: var(--space-1);
   margin-right: auto;
   line-height: 1.28;
 }
-.journal-boss small {
+.journal-pick small {
   font-size: 12px;
   text-wrap: balance;
 }
-.journal-boss > svg:last-child {
+.journal-pick > svg:last-child {
   width: 14px;
   color: var(--muted);
+}
+.journal-boss + .journal-extra {
+  position: relative;
+  margin-top: var(--space-5);
+}
+.journal-boss + .journal-extra:before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--space-3) * -1) var(--space-4) auto;
+  border-top: 1px solid var(--line);
 }
 .journal-done,
 .journal .kill {
@@ -409,19 +419,14 @@
 .journal-loot {
   user-select: text;
 }
-.loot-caption,
-.journal .loot-foot,
+.journal-loot > .loot-list:first-child {
+  margin-top: var(--space-6);
+}
 .journal .loot-count {
   font-size: 12px;
   line-height: 1.55;
   color: var(--muted);
   margin: var(--space-6) 0;
-}
-.loot-caption span {
-  display: inline-block;
-  margin-right: var(--space-4);
-  color: var(--secondary);
-  font-weight: 600;
 }
 .journal .loot-count {
   display: flex;
@@ -469,9 +474,6 @@
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
-.loot-original {
-  padding: 0 var(--space-3) var(--space-4) calc(var(--lo-icon) + var(--space-8));
-}
 .loot-match {
   border-left: 2px solid var(--accent);
   border-bottom: 0;
@@ -483,6 +485,15 @@
 }
 .journal .loot-match .loot-trigger {
   padding-inline: var(--space-5);
+}
+.loot-kind h4 {
+  margin: var(--space-6) 0 var(--space-2);
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.loot-kind h3 + h4 {
+  margin-top: 0;
 }
 .loot-related {
   margin-top: var(--space-6);
@@ -506,7 +517,7 @@
   width: 15px;
   height: 15px;
 }
-.loot-related[open] summary svg {
+.loot-related[open] > summary svg {
   transform: rotate(90deg);
 }
 .loot-related small {
@@ -532,10 +543,15 @@
   color: var(--secondary);
   font-weight: 550;
 }
-.loot-id {
-  font-size: 12px;
-  color: var(--muted);
-  user-select: all;
+.loot-rate {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.loot-related summary .loot-rate {
+  margin-left: auto;
+  padding-right: var(--space-2);
 }
 .loot-tooltip {
   position: fixed;
@@ -767,7 +783,7 @@
   .journal-picks {
     padding: var(--space-3);
   }
-  .journal-boss {
+  .journal-pick {
     gap: var(--space-4);
   }
   .journal-actions button {
@@ -838,7 +854,7 @@
   .journal-check {
     margin-left: 0;
   }
-  .journal-boss {
+  .journal-pick {
     padding-block: var(--space-3);
   }
 }
@@ -860,7 +876,7 @@
   opacity: 1;
 }
 .journal .journal-zone:focus-visible,
-.journal .journal-boss:focus-visible {
+.journal .journal-pick:focus-visible {
   outline-offset: -2px;
 }
 @media (max-width: 680px) {
@@ -905,8 +921,7 @@
   border-color: color-mix(in srgb, var(--accent) 45%, var(--hair));
   background: var(--accent-soft);
 }
-.loot-native,
-.loot-original {
+.loot-native {
   font-size: 13px;
   color: var(--secondary);
   line-height: 1.65;
@@ -923,13 +938,11 @@
 .loot-native > button {
   margin-right: var(--space-3);
 }
-.loot-original summary,
 .loot-native > summary {
   cursor: pointer;
   width: fit-content;
   color: var(--accent);
 }
-.loot-original summary:hover,
 .loot-native > summary:hover {
   text-decoration: underline;
 }

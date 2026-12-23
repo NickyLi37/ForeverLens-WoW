@@ -21,6 +21,8 @@ export const defaultShortcuts = (apple = mac) =>
   apple
     ? { mainKey: 'Command+Alt+0', briefKey: 'Command+Alt+9' }
     : { mainKey: 'Control+Shift+F10', briefKey: 'Control+Shift+F9' }
+// The text sizes of the desktop app. They must stay in step with desktop/preferences.cjs too.
+export const textSizes = [1, 1.1, 1.25]
 const glyphs = [
   ['Control', '⌃'],
   ['Alt', '⌥'],

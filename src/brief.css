@@ -134,6 +134,11 @@ header button[aria-pressed='true'] {
   width: 12px;
   margin-left: 4px;
 }
+/* The name of the instance gives way to the result. */
+.subline span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .subline b {
   color: var(--gold);
 }

@@ -218,11 +218,6 @@ export function BossHealth({
           <Reading key={d.label} data={d} time={time} scan={scan} seek={seek} />
         ))}
       </div>
-      <small>
-        {en
-          ? 'Select a low point or first heal. Replay starts 3 seconds earlier. Gaps over 5 seconds are left blank.'
-          : '点最低血量或首次回血可定位。回放从所选时间前 3 秒开始。超过 5 秒的采样间隔留空。'}
-      </small>
     </div>
   )
 }

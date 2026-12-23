@@ -65,12 +65,13 @@ type Props = {
   demo: boolean
 }
 
-function status(state: BossRow['state'], en: boolean) {
+function status({ state, pulls }: Pick<BossRow, 'state' | 'pulls'>, en: boolean) {
+  const inferred = state === 'kill' && !pulls.some((f) => f.result === 'kill' && !f.inferred)
   return {
     untried: en ? 'No log' : '暂无记录',
     partial: en ? 'Incomplete log' : '日志不完整',
-    wipe: en ? 'Not defeated' : '未击杀',
-    kill: en ? 'Defeated' : '已击杀',
+    wipe: en ? 'Not killed' : '未击杀',
+    kill: inferred ? (en ? 'Defeated (inferred)' : '已击杀（推定）') : en ? 'Defeated' : '已击杀',
   }[state]
 }
 
@@ -93,7 +94,7 @@ function BossItem({ row, f, pick }: { row: BossRow; f: Fight; pick: Props['pick'
   const src = boss ? encounterIcon(boss.encounter) : visible ? bossIcon(visible) : ''
   const Icon = { untried: CircleDashed, partial: FileQuestion, wipe: CircleX, kill: Check }[state]
   const optional = boss?.encounter === 3488
-  const desc = status(state, en)
+  const desc = status(row, en)
   const count = attemptCount(pulls.length, en)
   const current = active && state === 'kill' && (f.result === 'wipe' || f.result === 'partial')
   const detail = current
@@ -154,7 +155,7 @@ function ZoneCard({
   const en = language()
   const label = en ? englishTerm(z.zone) : z.zone
   const summary = !z.chosen
-    ? status('untried', en)
+    ? status({ state: 'untried', pulls: [] }, en)
     : z.rows.length
       ? en
         ? z.wins + ' / ' + z.rows.length + ' defeated'
@@ -358,7 +359,7 @@ export function BossList({ f, all, pick, library, journal, demo }: Props) {
           <i
             key={key(row)}
             className={'gem-' + row.state + (row.pulls.includes(f) ? ' here' : '')}
-            title={bossName(row, en) + ' · ' + status(row.state, en)}
+            title={bossName(row, en) + ' · ' + status(row, en)}
           />
         ))}
       </div>

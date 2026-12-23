@@ -1,5 +1,6 @@
 import { abilityName } from './abilityNames.ts'
-import { clock, kinds, describe, roster, fmt, shieldNote, summarize } from './analysis.ts'
+import { clock, kinds, describe, fightName, roster, fmt, shieldNote, summarize } from './analysis.ts'
+import { raidName } from './art.ts'
 import type { Fight, LogEvent } from './model.ts'
 import { findEvents, type Query } from './finder.ts'
 import { maskMentions } from './playerNames.ts'
@@ -19,8 +20,8 @@ function wipeReport(f: Fight, r: Roster) {
   const { cause, lead } = reviewFight(f, r)
   if (!cause)
     return en
-      ? 'No recorded deaths—the boss may have reset early or the log may be incomplete.'
-      : '没有阵亡记录（可能提前脱战重置或日志不完整），无法判定团灭原因。'
+      ? 'No recorded deaths.'
+      : '没有阵亡记录。'
   const { first, cluster, common } = cause
   const lines = [
     clock(first.death.t, true) +
@@ -59,12 +60,7 @@ function wipeReport(f: Fight, r: Roster) {
     )
     lines.push(adviceText(lead, f, en))
   }
-  lines.push(
-    en
-      ? 'A last hit is only a starting point—verify the timeline and assignments in Wipe Review.'
-      : '请在「机制复盘」中对照时间轴和战术分工，核对阵亡原因。',
-  )
-  return lines.join('\n')
+  return lines.filter(Boolean).join('\n')
 }
 const wipeQuestion = (q: string) =>
   /灭团|团灭|灭了|灭的|灭队|抓战犯|机制复盘|機制復盤|滅團|團滅|滅了|滅的|滅隊|抓戰犯|\bwip(?:e|ed|es|ing)\b/i.test(q)
@@ -187,11 +183,12 @@ export function evidence(f: Fight, q: Query, question: string, hidden = false) {
     healing = group('heal'),
     taken = group('taken')
   const overall = summarize(f)
+  const result = f.inferred ? 'kill (inferred)' : f.result
   const context = {
-    副本: f.zone,
-    首领: f.name,
+    副本: raidName(f),
+    首领: fightName(f, false),
     时长秒: f.duration,
-    结果: f.result,
+    结果: result,
     整场合计: overall.total,
     涉及成员整场: selected.map((a) => ({ 成员: r.name(a.id), ...overall.rows.get(a.id) })),
     筛选时间秒: [q.from || 0, q.to ?? f.duration],
@@ -218,10 +215,10 @@ export function evidence(f: Fight, q: Query, question: string, hidden = false) {
       )
   const summary = en
     ? {
-        instance: englishTerm(f.zone),
-        boss: englishTerm(f.name),
+        instance: englishTerm(raidName(f)),
+        boss: fightName(f, true),
         seconds: f.duration,
-        result: f.result,
+        result,
         total: overall.total,
         selectedPlayers: selected.map((a) => ({ player: r.name(a.id), ...overall.rows.get(a.id) })),
         rangeSeconds: [q.from || 0, q.to ?? f.duration],

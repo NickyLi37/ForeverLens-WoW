@@ -194,3 +194,176 @@ export function hazardLog(): string {
   }
   return lines.join('\r\n')
 }
+
+// encounter, name, its units, map, seconds, health left in percent, what kills in turn. Without
+// a number it is the environment.
+type Pull = [number, string, [number, string][], number, number, number, [number, string][]]
+const well: Pull[2] = [[259866, '悲伤之井']]
+const amethrax: Pull[2] = [[259907, '阿梅斯拉克斯']]
+const pair: Pull[2] = [
+  [259905, '拉弗斯'],
+  [259906, '达莉莎'],
+]
+const songwood: Pull[2] = [[259911, '德利纳尔·歌木']]
+const darkhallow: Pull[2] = [[259912, '索尼娅·暗影之谷']]
+const swell: Pull[6] = [[1293604, '狂暴巨浪']]
+// Two parts of one ability: the same name under two numbers.
+const expulsion: Pull[6] = [
+  [1305127, '紫水晶爆发'],
+  [1305128, '紫水晶爆发'],
+]
+const cascade: Pull[6] = [
+  [1295641, '奥术瀑流'],
+  [1297898, '无情推进'],
+]
+const shadows: Pull[6] = [
+  [1305327, '暗影之池'],
+  [1292387, '暗影打击'],
+  [1305327, '暗影之池'],
+  [1308915, '渡鸦印记'],
+]
+const nightPulls: Pull[] = [
+  [1084, '奥妮克希亚', [[10184, '奥妮克希亚']], 249, 204, 0, []],
+  [3491, '寒嚎', [[259867, '寒嚎']], 3052, 172, 0, []],
+  [3483, '悲伤之井', well, 3052, 96, 61, swell],
+  [3483, '悲伤之井', well, 3052, 228, 0, []],
+  [3484, '阿梅斯拉克斯', amethrax, 3052, 143, 44, expulsion],
+  [3484, '阿梅斯拉克斯', amethrax, 3052, 219, 12, expulsion],
+  [3484, '阿梅斯拉克斯', amethrax, 3052, 261, 0, []],
+  [3485, '萨亚德的折磨', pair, 3052, 187, 30, swell],
+  [3485, '萨亚德的折磨', pair, 3052, 246, 0, []],
+  [3486, '长者纠爪', [[259904, '长者纠爪']], 3052, 233, 0, []],
+  [3487, '德利纳尔·歌木', songwood, 3052, 61, 88, cascade],
+  [3487, '德利纳尔·歌木', songwood, 3052, 214, 35, cascade],
+  [3487, '德利纳尔·歌木', songwood, 3052, 302, 0, cascade],
+  ...[92, 71, 74, 55, 58, 41, 37, 44, 29, 31, 18, 22, 9.6, 3.2].map((left): Pull => {
+    const seconds = Math.round(400 - 3.4 * left)
+    return [3490, '索尼娅·暗影之谷', darkhallow, 3052, seconds, left, shadows]
+  }),
+]
+/** Writes a log for ten invented raiders. The clock stands at `now` and moves with the fights. */
+function scribe(now: number) {
+  const lines: string[] = []
+  const raiders = Array.from({ length: 10 }, (_, i) => {
+    const id = 'Player-9001-' + String(i + 1).padStart(8, '0')
+    return { id, row: unit(id, `队员${i + 1}-测试甲-PvP-CN`, i ? '0x514' : '0x511') }
+  })
+  const creature = (npc: number, spawn: number) =>
+    `Creature-0-9000-3052-10001-${npc}-${String(spawn).padStart(10, '0')}`
+  const record = (value: string, after = 0) => {
+    const iso = new Date(now + after).toISOString()
+    lines.push(
+      `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)} ${iso.slice(11, 23)}8  ${value}`,
+    )
+  }
+  const state = (id: string, hp: number, max: number) =>
+    `,${id},${nobody},${hp},${max},400,0,1200,0,0,0,0,3200,3200,0,150.00,-80.00,0,0.0000,60`
+  const hit = (from: string, to: string, spell: string, amount: number, after: number, at = '') =>
+    record(`SPELL_DAMAGE,${from},${to},${spell},0x20${at},${amount},${amount},-1,32,0,0,0,nil,nil,nil,ST`, after)
+  const start = () =>
+    record('COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,1,BUILD_VERSION,1.60.1,PROJECT_ID,18')
+  let map = 0
+  const enter = (next: number, name: string) => {
+    if (map !== next) record(`ZONE_CHANGE,${(map = next)},"${name}",9`)
+  }
+  function trash(seconds: number, spawn: number) {
+    const mob = unit(creature(260001, spawn), '模拟小怪', '0xa48')
+    for (let t = 0; t <= seconds; t += 6)
+      hit(raiders[(t / 6) % 10].row, mob, '116,"寒冰箭"', 400, t * 1000)
+    now += seconds * 1000
+  }
+  function pull([id, name, units, , seconds, left, spells]: Pull, spawn: number) {
+    record(`ENCOUNTER_START,${id},"${name}",9,10,${map}`)
+    raiders.forEach(({ id }, i) => {
+      const stats = [0, 120, 95, 152, 101, 82, ...Array(16).fill(0), 1650, specs[i % specs.length]]
+      record(`COMBATANT_INFO,${id},${stats.join(',')},[],(0,0,0,0),[],[],1,0,0,0`)
+    })
+    const bosses = units.map(([npc, label]) => {
+      const guid = creature(npc, spawn)
+      return { guid, row: unit(guid, label, '0x10a48') }
+    })
+    const max = 200000
+    for (let t = 4; t < seconds; t += 4)
+      bosses.forEach(({ guid, row }, i) => {
+        const share = 1 - (1 - left / 100) * (t / (seconds - 1))
+        const at = state(guid, Math.round(max * Math.min(1, share)), max)
+        hit(raiders[(t / 4 + i) % 10].row, row, '116,"寒冰箭"', 400, t * 1000, at)
+      })
+    for (const { guid, row } of bosses)
+      hit(raiders[0].row, row, '116,"寒冰箭"', 400, seconds * 1000 - 500, state(guid, max * left / 100, max))
+    // A wipe takes eight of ten, a kill one of them.
+    const falls = spells.length ? (left ? 8 : 1) : 0
+    for (let i = 0; i < falls; i++) {
+      const [spell, label] = spells[i % spells.length]
+      const { id, row } = raiders[9 - i]
+      const after = (seconds - 14 + i) * 1000
+      const empty = unit(nobody, '', '0x80000000')
+      const at = state(id, 0, 3200)
+      if (spell) hit(bosses[0].row, row, `${spell},"${label}"`, 3200, after, at)
+      else
+        record(
+          `ENVIRONMENTAL_DAMAGE,${empty},${row}${at},${label},3200,3200,0,1,0,0,0,nil,nil,nil`,
+          after,
+        )
+      record(`UNIT_DIED,${empty},${row},0`, after + 40)
+    }
+    now += seconds * 1000
+    record(`ENCOUNTER_END,${id},"${name}",9,10,${Number(!left)},${seconds * 1000}`)
+  }
+  return {
+    start,
+    enter,
+    trash,
+    pull,
+    wait: (seconds: number) => (now += seconds * 1000),
+    until: (time: number) => (now = time),
+    text: () => lines.sort((a, b) => a.slice(0, 23).localeCompare(b.slice(0, 23))).join('\r\n'),
+  }
+}
+
+/** An invented evening in two raids, with trash, wipes and one boss that stays up.
+ * Three quarters of an hour after midnight on the day before last there was a short one. */
+export function nightLog() {
+  const log = scribe(Date.UTC(2026, 0, 6, 0, 45))
+  log.start()
+  log.enter(249, '奥妮克希亚的巢穴')
+  log.pull([1084, '奥妮克希亚', [[10184, '奥妮克希亚']], 249, 151, 38, [[18392, '火球术']]], 1)
+  log.wait(240)
+  log.pull(nightPulls[0], 2)
+  log.until(Date.UTC(2026, 0, 7, 19, 30))
+  let last = 0
+  nightPulls.forEach((next, i) => {
+    log.enter(next[3], next[3] === 249 ? '奥妮克希亚的巢穴' : '深穴')
+    if (next[0] !== last) {
+      log.wait(45)
+      log.trash(next[3] === 249 ? 60 : 150, 100 + i)
+      log.wait(50)
+    } else log.wait(165)
+    log.pull(next, 10 + i)
+    last = next[0]
+  })
+  return log.text()
+}
+
+/** Two days later: two dungeons, an hour that nobody logged, and a boss of the raid that a
+ * second group does not get down. */
+export function laterLog() {
+  const spells: Pull[6] = [...expulsion, [0, 'Falling']]
+  const log = scribe(Date.UTC(2026, 0, 9, 20, 0))
+  log.start()
+  log.enter(90, '诺莫瑞根')
+  log.pull([2770, '电刑器6000型', [[6235, '电刑器6000型']], 90, 95, 0, []], 1)
+  log.wait(540)
+  log.enter(2998, '挖掘场：湿地')
+  log.trash(210, 2)
+  log.wait(60)
+  log.pull([3482, '遗迹守卫者', [[260326, '遗迹守卫者']], 2998, 175, 0, []], 3)
+  log.until(Date.UTC(2026, 0, 9, 21, 20))
+  log.start()
+  log.enter(3052, '深穴')
+  for (const [i, left] of [44, 0, 25, 5].entries()) {
+    log.wait(180)
+    log.pull([3484, '阿梅斯拉克斯', amethrax, 3052, 260 - left, left, spells], 4 + i)
+  }
+  return log.text()
+}

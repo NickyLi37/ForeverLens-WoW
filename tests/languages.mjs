@@ -50,9 +50,10 @@ try {
     await drop('dragover')
     assert.match(await first('.cover').innerText(), { en: /^\s*Drop to import logs\s*$/, 'zh-CN': /松开以导入本地日志/, 'zh-TW': /鬆開以匯入本機記錄檔/ }[expected])
     await drop('drop')
-    const refused = await first('.message').innerText()
-    assert.match(refused, { en: /^\s*Log 1: [^\u3400-\u9fff]+$/, 'zh-CN': /第 1 份日志　请选择/, 'zh-TW': /第 1 份記錄檔　請選擇/ }[expected], refused)
-    await first('.message').click()
+    const refused = await first('.import-report li').innerText()
+    assert.match(refused, { en: /This is not a combat log/, 'zh-CN': /这不是战斗日志/, 'zh-TW': /這不是戰鬥/ }[expected], refused)
+    if (expected === 'en') assert.doesNotMatch(await first('.import-report').innerText(), /[\u3400-\u9fff]/)
+    await first('.import-report button').click()
     if (!saved && locale === 'zh-HK') {
       await first('.theme-btn').click()
       assert.equal(await page.evaluate(() => localStorage.getItem('foreverlens.language')), 'auto')

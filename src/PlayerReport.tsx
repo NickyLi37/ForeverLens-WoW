@@ -39,6 +39,7 @@ import {
   type Roster,
 } from './analysis.ts'
 import type { Query } from './finder.ts'
+import { watchDeath, type Seek } from './watch.ts'
 import { bossIcon, classIcon } from './art.ts'
 import { LoadoutStrip } from './Loadout.tsx'
 import {
@@ -62,7 +63,7 @@ type Context = {
   f: Fight
   r: Roster
   select: (id: string) => void
-  seek: (t: number) => void
+  seek: Seek
   find: (q: Query) => void
 }
 type PlayerProps = Context & {
@@ -512,8 +513,7 @@ function MemberPanel({
                   clear()
                 }}
               >
-                {language() ? 'By ' : '按'}
-                {lead}
+                {language() ? 'By ' + t(lead).toLowerCase() : '按' + lead}
               </button>
             </div>
             <label className="pr-search">
@@ -576,19 +576,14 @@ function MemberPanel({
             ))}
             {!rows.length && (
               <div className="pr-empty">
-                {filter
-                  ? '未找到匹配记录'
-                  : language()
-                    ? 'No ' + t(info.label).toLowerCase() + ' in this time range'
-                    : '所选时段没有' + info.label + '记录'}
+                {filter ? '未找到匹配记录' : '所选时段没有此类记录'}
               </div>
             )}
           </div>
           <div className="pr-note">
             <Clock3 />
-            统计时长 {seconds(stats.seconds)}　每秒数值按选中时长计算
-            {stats.pet > 0 ? '，含召唤物 ' + fmt(stats.pet) : ''}。
-            {showCrit ? '暴击率按结算次数计算。' : ''}
+            统计时长 {seconds(stats.seconds)}
+            {stats.pet > 0 ? ' · 包含召唤物 ' + fmt(stats.pet) : ''}
           </div>
         </div>
         {current && (
@@ -735,12 +730,12 @@ function EntryCard({ f, r, seek, current, m, group, lead, link }: EntryProps) {
           </button>
         ))}
       </div>
-      <div className="pr-note">点击记录回放。✦ 表示暴击，周期和多目标效果分别计次。</div>
+      <div className="pr-note">✦ 暴击</div>
     </aside>
   )
 }
 const modes = {
-  death: { title: '阵亡', effect: '末次伤害', role: '阵亡成员', Icon: Skull, ink: '#ef997c' },
+  death: { title: '阵亡', effect: '最后一击', role: '阵亡成员', Icon: Skull, ink: '#ef997c' },
   interrupt: { title: '打断', effect: '被打断技能', role: '执行成员', Icon: Ban, ink: '#efc377' },
   dispel: { title: '驱散', effect: '移除效果', role: '执行成员', Icon: Sparkles, ink: '#8fd8db' },
 }
@@ -815,20 +810,21 @@ function RecordPanel({ f, r, kind, seek, find, select }: RecordProps) {
         <div className="pr-head pr-toolbar">
           <h2>
             <label.Icon />
-            {label.title}记录
+            {label.title + '记录'}
           </h2>
           {!death && !!theirs.length && (
             <div className="pr-tabs">
               <button aria-pressed={!enemy} onClick={() => swap(false)}>
-                我方{label.title} {ours.length}
+                {'我方' + label.title} {ours.length}
               </button>
               <button aria-pressed={enemy} onClick={() => swap(true)}>
-                敌方{label.title} {theirs.length}
+                {'敌方' + label.title} {theirs.length}
               </button>
             </div>
           )}
           <span className="pr-count">
-            <strong>{all.length}</strong> / {records.length} 次
+            <strong>{all.length}</strong> / {records.length}
+            {language() ? '' : ' 次'}
           </span>
           <select
             className="pr-filter"
@@ -837,7 +833,7 @@ function RecordPanel({ f, r, kind, seek, find, select }: RecordProps) {
             onChange={(e) => narrow(e.target.value)}
           >
             <option value="">
-              全部{membersLabel} · {members.size} 人
+              {'全部' + membersLabel + ' · ' + members.size + ' 人'}
             </option>
             {[...members].map(([actor, n]) => (
               <option key={actor} value={actor}>
@@ -871,7 +867,6 @@ function RecordPanel({ f, r, kind, seek, find, select }: RecordProps) {
                 ' recorded in this pull'
               : '本场没有记录到' +
                 (death ? '团队阵亡' : (enemy ? '敌方' : '我方') + '成功' + label.title)}
-          {!death && <small>仅计入日志中的成功事件。</small>}
         </div>
       ) : (
         <div className={'pr-grid pr-records ' + (death ? 'pr-falls' : '')}>
@@ -893,7 +888,7 @@ function RecordPanel({ f, r, kind, seek, find, select }: RecordProps) {
                     className="pr-logrow"
                     aria-pressed={e === current}
                     onClick={() => pick(e)}
-                    onDoubleClick={() => seek(e.t)}
+                    onDoubleClick={() => (death ? watchDeath(seek, r, e) : seek(e.t))}
                   >
                     <time>{clock(e.t, true)}</time>
                     <Unit f={f} r={r} id={who(e)} />
@@ -907,10 +902,6 @@ function RecordPanel({ f, r, kind, seek, find, select }: RecordProps) {
                   </button>
                 )
               })}
-            </div>
-            <div className="pr-note">
-              <Clock3 />
-              单击查看详情，双击跳到回放。{death ? '同一成员可多次阵亡。' : '每条成功记录计一次。'}
             </div>
           </div>
           {current &&
@@ -951,7 +942,7 @@ function DeathReview({ f, r, select, seek, find, packet }: RecordProps & { packe
         <Skull />
         <Unit f={f} r={r} id={e.dst} linked={select} />
         <time>{clock(e.t, true)}</time>
-        <button className="pr-action pr-push" onClick={() => seek(e.t)}>
+        <button className="pr-action pr-push" onClick={() => watchDeath(seek, r, e)}>
           <Play />
           回放阵亡
         </button>
@@ -959,11 +950,11 @@ function DeathReview({ f, r, select, seek, find, packet }: RecordProps & { packe
       <div className="pr-end">
         {last ? (
           <>
-            <span>末次伤害</span>
+            <span>最后一击</span>
             <Spell name={last.spell} id={last.spellId} />
             <EventAmount e={last} />
             {last.excess ? <small>过杀 {fmt(last.excess)}</small> : null}
-            <small>阵亡前 {seconds(delta)}</small>
+            <small>{language() ? seconds(delta) + ' before death' : '阵亡前 ' + seconds(delta)}</small>
           </>
         ) : (
           <span>本时段没有记录到伤害事件。</span>
@@ -1086,7 +1077,6 @@ function DeathReview({ f, r, select, seek, find, packet }: RecordProps & { packe
         ))}
         {!lines.length && <div className="pr-empty">暂无相关事件</div>}
       </div>
-      <div className="pr-note">仅显示本次阵亡前至多 8 秒的记录。末次伤害未必是致死原因。</div>
     </aside>
   )
 }
@@ -1101,7 +1091,7 @@ function SupportReview({ f, r, select, seek, find, event: e }: RecordProps & { e
       <div className="pr-head">
         <Clock3 />
         <time>{clock(e.t, true)}</time>
-        <b>成功{title}</b>
+        <b>{'成功' + title}</b>
         <button className="pr-action pr-push" onClick={() => seek(e.t)}>
           <Play />
           回放此刻
@@ -1134,10 +1124,10 @@ function SupportReview({ f, r, select, seek, find, event: e }: RecordProps & { e
               </span>
               <Play />
             </button>
-            <small>与上条相关记录相隔 {seconds(e.t - start.t)}</small>
+            <small>与上一条间隔 {seconds(e.t - start.t)}</small>
           </>
         ) : (
-          <small>未找到可关联的{current ? '读条开始' : '光环施加'}记录。</small>
+          <small>{current ? '未找到可关联的读条' : '未找到可关联的光环施加'}</small>
         )}
         <button onClick={() => seek(e.t)}>
           <time>{clock(e.t, true)}</time>

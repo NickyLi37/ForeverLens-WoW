@@ -39,7 +39,8 @@ import type { Fight, Sample } from '../src/model.ts'
 import { parseLog } from '../src/parser.ts'
 import { raidLog } from './fixture.ts'
 import { replayTotals } from '../src/scene.ts'
-import { summarize } from '../src/analysis.ts'
+import { roster, summarize } from '../src/analysis.ts'
+import { watchDeath } from '../src/watch.ts'
 const sample = (t: number, x: number, y: number, hp = 100): Sample => ({
   t,
   x,
@@ -107,6 +108,21 @@ test('阵亡标记在后续存活采样时解除，兼容未记录施法的自�
   assert.equal(defeated(deaths, a, 4), false)
   assert.equal(defeated(deaths, a, 6), true)
   assert.equal(defeated(deaths, a, 0.9), false)
+})
+test('回放阵亡从 6 秒前播放并跟随队员，没有坐标的队员和首领不锁定镜头', () => {
+  const f = demo(),
+    member = f.actors.find((a) => a.kind === 'player')!,
+    boss = f.actors.find((a) => a.kind === 'boss')!
+  const open = (dst: string, t: number) => {
+    let call: unknown[] = []
+    watchDeath((...args) => (call = args), roster(f, false), { src: '', dst, kind: 'death', t, spell: '死亡' })
+    return call
+  }
+  assert.deepEqual(open(member.id, 20), [14, member.id, true])
+  assert.deepEqual(open(member.id, 2.5), [0, member.id, true])
+  assert.deepEqual(open(boss.id, 20), [14, undefined, true])
+  member.samples = []
+  assert.deepEqual(open(member.id, 20), [14, undefined, true])
 })
 test('地面标记只在放置到移除间显示，不改变战场范围', () => {
   const f: Fight = demo(),

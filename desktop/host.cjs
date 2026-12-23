@@ -10,12 +10,16 @@ const {
   shell,
 } = require('electron')
 const companion = require('./addon.cjs')
+const { leaving } = require('./leave.cjs')
+const { reviving } = require('./crash.cjs')
+const { zooming } = require('./zoom.cjs')
+const { newerVersion } = require('./release.cjs')
 const { Worker } = require('node:worker_threads')
 const path = require('node:path')
 const fs = require('node:fs')
 const { pathToFileURL } = require('node:url')
 const {
-  options, settings, keys, logsWithin, detectDirectory, keyLabel, staysOpen,
+  options, settings, keys, logsWithin, recentLogs, detectDirectory, keyLabel, staysOpen,
 } = require('./preferences.cjs')
 const pocketPage = path.join(__dirname, '../dist/Brief.html')
 const testing = process.argv.includes('--test-hidden')
@@ -39,7 +43,9 @@ function desktop(win, cancelRequest) {
     registered = {},
     info = blank('off'),
     worker,
+    reader,
     generation = 0
+  const wanted = []
   let panel,
     tray,
     exiting = false,
@@ -58,9 +64,22 @@ function desktop(win, cancelRequest) {
   const bundle = app.isPackaged
     ? path.join(process.resourcesPath, 'AddOns', 'ForeverLens')
     : path.join(__dirname, '../addon/ForeverLens')
-  const addonInstalled = () => companion.status(config.directory, bundle)
+  let newVersion
+  const addonInstalled = () => {
+    try {
+      const folder = companion.openable(config.directory, bundle, 'target')
+      newVersion = newerVersion(folder, app.getVersion())
+    } catch {
+      newVersion = ''
+    }
+    return companion.status(config.directory, bundle)
+  }
   let addon = addonInstalled()
-  const state = () => ({ options: { ...config, ...registered, addon }, generation, info })
+  const state = () => ({
+    options: { ...config, ...registered, addon, newVersion },
+    generation,
+    info,
+  })
   const emit = (compressed) => send('desktop-update', { ...state(), compressed })
   const infoPanel = () => ({
     brief,
@@ -188,6 +207,7 @@ function desktop(win, cancelRequest) {
     panel.on('closed', () => {
       panel = undefined
     })
+    panel.webContents.on('render-process-gone', () => panel?.destroy())
     for (const name of ['moved', 'resized'])
       panel.on(name, () => {
         clearTimeout(pendingTimer)
@@ -242,6 +262,19 @@ function desktop(win, cancelRequest) {
   }
   const label = (cn, enText, tw) =>
     config.locale === 'en' ? enText : config.locale === 'zh-TW' ? tw : cn
+  const leave = leaving(win, {
+    label,
+    show: showMain,
+    silent: testing && !process.argv.includes('--test-quit'),
+  })
+  const revival = reviving(win, label)
+  const zoom = zooming(win, () => config.textSize, (textSize) => {
+    try {
+      change({ textSize })
+    } catch {
+      showMain()
+    }
+  })
   function openControl() {
     showMain()
     send('open-control')
@@ -312,6 +345,7 @@ function desktop(win, cancelRequest) {
           { role: 'selectAll', label: label('全选', 'Select All', '全選') },
         ],
       },
+      { label: label('显示', 'View', '顯示方式'), submenu: zoom.menu(label) },
       {
         role: 'window',
         label: label('窗口', 'Window', '視窗'),
@@ -349,12 +383,50 @@ function desktop(win, cancelRequest) {
         : keys(globalShortcut, prev, config, { briefKey: togglePanel, mainKey: toggleMain })
     rebuildMenus()
   }
+  const launch = (data) =>
+    new Worker(
+      app.isPackaged
+        ? path.join(process.resourcesPath, 'watcher.cjs')
+        : path.join(__dirname, '../dist/watcher.cjs'),
+      { workerData: data },
+    )
   function stop() {
     generation++
     if (worker) {
       void worker.terminate()
       worker = undefined
     }
+  }
+  // Earlier logs are read one after the other, beside the one being followed.
+  function readNext() {
+    if (reader || !wanted.length) return
+    const file = wanted[0]
+    let job,
+      over = false
+    const end = () => {
+      if (reader !== job) return
+      reader = undefined
+      wanted.shift()
+      if (!over) send('desktop-log', { info: { ...blank('error'), file } })
+      readNext()
+    }
+    try {
+      job = reader = launch({ directory: config.directory, file })
+      job.on('message', (message) => {
+        if (reader !== job) return
+        over = message.info.state !== 'reading'
+        send('desktop-log', message)
+      })
+      job.on('error', end)
+      job.on('exit', end)
+    } catch {
+      end()
+    }
+  }
+  function stopReading() {
+    wanted.length = 0
+    void reader?.terminate()
+    reader = undefined
   }
   function start() {
     stop()
@@ -371,10 +443,7 @@ function desktop(win, cancelRequest) {
       updatePanel()
     }
     try {
-      const src = app.isPackaged
-        ? path.join(process.resourcesPath, 'watcher.cjs')
-        : path.join(__dirname, '../dist/watcher.cjs')
-      worker = new Worker(src, { workerData: { directory: config.directory } })
+      worker = launch({ directory: config.directory })
       worker.on('message', (message) => {
         if (exiting || serial !== generation) return
         if (message?.fault || !message?.info) {
@@ -403,6 +472,8 @@ function desktop(win, cancelRequest) {
     // The bundle includes full-resolution textures. Checking it on every
     // pin, language or shortcut change blocks the main process unnecessarily.
     if (directory !== undefined) addon = addonInstalled()
+    // The same folder can be chosen again while the page waits for one of its logs.
+    if (prev.directory !== next.directory) stopReading()
     if (
       prev.briefKey !== next.briefKey ||
       prev.mainKey !== next.mainKey ||
@@ -411,6 +482,7 @@ function desktop(win, cancelRequest) {
     )
       register(prev)
     if (prev.pinned !== next.pinned) panel?.setAlwaysOnTop(next.pinned)
+    if (prev.textSize !== next.textSize) zoom.apply()
     if (prev.enabled !== next.enabled || prev.directory !== next.directory) start()
     else {
       emit()
@@ -480,6 +552,7 @@ function desktop(win, cancelRequest) {
       } else win.hide()
       return
     }
+    if (leave.holds(e)) return
     isClosing = true
     dispose()
   })
@@ -497,16 +570,21 @@ function desktop(win, cancelRequest) {
     clearTimeout(pendingTimer)
     rememberBounds()
     stop()
+    stopReading()
     globalShortcut.unregisterAll()
     tray?.destroy()
     if (panel && !panel.isDestroyed()) panel.destroy()
   }
-  app.on('before-quit', dispose)
+  app.on('before-quit', (e) => {
+    if (!leave.holds(e)) dispose()
+  })
   app.on('second-instance', showMain)
   function resetPage() {
     cancelRequest()
+    leave.reset()
     if (!initialized) return
     stop()
+    stopReading()
     initialized = false
     brief = null
     info = blank('off')
@@ -515,8 +593,14 @@ function desktop(win, cancelRequest) {
   win.webContents.on('did-start-navigation', (details) => {
     if (details.isMainFrame && !details.isSameDocument) resetPage()
   })
-  win.webContents.on('render-process-gone', resetPage)
+  win.webContents.on('render-process-gone', (_e, { reason }) => {
+    if (!exiting) revival.gone(reason, initialized, leave.pending())
+    resetPage()
+  })
   return {
+    unsaved: leave.unsaved,
+    leave: leave.leave,
+    crash: revival.crash,
     desktop: () => {
       if (!initialized) {
         initialized = true
@@ -551,19 +635,32 @@ function desktop(win, cancelRequest) {
       if (auto === true) {
         const found = !testing && detectDirectory()
         if (!found)
-          throw Error('未找到无限服 Logs 文件夹 / Choose the Forever Logs folder manually.')
+          throw Error('没找到无限服，请手动选游戏目录里的 _forever_ 文件夹。 / Forever was not found. Pick the _forever_ folder of the game.')
         return change({ enabled: true }, found)
       }
       if (auto !== undefined && auto !== false) throw Error('无效设置 / Invalid preferences.')
       const page = win.webContents.mainFrame
       const picked = await dialog.showOpenDialog(win, {
-        title: '魔兽世界无限 · Logs',
+        title: label(
+          '选游戏目录里的 _forever_ 文件夹',
+          'Pick the _forever_ folder of the game',
+          '選遊戲目錄裡的 _forever_ 資料夾',
+        ),
         defaultPath: config.directory || undefined,
         properties: ['openDirectory', 'dontAddToRecent'],
       })
       if (!canSend() || win.webContents.mainFrame !== page || picked.canceled || !picked.filePaths.length)
         return state()
       return change({ enabled: true }, logsWithin(picked.filePaths[0]))
+    },
+    logs: () => recentLogs(config.directory),
+    readLog: async (file) => {
+      const dir = config.directory
+      const listed = await recentLogs(dir)
+      if (dir !== config.directory || !listed.some((x) => x.file === file))
+        throw Error('这份日志已不在列表里 / This log is no longer on the list.')
+      if (!wanted.includes(file)) wanted.push(file)
+      readNext()
     },
     quick: () => openPanel(),
     brief: (packet) => {

@@ -811,7 +811,6 @@ function Details({ row, r, seek, inspect, supplies, q, change }: Callbacks & { r
         </div>
       )}
       <div className="is-list-meta">
-        <span>点击记录回到站位</span>
         <small>
           共 {fmt(relevant.length)} {q.mode === 'aura' ? '段' : '条'}
         </small>

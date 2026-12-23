@@ -1,17 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { roster } from '../src/analysis.ts'
+import { foldPulls, recordOf } from '../src/attempts.ts'
 import {
   byPriority,
   coaching,
   frequency,
+  hasRuling,
+  notes,
   reminder,
   planLine,
   priority,
   type Notebook,
 } from '../src/reviewMetrics.ts'
 import { guideFor } from '../src/guidebook.ts'
-import { reviewFight } from '../src/reviewRules.ts'
+import { heldNote, reviewFight } from '../src/reviewRules.ts'
+import { controlAuras } from '../src/controlAuras.ts'
 import { packDecisions, restoreDecisions } from '../src/reviewArchive.ts'
 import type { Fight, LogEvent, Actor, EventKind } from '../src/model.ts'
 
@@ -207,6 +211,27 @@ test('仅在本机存档中保存分工和判定，重排、跨场或旧版数�
     assert.equal(restored.has(ff), false)
   }
 })
+test('判定记在日志自己的记录上，按另一份日志的时钟显示时照样看得到、存得下', () => {
+  const at = (f: Fight, id: string, started: string): Fight => ({ ...f, id, file: 'mate', started })
+  const f = data(3346, [log(1, 'start', 1269546), log(2, 'cast', 1269546), hit(2.1, 1269546, 'b')])
+  const kill = { ...data(3340, []), result: 'kill' as const }
+  // The mate's clock runs an hour ahead, as the kill in both logs tells.
+  const theirs = [at(f, 'mate 1', '2026-01-01T21:00:00.000'), at(kill, 'mate 2', '2026-01-01T21:10:00.000')]
+  const mine = { ...at(kill, 'mine', '2026-01-01T20:10:00.000'), file: 'mine' }
+  const logs = [
+    { file: 'mine', fights: [mine] },
+    { file: 'mate', fights: theirs },
+  ]
+  const shown = foldPulls(logs).find('mate 1')!
+  assert.equal(shown.started, '2026-01-01T20:00:00.000')
+  notes.set(recordOf(shown), { 0: { assigned: 'a', verdict: 'confirmed' } })
+  assert.deepEqual([hasRuling(theirs[0]), hasRuling(theirs[1])], [true, false])
+  assert.equal(coaching(shown, [shown], review(shown)).totals.confirmed, 1)
+  assert.equal(packDecisions(logs).length, 1)
+  // Taken back again.
+  notes.set(recordOf(shown), { 0: { assigned: '', verdict: 'check' } })
+  assert.equal(hasRuling(theirs[0]), false)
+})
 test('追踪光线、坦克可能承受的机制与无前置证据的友伤需先核实。正常处理可撤销', () => {
   const f = data(3490, [hit(1, 1310753, 'a'), hit(2, 1310753, 'a'), hit(11, 1305053, 'a')])
   const d = review(f)
@@ -261,6 +286,136 @@ test('带混沌烙印的坦克踩到自己带出的火先核实，没带烙印�
     // The call for the whole team covers both roles.
     assert.match(planLine(c.plan[0], f, false), /带着首领沿场边走.*其他人不踩火/)
   }
+})
+test('被恐惧、定身或昏迷时挨的打先核实，控制结束 1.5 秒后的照常计入', () => {
+  const roar = (t: number, dst: string) => ({
+    ...log(t, 'debuff', 22686, 'boss', dst),
+    spell: '低沉咆哮',
+  })
+  const over = (t: number, dst: string) => log(t, 'remove', 22686, 'boss', dst)
+  const f = data(1084, [
+    ...['a', 'b', 'c', 'e'].map((id) => roar(10, id)),
+    hit(12, 15847, 'a'),
+    hit(12, 15847, 'd'),
+    died(12.5, 'e'),
+    ...['a', 'b', 'c'].map((id) => over(14, id)),
+    hit(15.4, 15847, 'b'),
+    hit(15.6, 15847, 'c'),
+    hit(16, 15847, 'e'),
+    // The breath disorients whoever it hits. He was still free when it did.
+    log(30, 'debuff', 1297589, 'boss', 'a'),
+    hit(30, 1297588, 'a'),
+    // A fear without a logged end does not last for the rest of the pull.
+    roar(40, 'b'),
+    hit(60, 15847, 'b'),
+  ])
+  const c = coaching(f, [f], review(f))
+  const rows = c.raw.filter((x) => x.issue.kind === 'position')
+  assert.deepEqual(
+    rows.map((x) => [x.issue.event.t, x.issue.focus, x.contextual, x.owner]),
+    [
+      [12, 'a', true, undefined],
+      [12, 'd', false, 'd'],
+      [15.4, 'b', true, undefined],
+      [15.6, 'c', false, 'c'],
+      [16, 'e', false, 'e'],
+      [30, 'a', false, 'a'],
+      [60, 'b', false, 'b'],
+    ],
+  )
+  const [during, , after] = rows.map((x) => x.issue)
+  assert.equal(heldNote(during.held!, false), '当时被低沉咆哮恐惧')
+  assert.equal(heldNote(during.held!, true), 'Feared by Bellowing Roar at the time')
+  assert.equal(heldNote(after.held!, false), '低沉咆哮的恐惧刚结束 1.4 秒')
+  assert.equal(during.evidence[0], during.held!.aura)
+  // It stays with the team, and the leader can still rule on it.
+  assert.equal(c.plan.find((p) => p.key === 'position|15847')!.rows.length, 6)
+  const book: Notebook = new WeakMap([[f, { 0: { verdict: 'confirmed' } }]])
+  assert.equal(coaching(f, [f], review(f), book).raw[0].owner, 'a')
+})
+test('能行动时的命中够一条记录就计入本人。带着减益的人被控，波及也先核实', () => {
+  const burn = (...at: number[]) =>
+    data(3339, [
+      log(10, 'debuff', 1313153, 'boss', 'a'),
+      ...at.map((t) => hit(t, 1313148, 'a')),
+      log(20, 'remove', 1313153, 'boss', 'a'),
+    ].sort((x, y) => x.t - y.t))
+  const owners = (f: Fight) =>
+    coaching(f, [f], review(f))
+      .raw.filter((x) => x.issue.kind !== 'death')
+      .map((x) => x.owner)
+  // Fel Fire needs two hits. One of them while rooted leaves a single one he could avoid.
+  assert.deepEqual(owners(burn(12, 13.5)), [undefined])
+  assert.deepEqual(owners(burn(21, 22.5)), [undefined])
+  assert.deepEqual(owners(burn(21, 22.5, 24)), [undefined, 'a'])
+  // Two free hits on either side of the root are too far apart for one.
+  assert.deepEqual(owners(burn(9.5, 11, 13, 15, 17, 19, 21, 22)), [undefined])
+  const splash = (...extra: LogEvent[]) =>
+    data(3346, [
+      log(2, 'debuff', 1269555, 'boss', 'a'),
+      ...extra,
+      hit(3, 1269557, 'b', 'a'),
+    ])
+  assert.deepEqual(owners(splash()), ['a'])
+  assert.deepEqual(owners(splash(log(2.5, 'debuff', 1294620, 'boss', 'a'))), [undefined])
+  assert.deepEqual(owners(splash(log(2.5, 'debuff', 1294620, 'boss', 'b'))), ['a'])
+  // The victim casts this stun on himself, so the log files it as a buff. The splash of the
+  // same moment came before it.
+  assert.deepEqual(owners(splash(log(2.5, 'buff', 1269557, 'a', 'a'))), [undefined])
+  assert.deepEqual(owners(splash(log(2.97, 'buff', 1269557, 'a', 'a'))), ['a'])
+})
+test('德利纳尔放时间停止时全团昏迷，站在水池里的人不算失误', () => {
+  const team = ['a', 'b', 'c', 'd', 'e']
+  const f = data(3487, [
+    ...team.map((id) => ({ ...log(20, 'debuff', 1297966, 'boss', id), spell: '时间停止' })),
+    ...[21, 22, 23].map((t) => hit(t, 1297905, 'a')),
+    ...team.map((id) => log(32, 'remove', 1297966, 'boss', id)),
+    hit(40, 1297905, 'b'),
+  ])
+  const c = coaching(f, [f], review(f))
+  assert.deepEqual(
+    c.raw.map((x) => [x.issue.focus, x.owner]),
+    [
+      ['a', undefined],
+      ['b', 'b'],
+    ],
+  )
+  assert.equal(heldNote(c.raw[0].issue.held!, false), '当时被时间停止击晕')
+})
+test('先踩进去再被定住：本人只计能走开时的命中，之后的命中和阵亡另成一条待核实', () => {
+  const f = data(3490, [
+    hit(10, 1305343, 'a'),
+    log(10.5, 'debuff', 1305350, 'boss', 'a'),
+    ...[11, 12, 13, 14].map((t) => hit(t, 1305343, 'a')),
+    hit(14.99, 1305343, 'a'),
+    died(15, 'a'),
+  ])
+  const c = coaching(f, [f], review(f))
+  const [own, caught] = c.raw.filter((x) => x.issue.kind === 'position')
+  assert.deepEqual([own.owner, own.issue.hits.map((h) => h.t)], ['a', [10]])
+  assert.deepEqual([own.issue.held, own.issue.deaths], [undefined, []])
+  assert.deepEqual([caught.owner, caught.contextual, caught.issue.event.t], [undefined, true, 11])
+  assert.equal(caught.issue.held!.aura.spellId, 1305350)
+  assert.equal(caught.issue.deaths.length, 1)
+  const [a] = c.members
+  assert.deepEqual([a.totals.count, a.totals.hits, a.totals.damage, a.totals.losses], [1, 1, 400, 0])
+  // The team keeps all of it, each hit once.
+  assert.deepEqual([c.team.hits, c.team.damage, c.team.losses], [6, 2400, 1])
+})
+test('控制技能表：每个编号只归一类，已知的首领控制都在，施法者自己的引导不算', () => {
+  const ids = Object.values(controlAuras).flat()
+  assert.equal(new Set(ids).size, ids.length)
+  assert.ok(ids.length > 800)
+  const known: Partial<Record<keyof typeof controlAuras, number[]>> = {
+    fear: [22686, 1269585, 1294620],
+    root: [1305350, 1313153, 1301177, 1269767, 1250381, 1292098],
+    stun: [1287735, 1269877, 1294353, 1295983, 1308190, 1334278, 16104, 1297966, 1269557],
+    disorient: [1297589],
+    charm: [1289434, 1292375, 1292376],
+  }
+  for (const [kind, list] of Object.entries(known))
+    for (const id of list) assert.ok(controlAuras[kind as 'fear'].includes(id), kind + ' ' + id)
+  for (const own of [1258974, 1270498, 1291019]) assert.ok(!ids.includes(own), String(own))
 })
 test('恶臭瘴气前两跳躲不开，第 4.2 秒后仍波及队友才计入本人，热修前后的日志都适用', () => {
   const carry = (...ticks: number[]) =>
@@ -343,6 +498,51 @@ test('成员按关联阵亡、跨场重复、本场次数排序，其余保持�
     [...c.members].sort(byPriority).map((m) => m.id),
     ['d', 'c', 'e', 'b', 'a'],
   )
+})
+test('首轮减员后缓过来，过半减员晚一分钟以上时另给时间，标题仍取首轮', () => {
+  const fall = (second: number, back = true) => {
+    const f = data(3340, [
+      died(10, 'a'),
+      died(12, 'b'),
+      ...(back ? [log(30, 'resurrect', 0, 'c', 'a'), log(31, 'resurrect', 0, 'c', 'b')] : []),
+      died(second - 2, 'a'),
+      died(second - 1, 'c'),
+      died(second, 'd'),
+    ])
+    const d = review(f)
+    return { later: coaching(f, [f], d).later, wave: d.cause?.cluster.map((x) => x.death.t) }
+  }
+  assert.deepEqual(fall(73), { later: 73, wave: [10, 12] })
+  assert.equal(fall(72).later, undefined)
+  // Never recovered: the third death already takes half of the group.
+  assert.equal(fall(74, false).later, 73)
+  const lone = data(3340, [died(10, 'a'), died(75, 'b'), died(79, 'c')])
+  assert.deepEqual(review(lone).cause?.cluster.length, 2)
+  assert.equal(coaching(lone, [lone], review(lone)).later, undefined)
+  // Half of an even group is not more than half of it.
+  const six = (...events: LogEvent[]) => {
+    const f = data(3340, [died(5, 'a'), died(6, 'b'), ...events])
+    f.actors.push({ id: 'f', name: 'f', kind: 'player', samples: [] })
+    const { late, later } = coaching(f, [f], review(f))
+    return { late, later }
+  }
+  assert.deepEqual(six(died(68, 'c'), died(75, 'd')), { late: 68.5, later: 75 })
+  assert.deepEqual(six(died(20, 'c'), died(75, 'd')), { late: 20.5, later: 75 })
+  assert.deepEqual(six(died(68, 'c')), { late: 68.5, later: undefined })
+})
+test('没有复活记录但又开始施法的人算站起来了，牧师的救赎之魂不算', () => {
+  const later = (cast: number) => {
+    const f = data(3340, [
+      died(5, 'a'),
+      died(6, 'b'),
+      log(cast, 'cast', 10917, 'a', 'c'),
+      died(68, 'c'),
+      died(70, 'd'),
+    ])
+    return coaching(f, [f], review(f)).later
+  }
+  assert.equal(later(19), 68)
+  assert.equal(later(22), 70)
 })
 test('半团阵亡后的收尾不自动计入。不同尝试和复活不共用判定', () => {
   const f = data(3341, [died(1, 'c'), died(1, 'd'), died(2, 'e'), hit(5, 1294728, 'b')])

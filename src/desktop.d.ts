@@ -11,14 +11,22 @@ interface Window {
     ) => Promise<import('./feed.ts').DesktopState>
     rescan: () => Promise<import('./feed.ts').DesktopState>
     directory: (auto?: boolean) => Promise<import('./feed.ts').DesktopState>
+    logs: () => Promise<import('./feed.ts').LogFile[]>
+    readLog: (file: string) => Promise<void>
     quick: () => Promise<void>
     brief: (packet: {
       data: import('./brief.ts').QuickData | null
       notify: boolean
     }) => Promise<void>
     updates: (receive: (v: import('./feed.ts').HostMessage) => void) => () => void
+    onLog: (receive: (v: import('./feed.ts').LogMessage) => void) => () => void
     onLink: (receive: (v: import('./feed.ts').BriefLink) => void) => () => void
     onSettings: (receive: () => void) => () => void
+    unsaved: (state: import('./vault.ts').Unsaved) => Promise<void>
+    onSaveAndLeave: (receive: () => void) => () => void
+    leave: (saved: boolean) => Promise<void>
+    crash: () => Promise<import('./Rescue.tsx').Crash>
+    onDownloadEnd: (receive: (end: import('./storage.ts').DownloadEnd) => void) => () => void
     onSelect: (receive: (id: string) => void) => () => void
     settings: () => Promise<Provider>
     configure: (p: {

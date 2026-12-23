@@ -16,7 +16,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import type { Actor, Fight } from './model.ts'
-import { classes, nameColor, type Roster } from './analysis.ts'
+import { classes, fightName, nameColor, type Roster } from './analysis.ts'
 import { classIcon, gameIcon } from './art.ts'
 import { language, t } from './locale.ts'
 import {
@@ -503,7 +503,7 @@ export function LoadoutPanel({
   const step = (d: number) => choose(rows[(at + d + rows.length) % rows.length].actor.id)
   function summaryText() {
     const team = teamText(rows, r.name, (spec) => klass(spec, en), en)
-    return t(f.name) + '\n' + (en ? team : t(team))
+    return t(fightName(f)) + '\n' + (en ? team : t(team))
   }
   function closeSummary() {
     mark('ready')
@@ -534,8 +534,8 @@ export function LoadoutPanel({
         </div>
         <p className="lo-none lo-wide">
           {en
-            ? 'No pull snapshot was recorded. Enable Advanced Combat Logging in WoW. Before pulling, check /fl status in the addon or make sure manual logging is active.'
-            : '本场缺少开战时的装备与天赋快照。请在游戏系统设置中开启「高级战斗日志」。开怪前用 /fl status 确认插件正在记录，未安装插件时请手动开启日志。'}
+            ? 'This pull has no gear or talents on record. Turn on Advanced Combat Logging in the game settings.'
+            : '这场没有装备与天赋记录。请在游戏的系统设置里打开「高级战斗日志」。'}
         </p>
       </div>
     )
@@ -562,7 +562,7 @@ export function LoadoutPanel({
           title={
             en
               ? 'Copy one line per member for chat, names as displayed'
-              : '复制成每人一行的文字，方便贴到群里；姓名与界面一致'
+              : '复制成每人一行的文字，姓名与界面一致'
           }
         >
           {copied ? <Check /> : <Copy />}
@@ -575,18 +575,8 @@ export function LoadoutPanel({
           </summary>
           <p>
             {en
-              ? 'Gear, enchants, and talents come from the client snapshot written on pull—mid-fight swaps are not logged. Item level uses the client-reported value.'
-              : '装备、附魔和天赋均来自开怪瞬间的客户端快照，战斗中换装不会再次记录；装等直接采用客户端写入的数值。'}
-          </p>
-          <p>
-            {en
-              ? 'Missing enchants are checked only on chest, legs, feet, wrists, hands, main hand, and off-hand weapons or shields. Head, neck, cloak, and ranged enchants are optional and never flagged.'
-              : '「未附魔」仅检查胸甲、腿甲、靴子、护腕、手套、主手及副手武器/盾牌；头部、项链、披风和远程武器附魔为可选项，不标缺口。'}
-          </p>
-          <p>
-            {en
-              ? 'Item and talent names come from the offline database. An item ID identifies a piece when the name is unavailable.'
-              : '物品与天赋名称来自内置的离线资料库。未收录名称的物品会显示编号。'}
+              ? 'Missing enchants are checked on chest, legs, feet, wrists, hands, and both hands’ weapons or shields.'
+              : '「未附魔」只看胸甲、腿甲、靴子、护腕、手套、主手和副手。'}
           </p>
         </details>
       </div>
@@ -644,9 +634,6 @@ export function LoadoutPanel({
             {temp}
             <small> / {withGear.length}</small>
           </b>
-          <span>
-            {en ? 'Oil, stone, poison or imbue at the pull' : '开战时的油、磨刀石、毒药或武器强化'}
-          </span>
         </div>
       </div>
       <div className="lo-grid">

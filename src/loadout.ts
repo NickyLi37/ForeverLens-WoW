@@ -62,7 +62,8 @@ export function itemName(id: number, english: boolean) {
   const local = lootRow(id)
   if (local) return localizedLootName(local, locale) ?? '#' + id
   const it = item(id)
-  if (it?.zh && locale === 'zh-TW') return traditional(it.zh)
+  // Here 里 spells a foreign name, except in a lining (衬里) and in 表里.
+  if (it?.zh && locale === 'zh-TW') return traditional(it.zh).replace(/(?<![襯表])裡/g, '里')
   return it ? (english ? it.en : it.zh || it.en) : '#' + id
 }
 /** Display text of a permanent or temporary enchant, e.g. 敏捷 +9. */

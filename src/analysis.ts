@@ -1,4 +1,5 @@
 import { localName, language, t } from './locale.ts'
+import { identifyBoss } from './catalog.ts'
 import { abilityName, isMelee } from './abilityNames.ts'
 import { actorInk } from './palette.ts'
 import { characterName } from './playerNames.ts'
@@ -53,6 +54,13 @@ export const kinds: Record<EventKind, string> = {
   miss: '未命中',
 }
 export const results = { kill: '击杀', wipe: '未击杀', partial: '未结束', pack: '小怪' }
+export const resultName = (f: Pick<Fight, 'result' | 'inferred'>) =>
+  f.inferred ? '击杀（推定）' : results[f.result]
+/** A boss goes by one name everywhere, whatever language the client that wrote the log had. */
+export function fightName(f: Fight, en = language()) {
+  const boss = identifyBoss(f)
+  return en ? boss?.nameEn || t(f.name) : boss?.name || f.name
+}
 export const classes: Record<number, [string, string]> = {
   1482: ['法师', '#3FC7EB'],
   1484: ['德鲁伊', '#FF7C0A'],

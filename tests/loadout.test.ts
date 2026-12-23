@@ -16,6 +16,7 @@ import {
   talentBuild,
   teamText,
 } from '../src/loadout.ts'
+import { preferences } from '../src/locale.ts'
 import { exampleBattle } from '../demo.mjs'
 import type { Actor } from '../src/model.ts'
 
@@ -155,6 +156,13 @@ test('开战快照保留永久附魔与武器临时附魔，空栏位不写多�
   assert.equal(itemName(16798, false), '奥术师长袍')
   assert.equal(itemName(16798, true), 'Arcanist Robes')
   assert.equal(itemName(999999999, false), '#999999999')
+  // The Taiwanese client spells foreign names with 里 and writes 征服 and 觸鬚.
+  preferences('zh-TW', false)
+  assert.deepEqual(
+    [16834, 21329, 21579, 257281, 240923].map((id) => itemName(id, false)),
+    ['塞納里奧頭盔', '征服者的皇冠', '克蘇恩的觸鬚', '毛皮襯裡鞋', '表裡之悖'],
+  )
+  preferences(false, false)
   assert.equal(item(16798)?.quality, 4)
   assert.equal(enchantName(1891, true), 'All Stats +4')
   assert.match(enchantName(2629, false), /法力之油/)
