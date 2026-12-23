@@ -1,10 +1,9 @@
-import { useId, useRef, useState, type ReactNode } from 'react'
-import { BookOpenText, ChevronRight, PackageOpen } from 'lucide-react'
-import { lootVersion, type LootItem } from './loot.ts'
+import { Fragment, useId, useRef, useState, type ReactNode } from 'react'
+import { BookOpenText, ChevronRight, Package, PackageOpen } from 'lucide-react'
+import { groupItems, isShared, recipeRate, type LootGroup, type LootItem } from './loot.ts'
 import { currentLocale } from './locale.ts'
 import { loadClientNames } from './lootCache.ts'
-import { lootData, lootRow } from './lootData.ts'
-import { probeFile } from './lootProbe.ts'
+import { lootData, lootRow, zoneKinds } from './lootData.ts'
 import { qualities } from './Loadout.tsx'
 import { useLootTooltip } from './LootTooltip.tsx'
 
@@ -14,6 +13,7 @@ const sources = {
   token: ['套装兑换凭证', 'Set token'],
   tribute: ['贡品', 'Tribute'],
   event: ['事件奖励', 'Event reward'],
+  companion: ['随从', 'Companion'],
   quest: ['任务物品', 'Quest item'],
   alliance: ['联盟任务', 'Alliance quest'],
   horde: ['部落任务', 'Horde quest'],
@@ -28,6 +28,13 @@ const sources = {
   key: ['钥匙', 'Key'],
   other: ['其他物品', 'Other item'],
 }
+const kinds = {
+  rare: ['稀有', 'Rares'],
+  elite: ['精英', 'Elites'],
+  chest: ['宝箱', 'Chests'],
+  trash: ['小怪', 'Trash'],
+  unconfirmed: ['首领待确认', 'Boss not confirmed'],
+}
 type Props = {
   en: boolean
   encounter: number
@@ -35,8 +42,8 @@ type Props = {
   tab: JournalTab
   change: (tab: JournalTab) => void
   items: LootItem[]
-  matched?: number[]
-  bosses: number
+  matched?: (item: LootItem) => boolean
+  places: number
   showAll: () => void
   children: ReactNode
 }
@@ -58,7 +65,9 @@ function LootMeta({ en, item }: { en: boolean; item: LootItem }) {
           {sources[source][+en]}
         </span>
       )}
-      {shared && <span className="loot-shared">{en ? 'Shared' : '多首领掉落'}</span>}
+      {shared && source !== 'recipe' && (
+        <span className="loot-shared">{en ? 'Several bosses' : '多首领掉落'}</span>
+      )}
     </small>
   )
 }
@@ -68,22 +77,25 @@ function LootList({
   rows,
   trigger,
   highlight,
+  label = highlight ? (en ? 'Matching loot' : '匹配的掉落') : en ? 'Boss loot' : '首领掉落',
 }: {
   en: boolean
   rows: LootItem[]
   trigger: ReturnType<typeof useLootTooltip>['trigger']
   highlight?: boolean
+  label?: string
 }) {
   return (
-    <ul
-      className={highlight ? 'loot-list loot-match' : 'loot-list'}
-      aria-label={highlight ? (en ? 'Matching loot' : '匹配的掉落') : en ? 'Boss loot' : '首领掉落'}
-    >
+    <ul className={highlight ? 'loot-list loot-match' : 'loot-list'} aria-label={label}>
       {rows.map((item) => (
         <li key={item.id} data-item={item.id} data-quality={item.quality}>
           <button type="button" className="loot-trigger" {...trigger(item)}>
             <i className={'lo-icon q' + item.quality} aria-hidden>
-              <img src={item.icon} alt="" decoding="async" loading="lazy" />
+              {item.icon ? (
+                <img src={item.icon} alt="" decoding="async" loading="lazy" />
+              ) : (
+                <Package />
+              )}
             </i>
             <span className="loot-item">
               <b data-raw="1" className={'lo-q' + item.quality}>
@@ -91,16 +103,8 @@ function LootList({
               </b>
               <LootMeta en={en} item={item} />
             </span>
-            <span className="loot-id">#{item.id}</span>
+            {item.rate && <span className="loot-rate">{item.rate}</span>}
           </button>
-          {item.original && (
-            <details className="loot-original">
-              <summary>查看英文原名</summary>
-              <span data-raw="1" lang="en">
-                {item.original}
-              </span>
-            </details>
-          )}
         </li>
       ))}
     </ul>
@@ -132,13 +136,11 @@ function NativeNames({ refresh }: Pick<Props, 'refresh'>) {
     <details className="loot-native">
       <summary>从本机客户端补全物品名</summary>
       <p>
-        选择同版本、同语言的物品缓存或核对插件导出的文件。仅在本次打开时生效，文件留在本机。
+        选择同版本、同语言的物品缓存。仅在本次打开时生效，文件留在本机。
       </p>
       <code data-raw="1">
         {lootData.build} · Cache/ADB/{folder}/DBCache.bin
       </code>
-      <p>已安装物品核对插件时，可在游戏中输入 /flprobe，等待查询完成后输入 /reload。</p>
-      <code data-raw="1">SavedVariables/{probeFile}</code>
       <input
         ref={picker}
         type="file"
@@ -157,14 +159,61 @@ function NativeNames({ refresh }: Pick<Props, 'refresh'>) {
     </details>
   )
 }
+const unnamed = (items: LootItem[]) =>
+  items.some((item) => !lootRow(item.id)?.[currentLocale() === 'zh-TW' ? 3 : 1])
+
+function MatchCount({
+  en,
+  places,
+  here,
+  showAll,
+}: Pick<Props, 'en' | 'places' | 'showAll'> & { here: number }) {
+  return (
+    <div className="loot-count">
+      <span role="status">
+        {en
+          ? `${places} ${places === 1 ? 'place' : 'places'} · ${here} ${here === 1 ? 'match' : 'matches'} here`
+          : `匹配 ${places} 处 · 这里 ${here} 件`}
+      </span>
+      <button
+        onClick={(e) => {
+          e.currentTarget.closest<HTMLElement>('.journal-pane')?.focus({ preventScroll: true })
+          showAll()
+        }}
+      >
+        {en ? 'Clear search' : '清除搜索'}
+      </button>
+    </div>
+  )
+}
+// Many bosses share the same long list of recipes. One line stands for it.
+const folds = (recipes: LootItem[]) => recipes.length >= 6
+function SharedRecipes({
+  en,
+  rows,
+  rate,
+  trigger,
+}: Pick<Parameters<typeof LootList>[0], 'en' | 'rows' | 'trigger'> & { rate?: string }) {
+  return (
+    <details className="loot-related">
+      <summary>
+        <ChevronRight />
+        {en ? `${rows.length} shared recipes` : `共享配方 ${rows.length} 种`}
+        {rate && <span className="loot-rate">{rate}</span>}
+      </summary>
+      <LootList en={en} rows={rows} trigger={trigger} />
+    </details>
+  )
+}
 function Drops({
   en,
+  encounter,
   items,
   matched,
-  bosses,
+  places,
   showAll,
   refresh,
-}: Pick<Props, 'en' | 'items' | 'matched' | 'bosses' | 'showAll' | 'refresh'>) {
+}: Pick<Props, 'en' | 'encounter' | 'items' | 'matched' | 'places' | 'showAll' | 'refresh'>) {
   const [filter, choose] = useState<LootItem['group'] | 'all'>('all')
   const { trigger, tooltip } = useLootTooltip((item) => <LootMeta en={en} item={item} />)
   const groups = [
@@ -174,29 +223,20 @@ function Drops({
     ['other', en ? 'Other' : '其他'],
   ] as const
   const canFilter = !matched && items.length > 7 && items.some((item) => item.group === 'recipe')
-  const hits = matched && new Set(matched)
-  const rows = hits
-    ? items.filter((item) => hits.has(item.id))
+  const rows = matched
+    ? items.filter(matched)
     : canFilter && filter !== 'all'
       ? items.filter((item) => item.group === filter)
       : items
-  const others = hits ? items.filter((item) => !hits.has(item.id)) : []
+  const others = matched ? items.filter((item) => !matched(item)) : []
+  const recipes = !matched && filter === 'all' ? rows.filter(isShared) : []
+  const folded = folds(recipes)
   return (
     <div className="journal-loot">
-      <div className="loot-caption">
-        <span>
-          {en ? 'WoW Forever ' : '无限 '}
-          {lootVersion}
-        </span>
-        {en
-          ? 'Recorded drops only. Check in game for the current list.'
-          : '仅列已收录的掉落，实际以游戏为准。'}
-      </div>
       {!items.length ? (
         <div className="loot-empty">
           <PackageOpen aria-hidden />
-          <b>{en ? 'No verified drops yet' : '暂未收录已核实的掉落'}</b>
-          <p>{en ? 'This boss may still drop items in game.' : '这不代表该首领在游戏中没有掉落。'}</p>
+          <b>{en ? 'No loot listed for this boss yet.' : '还没有这个首领的掉落资料。'}</b>
         </div>
       ) : (
         <>
@@ -218,34 +258,15 @@ function Drops({
               })}
             </div>
           )}
-          {matched && (
-            <div className="loot-count">
-              <span role="status">
-                {en
-                  ? bosses +
-                    (bosses === 1 ? ' boss' : ' bosses') +
-                    ' · ' +
-                    rows.length +
-                    (rows.length === 1 ? ' match here' : ' matches here')
-                  : '匹配 ' + bosses + ' 名首领 · 当前首领 ' + rows.length + ' 件'}
-              </span>
-              <button
-                onClick={(e) => {
-                  e.currentTarget
-                    .closest<HTMLElement>('[role="tabpanel"]')
-                    ?.focus({ preventScroll: true })
-                  showAll()
-                }}
-              >
-                {en ? 'Clear search' : '清除搜索'}
-              </button>
-            </div>
-          )}
-          <LootList en={en} rows={rows} highlight={!!matched} trigger={trigger} />
-          {!en &&
-            items.some((item) => !lootRow(item.id)?.[currentLocale() === 'zh-TW' ? 3 : 1]) && (
-              <NativeNames refresh={refresh} />
-            )}
+          {matched && <MatchCount en={en} places={places} here={rows.length} showAll={showAll} />}
+          <LootList
+            en={en}
+            rows={folded ? rows.filter((item) => !isShared(item)) : rows}
+            highlight={!!matched}
+            trigger={trigger}
+          />
+          {folded && <SharedRecipes en={en} rows={recipes} rate={recipeRate(encounter)} trigger={trigger} />}
+          {!en && unnamed(items) && <NativeNames refresh={refresh} />}
           {!!others.length && (
             <details className="loot-related" open>
               <summary>
@@ -255,13 +276,6 @@ function Drops({
               </summary>
               <LootList en={en} rows={others} trigger={trigger} />
             </details>
-          )}
-          {items.some((item) => item.shared) && (
-            <p className="loot-foot">
-              {en
-                ? 'Shared items appear on more than one boss’s loot list.'
-                : '多首领掉落表示该物品在多名首领的掉落表中有记录。'}
-            </p>
           )}
         </>
       )}
@@ -278,7 +292,7 @@ export function JournalPanels({
   change,
   items,
   matched,
-  bosses,
+  places,
   showAll,
   children,
 }: Props) {
@@ -330,7 +344,7 @@ export function JournalPanels({
                 <PackageOpen />
                 {en ? 'Loot' : '掉落'}
                 <small>
-                  {matched ? matched.length + ' / ' : ''}
+                  {matched ? items.filter(matched).length + ' / ' : ''}
                   {items.length || '—'}
                 </small>
               </>
@@ -355,9 +369,10 @@ export function JournalPanels({
               <Drops
                 key={encounter + currentLocale()}
                 en={en}
+                encounter={encounter}
                 items={items}
                 matched={matched}
-                bosses={bosses}
+                places={places}
                 showAll={showAll}
                 refresh={refresh}
               />
@@ -365,5 +380,76 @@ export function JournalPanels({
         </div>
       ))}
     </>
+  )
+}
+
+const distinct = (groups: LootGroup[]) => new Set(groupItems(groups).map((item) => item.id)).size
+/** Trash, rares and chests of an instance, by kind and by creature. */
+export function ZonePanel({
+  en,
+  groups,
+  matched,
+  places,
+  showAll,
+  refresh,
+}: Pick<Props, 'en' | 'matched' | 'places' | 'showAll' | 'refresh'> & { groups: LootGroup[] }) {
+  const { trigger, tooltip } = useLootTooltip((item) => <LootMeta en={en} item={item} />)
+  const keep = (test: (item: LootItem) => boolean) =>
+    groups
+      .map((group) => ({ ...group, items: group.items.filter(test), recipes: group.recipes.filter(test) }))
+      .filter((group) => group.items.length + group.recipes.length)
+  const list = (rows: LootGroup[], highlight = false) =>
+    zoneKinds.map((kind) => {
+      const own = rows.filter((group) => group.kind === kind)
+      const label = kinds[kind][+en]
+      return own.length ? (
+        <section className="loot-kind" key={kind}>
+          <h3>{label}</h3>
+          {own.map(({ name, items, recipes }, i) => {
+            const folded = folds(recipes)
+            const rows = folded ? items : [...items, ...recipes]
+            return (
+              <Fragment key={i}>
+                {name && <h4 data-raw="1">{name}</h4>}
+                {!!rows.length && (
+                  <LootList
+                    en={en}
+                    rows={rows}
+                    trigger={trigger}
+                    highlight={highlight}
+                    label={name ?? label}
+                  />
+                )}
+                {folded && <SharedRecipes en={en} rows={recipes} trigger={trigger} />}
+              </Fragment>
+            )
+          })}
+        </section>
+      ) : null
+    })
+  const found = matched ? keep(matched) : []
+  const others = matched ? keep((item) => !matched(item)) : []
+  return (
+    <div
+      className="journal-pane journal-loot"
+      tabIndex={0}
+      role="region"
+      aria-label={en ? 'Loot' : '掉落'}
+    >
+      {matched && <MatchCount en={en} places={places} here={distinct(found)} showAll={showAll} />}
+      {matched ? list(found, true) : list(groups)}
+      {!en && unnamed(groupItems(groups)) && <NativeNames refresh={refresh} />}
+      {!!others.length && (
+        <details className="loot-related" open>
+          <summary>
+            <ChevronRight />
+            {en ? 'Other drops here' : '这里的其他掉落'}
+            <small>{distinct(others)}</small>
+          </summary>
+          {list(others)}
+        </details>
+      )}
+      {tooltip}
+    </div>
   )
 }

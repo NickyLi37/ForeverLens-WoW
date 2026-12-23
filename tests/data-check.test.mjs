@@ -1,0 +1,113 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import {
+  aboutLoot, allowed, bySet, fromDropTables, fromEgLink, homelessEpics, hotfixes, newer, unlisted,
+} from '../scripts/data-check.mjs'
+import { clientCatalog, hiddenFromJournal } from '../src/catalog.ts'
+
+// Invented items, creatures and hotfixes. No request leaves this computer.
+test('正式服构建按最后一段编号比较', () => {
+  assert.equal(newer('1.60.2.80001', '1.60.1.80000'), true)
+  assert.equal(newer('1.60.1.80000', '1.60.1.80000'), false)
+})
+
+test('robots.txt 以最长的匹配规则为准，只看面向所有程序的一组', () => {
+  const rules = 'User-agent: *\nDisallow: /\nAllow: /api/\nDisallow: /api/*/old$\n\nUser-agent: other\nDisallow: /api/\n'
+  assert.deepEqual(['/api/new', '/api/x/old', '/api/x/older', '/page'].map((path) => allowed(rules, path)),
+    [true, false, true, false])
+  assert.equal(allowed('User-agent: other\nUser-agent: *\nDisallow: /a', '/a/b'), false)
+  assert.equal(allowed('', '/a'), true)
+})
+
+test('热修按日期和标题拆成条目，只留下提到副本、首领或掉落的', () => {
+  const post = `<h2>Hotfixes</h2><p><strong>March 5, 2027</strong></p>
+    <p><strong>Classes</strong></p><ul><li>Mage<ul><li>Sparks fly further.</li></ul></li></ul>
+    <p><strong>Items</strong></p><ul><li>Gilded Boxes hold loot &amp; coins.</li></ul>
+    <p><strong>World</strong></p><ul><li>The gate of the Training Hall opens.<ul><li>Twice a day.</li></ul></li></ul>
+    <p><strong>March 4, 2027</strong></p>
+    <p><strong>Dungeons and Raids</strong></p><ul><li>Doors<ul><li>They creak.</li></ul></li></ul>`
+  const all = hotfixes(post)
+  assert.deepEqual(all.map((e) => e.date), ['2027-03-05', '2027-03-05', '2027-03-05', '2027-03-04'])
+  assert.deepEqual(aboutLoot(all, ['The Training Hall', 'Mage Tutor']).map((e) => [...e.path, e.text]), [
+    ['Items', 'Gilded Boxes hold loot & coins.'],
+    ['World', 'The gate of the Training Hall opens.', 'Twice a day.'],
+    ['Dungeons and Raids', 'Doors', 'They creak.'],
+  ])
+})
+
+test('公开掉落记录只列出清单里没有的首领掉落，不列世界掉落、任务物品和单次记录', () => {
+  const eg = fromEgLink({
+    sources: {
+      'npc:11|group': { items: { 101: { drops: 3 }, 102: { drops: 2 }, 103: { drops: 1 }, 104: { drops: 4, quest: true } } },
+      'npc:11|spell:8613': { items: { 105: { drops: 9 } } },
+    },
+    rolls: { 'encounter:2|threshold:2': { items: { 106: { drops: 2 } } } },
+  })
+  const bucket = (items) => ({ buckets: { 1: { items }, 5: { items } } })
+  const tables = fromDropTables({
+    mobs: {
+      11: bucket({ 101: { drops: 1 }, 107: { drops: 5 }, 300001: { drops: 1 }, 30001: { drops: 1 } }),
+      12: bucket({ 107: { drops: 1 } }), 13: bucket({ 107: { drops: 1 } }), 14: bucket({ 107: { drops: 1 } }),
+    },
+  })
+  const bosses = [{ encounter: 1, npcs: [11], items: [102] }, { encounter: 2, npcs: [21], items: [] }]
+  const quality = (item) => (item < 1000 ? 3 : undefined)
+  assert.deepEqual(unlisted({ ...eg, tables }, bosses, quality), [
+    { encounter: 1, item: 101, seen: { 'EG Link': 3, tables: 2 } },
+    { encounter: 2, item: 106, seen: { 'EG Link rolls': 2 } },
+    { encounter: 1, item: 300001, seen: { tables: 2 } },
+  ])
+  assert.deepEqual(unlisted(eg, bosses, () => 2), [])
+})
+
+test('联网部分用虚构的回应走一遍：同一次掉落的拾取和掷骰不相加，不同版本的记录相加', () => {
+  const boss = clientCatalog.find((b) => b.npc && !hiddenFromJournal(b.encounter))
+  const items = (...ids) => ({ items: Object.fromEntries(ids.map((id) => [id, { drops: 1 }])) })
+  const windows = { ['npc:' + boss.npc + '|group']: items(900001, 900002) }
+  const rolls = { ['encounter:' + boss.encounter + '|threshold:2']: items(900001, 900002) }
+  const answers = {
+    '/latest': { version: '1.60.1.99999998', created_at: '2027-03-05T08:00:00Z' },
+    '/2403040.json': { post_stream: { posts: [{ cooked: '<p>March 5, 2027</p><p>Items</p><ul><li>A chest opens.</li></ul>' }] } },
+    '/index.json': { products: { wowf: { '1.60.1.1': { loot: {} }, '1.60.1.99999998': { loot: {} }, '1.60.1.99999999': { loot: {} } } } },
+    '99999998/loot.json': { sources: windows, rolls },
+    '99999999/loot.json': { sources: { ['npc:' + boss.npc]: items(900001) } },
+    '/shared.json': { mobs: {} },
+  }
+  // The clock leaps, so that the pause between requests takes no time.
+  const network = `
+    let now = 0
+    Date.now = () => (now += 1000)
+    const answers = Object.entries(${JSON.stringify(answers)})
+    globalThis.fetch = async (url) => {
+      const found = answers.find(([end]) => url.endsWith(end))
+      return new Response(JSON.stringify(found?.[1]), { status: found ? 200 : 404 })
+    }`
+  const { status, stdout } = spawnSync(process.execPath, [
+    '--experimental-strip-types', '--import', 'data:text/javascript,' + encodeURIComponent(network), 'scripts/data-check.mjs',
+  ], { encoding: 'utf8' })
+  assert.match(stdout, /1\.60\.1\.99999998 since 2027-03-05/)
+  assert.match(stdout, /2027-03-05 · Items · A chest opens\./)
+  assert.ok(stdout.includes(boss.encounter + ' ' + boss.nameEn + ': 900001 not in our tables, EG Link 2, EG Link rolls 1\n'))
+  assert.doesNotMatch(stdout, /900002|Not read/)
+  assert.equal(status, 0)
+})
+
+test('没有首领的史诗装备只列团本掉落的编号段，同一套合成一行', () => {
+  const row = (id, name, quality) => [id, null, name, quality]
+  const dropped = Array.from({ length: 10 }, (_, i) => 900000 + i)
+  const set = Array.from({ length: 5 }, (_, i) => row(901001 + i, 'Piece' + i + ' of Practice', 4))
+  const gear = [
+    ...dropped.map((id) => row(id, 'Dropped', 4)),
+    row(900100, 'Lost Hat', 4), row(900101, 'Rare Hat', 3), row(500000, 'Old Hat', 4), ...set,
+  ]
+  const epics = homelessEpics(gear, { items: [], bosses: { 1: dropped } })
+  assert.deepEqual(bySet(epics), ['900100 Lost Hat', '901001 to 901005 “of Practice” (5)'])
+})
+
+test('离线时只列出本地数据', () => {
+  const { status, stdout } = spawnSync(
+    process.execPath, ['--experimental-strip-types', 'scripts/data-check.mjs', '--offline'], { encoding: 'utf8' })
+  assert.equal(status, 0)
+  assert.match(stdout, /^Our snapshot: \d+\.\d+\.\d+\.\d+, \d{4}-\d\d-\d\d\n\nOur epics without a boss/)
+})

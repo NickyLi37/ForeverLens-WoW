@@ -1,4 +1,5 @@
-// Build the offline gear, enchant and talent tables used by the loadout view.
+// Build the offline gear, enchant and talent tables used by the loadout view, and the
+// list of auras that take control of a player away, used by the review.
 //
 //   node scripts/gamedata.mjs            read cached tables, download what is missing
 //   node scripts/gamedata.mjs --icons    also fetch icons that art/ does not have yet
@@ -135,6 +136,11 @@ async function buildItems() {
   const items = []
   const report = { total: 0, zh: 0, noIcon: 0, fromEra: 0, fromSims: 0 }
   const same = (a, b) => a && b && a.trim().toLowerCase() === b.trim().toLowerCase()
+  // A few drops exist only as hotfixes. The client table does not have them.
+  const known = byId(item)
+  for (const [id, , , , , , slot, , , kind, sub] of lootData.items)
+    if ((kind === 2 || kind === 4) && !known.has(String(id)))
+      item.push({ ID: String(id), InventoryType: slot, ClassID: kind, SubclassID: sub })
   for (const row of item) {
     const type = +row.InventoryType
     if (!wearable.has(type)) continue
@@ -152,6 +158,7 @@ async function buildItems() {
     if (zh === en || !/\p{Script=Han}/u.test(zh)) zh = ''
     // Use the same hotfix-adjusted names and appearances as the boss journal.
     if (drop) zh = drop[1] || ''
+    else zh ||= hotfixes.names[id] || ''
     const quality = +(drop?.[4] ?? a?.OverallQualityID ?? s?.quality ?? e?.OverallQualityID ?? 1)
     const icon =
       drop?.[8] ||
@@ -357,6 +364,54 @@ async function buildTalents() {
   return { talents: out, icons: [...icons] }
 }
 
+// --------------------------------------------------------------- control
+// SpellEffect aura types. A spell with several of them goes to the first kind that fits.
+// 298 is only on Time Stop, 321 stops every action.
+const controlTypes = {
+  charm: [2, 6, 177],
+  fear: [7],
+  disorient: [5],
+  stun: [12, 298],
+  root: [26, 455, 321],
+}
+// Fractured Soul and Coiled Gallows. The game lets the victim cast them on himself.
+const selfCast = [1269557, 1292098]
+
+async function writeControl() {
+  const auras = new Map()
+  for (const e of await table('SpellEffect')) {
+    // Aimed only at the caster it is part of a cast, such as a channel that holds him still.
+    const own = e.ImplicitTarget_0 === '1' && !+e.ImplicitTarget_1
+    if (own && !selfCast.includes(+e.SpellID)) continue
+    if (!auras.has(+e.SpellID)) auras.set(+e.SpellID, new Set())
+    auras.get(+e.SpellID).add(+e.EffectAura)
+  }
+  const lists = Object.fromEntries(Object.keys(controlTypes).map((kind) => [kind, []]))
+  for (const [id, types] of [...auras].sort(([a], [b]) => a - b)) {
+    const kind = Object.keys(controlTypes).find((k) => controlTypes[k].some((n) => types.has(n)))
+    if (kind) lists[kind].push(id)
+  }
+  let text =
+    '// Written by scripts/gamedata.mjs from the SpellEffect table of client build ' +
+    FOREVER +
+    '.\n// Auras that charm, fear, disorient, stun or root whoever they are cast on, by spell ID.\n' +
+    'export const controlAuras = {\n'
+  for (const [kind, ids] of Object.entries(lists)) {
+    text += '  ' + kind + ': ['
+    let line = ''
+    for (const id of ids) {
+      if (line.length + String(id).length + 6 > 100) {
+        text += '\n    ' + line.trim()
+        line = ''
+      }
+      line += id + ', '
+    }
+    text += '\n    ' + line.trim() + '\n  ],\n'
+  }
+  await writeFile('src/controlAuras.ts', text + '}\n')
+  console.log('control', Object.entries(lists).map(([k, v]) => k + ':' + v.length).join(' '))
+}
+
 // ----------------------------------------------------------------- icons
 async function syncIcons(wanted, fetchMissing) {
   const file = 'art/manifest.json'
@@ -405,5 +460,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   await write('items.json', { build: FOREVER, icons, items, sets })
   await write('enchants.json', enchants)
   await write('talents.json', talents)
+  await writeControl()
   await syncIcons([...new Set([...icons, ...talentIcons])], process.argv.includes('--icons'))
 }

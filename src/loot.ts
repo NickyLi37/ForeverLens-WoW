@@ -1,14 +1,16 @@
 import { gameIcon } from './art.ts'
-import { catalog, encounterEntry } from './catalog.ts'
+import { catalog, encounterEntry, zoneArtKey } from './catalog.ts'
 import { currentLocale, type Locale } from './locale.ts'
-import { lootData, lootRow, type LootRow, type LootSource } from './lootData.ts'
+import { lootData, lootRow, zoneKinds, type LootRow, type LootSource, type ZoneKind } from './lootData.ts'
 import { localizedLootName } from './lootCache.ts'
 import { lootAliases } from './lootDetails.ts'
+import { chance, odds, percent } from './odds.ts'
 
 export const lootVersion = lootData.build.split('.').slice(0, 3).join('.')
 export type LootItem = {
   id: number
   name: string
+  /** Set when there is no name in this language and `name` is the English one. */
   original?: string
   group: 'gear' | 'recipe' | 'other'
   icon: string
@@ -17,6 +19,9 @@ export type LootItem = {
   level: number
   shared?: boolean
   source?: LootSource
+  /** The chance per kill, ready to show. */
+  rate?: string
+  /** Every name that a search finds it by, with bars between them. */
   terms: string
 }
 type Label = [zh: string, en: string, tw: string]
@@ -73,7 +78,7 @@ const armor: Record<number, Label> = {
 }
 function slot(row: LootRow, lang: number, source?: LootSource) {
   if (source && source !== 'chest' && source !== 'tribute' && source !== 'event'
-    && source !== 'hordeOnly' && source !== 'other') return ''
+    && source !== 'companion' && source !== 'hordeOnly' && source !== 'other') return ''
   const [, , , , , , type, , , kind, sub] = row
   if (kind === 6 && sub === 2) return ['箭', 'Arrow', '箭'][lang]
   if (kind === 6 && sub === 3) return ['子弹', 'Bullet', '子彈'][lang]
@@ -93,9 +98,9 @@ const key = (encounter: number) => encounterEntry(encounter)?.encounter ?? 0
 export const lootCount = (encounter: number) => lootData.bosses[key(encounter)]?.length ?? 0
 const search = (row: LootRow) => [
   localizedLootName(row, 'zh-CN'), row[2], localizedLootName(row, 'zh-TW'), '#' + row[0], lootAliases(row[0]),
-].join(' ')
+].join('|')
 let shared: Set<number> | undefined
-function isShared(id: number) {
+function several(id: number) {
   if (!shared) {
     shared = new Set()
     const seen = new Set<number>()
@@ -113,27 +118,71 @@ function displayLoot(row: LootRow, locale: Locale, source?: LootSource): LootIte
   const lang = locale === 'en' ? 1 : locale === 'zh-TW' ? 2 : 0
   const name = localizedLootName(row, locale)
   const equipment = row[6] && (row[9] === 2 || row[9] === 4)
-  const pattern = source === 'recipe' || source === 'blueprint'
+  // A recipe stays one, whoever drops it. Books teach spells.
+  const pattern = row[9] === 9 && source !== 'book' && source !== 'hunterBook' && source !== 'other'
   return {
     id: item,
-    name: name ?? (lang === 2 ? '名稱待核實' : '名称待核实'),
+    name: name ?? row[2],
     original: name ? undefined : row[2],
     group: pattern ? 'recipe' : equipment || source === 'token' ? 'gear' : 'other',
     icon: gameIcon(row[8]),
     quality: row[4],
     slot: slot(row, lang, source),
     level: equipment ? row[5] : 0,
-    shared: isShared(item),
+    shared: several(item),
     source,
     terms: search(row),
   }
 }
+/** One of the recipes that every boss of a level can drop. */
+export const isShared = (item: LootItem) => item.source === 'recipe' && !!item.shared
 export function bossLoot(encounter: number, locale: Locale = currentLocale()): LootItem[] {
   const id = key(encounter)
-  return (lootData.bosses[id] ?? []).map((item) =>
-    displayLoot(lootRow(item)!, locale, lootData.sources[id]?.[item]),
-  )
+  const boss = odds.bosses[id]
+  const list = (lootData.bosses[id] ?? []).map((item) =>
+    displayLoot(lootRow(item)!, locale, lootData.sources[id]?.[item]))
+  const recipes = list.filter(isShared).length
+  return list.map((loot) => {
+    const p = chance(boss, loot.id, loot.level > 0)
+      ?? (isShared(loot) && boss?.recipe ? boss.recipe / recipes : undefined)
+    return p ? { ...loot, rate: percent(p) } : loot
+  })
+}
+/** The chance that a kill gives any of the shared recipes. */
+export function recipeRate(encounter: number) {
+  const recipe = odds.bosses[key(encounter)]?.recipe
+  return recipe ? percent(recipe) : undefined
 }
 export function lootTerms(encounter: number) {
-  return (lootData.bosses[key(encounter)] ?? []).map((id) => search(lootRow(id)!)).join(' ')
+  return (lootData.bosses[key(encounter)] ?? []).map((id) => search(lootRow(id)!)).join('|')
+}
+/** Stands for the loot that no boss of an instance drops. */
+export const extraIcon = 'inv_box_01'
+/** Without a verified name in this language, the kind of the creature has to do. */
+export type LootGroup = { kind: ZoneKind; name?: string; items: LootItem[]; recipes: LootItem[] }
+const zoneRows = (zone: string) => lootData.zones[zoneArtKey(zone) ?? ''] ?? []
+export const zoneLootCount = (zone: string) =>
+  new Set(zoneRows(zone).flatMap(({ items, recipes = [] }) => [...items, ...recipes])).size
+/** What trash, rares and chests of an instance drop. The creature's name finds its loot as well. */
+export function zoneLoot(zone: string, locale: Locale = currentLocale()): LootGroup[] {
+  const lang = locale === 'en' ? 1 : locale === 'zh-TW' ? 2 : 0
+  const groups = zoneRows(zone).map(({ kind, name: names = [], items, recipes = [] }): LootGroup => {
+    const read = (ids: number[], source?: LootSource) => ids.map((id) => {
+      const loot = displayLoot(lootRow(id)!, locale, source)
+      return { ...loot, shared: false, terms: [loot.terms, ...names].join('|') }
+    })
+    return { kind, name: names[lang] ?? undefined, items: read(items), recipes: read(recipes, 'recipe') }
+  })
+  // Unnamed groups share one list above the names, or they would seem to belong to the last of them.
+  return zoneKinds.flatMap((kind) => {
+    const own = groups.filter((group) => group.kind === kind)
+    const rest = own.filter((group) => !group.name)
+    const items = rest.flatMap((group) => group.items)
+    const recipes = [...new Map(rest.flatMap((group) => group.recipes).map((item) => [item.id, item])).values()]
+    return [...(rest.length ? [{ kind, items, recipes }] : []), ...own.filter((group) => group.name)]
+  })
+}
+export const groupItems = (groups: LootGroup[]) => groups.flatMap(({ items, recipes }) => [...items, ...recipes])
+export function zoneLootTerms(zone: string) {
+  return groupItems(zoneLoot(zone)).map((item) => item.terms).join('|')
 }

@@ -1,12 +1,16 @@
 import { lootData, lootRow } from '../src/lootData.ts'
 
+const slots = { 0: 'NON_EQUIP_IGNORE', 1: 'HEAD', 2: 'NECK', 3: 'SHOULDER', 5: 'CHEST', 6: 'WAIST', 7: 'LEGS',
+  8: 'FEET', 9: 'WRIST', 10: 'HAND', 11: 'FINGER', 12: 'TRINKET', 13: 'WEAPON', 14: 'SHIELD', 15: 'RANGED',
+  16: 'CLOAK', 17: '2HWEAPON', 18: 'BAG', 20: 'ROBE', 21: 'WEAPONMAINHAND', 22: 'WEAPONOFFHAND', 23: 'HOLDABLE',
+  25: 'THROWN', 26: 'RANGEDRIGHT', 28: 'RELIC' }
+export function probeRecord(id, locale, name) {
+  const [, , , , quality, level, slot, icon, , kind, sub] = lootRow(id)
+  return [locale, id, quality, level, 'INVTYPE_' + slots[slot], icon, kind, sub, name].join(':')
+}
 export function probeFixture(extra = [], locale = 'zhTW') {
-  const slots = { 5: 'CHEST', 11: 'FINGER', 13: 'WEAPON', 16: 'CLOAK', 17: '2HWEAPON' }
-  const records = [1156, 5191, 5192, 5193, 5194, 6473].map((id) => {
-    const row = lootRow(id)
-    return [locale, id, row[4], row[5], 'INVTYPE_' + slots[row[6]], row[7], row[9], row[10],
-      row[locale === 'zhTW' ? 3 : 1]].join(':')
-  })
+  const records = [1156, 5191, 5192, 5193, 5194, 6473]
+    .map((id) => probeRecord(id, locale, lootRow(id)[locale === 'zhTW' ? 3 : 1]))
   return 'ForeverLensProbeDB = "FLP1:' + lootData.build + ';' + [...records, ...extra].join(';') + '"'
 }
 

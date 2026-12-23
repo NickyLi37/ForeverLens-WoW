@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { Package } from 'lucide-react'
 import { lootDetails } from './lootDetails.ts'
 import type { LootItem } from './loot.ts'
 
@@ -203,7 +204,7 @@ export function useLootTooltip(meta: (item: LootItem) => ReactNode) {
         <span className="loot-tip-bridge" aria-hidden />
         <div className="loot-tip-head" aria-hidden>
           <i className={'lo-icon q' + item.quality}>
-            <img src={item.icon} alt="" />
+            {item.icon ? <img src={item.icon} alt="" /> : <Package />}
           </i>
           <div>
             <b data-raw="1" className={'lo-q' + item.quality}>

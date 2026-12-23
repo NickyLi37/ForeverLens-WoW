@@ -4,13 +4,31 @@ ForeverLens code is provided under the MIT license in LICENSE.
 World of Warcraft, its artwork, game data and marks belong to Blizzard
 Entertainment or their respective owners. Sources include the WoW Forever
 client, Warcraft Logs (RPGLogs), ZAM, Wago, WoWSims Forever, QuestieDB and Wuxian WoW.
+Drops outside boss fights were checked with data from Efficient Games (EG Link,
+CC BY 4.0), Forever Drop Tables and Everloot contributors (CC BY-SA 4.0) and
+AllTheThings (MIT, Copyright (c) 2026 AllTheThings WoW Addon).
 The project license does not grant rights to third-party artwork, data or
 marks. This is an unofficial fan project, unaffiliated with Blizzard.
 
 本项目代码采用 MIT 许可证，见 LICENSE。魔兽世界及其美术、游戏资料和
 商标的权利归暴雪娱乐或各自权利人所有。素材与资料来源包括《魔兽世界》
-无限客户端、Warcraft Logs、ZAM、Wago、WoWSims Forever、QuestieDB 和无限图鉴。项目代码许可
+无限客户端、Warcraft Logs、ZAM、Wago、WoWSims Forever、QuestieDB 和无限图鉴。首领以外的
+掉落对照了 Efficient Games（EG Link，CC BY 4.0）、Forever Drop Tables 与 Everloot 的
+贡献者（CC BY-SA 4.0）和 AllTheThings（MIT）的数据。项目代码许可
 不授予第三方美术、数据或商标的使用权。本项目由玩家独立开发，非官方出品。
+
+Drop chances · 掉落几率
+
+The table in Odds.lua is adapted from the loot records of two open projects and
+is licensed under CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0):
+Forever Drop Tables contributors, https://github.com/valcheffnet/DropTables
+(CC BY-SA 4.0), including data from Everloot, https://everloot.app (CC BY-SA 4.0),
+and data from Efficient Games, https://efficient.games (EG Link, licensed under
+CC BY 4.0, creativecommons.org/licenses/by/4.0/).
+The counts were merged per boss and turned into chances per kill. Four single
+shares also count kills recorded by Forever-guiden (guide.wow4ever.se, CC BY 4.0).
+Odds.lua 中的几率整理自以上开放项目的拾取记录，按 CC BY-SA 4.0 授权。其中 4 件装备的
+份额另计入 Forever-guiden（guide.wow4ever.se，CC BY 4.0）的击杀。
 
 WoWSims Forever
 

@@ -46,6 +46,7 @@ const effectNames: Record<number, Text> = {
   1309241: ['聚焰护腿', 'Legwraps of Gathering Flame', '聚焰裹腿'],
   1309320: ['翁布里诺斯的左牙', 'Left Tusk of Umbrinoth', '奧里諾斯的左獠牙'],
   1309322: ['翁布里诺斯的右牙', 'Right Tusk of Umbrinoth', '奧里諾斯的右獠牙'],
+  1309381: ['灰色德鲁伊驼鹿坐骑', 'Gray Druid Moose Mount', '灰色德魯伊麋鹿坐騎'],
 }
 
 export function lootAliases(id: number) {
@@ -53,7 +54,7 @@ export function lootAliases(id: number) {
   if (!f) return ''
   const set = f.set ? lootFacts.sets[f.set].name : []
   const abilities = f.effects?.flatMap(([, spell]) => effectNames[spell] ?? []) ?? []
-  return [...set, ...abilities].join(' ')
+  return [...set, ...abilities].join('|')
 }
 
 // These are display values at the base level. A rating from a simulator is
@@ -94,6 +95,7 @@ const names: Record<string, Text> = {
   112: ['草药学', 'Herbalism', '草藥學'],
   113: ['采矿', 'Mining', '採礦'],
   114: ['剥皮', 'Skinning', '剝皮'],
+  117: ['钓鱼', 'Fishing', '釣魚'],
   124: ['所有抗性', 'All Resistances', '所有抗性'],
 }
 const chances: Record<string, Text> = {
@@ -121,7 +123,7 @@ const professions: Record<number, Text> = {
   165: ['制皮', 'Leatherworking', '製皮'], 171: ['炼金术', 'Alchemy', '鍊金術'],
   182: names[112], 185: ['烹饪', 'Cooking', '烹飪'], 186: names[113],
   197: ['裁缝', 'Tailoring', '裁縫'], 202: ['工程学', 'Engineering', '工程學'],
-  333: ['附魔', 'Enchanting', '附魔'], 356: ['钓鱼', 'Fishing', '釣魚'], 393: names[114],
+  333: ['附魔', 'Enchanting', '附魔'], 356: names[117], 393: names[114], 2942: ['急救', 'First Aid', '急救'],
 }
 const classes: Record<string, Text> = {
   战士: ['战士', 'Warrior', '戰士'], 萨满: ['萨满祭司', 'Shaman', '薩滿'],

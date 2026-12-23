@@ -5,12 +5,13 @@ import { lootData, lootRow, type LootRow } from './lootData.ts'
 export const probeFile = 'ForeverLensProbe.lua'
 export const probeLimit = 32 * 1024
 export const manaWraith = { encounter: 3312, map: 2959, npc: 246931 } as const
-export const controls = [1156, 5191, 5192, 5193, 5194, 6473, 11946, 13164]
-const equip: Record<string, number> = {
-  HEAD: 1, NECK: 2, SHOULDER: 3, CHEST: 5, WAIST: 6, LEGS: 7, FEET: 8,
-  HAND: 10, FINGER: 11, TRINKET: 12, WEAPON: 13, CLOAK: 16,
-  '2HWEAPON': 17, WEAPONMAINHAND: 21, RELIC: 28,
-}
+export const controls = [1156, 5191, 5192, 5193, 5194, 6473, 11815, 11946]
+// A control of earlier exports. The item has left the loot list since.
+const retired = '13164'
+// The client's names of the inventory types, from 0.
+const equip = ['NON_EQUIP_IGNORE', 'HEAD', 'NECK', 'SHOULDER', 'BODY', 'CHEST', 'WAIST', 'LEGS', 'FEET', 'WRIST',
+  'HAND', 'FINGER', 'TRINKET', 'WEAPON', 'SHIELD', 'RANGED', 'CLOAK', '2HWEAPON', 'BAG', 'TABARD', 'ROBE',
+  'WEAPONMAINHAND', 'WEAPONOFFHAND', 'HOLDABLE', 'AMMO', 'THROWN', 'RANGEDRIGHT', 'QUIVER', 'RELIC']
 
 export type ClientLanguage = 'zh-CN' | 'zh-TW'
 export function validCandidate(row: LootRow, name: string) {
@@ -52,13 +53,14 @@ export function readProbe(data: ArrayBuffer) {
   for (const record of records) {
     const [kind, id, quality, level, slot, icon, itemClass, sub, name, ...rest] = record.split(':')
     if (kind === 'zhCN' || kind === 'zhTW') {
+      if (id === retired) continue
       const tw = kind === 'zhTW'
       const row = lootRow(Number(id))
       const bucket = names[tw ? 'zh-TW' : 'zh-CN']
       if (!row || String(row[0]) !== id || bucket.has(row[0]) || rest.length
         || (row[tw ? 3 : 1] && !controls.includes(row[0]))
         || quality !== String(row[4]) || level !== String(row[5])
-        || !slot?.startsWith('INVTYPE_') || equip[slot.slice(8)] !== row[6]
+        || slot !== 'INVTYPE_' + equip[row[6]]
         || icon !== String(row[7]) || itemClass !== String(row[9]) || sub !== String(row[10])
         || !name || name.length > 100 || !validCandidate(row, name)) throw Error('item')
       bucket.set(row[0], name)

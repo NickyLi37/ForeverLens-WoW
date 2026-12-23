@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fixture, probeFixture } from './itemCache.mjs'
+import { readFileSync } from 'node:fs'
+import { fixture, probeFixture, probeRecord } from './itemCache.mjs'
 import { loadClientNames, readItemCache, nameRevision } from '../src/lootCache.ts'
 import { bossLoot, lootCount, lootTerms } from '../src/loot.ts'
+import { lootData } from '../src/lootData.ts'
 import { loadProbe, readProbe, probeFile, probeLimit } from '../src/lootProbe.ts'
 
 const target = 'zhTW:278990:4:72:INVTYPE_TRINKET:237378:4:0:測試物品'
@@ -14,6 +16,8 @@ test('核对文件只读限定变量，拒绝错误版本、超大文件和额�
   const parsed = parse('\ufeff\r\n' + text + '\r\n')
   assert.equal(parsed.names['zh-TW'].get(278990), '測試物品')
   assert.equal(parsed.names['zh-CN'].size, 0)
+  const former = parse(probeFixture([target, 'zhTW:13164:3:61:INVTYPE_TRINKET:134084:4:0:龍鱗之心']))
+  assert.deepEqual(former.names, parsed.names)
   assert.throws(() => parse(text.replace('71542', '71427')), /build/)
   assert.throws(() => parse(text.replace('ForeverLensProbeDB', 'ForeverLensDB')), /file/)
   assert.throws(() => parse(text + '\nprint(1)'), /file/)
@@ -41,6 +45,17 @@ test('物品元数据和对照语言必须一致，不接受旧版图腾、未�
   assert.equal(nameRevision(), 0)
 })
 
+test('每个缺名的物品都能写进核对文件再读回来', () => {
+  const lua = readFileSync('addon/ForeverLensProbe/Probe.lua', 'utf8')
+  for (const [locale, at, language] of [['zhCN', 1, 'zh-CN'], ['zhTW', 3, 'zh-TW']]) {
+    const gaps = lootData.items.filter((row) => !row[at]).map(([id]) => id)
+    const listed = lua.match(new RegExp(locale + ' = \\{([\\d,\\s]+)\\}'))[1].split(',').map(Number)
+    assert.deepEqual(listed.filter(Boolean), gaps)
+    const { names } = parse(probeFixture(gaps.map((id) => probeRecord(id, locale, '測試物品')), locale))
+    for (const id of gaps) assert.equal(names[language].get(id), '測試物品')
+  }
+})
+
 test('拾取记录按来源去重，拒绝其他副本、首领或单位，不增加正式掉落', () => {
   const drop = 'event:2959:3312:273031'
   const { drops } = parse(probeFixture([drop, drop, 'history:2959:3312:273031',
@@ -65,7 +80,7 @@ test('补名只影响同语言空缺和本窗口搜索，跨文件冲突整批�
   assert.equal(nameRevision(), 1)
   assert.ok(lootTerms(3488).includes('測試物品'))
   assert.equal(bossLoot(3488, 'zh-TW').find((r) => r.id === 278990).name, '測試物品')
-  assert.equal(bossLoot(3488, 'zh-CN').find((r) => r.id === 278990).name, '名称待核实')
+  assert.equal(bossLoot(3488, 'zh-CN').find((r) => r.id === 278990).name, 'Left Tusk of Umbrinoth')
   await assert.rejects(loadClientNames(file([
     'zhTW:22345:3:62:INVTYPE_RELIC:134920:4:9:測試圖騰', target.replace('物品', '衝突'),
   ]), 'zh-TW'), /conflict/)

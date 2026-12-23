@@ -1,20 +1,21 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { lootLua, validateDetails, validateLoot } from '../scripts/loot.mjs'
+import { epicsWithoutSource, lootLua, validateDetails, validateLoot } from '../scripts/loot.mjs'
+import sources from '../scripts/loot-sources.json' with { type: 'json' }
 import { lootDetails, lootFacts } from '../src/lootDetails.ts'
 import { lootData, lootRow } from '../src/lootData.ts'
-import { bossLoot, lootCount, lootTerms } from '../src/loot.ts'
+import { bossLoot, lootCount, lootTerms, zoneLoot, zoneLootCount, zoneLootTerms } from '../src/loot.ts'
 import { item, itemName } from '../src/loadout.ts'
 import { loadClientNames, nameRevision, readItemCache } from '../src/lootCache.ts'
 import { fixture } from './itemCache.mjs'
-import { catalog } from '../src/catalog.ts'
+import { catalog, zoneArtKey } from '../src/catalog.ts'
 
 test('掉落详情覆盖整张表，三种语言均可离线查看，且只渲染当前语言', () => {
   assert.deepEqual(validateDetails(), {
-    gear: 1430, weapons: 331, shields: 42, sets: 28, setItems: 120, effects: 293,
+    gear: 1701, weapons: 411, shields: 44, sets: 28, setItems: 157, effects: 334,
   })
-  assert.equal(Object.values(lootFacts.items).filter((v) => v.random).length, 49)
+  assert.equal(Object.values(lootFacts.items).filter((v) => v.random).length, 40)
   assert.equal(Object.values(lootFacts.sets).flatMap((v) => v.bonuses).length, 109)
   for (const [id] of lootData.items) {
     for (const lang of ['zh-CN', 'zh-TW', 'en']) {
@@ -25,13 +26,19 @@ test('掉落详情覆盖整张表，三种语言均可离线查看，且只渲�
         assert.doesNotMatch(text + right, /[\u0000-\u001f<>]|undefined|NaN|\$\d|%\w/)
         assert.doesNotMatch(text + right, lang === 'en' ? /[\u3400-\u9fff]/ : /[A-Za-z]/)
       }
+      const shown = lines.map((line) => line.text).join('\n')
+      for (const [stat, value] of Object.entries(lootFacts.items[id].stats ?? {}))
+        assert.ok(shown.includes(String(Math.abs(value))), 'Stat ' + stat + ' of ' + id)
     }
   }
   assert.deepEqual(lootDetails({ id: -1 }), [])
+  // Weapons and everything that is cloth, leather, mail, plate or a shield wear out. Cloaks do not.
+  const wears = ([, , , , , , slot, , , kind, sub]) => slot && (kind === 2 || (kind === 4 && slot !== 16 && sub > 0 && sub < 7))
+  assert.deepEqual(lootData.items.filter((row) => wears(row) && !lootFacts.items[row[0]].durability).map(([id]) => id), [])
 })
-test('缺物品名时可按同版本效果名查询，提示中的效果名与物品名称分开', () => {
+test('缺物品名时写英文名，可按同版本效果名查询，提示中的效果名与物品名称分开', () => {
   const item = bossLoot(3488, 'zh-CN').find((row) => row.id === 278990)
-  assert.equal(item.name, '名称待核实')
+  assert.equal(item.name, 'Left Tusk of Umbrinoth')
   assert.match(item.terms, /翁布里诺斯的左牙/)
   assert.match(lootTerms(3488), /奧里諾斯的左獠牙/)
   assert.equal(lootDetails(item, 'zh-CN')[0].text, '效果名：翁布里诺斯的左牙')
@@ -99,7 +106,9 @@ test('详情校验拒绝混入旧构建、无效套装、缺漏效果、数值�
 })
 
 test('图鉴、客户端版本、来源表和打包的 Lua 数据完全一致', () => {
-  assert.deepEqual(validateLoot(), { items: 1682, icons: 786, links: 3720, encounters: 267 })
+  assert.deepEqual(validateLoot(), {
+    items: 2038, icons: 843, links: 3744, encounters: 267, groups: 29, grouped: 398, recipes: 341,
+  })
   assert.equal(readFileSync('addon/ForeverLens/Loot.lua', 'utf8'), lootLua())
   assert.deepEqual(catalog.filter((b) => !lootCount(b.encounter)).map((b) => b.encounter), [])
   assert.equal(catalog.filter((b) => b.raid && lootCount(b.encounter)).length, 23)
@@ -109,8 +118,8 @@ test('图鉴、客户端版本、来源表和打包的 Lua 数据完全一致', 
   assert.deepEqual(bossLoot(-1, 'en'), [])
   assert.equal(lootTerms(-1), '')
   const names = lootData.items
-  assert.deepEqual([1, 2, 3].map((i) => names.filter((r) => r[i]).length), [1681, 1682, 1658])
-  assert.deepEqual(names.filter((r) => !r[1]).map(([i]) => i), [278990])
+  assert.deepEqual([1, 2, 3].map((i) => names.filter((r) => r[i]).length), [2035, 2038, 1994])
+  assert.deepEqual(names.filter((r) => !r[1]).map(([i]) => i), [249523, 278990, 280603])
   for (const [id, cn, en, , rarity, , slot, , key, kind] of names) {
     assert.ok(![11743, 11768, 13148, 13175, 13950, 14543].includes(id))
     if (!slot || (kind !== 4 && kind !== 2)) continue
@@ -132,10 +141,85 @@ test('单向校验也能捕获翻译、图标和首领对应关系的意外损�
   broken.items[0][8] = lootData.items[0][8]
   broken.bosses[3349].push(278427)
   assert.throws(() => validateLoot(broken), /Duplicate loot/)
+  for (const [corrupt, reason] of [
+    [(rows) => { rows[0].npc = undefined }, /Source of 209/],
+    [(rows) => { rows[0].name[0] = null }, /209 10082/],
+    [(rows) => { rows.reverse() }, /Unsorted kinds in 209/],
+    [(rows) => { rows.at(-1).items.push(12470) }, /Duplicate loot in 209/],
+    [(rows) => { rows[0].items.pop() }, /Expected values/],
+    [(rows) => { rows.at(-1).items.pop() }, /No loot for 209 trash/],
+    [(rows) => { rows.at(-1).recipes = rows[0].recipes }, /Shared recipes of 209 trash/],
+    [(rows) => { rows[0].recipes = [12470] }, /Shared recipes of 209 10082/],
+  ]) {
+    const bad = structuredClone(lootData)
+    corrupt(bad.zones[209])
+    assert.throws(() => validateLoot(bad), reason)
+  }
+  for (const [corrupt, reason] of [
+    [(refs) => { refs.bosses[3583][251403] = 'A' }, /Unseen recipe 251403 for 3583/],
+    [(refs) => { refs.zones[209].at(-1)[1][9243] = 'A' }, /Unseen drop 9243 for 209 trash/],
+  ]) {
+    const refs = structuredClone(sources)
+    corrupt(refs)
+    assert.throws(() => validateLoot(lootData, refs), reason)
+  }
 })
-test('商人出售的图纸不会再混进首领掉落', () => {
-  // First and last ID of each range sold for Merchant's Favor, and a neighbour that does drop.
-  for (const id of [251360, 251364, 251375, 251384, 252777, 252782, 252798, 252803, 252820, 252825]) {
+test('小怪、稀有与宝箱按副本成组，没有可靠译名的来源只留种类', () => {
+  const rows = (zone, locale) => zoneLoot(zone, locale).map(({ kind, name, items }) => [kind, name, items.length])
+  assert.deepEqual(rows('祖尔法拉克', 'zh-CN'), [
+    ['rare', '泽雷利斯', 2], ['rare', '灰尘怨灵', 2], ['rare', '杉达尔·沙掠者', 13],
+    ['elite', '布莱中士', 3], ['trash', undefined, 1],
+  ])
+  assert.deepEqual(rows('克罗多克要塞', 'en'), [['rare', 'Kroog', 2], ['elite', 'Bossman Toof', 3], ['trash', undefined, 10]])
+  assert.deepEqual(rows('克罗多克要塞', 'zh-CN'), [['rare', '克鲁格', 2], ['elite', undefined, 3], ['trash', undefined, 10]])
+  // Five rares without a Traditional Chinese name make one list.
+  assert.equal(zoneLoot('黑喉要塞', 'zh-CN').length, 6)
+  assert.deepEqual(rows('黑喉要塞', 'zh-TW'), [['rare', undefined, 10], ['trash', undefined, 11]])
+  assert.deepEqual(rows('深穴', 'en'), [['trash', undefined, 32], ['unconfirmed', undefined, 3]])
+  assert.deepEqual(rows('怒焰裂谷', 'en'), [])
+  // The last one is a normal creature with a drop of its own.
+  assert.deepEqual(rows('影牙城堡', 'zh-CN'), [['rare', '死亡之誓', 2], ['elite', '地狱战马', 2],
+    ['elite', '暗影军马', 0], ['trash', '阿鲁高的虚空行者', 1]])
+  assert.deepEqual(rows('影牙城堡', 'zh-TW'), [['rare', '死亡誓言者隊長', 2], ['elite', undefined, 2],
+    ['elite', '暗影戰馬', 0], ['trash', undefined, 1]])
+  assert.equal(zoneLootCount('黑石塔下层'), 36)
+  // The recipes of the bosses count once, however many creatures have them. Some have nothing else.
+  assert.equal(zoneLootCount('祖尔法拉克'), 41)
+  assert.deepEqual(zoneLoot('祖尔法拉克', 'zh-CN').map(({ recipes }) => recipes.length), [20, 20, 20, 20, 0])
+  assert.deepEqual(zoneLoot('祖尔法拉克', 'en')[3].recipes.map(({ id }) => id),
+    bossLoot(1887, 'en').filter((v) => v.source === 'recipe').map(({ id }) => id))
+  const [hukku] = zoneLoot('沉没的神庙', 'zh-TW').filter(({ name }) => name === '胡庫')
+  assert.deepEqual([hukku.items.length, hukku.recipes.length], [0, 20])
+  const terms = zoneLootTerms('祖尔法拉克')
+  for (const word of ['沙漠玫瑰', 'The Desert Rose', '#274648', '布莱中士', 'Sergeant Bly', '布萊中士'])
+    assert.ok(terms.includes(word), word)
+  // What a boss drops as well stays in both places. World drops, consumables and quest items stay out.
+  assert.ok(lootData.bosses[272].includes(16696) && lootData.zones[229].at(-1).items.includes(16696))
+  for (const rows of Object.values(lootData.zones)) for (const id of rows.flatMap((row) => row.items)) {
+    const [, , , , quality, , , , , kind] = lootRow(id)
+    assert.ok(quality >= 2 && [1, 2, 4, 9].includes(kind), String(id))
+    assert.ok(quality > 2 || !lootFacts.items[id].random, 'Random green item ' + id)
+  }
+  const lua = lootLua()
+  assert.ok(lua.includes('F.zoneLoot = {'))
+  assert.ok(lua.includes('from("elite",{286429,286428,286430},264773,nil,"Bossman Toof",nil)'))
+  for (const zone of Object.keys(lootData.zones)) {
+    assert.ok(catalog.some((b) => zoneArtKey(b.zone) === zone))
+    assert.ok(lua.includes('    ["' + zone + '"]={'))
+  }
+})
+test('自查会列出没有出处的团本史诗装备，制造、任务奖励和 PvP 装备除外', () => {
+  assert.deepEqual(epicsWithoutSource(), [])
+  const items = lootData.items.filter(([id]) => ![278452, 278989, 279511].includes(id))
+  assert.deepEqual(epicsWithoutSource({ items }).map(([id]) => id), [278452, 278989, 279511])
+  // It knows no recipes. The trash of the raids has these.
+  const recipes = (zone) => lootData.zones[zone].flatMap((row) => row.items).filter((id) => lootRow(id)[9] === 9)
+  assert.deepEqual(recipes(3052), Array.from({ length: 28 }, (_, i) => 279295 + i))
+  assert.equal(recipes(2981).filter((id) => recipes(3052).includes(id)).length, 15)
+})
+test('商人出售的图纸和腰带不会再混进首领掉落', () => {
+  // First and last ID of each range that vendors sell, and a neighbour that does drop.
+  for (const id of [251360, 251364, 251375, 251384, 252777, 252782, 252798, 252803, 252820, 252825, 272403]) {
     assert.equal(lootRow(id), undefined)
     const data = structuredClone(lootData)
     data.items.push([id, ...data.items[0].slice(1)])
@@ -144,7 +228,19 @@ test('商人出售的图纸不会再混进首领掉落', () => {
   }
   for (const id of [251354, 252776, 252797, 252819]) assert.ok(lootRow(id))
 })
-test('掉落来源区分任务升级、首领宝箱、套装凭证、共享物品和配方', () => {
+test('世界掉落和从未在首领身上见过的物品不归给首领', () => {
+  for (const id of [1447, 10110, 12728, 287070]) {
+    assert.equal(lootRow(id), undefined)
+    const data = structuredClone(lootData)
+    data.items.push([id, ...data.items[0].slice(1)])
+    data.items.sort((a, b) => a[0] - b[0])
+    assert.throws(() => validateLoot(data), new RegExp('World drop ' + id))
+  }
+  assert.equal(lootRow(13164), undefined)
+  const bosses = (id) => catalog.filter((b) => lootData.bosses[b.encounter].includes(id)).map((b) => b.encounter)
+  assert.deepEqual([271718, 11841, 10330].map(bosses), [[3479], [234], [450]])
+})
+test('掉落来源区分任务升级、首领宝箱、随从、贡品、套装凭证、共享物品和配方', () => {
   const ids = (n) => bossLoot(n, 'zh-CN').map((v) => v.id)
   const source = (n, id) => bossLoot(n, 'zh-CN').find((v) => v.id === id)?.source
   assert.ok(ids(3487).includes(278943) && !ids(3490).includes(278943))
@@ -152,7 +248,8 @@ test('掉落来源区分任务升级、首领宝箱、套装凭证、共享物�
   assert.equal(source(3490, 279039), 'token')
   assert.equal(source(3343, 16665), 'hunterBook')
   assert.ok(ids(3347).includes(278411) && !ids(3343).includes(278411))
-  assert.ok(ids(3344).includes(272403))
+  // These trousers have the item level of Nythus' armour, not the one of the Council's.
+  assert.ok(ids(3348).includes(278408) && !ids(3347).includes(278408))
   assert.ok(ids(3348).includes(266151))
   for (const id of [276786, 266152, 266153, 280879, 252512]) assert.equal(lootRow(id), undefined)
   assert.equal(source(1084, 18422), 'horde')
@@ -160,9 +257,27 @@ test('掉落来源区分任务升级、首领宝箱、套装凭证、共享物�
   assert.equal(source(1084, 18705), 'hunter')
   assert.equal(source(3491, 277172), 'shard')
   assert.equal(source(484, 13335), 'mount')
+  assert.equal(source(3349, 280603), 'mount')
+  assert.match(lootTerms(3349), /灰色德鲁伊驼鹿坐骑/)
+  assert.ok(ids(585).includes(6446) && source(241, 18653) === 'recipe')
   assert.equal(source(3644, 270180), 'alliance')
-  assert.ok(ids(3644).includes(286985))
-  assert.equal(bossLoot(227, 'en').filter((v) => v.group === 'recipe').length, 20)
+  for (const id of [227, 548, 3583])
+    assert.equal(bossLoot(id, 'en').filter((v) => v.source === 'recipe').length, 20)
+  for (const id of [278989, 278685, 278915]) assert.ok(ids(3488).includes(id))
+  assert.ok(ids(3490).includes(278987) && ids(3348).includes(278452) && ids(244).includes(11746))
+  for (const id of [16673, 16696, 16713, 16680, 16716]) assert.ok(ids(272).includes(id))
+  assert.equal(source(233, 11755), 'companion')
+  for (const [id, items] of Object.entries({
+    3063: [12952, 12953, 12960, 13522, 16669, 22225], 600: [9479, 274654, 274655],
+    450: [7723, 7724, 7726, 10330], 2742: [1937, 2169, 285292],
+  })) assert.deepEqual(ids(+id).filter((item) => source(+id, item) === 'companion').sort((a, b) => a - b), items)
+  assert.equal(bossLoot(3063, 'en').find((v) => v.id === 13522).group, 'recipe')
+  assert.equal(bossLoot(3589, 'zh-CN').find((v) => v.id === 10804).slot, '单手锤')
+  assert.deepEqual(ids(3589).slice(0, 7).map((id) => source(3589, id)),
+    [undefined, undefined, undefined, 'companion', 'companion', 'companion', 'recipe'])
+  assert.equal(bossLoot(368, 'en').filter((v) => v.source === 'tribute').length, 21)
+  // Class books drop from many kinds of creatures.
+  assert.ok(!ids(1084).includes(17413))
   assert.ok(bossLoot(3341, 'en').find((v) => v.id === 266436)?.shared)
   assert.equal(bossLoot(3349, 'en').find((v) => v.id === 278427)?.shared, false)
 })
@@ -179,7 +294,7 @@ test('中文、英文和繁中以物品编号关联热修名称和图标', () =>
     assert.ok(!('best' in row) && !('bis' in row) && !('chance' in row))
   }
   const missing = bossLoot(3488, 'zh-TW').find((i) => i.id === 278990)
-  assert.equal(missing.name, '名稱待核實')
+  assert.equal(missing.name, 'Left Tusk of Umbrinoth')
   assert.equal(missing.original, 'Left Tusk of Umbrinoth')
   assert.equal(missing.level, 72)
 })
@@ -201,5 +316,5 @@ test('本机物品名只能补同版本、同语言、同物品的空缺，错�
   assert.equal(nameRevision(), 1)
   assert.ok(lootTerms(3488).includes('測試物品'))
   assert.equal(bossLoot(3488, tw).find((r) => r.id === 278990).name, '測試物品')
-  assert.equal(bossLoot(3488, 'zh-CN').find((r) => r.id === 278990).name, '名称待核实')
+  assert.equal(bossLoot(3488, 'zh-CN').find((r) => r.id === 278990).name, 'Left Tusk of Umbrinoth')
 })
