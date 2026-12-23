@@ -221,7 +221,7 @@ end
 function page.create(stage)
     local p = K.frame("Frame", stage, 0, 0, K.width, K.stage)
     ui.report = p
-    p.scene = K.scene(p, 260, 1, 559, 72, .75)
+    p.scene = K.scene(p, 145, 1, 674, 72, .95)
     p.face = K.icon(p, 12, 5, 36)
     p.name = K.elide(K.text(p, 56, 4, 200, 20, "", 17))
     p.badge = K.pill(p, 0, 6, 16)
@@ -251,6 +251,7 @@ function page.create(stage)
         w = K.measure(label, 12)+20
         local b = K.button(p, x, 49, w, 20, label, function() switch(key) end, nil, "plain")
         b.bg = K.block(b, 0, 0, w, 20, "pick")
+        b.line = K.block(b, 0, 19, w, 2, "accent", "ARTWORK")
         b.base = w
         p.tabs[key] = b
         x = x+w+2
@@ -301,6 +302,7 @@ function page.render(p, locked)
     local result, tone = "", nil
     if s then result, tone = F.outcome(s) end
     p.badge:SetShown(result ~= "")
+    K.fill(p.face.edge, tone or "line")
     if s then
         local tag = result ~= "" and K.paintPill(p.badge, result, tone, true)+6 or 0
         local mark = gaps and K.paintPill(p.flag, T("数据不全","Incomplete"), "gold")+6 or 0
@@ -335,6 +337,8 @@ function page.render(p, locked)
     for k, b in pairs(p.tabs) do
         b:SetShown(ready)
         b.bg:SetShown(k == key)
+        b.line:SetWidth(b:GetWidth())
+        b.line:SetShown(k == key)
         K.ink(b.caption, k == key and "text" or "muted")
     end
     p.rule:SetShown(ready)
@@ -696,7 +700,12 @@ function overview.create(parent)
     v.tiles = {}
     local step = 70
     for i, item in ipairs(tiles) do
-        v.tiles[i] = K.tile(v, 796-(#tiles-i+1)*step+4, 0, step-4, 48, "", function() K.jump(item[2]) end)
+        local tile = K.tile(v, 796-(#tiles-i+1)*step+4, 0, step-4, 48, "", function() K.jump(item[2]) end)
+        v.tiles[i] = tile
+        K.put(tile.value, tile, 4, 4, step-12, 22)
+        tile.tone = K.metricTone[item[1]]
+        tile.wash = K.block(tile, 0, 0, step-4, 45, nil, "BORDER")
+        tile.rule = K.block(tile, 0, 46, step-4, 2, tile.tone, "ARTWORK", .76)
     end
     local wide = 796-#tiles*step-4
     v.strip = K.panel(v, 0, 0, wide, 48, "panel")
@@ -849,7 +858,11 @@ function overview.render(v, s, locked)
         local rate = d and meta.rate or nil
         local value = total and (rate and fmt(total/d) or meta.rate and fmt(total) or F.whole(total)) or "—"
         if key == "Deaths" then value = K.fallen(s.stats.Deaths) end
-        K.say(b.value, value, key == "Deaths" and s.stats.Deaths.total > 0 and "red" or "text")
+        local active = (total or 0) > 0
+        K.fade(b.wash, b.tone, active and .14 or 0, 0, true)
+        b.rule:SetShown(active)
+        K.font(b.value, K.measure(value, 17) <= 56 and 17 or 15)
+        K.say(b.value, value, active and b.tone or "text")
         local label = rate and (T("团队","Team ") .. rate) or meta.label
         -- "Gruppe DPS" and "Gruppe HPS" would both be cut to "Gruppe …".
         if rate and K.measure(label, 12) > 62 then label = rate end

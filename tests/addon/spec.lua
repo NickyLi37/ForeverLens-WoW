@@ -1487,7 +1487,7 @@ local ui,cmd=F.ui,SlashCmdList.FOREVERLENS
 assert(SLASH_FOREVERLENS1=="/fl" and SLASH_FOREVERLENS2=="/foreverlens" and SLASH_FOREVERLENS3=="/flens")
 local lines=#Chats
 cmd("nonsense")
-assert(#Chats==lines+4 and Chats[lines+1]:find("/fl settings",1,true) and not ui.root)
+assert(#Chats==lines+5 and Chats[lines+1]:find("/fl settings",1,true) and Chats[lines+2]:find("/fl bis",1,true) and not ui.root)
 cmd("")
 local first=F.sections.Start.frame
 assert(ui.root.shown and ui.view=="report" and first.shown and F.tab=="Overview")
@@ -2076,7 +2076,7 @@ assert(p.position.text=="1 / 3" and p.position.shown and not p.prev.enabled and 
 local b=p.rows[1]
 assert(b.itemID==60001 and b.caption.text=="装备1" and b.icon.tex.iconID==70001)
 assert(b.tip:find("#60001",1,true) and #p.rows==20 and p.rows[20].itemID==60020 and p.rows[20].shown)
-for i,rate in ipairs({"14%","0.4%","100%","",""}) do assert(p.rows[i].rate.text==rate) end
+for i,rate in ipairs({"14%","0.4%","99.6%","",""}) do assert(p.rows[i].rate.text==rate) end
 -- Two columns: the second item sits beside the first, the third below it.
 assert(p.rows[2].x>b.x+b.w and p.rows[2].y==b.y and p.rows[3].x==b.x and p.rows[3].y==b.y+b.h)
 assert(b.icon.x+b.icon.size<b.caption.x and b.caption.x+b.caption.w<=b.rate.x and b.rate.x+b.rate.w<=b.w)
@@ -3130,7 +3130,7 @@ for _,row in ipairs(p.rows) do assert(not row.shown and not row.itemID and not r
 click(ui.nav.guide)
 assert(names()==#F.encounters[3311].zone.guide)
 
--- CASE A loot row shows its own chance, the one all gear shares or nothing, and the page explains none of it
+-- CASE A loot row shows its own chance, the one all gear shares or nothing, with an estimate label in the footer
 setup()
 local list,origin=F.loot[3349],F.lootSource[3349]
 assert(#list==23 and origin[list[1]]=="token" and origin[list[2]]=="token" and origin[list[4]]=="mount" and not origin[list[5]] and origin[list[23]]=="quest")
@@ -3158,7 +3158,7 @@ rates(1,"","","","","15%","15%","15%")
 -- One decimal below one percent, and never "1.0%".
 F.odds[3349]={[list[1]]=.94,[list[2]]=.95,[list[4]]=99.6}
 F.draw()
-rates(1,"0.9%","1%","","100%")
+rates(1,"0.9%","1%","","99.6%")
 F.odds[3349]={}
 F.draw()
 for _,row in ipairs(p.rows) do assert(row.rate.text=="") end
@@ -3169,11 +3169,12 @@ for _,row in ipairs(p.rows) do assert(row.shown and row.rate.text=="") end
 F.odds[3341],F.odds[3337]={gear=8},nil
 F.openJournal("loot",F.encounters[3341]);rates(1,"8%")
 F.openJournal("loot",F.encounters[3337]);rates(1,"")
--- Names, kinds, item levels, chances and the page number. No count, no source and no remark beside them.
+-- Names, kinds, item levels, chances and the page number. The estimate method stays in the footer.
 F.odds[3349]={gear=14.4,[list[1]]=33.3}
 for _,id in ipairs({3349,598}) do
     F.openJournal("loot",F.encounters[id])
-    local known={[p.title]=F.encounters[id].name,[p.position]="1 / 2"}
+    assert(p.method:GetText():find("估算",1,true))
+    local known={[p.title]=F.encounters[id].name,[p.position]="1 / 2",[p.method]=p.method:GetText()}
     for i,label in ipairs({"全部","装备","其他"}) do known[p.filter.items[i].caption]=label end
     for _,row in ipairs(p.rows) do
         if row.shown and not row.fold then
@@ -3456,7 +3457,7 @@ for _,id in ipairs(order) do F.items[id]={id,4,"物品"..id,"Item "..id,"物品"
 F.loot[3341]=order
 F.lootSource[3341]={[801]="blueprint",[802]="book"}
 for id=601,606 do F.lootSource[3341][id]="recipe" end
-F.odds[3341]={gear=20,recipe=12,[601]=3}
+F.odds[3341]={gear=20,recipe=12,pattern=2,[601]=3}
 F.openJournal("loot",F.encounters[3341])
 local ui=F.ui
 local p=ui.loot
@@ -6886,3 +6887,181 @@ Combat=false;fire("PLAYER_REGEN_ENABLED");advance(7)
 assert(F.encounter)
 fighting=false;fire("PLAYER_REGEN_ENABLED");advance(7)
 assert(not F.encounter and not F.locked())
+
+-- CASE BiS links real tokens, supports both factions for each list and remembers the selected item
+setup()
+local ui=F.ui
+SlashCmdList.FOREVERLENS("bis")
+local p=ui.best
+assert(ui.view=="best" and p.shown and ui.nav.best.line.shown and not F.watching() and #F.bis.classes==9)
+assert(not p.ready and not p.look.shown and p.badge.tex.shown)
+local profiles,talents,unique=0,0,{}
+for index,c in ipairs(F.bis.classes) do
+    click(p.class);click(F.menus.classes.frame.buttons[index])
+    assert(p.class.caption.text==c.name and not ui.menu)
+    for j,spec in ipairs(c.specs) do
+        click(p.specs[j])
+        for phase=1,spec.prep and 2 or 1 do
+            if phase==2 then click(p.phase) end
+            profiles=profiles+1
+            local ids=phase==2 and spec.prep or spec.ids
+            assert(#ids==17)
+            for _,horde in ipairs({false,true}) do
+                if horde then click(p.faction) end
+                for slot,id in ipairs(ids) do
+                    local row=p.rows[slot]
+                    if horde then id=F.bis.horde[id] or id end
+                    click(row)
+                    if id>0 then
+                        unique[id]=true
+                        assert(row.itemID==id and row.shown and row.caption.text==F.bis.items[id][3])
+                        assert(row.origin==p.path.text and p.path.text~="" and p.active==id)
+                        assert(F.itemSummary(id):find("\n") and not F.itemSummary(id):find("暂缺"))
+                        assert(not p.drop or F.items[p.drop])
+                    else
+                        assert(slot==16 and not row.itemID and not p.drop and row.caption.text=="双手武器占用")
+                    end
+                end
+                if horde then click(p.faction) end
+            end
+        end
+    end
+    click(p.modes.talents)
+    for t,tree in ipairs(c.talents) do
+        assert(#tree.nodes<=#p.trees[t].nodes)
+        for i,n in ipairs(tree.nodes) do
+            talents=talents+1
+            local b=p.trees[t].nodes[i]
+            assert(b.shown and b.tip:find(n.name,1,true) and b.tip:find(n.ranks[1],1,true))
+            assert(not b.rankBg.shown and not b.tip:find("$",1,true))
+        end
+    end
+end
+local n=0
+for _ in pairs(unique) do n=n+1 end
+assert(profiles==30 and n==250 and talents==467)
+click(p.class);click(F.menus.classes.frame.buttons[3]);click(p.specs[2]);click(p.rows[3])
+assert(p.drop==279028 and p.active==280897 and p.path.text:find("斯坦索姆"))
+click(p.jump)
+assert(ui.view=="loot" and ui.book.query=="#279028" and not p.shown)
+click(ui.nav.best)
+assert(ui.best==p and p.rows[3].side.shown and p.active==280897 and p.drop==279028)
+assert(not Subscriptions.ITEM_DATA_LOAD_RESULT)
+
+-- CASE BiS local gear, ranks and outfit previews never touch restricted combat data
+setup()
+local make=CreateFrame
+local models,dressed,views,angle,read,hover=0,0,0,0,0,0
+local function safe()
+    if Combat or Restriction then Violations=Violations+1 end
+end
+function CreateFrame(kind,...)
+    local frame=make(kind,...)
+    if kind=="DressUpModel" then
+        safe()
+        models=models+1
+        function frame:SetUnit(unit) safe();assert(unit=="player");return true end
+        function frame:Dress() safe();dressed=dressed+1 end
+        function frame:TryOn(item) safe();views=views+1;assert(item=="item:280897");return 0 end
+        function frame:SetRotation(value) safe();angle=value end
+    end
+    return frame
+end
+function UnitClass() safe();return "猎人","HUNTER" end
+function UnitFactionGroup() safe();return "Horde" end
+local inventory={[3]=280897,[11]=280212,[12]=278433,[16]=279910}
+function GetInventoryItemID(unit,slot)
+    safe();read=read+1
+    assert(unit=="player")
+    return inventory[slot]
+end
+function GetInventoryItemLink(_,slot)
+    safe()
+    return slot==16 and "|cff1111ff|Hitem:279910:2564::::::0:0:60|h[abc]|h|r" or SECRET
+end
+C_SpecializationInfo={
+    GetSpecializationInfo=function(index)
+        safe()
+        return index,nil,nil,nil,nil,nil,({5,41,5})[index]
+    end,
+    GetTalentInfo=function(q)
+        safe()
+        if q.specializationIndex==1 and q.talentIndex==1 then return {rank=2,maxRank=5,tier=1,column=2} end
+        if q.talentIndex==2 then return {rank=SECRET,maxRank=SECRET,tier=SECRET,column=SECRET} end
+        return SECRET
+    end
+}
+function GameTooltip:SetHyperlink(link) safe();hover=hover+1;self:SetText(link) end
+F.open()
+assert(models==0 and read==0)
+click(F.ui.nav.best)
+local p=F.ui.best
+assert(models==1 and dressed==1 and read==17 and p.ready and not p.badge.tex.shown)
+assert(p.specs[2].line.shown and p.class.caption.text=="猎人" and p.faction.caption.text=="部落")
+assert(p.progress.text=="3 / 16" and p.rows[11].check.shown and p.rows[12].check.shown)
+click(p.next);assert(angle>0);click(p.prev);assert(angle==0)
+click(p.rows[3]);click(p.look)
+assert(p.tried==280897 and views==1)
+click(p.look)
+assert(not p.tried and dressed==2 and models==1)
+click(p.modes.talents)
+local b=p.trees[1].nodes[1]
+assert(b.rank.text=="2" and b.tip:find("2/5") and b.tip:find("等级 3") and not p.trees[1].nodes[2].rankBg.shown)
+b.scripts.OnEnter(b);assert(GameTooltip.text:find("致命守护"));b.scripts.OnLeave(b)
+SlashCmdList.FOREVERLENS("gear")
+b=p.rows[15]
+assert(b.itemID==279910 and b.caption.text:find("三叉戟"))
+b.scripts.OnEnter(b)
+assert(hover==1 and GameTooltip.text=="item:279910:2564::::::0:0:60")
+Combat=true;fire("PLAYER_REGEN_DISABLED")
+assert(not p.model.shown and GameTooltip.text:find("敏捷") and hover==1)
+click(p.modes.best)
+click(p.modes.talents)
+fire("PLAYER_EQUIPMENT_CHANGED")
+advance(1)
+assert(read==17 and models==1)
+inventory[3]=nil
+Combat=false;fire("PLAYER_REGEN_ENABLED");advance(3)
+assert(read==34 and p.progress.text=="2 / 16" and p.model.shown)
+inventory[3]=280897
+fire("PLAYER_EQUIPMENT_CHANGED");fire("PLAYER_TALENT_UPDATE");advance(.2)
+assert(read==51 and p.progress.text=="3 / 16")
+click(p.class);click(F.menus.classes.frame.buttons[1])
+assert(not p.pointsLabel.text:find("41 /"))
+click(p.modes.gear)
+assert(p.class.caption.text=="猎人" and p.specs[2].line.shown)
+inventory[3]=SECRET
+fire("PLAYER_EQUIPMENT_CHANGED");advance(.2)
+assert(p.rows[3].caption.text=="无数据" and p.rows[1].caption.text=="空" and p.progress.text=="BiS")
+F.ui.root:Hide()
+assert(not Subscriptions.PLAYER_EQUIPMENT_CHANGED and not Subscriptions.PLAYER_TALENT_UPDATE)
+
+-- CASE BiS cold combat visit uses offline facts, progressive cache updates and no-model fallback
+setup()
+local requests,reads,ready=0,0,false
+local old=CreateFrame
+function CreateFrame(kind,...)
+    if kind=="DressUpModel" then assert(not Combat);reads=reads+1;error("no model") end
+    return old(kind,...)
+end
+C_Item={
+    IsItemDataCachedByID=function(id) if Combat then Violations=Violations+1 end;return ready end,
+    GetItemNameByID=function(id) return "缓存"..id end,
+    RequestLoadItemDataByID=function(id) if Combat then Violations=Violations+1 end;requests=requests+1 end
+}
+Combat=true;fire("PLAYER_REGEN_DISABLED")
+F.showBest(false)
+local p=F.ui.best
+local row=p.rows[1]
+row.scripts.OnEnter(row)
+assert(requests==0 and reads==0 and not p.model and GameTooltip.text:find("耐力"))
+Combat=false;fire("PLAYER_REGEN_ENABLED");advance(1)
+assert(reads==1 and requests>0 and requests<=17 and p.badge.tex.shown)
+ready=true
+fire("ITEM_DATA_LOAD_RESULT",row.itemID,true);advance(.1)
+assert(row.caption.text=="缓存"..row.itemID and GameTooltip.text:find("缓存"))
+click(F.ui.nav.report)
+assert(not Subscriptions.ITEM_DATA_LOAD_RESULT and not GameTooltip.shown)
+click(F.ui.nav.best);assert(reads==1)
+click(p.modes.gear)
+assert(p.rows[1].caption.text=="无数据")

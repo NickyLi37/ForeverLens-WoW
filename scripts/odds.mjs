@@ -1,8 +1,7 @@
 // Works out the drop chances both apps show: node scripts/odds.mjs [--check]
 //
-// A boss drops a fixed number of pieces of gear per kill and picks each from a list in
-// which every piece is equally likely, so a chance is pieces ÷ candidates. The counts in
-// odds-counts.json prove the number of pieces and give the few chances that differ.
+// These are estimates, not server probabilities. We model pools of equiprobable items,
+// then use observed exceptions where documented. Sparse or missing evidence stays visible.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { catalog } from '../src/catalog.ts'
 import { lootData, lootRow } from '../src/lootData.ts'
@@ -92,14 +91,21 @@ const groups = {
 // part of the pieces counted. Loksey, Kresh, Antu'sul and Ukorz are also counted with 13, 10,
 // 8 and 7 kills from Forever-guiden (guide.wow4ever.se, CC BY 4.0, 2026-12-22), which hold
 // 6 Dog Whistles, 2 cloaks and neither sword. The swords are two halves of one item.
-const swords = 4 / 76
+// Recount each time the two collections change. The third source contributes the
+// additional kills above. Two rolls of a sword are separate boss observations.
+function share(boss, id, extra, hits = 0) {
+  const [rolled, opened, items] = counts[boss]
+  return ((items[id]?.[0] ?? 0) + (items[id]?.[1] ?? 0) + hits) / (rolled + opened + extra)
+}
+const swords = [595, 600].reduce((n, boss, i) => n + counts[boss][2][[9379, 11086][i]].reduce((a, b) => a + b, 0), 0)
+  / (15 + [595, 600].reduce((n, boss) => n + counts[boss][0] + counts[boss][1], 0))
 const own = {
-  587: { 273084: 8 / 50 },
+  587: { 273084: share(587, 273084, 10, 2) },
   595: { 9379: swords },
   600: { 11086: swords },
   // On top of the pieces of the list, so out of all kills.
-  446: { 3456: 8 / 46 },
-  3479: { 271718: 2 / 22 },
+  446: { 3456: share(446, 3456, 13, 6) },
+  3479: { 271718: share(3479, 271718, 0) },
 }
 export const beside = { 446: [3456], 3479: [271718] }
 // Both bosses of these fights have the shared recipes, so one kill rolls for them twice: 28 in
@@ -126,11 +132,16 @@ const label = (boss, id) => lootData.sources[boss]?.[id]
 const seen = (boss, id) => counts[boss]?.[2][id] ?? [0, 0]
 const kills = (boss) => counts[boss]?.slice(0, 2) ?? [0, 0]
 const sum = (list) => list.reduce((a, b) => a + b, 0)
+// Retain counts and source attribution, but do not present the equal split
+// for pools that fail review. The other pools on these fights still apply.
+// 429 second pool: 8/3/2/12/0, 3479: 4/3/16. The BRD chest cannot be
+// reconstructed from group rolls (2 of 6, 0 of 3). Only one 16722 seen.
+const disputed = { 429: [1], 3479: [0], 243: [0], 2791: [0], 2807: [0] }
 const bosses = catalog.filter((b) => !b.raid).map((b) => b.encounter)
 const users = new Map()
 for (const { encounter } of catalog)
   for (const id of lootData.bosses[encounter]) users.set(id, (users.get(id) ?? 0) + 1)
-const shared = (boss, id) => label(boss, id) === 'recipe' && users.get(id) > 5
+const shared = (boss, id) => label(boss, id) === 'recipe' && users.get(id) > 1
 
 /** The groups of one boss with their items, the leftover group filled in. */
 export function table(boss) {
@@ -163,11 +174,17 @@ function tally(pairs) {
   }
   return [times, total]
 }
-/** A chance from the counts, drawn towards the usual 5 %, or null while they are too few. */
+// No guarantee from a sample, even if every corpse had one. For frequent items
+// visibility correction can exceed 100%; use the observed fraction with half a
+// success and half a failure. Keep the conservative rare-drop prior otherwise.
 function counted(boss, id) {
   const [times, total] = tally([[boss, id]])
   if (total < 15 || times < 2) return null
-  return times > 0.85 * total ? 1 : (times + 0.5) / (total + 10)
+  if (times > 0.5 * total) {
+    const [roll, open] = seen(boss, id)
+    return Math.min(0.99, (roll + open + 0.5) / (total + 1))
+  }
+  return (times + 0.5) / (total + 10)
 }
 const every = (test) => bosses.flatMap((boss) =>
   lootData.bosses[boss].filter((id) => test(boss, id)).map((id) => [boss, id]))
@@ -177,7 +194,21 @@ const epic = pooled(every(rareEpic))
 const blueprint = pooled(every((boss, id) => label(boss, id) === 'blueprint'))
 // Any one of the 17 to 20 recipes that all bosses of a level share.
 const recipe = tally(every(shared))[0]
-  / sum(bosses.filter((boss) => lootData.bosses[boss].some((id) => shared(boss, id))).map((boss) => sum(kills(boss))))
+  / sum(bosses.filter((boss) => lootData.bosses[boss].some((id) => shared(boss, id))).map((boss) =>
+    sum(kills(boss)) * (twice.includes(boss) ? 2 : 1)))
+
+// In Scholomance the individual class piece and the shared pool are
+// separate rolls on these encounters. Use both observation types, not just
+// one group's twenty-one visits. Deduplicate the denominator across items.
+for (const boss of [2803, 2806, 2808, 2812]) {
+  const [rolls, opened] = kills(boss)
+  if (rolls + opened < 30) continue
+  for (const [i, { ids }] of table(boss).entries()) {
+    const hits = sum(ids.map((id) => sum(seen(boss, id))))
+    if (hits < 2) continue
+    groups[boss][i][0] = Math.min(1, (hits + 0.5) / (rolls + opened * visible + 1))
+  }
+}
 
 function dungeon(boss) {
   const chances = new Map()
@@ -189,7 +220,8 @@ function dungeon(boss) {
       chances.set(id, pieces ? own[boss]?.[id] ?? (left * (heavy[id] ?? 1)) / weight : null)
   }
   for (const id of lootData.bosses[boss]) {
-    if (chances.has(id) || label(boss, id) === 'quest' || shared(boss, id)) continue
+    if (chances.has(id) || shared(boss, id)) continue
+    if (['quest', 'alliance', 'horde', 'hunter', 'mount'].includes(label(boss, id))) continue
     // The tribute needs a run that spares the guards.
     if (label(boss, id) === 'tribute') { chances.set(id, null); continue }
     if (own[boss]?.[id]) chances.set(id, own[boss][id])
@@ -221,7 +253,26 @@ const result = {}
 for (const entry of catalog) {
   const boss = entry.encounter
   const [each, chances] = entry.raid ? raid(entry) : dungeon(boss)
-  gearPerKill[boss] = each
+  // Never inherit the modal gear chance for an excluded quest, special or unknown
+  // item. A pool without a single kill cannot support a dungeon estimate.
+  const [rolls, opened] = kills(boss)
+  const recorded = entry.raid || rolls + opened > 0
+  if (!recorded) chances.clear()
+  let withheld = 0
+  if (disputed[boss]) {
+    const pools = table(boss)
+    for (const i of disputed[boss]) {
+      const { ids, pieces } = pools[i]
+      for (const id of ids) chances.set(id, null)
+      withheld += pieces
+    }
+  }
+  for (const id of lootData.bosses[boss]) {
+    if ((!recorded || !chances.has(id)) && gear(id)) chances.set(id, null)
+  }
+  const recipes = lootData.bosses[boss].filter((id) => shared(boss, id)).length
+  gearPerKill[boss] = recorded ? each - withheld : 0
+  const attempts = twice.includes(boss) ? 2 : 1
   const rounded = [...chances].map(([id, p]) => [id, p === null ? null : round(p)])
   // The most common figure stands once for the boss, the others with their item.
   const often = new Map()
@@ -230,7 +281,14 @@ for (const entry of catalog) {
   const own = rounded.filter(([id, p]) => (gear(id) ? p !== common : p !== null))
   result[boss] = {
     ...(common && { gear: common }),
-    ...(lootData.bosses[boss].some((id) => shared(boss, id)) && { recipe: round(twice.includes(boss) ? 1 - (1 - recipe) ** 2 : recipe) }),
+    ...(!entry.raid && { rolls, opened }),
+    ...(withheld && { uncertain: true }),
+    ...(recipes && recorded && {
+      recipe: round(1 - (1 - recipe) ** attempts),
+      // Roll independently for one particular recipe, not an even division
+      // of the probability of at least one success across both rolls.
+      pattern: round(1 - (1 - recipe / recipes) ** attempts),
+    }),
     ...(own.length && { items: Object.fromEntries(own) }),
   }
 }
@@ -242,7 +300,7 @@ export const target = new URL('../src/gear/odds.json', import.meta.url)
 export function doubts() {
   const list = []
   for (const boss of bosses) for (const { pieces, ids } of table(boss)) {
-    if (!pieces) continue
+    if (!pieces || !sum(kills(boss))) continue
     const [rolls] = kills(boss)
     const rolled = sum(ids.map((id) => seen(boss, id)[0]))
     if (Math.abs(rolled - pieces * rolls) >= Math.max(1.5, 0.15 * pieces * rolls))

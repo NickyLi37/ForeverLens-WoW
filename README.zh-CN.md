@@ -10,7 +10,7 @@
 
 [**下载 Windows 安装包**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Setup-1.1.0-x64.exe) · [游戏内插件](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Addon-1.1.0.zip) · [免安装离线网页版](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Offline-1.1.0.zip) · [1.1.0 与校验值](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.1.0) · [问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**1.1.0：插件和桌面端都要更新。** 插件换了新界面，掉落页标出装备的掉落几率。桌面端新增一整晚的总结。详见[更新记录](CHANGELOG.md)。
+**主分支 1.2.0 正在实测。** 上方下载链接指向已发布的 1.1.0。新版桌面端和插件均新增 [BiS 配装](docs/BEST.md)、装备与天赋悬停详情。输入 /fl bis 查全职业推荐，/fl gear 对照自己的装备。详见[更新记录](CHANGELOG.md)。
 
 ![主页界面：深穴、海加尔峰、奥妮克希亚的巢穴与五人地下城](docs/screenshots/home-zh.png)
 
@@ -57,6 +57,8 @@
 - **设置与常用命令**：深色和浅色，70%–135% 缩放，隐藏队员名字（`/fl settings`），`/fl icon` 开关小地图按钮，`/fl status` 看日志状态，`/fl reset` 恢复窗口位置。更多命令见[插件指南](docs/ADDON.md)。
 
 ![游戏内插件战报概览](docs/screenshots/addon-zh.png)
+
+![插件 BiS 配装和获取路线，使用演示数据离线渲染](docs/screenshots/addon-best-zh.png)
 
 ## 桌面端与离线网页：把灭团看明白
 
@@ -110,6 +112,8 @@
 ![浅色模式下的首领职责攻略](docs/screenshots/guide-zh.png)
 
 ![首领图鉴掉落查询与装备属性悬浮窗](docs/screenshots/loot-zh.png)
+
+![射击猎 BiS 清单、兑换路线与凭证掉率](docs/screenshots/best-zh.png)
 
 ### 6. 多把尝试对比
 

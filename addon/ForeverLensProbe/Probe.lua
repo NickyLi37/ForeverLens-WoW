@@ -3,12 +3,12 @@ local addon = ...
 local version, build, _, interface = GetBuildInfo()
 if WOW_PROJECT_ID ~= 18 or interface ~= 16001 then return end
 local locale = GetLocale()
-local header = "FLP1:1.60.1.71542"
+local header = "FLP1:1.60.1.71619"
 local supported = header == "FLP1:" .. version .. "." .. tostring(build)
 local map, encounter, npc = 2959, 3312, 246931
 local controls = {1156, 5191, 5192, 5193, 5194, 6473, 11815, 11946}
 local missing = {
-    zhCN = {249523, 278990, 280603},
+    zhCN = {249523},
     zhTW = {22345, 249523, 278452, 278459, 278488, 278608, 278613, 278655, 278678, 278685,
         278913, 278915, 278917, 278922, 278923, 278924, 278925, 278926, 278946,
         278948, 278951, 278956, 278970, 278972, 278973, 278974, 278985, 278986,
@@ -165,8 +165,8 @@ local function finish()
 end
 local function scan()
     if not supported or not ready then
-        message("需要《无限》1.60.1.71542 和有效的核对文件。", "需要《永恆》1.60.1.71542 和有效的核對檔。",
-            "Requires WoW Forever 1.60.1.71542 and valid probe data.")
+        message("需要《无限》1.60.1.71619 和有效的核对文件。", "需要《永恆》1.60.1.71619 和有效的核對檔。",
+            "Requires WoW Forever 1.60.1.71619 and valid probe data.")
         return
     end
     if running then return end

@@ -15,7 +15,7 @@ export function probeFixture(extra = [], locale = 'zhTW') {
 }
 
 // Minimal synthetic XFTH records exercise both layouts without shipping game caches.
-export function fixture(code, extra, build = 71542) {
+export function fixture(code, extra, build = 71619) {
   const header = Buffer.alloc(44)
   header.write('XFTH')
   header.writeUInt32LE(9, 4)

@@ -60,7 +60,8 @@ def create_stage(stage):
             copy(file.relative_to(ROOT))
     folder = ROOT / ADDON
     for file in folder.iterdir():
-        if file.name in ["Guides.lua", "Locales.lua", "Loot.lua"]:
+        if file.name in {"Guides.lua", "Locales.lua", "Loot.lua", "BestData.lua", "ItemTips.lua",
+                          "TalentData.lua", "GearCN.lua", "GearTW.lua", "GearEN.lua"}:
             continue
         if file.suffix not in (".lua", ".toc") and file.name not in ("LICENSE", "NOTICE"):
             continue
@@ -133,7 +134,7 @@ def prepare_documents(kit, version, output, previews):
     # Material kits travel separately from the repository. Keep local links
     # within this folder and preserve the direct links to each platform.
     documents = {}
-    files = ("SUBMISSION.md", "CHINA.md", "LISTING.md", "LOCALIZATION.md", "LOOT.md")
+    files = ("SUBMISSION.md", "CHINA.md", "LISTING.md", "LOCALIZATION.md", "LOOT.md", "BEST.md")
     def rewrite(match):
         text, target = match.groups()
         if target in files or target.startswith("https://"):

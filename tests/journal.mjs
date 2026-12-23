@@ -143,19 +143,19 @@ try {
     name: 'ForeverLensProbe.lua', mimeType: 'text/plain', buffer: Buffer.from(data),
   })
   await input.fill('item:278990')
-  await waitFor(caption, 'Left Tusk of Umbrinoth')
+  await waitFor(caption, '奧里諾斯的左獠牙（暫譯）')
   await one('.loot-native summary').click()
   await one('.loot-native code').filter({ hasText: '/zhTW/DBCache.bin' }).waitFor()
   await supply(fixture(1, [[278990, '测试用名', 1]]))
   await one('.loot-native [role=status]').filter({ hasText: '無法讀取' }).waitFor()
-  await waitFor(caption, 'Left Tusk of Umbrinoth')
+  await waitFor(caption, '奧里諾斯的左獠牙（暫譯）')
   await supply(fixture(3, [[278990, '測試物品', 1]]))
   await waitFor(caption, '測試物品')
   await input.fill('測試物品')
   await waitFor(caption, '測試物品')
   await input.fill('物品：278990')
   for (const [locale, expected] of [
-    ['zh-CN', 'Left Tusk of Umbrinoth'], ['en', 'Left Tusk of Umbrinoth'], ['zh-TW', '測試物品'],
+    ['zh-CN', '翁布里诺斯的左牙'], ['en', 'Left Tusk of Umbrinoth'], ['zh-TW', '測試物品'],
   ]) {
     await menu.selectOption(locale)
     await waitFor(caption, expected)
@@ -164,7 +164,7 @@ try {
   await page.reload()
   await open()
   await input.fill('278990')
-  await waitFor(caption, 'Left Tusk of Umbrinoth')
+  await waitFor(caption, '奧里諾斯的左獠牙（暫譯）')
   await one('.loot-native summary').click()
   await probe(probeFixture(['zhTW:278990:4:72:INVTYPE_TRINKET:237378:4:0:用戶端測試',
     'kill:2959:3312', 'event:2959:3312:273031']))

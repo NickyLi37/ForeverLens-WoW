@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { catalog, encounterEntry, raidZones, zoneArtKey } from './src/catalog.ts'
 import { guideDate, guides } from './src/guidebook.ts'
 import { localeLua, tacticsLua } from './scripts/addon-locales.mjs'
+import { bestLua, itemTipsLua, talentsLua, wornLua } from './src/addonBest.ts'
 import { guideLua } from './src/addonGuides.ts'
 import { lootLua } from './scripts/loot.mjs'
 
@@ -140,3 +141,11 @@ await writeFile(
 
 await writeFile('addon/ForeverLens/Locales.lua', await localeLua())
 await writeFile('addon/ForeverLens/Loot.lua', lootLua())
+
+// The shared tables are reviewed in src/gear, never store a second copy in Git.
+await writeFile('addon/ForeverLens/BestData.lua', bestLua())
+await writeFile('addon/ForeverLens/ItemTips.lua', itemTipsLua())
+await writeFile('addon/ForeverLens/TalentData.lua', talentsLua())
+await writeFile('addon/ForeverLens/GearCN.lua', wornLua('zh-CN'))
+await writeFile('addon/ForeverLens/GearTW.lua', wornLua('zh-TW'))
+await writeFile('addon/ForeverLens/GearEN.lua', wornLua('en'))

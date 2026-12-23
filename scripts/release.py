@@ -17,6 +17,7 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 PREVIEW_SCENES = {
     "dark-overview": "概览", "dark-damage": "伤害", "dark-actions": "打断与驱散", "dark-deaths": "阵亡",
     "dark-picker": "场次", "light-guide": "攻略", "dark-loot": "掉落", "dark-logs": "本地日志",
+    "dark-best": "BiS 配装", "dark-talents": "天赋",
 }
 
 
@@ -104,7 +105,7 @@ def attach_submission(release, folder, version):
     subprocess.run([sys.executable, "scripts/submission.py", "--test", "--previews"], check=True)
     subprocess.run(["node", "tests/submission.mjs"], check=True)
     package = f"ForeverLens-Addon-{version}.zip"
-    names = {package, "SUBMISSION.md", "CHINA.md", "LOCALIZATION.md", "LISTING.md", "LOOT.md",
+    names = {package, "SUBMISSION.md", "CHINA.md", "LOCALIZATION.md", "LISTING.md", "LOOT.md", "BEST.md",
              "Start.html", "ForeverLens-400.png", "ForeverLens-512.png", "SHA256SUMS"}
     names.update(f"Preview-{lang}-{scene}.png" for lang in ("zh", "zhTW", "en")
                  for scene in PREVIEW_SCENES)

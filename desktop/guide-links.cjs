@@ -1,6 +1,7 @@
 // Only static references shipped with this build can open outside the app.
 // Neither chat output, log text nor an arbitrary renderer-supplied URL is a link.
 const table = require('../src/guides/sources.json')
+const { sets } = require('../src/gear/best.json')
 const trusted = new Set([
   'www.method.gg',
   'www.warcrafttavern.com',
@@ -21,6 +22,13 @@ const trusted = new Set([
   'wowforever.go-huu.com',
 ])
 function referenceURL(key) {
+  if (typeof key === 'string' && /^(bis|raid):[a-z-]+\/[a-z-]+$/.test(key)) {
+    const [kind, id] = key.split(':')
+    const profile = sets.find((entry) => entry.id === id)
+    const target = kind === 'bis' ? profile?.guide : profile?.supplement
+    if (target && /^https:\/\/(?:www\.wowhead\.com\/forever\/guide\/classes|www\.method\.gg\/wow-forever\/class-guides|forever\.bisbeard\.com\/guides)\/[a-z0-9/-]+$/.test(target)) return target
+    return
+  }
   if (typeof key !== 'string' || !/^guide:[a-z0-9-]{1,64}$/.test(key)) return
   const id = key.slice(6)
   if (!Object.hasOwn(table, id)) return

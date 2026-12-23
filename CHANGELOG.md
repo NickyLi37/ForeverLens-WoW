@@ -1,5 +1,14 @@
 # Changelog · 更新记录
 
+## 1.2.0 · 2026-12-24 · Gear, talents and BiS / 装备、天赋和毕业推荐
+
+- 桌面端和游戏内新增 P1 配装，覆盖 9 个职业的 27 系天赋。野性分猫和熊，另有生存猎、戒律牧的团本前清单。每件装备都能查获取方式，套装从掉落凭证追到任务。
+- 战报和回放的装备与天赋可悬停或键盘聚焦。装备区分基础属性、开战时附魔和临时效果。露营光环注明同类增益覆盖规则。
+- 插件新增 /fl bis、/fl gear、天赋查看和脱战试穿。增加离线属性提示，优化战报数值和掉落列表。使用当前客户端名称，缺少正式译名的项目标明暂译。
+- 刷新地下城掉落样本，区分一张配方和任意配方、凭证和成品。存疑几率留空。同步守望者的储物箱拾取条件和特定生物套装加成的远程说明。
+
+Both apps include Phase 1 targets for all nine classes, item sources and rank-by-rank talent previews. The addon compares the local player's gear and supports a dressing room outside combat. Desktop previews separate base stats from enchants at pull. Updated loot estimates retain unknowns and distinguish tokens from rewards. Camping buffs now explain how another buff can suppress their benefit.
+
 ## 1.1.0 · 2026-12-23 · New addon look, drop chances, the evening at a glance / 插件新界面、掉落几率与整晚总结
 
 **One addon file for every channel. Update both the addon and the desktop app. / 插件只剩一个文件，插件和桌面端都要更新。**

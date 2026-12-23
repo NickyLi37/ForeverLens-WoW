@@ -88,7 +88,7 @@ local function detail(d, s, key, row, rank, total, rate)
     -- The figures on the right take what they need. The name and rank share the rest.
     local figure = fmt(K.value(row, rate))
     local span = K.measure(figure, 17)+2
-    K.put(d.figure, d, 332-span, 8, span, 20)
+    K.put(d.figure, d, 332-span, 6, span, 22)
     d.figure:SetText(figure)
     K.put(d.name, d, 54, 8, 270-span, 20)
     K.say(d.name, F.displayName(s, row), "text")

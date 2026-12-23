@@ -2,6 +2,7 @@
 .lo,
 .lo-strip,
 .journal-loot,
+.best-page,
 .loot-tooltip {
   --q0: light-dark(#5b6472, #9ba3ae);
   --q1: var(--text);
@@ -444,7 +445,8 @@
   width: 100%;
   box-sizing: border-box;
 }
-button.lo-slot:hover {
+button.lo-slot:hover,
+button.lo-slot[aria-expanded='true'] {
   background: var(--wash);
 }
 .lo-flag {
@@ -695,49 +697,10 @@ button.lo-slot:hover {
 .lo-node.full > b {
   color: var(--gold);
 }
-.lo-tip {
-  position: absolute;
-  z-index: 6;
-  left: 50%;
-  bottom: calc(100% + 9px);
-  transform: translateX(-50%);
-  display: grid;
-  gap: 1px;
-  padding: var(--space-3) var(--space-5) var(--space-3);
-  border-radius: var(--radius-md);
-  white-space: nowrap;
-  text-align: left;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.12s;
-  background: #191920;
-  border: 1px solid light-dark(#172136, #3a4352);
-  box-shadow: 0 6px 18px #0006;
-}
-.lo-tip strong {
-  font: 650 13px/1.4 var(--numeric);
-  color: #fff;
-}
-.lo .lo-tip small {
-  font-size: 11.5px;
-  color: #c3ccda;
-}
-.lo-first .lo-tip {
-  left: -4px;
-  transform: none;
-}
-.lo-last .lo-tip {
-  left: auto;
-  right: -4px;
-  transform: none;
-}
-.lo-node:hover,
-.lo-node:focus-visible {
+.lo-node[aria-expanded='true'] {
   z-index: 7;
-}
-.lo-node:hover .lo-tip,
-.lo-node:focus-visible .lo-tip {
-  opacity: 1;
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 button.lo-node {
   cursor: pointer;
@@ -832,10 +795,5 @@ button.lo-strip:hover {
   }
   .lo-row .lo-build {
     display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .lo-tip {
-    transition: none;
   }
 }

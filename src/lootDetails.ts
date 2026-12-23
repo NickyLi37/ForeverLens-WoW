@@ -1,4 +1,5 @@
 import details from './gear/lootDetails.json' with { type: 'json' }
+import extra from './gear/worn.json' with { type: 'json' }
 import type { LootItem } from './loot.ts'
 import { currentLocale, type Locale } from './locale.ts'
 
@@ -38,6 +39,24 @@ export const lootFacts = details as unknown as {
   descriptions: Record<number, Text>
   limits: Record<number, Text>
   sets: Record<number, { name: Text; count: number; bonuses: [pieces: number, ...labels: Text][] }>
+}
+
+// Non-journal gear never contributes a boss link or a drop chance. Keep the
+// extra records in compact rows and index them only when a member is opened.
+type Wearable = LootFacts & { level: number; tw?: string }
+const worn = extra as unknown as {
+  build: string
+  items: [number, Wearable][]
+  sets: typeof lootFacts.sets
+  descriptions: typeof lootFacts.descriptions
+}
+let byId: Map<number, Wearable> | undefined
+export function wornFacts(id: number) {
+  byId ??= new Map(worn.items)
+  return byId.get(id)
+}
+export function gearFacts(id: number): LootFacts | undefined {
+  return lootFacts.items[id] ?? wornFacts(id)
 }
 
 // These are client SpellName records, useful for finding a drop even if its
@@ -88,14 +107,22 @@ const names: Record<string, Text> = {
   87: ['冰霜法术伤害', 'Frost spell damage', '冰霜法術傷害'],
   88: ['暗影法术伤害', 'Shadow spell damage', '暗影法術傷害'],
   89: ['奥术法术伤害', 'Arcane spell damage', '秘法法術傷害'],
+  90: ['双手斧技能', 'Two-handed axes', '雙手斧技能'],
+  91: ['双手锤技能', 'Two-handed maces', '雙手錘技能'],
+  92: ['双手剑技能', 'Two-handed swords', '雙手劍技能'],
+  93: ['单手斧技能', 'One-handed axes', '單手斧技能'],
   94: ['弓箭技能', 'Bows', '弓箭技能'],
   96: ['匕首技能', 'Daggers', '匕首技能'],
+  98: ['拳套技能', 'Fist weapons', '拳套技能'],
+  101: ['长柄武器技能', 'Polearms', '長柄武器技能'],
   100: ['锤类武器技能', 'Maces', '錘類武器技能'],
   103: ['剑类武器技能', 'Swords', '劍類武器技能'],
   112: ['草药学', 'Herbalism', '草藥學'],
   113: ['采矿', 'Mining', '採礦'],
   114: ['剥皮', 'Skinning', '剝皮'],
   117: ['钓鱼', 'Fishing', '釣魚'],
+  119: ['火焰法术穿透', 'Fire spell penetration', '火焰法術穿透力'],
+  121: ['冰霜法术穿透', 'Frost spell penetration', '冰霜法術穿透力'],
   124: ['所有抗性', 'All Resistances', '所有抗性'],
 }
 const chances: Record<string, Text> = {
@@ -111,7 +138,7 @@ const targets: Text[] = [
   ['人形生物', 'Humanoids', '人形生物'], ['元素生物', 'Elementals', '元素生物'],
   ['恶魔', 'Demons', '惡魔'], ['亡灵', 'Undead', '不死族'],
   ['龙类', 'Dragonkin', '龍類'], ['巨人', 'Giants', '巨人'],
-  ['野兽', 'Beasts', '野獸'],
+  ['野兽', 'Beasts', '野獸'], ['机械', 'Mechanical', '機械'],
 ]
 const schools: Record<number, Text> = {
   1: ['神圣', 'Holy ', '神聖'], 2: ['火焰', 'Fire ', '火焰'],
@@ -143,7 +170,7 @@ const triggers: Text[] = [
 ]
 
 export function lootDetails(item: Pick<LootItem, 'id' | 'original'>, locale: Locale = currentLocale()): LootLine[] {
-  const f = lootFacts.items[item.id]
+  const f = gearFacts(item.id)
   const lines: LootLine[] = []
   if (!f) return lines
   const lang = locale === 'en' ? 1 : locale === 'zh-TW' ? 2 : 0
@@ -157,6 +184,7 @@ export function lootDetails(item: Pick<LootItem, 'id' | 'original'>, locale: Loc
       }
     }
   }
+  if (item.original && locale !== 'en') lines.push({ text: item.original, tone: 'muted' })
   const bind = f.bind && bindings[f.bind]?.[lang]
   const unique = f.limit || f.unique === -1
     ? t('装备唯一', 'Unique-Equipped', '裝備唯一')
@@ -221,7 +249,7 @@ export function lootDetails(item: Pick<LootItem, 'id' | 'original'>, locale: Loc
   if (durability || required) lines.push({ text: [durability, required].filter(Boolean).join(' · '), tone: 'muted', gap: true })
   if (bonuses.length) lines.push({ text: bonuses.join(t('，', ', ', '，')), tone: 'green', gap: true })
   for (const [trigger, spell, cd, count] of f.effects ?? []) {
-    const content = lootFacts.descriptions[spell]?.[lang]
+    const content = (lootFacts.descriptions[spell] ?? worn.descriptions[spell])?.[lang]
     if (!content) continue
     lines.push({ text: triggers[trigger][lang] + lead + content, tone: 'green', gap: true })
     const limits: string[] = []
@@ -236,8 +264,8 @@ export function lootDetails(item: Pick<LootItem, 'id' | 'original'>, locale: Loc
     }
     if (limits.length) lines.push({ text: limits.join(sep), tone: 'muted' })
   }
-  if (f.set && lootFacts.sets[f.set]) {
-    const set = lootFacts.sets[f.set]
+  const set = f.set && (lootFacts.sets[f.set] ?? worn.sets[f.set])
+  if (set) {
     lines.push({
       text: set.name[lang],
       right: set.count + t(' 件套', ' pieces', ' 件套'),

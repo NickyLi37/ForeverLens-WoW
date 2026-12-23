@@ -74,7 +74,7 @@ const allow = [
   /^demo\.d\.mts$/,
   /^\.github\/(?:ISSUE_TEMPLATE\/(?:bug_report|guide|loot)|pull_request_template)\.md$/,
   /^\.github\/workflows\/(?:check|provenance)\.yml$/,
-  /^src\/(?:desktop\.d\.ts|[A-Za-z][A-Za-z0-9_-]*\.(?:tsx?|mjs|css)|(?:abilities|consumables|en|spellVariants)\.json|guides\/(?:raids|dungeons|sources)\.json|gear\/(?:items|enchants|talents|loot|lootLocales|lootDetails|odds)\.json)$/,
+  /^src\/(?:desktop\.d\.ts|[A-Za-z][A-Za-z0-9_-]*\.(?:tsx?|mjs|css)|(?:abilities|consumables|en|spellVariants)\.json|guides\/(?:raids|dungeons|sources)\.json|gear\/(?:items|enchants|talents|loot|lootLocales|lootDetails|odds|worn|talentTips|best)\.json)$/,
   /^src\/locales\/(?:(?:raids-|dungeons-)?(?:deDE|esES|esMX|frFR|koKR|ptBR|ruRU)|zhTW|encounters|spells|guide-esMX|guide-spells-esMX)\.json$/,
   /^tests\/(?:[A-Za-z][\w-]*(?:\.test)?\.(?:ts|mjs)|addon\/(?:(?:run|preview|measure|probe)\.py|(?:mock|spec)\.lua))$/,
   /^scripts\/(?:addon-locales\.mjs|data-check\.mjs|locales\.mjs|loot\.mjs|loot-review\.mjs|loot-sources\.json|odds\.mjs|odds-counts\.(?:mjs|json)|submission\.py|listing\.html|artwork\.mjs|gamedata\.mjs|gear-icons\.json|media\.mjs|preflight\.mjs|python\.mjs|reconcile\.mjs|verify-package\.mjs|release\.py)$/,
@@ -84,7 +84,7 @@ const allow = [
   /^art\/(?:profile\.mjs|manifest\.json|checksums\.json|banners\/(?:index|prompts)\.json|maps\/sources\.json)$/,
   artFile,
   /^licenses\/(?:ASSETS\.md|THIRD_PARTY\.md|WoWSims-MIT)$/,
-  /^docs\/(?:[A-Z]+\.md|screenshots\/(?:addon(?:-(?:overview|deaths|guide|loot))?|home|guide|loot|night|overview|member|replay|review|supplies)-(?:en|zh)\.png)$/,
+  /^docs\/(?:[A-Z]+\.md|screenshots\/(?:addon(?:-(?:overview|deaths|guide|loot|best))?|home|guide|loot|night|overview|member|replay|review|supplies|best)-(?:en|zh)\.png)$/,
 ]
 const checks = [
   [
@@ -135,7 +135,7 @@ const spelledColours = {
   'src/insights.css': 35,
   'src/journal.css': 24,
   'src/lens.css': 12,
-  'src/loadout.css': 24,
+  'src/loadout.css': 18,
   'src/modern.css': 7,
   'src/playerReport.css': 92,
   'src/strategy.css': 13,
@@ -152,7 +152,7 @@ const rows = git(['ls-files', '--stage', '-z'])
   .filter(Boolean)
   .map((line) => {
     const m = /^100644 ([a-f0-9]+) 0\t(.+)$/.exec(line)
-    if (!m || !allow.some((r) => r.test(m[2])) || /\/(?:Guides|Locales|Loot)\.lua$/.test(m[2]))
+    if (!m || !allow.some((r) => r.test(m[2])) || /\/(?:Guides|Locales|Loot|BestData|ItemTips|TalentData|GearCN|GearTW|GearEN)\.lua$/.test(m[2]))
       throw Error(
         'Unexpected Git mode or path. Review the allowlist for ' + (m?.[2] || 'the staged tree'),
       )
@@ -228,7 +228,7 @@ for (const [lang, file] of [
   ['en', 'README.md'],
 ]) {
   const doc = files.get(file)
-  for (const key of ['addon', 'home', 'night', 'overview', 'member', 'replay', 'supplies', 'review', 'guide', 'loot']) {
+  for (const key of ['addon', 'home', 'night', 'overview', 'member', 'replay', 'supplies', 'review', 'guide', 'loot', 'best', 'addon-best']) {
     const path = 'docs/screenshots/' + key + '-' + lang + '.png'
     assert.ok(files.has(path) && doc.includes('](' + path + ')'), 'Missing preview ' + path)
     previews++
@@ -254,6 +254,11 @@ for (const file of [
   'tests/submission.mjs',
   'docs/DATA.md',
   'docs/LOOT.md',
+  'docs/BEST.md',
+  'src/gear/best.json',
+  'src/gear/worn.json',
+  'src/gear/talentTips.json',
+  'addon/ForeverLens/Best.lua',
   'docs/OPENSOURCE.md',
   'scripts/loot-sources.json',
   'src/gear/loot.json',

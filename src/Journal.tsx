@@ -48,6 +48,7 @@ type Props = {
   initialEncounter?: number
   /** A mechanic card of `initialEncounter` to bring into view, by its index in the guide. */
   initialCard?: number
+  initialItem?: number
   all: Fight[]
   demo: boolean
   current?: Fight
@@ -221,13 +222,14 @@ export function Journal({
   initialZone,
   initialEncounter,
   initialCard,
+  initialItem,
 }: Props) {
   const [role, selectRole] = useState<Role>()
   const first = current && identifyBoss(current)
   const [zone, select] = useState(initialZone || first?.zone || zones[0]?.zone)
-  const [filter, search] = useState('')
+  const [filter, search] = useState(initialItem ? 'item:' + initialItem : '')
   const field = useRef<HTMLInputElement>(null)
-  const [preferred, prefer] = useState<JournalTab>('guide')
+  const [preferred, prefer] = useState<JournalTab>(initialItem ? 'loot' : 'guide')
   const [manual, override] = useState<JournalTab>()
   const locale = currentLocale()
   const [names, refreshNames] = useState(nameRevision)

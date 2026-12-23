@@ -1,0 +1,1315 @@
+{
+  "phase": 1,
+  "checked": "2026-12-24",
+  "sets": [
+    {
+      "id": "mage/arcane",
+      "tree": 1482,
+      "tab": 0,
+      "role": "damage",
+      "note": [
+        "以法力闪焰五件为目标，长战斗兼顾续航。",
+        "Aim for five Manaflare pieces and budget mana for long fights."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/mage/arcane/bis-gear",
+      "revision": "2026-12-18",
+      "items": [
+        280455,
+        278495,
+        280454,
+        278270,
+        280450,
+        280208,
+        280451,
+        18405,
+        278520,
+        280452,
+        278981,
+        278395,
+        272438,
+        278304,
+        278229,
+        0,
+        278226
+      ]
+    },
+    {
+      "id": "mage/fire",
+      "tree": 1482,
+      "tab": 1,
+      "role": "damage",
+      "note": [
+        "火焰输出优先爆击，换装时同时检查法术命中。",
+        "Build for Fire crits and recheck spell hit after swaps."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/mage/fire/bis-gear",
+      "revision": "2026-12-19",
+      "items": [
+        280455,
+        278495,
+        278946,
+        278270,
+        14152,
+        279047,
+        278971,
+        18405,
+        278389,
+        280452,
+        278981,
+        278395,
+        272438,
+        278304,
+        278229,
+        0,
+        278226
+      ]
+    },
+    {
+      "id": "mage/frost",
+      "tree": 1482,
+      "tab": 2,
+      "role": "damage",
+      "note": [
+        "保留五件套效果，按目标抗性调整法术穿透。",
+        "Keep the five-piece bonus and adapt penetration to the target."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/mage/frost/bis-gear",
+      "revision": "2026-12-19",
+      "items": [
+        280455,
+        278546,
+        280454,
+        280205,
+        14152,
+        280208,
+        280451,
+        18405,
+        280453,
+        280452,
+        275982,
+        278981,
+        272438,
+        278304,
+        228166,
+        0,
+        278226
+      ]
+    },
+    {
+      "id": "druid/balance",
+      "tree": 1484,
+      "tab": 0,
+      "role": "damage",
+      "note": [
+        "兼顾法术伤害与持续施法，神像配合虫群。",
+        "Balance spell damage with mana sustain. The idol supports Insect Swarm."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/druid/balance/bis-gear",
+      "revision": "2026-12-17",
+      "items": [
+        278457,
+        278495,
+        278946,
+        278270,
+        278307,
+        280208,
+        278941,
+        18405,
+        278414,
+        278274,
+        278395,
+        278981,
+        272438,
+        278304,
+        278229,
+        0,
+        272430
+      ]
+    },
+    {
+      "id": "druid/feral",
+      "tree": 1484,
+      "tab": 1,
+      "role": "damage",
+      "note": [
+        "猫形态输出。阵营声望部件可切换，注意近战命中。",
+        "Cat damage. Switch faction rewards and check melee hit."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/druid/feral/bis-gear-dps",
+      "revision": "2026-12-18",
+      "items": [
+        278488,
+        19491,
+        271955,
+        278412,
+        252484,
+        278435,
+        271948,
+        272396,
+        15065,
+        278930,
+        19325,
+        278426,
+        13965,
+        280065,
+        278477,
+        0,
+        220606
+      ]
+    },
+    {
+      "id": "druid/feral-tank",
+      "tree": 1484,
+      "tab": 1,
+      "role": "tank",
+      "note": [
+        "熊形态承伤。闪光的秘银徽记要求锻造 225。",
+        "Bear mitigation. Glimmering Mithril Insignia requires 225 Blacksmithing."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/druid/feral/bis-gear-tank",
+      "revision": "2026-12-23",
+      "items": [
+        278488,
+        278475,
+        280987,
+        278446,
+        280988,
+        278435,
+        280991,
+        278497,
+        280989,
+        278409,
+        278506,
+        275984,
+        278208,
+        10418,
+        278228,
+        0,
+        23198
+      ]
+    },
+    {
+      "id": "druid/restoration",
+      "tree": 1484,
+      "tab": 2,
+      "role": "heal",
+      "note": [
+        "持续治疗搭配迅捷治愈。传说法杖是长期目标。",
+        "Sustained healing and Swiftmend. The legendary staff is a long-term goal."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/druid/restoration/bis-gear",
+      "revision": "2026-12-22",
+      "items": [
+        280977,
+        278913,
+        280976,
+        278317,
+        280974,
+        278505,
+        280965,
+        278272,
+        280971,
+        278522,
+        278498,
+        275983,
+        272439,
+        19288,
+        266153,
+        0,
+        279250
+      ]
+    },
+    {
+      "id": "hunter/beast-mastery",
+      "tree": 1485,
+      "tab": 0,
+      "role": "damage",
+      "note": [
+        "宠物与远程协同，优先凑齐荒野追猎者五件。",
+        "Pair pet and ranged damage with five Wildstalker pieces."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/hunter/beast-mastery/bis-gear",
+      "revision": "2026-12-22",
+      "items": [
+        280898,
+        279498,
+        280897,
+        278962,
+        280896,
+        278977,
+        280893,
+        278308,
+        278436,
+        280894,
+        278433,
+        280212,
+        13965,
+        22321,
+        278669,
+        0,
+        278219
+      ]
+    },
+    {
+      "id": "hunter/marksmanship",
+      "tree": 1485,
+      "tab": 1,
+      "role": "damage",
+      "note": [
+        "远程单体输出。更换瞄准镜后重新核对命中。",
+        "Single-target ranged damage. Review hit after changing your scope."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/hunter/marksmanship/bis-gear",
+      "revision": "2026-12-20",
+      "items": [
+        252605,
+        279498,
+        280897,
+        278962,
+        252483,
+        278499,
+        278205,
+        278308,
+        278436,
+        280894,
+        278433,
+        280212,
+        13965,
+        22321,
+        278669,
+        0,
+        278957
+      ]
+    },
+    {
+      "id": "hunter/survival",
+      "tree": 1485,
+      "tab": 2,
+      "role": "damage",
+      "note": [
+        "近战生存，围绕陆行鸟踢击和荒野追猎者五件。",
+        "Melee Survival, built around Strider Kick and five Wildstalker pieces."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/hunter/survival/bis-gear",
+      "revision": "2026-12-18",
+      "items": [
+        278488,
+        279498,
+        280897,
+        278259,
+        280896,
+        278499,
+        280893,
+        278308,
+        280895,
+        280894,
+        278433,
+        278426,
+        13965,
+        278939,
+        278614,
+        0,
+        278666
+      ],
+      "prep": [
+        252605,
+        15411,
+        271956,
+        13340,
+        252483,
+        18375,
+        15063,
+        272397,
+        15062,
+        13967,
+        19325,
+        13098,
+        22321,
+        13965,
+        13285,
+        0,
+        18323
+      ],
+      "supplement": "https://forever.bisbeard.com/guides/survival-hunter-phase-1-bis"
+    },
+    {
+      "id": "paladin/holy",
+      "tree": 1486,
+      "tab": 0,
+      "role": "heal",
+      "note": [
+        "面向持续单体治疗，平衡治疗量与法力消耗。",
+        "Balance healing power and mana costs for sustained single-target healing."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/paladin/holy/bis-gear",
+      "revision": "2026-12-21",
+      "items": [
+        278247,
+        278913,
+        278263,
+        18510,
+        278422,
+        278321,
+        278407,
+        278392,
+        278414,
+        279496,
+        280213,
+        278498,
+        11832,
+        18472,
+        278985,
+        279262,
+        272436
+      ]
+    },
+    {
+      "id": "paladin/protection",
+      "tree": 1486,
+      "tab": 1,
+      "role": "tank",
+      "note": [
+        "盾牌承伤路线，兼顾格挡和法术仇恨。",
+        "Shield mitigation with block and spell threat."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/paladin/protection/bis-gear",
+      "revision": "2026-12-19",
+      "items": [
+        280937,
+        275736,
+        278297,
+        278446,
+        280941,
+        278507,
+        280938,
+        278240,
+        280940,
+        280939,
+        19325,
+        272409,
+        14557,
+        272437,
+        22383,
+        19321,
+        23203
+      ]
+    },
+    {
+      "id": "paladin/retribution",
+      "tree": 1486,
+      "tab": 2,
+      "role": "damage",
+      "note": [
+        "双手武器输出，保留正义五件并检查近战命中。",
+        "Two-handed damage with five Justice pieces. Check melee hit."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/paladin/retribution/bis-gear",
+      "revision": "2026-12-21",
+      "items": [
+        278488,
+        279498,
+        280929,
+        278446,
+        280928,
+        279494,
+        280925,
+        278308,
+        280927,
+        280926,
+        278921,
+        280212,
+        11815,
+        22321,
+        278217,
+        0,
+        23203
+      ]
+    },
+    {
+      "id": "priest/discipline",
+      "tree": 1487,
+      "tab": 0,
+      "role": "heal",
+      "note": [
+        "以信念五件强化苦修，胸部搭配信念外衣。",
+        "Five Conviction pieces for Penance with Truefaith Vestments."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/priest/discipline/bis-gear",
+      "revision": "2026-12-20",
+      "items": [
+        280918,
+        18723,
+        280917,
+        18510,
+        14154,
+        278505,
+        280913,
+        278272,
+        280915,
+        280914,
+        278498,
+        275983,
+        19288,
+        11832,
+        278223,
+        15805,
+        279246
+      ],
+      "prep": [
+        226947,
+        18723,
+        226951,
+        18510,
+        14154,
+        226949,
+        226950,
+        272394,
+        226946,
+        226952,
+        272407,
+        16058,
+        18469,
+        272439,
+        13360,
+        15805,
+        22254
+      ],
+      "supplement": "https://www.method.gg/wow-forever/class-guides/discipline-priest/bis-gear-and-stats"
+    },
+    {
+      "id": "priest/holy",
+      "tree": 1487,
+      "tab": 1,
+      "role": "heal",
+      "note": [
+        "常规团本治疗，持续施法时留意精神和法力回复。",
+        "General raid healing with Spirit and mana sustain."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/priest/holy/bis-gear",
+      "revision": "2026-12-16",
+      "items": [
+        278318,
+        1443,
+        280917,
+        278317,
+        14154,
+        278505,
+        280913,
+        278272,
+        278448,
+        278455,
+        278498,
+        275983,
+        19288,
+        11832,
+        278223,
+        15805,
+        279246
+      ]
+    },
+    {
+      "id": "priest/shadow",
+      "tree": 1487,
+      "tab": 2,
+      "role": "damage",
+      "note": [
+        "暗影单体输出，按团队增益调整法术命中。",
+        "Single-target Shadow damage. Adjust spell hit for raid buffs."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/priest/shadow/bis-gear",
+      "revision": "2026-12-17",
+      "items": [
+        278615,
+        278546,
+        278946,
+        278270,
+        278236,
+        278210,
+        278971,
+        18405,
+        279495,
+        278463,
+        278981,
+        275982,
+        272438,
+        278304,
+        278229,
+        0,
+        278226
+      ]
+    },
+    {
+      "id": "rogue/assassination",
+      "tree": 1488,
+      "tab": 0,
+      "role": "damage",
+      "note": [
+        "双匕首输出，核对主副手和毒药搭配。",
+        "Dual daggers. Match poisons to the main and off hand."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/rogue/assassination/bis-gear",
+      "revision": "2026-12-20",
+      "items": [
+        278488,
+        279498,
+        280876,
+        18204,
+        280879,
+        278977,
+        280875,
+        278308,
+        280872,
+        280878,
+        280212,
+        278945,
+        22321,
+        19289,
+        278461,
+        12590,
+        278260
+      ]
+    },
+    {
+      "id": "rogue/combat",
+      "tree": 1488,
+      "tab": 1,
+      "role": "damage",
+      "note": [
+        "双持持续输出，换武器时同时检查武器技能。",
+        "Sustained dual wield. Check weapon skills when swapping."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/rogue/combat/bis-gear",
+      "revision": "2026-12-20",
+      "items": [
+        278488,
+        279498,
+        280876,
+        18204,
+        280879,
+        278977,
+        280875,
+        278308,
+        280872,
+        280878,
+        278433,
+        280212,
+        22321,
+        19289,
+        17068,
+        278218,
+        278666
+      ]
+    },
+    {
+      "id": "rogue/subtlety",
+      "tree": 1488,
+      "tab": 2,
+      "role": "damage",
+      "note": [
+        "近战输出配置，按起手技能调整主手类型。",
+        "Melee damage. Match the main-hand type to your opener."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/rogue/subtlety/bis-gear",
+      "revision": "2026-12-20",
+      "items": [
+        278488,
+        18205,
+        280876,
+        18204,
+        280879,
+        278977,
+        280875,
+        278308,
+        280872,
+        280878,
+        280212,
+        278945,
+        22321,
+        19289,
+        17068,
+        18202,
+        278260
+      ]
+    },
+    {
+      "id": "shaman/elemental",
+      "tree": 1489,
+      "tab": 0,
+      "role": "damage",
+      "note": [
+        "闪电箭与闪电链输出，兼顾命中和法力回复。",
+        "Lightning Bolt and Chain Lightning, with spell hit and mana sustain."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/shaman/elemental/bis-gear",
+      "revision": "2026-12-22",
+      "items": [
+        278457,
+        278495,
+        278959,
+        278270,
+        278307,
+        279494,
+        278988,
+        279489,
+        278414,
+        278301,
+        278981,
+        278395,
+        278304,
+        272438,
+        278209,
+        278658,
+        23199
+      ]
+    },
+    {
+      "id": "shaman/enhancement",
+      "tree": 1489,
+      "tab": 1,
+      "role": "damage",
+      "note": [
+        "双手近战路线，图腾配合漩涡武器。",
+        "Two-handed melee with the Maelstrom Weapon totem."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/shaman/enhancement/bis-gear",
+      "revision": "2026-12-16",
+      "items": [
+        278488,
+        279498,
+        280956,
+        278539,
+        280955,
+        279494,
+        280952,
+        278308,
+        280954,
+        280953,
+        278921,
+        280212,
+        22321,
+        278304,
+        278217,
+        0,
+        272432
+      ]
+    },
+    {
+      "id": "shaman/restoration",
+      "tree": 1489,
+      "tab": 2,
+      "role": "heal",
+      "note": [
+        "持续团本治疗，圣物位兼顾施法回蓝。",
+        "Sustained raid healing. The relic helps with mana regeneration."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/shaman/restoration/bis-gear",
+      "revision": "2026-12-21",
+      "items": [
+        278940,
+        278913,
+        278481,
+        278317,
+        278422,
+        278505,
+        278947,
+        278272,
+        278408,
+        278522,
+        278498,
+        275983,
+        272439,
+        11819,
+        278664,
+        0,
+        249398
+      ]
+    },
+    {
+      "id": "warlock/affliction",
+      "tree": 1490,
+      "tab": 0,
+      "role": "damage",
+      "note": [
+        "持续暗影伤害，换装时平衡命中与法术伤害。",
+        "Sustained Shadow damage. Balance hit and spell damage."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/warlock/affliction/bis-gear",
+      "revision": "2026-12-22",
+      "items": [
+        278280,
+        278495,
+        278946,
+        278539,
+        14153,
+        19595,
+        278971,
+        18405,
+        279495,
+        278463,
+        275982,
+        278981,
+        272438,
+        18467,
+        278229,
+        0,
+        278226
+      ]
+    },
+    {
+      "id": "warlock/demonology",
+      "tree": 1490,
+      "tab": 1,
+      "role": "damage",
+      "note": [
+        "暗影路线，兼顾恶魔增益和自身法术伤害。",
+        "Shadow build with demon bonuses and personal spell damage."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/warlock/demonology/bis-gear",
+      "revision": "2026-12-22",
+      "items": [
+        280887,
+        278495,
+        278946,
+        278539,
+        280883,
+        278210,
+        278971,
+        18405,
+        279495,
+        278463,
+        278981,
+        278395,
+        278304,
+        272438,
+        278221,
+        17067,
+        278226
+      ]
+    },
+    {
+      "id": "warlock/destruction",
+      "tree": 1490,
+      "tab": 2,
+      "role": "damage",
+      "note": [
+        "以法术爆击和伤害为主，保留恶魔之心五件。",
+        "Spell crit and damage with five Felheart pieces."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/warlock/destruction/bis-gear",
+      "revision": "2026-12-22",
+      "items": [
+        280887,
+        278495,
+        280882,
+        278270,
+        280883,
+        279047,
+        278971,
+        18405,
+        280886,
+        280889,
+        278981,
+        275982,
+        272438,
+        18467,
+        278229,
+        0,
+        278226
+      ]
+    },
+    {
+      "id": "warrior/arms",
+      "tree": 1491,
+      "tab": 0,
+      "role": "damage",
+      "note": [
+        "双手剑输出，主武器不依赖最高军衔奖励。",
+        "Two-handed sword build without a top-rank PvP weapon."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/warrior/arms/bis-gear",
+      "revision": "2026-12-18",
+      "items": [
+        278488,
+        279498,
+        280903,
+        18204,
+        278452,
+        278977,
+        278537,
+        278308,
+        278486,
+        280900,
+        280212,
+        278311,
+        11815,
+        22321,
+        278478,
+        0,
+        278666
+      ]
+    },
+    {
+      "id": "warrior/fury",
+      "tree": 1491,
+      "tab": 1,
+      "role": "damage",
+      "note": [
+        "双持输出，额外检查副手命中与武器技能。",
+        "Dual wield. Recheck off-hand hit and weapon skills."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/warrior/fury/bis-gear",
+      "revision": "2026-12-16",
+      "items": [
+        278488,
+        279498,
+        280903,
+        18204,
+        278452,
+        278977,
+        278537,
+        278308,
+        278486,
+        280900,
+        280212,
+        278311,
+        19289,
+        22321,
+        17068,
+        278224,
+        278666
+      ]
+    },
+    {
+      "id": "warrior/protection",
+      "tree": 1491,
+      "tab": 2,
+      "role": "tank",
+      "note": [
+        "持盾承伤，按首领伤害调整生存与仇恨。",
+        "Shield tanking. Adjust survival and threat for each encounter."
+      ],
+      "guide": "https://www.wowhead.com/forever/guide/classes/warrior/protection/bis-gear",
+      "revision": "2026-12-20",
+      "items": [
+        280910,
+        278475,
+        280909,
+        278446,
+        280902,
+        278549,
+        280899,
+        278303,
+        278486,
+        278961,
+        280212,
+        275984,
+        272437,
+        280573,
+        17068,
+        278216,
+        278666
+      ]
+    }
+  ],
+  "horde": {
+    "271948": 272099,
+    "271955": 272105,
+    "271956": 272106
+  },
+  "tokens": {
+    "280450": 279024,
+    "280451": 279034,
+    "280452": 279040,
+    "280453": 279037,
+    "280454": 279028,
+    "280455": 279031,
+    "280872": 279038,
+    "280875": 279035,
+    "280876": 279029,
+    "280877": 279032,
+    "280878": 279041,
+    "280879": 279025,
+    "280882": 279030,
+    "280883": 279026,
+    "280886": 279039,
+    "280887": 279033,
+    "280888": 279036,
+    "280889": 279042,
+    "280893": 279034,
+    "280894": 279040,
+    "280895": 279037,
+    "280896": 279024,
+    "280897": 279028,
+    "280898": 279031,
+    "280899": 279036,
+    "280900": 279042,
+    "280901": 279039,
+    "280902": 279026,
+    "280903": 279030,
+    "280904": 279033,
+    "280905": 279036,
+    "280906": 279042,
+    "280907": 279039,
+    "280908": 279026,
+    "280909": 279030,
+    "280910": 279033,
+    "280912": 279025,
+    "280913": 279035,
+    "280914": 279041,
+    "280915": 279038,
+    "280917": 279029,
+    "280918": 279032,
+    "280925": 279035,
+    "280926": 279041,
+    "280927": 279038,
+    "280928": 279025,
+    "280929": 279029,
+    "280930": 279032,
+    "280937": 279032,
+    "280938": 279035,
+    "280939": 279041,
+    "280940": 279038,
+    "280941": 279025,
+    "280942": 279029,
+    "280952": 279036,
+    "280953": 279042,
+    "280954": 279039,
+    "280955": 279026,
+    "280956": 279030,
+    "280957": 279033,
+    "280965": 279034,
+    "280967": 279040,
+    "280971": 279037,
+    "280974": 279024,
+    "280976": 279028,
+    "280977": 279031,
+    "280986": 279031,
+    "280987": 279028,
+    "280988": 279024,
+    "280989": 279037,
+    "280990": 279040,
+    "280991": 279034
+  },
+  "sources": {
+    "1443": [
+      "world",
+      "世界掉落 · 装绑，可查拍卖行",
+      "World drop · BoE, check the Auction House"
+    ],
+    "10418": [
+      "quest",
+      "锻造 225 · 秘银会任务 #3321",
+      "Blacksmithing 225 · Mithril Order quest #3321"
+    ],
+    "13285": [
+      "rare",
+      "黑石塔下层 · 稀有精英尖石统帅",
+      "Lower Blackrock Spire · Spirestone Battle Lord (rare)"
+    ],
+    "13965": [
+      "quest",
+      "黑石塔上层 · 联盟 #5102 / 部落 #4974",
+      "Upper Blackrock Spire · Alliance #5102 / Horde #4974"
+    ],
+    "14152": [
+      "craft",
+      "裁缝 · 拾绑，需自行制作 #18457",
+      "Tailoring · BoP, craft yourself #18457"
+    ],
+    "14153": [
+      "craft",
+      "裁缝 · 拾绑，需自行制作 #18458",
+      "Tailoring · BoP, craft yourself #18458"
+    ],
+    "14154": [
+      "craft",
+      "裁缝 · 拾绑，需自行制作 #18456",
+      "Tailoring · BoP, craft yourself #18456"
+    ],
+    "14557": [
+      "world",
+      "世界掉落 · 装绑，可查拍卖行",
+      "World drop · BoE, check the Auction House"
+    ],
+    "15062": [
+      "craft",
+      "制皮 · 制作或委托 #19097",
+      "Leatherworking · Crafted #19097"
+    ],
+    "15063": [
+      "craft",
+      "制皮 · 制作或委托 #19084",
+      "Leatherworking · Crafted #19084"
+    ],
+    "15065": [
+      "craft",
+      "制皮 · 制作或委托 #19080",
+      "Leatherworking · Crafted #19080"
+    ],
+    "15411": [
+      "quest",
+      "东瘟疫之地 · 弗丁任务「爱与家庭」后续 #5944（奖励择一）",
+      "Eastern Plaguelands · In Dreams #5944 (choose one reward)"
+    ],
+    "15805": [
+      "quest",
+      "通灵学院 · 传令官基尔图诺斯 #5384",
+      "Scholomance · Kirtonos the Herald #5384"
+    ],
+    "16058": [
+      "quest",
+      "东瘟疫之地 · 弗丁任务「爱与家庭」后续 #5944（奖励择一）",
+      "Eastern Plaguelands · In Dreams #5944 (choose one reward)"
+    ],
+    "18405": [
+      "craft",
+      "裁缝 · 制作或委托 #22866",
+      "Tailoring · Crafted #22866"
+    ],
+    "18467": [
+      "quest",
+      "厄运之槌 · 职业书交图书馆 #7502",
+      "Dire Maul · Class book in the library #7502"
+    ],
+    "18469": [
+      "quest",
+      "厄运之槌 · 职业书交图书馆 #7504",
+      "Dire Maul · Class book in the library #7504"
+    ],
+    "18472": [
+      "quest",
+      "厄运之槌 · 职业书交图书馆 #7501",
+      "Dire Maul · Class book in the library #7501"
+    ],
+    "18510": [
+      "craft",
+      "制皮 · 制作或委托 #22927",
+      "Leatherworking · Crafted #22927"
+    ],
+    "19288": [
+      "quest",
+      "暗月马戏团 · 集齐野兽套牌交任务 #7907",
+      "Darkmoon Faire · Turn in the Beasts Deck #7907"
+    ],
+    "19289": [
+      "quest",
+      "暗月马戏团 · 集齐元素套牌交任务 #7929",
+      "Darkmoon Faire · Turn in the Elementals Deck #7929"
+    ],
+    "19321": [
+      "rep",
+      "奥特兰克山谷 · 雷矛卫队或霜狼氏族崇拜后购买",
+      "Alterac Valley · Exalted with Stormpike Guard or Frostwolf Clan"
+    ],
+    "19325": [
+      "rep",
+      "奥特兰克山谷 · 雷矛卫队或霜狼氏族崇拜后购买",
+      "Alterac Valley · Exalted with Stormpike Guard or Frostwolf Clan"
+    ],
+    "19491": [
+      "quest",
+      "暗月马戏团 · 1200 张奖券 #7981",
+      "Darkmoon Faire · Exchange 1,200 tickets #7981"
+    ],
+    "19595": [
+      "rep",
+      "战歌峡谷 · 银翼要塞或战歌氏族崇拜后购买",
+      "Warsong Gulch · Exalted with Silverwing Sentinels or Warsong Outriders"
+    ],
+    "22383": [
+      "craft",
+      "锻造 · 制作或委托 #27832",
+      "Blacksmithing · Crafted #27832"
+    ],
+    "23199": [
+      "world",
+      "世界掉落 · 装绑，可查拍卖行",
+      "World drop · BoE, check the Auction House"
+    ],
+    "23203": [
+      "world",
+      "世界掉落 · 装绑，可查拍卖行",
+      "World drop · BoE, check the Auction House"
+    ],
+    "220606": [
+      "craft",
+      "附魔 · 拾绑，需自行制作 #1249128",
+      "Enchanting · BoP, craft yourself #1249128"
+    ],
+    "226946": [
+      "quest",
+      "铁炉堡 / 奥格瑞玛 · 虔诚长裙升级任务（T0.5）",
+      "Ironforge / Orgrimmar · Upgrade Devout Skirt (T0.5)"
+    ],
+    "226947": [
+      "quest",
+      "铁炉堡 / 奥格瑞玛 · 虔诚头冠升级任务（T0.5）",
+      "Ironforge / Orgrimmar · Upgrade Devout Crown (T0.5)"
+    ],
+    "226949": [
+      "quest",
+      "铁炉堡 / 奥格瑞玛 · 虔诚护腕升级任务（T0.5）",
+      "Ironforge / Orgrimmar · Upgrade Devout Bracers (T0.5)"
+    ],
+    "226950": [
+      "quest",
+      "铁炉堡 / 奥格瑞玛 · 虔诚护手升级任务（T0.5）",
+      "Ironforge / Orgrimmar · Upgrade Devout Gloves (T0.5)"
+    ],
+    "226951": [
+      "quest",
+      "铁炉堡 / 奥格瑞玛 · 虔诚衬肩升级任务（T0.5）",
+      "Ironforge / Orgrimmar · Upgrade Devout Mantle (T0.5)"
+    ],
+    "226952": [
+      "quest",
+      "铁炉堡 / 奥格瑞玛 · 虔诚软鞋升级任务（T0.5）",
+      "Ironforge / Orgrimmar · Upgrade Devout Sandals (T0.5)"
+    ],
+    "249398": [
+      "craft",
+      "附魔 · 拾绑，需自行制作 #1248755",
+      "Enchanting · BoP, craft yourself #1248755"
+    ],
+    "252483": [
+      "craft",
+      "制皮 · 制作或委托 #1255015",
+      "Leatherworking · Crafted #1255015"
+    ],
+    "252484": [
+      "craft",
+      "制皮 · 制作或委托 #1255014",
+      "Leatherworking · Crafted #1255014"
+    ],
+    "252605": [
+      "craft",
+      "制皮 · 制作或委托 #1254968",
+      "Leatherworking · Crafted #1254968"
+    ],
+    "271948": [
+      "rep",
+      "联盟 · 塞拉摩远征军崇拜，贫瘠之地军需官",
+      "Alliance · Theramore Expeditionary Force, Exalted · Bryanna Embreeze"
+    ],
+    "271955": [
+      "rep",
+      "联盟 · 塞拉摩远征军崇拜，贫瘠之地军需官",
+      "Alliance · Theramore Expeditionary Force, Exalted · Bryanna Embreeze"
+    ],
+    "271956": [
+      "rep",
+      "联盟 · 塞拉摩远征军崇拜，贫瘠之地军需官",
+      "Alliance · Theramore Expeditionary Force, Exalted · Bryanna Embreeze"
+    ],
+    "272099": [
+      "rep",
+      "部落 · 暗矛突袭者崇拜，贫瘠之地军需官",
+      "Horde · Darkspear Raiders, Exalted · Creeg Bothunk"
+    ],
+    "272105": [
+      "rep",
+      "部落 · 暗矛突袭者崇拜，贫瘠之地军需官",
+      "Horde · Darkspear Raiders, Exalted · Creeg Bothunk"
+    ],
+    "272106": [
+      "rep",
+      "部落 · 暗矛突袭者崇拜，贫瘠之地军需官",
+      "Horde · Darkspear Raiders, Exalted · Creeg Bothunk"
+    ],
+    "272394": [
+      "vendor",
+      "藏宝海湾 · 码头商人 #227853 · 褪色的安德麦雷亚尔 ×100",
+      "Booty Bay · Pix Xizzix · Tarnished Undermine Real ×100"
+    ],
+    "272396": [
+      "vendor",
+      "藏宝海湾 · 码头商人 #227853 · 褪色的安德麦雷亚尔 ×100",
+      "Booty Bay · Pix Xizzix · Tarnished Undermine Real ×100"
+    ],
+    "272397": [
+      "vendor",
+      "藏宝海湾 · 码头商人 #227853 · 褪色的安德麦雷亚尔 ×100",
+      "Booty Bay · Pix Xizzix · Tarnished Undermine Real ×100"
+    ],
+    "272407": [
+      "vendor",
+      "藏宝海湾 · 码头商人 #227853 · 褪色的安德麦雷亚尔 ×75",
+      "Booty Bay · Pix Xizzix · Tarnished Undermine Real ×75"
+    ],
+    "272409": [
+      "vendor",
+      "藏宝海湾 · 码头商人 #227853 · 褪色的安德麦雷亚尔 ×75",
+      "Booty Bay · Pix Xizzix · Tarnished Undermine Real ×75"
+    ],
+    "272430": [
+      "vendor",
+      "藏宝海湾 · 码头商人 #227853 · 褪色的安德麦雷亚尔 ×50",
+      "Booty Bay · Pix Xizzix · Tarnished Undermine Real ×50"
+    ],
+    "272432": [
+      "vendor",
+      "藏宝海湾 · 码头商人 #227853 · 褪色的安德麦雷亚尔 ×50",
+      "Booty Bay · Pix Xizzix · Tarnished Undermine Real ×50"
+    ],
+    "272436": [
+      "vendor",
+      "藏宝海湾 · 码头商人 #227853 · 褪色的安德麦雷亚尔 ×50",
+      "Booty Bay · Pix Xizzix · Tarnished Undermine Real ×50"
+    ],
+    "272437": [
+      "vendor",
+      "藏宝海湾 · 码头商人 #227853 · 褪色的安德麦雷亚尔 ×125",
+      "Booty Bay · Pix Xizzix · Tarnished Undermine Real ×125"
+    ],
+    "272438": [
+      "vendor",
+      "藏宝海湾 · 码头商人 #227853 · 褪色的安德麦雷亚尔 ×125",
+      "Booty Bay · Pix Xizzix · Tarnished Undermine Real ×125"
+    ],
+    "272439": [
+      "vendor",
+      "藏宝海湾 · 码头商人 #227853 · 褪色的安德麦雷亚尔 ×125",
+      "Booty Bay · Pix Xizzix · Tarnished Undermine Real ×125"
+    ],
+    "275736": [
+      "quest",
+      "海加尔山 · 完成任务 #93848",
+      "Mount Hyjal · Work Well Done #93848"
+    ],
+    "275982": [
+      "rep",
+      "守望者崇拜 · 海加尔山军需官兑换（印记限一枚）",
+      "The Watchers · Exalted, Nelanna Keeneye in Hyjal (one signet)"
+    ],
+    "275983": [
+      "rep",
+      "守望者崇拜 · 海加尔山军需官兑换（印记限一枚）",
+      "The Watchers · Exalted, Nelanna Keeneye in Hyjal (one signet)"
+    ],
+    "275984": [
+      "rep",
+      "守望者崇拜 · 海加尔山军需官兑换（印记限一枚）",
+      "The Watchers · Exalted, Nelanna Keeneye in Hyjal (one signet)"
+    ],
+    "279246": [
+      "craft",
+      "附魔 · 制作或委托 #1306520",
+      "Enchanting · Crafted #1306520"
+    ],
+    "279250": [
+      "craft",
+      "附魔 · 制作或委托 #1306524",
+      "Enchanting · Crafted #1306524"
+    ],
+    "279262": [
+      "craft",
+      "锻造 · 制作或委托 #1306536",
+      "Blacksmithing · Crafted #1306536"
+    ],
+    "279910": [
+      "quest",
+      "塑造者之台 · 任务奖励 #95925",
+      "The Shaper’s Terrace · Mapping the Way Forward #95925"
+    ]
+  }
+}

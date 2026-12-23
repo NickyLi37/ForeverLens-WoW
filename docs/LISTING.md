@@ -1,6 +1,6 @@
-# ForeverLens 无限战纪 1.1.0 上架文案
+# ForeverLens 无限战纪 1.2.0 上架文案
 
-以下文案对应插件包 `ForeverLens-Addon-1.1.0.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
+以下文案对应插件包 `ForeverLens-Addon-1.2.0.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
 
 ## English
 
@@ -10,7 +10,7 @@ ForeverLens - Combat Log & Raid Review
 
 ### Summary
 
-Post-fight reports, death recaps, boss guides and loot with drop chances for every WoW Forever dungeon and raid. Turns combat logging on for you.
+Automatic combat logging, post-fight reports, death recaps and boss guides for WoW Forever. Plan your gear with BiS lists, loot and drop estimates.
 
 ### Description
 
@@ -22,7 +22,8 @@ After a boss fight
 - Glance card: result, first deaths and top numbers on the right of your screen, gone after 15 seconds.
 
 Before a boss fight
-- Loot (/fl loot): what every boss drops and how often. Find an item by name or by Shift-clicking it, hover for the tooltip, Shift-click to link it in chat.
+- Gear (/fl bis and /fl gear) shows every spec’s Phase 1 targets, acquisition routes and your current equipment. Hover over talents and try on visible gear outside combat.
+- Loot (/fl loot) shows each encounter’s rewards, with estimated chances where available. Find an item by name or by Shift-clicking it, hover for the tooltip, Shift-click to link it in chat.
 - Guides (/fl guide): what to remember before the pull, then your role as tank, damage dealer or healer.
 
 In the background
@@ -38,15 +39,12 @@ Type /fl demo outside combat to look around with a sample fight.
 
 ### Changelog
 
-1.1.0
+1.2.0
 
-- New look for the whole addon, with a table for five-player groups and every page readable at a glance.
-- Drop chances for boss loot, taken from public loot records.
-- What trash, rares and chests drop in 29 instances.
-- Search loot by item name or by Shift-clicking an item.
-- A switch for advanced combat logging inside the addon.
-- Results of boss fights survive /reload.
-- Logging continues for five minutes after you leave, so a corpse run no longer splits the log.
+- Open /fl bis for all nine classes. Follow an item to its boss, token, quest, craft or vendor.
+- Open /fl gear to compare your equipment. Inspect talent ranks and try on visible pieces outside combat.
+- Hover for item details, including offline fallbacks when the game is still loading data.
+- Updated drop estimates and clearer combat reports. Uncertain rates are left blank.
 
 ### Preview caption
 
@@ -60,7 +58,7 @@ ForeverLens 无限战纪 - 战斗日志复盘工具
 
 ### 一句话简介
 
-打完首领直接看伤害、治疗、打断和死因，开打前查攻略、掉落和掉落几率。进本自动记战斗日志。
+打完首领直接看伤害、治疗、打断和死因，开打前查攻略、估算掉率和各专精 BiS 配装。进本自动记战斗日志。
 
 ### 详细介绍
 
@@ -72,7 +70,8 @@ ForeverLens 无限战纪是《魔兽世界：无限》（1.60.1）的免费独�
 - 战后速览卡：在屏幕右侧显示结果、最先阵亡的人和排名，15 秒后自动收起。
 
 开打前
-- 掉落（/fl loot）：每个首领掉什么、几率多少。可以搜物品名，也可以按住 Shift 点物品直接查。鼠标停上去看属性，按住 Shift 点击发到聊天框。
+- 毕业配装（/fl bis）列出九职业各专精的第一阶段装备和来源。输入 /fl gear 看自己的装备和天赋，脱战后可试穿。
+- 掉落（/fl loot）列出首领奖励，有可靠记录的显示估算掉率。可以搜物品名，也可以按住 Shift 点物品直接查。鼠标停上去看属性，按住 Shift 点击发到聊天框。
 - 攻略（/fl guide）：先看开打前要记住的几条，再看坦克、输出、治疗各自要做的事。
 
 平时
@@ -88,15 +87,12 @@ ForeverLens 无限战纪是《魔兽世界：无限》（1.60.1）的免费独�
 
 ### 版本更新
 
-1.1.0
+1.2.0
 
-- 整个插件换了新界面，五人本有了一张全队总表。
-- 首领掉落显示几率，数据来自公开的拾取记录。
-- 29 个副本列出小怪、稀有和宝箱的掉落。
-- 掉落可以按物品名搜索，也可以按住 Shift 点物品查。
-- 高级战斗日志可以在插件里直接打开。
-- 首领战的结果在重载后还在。
-- 出本 5 分钟后才停止记录，跑尸不会再把日志切成两段。
+- 输入 /fl bis 看九职业毕业配装，可查首领、凭证、任务、制作和兑换来源。
+- 输入 /fl gear 查看自身装备，核对天赋，脱战后可在角色模型上试穿。
+- 鼠标移到装备上可看属性，游戏数据尚未载入时提供离线资料。
+- 优化战报和掉落页，更新掉率样本，存疑的数字留空。
 
 ### 预览图注
 
@@ -110,14 +106,15 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 
 ### 簡介
 
-打完首領直接看傷害、治療、中斷和死因，開打前查攻略、掉落和掉落機率。進副本自動記錄戰鬥日誌。
+打完首領直接看傷害、治療、中斷和死因，開打前查攻略、掉落機率估算和各專精 BiS 配裝。進副本自動記錄戰鬥日誌。
 
 ### 功能說明
 
 《魔獸世界：無限》（1.60.1）的免費獨立外掛。
 
 - 戰報（/fl）：每一次首領戰的傷害、治療、承傷、中斷、驅散和陣亡。點隊員的名字看技能，陣亡頁列出倒地前的經過。
-- 掉落（/fl loot）：每個首領掉什麼、機率多少。可以搜尋物品名稱，也可以按住 Shift 點物品直接查。
+- 畢業配裝（/fl bis）列出九職業各專精的第一階段裝備和來源。輸入 /fl gear 看自己的裝備和天賦，脫離戰鬥後可試穿。
+- 掉落（/fl loot）列出首領獎勵，有可靠紀錄的顯示估算掉落機率。可以搜尋物品名稱，也可以按住 Shift 點物品直接查。
 - 攻略（/fl guide）：先看開打前要記住的幾條，再看坦克、輸出、治療各自要做的事。
 - 進團隊副本或地城自動開始記錄戰鬥日誌，離開後停止。進階戰鬥日誌可以直接在外掛裡開啟。
 - 深色和淺色，70% 到 135% 縮放，可隱藏隊員名字。

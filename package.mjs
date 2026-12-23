@@ -62,6 +62,7 @@ const makeInstaller = () =>
         'dist/Brief.html',
         'desktop/*.cjs',
         'src/guides/sources.json',
+        'src/gear/best.json',
         'desktop/brand.ico',
         'package.json',
         'licenses/**',

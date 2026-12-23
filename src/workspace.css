@@ -402,13 +402,19 @@ nav.rail-entries,
   }
 }
 /* Low windows list fewer recent fights, so that saving and help stay in view. */
-@media (max-height: 908px) {
+@media (max-height: 954px) {
   .workspace-rail .home-recent-row:nth-child(n + 5) {
     display: none;
   }
 }
-@media (min-height: 801px) and (max-height: 855px), (max-height: 733px) {
+@media (min-height: 801px) and (max-height: 903px), (max-height: 774px) {
   .workspace-rail .home-recent-row:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@media (max-height: 729px), (min-height: 801px) and (max-height: 849px) {
+  .workspace-rail .home-recent-row:nth-child(n + 3) {
     display: none;
   }
 }
@@ -555,6 +561,10 @@ nav.rail-entries,
 #workspace-menu button {
   min-height: 44px;
   font-size: 14px;
+}
+@media (min-width: 641px) and (max-width: 847px) {
+  [data-layout='top'] .rail-content nav.rail-entries svg { display: none; }
+  [data-layout='top'] .rail-content nav.rail-entries button { padding-inline: 5px; }
 }
 @media (max-width: 640px) {
   [data-layout='top'] .workspace-header {

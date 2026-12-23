@@ -2,11 +2,17 @@
 
 **English** · With Advanced Combat Logging enabled, WoW writes one `COMBATANT_INFO` snapshot per player on pull. The Loadout view reads all 19 equipment slots, permanent and temporary enchants, and selected talent nodes from that snapshot, pairing them with offline tables built by [`scripts/gamedata.mjs`](../scripts/gamedata.mjs). Displayed item level comes directly from the client log. Enchant checks only flag slots that raiders almost always enchant, and a missing snapshot simply means the log didn't capture one—never that a player had empty gear.
 
+## 1.2.0 装备预览与配装
+
+战斗总览、成员详情和回放中的装备与天赋支持鼠标悬停、键盘聚焦和 Esc 关闭。装备提示列出已核实的装等、基础属性、伤害、速度、套装、来源和开战时的附魔。开战快照装等若与离线表不同，提示会说明基础属性采用的装等。随机词缀、角色加成和临时效果不能从一件物品的编号推算。衬衣没有战斗属性。
+
+点击成员装备旁的 BiS 可按职业和投入点数最多的天赋系查看[推荐与来源](BEST.md)。野性角色需自行切换猫与熊。游戏内输入 /fl gear 查看当前角色，/fl bis 查看推荐。原生物品链接优先，缺缓存或战斗中使用离线资料。模型仅用于预览，不改变角色的实际装备。
+
 ## 界面用法
 
 1. **团队概览**：进入「战斗总览 → 装备天赋」，顶部汇总三项指标——团队平均装等、存在附魔缺口的人数、带有武器临时附魔的人数。下方成员名单支持按装等、附魔缺口或职业排序。
 2. **个人装备**：点选队员即可查看 19 个部位的装备、品质、装等、附魔与套装件数。永久附魔标 `✦`，磨刀石、巫师/法力之油、毒药等临时武器附魔标 `⏳`，常规应附魔但空缺的部位标「未附魔」。
-3. **三系天赋树**：装备下方还原游戏内布局的三系天赋树，展示点数、层级与前置箭头；悬停可看天赋名称和当前等级，桌面端点击任意装备或天赋可直接打开对应 Wowhead 页面。
+3. **三系天赋树**：装备下方还原游戏内布局的三系天赋树，展示点数、层级与前置箭头；悬停可看天赋名称、已学等级的基础效果和下一等级说明，桌面端点击任意装备或天赋可直接打开对应 Wowhead 页面。
 4. **成员详情快捷入口**：成员报告顶部自带一行配置摘要（装等、附魔数、套装与天赋配点），点击摘要或「装备天赋」按钮即可直达完整视图。
 5. **一键复制配置**：点击「复制团队配置」可将全团装等、附魔缺口与天赋配点整理成纯文本，方便贴到团队群。姓名随当前界面显示，外发前请留意核对。
 
@@ -32,16 +38,22 @@
 
 离线数据表位于 [`src/gear`](../src/gear)，通过 `npm run gamedata` 生成（原始缓存放在 `.cache/gamedata`，不入库）。附加 `-- --icons` 可将缺失图标下载至 `art/spell` 并登记到[图标清单](../art/manifest.json)。
 
-- **基础客户端表**：取自 [wago.tools](https://wago.tools/db2) 的无限服 `1.60.1.71542` 客户端数据表；仅通过在线修正引入的经典旧世物品，以经典怀旧服 `1.15.9.71313` 同编号条目补全。
-- **无限服新增掉落**：客户端表未收录的新团本物品，参考 [WoWSims Forever](https://github.com/wowsims/forever/tree/a7ab36f97602f194a3e91378d6ad7e82f8ed7527) 物品库补齐名称、品质与图标，保留其 [MIT 声明](../licenses/WoWSims-MIT)。
-- 掉落装备共用[首领图鉴的版本资料](LOOT.md)。部分客户端热修图标的文件编号和一件世界掉落的热修译名保存在[图标校对表](../scripts/gear-icons.json)。其他物品仍可能只有英文原名。
+- **基础客户端表**：取自 [wago.tools](https://wago.tools/db2) 的无限服 `1.60.1.71542` 基础表，更新脚本现取 `1.60.1.71619` 客户端数据表；仅通过在线修正引入的经典旧世物品，以经典怀旧服 `1.15.9.71313` 同编号条目补全。
+- **无限服新增掉落**：客户端表未收录的新团本物品，参考 [WoWSims Forever](https://github.com/wowsims/forever/tree/a42b7bb5e82250186464ae97cd7f3c331a883801) 物品库补齐名称、品质与图标，保留其 [MIT 声明](../licenses/WoWSims-MIT)。
+- 掉落装备共用[首领图鉴的版本资料](LOOT.md)。部分客户端热修图标的文件编号和经过编号和版本核对的简中名称与附魔补丁保存在[图标校对表](../scripts/gear-icons.json)。其他物品仍可能只有英文原名。
 - **图标素材**：来自 Wowhead 图标服务与无限正式服客户端纹理，属游戏美术资产，不在 MIT 授权范围内，详见[美术与数据来源](../licenses/ASSETS.md)。
 
 当前离线表的物品均有对应图标。表中包含 18,208 件可装备物品、529 个套装、2,219 条附魔以及全部 9 个职业的天赋树。游戏更新后修改生成脚本中的客户端版本号重新生成，并运行 `npm test` 校验表结构即可。
+
+### 新增离线表
+
+[穿戴属性](../src/gear/worn.json) 在图鉴装备之外补入 11,651 件物品，按物品 ID 存放。基础数据沿用 71542 目录，增量以 1.60.1.71619 的 [ItemSparse](https://wago.tools/db2/ItemSparse/csv?build=1.60.1.71619)、物品热修、武器伤害、护甲、套装和法术表复核。交叉参考 [WoWSims Forever](https://github.com/wowsims/forever/tree/a42b7bb5e82250186464ae97cd7f3c331a883801)。资料随项目离线提供，保留已有图鉴属性的优先级。
+
+[天赋说明](../src/gear/talentTips.json) 以天赋的首级法术 ID 为键，第二列为繁中名称，其后按等级保存简中、英文、繁中基础说明。按 [Spell](https://wago.tools/db2/Spell/csv?build=1.60.1.71619&locale=zhCN)、SpellName、法术效果与同一等级的模拟器提示复核。动态计算的数值仅作基础参考。两份文件都是审定快照，更新时需另行核对，不由 gamedata.mjs 覆盖。编辑后运行 node addon-catalog.mjs --write、npm test 和 npm run test:addon，检查跨端版本、所有等级、未命中与限制状态。
 
 ## 已知限制
 
 - 快照仅记录开怪瞬间，战中换装、中途补抹武器油/毒药以及开怪后才上线的成员均无法反映。
 - 物品严格按编号匹配，同名不同编号的装备分别显示，不做合并。
 - 极少数新物品暂无中文名或专属图标，界面会以英文原名和通用图标兜底。
-- 天赋树仅展示已点等级；如日志中出现离线表尚未收录的节点，树底会提示未收录点数，便于及时发现数据过期。
+- 未投入的天赋展示首级说明。如日志中出现离线表尚未收录的节点，树底会提示未收录点数，便于及时发现数据过期。

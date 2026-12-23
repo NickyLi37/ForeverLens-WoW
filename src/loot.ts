@@ -2,7 +2,7 @@ import { gameIcon } from './art.ts'
 import { catalog, encounterEntry, zoneArtKey } from './catalog.ts'
 import { currentLocale, type Locale } from './locale.ts'
 import { lootData, lootRow, zoneKinds, type LootRow, type LootSource, type ZoneKind } from './lootData.ts'
-import { localizedLootName } from './lootCache.ts'
+import { localizedLootName, provisionalLootName } from './lootCache.ts'
 import { lootAliases } from './lootDetails.ts'
 import { chance, odds, percent } from './odds.ts'
 
@@ -10,7 +10,7 @@ export const lootVersion = lootData.build.split('.').slice(0, 3).join('.')
 export type LootItem = {
   id: number
   name: string
-  /** Set when there is no name in this language and `name` is the English one. */
+  /** Original English when there is no verified name in this language. */
   original?: string
   group: 'gear' | 'recipe' | 'other'
   icon: string
@@ -76,7 +76,7 @@ const armor: Record<number, Label> = {
   1: ['布甲', 'Cloth', '布甲'], 2: ['皮甲', 'Leather', '皮甲'],
   3: ['锁甲', 'Mail', '鎖甲'], 4: ['板甲', 'Plate', '鎧甲'],
 }
-function slot(row: LootRow, lang: number, source?: LootSource) {
+export function slot(row: LootRow, lang: number, source?: LootSource) {
   if (source && source !== 'chest' && source !== 'tribute' && source !== 'event'
     && source !== 'companion' && source !== 'hordeOnly' && source !== 'other') return ''
   const [, , , , , , type, , , kind, sub] = row
@@ -97,7 +97,8 @@ function slot(row: LootRow, lang: number, source?: LootSource) {
 const key = (encounter: number) => encounterEntry(encounter)?.encounter ?? 0
 export const lootCount = (encounter: number) => lootData.bosses[key(encounter)]?.length ?? 0
 const search = (row: LootRow) => [
-  localizedLootName(row, 'zh-CN'), row[2], localizedLootName(row, 'zh-TW'), '#' + row[0], lootAliases(row[0]),
+  localizedLootName(row, 'zh-CN'), row[2], localizedLootName(row, 'zh-TW'),
+  provisionalLootName(row[0], 'zh-CN'), provisionalLootName(row[0], 'zh-TW'), '#' + row[0], lootAliases(row[0]),
 ].join('|')
 let shared: Set<number> | undefined
 function several(id: number) {
@@ -113,7 +114,7 @@ function several(id: number) {
   }
   return shared.has(id)
 }
-function displayLoot(row: LootRow, locale: Locale, source?: LootSource): LootItem {
+export function displayLoot(row: LootRow, locale: Locale, source?: LootSource): LootItem {
   const item = row[0]
   const lang = locale === 'en' ? 1 : locale === 'zh-TW' ? 2 : 0
   const name = localizedLootName(row, locale)
@@ -122,7 +123,7 @@ function displayLoot(row: LootRow, locale: Locale, source?: LootSource): LootIte
   const pattern = row[9] === 9 && source !== 'book' && source !== 'hunterBook' && source !== 'other'
   return {
     id: item,
-    name: name ?? row[2],
+    name: name ?? provisionalLootName(item, locale) ?? row[2],
     original: name ? undefined : row[2],
     group: pattern ? 'recipe' : equipment || source === 'token' ? 'gear' : 'other',
     icon: gameIcon(row[8]),
@@ -141,12 +142,30 @@ export function bossLoot(encounter: number, locale: Locale = currentLocale()): L
   const boss = odds.bosses[id]
   const list = (lootData.bosses[id] ?? []).map((item) =>
     displayLoot(lootRow(item)!, locale, lootData.sources[id]?.[item]))
-  const recipes = list.filter(isShared).length
   return list.map((loot) => {
     const p = chance(boss, loot.id, loot.level > 0)
-      ?? (isShared(loot) && boss?.recipe ? boss.recipe / recipes : undefined)
+      ?? (isShared(loot) ? boss?.pattern : undefined)
     return p ? { ...loot, rate: percent(p) } : loot
   })
+}
+/** Sample sizes are encounter-wide. Opened corpses can omit earlier loot. */
+export function rateNote(encounter: number, en: boolean) {
+  if (key(encounter) === 3490) return en
+    ? 'Estimated per kill · Combat participants can open the Cache of the Wardens.'
+    : '每次击杀的估算掉率 · 参与战斗后可开启守望者的储物箱'
+  const boss = odds.bosses[key(encounter)]
+  if (boss?.uncertain) return en
+    ? 'Estimates · Conflicting or incomplete samples. Uncertain rates are omitted.'
+    : '估算掉率 · 部分物品的样本不足或分布不一致，暂不标注几率。'
+  if (!boss || (!boss.gear && !boss.recipe && !Object.values(boss.items ?? {}).some(Boolean))) return ''
+  if (boss.rolls === undefined) return en
+    ? 'Estimated per kill · Tokens show the chance of at least one.'
+    : '每次击杀的估算掉率 · 凭证按至少掉一件计算'
+  const { rolls, opened = 0 } = boss
+  const small = rolls + opened < 15
+  return en
+    ? 'Estimates · ' + rolls + ' group rolls · ' + opened + ' loots' + (small ? ' · Small sample' : '')
+    : '估算掉率 · 掷骰 ' + rolls + ' 场 · 拾取 ' + opened + ' 次' + (small ? ' · 样本较少' : '')
 }
 /** The chance that a kill gives any of the shared recipes. */
 export function recipeRate(encounter: number) {

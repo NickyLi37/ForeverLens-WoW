@@ -44,6 +44,12 @@ __pycache__/
 /addon/ForeverLens/Guides.lua
 /addon/ForeverLens/Loot.lua
 /addon/ForeverLens/Locales.lua
+/addon/ForeverLens/BestData.lua
+/addon/ForeverLens/ItemTips.lua
+/addon/ForeverLens/TalentData.lua
+/addon/ForeverLens/GearCN.lua
+/addon/ForeverLens/GearTW.lua
+/addon/ForeverLens/GearEN.lua
 /desktop/*.ico
 /desktop/*.icns
 /docs/*.png

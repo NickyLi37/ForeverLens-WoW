@@ -114,11 +114,11 @@ local function create()
     ui.nav = {}
     local x = 32+span+16
     for _, item in ipairs({
-        {"report", T("战报","Report")}, {"loot", T("掉落","Loot")}, {"guide", T("攻略","Guides")},
+        {"report", T("战报","Report")}, {"loot", T("掉落","Loot")}, {"guide", T("攻略","Guides")}, {"best", "BiS"},
     }) do
         local w = K.measure(item[2], 13)+20
         local b = K.button(panel, x, 1, w, 29, item[2], function()
-            if item[1] == "report" then F.show("report") else F.browse(item[1]) end
+            if item[1] == "report" or item[1] == "best" then F.show(item[1]) else F.browse(item[1]) end
         end, nil, "plain")
         K.font(b.caption, 13)
         b.line = K.block(b, 6, 27, w-12, 2, "accent", "ARTWORK")
@@ -198,6 +198,7 @@ function F.open(tab)
     local shown = ui.root:IsShown()
     closeMenu()
     if tab == "lab" then ui.view = "lab"
+    elseif tab == "best" then ui.view = "best"
     elseif menu == "picker" or not menu or not shown then
         -- Settings and the log guide open over whatever page is showing.
         if ui.view ~= "report" or not shown then F.loadReport() end

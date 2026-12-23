@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fixture, probeFixture, probeRecord } from './itemCache.mjs'
 import { loadClientNames, readItemCache, nameRevision } from '../src/lootCache.ts'
-import { bossLoot, lootCount, lootTerms } from '../src/loot.ts'
+import { bossLoot, displayLoot, lootCount, lootTerms } from '../src/loot.ts'
 import { lootData } from '../src/lootData.ts'
 import { loadProbe, readProbe, probeFile, probeLimit } from '../src/lootProbe.ts'
 
@@ -18,7 +18,7 @@ test('核对文件只读限定变量，拒绝错误版本、超大文件和额�
   assert.equal(parsed.names['zh-CN'].size, 0)
   const former = parse(probeFixture([target, 'zhTW:13164:3:61:INVTYPE_TRINKET:134084:4:0:龍鱗之心']))
   assert.deepEqual(former.names, parsed.names)
-  assert.throws(() => parse(text.replace('71542', '71427')), /build/)
+  assert.throws(() => parse(text.replace('71619', '71427')), /build/)
   assert.throws(() => parse(text.replace('ForeverLensProbeDB', 'ForeverLensDB')), /file/)
   assert.throws(() => parse(text + '\nprint(1)'), /file/)
   assert.throws(() => parse(text + '\n' + text), /file/)
@@ -80,13 +80,13 @@ test('补名只影响同语言空缺和本窗口搜索，跨文件冲突整批�
   assert.equal(nameRevision(), 1)
   assert.ok(lootTerms(3488).includes('測試物品'))
   assert.equal(bossLoot(3488, 'zh-TW').find((r) => r.id === 278990).name, '測試物品')
-  assert.equal(bossLoot(3488, 'zh-CN').find((r) => r.id === 278990).name, 'Left Tusk of Umbrinoth')
+  assert.equal(bossLoot(3488, 'zh-CN').find((r) => r.id === 278990).name, '翁布里诺斯的左牙')
   await assert.rejects(loadClientNames(file([
     'zhTW:22345:3:62:INVTYPE_RELIC:134920:4:9:測試圖騰', target.replace('物品', '衝突'),
   ]), 'zh-TW'), /conflict/)
   assert.ok(!lootTerms(3759).includes('測試圖騰'))
-  const cn = target.replace('zhTW', 'zhCN').replace('測試', '测试')
+  const cn = probeRecord(249523, 'zhCN', '测试物品')
   assert.equal(await loadClientNames(file([cn], 'zhCN'), 'zh-CN'), 1)
-  assert.equal(bossLoot(3488, 'zh-CN').find((r) => r.id === 278990).name, '测试物品')
+  assert.equal(displayLoot(lootData.items.find(([id]) => id === 249523), 'zh-CN').name, '测试物品')
   assert.equal(bossLoot(3488, 'zh-TW').find((r) => r.id === 278990).name, '測試物品')
 })

@@ -401,7 +401,7 @@ try {
     paused,
   )
   await nav('数据分析')
-  assert.equal(await page.locator('header nav button').count(), 6)
+  assert.equal(await page.locator('header nav button').count(), 7)
   assert.equal(await page.locator('.analysis-tools button').count(), 3)
   await click('[data-tool=compare]')
   await at('header nav [data-page=analysis][aria-current=page]').waitFor()

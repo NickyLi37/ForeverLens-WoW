@@ -387,7 +387,7 @@ end
 
 -- One tooltip owner at a time. Rows are reused, so the text under a
 -- stationary cursor can change without another OnEnter.
-local pointed, tipText, tipItem
+local pointed, tipText, tipItem, tipLink
 local function inspectItem(b)
     return b.inspect and not F.locked() and b.itemID or nil
 end
@@ -420,21 +420,24 @@ local function showTip(b)
     local tip = GameTooltip
     if not tip or not own(tip, b) then return end
     pointed, tipText, tipItem = b, b.tip, inspectItem(b)
-    local native = tipItem and (nativeItem(tip, tip.SetItemByID, tipItem, tipItem)
+    tipLink = tipItem and b.itemLink
+    local native = tipItem and (tipLink and nativeItem(tip, tip.SetHyperlink, tipLink, tipItem)
+        or own(tip, b) and nativeItem(tip, tip.SetItemByID, tipItem, tipItem)
         or own(tip, b) and nativeItem(tip, tip.SetHyperlink, "item:" .. tipItem, tipItem))
     if not native then
         -- An item the client has no data for hides the tooltip, and hiding drops its owner.
         if tipItem then own(tip, b) end
         F.call(tip.ClearLines, tip)
-        F.call(tip.SetText, tip, tipText, 1, .92, .75, 1, true)
-        if tipItem and (tip.SetItemByID or tip.SetHyperlink) then b:loadDetails() end
-    end
+        local facts = b.facts or b.summary and b.itemID and F.itemSummary(b.itemID) or ""
+        F.call(tip.SetText, tip, tipText .. facts .. (b.origin and "\n" .. b.origin or ""), 1, .92, .75, 1, true)
+        if tipItem and b.loadDetails and (tip.SetItemByID or tip.SetHyperlink) then b:loadDetails() end
+    elseif b.origin then F.call(tip.AddLine, tip, b.origin, 1, .82, .55, true) end
     F.call(tip.Show, tip)
 end
 local function leave(b)
     if b.hover then b.hover:Hide() end
     if pointed == b then
-        pointed, tipText, tipItem = nil, nil, nil
+        pointed, tipText, tipItem, tipLink = nil, nil, nil, nil
         local tip = GameTooltip
         if ownsTip(b) and not pcall(tip.Hide, tip) and tip == GameTooltip and ownsTip(b) then
             -- A tooltip hook may have failed or transferred ownership.
@@ -461,7 +464,7 @@ function K.syncTip()
     local b = pointed
     if not b then return end
     if not b.tip or not b:IsEnabled() or not b:IsVisible() then leave(b)
-    elseif (b.tip ~= tipText or inspectItem(b) ~= tipItem) and ownsTip(b) then showTip(b) end
+    elseif (b.tip ~= tipText or inspectItem(b) ~= tipItem or (tipItem and tipLink ~= b.itemLink)) and ownsTip(b) then showTip(b) end
 end
 
 -- Buttons. "plain" has no resting fill; "control" is a bordered field.

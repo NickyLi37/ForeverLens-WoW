@@ -143,6 +143,7 @@ const css =
   (await compile('src/home.css')) +
   (await compile('src/supplies.css')) +
   (await compile('src/loadout.css')) +
+  (await compile('src/best.css')) +
   (await compile('src/coaching.css')) +
   (await compile('src/strategy.css')) +
   (await compile('src/sonya.css')) +

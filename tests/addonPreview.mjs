@@ -36,8 +36,9 @@ const samples = {
 function asset(id) {
   if (cache.has(id)) return cache.get(id)
   let image
-  if (typeof id === 'number') {
-    const key = samples[id] ? spells[samples[id]] : itemIcons.get(id) || spells[id - 12000]
+  if (typeof id === 'number' || id.startsWith('Interface\\Icons\\')) {
+    const key = typeof id === 'string' ? id.split('\\').at(-1) :
+      samples[id] ? spells[samples[id]] : itemIcons.get(id) || spells[id - 12000]
     const path = ['webp', 'png', 'jpg']
       .map((ext) => 'art/spell/' + key + '.' + ext)
       .find(existsSync)
@@ -286,7 +287,7 @@ try {
     if (docs && theme === 'dark') {
       if (scene === 'overview')
         copyFileSync(dir + '/' + name + '.png', 'docs/screenshots/addon-' + lang + '.png')
-      const picture = { overview: scene, deaths: scene, guide: scene, loot: scene }[scene]
+      const picture = { overview: scene, deaths: scene, guide: scene, loot: scene, best: scene }[scene]
       if (picture) {
         await label(lang)
         await page.screenshot({ path: `docs/screenshots/addon-${picture}-${lang}.png` })

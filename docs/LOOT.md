@@ -1,10 +1,10 @@
 # 首领掉落 · Encounter loot
 
-在游戏里输入 `/fl guide 3349`，或从桌面端打开「首领图鉴」，选中首领后切到「掉落」。无需先导入战斗日志。两端显示同一份资料，供查找物品和出处。物品按目录顺序排列，右侧写出[掉落几率](#掉落几率--drop-chances)。不提供排名或装备推荐。
+在游戏里输入 `/fl guide 3349`，或从桌面端打开「首领图鉴」，选中首领后切到「掉落」。无需先导入战斗日志。两端显示同一份资料，供查找物品和出处。物品按目录顺序排列，右侧写出[掉落几率](#掉落几率--drop-chances)。按专精规划获取顺序可看[BiS 配装](BEST.md)。
 
 - **在游戏里**，鼠标移到图标、名称或物品编号上均可查看游戏原生提示。物品尚未缓存时会先显示摘要，收到资料后更新当前悬停项。战斗限制期间先看离线记录，脱战后再查看。
 - **桌面端和离线网页**支持简体、繁体和英文物品名，也可输入 `物品：278427` 反查首领。搜索时匹配的物品排在前面。副本里不归首领的掉落在首领列表最后一项，搜物品名或怪物名也能找到。名称输全时直接打开那一项，其余匹配留在列表里。选择其他首领会重置分类。将鼠标移到物品上或用 Tab 键聚焦可查看详情。点按可固定，按 Esc 关闭。小窗口内可用滚轮、触控滑动或翻页键读完较长的说明。
-- **语言**跟随当前界面。插件优先用游戏客户端同语言的物品名。桌面端在没有可靠译名时写英文名。可自行选择同版本的 `Cache/ADB/zhCN/DBCache.bin` 或 `Cache/ADB/zhTW/DBCache.bin` 补全。只在当前窗口使用，关闭后清除。文件不上传。英国英语使用英语物品名。
+- **语言**跟随当前界面。插件优先用游戏客户端同语言的物品名。未核实的中文名另标暂译，仍可用英文名搜索。可自行选择同版本的 `Cache/ADB/zhCN/DBCache.bin` 或 `Cache/ADB/zhTW/DBCache.bin` 补全。只在当前窗口使用，关闭后清除。文件不上传。英国英语使用英语物品名。
 - 桌面搜索还可匹配套装和部分[客户端效果名](https://wago.tools/db2/SpellName/csv?build=1.60.1.71542&locale=zhCN)。例如，输入「翁布里诺斯的左牙」可找到 `278990`。物品译名仍待核实时，浮窗单独标明效果名。
 
 ## 什么列在哪里
@@ -19,30 +19,31 @@
 
 ## 范围与缺口
 
-按无限正式服 `1.60.1.71542` 核对。全表核对于 2026 年 12 月 20 日，之后增删的条目、小怪和稀有的掉落以及耐久度核对于 12 月 23 日。图鉴展示的 267 场遭遇均已关联掉落，含全部 23 位团本首领和 244 场地下城遭遇。共 2,038 种物品、3,744 条首领与物品的对应关系、843 个不同的物品图标。另有 29 个副本列出小怪、稀有与宝箱的掉落，共 398 条，包括 48 个有名字的精英和稀有怪、1 个宝箱、28 个副本的小怪，以及深穴 3 件待确认首领的装备。其中 18 个精英和稀有怪还掉首领的共享配方，共 341 条。多位首领可掉落同一物品，多个物品也会使用同一图标。基础物品等级和实际获得的版本可能不同，最新变化以客户端为准。
+基础资料来自无限正式服 `1.60.1.71542`，12 月 24 日按 `1.60.1.71619` 补核名称、热修和掉落估算。全表核对于 2026 年 12 月 20 日，之后增删的条目、小怪和稀有的掉落以及耐久度核对于 12 月 23 日。图鉴展示的 267 场遭遇均已关联掉落，含全部 23 位团本首领和 244 场地下城遭遇。共 2,038 种物品、3,744 条首领与物品的对应关系、843 个不同的物品图标。另有 29 个副本列出小怪、稀有与宝箱的掉落，共 398 条，包括 48 个有名字的精英和稀有怪、1 个宝箱、28 个副本的小怪，以及深穴 3 件待确认首领的装备。其中 18 个精英和稀有怪还掉首领的共享配方，共 341 条。多位首领可掉落同一物品，多个物品也会使用同一图标。基础物品等级和实际获得的版本可能不同，最新变化以客户端为准。
 
 - `npm run loot:audit` 会拦下只由商人出售的 33 张图纸和 1 条腰带，以及 31 种已知的世界掉落，最后列出还没有出处的团本史诗装备。制造、任务奖励、PvP 和用凭证兑换的装备不算在内。这份名单只作提示，目前是空的，也不查配方。
 - 深穴的小怪掉 28 种史诗配方，即 `279295` 至 `279322`，海加尔峰的小怪掉其中 15 种。`18257`、`18259`、`18260` 和 `18291` 只在 Zockify 或 AllTheThings 的名单里，没有拾取记录，没有收。
 - 翁布里诺斯的 `278989`、索尼娅的 `278987` 和尼苏斯的 `278452` 各有两到三个来源。翁布里诺斯的 `278685` 和 `278915` 只有 [WoWSims 的一次提交](https://github.com/wowsims/forever/commit/ab47d17759bcdf67e1763aa9857cbb4a1c2668cf)写明首领。[Forever Changes](https://foreverchanges.pro/item/278915/pauldrons-of-shattered-summits) 把两件都列为首领未知，[WoWTBC](https://wowtbc.gg/warcraftforever/loot-tables/raids/barrow-deeps/) 的 `278915` 也是。`278948`、`278972`、`278974` 见于 WoWTBC 的深穴掉落表，其中 `278948` 和 `278974` 在 Forever Changes 也有，都没有写首领。
 - `278408` 在多份名单里归荆棘议会，AllTheThings 归尼苏斯，还没有公开的拾取记录。它的物品等级 72 与尼苏斯的其他护甲一致，荆棘议会的都是 70，所以列在尼苏斯。
-- 荒野之王的坐骑 `280603` 有[一次公开的拾取](https://wowforever.be/news/the-wild-king-drops-the-gray-druid-moose/)，[Zockify](https://www.zockify.com/forever/raids/hyjal-summit/) 和 AllTheThings 也记在他名下。它原名 Gray Druid Moose Mount，热修后改为 Mossmane Groverunner。中文物品名还没有核实，搜效果名「灰色德鲁伊驼鹿坐骑」可以找到。
+- 荒野之王的坐骑 `280603` 有[一次公开的拾取](https://wowforever.be/news/the-wild-king-drops-the-gray-druid-moose/)，[Zockify](https://www.zockify.com/forever/raids/hyjal-summit/) 和 AllTheThings 也记在他名下。它原名 Gray Druid Moose Mount，热修后改为 Mossmane Groverunner。现已核实简中客户端名「苔鬃林行者」。
 - 奥妮克希亚有 7 次公开的击杀记录，每次都有一本职业技能书，其中两次是 `17413`。这些书也从 8 至 18 种别的怪物身上掉，按世界掉落处理，不列在她下面。
 - 小怪掉落至少要有一次公开拾取或客户端观察。AllTheThings 还列了一百多件没有人记录过的，多在奥达曼、血色修道院、影牙城堡和黑石深渊，没有收。套装手套 `16684`、`16705` 和 `16717` 因此只列在首领下面。
 - 死亡矿井的被洗脑的贵族、玛里莎·杜派格和工头希斯耐特，奥达曼的舒尔弗拉格，剃刀高地的布拉德雷大使都在传送门外面，也列在对应的副本里。前四个的掉落只有 AllTheThings 一个来源。
 - [客户端遭遇表](https://wago.tools/db2/DungeonEncounter/csv?version=1.60.1.71542&locale=zhCN)保留了达拉然城的法力怨魂（地图 2959，遭遇 3312）。[同名精英](https://www.wowhead.com/forever/npc=246931/mana-wraith)的编号为 246931。[Dungeon Maps Navigation](https://www.curseforge.com/wow/addons/dungeon-maps-navigation/files/9955741/additional-files) 已将它移出首领列表。[副本掉落记录](https://wowfdb.com/zones/city-of-dalaran/loot/)和[达拉然城攻略](https://wofwforever.com/en/dungeons/city-of-dalaran/)均未列出它的专属掉落。图鉴暂时隐藏这条记录，达拉然城只显示 8 场。恢复前需核实同一地图下的独立击杀记录，专属掉落另行核对。
-- 可选的[物品核对插件](PROBE.md)可在游戏中查询简中 3 个、繁中 44 个缺失名称，记录达拉然城拾取来源。两端只把有物品名证据的结果用于补名。效果名、同名单位拾取或模拟记录都不能直接补入共享数据。旧版 `22345` 的「重生圖騰」[已与当前物品不符](https://foreverchanges.pro/zh-tw/item/22345/totem-of-tides)。
-- [语言覆盖表](LOCALIZATION.md)列出各地区离线名称数量。简中目前缺 `249523`、`278990` 和 `280603` 的当期确切名称，繁中缺 44 条。客户端本地缓存仅接受匹配的版本、语言、品质、等级和适用的部位字段。缓存未包含对应物品时仍会标明缺失。
-- `278990` 的简中物品名存在分歧。[新手盒子](https://wowforever.wclbox.com/wupin/278990)列作「暗影巨兽的左獠牙」，[魔兽人生](https://wowwuxian.com/blue/wh-384295.html)列作「翁布里诺斯的左牙」。后者与当前版本的效果名一致。核实物品名时请对照同一构建、同一语言的客户端物品链接，单看效果名无法确定物品名。
+- 可选的[物品核对插件](PROBE.md)可在游戏中查询简中 1 个、繁中 44 个缺失名称，记录达拉然城拾取来源。两端只把有物品名证据的结果用于补名。效果名、同名单位拾取或模拟记录都不能直接补入共享数据。旧版 `22345` 的「重生圖騰」[已与当前物品不符](https://foreverchanges.pro/zh-tw/item/22345/totem-of-tides)。
+- [语言覆盖表](LOCALIZATION.md)列出各地区离线名称数量。简中只缺 `249523` 的确切名称，繁中缺 44 条。暂译独立于客户端记录，核实的物品名优先。客户端本地缓存仅接受匹配的版本、语言、品质、等级和适用的部位字段。
+- `278990` 已依照简中客户端物品名采用「翁布里诺斯的左牙」。`279910`「屠兽者三叉戟」为任务奖励，可在玩家装备详情里查看。
 
 ## 掉落几率 · Drop chances
 
-两端在物品右侧写出一次击杀掉它的几率。没有可靠数字的留空，例如任务物品、坐骑、贡品、小怪掉落和荒野之王的掉落。
+两端显示的是每次击杀的估算值，不代表个人拿到物品的概率。样本数分列为队伍掷骰和开尸体记录，同一具尸体可能被多人打开。没有可靠数字的留空，空白不等于零，例如任务物品、坐骑、贡品、小怪掉落和荒野之王的掉落。
 
-- **算法**：首领每次掉的装备件数固定，清单里每件的机会相等，几率就是件数除以候选件数。公开记录里有 1,385 次队伍掷骰的完整清单，共 1,614 件装备，按这条规律推算是 1,623 件。
-- **例外**：有的首领分几组各掉一件，随从自己另掉一件，有的物品每次都掉，通灵学院六名首领共用一份清单。有 5 件装备比同组的少见，写的是它们在记录里的份额，每件依据 22 到 81 次击杀。奥普国王和苏斯没有公开的击杀记录。塞尔德林有记录的 3 次击杀、亚雷恩和索托斯有记录的 1 次击杀，都没有掉清单里的装备。践踏者克雷格有记录的 3 次击杀都掉了克雷格的杯子，次数太少，不写几率。这五场首领战的装备留空。规则都写在 [scripts/odds.mjs](../scripts/odds.mjs)，运行时会列出计数与规则不符的首领。
+- **样本和方法**。239 个地下城遭遇有 1,460 份队伍掷骰记录、5,357 次开尸体记录。后者在有对照的掉落池中可见约 88.8% 的物品。按每组的平均件数及相对权重估计单件几率。排除两个开箱场次及三具尸体的场次后，1,450 份掷骰记录有 1,696 件，按模型为 1,696.1 件。这是样本内的总量检查，不能证明单件权重准确。
+- **通灵学院**。六场遭遇有共享装备池。`2803`、`2806`、`2808` 和 `2812` 单独估计职业装备和共享池的份额，按掷骰数及修正后的开尸体数平滑。`2807` 的 `16722` 证据不足，暂不写掉率。
+- **其他例外**。保留随从的独立掉落、多个独立池及五件装备的特别权重。`429` 第二组和 `3479` 主组的记录与等概率假设差异较大，`243`、`2791` 的宝箱记录不完整，只隐藏对应组的估计。没有记录的地下城首领也不套用通用值。[计算脚本](../scripts/odds.mjs)输出其余偏差供复核。
 - **团本**：193 场不重复的完整击杀，件数没有例外。深穴的首领掉 1 件，翁布里诺斯掉 3 件，海加尔峰掉 2 件，奥妮克希亚掉 2 件加 4 个兑换凭证。追踪者静风和鬼影缠身的卡斯里斯掉 1 件加 2 个兑换凭证，萨亚德的折磨和索尼娅·暗影之谷掉 1 件加 1 个。每名首领有一件物品等级 75 的史诗，约五十次击杀出一次。翁布里诺斯只有一篇首杀报道，索尼娅来自玩家描述，荆棘议会按海加尔峰的其他首领推算。兑换凭证写的是至少掉一个的几率。尼苏斯的 `266151` 开启传说法杖的任务，几率还没有人公布，留空。
-- **配方**：同级首领共用的 17 到 20 种配方，每次约有 17% 掉其中一种，单种平分。大检察官怀特迈恩和乌克兹·沙顶各有另一名首领同场，两名都掉这些配方，合起来约 31%。建造图纸约 6%。地下城史诗约 1%。首领自己的配方按计数，次数太少时留空。
-- **记录**：地下城计数整理自 [EG Link](https://github.com/JIVESCORP/eg-link-output-wowf)（Data from [Efficient Games](https://efficient.games)，CC BY 4.0）和 [Forever Drop Tables](https://github.com/valcheffnet/DropTables)（贡献者，CC BY-SA 4.0，含 [Everloot](https://everloot.app) 的数据）。测试服的击杀不计。整理后的 [odds-counts.json](../scripts/odds-counts.json)、[odds.json](../src/gear/odds.json) 和插件的 `Odds.lua` 按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 授权。其中 4 件少见的装备还计入 [Forever-guiden](https://guide.wow4ever.se)（CC BY 4.0）的 38 次击杀。分组和团本件数另用 [forever-db](https://github.com/foreverfraddons/forever-db)、PatchVault、[Forever Changes](https://foreverchanges.pro/)、LootTracker Forever 和 EverlookDB 核对过，没有收录它们的数字。
+- **配方**。同级首领共享的 17 至 20 种配方，每次约 16.6% 掉其中一种。大检察官怀特迈恩和乌克兹·沙顶各有另一名首领同场，两次独立机会合起来约 30%。若单次出任一配方几率为 p，候选有 n 种，单种至少掉一次的几率按 `1 − (1 − p/n)²` 计算。建造图纸约 6%，地下城额外史诗约 1.3%。首领自己的配方按计数，次数太少时留空。
+- **记录**：地下城计数整理自 [EG Link](https://github.com/JIVESCORP/eg-link-output-wowf/tree/ae3e0bd6a490924fc550dc2e6e4ec3224945d630)（Data from [Efficient Games](https://efficient.games)，CC BY 4.0）和 [Forever Drop Tables](https://github.com/valcheffnet/DropTables/tree/6bcdb9ee5e08966b6d01d5e56e301269486f411f)（贡献者，CC BY-SA 4.0，含 [Everloot](https://everloot.app) 的数据）。测试服的击杀不计。整理后的 [odds-counts.json](../scripts/odds-counts.json)、[odds.json](../src/gear/odds.json)、插件的 `Odds.lua` 及 `BestData.lua` 中的估算值按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 授权。其中 4 件少见的装备还计入 [Forever-guiden](https://guide.wow4ever.se)（CC BY 4.0）的 38 次击杀。分组和团本件数另用 [forever-db](https://github.com/foreverfraddons/forever-db)、PatchVault、[Forever Changes](https://foreverchanges.pro/)、LootTracker Forever 和 EverlookDB 核对过，没有收录它们的数字。
 - **更新**：克隆上面两个仓库，依次运行 `node scripts/odds-counts.mjs <eg-link-output-wowf> <DropTables>`、`node scripts/odds.mjs` 和 `node addon-catalog.mjs --write`。
 
 Wowhead 的条款不允许程序读取和改编它的数据，这里没有使用它的掉率。
@@ -109,4 +110,5 @@ Letters of the names, `items` and `locales`. In `items` a number follows the let
 | `c` | [ItemSparse](https://wago.tools/db2/ItemSparse/csv?build=1.15.9.71313&locale=zhCN) of Classic Era 1.15.9.71313 for an item whose English name is the same. QuestieDB agrees | Item | 2026-12-20 | Game data of Blizzard |
 | `w` | Chinese client name shown by [无限图鉴](https://wuxianwow.com/) | Item | 2026-12-23 | Not checked |
 | `E` | English name of a creature in EG Link, only in `zones` | | 2026-12-23 | CC BY 4.0 |
+| `g` | zhCN item names cross-checked against live client hotfixes and the English item for 1.60.1.71619 | Push | 2026-12-24 | Game data of Blizzard |
 | `u` | No verified name | 0 | | |

@@ -27,6 +27,8 @@ import { ArrowLeft, GitCompareArrows } from 'lucide-react'
 import { Insights } from './Insights.tsx'
 import { ProjectLinks, Reference } from './Reference.tsx'
 import { Review } from './Review.tsx'
+import { Best, type BestChoice } from './Best.tsx'
+import { OpenBest } from './Loadout.tsx'
 import { Journal } from './Journal.tsx'
 import { RecordingNote } from './RecordingNote.tsx'
 import { SaveReport } from './SaveReport.tsx'
@@ -93,6 +95,7 @@ type Page =
   | 'find'
   | 'review'
   | 'journal'
+  | 'best'
 type View =
   | 'control'
   | 'library'
@@ -214,6 +217,8 @@ function App({
   const [journalZone, showZone] = useState<string>()
   const [journalBoss, showBoss] = useState<number>()
   const [journalCard, showCard] = useState<number>()
+  const [journalItem, showItem] = useState<number>()
+  const [bestChoice, selectBest] = useState<BestChoice>({ profile: 'hunter/marksmanship' })
   const [query, refine] = useState<Query>({})
   const [searchKey, restart] = useState(0)
   const [raidTarget, requestMember] = useState<
@@ -264,14 +269,15 @@ function App({
     rememberView({ y, row, follow, from })
     if (play && !matchMedia('(prefers-reduced-motion: reduce)').matches) run(true)
   }
-  function navigate(p: Page, zone?: string, encounter?: number, card?: number) {
+  function navigate(p: Page, zone?: string, encounter?: number, card?: number, drop?: number) {
     if (page === 'home') homeScroll.current = p === 'home' ? 0 : window.scrollY
-    if (p === 'home' && !['home', 'night', 'journal'].includes(page)) previousPage.current = page
+    if (p === 'home' && !['home', 'night', 'journal', 'best'].includes(page)) previousPage.current = page
     if (p === 'journal' && page !== 'journal') journalOrigin.current = page
     if (p === 'home' || p === 'night') leaveNight(undefined)
     showZone(zone)
     showBoss(encounter)
     showCard(card)
+    showItem(drop)
     rememberView(undefined)
     compareWith(undefined)
     open(null)
@@ -363,7 +369,7 @@ function App({
     choseAuto('')
     refine({})
     previousPage.current = 'summary'
-    navigate(target || (page === 'journal' || acrossFights ? 'summary' : page))
+    navigate(target || (page === 'journal' || page === 'best' || acrossFights ? 'summary' : page))
     setT(initialTime(next))
     run(false)
     open(null)
@@ -427,6 +433,11 @@ function App({
       ) {
         e.preventDefault()
         show('locate')
+        return
+      }
+      if (page === 'best' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        focusSearch('.best-search input')
         return
       }
       if (page === 'journal' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -748,6 +759,7 @@ function App({
   const inAnalysis = page === 'analysis' || page === 'find' || page === 'compare'
   const navPage = inAnalysis ? 'analysis' : page
   const journalBack =
+    journalOrigin.current === 'best' ? (en ? 'Back to BiS' : '返回 BiS') :
     journalOrigin.current === 'night'
       ? en
         ? 'Back to night'
@@ -806,6 +818,10 @@ function App({
     show('death')
   }
   return (
+    <OpenBest.Provider value={(actor, profile) => {
+      selectBest({ profile, actor, horde: bestChoice.horde })
+      navigate('best')
+    }}>
     <div
       className={
         'app realm-' + (f ? raidTheme(f) : 'neutral') + (page === 'home' ? ' at-home' : '')
@@ -850,12 +866,16 @@ function App({
           pick={(fight) => pick(fight.id)}
         />
         <div className="wrap workspace-tools">
-          {page === 'journal' ? (
+          {page === 'best' ? (
+            <button className="workspace-back" onClick={() => navigate(f ? 'summary' : 'home')}>
+              <ArrowLeft /><span>{f ? (en ? 'Back to report' : '返回战报') : (en ? 'Back to home' : '返回主页')}</span>
+            </button>
+          ) : page === 'journal' ? (
             <button
               className="workspace-back"
               title={journalBack}
               onClick={() =>
-                navigate(f || journalOrigin.current === 'night' ? journalOrigin.current : 'home')
+                navigate(f || ['night', 'best'].includes(journalOrigin.current) ? journalOrigin.current : 'home')
               }
             >
               <ArrowLeft /> <span>{journalBack}</span>
@@ -891,7 +911,7 @@ function App({
             </button>
           )}
           <div className="grow" />
-          {!acrossFights && (
+          {!acrossFights && page !== 'best' && (
             <button
               className="lensAi"
               title="复盘助手"
@@ -1053,6 +1073,19 @@ function App({
             }}
           />
         </main>
+      ) : page === 'best' ? (
+        <main className="wrap" tabIndex={-1}>
+          <Best
+            en={en}
+            choice={bestChoice.actor && f?.actors.includes(bestChoice.actor)
+              ? { ...bestChoice, character: r?.name(bestChoice.actor.id) }
+              : { ...bestChoice, actor: undefined, character: undefined }}
+            change={selectBest}
+            journal={(source) => navigate('journal',
+              catalog.find((b) => b.encounter === source.encounter)?.zone,
+              source.encounter, undefined, source.drop)}
+          />
+        </main>
       ) : page === 'journal' ? (
         <main className="wrap" tabIndex={-1}>
           <Journal
@@ -1069,6 +1102,7 @@ function App({
             initialZone={journalZone}
             initialEncounter={journalBoss}
             initialCard={journalCard}
+            initialItem={journalItem}
             all={all}
             demo={example}
             current={f}
@@ -1536,6 +1570,7 @@ function App({
         )}
       </div>
     </div>
+    </OpenBest.Provider>
   )
 }
 addEncounterNames(catalog)

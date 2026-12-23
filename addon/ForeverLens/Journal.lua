@@ -49,7 +49,7 @@ local function findItems(key)
         goods = {}
         for id, data in pairs(F.items or {}) do
             local own = F.locale == "zhCN" and data[3] or F.locale == "zhTW" and data[5] or data[6]
-            goods[id] = bare(own) .. "\n" .. bare(data[4])
+            goods[id] = bare(own or F.provisional[id]) .. "\n" .. bare(data[4])
         end
     end
     local hits, id = nil, tonumber(key)
@@ -320,7 +320,7 @@ function page.render(j, locked)
     K.paintScene(j.scene, zone)
     K.put(j.name, j, 12, 4, j.room, 20)
     j.name:SetText(zone.name)
-    K.put(j.sub, j, 12, 25, j.room, 15)
+    K.put(j.sub, j, 12, 25, j.room, 17)
     j.sub:SetText((zone.raid and T("团队副本","Raid") or T("地下城","Dungeon")) .. "  ·  "
         .. string.format(T("%d 个首领","Bosses: %d"), #zone.guide))
     for _, b in ipairs(j.raids) do

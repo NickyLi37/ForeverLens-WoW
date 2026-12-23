@@ -233,6 +233,15 @@
   color: var(--gold);
   border-color: currentColor;
 }
+.fl-camp-note {
+  flex: none;
+  margin: 0;
+  padding: 8px var(--au-pad);
+  color: var(--secondary);
+  border-bottom: 1px solid var(--hair);
+  font-size: 13px;
+  line-height: 1.5;
+}
 .fl-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

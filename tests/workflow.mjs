@@ -119,8 +119,11 @@ try {
   const toc = await readFile(path.join(target, 'ForeverLens.toc'), 'utf8')
   assert.match(toc, /^## Interface: 16001/m)
   assert.ok(toc.split(/\r?\n/).includes('## Version: ' + pkg.addonVersion))
-  assert.match(toc, /Guides\.lua\r?\nLoot\.lua\r?\nOdds\.lua\r?\nDirectory\.lua/)
-  assert.ok((await readFile(path.join(target, 'Loot.lua'))).length)
+  const catalog = ['Guides', 'Loot', 'Odds', 'BestData', 'ItemTips', 'TalentData', 'GearCN', 'GearTW', 'GearEN', 'Directory']
+  assert.ok(toc.replaceAll('\r', '').includes(catalog.map((name) => name + '.lua').join('\n')))
+  assert.match(toc, /Journal\.lua\r?\nBest\.lua\r?\nMenus\.lua/)
+  for (const name of [...catalog, 'Best'])
+    assert.ok((await readFile(path.join(target, name + '.lua'))).length, name)
   const notice = path.join(target, 'NOTICE')
   assert.ok((await readFile(notice, 'utf8')).trim())
   // The previous bundle had no NOTICE. Exercise the preserve-and-recheck

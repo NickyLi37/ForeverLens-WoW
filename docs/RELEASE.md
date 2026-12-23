@@ -10,7 +10,7 @@ The public [repository](https://github.com/NickyLi37/ForeverLens-WoW) starts wit
 4. Run the full [test sequence](../TESTING.md), including Lua 5.1 & 5.4 addon tests, [supported languages](LOCALIZATION.md), both themes, packaged smoke/workflow tests, and payload verification. Review `npm audit` output, and re-run affected checks if anything changes.
 5. Complete the in-game checks in [TESTING.md](../TESTING.md) and document known limitations honestly in the release notes. If the packaging changed, install and remove a locally built installer under a disposable Windows account before you tag.
 
-Refresh the eighteen desktop captures with `npm run screenshots` and the ten addon renders with `npm run preview:addon -- --docs` from the synthetic Full Art build. Review the images before staging. Use [the testing instructions](../TESTING.md) for the Lua environment.
+Refresh the twenty desktop captures with `npm run screenshots` and the twelve addon renders with `npm run preview:addon -- --docs` from the synthetic Full Art build. Review the images before staging. Use [the testing instructions](../TESTING.md) for the Lua environment.
 
 For a cross-built draft, isolate the Windows x64 Electron runtime from the host installation, verify its pinned checksum, and compare the unpacked app, embedded NSIS payload, demo and ZIP contents with the staged source. On a Mac the Windows runtime is read from `.cache/electron/win32-x64` or from `FL_ELECTRON_WIN`. Record which smoke tests ran on the host. Leave Windows execution and in-game checks marked pending until performed on those platforms.
 
@@ -40,7 +40,7 @@ git.exe write-tree
 | `ForeverLens-Submission-<version>.zip` | Optional author materials including the addon ZIP. Extract first and open `Start.html`. Keep the complete kit with the author. |
 | `BUILD-INFO.json`, `SHA256SUMS` | Git tree ID, art profile, versions, lockfile digest, and SHA-256 hashes (consistency check only; installer is unsigned). |
 
-To include the author materials, run `npm.cmd run release:full -- --submission` in place of `release:full` above in a fresh checkout. It runs the Lua suites against the extracted ZIP, renders 24 labeled previews with a local browser, verifies the offline kit and records the addon digest. Run the [complete locale and layout checks](../TESTING.md) in a separate build before release. See [platform steps and remaining manual checks](SUBMISSION.md). No command here submits a listing.
+To include the author materials, run `npm.cmd run release:full -- --submission` in place of `release:full` above in a fresh checkout. It runs the Lua suites against the extracted ZIP, renders 30 labeled previews with a local browser, verifies the offline kit and records the addon digest. Run the [complete locale and layout checks](../TESTING.md) in a separate build before release. See [platform steps and remaining manual checks](SUBMISSION.md). No command here submits a listing.
 
 Verify a release folder against a trusted `SHA256SUMS` with PowerShell. On a Mac, `shasum -a 256 -c SHA256SUMS` does the same.
 

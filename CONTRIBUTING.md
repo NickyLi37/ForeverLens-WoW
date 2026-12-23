@@ -18,7 +18,7 @@ For asset changes, record the source and file ID in the [art manifest](art/manif
 
 Use encounter IDs from [`src/catalog.ts`](src/catalog.ts) and pair every entry in [`src/guides/raids.json`](src/guides/raids.json) or [`src/guides/dungeons.json`](src/guides/dungeons.json) with keys in [`src/guides/sources.json`](src/guides/sources.json). Link only stable HTTPS pages without personal report, session, or tracking parameters. Verify mechanics against the Forever client and recent hotfixes, and flag uncertain details clearly. Give a guide you changed its own `checked` date, and set `evidence` to `log` only when its timings and spell IDs match recorded pulls. A value that an official hotfix changed after the recording follows the hotfix. Write concise, original, role-specific tips—where to stand, what to kick, and when to swap—without copying third-party prose, images, or screenshots.
 
-Whenever shared catalog data changes, run `node addon-catalog.mjs --write` (the generated `Catalog.lua` and `Theme.lua` are tracked, whereas `Guides.lua`, `Loot.lua`, `Locales.lua` and generated textures are build outputs). Verify source links, bilingual parity, addon string lengths, and spell matching with [`tests/guides.test.ts`](tests/guides.test.ts).
+Whenever shared catalog data changes, run `node addon-catalog.mjs --write` (the generated `Catalog.lua` and `Theme.lua` are tracked, whereas `Guides.lua`, `Loot.lua`, `Locales.lua` the gear and talent tables and generated textures are build outputs). Verify source links, bilingual parity, addon string lengths, and spell matching with [`tests/guides.test.ts`](tests/guides.test.ts).
 
 ## 参与约定
 

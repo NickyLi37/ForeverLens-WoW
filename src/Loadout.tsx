@@ -1,6 +1,6 @@
 // Gear and talents from the opening COMBATANT_INFO snapshot. Team overview on the left,
 // one member's character pane and talent trees on the right.
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowLeft,
   Check,
@@ -18,13 +18,15 @@ import {
 import type { Actor, Fight } from './model.ts'
 import { classes, fightName, nameColor, type Roster } from './analysis.ts'
 import { classIcon, gameIcon } from './art.ts'
-import { language, t } from './locale.ts'
+import { currentLocale, language, t } from './locale.ts'
+import { bestFor } from './best.ts'
+import { equipmentPreview, talentPreview } from './gearPreview.ts'
+import { useLootTooltip, type PreviewItem, type PreviewTrigger } from './LootTooltip.tsx'
 import {
   enchantName,
   expectsEnchant,
   hasLoadout,
   item,
-  itemName,
   loadoutLevel,
   memberLoadout,
   paperDoll,
@@ -34,6 +36,8 @@ import {
   type TalentBuild,
   type TalentNode,
 } from './loadout.ts'
+
+export const OpenBest = createContext<((actor: Actor, profile: string) => void) | undefined>(undefined)
 
 export const qualities = [
   ['粗糙', 'Poor'],
@@ -69,10 +73,17 @@ function ItemIcon({ name, quality, size }: { name: string; quality: number; size
   )
 }
 
-function Slot({ actor, index, en }: { actor: Actor; index: number; en: boolean }) {
+function Slot({ actor, index, en, trigger }: {
+  actor: Actor; index: number; en: boolean; trigger: PreviewTrigger
+}) {
+  const locale = currentLocale()
+  const preview = useMemo(() => {
+    const id = actor.gear?.[index]?.id
+    return id ? equipmentPreview(id, locale, actor, index) : undefined
+  }, [actor, index, locale])
   const gear = actor.gear?.[index]
   const label = en ? slots[index].en : slots[index].zh
-  if (!gear?.id)
+  if (!gear?.id || !preview)
     return (
       <div className="lo-slot lo-vacant">
         <i className="lo-icon" />
@@ -85,7 +96,7 @@ function Slot({ actor, index, en }: { actor: Actor; index: number; en: boolean }
   const it = item(gear.id)
   const quality = it?.quality ?? 1
   const missing = !gear.enchant && expectsEnchant(index, gear.id)
-  const name = itemName(gear.id, en)
+  const name = preview.name
   const enchant = gear.enchant ? t(enchantName(gear.enchant, en)) : ''
   const temporary = gear.temp ? t(enchantName(gear.temp, en)) : ''
   const hint = [
@@ -122,7 +133,6 @@ function Slot({ actor, index, en }: { actor: Actor; index: number; en: boolean }
             <em
               className="lo-temp"
               data-raw="1"
-              title={en ? 'Temporary weapon enchant at the pull' : t('开战时的武器临时附魔')}
             >
               <Hourglass />
               {temporary}
@@ -133,19 +143,19 @@ function Slot({ actor, index, en }: { actor: Actor; index: number; en: boolean }
       <span className="lo-level">{gear.ilvl > 0 ? gear.ilvl : '—'}</span>
     </>
   )
-  return window.lens ? (
+  const events = trigger(preview)
+  return (
     <button
+      type="button"
       className={'lo-slot' + (missing ? ' lo-flag' : '')}
+      data-item={gear.id}
       data-raw="1"
-      title={hint}
-      onClick={() => window.lens?.reference('item=' + gear.id)}
+      aria-label={hint}
+      {...events}
+      onClick={window.lens ? () => window.lens?.reference('item=' + gear.id) : events.onClick}
     >
       {body}
     </button>
-  ) : (
-    <div className={'lo-slot' + (missing ? ' lo-flag' : '')} data-raw="1" title={hint}>
-      {body}
-    </div>
   )
 }
 
@@ -167,12 +177,16 @@ function Tree({
   arrows,
   en,
   main,
+  trigger,
 }: {
+  trigger: PreviewTrigger
   tab: TalentBuild['tabs'][number]
   arrows: TalentBuild['arrows']
   en: boolean
   main: boolean
 }) {
+  const locale = currentLocale()
+  const previews = useMemo(() => tab.nodes.map((n) => talentPreview(n, locale)), [tab.nodes, locale])
   const byNode = new Map(tab.nodes.map((n) => [n.node, n]))
   const links = arrows.flatMap(([from, to]) => {
     const p = byNode.get(from),
@@ -193,49 +207,27 @@ function Tree({
             <path key={l.key} d={l.d} className={l.lit ? 'lit' : ''} />
           ))}
         </svg>
-        {tab.nodes.map((n) => {
-          const name = en ? n.en : n.zh || n.en
-          const src = gameIcon(n.icon)
+        {tab.nodes.map((n, i) => {
+          const preview = previews[i]
+          const { name, icon: src } = preview
+          const events = trigger(preview)
           const state = n.rank >= n.max ? ' full' : n.rank ? ' some' : ' none'
-          const edge = n.col === 0 ? ' lo-first' : n.col === 3 ? ' lo-last' : ''
           const label = name + ' ' + n.rank + '/' + n.max
-          const inner = (
-            <>
-              {src ? <img src={src} alt="" decoding="async" /> : <Network />}
-              <b>{n.rank ? n.rank + (n.max > 1 ? '/' + n.max : '') : ''}</b>
-              <span className="lo-tip" data-raw="1" aria-hidden>
-                <strong>{name}</strong>
-                <small>
-                  {(en ? 'Rank ' : '等级 ') + n.rank + ' / ' + n.max}
-                  {' · '}
-                  {(en ? 'Tier ' : '第 ') + (n.row + 1) + (en ? '' : ' 层')}
-                </small>
-              </span>
-            </>
-          )
-          const style = { left: n.col * CELL, top: n.row * CELL }
-          return window.lens ? (
+          return (
             <button
               key={n.node}
-              className={'lo-node' + state + edge}
-              style={style}
+              type="button"
+              className={'lo-node' + state}
+              style={{ left: n.col * CELL, top: n.row * CELL }}
               aria-label={label}
+              data-spell={n.spell}
               tabIndex={n.rank ? 0 : -1}
-              onClick={() => window.lens?.reference('spell=' + n.spell)}
+              {...events}
+              onClick={window.lens ? () => window.lens?.reference('spell=' + n.spell) : events.onClick}
             >
-              {inner}
+              {src ? <img src={src} alt="" decoding="async" /> : <Network />}
+              <b>{n.rank ? n.rank + (n.max > 1 ? '/' + n.max : '') : ''}</b>
             </button>
-          ) : (
-            <span
-              key={n.node}
-              className={'lo-node' + state + edge}
-              style={style}
-              role="img"
-              aria-label={label}
-              tabIndex={n.rank ? 0 : -1}
-            >
-              {inner}
-            </span>
           )
         })}
       </div>
@@ -258,6 +250,17 @@ function SplitBar({ build }: { build: TalentBuild }) {
   )
 }
 
+export function PreviewMeta({ preview, en, reference }: { preview: PreviewItem; en: boolean; reference?: boolean }) {
+  return (
+    <small className="loot-meta">
+      {!preview.spell && qualities[preview.quality] && <span>{qualities[preview.quality][+en]}</span>}
+      {preview.slot && <span data-raw="1">{preview.slot}</span>}
+      {preview.level > 0 && <span>{en ? 'Item level ' : '物品等级 '}{preview.level}</span>}
+      {reference && window.lens && <span>{en ? 'Click for Wowhead' : '点击查看 Wowhead 资料'}</span>}
+    </small>
+  )
+}
+
 /** One member's worn gear and talents. Shared by the raid page and the replay drawer. */
 export function MemberLoadoutView({
   m,
@@ -269,6 +272,9 @@ export function MemberLoadoutView({
   compact?: boolean
 }) {
   const { actor, gear, build } = m
+  const openBest = useContext(OpenBest)
+  const suggested = useMemo(() => bestFor(actor), [actor])
+  const { trigger, tooltip } = useLootTooltip((preview) => <PreviewMeta preview={preview} en={en} reference />, actor)
   const a = actor.attributes
   const attrs: [string, string, number][] = a
     ? [
@@ -311,6 +317,11 @@ export function MemberLoadoutView({
                 </>
               ) : null}
             </small>
+            {openBest && suggested && (
+              <button className="lo-best" onClick={() => openBest(actor, suggested.id)}>
+                {en ? 'Compare BiS' : '对照 BiS'} <ChevronRight />
+              </button>
+            )}
             {gear.sets.map((s) => (
               <em key={s.id} title={en ? 'Set pieces worn' : '已穿戴的套装件数'}>
                 {(en ? s.en : s.zh || s.en) + ' ' + s.count + (s.size ? '/' + s.size : '')}
@@ -320,18 +331,18 @@ export function MemberLoadoutView({
           <div className="lo-doll">
             <div>
               {shown(paperDoll.left).map((i) => (
-                <Slot key={i} actor={actor} index={i} en={en} />
+                <Slot key={i} actor={actor} index={i} en={en} trigger={trigger} />
               ))}
             </div>
             <div>
               {shown(paperDoll.right).map((i) => (
-                <Slot key={i} actor={actor} index={i} en={en} />
+                <Slot key={i} actor={actor} index={i} en={en} trigger={trigger} />
               ))}
             </div>
           </div>
           <div className="lo-weapons">
             {paperDoll.weapons.map((i) => (
-              <Slot key={i} actor={actor} index={i} en={en} />
+              <Slot key={i} actor={actor} index={i} en={en} trigger={trigger} />
             ))}
           </div>
         </section>
@@ -361,7 +372,7 @@ export function MemberLoadoutView({
           </h4>
           <div className="lo-trees">
             {build.tabs.map((tab, i) => (
-              <Tree key={i} tab={tab} arrows={build.arrows} en={en} main={i === build.main} />
+              <Tree key={i} trigger={trigger} tab={tab} arrows={build.arrows} en={en} main={i === build.main} />
             ))}
           </div>
         </section>
@@ -370,6 +381,7 @@ export function MemberLoadoutView({
           {en ? 'No talents in the opening snapshot.' : '开战快照里没有这位成员的天赋。'}
         </p>
       )}
+      {tooltip}
     </div>
   )
 }

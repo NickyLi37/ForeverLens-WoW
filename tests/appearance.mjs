@@ -338,16 +338,27 @@ async function verifyLabels(resize) {
   assert.equal(await at('.pr-kpis small').innerText(), labels[4])
   await at('.pr-top .pr-action').click()
   await at('.record-tabs .loadout').click()
-  const slots = p.locator('.lo-doll .lo-slot[title]')
+  const slots = p.locator('.lo-doll .lo-slot[data-item]')
   assert.ok(await slots.count())
   assert.ok(
     await slots.evaluateAll((items) =>
       items.every(
-        (el) => el.title.startsWith(el.querySelector('b').innerText) && /#\d+/.test(el.title),
+        (el) => el.getAttribute('aria-label').startsWith(el.querySelector('b').innerText) &&
+          el.getAttribute('aria-label').includes('#' + el.dataset.item),
       ),
     ),
     'Gear tooltips must preserve the displayed item name and ID',
   )
+  for (const target of [slots.first(), at('.lo-weapons [data-item]'), at('.lo-node.full, .lo-node.some')]) {
+    await target.hover()
+    const preview = p.locator('.loot-tooltip')
+    await preview.waitFor()
+    assert.ok((await preview.locator('.loot-tip-lines').innerText()).trim())
+    assert.equal(await preview.locator('.loot-tip-head small').innerText(),
+      '#' + await target.evaluate((el) => el.dataset.spell || el.dataset.item))
+    await p.keyboard.press('Escape')
+    await preview.waitFor({ state: 'detached' })
+  }
   await p.evaluate(() => {
     navigator.clipboard.writeText = async () => {
       throw Error('Clipboard blocked')
@@ -367,6 +378,10 @@ async function verifyLabels(resize) {
   await p.evaluate(() => {
     delete navigator.clipboard
   })
+  await at('.lo-best').click()
+  await at('.best-hero aside').waitFor()
+  assert.match(await at('.best-hero aside b').innerText(), /^\d+\s*\/\s*1[67]$/)
+  await at('nav [data-page=summary]').click()
   await at('.record-tabs .damage').click()
   await verifyAssistant()
 }
@@ -608,7 +623,7 @@ async function verifyWorkspace() {
       'Page overflow at ' + width,
     )
     const nav = at('.workspace-header nav')
-    assert.equal(await nav.locator('button').count(), 6)
+    assert.equal(await nav.locator('button').count(), 7)
     assert.ok(
       await nav.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       'Navigation cropped at ' + width,
@@ -649,7 +664,7 @@ async function verifyWorkspace() {
   assert.equal(await at('.lang-btn').inputValue(), lang)
   await at('.rail-toggle').click()
   await at('[data-layout=wide] .home-recent').waitFor()
-  for (const height of [690, 768, 850, 900, 1024]) {
+  for (const height of [690, 730, 768, 800, 801, 850, 900, 904, 955, 1024]) {
     await p.setViewportSize({ width: 1500, height })
     assert.ok(
       await at('.workspace-rail').evaluate((el) => el.scrollHeight <= el.clientHeight + 2),
@@ -659,6 +674,39 @@ async function verifyWorkspace() {
   await at('nav [data-page=summary]').press('ArrowDown')
   assert.ok(await focused('nav [data-page=battle]'))
   await at('nav [data-page=battle]').press('End')
+  assert.ok(await focused('nav [data-page=best]'))
+  await p.keyboard.press('Enter')
+  await at('.best-row').waitFor()
+  assert.equal(await p.locator('.best-classes button').count(), 9)
+  await verifyCorners('BiS')
+  for (const width of [1300, 1024, 920, 641, 412, 320, 1500]) await resize(width)
+  await p.keyboard.press('Control+k')
+  assert.ok(await focused('.best-search input'))
+  await at('.best-search input').fill('#279028')
+  const shoulder = at('[data-best="280897"] .best-gear')
+  await shoulder.hover()
+  await at('.loot-tip-lines').waitFor()
+  assert.match(await at('.loot-tip-lines').innerText(), /335/)
+  await p.keyboard.press('Escape')
+  await at('.loot-tooltip').waitFor({ state: 'detached' })
+  await at('[data-best="280897"] [data-drop="279028"]').click()
+  await at('.loot-match [data-item="279028"]').waitFor()
+  assert.equal(await at('.journal-search input').inputValue(), 'item:279028')
+  await at('.workspace-back').click()
+  assert.equal(await at('.best-search input').inputValue(), '#279028')
+  await at('.best-classes [data-class="1484"]').click()
+  assert.equal(await p.locator('.best-switch [data-profile]').count(), 4)
+  await at('.best-classes [data-class="1485"]').click()
+  await at('[data-profile="hunter/survival"]').click()
+  await at('.best-switch [role="group"]:last-child button:last-child').click()
+  await at('.best-side select').selectOption('horde')
+  await at('.best-search input').fill('#272105')
+  await at('[data-best="272105"]').waitFor()
+  assert.equal(await p.locator('[data-best="271955"]').count(), 0)
+  await at('.best-search input').fill('')
+  await at('.best-side select').selectOption('alliance')
+  await at('.brand-home').click()
+  await at('nav [data-page=best]').press('ArrowUp')
   assert.ok(await focused('nav [data-page=journal]'))
   await p.keyboard.press('Enter')
   await at('.journal-search input').waitFor()

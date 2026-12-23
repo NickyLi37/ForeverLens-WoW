@@ -138,6 +138,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
     'LICENSE',
     'package.json',
     'src/guides/sources.json',
+    'src/gear/best.json',
     'dist/ForeverLens.html',
     'dist/Brief.html',
     'desktop/brand.ico',
@@ -160,7 +161,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
       'zoom',
     ].map((n) => 'desktop/' + n + '.cjs'),
   ]
-  const dirs = ['src', 'src/guides', 'dist', 'licenses', 'desktop']
+  const dirs = ['src', 'src/guides', 'src/gear', 'dist', 'licenses', 'desktop']
   assert.deepEqual(files.sort(), expected.concat(dirs).sort(), 'Unexpected ASAR member list')
   for (const path of expected) {
     if (path !== 'package.json')

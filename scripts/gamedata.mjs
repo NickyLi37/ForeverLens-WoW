@@ -13,9 +13,9 @@ import { fileURLToPath } from 'node:url'
 import { lootData, lootRow } from '../src/lootData.ts'
 import hotfixes from './gear-icons.json' with { type: 'json' }
 
-export const FOREVER = '1.60.1.71542'
+export const FOREVER = '1.60.1.71619'
 export const ERA = '1.15.9.71313'
-export const SIMS = 'a7ab36f97602f194a3e91378d6ad7e82f8ed7527'
+export const SIMS = 'a42b7bb5e82250186464ae97cd7f3c331a883801'
 const cache = process.env.FL_GAMEDATA || '.cache/gamedata'
 const exists = (file) =>
   access(file).then(
@@ -149,7 +149,7 @@ async function buildItems() {
       s = simsItem.get(id),
       e = era.get(id)
     const drop = lootRow(+id)
-    const en = (drop?.[2] || a?.Display_lang || s?.name || e?.Display_lang || '').trim()
+    const en = (drop?.[2] || hotfixes.english?.[id] || a?.Display_lang || s?.name || e?.Display_lang || '').trim()
     if (!en || /^(?:Monster - Item,|Template Item$|\[?DNT\]? )/i.test(en)) continue
     // A Classic Era translation is only reused while the English name still matches.
     let zh = a ? nowZh.get(id)?.Display_lang || '' : ''
@@ -158,7 +158,7 @@ async function buildItems() {
     if (zh === en || !/\p{Script=Han}/u.test(zh)) zh = ''
     // Use the same hotfix-adjusted names and appearances as the boss journal.
     if (drop) zh = drop[1] || ''
-    else zh ||= hotfixes.names[id] || ''
+    else zh = hotfixes.names[id] || zh
     const quality = +(drop?.[4] ?? a?.OverallQualityID ?? s?.quality ?? e?.OverallQualityID ?? 1)
     const icon =
       drop?.[8] ||
@@ -214,7 +214,8 @@ async function buildEnchants(sims) {
     const name = fill(row.Name_lang, row)
     if (!name) continue
     const local = fill(cn.get(row.ID)?.Name_lang || '', row)
-    out.push([+row.ID, /\p{Script=Han}/u.test(local) ? local : '', name, source.get(row.ID) || ''])
+    const labels = hotfixes.enchantLabels[row.ID] ?? [/\p{Script=Han}/u.test(local) ? local : '', name]
+    out.push([+row.ID, ...labels, source.get(row.ID) || ''])
   }
   out.sort((a, b) => a[0] - b[0])
   console.log('enchants', out.length)

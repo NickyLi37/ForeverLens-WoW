@@ -5,6 +5,12 @@ import { spellAlias } from './locale.ts'
 import { supplyAliases } from './supplyCatalog.ts'
 import { eventTextMatcher } from './playerNames.ts'
 
+// Forever hotfix 2026-12-18. A camp aura can remain visible while a
+// competing non-camp buff suppresses its bonus. These are the aura IDs,
+// not the camp objects or the generic Camping state.
+const campAuras = new Set([1229513, 1229519, 1229718, 1230098, 1230124, 1230164, 1230172, 1230587, 1230653])
+export const campingAura = (id?: number) => id !== undefined && campAuras.has(id)
+
 export type Effect = {
   key: string
   aura: Span['aura']
@@ -47,6 +53,7 @@ export function effectsFor(f: Fight, r: Roster, scope: LensScope, query: string)
         name,
         id ? '#' + id : '',
         spellAlias(name, id),
+        campingAura(id) ? '露营 露營 camping' : '',
         ...(supplyAliases[id || 0] || []),
         r.name(src),
         r.name(dst),

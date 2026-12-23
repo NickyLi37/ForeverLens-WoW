@@ -3,7 +3,7 @@
 import type { Actor } from './model.ts'
 import { currentLocale } from './locale.ts'
 import { lootRow } from './lootData.ts'
-import { localizedLootName } from './lootCache.ts'
+import { localizedLootName, provisionalLootName } from './lootCache.ts'
 import { traditional } from './traditional.ts'
 import itemData from './gear/items.json' with { type: 'json' }
 import enchantData from './gear/enchants.json' with { type: 'json' }
@@ -60,7 +60,7 @@ export function item(id: number): Item | undefined {
 export function itemName(id: number, english: boolean) {
   const locale = english ? 'en' : currentLocale() === 'zh-TW' ? 'zh-TW' : 'zh-CN'
   const local = lootRow(id)
-  if (local) return localizedLootName(local, locale) ?? '#' + id
+  if (local) return localizedLootName(local, locale) ?? provisionalLootName(id, locale) ?? local[2]
   const it = item(id)
   // Here 里 spells a foreign name, except in a lining (衬里) and in 表里.
   if (it?.zh && locale === 'zh-TW') return traditional(it.zh).replace(/(?<![襯表])裡/g, '里')
@@ -72,9 +72,13 @@ export function enchant(id: number): { zh: string; en: string; source: string } 
   const row = enchantIndex.get(id)
   return row && { zh: row[1] as string, en: row[2] as string, source: row[3] as string }
 }
-export function enchantName(id: number, english: boolean) {
+export function enchantName(id: number, english: boolean, locale = currentLocale()) {
   const e = enchant(id)
-  return e ? (english ? e.en : e.zh || e.en) : '#' + id
+  if (!e) return '#' + id
+  const text = english ? e.en : e.zh || e.en
+  // Item suffixes have no numeric value in COMBATANT_INFO.
+  const label = text.replace(/\+\$i /g, '') + (text.includes('$i') ? (english ? ' (variable)' : '（数值浮动）') : '')
+  return !english && locale === 'zh-TW' ? traditional(label) : label
 }
 
 export const slots: { zh: string; en: string }[] = [

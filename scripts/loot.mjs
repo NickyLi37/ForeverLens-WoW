@@ -35,7 +35,7 @@ function name(text, id) {
 }
 export function validateLoot(data = lootData, refs = sources, localized = languages) {
   const artwork = JSON.parse(readFileSync(new URL('../art/manifest.json', import.meta.url)))
-  assert.equal(data.build, '1.60.1.71542')
+  assert.equal(data.build, '1.60.1.71619')
   assert.equal(data.build, refs.build)
   assert.equal(data.date, refs.date)
   assert.match(refs.cache, /^[0-9a-f]{64}$/)
@@ -63,7 +63,7 @@ export function validateLoot(data = lootData, refs = sources, localized = langua
         || (i === 1 && origin === 'd' && positive(record))
         || (i !== 1 && ['n', 's', 'r'].includes(origin) && positive(record))
         || (i !== 1 && ['c', 't'].includes(origin) && record === id)
-        || (i === 0 && origin === 'w' && record === id), 'Bad reference ' + id)
+        || (i === 0 && ['w', 'g'].includes(origin) && record === id), 'Bad reference ' + id)
       name(text, id)
       if (i !== 1) assert.match(text, /\p{Script=Han}/u, String(id))
     }

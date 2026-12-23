@@ -65,7 +65,7 @@ SLOTS = {0:"NON_EQUIP_IGNORE", 1:"HEAD", 2:"NECK", 3:"SHOULDER", 5:"CHEST", 6:"W
          25:"THROWN", 26:"RANGEDRIGHT", 28:"RELIC"}
 
 
-def launch(runtime, language='zhTW', build='71542', db=None, project=18):
+def launch(runtime, language='zhTW', build='71619', db=None, project=18):
     lua = runtime(unpack_returned_tuples=True)
     g = lua.globals()
     g.build, g.language, g.WOW_PROJECT_ID, g.ForeverLensProbeDB = build, language, project, db

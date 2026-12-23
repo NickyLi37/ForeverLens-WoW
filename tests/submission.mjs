@@ -44,7 +44,7 @@ try {
   }))
   await page.goto(start.href)
   assert.equal(await page.locator('html').getAttribute('data-art-profile'), 'full')
-  assert.equal(await page.locator('#scenes button').count(), 8)
+  assert.equal(await page.locator('#scenes button').count(), 10)
   assert.doesNotMatch(await page.locator('body').innerText(), /示意图标|illustrative icons/i)
   assert.equal(await page.locator('#package').getAttribute('href'), zip)
   assert.equal(await page.locator('#hash').innerText(), sha)
@@ -67,7 +67,7 @@ try {
       if (i && lang === 1) assert.match(fields[0], /你好/)
       await page.locator('.field button').first().click()
       assert.equal(await page.evaluate(() => window.copied), fields[0])
-      for (let scene = 0; scene < 8; scene++) {
+      for (let scene = 0; scene < 10; scene++) {
         await select('scenes', scene)
         const picture = page.locator('#picture')
         const image = await picture.getAttribute('src')
@@ -85,9 +85,13 @@ try {
   await page.keyboard.press('ArrowRight')
   assert.match(await page.locator('#download').getAttribute('href'), /dark-logs\.png$/)
   await page.locator('#next').click()
+  assert.match(await page.locator('#large').getAttribute('src'), /dark-best\.png$/)
+  await page.keyboard.press('ArrowRight')
+  assert.match(await page.locator('#large').getAttribute('src'), /dark-talents\.png$/)
+  await page.keyboard.press('ArrowRight')
   assert.match(await page.locator('#large').getAttribute('src'), /dark-overview\.png$/)
   await page.keyboard.press('ArrowLeft')
-  assert.equal(await page.locator('#count').innerText(), '8 / 8')
+  assert.equal(await page.locator('#count').innerText(), '10 / 10')
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#photo').isVisible(), false)
   assert.equal(await page.evaluate(() => document.activeElement.id), 'zoom')
@@ -162,7 +166,7 @@ try {
     }
   }
   assert.deepEqual(errors, [])
-  console.log('PASS offline publishing kit, 4 platforms, 3 languages, 24 images, 45 gear tooltips, 9 widths, copy and blocked fallback')
+  console.log('PASS offline publishing kit, 4 platforms, 3 languages, 30 images, 45 gear tooltips, 9 widths, copy and blocked fallback')
 } finally {
   await browser.close()
 }

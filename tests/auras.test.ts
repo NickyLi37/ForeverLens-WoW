@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { raidLog } from './fixture.ts'
 import { parseLog } from '../src/parser.ts'
 import { roster } from '../src/analysis.ts'
-import { activeAt, effectsFor, intervalsByMember, spansFor, stackAt } from '../src/auras.ts'
+import { activeAt, campingAura, effectsFor, intervalsByMember, spansFor, stackAt } from '../src/auras.ts'
 import { abilityMatch, isMelee } from '../src/abilityNames.ts'
 import { analyze, auraOrigin, defaults } from '../src/insights.ts'
 import { teamSupplies } from '../src/supplies.ts'
@@ -208,4 +208,14 @@ test('光环查询在移除点和生效点不产生零时长覆盖，同一编�
   assert.equal(analyze(sample, r, query).lines.length, 2)
   assert.equal(analyze(sample, r, { ...query, from: 5, to: 7 }).lines.length, 0)
   assert.equal(analyze(sample, r, { ...query, from: 2, to: 5 }).total.coverage, 3)
+})
+
+test('露营光环仍按原始持续时间记录，搜索不混入摆放技能或其他同名法术', () => {
+  for (const id of [1229513, 1229519, 1229718, 1230098, 1230124, 1230164, 1230172, 1230587, 1230653])
+    assert.equal(campingAura(id), true)
+  for (const id of [undefined, 1308027, 1307229, 25894]) assert.equal(campingAura(id), false)
+  const camp = parseLog(raidLog().replaceAll('90003', '1230587'), 'sample.txt').fights[0]
+  const [row] = effectsFor(camp, roster(camp, true), 'all', '露营')
+  assert.equal(row.id, 1230587)
+  assert.equal(row.periods.length, 1)
 })

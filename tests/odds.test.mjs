@@ -4,7 +4,7 @@ import test from 'node:test'
 import { beside, gearPerKill, report, table, target, text } from '../scripts/odds.mjs'
 import { catalog } from '../src/catalog.ts'
 import { lootData, lootRow } from '../src/lootData.ts'
-import { bossLoot, isShared, recipeRate } from '../src/loot.ts'
+import { bossLoot, isShared, rateNote, recipeRate } from '../src/loot.ts'
 import { chance, odds, percent } from '../src/odds.ts'
 
 const counts = JSON.parse(readFileSync(new URL('../scripts/odds-counts.json', import.meta.url), 'utf8')).bosses
@@ -85,15 +85,40 @@ test('没有可靠记录的首领和物品留空，同场的两名首领各掷�
   // No kill of the first two is on record, and Theldren's three left nothing from his list.
   for (const [boss, pieces] of [[2794, 3], [3504, 2], [3758, 4]])
     assert.deepEqual(rates(boss), Array(pieces).fill(undefined))
-  // Princess Theradras drops one of two pieces and one of the other five.
-  assert.deepEqual(rates(429).sort(), [...Array(5).fill('20%'), '50%', '50%'])
+  // The ring/bracers pool is independent of the disputed five-piece pool.
+  assert.deepEqual(rates(429).sort(), ['50%', '50%', ...Array(5).fill(undefined)])
+  for (const id of [243, 2791, 3479, 429, 2807]) {
+    assert.equal(odds.bosses[id].uncertain, true)
+    assert.match(rateNote(id, false), /暂不标注/)
+  }
+  for (const id of [274608, 274609, 274610])
+    assert.equal(chance(odds.bosses[3479], id, true), undefined)
+  assert.ok(chance(odds.bosses[3479], 271718, true))
+  assert.ok(chance(odds.bosses[2812], 16716, true) > 0)
+  assert.equal(chance(odds.bosses[2807], 16722, true), undefined)
   // One hat and two bows in 35 kills say too little against five equal pieces.
   assert.deepEqual(rates(343), Array(5).fill('20%'))
   // Nobody knows how often the start of the legendary quest drops. The others share both pieces.
   const nythus = bossLoot(3348, 'en').filter((item) => equipment(item.id))
   assert.deepEqual(nythus.filter((item) => !item.rate).map((item) => item.id), [266151])
   assert.ok(Math.abs(sum(nythus.map((item) => chance(odds.bosses[3348], item.id, true) ?? 0)) - 200) < 1)
-  assert.deepEqual([447, 450, 600].map((boss) => recipeRate(boss)), ['17%', '31%', '31%'])
+  assert.deepEqual([447, 450, 600].map((boss) => recipeRate(boss)), ['17%', '30%', '30%'])
+})
+
+test('通灵学院、共享配方和低样本场次不冒充必掉', () => {
+  assert.match(rateNote(2808, false), /估算.*21.*65/)
+  assert.match(rateNote(229, true), /Small sample/)
+  for (const id of [2799, 3676]) assert.ok(bossLoot(id).every((r) => !r.rate))
+  assert.notEqual(bossLoot(2810).find((x) => x.id === 273125).rate, '100%')
+  for (const id of [450, 600]) {
+    const rows = bossLoot(id).filter(isShared)
+    const each = Math.round((1 - (1 - report.recipe / rows.length) ** 2) * 1000) / 10
+    assert.ok(rows.length > 1 && rows.every((x) => x.rate === percent(each)))
+    assert.ok(each > odds.bosses[id].recipe / rows.length)
+  }
+  for (const { encounter } of catalog)
+    for (const item of bossLoot(encounter))
+      if (['quest', 'mount', 'tribute'].includes(item.source)) assert.equal(item.rate, undefined)
 })
 
 test('插件里的几率与桌面端相同', () => {

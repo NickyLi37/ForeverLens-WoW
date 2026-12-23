@@ -1,6 +1,6 @@
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react'
 import { BookOpenText, ChevronRight, Package, PackageOpen } from 'lucide-react'
-import { groupItems, isShared, recipeRate, type LootGroup, type LootItem } from './loot.ts'
+import { groupItems, isShared, rateNote, recipeRate, type LootGroup, type LootItem } from './loot.ts'
 import { currentLocale } from './locale.ts'
 import { loadClientNames } from './lootCache.ts'
 import { lootData, lootRow, zoneKinds } from './lootData.ts'
@@ -65,6 +65,7 @@ function LootMeta({ en, item }: { en: boolean; item: LootItem }) {
           {sources[source][+en]}
         </span>
       )}
+      {item.rate && <span className="loot-tip-rate">{en ? 'Estimated ' : '估算掉率 '}{item.rate}</span>}
       {shared && source !== 'recipe' && (
         <span className="loot-shared">{en ? 'Several bosses' : '多首领掉落'}</span>
       )}
@@ -231,6 +232,7 @@ function Drops({
   const others = matched ? items.filter((item) => !matched(item)) : []
   const recipes = !matched && filter === 'all' ? rows.filter(isShared) : []
   const folded = folds(recipes)
+  const note = rateNote(encounter, en)
   return (
     <div className="journal-loot">
       {!items.length ? (
@@ -240,6 +242,7 @@ function Drops({
         </div>
       ) : (
         <>
+          {note && <p className="loot-estimate">{note}</p>}
           {canFilter && (
             <div className="loot-groups" role="group" aria-label={en ? 'Filter drops' : '筛选掉落'}>
               {groups.map(([key, text]) => {

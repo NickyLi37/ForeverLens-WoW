@@ -153,7 +153,11 @@ local function readItem(p, id, data, locked)
         elseif F.locale == "zhTW" then name = F.text(data[5])
         elseif F.locale == catalogLocale then name = F.text(data[6]) end
     end
+    if not name then name = F.text(F.provisional[id]) end
     local icon = info and info.icon or data and data[1]
+    if type(icon) == "string" then
+        return name, icon, rarity[data[2]] or "text", p.native and not p.waiting[id] and not p.denied[id]
+    end
     return name, icon and icon > 0 and icon or 134400, rarity[data and data[2]] or "text",
         p.native and not p.waiting[id] and not p.denied[id]
 end
@@ -178,23 +182,20 @@ local function share(b)
     link = ok and F.plain(link)
     if type(link) == "string" and link:find("|Hitem:" .. id, 1, true) then pcall(insert, link) end
 end
-function pane.create(parent)
-    local p = K.frame("Frame", parent, 0, 0, 623, 444)
-    ui.loot = p
+-- Both catalogues share the same bounded request and hover behavior.
+pane.read = readItem
+function pane.language(p)
+    local client = clientLocale()
+    if p.locale ~= F.locale or p.client ~= client then
+        p.locale, p.client, p.native = F.locale, client, client == F.locale
+        p.cache, p.probe, p.denied, p.boss = {}, {}, {}, nil
+    end
+end
+function pane.prepare(p)
     p.rows, p.cache, p.retry, p.probe, p.denied, p.waiting, p.checked = {}, {}, {}, {}, {}, {}, {}
     p.page = 0
     p:SetScript("OnEvent", loaded)
     p:SetScript("OnHide", stop)
-    p.face = K.icon(p, 12, 8, 32)
-    p.title = K.elide(K.text(p, 52, 6, 300, 19, "", 15))
-    p.filter = K.segment(p, 0, 8, 22, {T("全部","All"), T("装备","Gear"), T("其他","Other")}, function(i)
-        local mode = i == 2 and "gear" or (i == 3 and "other" or nil)
-        if p.mode == mode then return end
-        p.mode, p.page = mode, 0
-        F.draw()
-    end)
-    K.put(p.filter, p, 611-p.filter.width, 13)
-    p.empty = K.text(p, 60, 180, 500, 40, T("还没有这个首领的掉落资料。","No loot listed for this boss yet."), 13, "muted", "CENTER", true)
     local function inspect(b)
         if p.locale ~= F.locale or p.client ~= clientLocale() then F.draw() end
         local id = b.itemID
@@ -213,9 +214,26 @@ function pane.create(parent)
             if p.waiting[b.itemID] then b.inspect = nil end
         end
     end
+    return inspect, loadDetails
+end
+function pane.create(parent)
+    local p = K.frame("Frame", parent, 0, 0, 623, 444)
+    ui.loot = p
+    local inspect, loadDetails = pane.prepare(p)
+    p.face = K.icon(p, 12, 8, 32)
+    p.title = K.elide(K.text(p, 52, 6, 300, 19, "", 15))
+    p.filter = K.segment(p, 0, 8, 22, {T("全部","All"), T("装备","Gear"), T("其他","Other")}, function(i)
+        local mode = i == 2 and "gear" or (i == 3 and "other" or nil)
+        if p.mode == mode then return end
+        p.mode, p.page = mode, 0
+        F.draw()
+    end)
+    K.put(p.filter, p, 611-p.filter.width, 13)
+    p.empty = K.text(p, 60, 180, 500, 40, T("还没有这个首领的掉落资料。","No loot listed for this boss yet."), 13, "muted", "CENTER", true)
     for i = 1, size do
         local b = K.button(p, 12+((i-1)%columns)*306, 50+math.floor((i-1)/columns)*36, 293, 36, "", share, nil, "plain")
-        b.found = K.block(b, 0, 0, 293, 35, "pick")
+        if math.floor((i-1)/columns)%2 == 0 then K.block(b, 0, 0, 293, 35, "panel", "BACKGROUND", .78) end
+        b.found = K.block(b, 0, 0, 293, 35, "pick", "BORDER")
         b.side = K.block(b, 0, 0, 2, 35, "accent", "ARTWORK")
         b.rule = K.line(b, 0, 35, 293)
         b.tipSide, b.loadDetails = "ANCHOR_LEFT", loadDetails
@@ -227,7 +245,9 @@ function pane.create(parent)
         K.font(b.caption, 13)
         K.elide(b.caption)
         b.detail = K.elide(K.text(b, 41, 19, 190, 15, "", 12, "muted"))
-        b.rate = K.text(b, 236, 0, 52, 36, "", 15, "text", "RIGHT")
+        b.rate = K.text(b, 234, 0, 54, 33, "", 15, "gold", "RIGHT")
+        b.track = K.block(b, 243, 29, 45, 2, "line", "ARTWORK")
+        b.portion = K.block(b, 243, 29, 45, 2, "gold", "OVERLAY")
         b.arrow = K.glyph(b, "next", 0, 13, 10, "faint")
         p.rows[i] = b
     end
@@ -238,6 +258,7 @@ function pane.create(parent)
         F.draw()
     end
     p.prev = K.iconButton(p, 519, 415, 22, "prev", function() move(-1) end, nil, "control")
+    p.method = K.elide(K.text(p, 13, 415, 497, 22, "", 12, "muted"))
     p.position = K.text(p, 543, 415, 44, 22, "", 12, "secondary", "CENTER")
     p.next = K.iconButton(p, 589, 415, 22, "next", function() move(1) end, nil, "control")
     K.wheel(p, function(delta) move(delta) end)
@@ -250,9 +271,9 @@ local function chance(odds, id, gear, recipes)
     if not odds then return "" end
     local p = odds[id]
     if p == nil and gear then p = odds.gear end
-    if p == nil and recipes and odds.recipe then p = odds.recipe/recipes end
+    if p == nil and recipes then p = odds.pattern end
     if not p then return "" end
-    return p < .95 and string.format("%.1f%%", p) or math.floor(p+.5) .. "%"
+    return (p < .95 or (p > 99 and p < 100)) and string.format("%.1f%%", p) or math.floor(p+.5) .. "%"
 end
 -- Who drops an item that no boss has. A creature without a verified name goes by its kind.
 local function dealers(rows)
@@ -267,6 +288,16 @@ function pane.render(p, boss, locked)
     local list = boss.stock or F.loot and F.loot[boss.encounter]
     local origin = boss.origin or F.lootSource and F.lootSource[boss.encounter]
     local odds = F.odds and F.odds[boss.encounter]
+    local method = ""
+    if odds and odds.uncertain then
+        method = T("估算掉率 · 部分物品的记录不足或冲突，暂不标注几率","Estimates · Inconclusive rates omitted")
+    elseif odds and odds.rolls and odds.rolls + odds.opened > 0 then
+        method = string.format(T("估算掉率  ·  掷骰 %d 场  ·  拾取 %d 次","Estimates  ·  %d group rolls  ·  %d loots"), odds.rolls, odds.opened)
+        if odds.rolls + odds.opened < 15 then method = method .. T("  ·  样本较少","  ·  Small sample") end
+    elseif odds and odds.gear then
+        method = T("每次击杀的估算掉率  ·  凭证按至少掉一件计算","Estimates per kill  ·  Chance of at least one token")
+    end
+    p.method:SetText(method)
     local found = ui.book.theirs and ui.book.theirs[boss] or ui.book.items
     if list ~= p.original or not p.gear then
         -- Partition once per encounter. The client may notify us once for
@@ -311,11 +342,7 @@ function pane.render(p, boss, locked)
     local count = list and #list or 0
     local page = math.max(0, math.min(p.page, math.ceil(count/size)-1))
     local offset = page*size
-    local client = clientLocale()
-    if p.locale ~= F.locale or p.client ~= client then
-        p.locale, p.client, p.native = F.locale, client, client == F.locale
-        p.cache, p.probe, p.denied, p.boss = {}, {}, {}, nil
-    end
+    pane.language(p)
     if p.boss ~= boss or p.pageShown ~= page or p.visibleList ~= list then
         stop(p)
         p.boss, p.pageShown, p.visibleList = boss, page, list
@@ -328,6 +355,9 @@ function pane.render(p, boss, locked)
         local id = list and list[offset+i]
         local fold = id == -1
         b.itemID, b.tip, b.inspect, b.fold = not fold and id or nil, nil, nil, fold
+        b.origin, b.summary = nil, nil
+        b.track:Hide()
+        b.portion:Hide()
         b:SetShown(id ~= nil)
         local hit = id and found and found[id] or false
         b.found:SetShown(hit)
@@ -355,6 +385,7 @@ function pane.render(p, boss, locked)
                 .. (tag and ("   ·   " .. tag) or "")
                 .. (slot and ("   ·   " .. slot) or "") .. (level and ("   ·   " .. level) or "")
             b.inspect = readable
+            b.summary = true
             b.icon:File(icon)
             K.fill(b.icon.edge, name and tone or "line")
             K.say(b.caption, text, name and tone or "faint")
@@ -367,7 +398,19 @@ function pane.render(p, boss, locked)
             K.put(b.caption, b, 41, #parts > 0 and 2 or 0, reach, #parts > 0 and 17 or 36)
             K.put(b.detail, b, 41, 19, reach, 15)
             K.say(b.detail, table.concat(parts, "  ·  "), source == "token" and "gold" or "muted")
-            b.rate:SetText(chance(odds, id, gear, source == "recipe" and p.recipes))
+            local rate = chance(odds, id, gear, source == "recipe" and p.recipes)
+            b.rate:SetText(rate)
+            local value = tonumber(rate:match("[%d%.]+") or "")
+            if value and value > 0 then
+                b.track:Show()
+                b.portion:Show()
+                b.portion:SetWidth(math.max(K.px(), 45*value/100))
+            end
+            b.origin = rate ~= "" and (T("估算","Est.") .. " " .. rate) or nil
+            if boss.encounter == 3490 then
+                b.origin = T("参与战斗后开启守望者的储物箱","Participants loot the Cache of the Wardens")
+                    .. (b.origin and "  ·  " .. b.origin or "")
+            end
         end
     end
     p.empty:SetShown(count == 0)

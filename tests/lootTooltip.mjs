@@ -214,8 +214,8 @@ try {
   await query.fill('物品：278990')
   await one('.loot-match .loot-trigger').hover()
   await tip.waitFor()
-  // Without a Chinese name the English one stands there, and the effect's name in Chinese.
-  assert.match(await tip.innerText(), /Left Tusk of Umbrinoth[^]*效果名：翁布里诺斯的左牙/)
+  assert.match(await tip.innerText(), /翁布里诺斯的左牙/)
+  assert.doesNotMatch(await tip.innerText(), /效果名：/)
   assert.deepEqual(errors, [])
   console.log(
     'PASS offline loot details, 3 languages, 2 themes, keyboard, mouse, touch and scrolling',

@@ -10,7 +10,7 @@ Auto-log raids and dungeons in game, check post-combat meters, deaths, interrupt
 
 [**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Setup-1.1.0-x64.exe) · [In-game Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Addon-1.1.0.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.1.0/ForeverLens-Offline-1.1.0.zip) · [1.1.0 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.1.0) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**1.1.0: update both the addon and the desktop app.** The addon has a new look and shows how often gear drops. The desktop app sums up the evening on one page. See the [changelog](CHANGELOG.md).
+**Version 1.2.0 is on main for playtesting.** The downloads above are the published 1.1.0 builds. Both apps now have [BiS lists, sources and gear previews](docs/BEST.md). Type /fl bis for all classes or /fl gear to check your equipment. See the [changelog](CHANGELOG.md).
 
 ![Home screen showing The Barrow Deeps, Hyjal Summit, Onyxia’s Lair, and dungeon sections](docs/screenshots/home-en.png)
 
@@ -57,6 +57,8 @@ Type `/fl demo` outside combat to test-drive the interface with sample data (typ
 - **Settings and commands**: Dark and light theme, 70%–135% scale, hidden member names (`/fl settings`), `/fl icon` for the minimap button, `/fl status` for the logging state, and `/fl reset` for the window position. Full reference in the [addon guide](docs/ADDON.md) (Chinese).
 
 ![In-game addon report overview](docs/screenshots/addon-en.png)
+
+![BiS targets and how to obtain each item, shown in the offline addon preview](docs/screenshots/addon-best-en.png)
 
 ## Desktop App & Offline Viewer
 
@@ -110,6 +112,8 @@ Available even before importing a log. Covers **3 raids (23 bosses) and 29 dunge
 ![Boss role guides in light theme](docs/screenshots/guide-en.png)
 
 ![Boss journal loot search with item tooltip](docs/screenshots/loot-en.png)
+
+![Marksmanship hunter gear and token hand-ins](docs/screenshots/best-en.png)
 
 ### 6. Pull Comparison
 

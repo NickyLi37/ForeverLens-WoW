@@ -38,11 +38,11 @@ test('掉落详情覆盖整张表，三种语言均可离线查看，且只渲�
 })
 test('缺物品名时写英文名，可按同版本效果名查询，提示中的效果名与物品名称分开', () => {
   const item = bossLoot(3488, 'zh-CN').find((row) => row.id === 278990)
-  assert.equal(item.name, 'Left Tusk of Umbrinoth')
+  assert.equal(item.name, '翁布里诺斯的左牙')
   assert.match(item.terms, /翁布里诺斯的左牙/)
   assert.match(lootTerms(3488), /奧里諾斯的左獠牙/)
-  assert.equal(lootDetails(item, 'zh-CN')[0].text, '效果名：翁布里诺斯的左牙')
-  assert.equal(lootDetails(item, 'zh-TW')[0].text, '效果名稱：奧里諾斯的左獠牙')
+  assert.doesNotMatch(lootDetails(item, 'zh-CN')[0].text, /效果名/)
+  assert.equal(lootDetails(bossLoot(3488, 'zh-TW').find((r) => r.id === 278990), 'zh-TW')[0].text, '效果名稱：奧里諾斯的左獠牙')
   assert.doesNotMatch(lootDetails({ id: 278990 }, 'en')[0].text, /Effect name/)
 })
 test('物品提示保留热修属性、武器速度、负值和触发条件，区分命中、爆击与评级', () => {
@@ -118,8 +118,8 @@ test('图鉴、客户端版本、来源表和打包的 Lua 数据完全一致', 
   assert.deepEqual(bossLoot(-1, 'en'), [])
   assert.equal(lootTerms(-1), '')
   const names = lootData.items
-  assert.deepEqual([1, 2, 3].map((i) => names.filter((r) => r[i]).length), [2035, 2038, 1994])
-  assert.deepEqual(names.filter((r) => !r[1]).map(([i]) => i), [249523, 278990, 280603])
+  assert.deepEqual([1, 2, 3].map((i) => names.filter((r) => r[i]).length), [2037, 2038, 1994])
+  assert.deepEqual(names.filter((r) => !r[1]).map(([i]) => i), [249523])
   for (const [id, cn, en, , rarity, , slot, , key, kind] of names) {
     assert.ok(![11743, 11768, 13148, 13175, 13950, 14543].includes(id))
     if (!slot || (kind !== 4 && kind !== 2)) continue
@@ -294,7 +294,7 @@ test('中文、英文和繁中以物品编号关联热修名称和图标', () =>
     assert.ok(!('best' in row) && !('bis' in row) && !('chance' in row))
   }
   const missing = bossLoot(3488, 'zh-TW').find((i) => i.id === 278990)
-  assert.equal(missing.name, 'Left Tusk of Umbrinoth')
+  assert.equal(missing.name, '奧里諾斯的左獠牙（暫譯）')
   assert.equal(missing.original, 'Left Tusk of Umbrinoth')
   assert.equal(missing.level, 72)
 })
@@ -316,5 +316,5 @@ test('本机物品名只能补同版本、同语言、同物品的空缺，错�
   assert.equal(nameRevision(), 1)
   assert.ok(lootTerms(3488).includes('測試物品'))
   assert.equal(bossLoot(3488, tw).find((r) => r.id === 278990).name, '測試物品')
-  assert.equal(bossLoot(3488, 'zh-CN').find((r) => r.id === 278990).name, 'Left Tusk of Umbrinoth')
+  assert.equal(bossLoot(3488, 'zh-CN').find((r) => r.id === 278990).name, '翁布里诺斯的左牙')
 })

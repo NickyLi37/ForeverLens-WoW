@@ -5,6 +5,7 @@ import {
   CalendarDays,
   ChartNoAxesCombined,
   CircleHelp,
+  Crown,
   Download,
   House,
   LibraryBig,
@@ -28,6 +29,7 @@ const entries = [
   ['review', '机制复盘', ShieldAlert],
   ['analysis', '数据分析', ChartNoAxesCombined],
   ['journal', '首领图鉴', LibraryBig],
+  ['best', 'BiS 配装', Crown],
 ] as const
 
 type Entry = (typeof entries)[number][0] | 'home'
@@ -110,8 +112,8 @@ export function WorkspaceRail({
   // Phones show the name under the icon, and so does the narrow rail.
   const below = layout === 'compact'
   const short = en
-    ? ['Night', 'Overview', 'Replay', 'Review', 'Analysis', 'Journal']
-    : ['今晚', '总览', '回放', '复盘', '分析', '图鉴']
+    ? ['Night', 'Overview', 'Replay', 'Review', 'Analysis', 'Journal', 'BiS']
+    : ['今晚', '总览', '回放', '复盘', '分析', '图鉴', 'BiS']
   const menu = useRef<HTMLDivElement>(null)
   function action(fn: () => void) {
     return () => {
@@ -226,13 +228,13 @@ export function WorkspaceRail({
               data-page={page}
               className={page === 'journal' ? 'home-journal' : undefined}
               aria-current={active === page ? 'page' : undefined}
-              disabled={!current && page !== 'journal'}
+              disabled={!current && page !== 'journal' && page !== 'best'}
               onClick={() => navigate(page)}
               title={label}
               aria-label={label}
             >
               <Icon />
-              <span>{small || below ? short[i] : label}</span>
+              <span>{layout === 'top' || below ? short[i] : label}</span>
             </button>
           ))}
         </nav>

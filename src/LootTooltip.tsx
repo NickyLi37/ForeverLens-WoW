@@ -8,12 +8,17 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { Package } from 'lucide-react'
-import { lootDetails } from './lootDetails.ts'
+import { lootDetails, type LootLine } from './lootDetails.ts'
 import type { LootItem } from './loot.ts'
 
+export type PreviewItem = LootItem & {
+  lines?: LootLine[]
+  spell?: boolean
+}
+export type PreviewTrigger = (item: PreviewItem) => ButtonHTMLAttributes<HTMLButtonElement>
 type Preview = {
   button: HTMLButtonElement
-  item: LootItem
+  item: PreviewItem
   mode: 'hover' | 'focus' | 'pinned'
 }
 
@@ -60,16 +65,18 @@ function place(box: HTMLElement, row: DOMRect) {
 
 // A single preview serves the matched list and the other drops. The delay on
 // leave lets the pointer cross the gutter and scroll or select the description.
-export function useLootTooltip(meta: (item: LootItem) => ReactNode) {
+export function useLootTooltip(meta: (item: PreviewItem) => ReactNode, scope?: unknown) {
   const id = useId()
   const tip = useRef<HTMLDivElement>(null)
   const timer = useRef<number>(undefined)
   const pending = useRef<HTMLButtonElement>(undefined)
+  const pendingRect = useRef<DOMRect>(undefined)
   const dismissed = useRef<HTMLButtonElement>(undefined)
   const [open, setOpen] = useState<Preview>()
   function cancel() {
     window.clearTimeout(timer.current)
     pending.current = undefined
+    pendingRect.current = undefined
   }
   function close() {
     cancel()
@@ -80,6 +87,10 @@ export function useLootTooltip(meta: (item: LootItem) => ReactNode) {
     if (open?.mode === 'hover') timer.current = window.setTimeout(close, 180)
   }
   useLayoutEffect(() => {
+    dismissed.current = undefined
+    close()
+  }, [scope])
+  useLayoutEffect(() => {
     const box = tip.current
     const row = open?.button.getBoundingClientRect()
     if (box && row) place(box, row)
@@ -89,8 +100,12 @@ export function useLootTooltip(meta: (item: LootItem) => ReactNode) {
     }
     function scroll(event: Event) {
       if (box?.contains(event.target as Node)) return
-      // Tab can scroll a newly focused row into view before the scroll event.
-      if (open && row && open.button.getBoundingClientRect().top === row.top) return
+      // A scroll event can arrive after the pointer has already landed on
+      // the newly visible row. Dismiss only if the target actually moved.
+      const anchor = pending.current ?? open?.button
+      const prior = pending.current ? pendingRect.current : row
+      const now = anchor?.getBoundingClientRect()
+      if (prior && now && now.top === prior.top && now.left === prior.left) return
       close()
     }
     function key(event: KeyboardEvent) {
@@ -146,7 +161,7 @@ export function useLootTooltip(meta: (item: LootItem) => ReactNode) {
     }
   }, [open])
 
-  function trigger(item: LootItem): ButtonHTMLAttributes<HTMLButtonElement> {
+  function trigger(item: PreviewItem): ButtonHTMLAttributes<HTMLButtonElement> {
     const active = open?.item === item
     return {
       'aria-describedby': active ? id : undefined,
@@ -167,6 +182,7 @@ export function useLootTooltip(meta: (item: LootItem) => ReactNode) {
         cancel()
         if (active) return
         pending.current = button
+        pendingRect.current = button.getBoundingClientRect()
         timer.current = window.setTimeout(() => {
           if (button.isConnected && button.matches(':hover'))
             setOpen({ button, item, mode: 'hover' })
@@ -215,7 +231,7 @@ export function useLootTooltip(meta: (item: LootItem) => ReactNode) {
         </div>
         {meta(item)}
         <div className="loot-tip-lines">
-          {lootDetails(item).map(({ text, right, tone, gap }, index) => (
+          {(item.lines ?? lootDetails(item)).map(({ text, right, tone, gap }, index) => (
             <div key={index} data-tone={tone} className={gap ? 'loot-tip-gap' : undefined}>
               <span data-raw="1">{text}</span>
               {right && <span data-raw="1">{right}</span>}

@@ -132,6 +132,10 @@ try {
     await at('.journal-search input').fill(lang === 'en' ? 'item:17075' : '物品：17075')
     await at('.journal-loot .loot-match [data-item="17075"]').waitFor()
     await shoot('loot', '.journal-loot img', false)
+    await click('header nav [data-page=best]')
+    await click('.best-classes [data-class="1485"]')
+    await click('.best-switch [data-profile="hunter/marksmanship"]')
+    await shoot('best', '.best-table [data-best="280897"]', false)
     await page.close()
   }
 } finally {

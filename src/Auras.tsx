@@ -22,7 +22,7 @@ import type { Query } from './finder.ts'
 import type { Roster } from './analysis.ts'
 import { nameColor, clock } from './analysis.ts'
 import { classIcon } from './art.ts'
-import { activeAt, effectsFor, intervalsByMember, spansFor, stackAt, type Effect } from './auras.ts'
+import { activeAt, campingAura, effectsFor, intervalsByMember, spansFor, stackAt, type Effect } from './auras.ts'
 import { auraOrigin, displayNames, type Span } from './insights.ts'
 import { language } from './locale.ts'
 
@@ -183,7 +183,7 @@ export function AuraPanel({ f, r, initial, back, seek, find, supplies }: Props) 
                 <span>
                   <b>{abilityName(it.name, it.id)}</b>
                   <small>
-                    <em>{typeName(it.aura)}</em>
+                    <em>{campingAura(it.id) ? tr('露营', 'Camping') : typeName(it.aura)}</em>
                     {it.id && ' · #' + it.id}
                   </small>
                 </span>
@@ -319,7 +319,10 @@ function EffectDetails({
     )
   }
   const mark = e.estimated ? '≈' : ''
-  const targetLabel = direct ? tr('覆盖率', 'Uptime') : tr('影响目标', 'Targets')
+  const camp = campingAura(e.id)
+  const targetLabel = direct
+    ? camp ? tr('光环覆盖', 'Aura uptime') : tr('覆盖率', 'Uptime')
+    : tr('影响目标', 'Targets')
   const targetValue = direct
     ? mark + coverage(e.longest, f.duration)
     : e.targets.size + (scope === 'team' ? ' / ' + r.team.length : '')
@@ -367,9 +370,15 @@ function EffectDetails({
           </div>
         ))}
       </div>
+      {camp && (
+        <p className="fl-camp-note">{tr(
+          '这里只统计露营光环的持续时间。同类非露营增益存在时，露营加成暂时为零，直到该增益消失。',
+          'This tracks aura uptime. Another source of the same buff suppresses the camping bonus until that buff ends.',
+        )}</p>
+      )}
       <div className="fl-lane-head">
         {direct ? (
-          <b>{tr('生效记录', 'Effect history')}</b>
+          <b>{camp ? tr('光环记录', 'Aura history') : tr('生效记录', 'Effect history')}</b>
         ) : (
           <div className="fl-kind">
             <button aria-pressed={!chronological} onClick={() => order(false)}>
