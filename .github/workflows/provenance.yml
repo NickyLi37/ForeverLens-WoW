@@ -1,8 +1,10 @@
 name: Build a version
 
 # Nothing here can write to the repository. Releases are made by hand from the uploaded files.
+# A release branch gets the same build before its tag, without the statement at the end.
 on:
   push:
+    branches: ['release-*']
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
@@ -25,11 +27,15 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - name: The tag names the version in package.json
+      - name: The tag or branch names the version in package.json
         shell: bash
-        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "$GITHUB_REF_NAME" = "v$version" || test "$GITHUB_REF_NAME" = "release-$version"
       - run: npm ci
       - run: node node_modules/electron/install.js
+      # The desktop of this machine has 1024 by 768, too little for the app's usual window.
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - run: npm run package
       # Starts the packaged app. release:full then finds the same files in the installer.
       - run: npm run verify:desktop
@@ -39,6 +45,15 @@ jobs:
           git config user.name 'github-actions'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
       - run: npm run release:full
+      # This machine has never seen the app. It gets the previous version first, as most people have it.
+      - name: Install, start and remove
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o previous.exe https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Setup-1.0.2-x64.exe
+          echo '2db184841f9cded204b965cf074253b1cf4700444d7f6e5293754169fd27ad7d  previous.exe' | sha256sum --check --strict
+          cd "$GITHUB_WORKSPACE"
+          node --experimental-strip-types tests/installer.mjs "$RUNNER_TEMP/previous.exe"
       # A release needs the build information and checksums of these very files. The probe is not published.
       - shell: bash
         run: |
@@ -56,6 +71,7 @@ jobs:
   attest:
     name: Provenance
     needs: build
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

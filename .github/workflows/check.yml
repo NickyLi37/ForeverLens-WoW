@@ -2,7 +2,7 @@ name: Check
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'release-*']
   pull_request:
 
 permissions:
@@ -61,6 +61,8 @@ jobs:
       - id: page
         shell: bash
         run: echo "sha256=$(sha256sum < dist/ForeverLens.html | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      # The desktop of this machine has 1024 by 768, too little for the app's usual window.
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - run: npm run smoke
 
   reproducible:

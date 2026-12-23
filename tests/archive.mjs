@@ -28,6 +28,7 @@ async function start() {
       ...(process.argv[2] ? [] : [process.cwd()]),
       '--test-hidden',
       '--test-quit',
+      ...(process.platform === 'win32' ? ['--force-device-scale-factor=1'] : []),
       '--user-data-dir=' + profile,
     ],
     timeout: 30000,

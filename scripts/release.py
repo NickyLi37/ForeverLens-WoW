@@ -94,7 +94,6 @@ def attach_probe(folder, version):
         "ForeverLensProbe/LICENSE": Path("LICENSE"),
         "ForeverLensProbe/README.md": Path("docs/PROBE.md"),
     })
-    return {"addon": output.name, "sha256": digest(output), "optional": True}
 
 
 def attach_submission(release, folder, version):
@@ -191,7 +190,7 @@ def build():
             "lockSha256": digest(Path("package-lock.json")),
         }
         if not args.desktop_only:
-            manifest["probe"] = attach_probe(folder, addon_version)
+            attach_probe(folder, addon_version)
         if args.submission:
             manifest["submission"] = attach_submission(release, folder, addon_version)
         (folder / "BUILD-INFO.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="ascii", newline="\n")

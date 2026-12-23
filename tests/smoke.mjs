@@ -15,7 +15,13 @@ const temp = await mkdtemp(path.join(tmpdir(), 'ForeverLens-check-'))
 const executablePath = path.resolve(process.argv[2] || electronPath).replace(/^[A-Z](?=:)/, (s) => s.toLowerCase())
 const app = await _electron.launch({
   executablePath,
-  args: [...(process.argv[2] ? [] : [process.cwd()]), '--test-hidden', '--user-data-dir=' + temp],
+  args: [
+    ...(process.argv[2] ? [] : [process.cwd()]),
+    '--test-hidden',
+    // Windows cuts a new window to the screen. At 125 % the usual one no longer fits on 1080p.
+    ...(process.platform === 'win32' ? ['--force-device-scale-factor=1'] : []),
+    '--user-data-dir=' + temp,
+  ],
   timeout: 30000,
 })
 if (process.platform === 'win32') console.log('Started', await app.evaluate(() => process.execPath))
@@ -448,7 +454,7 @@ try {
     }
     await nav('战斗总览')
     await click('.record-tabs .loadout')
-    await copies('.lo-copy', /^德利纳尔·歌木\n.*装等/)
+    await copies('.lo-copy', /^德利纳尔·歌木\r?\n.*装等/)
     await nav('机制复盘')
     await page.locator('.co-nav button').nth(2).click()
     await copies('.co-copy button', /演示·回响 · .*漏断/)

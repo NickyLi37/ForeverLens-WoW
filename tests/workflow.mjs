@@ -22,6 +22,7 @@ const mac = process.platform === 'darwin'
 const hotkeys = mac ? ['Command+Alt+9', 'Command+Alt+0'] : ['Control+Shift+F9', 'Control+Shift+F10']
 const executablePath = path.resolve(exe || electronPath)
 const args = [...(exe ? [] : [process.cwd()]), '--test-hidden', '--user-data-dir=' + profile]
+if (process.platform === 'win32') args.push('--force-device-scale-factor=1')
 if (process.env.FL_KEY_TEST === '1') args.push('--test-keys')
 let app, main, pocket
 const errors = []
@@ -598,9 +599,9 @@ try {
   // A saved ruling belongs to its pull, not to one reading of the log.
   await el('.lang-btn').selectOption('zh-CN')
   const watched = path.join(folder, 'WoWCombatLog-010526_000056.txt')
-  await writeFile(watched, exampleBattle())
+  await writeFile(watched, exampleBattle() + '\r\n')
   await click('.latest-pull')
-  await wait('h1:has-text("歌木")')
+  await wait('.when:has-text("19:47:34")')
   await click('nav button:has-text("机制复盘")')
   await click('.co-nav button:nth-child(2)')
   await click('.co-event-main')
