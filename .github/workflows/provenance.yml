@@ -1,0 +1,73 @@
+name: Build a version
+
+# Nothing here can write to the repository. Releases are made by hand from the uploaded files.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Installer, addon, offline page and source
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: The tag names the version in package.json
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - run: npm run package
+      # Starts the packaged app. release:full then finds the same files in the installer.
+      - run: npm run verify:desktop
+      - run: python -m pip install --only-binary lupa lupa==2.9
+      # Preflight wants a noreply address for commits. This run makes none.
+      - run: |
+          git config user.name 'github-actions'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+      - run: npm run release:full
+      # A release needs the build information and checksums of these very files. The probe is not published.
+      - shell: bash
+        run: |
+          mkdir kit
+          cp release/*-full/{BUILD-INFO.json,ForeverLens-{Setup,Addon,Offline,Source}-*} kit
+          grep -v ForeverLens-Probe- release/*-full/SHA256SUMS > kit/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ForeverLens
+          path: kit
+          if-no-files-found: error
+          compression-level: 0
+
+  # A job of its own, so that no build script can reach the right to sign.
+  attest:
+    name: Provenance
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ForeverLens
+          path: kit
+      - run: sha256sum --check --strict SHA256SUMS
+        working-directory: kit
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: kit/*

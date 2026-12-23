@@ -73,17 +73,18 @@ const allow = [
   /^(?:addon-(?:catalog|faces|icon|art)|build|demo|icon|package)\.mjs$/,
   /^demo\.d\.mts$/,
   /^\.github\/(?:ISSUE_TEMPLATE\/(?:bug_report|guide|loot)|pull_request_template)\.md$/,
-  /^src\/(?:desktop\.d\.ts|[A-Za-z][A-Za-z0-9_-]*\.(?:tsx?|mjs|css)|(?:abilities|consumables|en|spellVariants)\.json|guides\/(?:raids|dungeons|sources)\.json|gear\/(?:items|enchants|talents|loot|lootLocales|lootDetails)\.json)$/,
-  /^src\/locales\/(?:(?:raids-|dungeons-)?(?:deDE|esES|esMX|frFR|koKR|ptBR|ruRU)|zhTW|encounters|spells|guide-esMX)\.json$/,
+  /^\.github\/workflows\/(?:check|provenance)\.yml$/,
+  /^src\/(?:desktop\.d\.ts|[A-Za-z][A-Za-z0-9_-]*\.(?:tsx?|mjs|css)|(?:abilities|consumables|en|spellVariants)\.json|guides\/(?:raids|dungeons|sources)\.json|gear\/(?:items|enchants|talents|loot|lootLocales|lootDetails|odds)\.json)$/,
+  /^src\/locales\/(?:(?:raids-|dungeons-)?(?:deDE|esES|esMX|frFR|koKR|ptBR|ruRU)|zhTW|encounters|spells|guide-esMX|guide-spells-esMX)\.json$/,
   /^tests\/(?:[A-Za-z][\w-]*(?:\.test)?\.(?:ts|mjs)|addon\/(?:(?:run|preview|measure|probe)\.py|(?:mock|spec)\.lua))$/,
-  /^scripts\/(?:addon-locales\.mjs|locales\.mjs|loot\.mjs|loot-review\.mjs|loot-sources\.json|submission\.py|listing\.html|artwork\.mjs|gamedata\.mjs|gear-icons\.json|media\.mjs|preflight\.mjs|python\.mjs|verify-package\.mjs|release\.py)$/,
+  /^scripts\/(?:addon-locales\.mjs|data-check\.mjs|locales\.mjs|loot\.mjs|loot-review\.mjs|loot-sources\.json|odds\.mjs|odds-counts\.(?:mjs|json)|submission\.py|listing\.html|artwork\.mjs|gamedata\.mjs|gear-icons\.json|media\.mjs|preflight\.mjs|python\.mjs|reconcile\.mjs|verify-package\.mjs|release\.py)$/,
   /^desktop\/(?:[\w-]+\.(?:ts|cjs|mjs)|mark\.svg)$/,
   /^addon\/ForeverLens\/(?:[A-Z][A-Za-z]*\.lua|ForeverLens\.toc|LICENSE|NOTICE)$/,
   /^addon\/ForeverLensProbe\/(?:Probe\.lua|ForeverLensProbe\.toc)$/,
   /^art\/(?:profile\.mjs|manifest\.json|checksums\.json|banners\/(?:index|prompts)\.json|maps\/sources\.json)$/,
   artFile,
   /^licenses\/(?:ASSETS\.md|THIRD_PARTY\.md|WoWSims-MIT)$/,
-  /^docs\/(?:[A-Z]+\.md|screenshots\/(?:addon(?:-(?:overview|deaths|guide|loot))?|home|guide|loot|overview|member|replay|review|supplies)-(?:en|zh)\.png)$/,
+  /^docs\/(?:[A-Z]+\.md|screenshots\/(?:addon(?:-(?:overview|deaths|guide|loot))?|home|guide|loot|night|overview|member|replay|review|supplies)-(?:en|zh)\.png)$/,
 ]
 const checks = [
   [
@@ -99,7 +100,10 @@ const checks = [
   ],
   ['embedded auth', /https?:\/\/[^\s@/]+:[^\s@/]+@[^/\s]+/i],
   ['non-fixture player identifier', /\bPlayer-(?!(?:9001|9002|9900|0000)-)\d{2,}-[0-9a-f]{6,}\b/i],
-  ['personal log file', /WoWCombatLog-(?!(?:010126_235945|010226_000056)\.txt)\d{6}_\d{6}/i],
+  [
+    'personal log file',
+    /WoWCombatLog-(?!(?:010126_235945|010226_000056|010326_235945|010426_200000|010526_000056)\.txt)\d{6}_\d{6}/i,
+  ],
   ['encoded payload', /[a-zA-Z0-9+/=]{2048}/],
   ['local snapshot', /data-mode=["']private["']>[a-zA-Z0-9+/=]{16,}/],
 ]
@@ -131,9 +135,9 @@ const spelledColours = {
   'src/insights.css': 35,
   'src/journal.css': 24,
   'src/lens.css': 12,
-  'src/loadout.css': 30,
+  'src/loadout.css': 24,
   'src/modern.css': 7,
-  'src/playerReport.css': 94,
+  'src/playerReport.css': 92,
   'src/strategy.css': 13,
   'src/supplies.css': 4,
   'src/timeline.css': 6,
@@ -218,17 +222,19 @@ for (const { sha, file } of rows) {
 }
 assert.equal(pos, batch.length)
 const media = checkLibrary(files)
+let previews = 0
 for (const [lang, file] of [
   ['zh', 'README.zh-CN.md'],
   ['en', 'README.md'],
 ]) {
   const doc = files.get(file)
-  for (const key of ['addon', 'home', 'overview', 'member', 'replay', 'supplies', 'review', 'guide', 'loot']) {
+  for (const key of ['addon', 'home', 'night', 'overview', 'member', 'replay', 'supplies', 'review', 'guide', 'loot']) {
     const path = 'docs/screenshots/' + key + '-' + lang + '.png'
     assert.ok(files.has(path) && doc.includes('](' + path + ')'), 'Missing preview ' + path)
+    previews++
   }
 }
-console.log('PASS', media, 'reviewed game images and atlas, 18 full-art previews')
+console.log('PASS', media, 'reviewed game images and atlas,', previews, 'full-art previews')
 for (const file of [
   'LICENSE',
   'addon/ForeverLens/NOTICE',
@@ -290,7 +296,8 @@ for (const name of ['ForeverLens', 'ForeverLensProbe']) {
   const toc = files.get('addon/' + name + '/' + name + '.toc')
   assert.deepEqual(toc.match(/^## Version: .*$/gm), ['## Version: ' + pkg.addonVersion])
 }
-assert.ok(files.get('addon/ForeverLens/Copy.lua').includes('https://github.com/NickyLi37/ForeverLens-WoW/releases'))
+for (const [file, text] of files)
+  if (/^addon\/ForeverLens\/[^/]+\.lua$/.test(file)) assert.doesNotMatch(String(text), /https?:|github\.com/i, 'Addon platforms refuse links in ' + file)
 assert.equal(pkg.license, 'MIT')
 assert.equal(lock.version, pkg.version)
 assert.equal(lock.packages[''].version, pkg.version)

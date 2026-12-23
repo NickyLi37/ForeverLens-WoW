@@ -1,16 +1,16 @@
 # Release Checklist · 发布检查清单
 
-The public [repository](https://github.com/NickyLi37/ForeverLens-WoW) starts with the reviewed v1.0.0 tree. This document covers Windows x64, the offline web viewer and the two addon packages. Building any of them is local. Upload and platform review are separate steps.
+The public [repository](https://github.com/NickyLi37/ForeverLens-WoW) starts with the reviewed v1.0.0 tree. This document covers Windows x64, the offline web viewer and the addon. You can build all of them locally. A release takes its files from the [tag's own build](#build-and-provenance-on-github) on GitHub. Upload and platform review are separate steps.
 
 ## 1. Prepare the source tree
 
-1. The desktop version comes from `package.json` and its lockfile. In `package.json`, `addonVersion` tracks the addon TOCs, `Core.lua` and Store submissions independently. Check both numbers in release notes and download links. Regenerate shared catalog files if needed (see [Contributing](../CONTRIBUTING.md)).
+1. The desktop version comes from `package.json` and its lockfile. In `package.json`, `addonVersion` tracks the addon TOCs and `Core.lua` independently. Check both numbers in release notes and download links. When `addonVersion` changes, put the desktop version into `X-ForeverLens-Desktop` in the TOC: an older desktop app reads it from the installed addon and shows that a newer one exists. Leave that line alone in a desktop patch, because the app reports a changed file under the same addon version. Regenerate shared catalog files if needed (see [Contributing](../CONTRIBUTING.md)).
 2. Audit the staged diff, filenames, screenshots, licenses, and asset provenance with `git status --short`, `git diff --cached --check`, and `npm run preflight`. Preflight validates the staged allowlist, PNG metadata/dimensions, local markdown links, and common private-data patterns—treat it as a safety net, not a substitute for manual review.
 3. Build from a clean checkout with `art/manifest.json`, `art/checksums.json`, `art/raid-faces.tga`, map indices, and tracked game assets intact. Set `$env:FOREVERLENS_PROFILE = 'full'` for the entire build (no game installation is needed; never zip a dirty working tree).
 4. Run the full [test sequence](../TESTING.md), including Lua 5.1 & 5.4 addon tests, [supported languages](LOCALIZATION.md), both themes, packaged smoke/workflow tests, and payload verification. Review `npm audit` output, and re-run affected checks if anything changes.
-5. Test the NSIS installer under a disposable Windows account to verify existing combat logs and addons stay untouched, complete the in-game checks in [TESTING.md](../TESTING.md), and document known limitations honestly in the release notes.
+5. Complete the in-game checks in [TESTING.md](../TESTING.md) and document known limitations honestly in the release notes. If the packaging changed, run the [installation test](#3-publish-the-reviewed-files) with a local installer before you tag.
 
-Refresh the sixteen desktop captures with `npm run screenshots` and the two addon renders with `npm run preview:addon -- --docs` from the synthetic Full Art build. Review the images before staging. Use [the testing instructions](../TESTING.md) for the Lua environment.
+Refresh the sixteen desktop captures with `npm run screenshots` and the ten addon renders with `npm run preview:addon -- --docs` from the synthetic Full Art build. Review the images before staging. Use [the testing instructions](../TESTING.md) for the Lua environment.
 
 For a cross-built draft, isolate the Windows x64 Electron runtime from the host installation, verify its pinned checksum, and compare the unpacked app, embedded NSIS payload, demo and ZIP contents with the staged source. On a Mac the Windows runtime is read from `.cache/electron/win32-x64` or from `FL_ELECTRON_WIN`. Record which smoke tests ran on the host. Leave Windows execution and in-game checks marked pending until performed on those platforms.
 
@@ -18,14 +18,14 @@ For a cross-built draft, isolate the Windows x64 Electron runtime from the host 
 
 ## 2. Assemble a release kit
 
-For a desktop patch, run `npm run release:full -- --desktop-only` after building and testing. The `-desktop` folder contains the installer, source archive, build information and checksums. Compare the bundled addon files with the previous Addon ZIP, test the previous Store ZIP, and link to the unchanged downloads from their original tag. Keep both addon versions visible in the release notes.
+For a desktop patch, run `npm run release:full -- --desktop-only` after building and testing. The `-desktop` folder contains the installer, source archive, build information and checksums. Compare the bundled addon files with the previous Addon ZIP and link to the unchanged downloads from their original tag. If the addon files differ, raise `addonVersion` and make a full release. From the tag's build, publish only the installer, the source archive and `BUILD-INFO.json`: its Addon ZIP has the name of a file that is already public.
 
 From a clean, verified Full Art checkout with Python 3.11+ and 7-Zip available, run in PowerShell:
 
 ```powershell
 $env:FOREVERLENS_PROFILE = 'full'
 npm.cmd run preflight
-npm.cmd run release:full -- --submission
+npm.cmd run release:full
 git.exe write-tree
 ```
 
@@ -33,17 +33,16 @@ git.exe write-tree
 
 | Artifact | Contents |
 | --- | --- |
-| `ForeverLens-Setup-<version>-x64.exe` | Windows x64 installer with Full Art, synthetic demo, and companion addon (zero personal config or reports). |
-| `ForeverLens-Addon-<version>.zip` | Single top-level `ForeverLens` directory ready to unzip into `_forever_\Interface\AddOns`. |
+| `ForeverLens-Setup-<version>-x64.exe` | Windows x64 installer with Full Art, synthetic demo, and the addon (zero personal config or reports). |
+| `ForeverLens-Addon-<version>.zip` | Single top-level `ForeverLens` directory ready to unzip into `_forever_\Interface\AddOns`. Upload this same file to addon platforms. |
 | `ForeverLens-Offline-<version>.zip` | Standalone HTML build with built-in demo, manual log import, and license notices. |
 | `ForeverLens-Source-<version>.zip` | Git archive of the verified tree, including reviewed imagery, build instructions, and notices. |
-| `ForeverLens-Store-<version>.zip` | Standalone addon with local logging instructions. All 38 TGA files, including the minimap icon, match the companion package byte for byte. Upload this file alone to addon platforms. |
-| `ForeverLens-Submission-<version>.zip` | Optional author materials including the Store ZIP. Extract first and open `Start.html`. Keep the complete kit with the author. |
+| `ForeverLens-Submission-<version>.zip` | Optional author materials including the addon ZIP. Extract first and open `Start.html`. Keep the complete kit with the author. |
 | `BUILD-INFO.json`, `SHA256SUMS` | Git tree ID, art profile, versions, lockfile digest, and SHA-256 hashes (consistency check only; installer is unsigned). |
 
-`--submission` makes the Store ZIP, which the README links to, and the author kit. Leave it out only for a release without a new addon. It builds and checks a separate addon, runs the Lua suites against the extracted ZIP, renders 24 labeled previews with a local browser, verifies the offline kit and records the Store digest. Run the [complete locale and layout checks](../TESTING.md) in a separate build before release. See [platform steps and remaining manual checks](SUBMISSION.md). No command here submits a listing.
+To include the author materials, run `npm.cmd run release:full -- --submission` in place of `release:full` above in a fresh checkout. It runs the Lua suites against the extracted ZIP, renders 24 labeled previews with a local browser, verifies the offline kit and records the addon digest. Run the [complete locale and layout checks](../TESTING.md) in a separate build before release. See [platform steps and remaining manual checks](SUBMISSION.md). No command here submits a listing.
 
-Verify a release folder against a trusted `SHA256SUMS` with PowerShell.
+Verify a release folder against a trusted `SHA256SUMS` with PowerShell. On a Mac, `shasum -a 256 -c SHA256SUMS` does the same.
 
 ```powershell
 Get-Content -LiteralPath SHA256SUMS | ForEach-Object {
@@ -59,10 +58,27 @@ Get-Content -LiteralPath SHA256SUMS | ForEach-Object {
 ## 3. Publish the reviewed files
 
 1. Compare `git rev-parse 'HEAD^{tree}'` with `sourceGitTree` in `BUILD-INFO.json`. Confirm the release version, tag, licence notices, synthetic screenshots, new commits and contact links. Keep personal addresses, raw logs, reports and settings out of all refs and attachments.
-2. Tag that commit. Prepare the release with the Windows installer, offline viewer, standalone Store addon, desktop companion addon, source and build information. Put only the hashes of the selected files in the public checksum list. Keep the author kit and diagnostic Probe local.
-3. Verify every public asset by size and SHA-256. Test the tag and download links. Enable private vulnerability reports and review the [issue templates](../.github/ISSUE_TEMPLATE).
-4. Follow [platform submission steps](SUBMISSION.md). A public GitHub release says nothing about review on CurseForge or 新手盒子. Document the actual platforms tested, including gaps in in-game validation.
+2. Push the commit to a branch and open a pull request, so that [`check.yml`](../.github/workflows/check.yml) runs before the tag. Leave `main` alone for now: the new README links to files that do not exist yet.
+3. Tag that commit and push the tag alone with `git push <remote> v<version>`. `--tags` would publish every tag of your copy, with the commits behind it. When the [tag's own build](#build-and-provenance-on-github) has finished, download its files and check them against their `SHA256SUMS` as shown above. Publish these files, not the local ones.
+4. Install and uninstall the app with the downloaded installer under a disposable Windows account. Existing combat logs, addons and settings must stay untouched.
+5. Prepare the release with the Windows installer, offline viewer, addon, source and build information. For the public checksum list, take the downloaded `SHA256SUMS` and remove the files you leave out. Keep the author kit and diagnostic Probe local.
+6. Publish the release, then move `main` to the same commit with `git push <remote> 'v<version>^{commit}:main'`.
+7. Verify every public asset by size and SHA-256. Test the tag and download links. Enable private vulnerability reports and review the [issue templates](../.github/ISSUE_TEMPLATE).
+8. Follow [platform submission steps](SUBMISSION.md). A public GitHub release says nothing about review on CurseForge or 新手盒子. Document the actual platforms tested, including gaps in in-game validation.
+
+### Build and provenance on GitHub
+
+Pushing a tag such as `v1.0.2` starts [`provenance.yml`](../.github/workflows/provenance.yml). A Windows machine at GitHub runs `package`, `verify:desktop` and `release:full`. It keeps the installer, the Addon ZIP, the Offline ZIP and the source archive with their `BUILD-INFO.json` and `SHA256SUMS` for 90 days as the run's `ForeverLens` artifact. A second job signs a public statement that ties each file to the commit and the workflow. The workflow needs no secret and cannot create or change a release.
+
+The statement covers those exact files. Building the same commit again gives an installer with other bytes. The first command downloads the files. The second checks one of them, and works for anyone who has it from the release:
+
+```bash
+gh run download <run id> --repo NickyLi37/ForeverLens-WoW --name ForeverLens
+gh attestation verify ForeverLens-Setup-<version>-x64.exe --repo NickyLi37/ForeverLens-WoW
+```
+
+With the same Node version from nodejs.org, `dist/ForeverLens.html` is the same on every system. Packages that use the system's zlib, such as Homebrew's, pack the demo differently. [`check.yml`](../.github/workflows/check.yml) compares Linux with Windows on every run. Compare your own build with the page inside the Offline ZIP. `BUILD-INFO.json` names the Node version.
 
 ## 中文要点
 
-在干净检出中按[测试说明](../TESTING.md)完成打包和验收。运行 `npm run release:full -- --submission` 后核对 Git 树、独立插件、安装包、离线版和校验值。公开源码、发布 GitHub 版本、向插件平台提交是三个独立步骤。作者工作材料及物品核对插件留给维护者。个人日志、账号、存档和战报不得随包分发。
+在干净检出中按[测试说明](../TESTING.md)完成打包和验收。运行 `npm run release:full -- --submission` 后核对 Git 树、插件、安装包、离线版和校验值。公开源码、发布 GitHub 版本、向插件平台提交是三个独立步骤。先把提交推到一个分支并开合并请求，让自动检查跑一遍。再用 `git push <远端> v<版本>` 只推这一个标签，不要用 `--tags`，那会把本机的旧标签和旧提交一起公开。推送版本标签后，GitHub 会自己构建一遍，启动打包好的程序，并签署来源证明。发布用这次构建的文件和校验值，不用本机的。下载后先在一次性 Windows 账号里试装。GitHub 版本发布之后，再用 `git push <远端> 'v<版本>^{commit}:main'` 把 main 推到同一个提交，早推的话，首页的下载链接还打不开。只更新桌面端时，不发布这次构建的插件包和离线版。作者工作材料及物品核对插件留给维护者。个人日志、账号、存档和战报不得随包分发。

@@ -1,0 +1,75 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Types, tests, build and addon
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      page: ${{ steps.page.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - id: page
+        shell: bash
+        run: echo "sha256=$(sha256sum < dist/ForeverLens.html | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - run: python -m pip install --only-binary lupa lupa==2.9
+      # Builds the addon first.
+      - run: npm run test:addon
+      - run: npm run loot:audit
+      - run: npm run art:audit
+
+  windows:
+    name: Build and start the app
+    runs-on: windows-2025
+    timeout-minutes: 20
+    outputs:
+      page: ${{ steps.page.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - run: npm run build
+      - id: page
+        shell: bash
+        run: echo "sha256=$(sha256sum < dist/ForeverLens.html | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - run: npm run smoke
+
+  reproducible:
+    name: Same page from both systems
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test -n "$LINUX" && test "$LINUX" = "$WINDOWS"
+        env:
+          LINUX: ${{ needs.linux.outputs.page }}
+          WINDOWS: ${{ needs.windows.outputs.page }}

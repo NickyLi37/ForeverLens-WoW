@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib'
 import { exampleBattle } from './demo.mjs'
 import { profile } from './art/profile.mjs'
 import addonKit from './desktop/addon.cjs'
-import { runtimeFolder } from './scripts/verify-package.mjs'
+import { chromiumLanguages, runtimeFolder } from './scripts/verify-package.mjs'
 // `node package.mjs` makes the Windows installer. `--mac` makes an application
 // for the Apple silicon Mac it runs on, signed for that Mac alone.
 const mac = process.argv.includes('--mac')
@@ -61,7 +61,6 @@ const makeInstaller = () =>
         'dist/ForeverLens.html',
         'dist/Brief.html',
         'desktop/*.cjs',
-        'desktop/store-addon.json',
         'src/guides/sources.json',
         'desktop/brand.ico',
         'package.json',
@@ -85,6 +84,7 @@ const makeInstaller = () =>
         target: 'nsis',
         artifactName: 'ForeverLens-Setup-${version}-x64.exe',
         requestedExecutionLevel: 'asInvoker',
+        electronLanguages: chromiumLanguages,
       },
       nsis: {
         oneClick: false,
@@ -97,6 +97,8 @@ const makeInstaller = () =>
         shortcutName: '无限战纪 ForeverLens',
         runAfterFinish: false,
         deleteAppDataOnUninstall: false,
+        // Only an updater reads this data, and the app has none. Without it the files pack tighter.
+        differentialPackage: false,
         uninstallDisplayName: '无限战纪 ForeverLens',
         // NSIS uses the first language when the Windows UI has no match.
         installerLanguages: ['en_US', 'zh_CN', 'zh_TW'],

@@ -43,6 +43,9 @@ export function runtimeFolder(target, host = process.platform, env = process.env
   return env.FL_ELECTRON_WIN || (host === 'win32' ? installed : '.cache/electron/win32-x64')
 }
 
+// The interface speaks these languages. The other Chromium translations stay out of the installer.
+export const chromiumLanguages = ['en-US', 'zh-CN', 'zh-TW']
+
 export function verifyWindowsRuntime(electron, root, lock) {
   const version = lock.packages?.['node_modules/electron']?.version
   assert.ok(typeof version === 'string' && version.length, 'Missing locked Electron version')
@@ -138,7 +141,6 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
     'dist/ForeverLens.html',
     'dist/Brief.html',
     'desktop/brand.ico',
-    'desktop/store-addon.json',
     'licenses/ASSETS.md',
     'licenses/THIRD_PARTY.md',
     'licenses/WoWSims-MIT',
@@ -146,11 +148,15 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
       'addon',
       'assistant',
       'brief-preload',
+      'crash',
       'guide-links',
+      'leave',
       'host',
       'main',
       'preferences',
       'preload',
+      'release',
+      'zoom',
     ].map((n) => 'desktop/' + n + '.cjs'),
   ]
   const dirs = ['src', 'src/guides', 'dist', 'licenses', 'desktop']
@@ -180,9 +186,12 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
     ),
   ]
   assert.equal(seed.length, 1)
-  assert.ok(
-    gunzipSync(Buffer.from(seed[0][1], 'base64')).toString() === exampleBattle(),
-    'Unexpected report',
+  const packed = Buffer.from(seed[0][1], 'base64')
+  assert.ok(gunzipSync(packed).toString() === exampleBattle(), 'Unexpected report')
+  assert.equal(
+    packed.toString('hex', 4, 10),
+    '0000000000ff',
+    'The packed demo names a time or an operating system',
   )
   const notices = get('licenses/THIRD_PARTY.md').toString()
   for (const name of ['react', 'react-dom', 'scheduler', 'lucide-react', 'electron']) {
@@ -223,9 +232,9 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
     ;({ electron: runtimeVersion, signature } = verifyMacBundle(root, pkg, lock))
   } else {
     const electron = runtimeFolder('windows')
-    const native = tree(electron).filter(
-      (f) => !['electron.exe', 'resources/default_app.asar'].includes(f),
-    )
+    const native = tree(electron)
+      .filter((f) => !/^(?:electron\.exe|resources\/default_app\.asar|locales\/.+)$/.test(f))
+      .concat(chromiumLanguages.map((name) => 'locales/' + name + '.pak'))
     entries = tree(root)
     runtimeVersion = verifyWindowsRuntime(electron, root, lock)
     const desktopFiles = [

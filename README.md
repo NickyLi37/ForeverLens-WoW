@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Testing](TESTING.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
+The code is under the [MIT license](LICENSE). The game artwork is not part of that license, see [ASSETS.md](licenses/ASSETS.md).
+
 A free, open-source **in-game addon and local combat log analyzer** built specifically for *World of Warcraft: Forever* (`1.60.1` / `_forever_`).
 
 Auto-log raids and dungeons in game, check post-combat meters, deaths, interrupts, and boss loot without alt-tabbing, then open the desktop app or offline HTML viewer whenever you want full timelines, positioning replay, consumable audits, or wipe reviews. Everything runs locally, with no accounts and no uploads.
@@ -19,7 +21,7 @@ Auto-log raids and dungeons in game, check post-combat meters, deaths, interrupt
 | What you want | Download | Notes |
 | --- | --- | --- |
 | In-game auto-logging, post-fight reports, boss guides & loot | [`ForeverLens-Store-1.0.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Store-1.0.2.zip) | Extract to `_forever_\Interface\AddOns\`. Runs completely standalone. |
-| Live log tracking, movement replay, and multi-pull wipe review | [`ForeverLens-Setup-1.0.2-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Setup-1.0.2-x64.exe) | Windows x64 app. Includes one-click addon install. |
+| Live log tracking, movement replay, and multi-pull wipe review | [`ForeverLens-Setup-1.0.2-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Setup-1.0.2-x64.exe) | Windows x64 app. Includes one-click addon install. If Windows blocks the unsigned installer (Smart App Control), the offline viewer below shows the same reports without installing. |
 | No install: try the demo or import log files in your browser | [`ForeverLens-Offline-1.0.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.0.2/ForeverLens-Offline-1.0.2.zip) | Extract and open `ForeverLens.html` in Edge or Chrome. |
 
 > **Note**: Both `ForeverLens-Store-1.0.2.zip` and the desktop companion addon (`ForeverLens-Addon-1.0.2.zip`) install into the same `ForeverLens` folder. **Install only one.** Feature-wise they are identical; `/fl logs` simply shows local logging instructions in the Store edition vs. the desktop download link in the companion edition.
@@ -33,9 +35,9 @@ Auto-log raids and dungeons in game, check post-combat meters, deaths, interrupt
 3. **Enable Advanced Combat Logging**
    Turn on **Advanced Combat Logging** in WoW's system settings if you want coordinates for movement replay. The addon automatically starts logging when you enter a dungeon or raid (and only stops logs it started). Run `/fl status` inside an instance to double-check, or `/fl log on` if you previously turned auto-logging off. You don't need the desktop app running during raid; open it later to review the log.
 4. **Watch or import logs**
-   Point the desktop app to `_forever_\Logs` for live tracking, or import older `WoWCombatLog-*.txt` files manually. Kills open first by default; switch pulls to dig into wipes.
+   The desktop app finds the game and follows its newest log. If it does not find it, choose the `_forever_` folder in the game folder, even before the game has run for the first time. The home page lists the six newest logs, and one click loads an earlier one. Any other `WoWCombatLog-*.txt` can be imported by hand. The last boss fight opens first. On a wipe, **Review wipe** opens the review. Switch pulls in the header.
 
-**Shortcuts**: While the desktop app is running, press `Ctrl+Shift+F9` for quick review and `Ctrl+Shift+F10` to show/hide the window (`⌥⌘9` / `⌥⌘0` on macOS). Use `Ctrl+K` (`⌘K`) to search bosses or events, `Space` to play/pause replay, and `Shift+Arrow` to jump 5 seconds.
+**Shortcuts**: While the desktop app is running, press `Ctrl+Shift+F9` for quick review and `Ctrl+Shift+F10` to show/hide the window (`⌥⌘9` / `⌥⌘0` on macOS). Use `Ctrl+K` (`⌘K`) to search bosses or events, `Space` to play/pause replay, `Shift+Arrow` to jump 5 seconds, and `Esc` to return from the replay to where you came from. In the desktop app, `Ctrl` (`⌘`) with `+`, `-` or `0` changes the text size.
 
 **Languages**: The addon follows your WoW client across 10 locales. The desktop app and offline viewer default to your OS/browser language and let you switch between English, Simplified Chinese, and Traditional Chinese at any time (see [localization coverage](docs/LOCALIZATION.md)).
 
@@ -58,7 +60,7 @@ Type `/fl demo` outside combat to test-drive the interface with sample data (typ
 
 ### 1. Fight Overview, Player Breakdown & Movement Replay
 
-Pick any boss pull to scan the raid DPS curve, death markers, and effective damage. Click a player for their spell breakdown, target switches, item level, talents, enchants, and set bonuses. Characters display in WoW Forever's `First-Last` format and can be searched by either part or both together. Click any point on the curve or cast timeline to jump straight into movement replay.
+Pick any boss pull to scan the raid DPS curve, death markers, and effective damage. Click a player for their spell breakdown, target switches, item level, talents, enchants, and set bonuses. Every wipe in the pull lists shows the lowest boss health, or how many bosses of a council were left, and the closest pull is marked. Characters display in WoW Forever's `First-Last` format and can be searched by either part or both together. Click any point on the curve or cast timeline to jump straight into movement replay. A death marker starts 6 seconds early and follows that player; deaths close together share one numbered marker that lists the names.
 
 ![Fight overview for Del’lynar Songwood with boss list, raid DPS curve, and player breakdown](docs/screenshots/overview-en.png)
 
@@ -72,15 +74,15 @@ Pick any boss pull to scan the raid DPS curve, death markers, and effective dama
 *The built-in demo uses a tactical grid. Real advanced combat logs with matching coordinates and floor data automatically display the in-game instance map, complete with a yard ruler and range rings.*
 </details>
 
-### 2. Wipe Review & Mechanic Audits
+### 2. Review & Mechanic Audits
 
-**Wipe Review** highlights the first death cluster, missed interrupts, dispels, avoidable hits, and spread incidents, grouping multi-tick ground damage automatically and linking every timestamp back to the exact seconds in replay.
+**Review** highlights the first death cluster, missed interrupts, dispels, avoidable hits, and spread incidents, grouping multi-tick ground damage automatically and linking every timestamp back to the exact seconds in replay.
 
-- **Member review**: Track repeated mechanic hits across pulls, actual damage taken, and linked deaths. Confirm or excuse individual entries so assigned soak/bait players aren't flagged unfairly. Missed interrupts and dispels stay team-level unless a raid lead assigns them.
+- **Member review**: Track repeated mechanic hits across pulls, actual damage taken, and linked deaths. Confirm or excuse individual entries so assigned soak/bait players aren't flagged unfairly. Hits taken while feared, stunned or rooted, missed interrupts and missed dispels stay team-level until a raid lead rules on them.
 - **Sonya Darkhallow (The Barrow Deeps)**: Dedicated breakdown covering Spirit of Vengeance counts, Avatar of Vengeance stun coverage, Shadow Orb hits vs. Ice Block/Petrification immunities, Fan of Knives, Mark of the Raven beams, and the 5 seconds leading into a tank death.
 - **Raid Lead Plan**: Highlights up to three 6-second raid damage spikes and builds copy-only reminders (never auto-posted to WoW chat). See [review rules & thresholds](docs/REVIEW.md).
 
-![Wipe review showing repeated mechanic hits and linked replay timestamps](docs/screenshots/review-en.png)
+![Review showing repeated mechanic hits and linked replay timestamps](docs/screenshots/review-en.png)
 
 ### 3. Consumables & Pre-Pull Checks
 
@@ -90,10 +92,10 @@ Pick any boss pull to scan the raid DPS curve, death markers, and effective dama
 
 ### 4. Boss Journal & Loot Lookup
 
-Available even before importing a log. Covers **3 raids (23 bosses) and 29 dungeon sections (244 bosses), totaling 267 encounters and 1,682 items** verified for WoW Forever `1.60.1.71542`.
+Available even before importing a log. Covers **3 raids (23 bosses) and 29 dungeon sections (244 bosses), totaling 267 encounters and 2,038 items** verified for WoW Forever `1.60.1.71542`.
 
 - **Role guides**: Filter by Tank, Damage, or Healer. Raid "Watch out" notes stay synced between the desktop app and in-game addon. Sources are listed in [sources.json](src/guides/sources.json).
-- **Reverse loot search**: Search by item name or ID (e.g. `item:278427`) to find where it drops, then hover or click to inspect stats, effects, and set bonuses. In game, `/fl guide 3349` opens the boss with native tooltips.
+- **Reverse loot search**: Search by item name or ID (e.g. `item:278427`) to find where it drops, trash, rares and chests included, then hover or click to inspect stats, effects, and set bonuses. In game, `/fl guide 3349` opens the boss with native tooltips.
 - Full coverage details in [LOOT.md](docs/LOOT.md). City of Dalaran currently lists 8 encounters (Mana Wraith stays hidden pending a confirmed kill log). Missing localized item names on Chinese clients can be filled in memory from a matching client cache or the optional [in-game probe](docs/PROBE.md).
 
 ![Boss role guides in light theme](docs/screenshots/guide-en.png)
@@ -102,12 +104,12 @@ Available even before importing a log. Covers **3 raids (23 bosses) and 29 dunge
 
 ### 5. Pull Comparison
 
-Under **Analysis**, switch between Breakdown, Events (`Ctrl+K` / `⌘K`), and Compare. Compare equal pull durations first to inspect boss damage, healing received, net damage, and target switches, then compare full pulls to see how the finish played out. On single-boss fights with continuous HP samples, jump straight to the lowest HP point or first boss heal in replay.
+Under **Analysis**, switch between Breakdown, Events (`Ctrl+K` / `⌘K`), and Compare. After a wipe, **Compare with previous** in the overview and the review opens the pull next to the one before it. Compare equal pull durations first to inspect boss damage, healing received, net damage, and target switches, then compare full pulls to see how the finish played out. On single-boss fights with continuous HP samples, jump straight to the lowest HP point or first boss heal in replay.
 
 ## Privacy & Local Data
 
 - **Local by default**: The desktop app only reads combat log files and never touches the WoW client process. The addon pauses collection in combat and only reads post-combat stats permitted by the client. Built for team improvement, with no player scoring or recruitment filters.
-- **Saves & exports**: Local saves keep raw names and events. HTML reports are exported without names, realms, character IDs, log file names and dates unless you choose **With names**. Both are **unencrypted**. Hiding player names only changes on-screen labels and CSV columns, so check with your group before sharing saved files.
+- **Saves & exports**: Local saves keep raw names and events. The settings list every saved log with its date, fights and size, and remove one or all. HTML reports are exported without names, realms, character IDs, log file names and dates unless you choose **With names**. The default **Slim** file carries only the pictures of its fights, **Full** the whole journal. Saves and exports are **unencrypted**. Hiding player names only changes on-screen labels and CSV columns, so check with your group before sharing saved files.
 - **Optional AI assistant**: Built-in lookup is completely offline. If you connect a Chat Completions endpoint on desktop, you review and confirm the exact preview before anything is sent to your provider. API keys stay in memory unless you opt into Windows account encryption or the macOS login keychain. See [SECURITY.md](SECURITY.md).
 - **Bug reports**: Reproduce issues with the built-in demo or [synthetic fixtures](tests/fixture.ts). Don't attach raw combat logs, personal HTML reports, API keys, or unredacted teammate info to public issues.
 
@@ -143,13 +145,13 @@ npm run desktop
 npm run package:mac
 ```
 
-Drag `release/mac-arm64/ForeverLens.app` into Applications. Closing the window keeps the app watching logs in the Dock (`⌘Q` to quit). Point the log folder to `World of Warcraft/_forever_/Logs`. See [TESTING.md](TESTING.md#macos-apple-silicon) for test env vars.
+Drag `release/mac-arm64/ForeverLens.app` into Applications. Closing the window keeps the app watching logs in the Dock (`⌘Q` to quit). See [TESTING.md](TESTING.md#macos-apple-silicon) for test env vars.
 
 ## Project Map
 
 - Core: [Parser](src/parser.ts) · [Event model](src/model.ts) · [Replay](src/scene.ts) · [Combat stats](src/analysis.ts)
 - Review & data: [Supplies](src/supplies.ts) · [Review rules](src/reviewRules.ts) · [Recurrence & planning](src/reviewMetrics.ts) · [Role guides](src/guides)
-- Shell & tests: [Design tokens](src/tokens.css) · [Electron host](desktop) · [Companion addon](addon/ForeverLens) · [Tests](tests) · [Changelog](CHANGELOG.md)
+- Shell & tests: [Design tokens](src/tokens.css) · [Electron host](desktop) · [Addon](addon/ForeverLens) · [Tests](tests) · [Changelog](CHANGELOG.md)
 
 ## License & Notice
 

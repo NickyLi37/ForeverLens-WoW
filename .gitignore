@@ -46,7 +46,6 @@ __pycache__/
 /addon/ForeverLens/Locales.lua
 /desktop/*.ico
 /desktop/*.icns
-/desktop/store-addon.json
 /docs/*.png
 /docs/*.jpg
 *.exe

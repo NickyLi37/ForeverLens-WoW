@@ -7,8 +7,7 @@ import { mark, dayMark, tile, svgURL } from './desktop/identity.mjs'
 import { build } from 'esbuild'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { gzipSync } from 'node:zlib'
-import { exampleBattle } from './demo.mjs'
+import { packedBattle } from './demo.mjs'
 
 const options = {
   bundle: true,
@@ -57,7 +56,7 @@ async function loadLibrary() {
   }
   const floors = JSON.parse(await readFile('art/maps/sources.json', 'utf8')).files
   const maps = Object.fromEntries(await Promise.all(
-    floors.map(async ({ file }) => [path.parse(file).name, await artwork('art/maps/' + file)]),
+    floors.map(async ({ file }) => ['map/' + path.parse(file).name, await artwork('art/maps/' + file)]),
   ))
   return { pictures, spells, fallback, maps }
 }
@@ -70,15 +69,24 @@ console.log(
   Object.keys(maps).length,
   'map files',
 )
-const MAP_IMAGES = JSON.stringify(maps)
 const BRAND_URL = JSON.stringify(svgURL(mark))
 const DAY_BRAND_URL = JSON.stringify(svgURL(dayMark))
 const appIcon = svgURL(tile())
-const ART_ICONS = JSON.stringify({ pictures, spells, fallback })
+const tables = { icons: { spells, fallback } }
 const app = await compile('src/index.tsx', {
   jsx: 'automatic',
   jsxImportSource: '@foreverlens',
   plugins: [
+    {
+      name: 'tables',
+      setup(ctx) {
+        ctx.onLoad({ filter: /\.json$/ }, async (file) => {
+          const id = path.relative('.', file.path).replaceAll('\\', '/')
+          tables[id] = JSON.parse(await readFile(file.path, 'utf8'))
+          return { contents: 'export default JSON.parse(document.getElementById("' + id + '").textContent)' }
+        })
+      },
+    },
     {
       name: 'app-language',
       setup(ctx) {
@@ -99,9 +107,19 @@ const app = await compile('src/index.tsx', {
     WORKER_JS: JSON.stringify(worker),
   },
 })
-// Base64 is already an ASCII literal. Feed the minifier only the application,
-// then bind the two offline tables in the bundle's private scope.
-const script = '(()=>{const ART_ICONS=' + ART_ICONS + ',MAP_IMAGES=' + MAP_IMAGES + ';' + app + '\n})()'
+// V8 parses the app's script again for the errors that React creates while it loads.
+// Pictures and tables stay outside it, as text that nothing executes.
+const library = [
+  ...Object.entries({ ...pictures, ...maps }).map(
+    ([key, url]) => '<script id="art/' + key + '" type="text/plain">' + url + '</script>',
+  ),
+  ...Object.keys(tables)
+    .sort()
+    .map((id) => {
+      const text = JSON.stringify(tables[id]).replaceAll('<', '\\u003c')
+      return '<script id="' + id + '" type="application/json">' + text + '</script>'
+    }),
+].join('')
 const css =
   (await compile('src/tokens.css')) +
   (await compile('src/replay.css')) +
@@ -128,9 +146,10 @@ const css =
   (await compile('src/coaching.css')) +
   (await compile('src/strategy.css')) +
   (await compile('src/sonya.css')) +
+  (await compile('src/night.css')) +
   (await compile('src/workspace.css'))
 // Only a generated test encounter is included in the distributable.
-const seed = gzipSync(exampleBattle()).toString('base64')
+const seed = packedBattle()
 const licenses = await Promise.all(
   ['react', 'react-dom', 'scheduler', 'lucide-react'].map(
     async (name) => name + '\n' + (await readFile('node_modules/' + name + '/LICENSE', 'utf8')),
@@ -145,12 +164,14 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; worker-src blob:; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <title>无限战纪 · ForeverLens</title>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('foreverlens.theme')==='light'?'light':'dark'}catch{}</script>
 <link rel="icon" type="image/svg+xml" href="${svgURL(tile(true))}">
 <style>${css}</style>
 </head><body>
 <div id="app">正在读取本地战斗数据…</div>
 <script id="seed" type="application/octet-stream" data-mode="demo">${seed}</script>
-<script id="bundle">${script.replace(/<\/script/gi, '<\\/script')}</script>
+${library}
+<script id="bundle">${app.replace(/<\/script/gi, '<\\/script')}</script>
 <!-- ${licenses.join('\n').replaceAll('--', '- -')} -->
 </body></html>`
 await mkdir('dist', { recursive: true })

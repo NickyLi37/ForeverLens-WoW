@@ -69,6 +69,8 @@ def archive(output, mapping):
         for name, path in sorted(mapping.items()):
             entry = ZipInfo(name)
             entry.compress_type = ZIP_DEFLATED
+            # Unix on every system. Python otherwise writes down the one it runs on.
+            entry.create_system = 3
             entry.external_attr = 0o100644 << 16
             z.writestr(entry, path.read_bytes())
     with ZipFile(output) as z:
@@ -96,14 +98,14 @@ def attach_probe(folder, version):
 
 
 def attach_submission(release, folder, version):
-    # Always rebuild the standalone addon from the same verified source tree.
+    # Always rebuild the addon on its own from the same verified source tree.
     # Never pick up material left by a previous run or user-provided files.
     kit = release / f"ForeverLens-{version}-submission"
     require(not kit.exists(), "Build the combined release in a fresh checkout")
     subprocess.run([sys.executable, "scripts/submission.py", "--test", "--previews"], check=True)
     subprocess.run(["node", "tests/submission.mjs"], check=True)
-    store = f"ForeverLens-Store-{version}.zip"
-    names = {store, "SUBMISSION.md", "CHINA.md", "LOCALIZATION.md", "LISTING.md", "LOOT.md",
+    package = f"ForeverLens-Addon-{version}.zip"
+    names = {package, "SUBMISSION.md", "CHINA.md", "LOCALIZATION.md", "LISTING.md", "LOOT.md",
              "Start.html", "ForeverLens-400.png", "ForeverLens-512.png", "SHA256SUMS"}
     names.update(f"Preview-{lang}-{scene}.png" for lang in ("zh", "zhTW", "en")
                  for scene in PREVIEW_SCENES)
@@ -113,16 +115,11 @@ def attach_submission(release, folder, version):
         require(path.is_file() and not path.is_symlink(), "Check material " + name)
     sums = "".join(digest(kit / name) + "  " + name + "\n" for name in sorted(names - {"SHA256SUMS"}))
     require((kit / "SHA256SUMS").read_text(encoding="ascii") == sums, "Check material hashes")
-    with ZipFile(kit / store) as public, ZipFile(folder / f"ForeverLens-Addon-{version}.zip") as bundled:
-        require(set(public.namelist()) == set(bundled.namelist()), "Addon file lists differ")
-        changed = {Path(name).name for name in public.namelist() if public.read(name) != bundled.read(name)}
-        require(changed == {"Core.lua", "Controller.lua", "Copy.lua", "Locales.lua"},
-                f"Unexpected differences between standalone and bundled addons: {changed}")
-    shutil.copyfile(kit / store, folder / store)
-    require(digest(folder / store) == digest(kit / store), "Store ZIP differs from material kit")
+    # One edition: the listing gets the very file that ships with the desktop app.
+    require(digest(kit / package) == digest(folder / package), "The listing ZIP differs from the bundled addon")
     archive(folder / f"ForeverLens-Submission-{version}.zip",
             {kit.name + "/" + name: kit / name for name in names})
-    return {"addon": store, "sha256": digest(kit / store), "profile": "full", "published": False}
+    return {"addon": package, "sha256": digest(kit / package), "profile": "full", "published": False}
 
 
 def build():

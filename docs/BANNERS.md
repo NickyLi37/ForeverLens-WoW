@@ -48,4 +48,4 @@
 
 ## 维护命令
 
-修改图鉴或横幅裁剪参数后，运行 `node addon-catalog.mjs --write` 同步插件目录；运行 `npm run addon` 生成插件图标、攻略数据并复制头像图集。更换团本头像或调整顺序后，在装有 FFmpeg 的环境执行 `node addon-faces.mjs --rebuild-local` 重建 `art/raid-faces.tga`，最后通过 `npm run test:addon` 验证。
+修改图鉴或横幅裁剪参数后，运行 `node addon-catalog.mjs --write` 同步插件目录；运行 `npm run addon` 生成插件图标、攻略数据并复制头像图集。更换团本头像或调整顺序后，在装有 FFmpeg 的环境执行 `node addon-faces.mjs --rebuild-atlas` 重建 `art/raid-faces.tga`，最后通过 `npm run test:addon` 验证。
