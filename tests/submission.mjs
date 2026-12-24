@@ -99,6 +99,7 @@ try {
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#photo').isVisible(), false)
   assert.equal(await page.evaluate(() => document.activeElement.id), 'zoom')
+  let tooltips = 0
   for (const [lang, locale] of ['en','zh-CN','zh-TW'].entries()) {
     await select('language', lang)
     await select('scenes', 6)
@@ -117,13 +118,16 @@ try {
       assert.equal(await tips.locator('h3').innerText(), item.name)
       assert.deepEqual(await tips.locator('p').allTextContents(), lootDetails(item,locale).map(
         ({text,right}) => right ? text + ' · ' + right : text))
-      // Rows are 293 by 36 in a 1000 by 602 picture, the caption strip included.
+      // The larger portrait pushes the first row down to y=175. Measure
+      // all four edges in the addon's 1000 x 602 space, including the caption.
       assert.ok(await button.evaluate((el,index) => {
         const r = el.getBoundingClientRect(), img = document.querySelector('#large').getBoundingClientRect()
         const column = index % 2, row = Math.floor(index / 2)
-        return Math.abs((r.left-img.left)/img.width - (373 + column * 306) / 1000) < .012 &&
-          Math.abs((r.top+r.height/2-img.top)/img.height - (175 + row * 36) / 602) < .013
-      },first + i), 'Loot trigger must align with the row shown in the PNG')
+        const sx = 1000 / img.width, sy = 602 / img.height
+        return Math.abs((r.left - img.left) * sx - (373 + column * 306)) < 2 &&
+          Math.abs((r.top - img.top) * sy - (175 + row * 34)) < 2 &&
+          Math.abs(r.width * sx - 293) < 2 && Math.abs(r.height * sy - 34) < 2
+      },first + i), 'Loot trigger must align with the PNG row for ' + locale + ' item ' + item.id)
       assert.ok(await tips.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
       // The details never cover the row they describe.
       assert.ok(await button.evaluate((el) => {
@@ -132,6 +136,7 @@ try {
         return t.left >= img.left && t.right <= img.right &&
           (t.right <= r.left - 6 || t.left >= r.right + 6)
       }), 'Loot details must open beside the row')
+      tooltips++
     }
     await page.keyboard.press('Escape')
     assert.equal(await tips.isVisible(), false)
@@ -172,7 +177,7 @@ try {
     }
   }
   assert.deepEqual(errors, [])
-  console.log('PASS offline publishing kit, 4 platforms, 3 languages, 30 images, 45 gear tooltips, 9 widths, copy and blocked fallback')
+  console.log('PASS offline publishing kit, 4 platforms, 3 languages, 30 images,', tooltips, 'gear tooltips, 9 widths, copy and blocked fallback')
 } finally {
   await browser.close()
 }
