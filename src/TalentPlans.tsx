@@ -73,7 +73,7 @@ function Plan({ profile, mode, en }: { profile: BestProfile; mode: 'pvp' | 'pve'
     <div className="plan-summary">
       <b>{plan.split}</b>
       <strong>{plan.total} / 51</strong>
-      <span data-raw="1">{note || (en ? 'Select a highlighted talent to see when to learn it.' : t('点一下亮起的天赋，就能看到第几步学它。'))}</span>
+      <span data-raw="1">{note || (en ? 'Click any highlighted talent to see where it fits in the order.' : t('点亮着的天赋，可以直接看它在第几步点。'))}</span>
     </div>
     <div className="plan-trees">
       {plan.tabs.map((tab, i) => {
@@ -140,7 +140,7 @@ function Plan({ profile, mode, en }: { profile: BestProfile; mode: 'pvp' | 'pve'
       </ol>
     </div>
     <footer className="best-footer">
-      <span>{en ? 'Follow this order to unlock each tier and meet the prerequisites.' : '按这个顺序加点，就能逐层解锁需要的天赋。'}</span>
+      <span>{en ? 'Follow this order so every tier and prerequisite unlocks cleanly.' : '按这套顺序点，各层前置都会顺着解锁。'}</span>
       <Reference site={'talents:' + profile.id} url={plan.guide}>{en ? 'Wowhead guide' : 'Wowhead 天赋攻略'}</Reference>
     </footer>
     {tooltip}

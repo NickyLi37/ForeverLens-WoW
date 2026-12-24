@@ -135,8 +135,8 @@ export function Best({ en, choice, change, journal }: {
                   <small>{className(set.tree)} · {role} · {prep ? (en ? 'Pre-raid' : '团本前') : 'PvE'}</small>
                   <h2 data-raw="1">{specLabel(set, locale)}</h2>
                   <p data-raw="1">{prep
-                    ? t(set.id === 'priest/discipline' ? (en ? 'Preliminary pre-raid setup. Check the raid tab for upgrades.' : '团本前参考，原指南仍在更新。可切换到团本方案。')
-                      : (en ? 'Pre-raid setup from the current Wowhead guide.' : 'Wowhead 当前列出的是团本前方案。'))
+                    ? t(set.id === 'priest/discipline' ? (en ? 'Pre-raid placeholder while the guide is still being updated. Switch to Raid for Phase 1 upgrades.' : '团本前参考方案，原攻略仍在更新，可直接切去团本页看毕业装。')
+                      : (en ? 'Pre-raid setup from the current Wowhead guide.' : 'Wowhead 目前给出的是团本前方案。'))
                     : bestLabel(set.note, locale)}</p>
                 </div>
                 {gear && (
@@ -212,7 +212,7 @@ export function Best({ en, choice, change, journal }: {
             {!rows.length && <p className="best-empty">{en ? 'No match. Try an item ID or switch faction.' : '没有匹配项，试试物品 ID 或切换阵营。'}</p>}
           </div>}
           <footer className="best-footer">
-            <span>{en ? 'PvE reference · Estimates per kill. A dash means unknown or not applicable.' : 'PvE 参考配装 · 掉率按每次击杀估算，横线表示未知或不适用。'}</span>
+            <span>{en ? 'PvE reference · Per-kill drop estimates; “—” means unknown or N/A.' : 'PvE 配装参考 · 掉率为每次击杀估算，“—” 表示暂无可靠数据或不适用。'}</span>
             {!query && <Reference site={'bis:' + set.id} url={set.guide}>Wowhead · {set.revision}</Reference>}
             {!query && !prep && set.supplement && <Reference site={'raid:' + set.id} url={set.supplement}>
               {set.tree === 1485 ? 'BisBeard' : 'Method'}

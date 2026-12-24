@@ -1,38 +1,36 @@
 # Changelog · 更新记录
 
-## 1.3.2 · 2026-12-24 · A closer look at bosses / 放大查看首领
+## 1.3.2 · 2026-12-24 · Enlarged 3D boss viewer & full portrait coverage / 首领 3D 大图查看与模型全覆盖
 
-- Click the portrait beside a boss’s name to rotate and zoom the model on desktop or in the addon. Close it to return to the same page. The journal also gives portraits more room in the list.
-- All 267 encounters now have offline models. The four remaining Barrow Deeps encounters use appearances checked against the live client. Switch between Ravus and Darlissa in Torment of the Sayaad.
-- Reframe Onyxia and Kathris the Haunted. When the game drops a model from a reused row, the addon keeps an icon visible while it reloads.
-- Both apps pause portraits behind an enlarged model. The addon keeps rows and models together while scrolling. Desktop reuses small idle frames and draws the large preview with WebGL when available.
-- **Daily summary** replaces **Night**. Your saved links and sessions that cross midnight still work. The README now shows the hunter wearing the recommended set in both BiS layouts.
-- Item `249523` now shows the Enchanting requirement and the permanent +25 Strength effect. The Simplified Chinese client still returns the English title. You can search by either the original or the translated name.
+- **Interactive 3D boss viewer**: Journal portraits are now larger across both the addon and desktop. Click the portrait beside any boss’s name to rotate, zoom, and reset with a right-click; closing the preview puts you right back on the same page.
+- **All 267 encounters covered**: Verified the final four Barrow Deeps encounters against the live client (`1.60.1.71619`). All 267 journal encounters now have offline 3D models on desktop, and Torment of the Sayaad lets you toggle between Ravus and Darlissa.
+- **Better framing & lighter idle rendering**: Reframed Onyxia, Kathris the Haunted, and 157 desktop creature cameras. Both apps pause background portraits while an enlarged model is open, the addon keeps recycled rows and icons steady while scrolling, and desktop caches small idle loops while using WebGL for the enlarged viewer when available.
+- **Daily summary & item `249523`**: Renamed **Night** to **Daily summary** (cross-midnight sessions and older links keep working). Item `249523` (*Formula: Enchant 2H Weapon - Strength*) now displays its Enchanting (290) requirement and permanent +25 Strength effect, with both English and translated Chinese titles searchable.
+- **Upgrading from 1.0.x?**: Both addon editions are now one unified `ForeverLens-Addon-1.3.2.zip` (tagged for patch 1.60.2 / `16002`). Since 1.0.0, ForeverLens has added a redesigned addon UI, estimated loot drop chances plus trash/rare/chest tables, Phase 1 BiS 3D fitting & 51-point PvE/PvP talent trees, 3D boss & mob portraits, one-click guide sharing, Daily summary, enemy shield damage tracking, multi-log deduplication, and 5× smaller default HTML exports.
 
 ### 中文说明
 
-- 首领列表和详情里的头像都放大了。在插件或桌面端点首领名字旁的头像，可以拖动旋转、滚轮缩放，右键复位。关掉预览会回到原来那一页。
-- 深穴最后四场的模型已按游戏客户端核对。桌面端的 267 场首领战都有离线模型。「萨亚德的折磨」可以切换拉弗斯和达莉莎。
-- 调整了奥妮克希亚和鬼影缠身的卡斯里斯的镜头。插件滚动列表时会重新检查模型是否还在，加载期间保留头像图标。
-- 打开大图时，插件和桌面端都会暂停后面的头像。插件滚动时只给新进入列表的行加载模型。桌面端会复用小头像的待机画面，放大后优先用显卡渲染。
-- 「今晚」改名为「今日总结」。跨午夜的活动和旧战报链接照常使用。中英文说明里的两张 BiS 截图都能看到射击猎试穿整套装备的效果。
-- 通灵学院配方 `249523` 需要附魔 290 点，学会后可给双手近战武器永久增加 25 点力量。简中客户端仍返回英文原名，中文按配方效果译作「公式：附魔双手武器 - 力量」。两种名称都能搜到。
+- **首领 3D 大图查看**：插件和桌面端的图鉴列表与详情头像都已放大。点首领名字旁的头像即可打开大图，支持拖动旋转、滚轮缩放和右键复位，关掉后自动回到刚才那页。
+- **267 场首领模型补齐**：深穴最后四场首领战的外观已按 `1.60.1.71619` 实机核对，桌面端 267 场首领战现已全部配齐离线 3D 模型；打开「萨亚德的折磨」大图可切换查看拉弗斯和达莉莎。
+- **镜头与性能打磨**：修正了奥妮克希亚、鬼影缠身的卡斯里斯及 157 个桌面端生物的取景角度；打开大图时两端自动暂停后台头像，插件滚动列表只加载新进视野的模型（重载期间保留图标不闪白框），桌面端复用小头像待机帧、大图优先走 WebGL 渲染。
+- **「今日总结」与配方 `249523`**：原「今晚」更名为「今日总结」，跨午夜活动和旧战报链接照常生效。通灵学院配方 `249523` 补全了附魔 290 要求与双手近战武器永久 +25 力量说明，中英文名称均可搜到。
+- **从 1.0.x 直接升级速览**：独立版与配套版插件已合并为同一个 `ForeverLens-Addon-1.3.2.zip`（已标注兼容下个补丁 1.60.2 / `16002`）。相比 1.0.0，1.1–1.3 系列陆续带来了全新插件界面、估算掉率与小怪/稀有/宝箱掉落、九职业 28 套 P1 BiS 3D 试穿、全职业 PvE/PvP 51 点天赋树、3D 敌人头像与大图查看、攻略一键发队、「今日总结」、打盾伤害计入输出、多队员日志去重以及体积缩小约八成的精简导出。
 
 ## 1.3.1 · 2026-12-24 · Enemy portraits, BiS and talent builds / 敌人头像、毕业配装和推荐天赋
 
-- Identify the enemy in a pull, including packs and wipes. The fight list and journal now show animated portraits by default. Choose still icons in settings. Four Barrow Deeps encounters keep their journal icons in the offline viewer.
-- Preview a complete Phase 1 outfit on a rotatable model. Choose idle or combat ready, then select an item to trace its drop or exchange. All 28 profiles have their own artwork.
-- Follow a 51-point PvE or PvP build for each profile. Hover over a talent for ranks and requirements. Three full trees replace the character illustration. The old My Gear shortcut opens BiS.
-- Keep the Traditional Chinese spell names from the client in talent tooltips, point order and screen reader labels. The earlier 1.3.0 tag was a test build.
-- Use `/fl guide` to copy a short briefing or send it to your group. A message goes out only when you click Send. Hovering over sidebar buttons now keeps the labels readable.
+- Matched bosses, trash packs, and wipes to 3D portraits by default in the fight list and journal (switchable to 2D icons in settings; four Barrow Deeps bosses temporarily kept icons until 1.3.2).
+- Added rotatable Phase 1 BiS previews with Idle and Combat Ready stances, source tracking, and dedicated artwork across all 28 spec profiles.
+- Added 51-point PvE and PvP talent trees with step-by-step order, rank tooltips, and prerequisites; removed the old My Gear tab (`/fl gear` now opens BiS).
+- Kept native Traditional Chinese client spell names across talent tooltips, point order, and screen-reader labels (the earlier `1.3.0` tag was a test build).
+- Added one-click Copy and Send for short boss briefings in `/fl guide` (messages only send on explicit click), and fixed sidebar button contrast on hover.
 
 ### 中文说明
 
-- 首领战、小怪和团灭记录会按场次匹配头像。默认显示 3D 模型，设置里可换成 2D 图标。深穴有四场暂时保留原头像。
-- 九个职业共 28 套第一阶段 BiS 配装。拖动模型看整套外观，点普通待机或战斗待机切换动作，选中装备查掉落和获取方式。
-- 插件里移除了「我的装备」，原命令 `/fl gear` 会打开 BiS。推荐天赋用三棵完整的天赋树展示 PvE 和 PvP 的 51 点分配。悬停看效果和前置条件，点箭头看顺序。
-- 繁中版的天赋提示、加点顺序和读屏标签统一使用客户端的原名。1.3.0 为测试标签。
-- 输入 `/fl guide` 可复制简明攻略，也能点一下直接发到小队、团队或副本频道。修复了按钮悬停时背景过亮的问题。
+- 战斗列表和图鉴默认按场次匹配 3D 头像（含首领、小怪和团灭），设置里可切回 2D 图标（深穴四场暂留原图标，已在 1.3.2 补齐）。
+- 九职业 28 套 P1 BiS 配装支持旋转试穿和普通/战斗待机切换，点装备直接查掉落与兑换路线，每套专精配有独立原画。
+- 插件移除「我的装备」（原命令 `/fl gear` 改为打开 BiS），新增三系完整天赋树展示 PvE / PvP 51 点方案，悬停看详情、按箭头看加点顺序。
+- 繁中版天赋提示、加点顺序和读屏标签统一改用客户端原名（`1.3.0` 为测试标签）。
+- `/fl guide` 新增复制简明攻略与一键发到小队/团队/副本频道，同时修复侧栏按钮悬停时背景过亮的问题。
 
 ## 1.2.2 · 2026-12-24 · Interactive 3D fitting room / 整套试穿
 

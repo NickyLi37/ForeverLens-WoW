@@ -1441,78 +1441,79 @@ function App({
             <h3>{en ? 'Find' : '查找'}</h3>
             <p>
               {en
-                ? spoken('K') +
-                  ' searches the current page. In the journal, start with item: to search loot only.'
-                : spoken('K') + ' 搜索当前页面。图鉴里以「物品：」开头只搜掉落。'}
+                ? 'Press ' +
+                  spoken('K') +
+                  ' to search the current page. In the journal, prefix with item: to search loot only.'
+                : '按 ' + spoken('K') + ' 搜当前页面；在首领图鉴里以「物品：」开头可只搜掉落。'}
             </p>
             <p>
               {en
-                ? 'In Event Search, one click shows the two seconds around an event and a double click opens the replay.'
-                : '「事件查找」里点一条看前后 2 秒，双击进回放。'}
+                ? 'In Events, click any row to inspect ±2 seconds around it, or double-click to jump straight into replay.'
+                : '「事件查找」里单击看前后 2 秒上下文，双击直接进站位回放。'}
             </p>
             {desktop.host && (
               <>
                 <h3>{en ? 'Between pulls' : '开怪间隙'}</h3>
                 <p>
                   {en
-                    ? 'By default ' +
+                    ? 'Press ' +
                       hotkeys.briefKey +
-                      ' opens the quick review and ' +
+                      ' for quick review and ' +
                       hotkeys.mainKey +
-                      ' shows or hides the main window. Click a death or a cast there to replay it.'
-                    : '默认 ' +
+                      ' to show or hide the main window. Click any death or cast inside quick review to replay it.'
+                    : '默认按 ' +
                       hotkeys.briefKey +
-                      ' 打开战后速览，' +
+                      ' 呼出战后速览，' +
                       hotkeys.mainKey +
-                      ' 显示或隐藏主窗口。点速览里的阵亡或读条就能回看。'}
+                      ' 显隐主窗口；点速览里的阵亡或读条就能直接回看。'}
                 </p>
                 <p>
                   {en
-                    ? 'In the game, /fl opens the stats after combat and /fl status shows whether the log is running.'
-                    : '游戏里输入 /fl 看战后统计，/fl status 查日志是否在记录。'}
+                    ? 'In game, type /fl for post-fight stats and /fl status to check combat logging.'
+                    : '游戏里敲 /fl 看战后战报，敲 /fl status 查日志记录状态。'}
                 </p>
               </>
             )}
             <h3>{en ? 'Replay' : '站位回放'}</h3>
             <p>
               {en
-                ? 'Space plays or pauses, ← → move 1 second, with Shift 5 seconds, Home goes back to the pull. Drag to move the map, scroll to zoom, double-click to reset. Esc returns to where you came from.'
-                : '空格播放或暂停，← → 移动 1 秒，加 Shift 移动 5 秒，Home 回到开怪。拖动平移，滚轮缩放，双击复位。Esc 回到来处。'}
+                ? 'Space plays/pauses, ← → step 1s (hold Shift for 5s), and Home jumps to pull. Drag to pan, scroll to zoom, double-click to reset, and press Esc to go back.'
+                : '空格播放/暂停，← → 步进 1 秒（按住 Shift 跳 5 秒），Home 回到开怪。拖动平移、滚轮缩放、双击复位，按 Esc 回到原页面。'}
             </p>
             <p>
               {en
-                ? 'The dashed circles around the boss are 10 and 20 yards. The ring of a unit is its health, the arrow its facing, and a thin line leads to its real place in a crowd. A unit fades after 5 seconds without a position.'
-                : '首领周围的虚线是 10 码和 20 码。单位的圆环是血量，箭头是朝向，人挤在一起时细线指向真实位置。超过 5 秒没有位置记录的单位变淡。'}
+                ? 'Dashed rings around the boss mark 10 and 20 yards. Unit rings show health, arrows show facing, and thin tethers point to true positions when stacked. Units fade out after 5 seconds without position data.'
+                : '首领周围的虚线圈分别是 10 码和 20 码；圆环代表血量、箭头代表朝向，人群重叠时会用细线指向真实站位。超过 5 秒没有位置采样时单位会变淡。'}
             </p>
             <h3>{en ? 'Marks' : '记号'}</h3>
             <p>
               {en
-                ? '≈ and stripes: start or end was not logged and is estimated. In Supplies, ≈ means the flask was seen on an aura before the pull. One flask lasts several pulls, so to see when it was drunk, open Flask casts and tick the casts before the pull.'
-                : '≈ 和斜纹：没有记录到开始或结束，按推定显示。「消耗品」里的 ≈ 是从开怪前的光环推定的。一瓶合剂能管几场，想看哪次喝的，点「合剂施放」并勾选「含战前施放」。'}
+                ? '≈ and striped bars mark estimated starts or ends. In Supplies, ≈ means a flask was inferred from an earlier aura—since one flask covers multiple pulls, switch to Flask casts and include pre-pull casts to see when it was drunk.'
+                : '≈ 和斜纹表示起止时间缺失、按推定显示。「消耗品」里的 ≈ 说明合剂是由开怪前的光环推算出来的；一瓶合剂管多场，想看具体什么时候喝的，切到「合剂施放」并勾选「含战前施放」。'}
             </p>
             <h3>{en ? 'Numbers' : '数据口径'}</h3>
             <p>
               {en
-                ? 'Damage leaves out overkill and includes pets and damage to enemy shields. Healing leaves out overhealing. Absorbs count for the ranking and have a column of their own. Damage taken is the members’ own. Rates use the selected time range.'
-                : '伤害不含过量，包括宠物和打在敌方护盾上的部分。治疗不含过量，护盾计入排名并单列一栏。承伤只算成员本人。每秒数值按所选时段计算。'}
+                ? 'Damage excludes overkill and includes pets plus damage into enemy shields. Healing excludes overhealing; absorbs count toward rankings and have their own column. Damage taken counts only what each player took directly. Per-second rates use the active time window.'
+                : '伤害扣除过杀，计入宠物和打在敌方护盾上的伤害；治疗扣除过量，护盾吸收计入排名并单列一栏；承伤只算成员本人。每秒数值按当前选定区间计算。'}
             </p>
             <p>
               {en
-                ? 'Hits taken while a member was under crowd control are not held against them until you confirm.'
-                : '被控制时挨的打不算本人失误，确认后才计入。'}
+                ? 'Hits taken under crowd control stay team-level unless you explicitly confirm them.'
+                : '被控制时吃的技能默认不算个人失误，手动确认后才计入。'}
             </p>
             <h3>{en ? 'Logs' : '日志'}</h3>
             <p>
               {en ? 'Drop one or more WoWCombatLog files from ' : '把 '}
               <code>{folder('_forever_\\Logs')}</code>
               {en
-                ? ' onto the window. Save report keeps them on this computer or exports a page that works offline.'
-                : ' 里的 WoWCombatLog 文件拖进窗口，可以多选。「另存个人复盘」能保存到本机，也能导出成一个离线网页。'}
+                ? ' onto the window. Use Save report to keep them locally or export a standalone offline HTML.'
+                : ' 里的 WoWCombatLog 文件拖进窗口即可（支持多选）。通过「另存个人复盘」可存到本机，或导出成单文件离线 HTML。'}
             </p>
             <p>
               {en
-                ? 'Logs are read on this computer only. The assistant sends nothing but what you confirm in its preview.'
-                : '日志只在本机分析。复盘助手只发送你在预览里确认过的内容。'}
+                ? 'All log analysis runs locally. The optional AI assistant only sends what you explicitly review and confirm.'
+                : '所有日志均在本机解析；可选的复盘助手只会在你预览并确认后才发送对应内容。'}
             </p>
             <div className="credits">
               <Reference site="wowhead">Wowhead 无限</Reference>

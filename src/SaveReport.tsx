@@ -28,8 +28,8 @@ export function SaveReport({
               {en ? 'Without names' : '不含姓名'}
               <small>
                 {en
-                  ? 'Players become codes such as Tank 1. No dates, no file names.'
-                  : '队员写成「坦克 1」等代号，不带日期和文件名'}
+                  ? 'Players become codes like Tank 1; dates and log filenames are stripped.'
+                  : '队员改用「坦克 1」等代号，同时去掉日期和日志文件名'}
               </small>
             </span>
           </label>
@@ -40,8 +40,8 @@ export function SaveReport({
               {names && (
                 <small>
                   {en
-                    ? 'Get permission before you save or share data about others.'
-                    : '保存或分享他人的数据前，请先取得许可'}
+                    ? 'Includes real names. Ask your group before saving or sharing.'
+                    : '含真实角色名，保存或分享前请先取得许可'}
                 </small>
               )}
             </span>

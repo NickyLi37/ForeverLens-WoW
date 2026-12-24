@@ -273,8 +273,8 @@ export function Assistant({
               <div className="send-review">
                 <p>
                   {locale === 'en'
-                    ? 'Send the question, masked summary and event samples to the service below. Charges may apply.'
-                    : '将问题、隐藏姓名的摘要和事件样本发送至以下服务，可能产生费用。'}
+                    ? 'Sends your question, redacted summary, and event samples to the endpoint below (provider billing may apply).'
+                    : '会把你的问题、脱敏摘要和事件样本发给下面的服务（按服务商计费）。'}
                 </p>
                 <code>{settings.base}</code>
                 <label>
@@ -286,7 +286,7 @@ export function Assistant({
                     onChange={(event) => approve(event.currentTarget.checked ? outbound : null)}
                   />
                   <span>{locale === 'en'
-                    ? 'I reviewed this request and have permission to share any other players’ data.'
+                    ? 'I’ve checked this preview and have permission to share any teammate data in it.'
                     : '我已核对本次发送内容，涉及其他玩家的数据已取得分享许可。'}</span>
                 </label>
               </div>

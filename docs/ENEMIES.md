@@ -1,8 +1,8 @@
 # Enemy portraits · 首领和小怪头像
 
-The fight list and boss journal use 3D portraits by default. Choose **2D** in settings for still images. The addon and desktop keep their own preferences. A picture identifies the enemy shown on the row. It does not decide whether the fight counts as a boss kill, wipe or trash pack.
+The fight list and boss journal display 3D portraits by default, and both the addon and desktop app let you switch independently to **2D** icons in settings. A portrait only identifies the enemy shown on that row—it never changes whether a pull counts as a boss kill, wipe, or trash pack.
 
-Click the portrait beside a boss's name in **Guide** or **Loot**. Drag the model to turn it, scroll to zoom and right-click to reset. On desktop you can also use the left and right arrows, + and −, and Home. Close the preview to resume browsing the same page. In game, open the preview out of combat.
+Click the portrait beside a boss’s name in **Guide** or **Loot** to inspect it up close: drag to rotate, scroll to zoom, and right-click to reset (on desktop, arrow keys, `+`/`−`, and `Home` work too). Close the preview to return right where you left off. In game, the enlarged viewer opens outside combat.
 
 ## How the match works
 
@@ -19,11 +19,11 @@ Click the portrait beside a boss's name in **Guide** or **Loot**. Drag the model
 
 ## Rendering
 
-Desktop portraits can have their own starting angle. Khalith the Dreadspinner faces the camera so you can see past the spider's legs. Impaan has room to jump. Right-click or press Home in the enlarged view to return to that creature's starting angle and zoom.
+Desktop portraits can use custom starting angles—Khalith the Dreadspinner faces straight ahead so its legs don’t block its face, and Impaan gets extra vertical room for its jump. Right-click or press `Home` in the enlarged view to snap back to that creature’s default angle and zoom.
 
-Opening a model pauses the portraits behind it. The addon reuses the existing rows when you scroll and checks new cameras together. In combat it shows icons.
+Opening the enlarged viewer pauses background portraits behind it. While scrolling, the addon keeps recycled rows steady and checks newly loaded cameras together; during combat it falls back to icons.
 
-The desktop viewer keeps up to 6 MiB of repeating idle frames for small portraits. It releases each strip when its last visible row leaves the screen. The enlarged view uses one WebGL context and falls back to software if the context is lost. The fitting room and journal stop drawing in hidden tabs. With reduced motion enabled, you can still turn or zoom the model by hand.
+On desktop, small portraits reuse up to 6 MiB of cached idle loops and free each strip as soon as its last visible row scrolls offscreen. The enlarged view uses a single WebGL context (falling back to software rendering if lost), and both the fitting room and journal stop drawing in hidden tabs. Even with reduced motion enabled, manual rotation and zoom still work.
 
 ## Barrow Deeps checks
 
@@ -43,14 +43,10 @@ See [tests](../tests/portraits.test.mjs), [asset credits](../licenses/ASSETS.md)
 
 ## 中文说明
 
-桌面端会根据怪物的体型和动作调整取景。恐网者卡利斯正对镜头，前腿不会挡住脸。狱牢头鬼跳起来时也留有空间。放大后点右键或按 Home，就能恢复这只怪物原来的角度和大小。
+战斗列表和首领图鉴默认显示 3D 头像，桌面端和插件各自都能在设置里切成 2D 图标。头像只用来认怪，战斗胜负仍以原始记录为准。
 
-战斗列表和首领图鉴默认显示 3D 头像。桌面端和插件都能在设置里改成 2D。头像只用来认怪，战斗结果仍以原始记录为准。
+桌面端会按怪物的体型和动作调好取景——比如恐网者卡利斯正对镜头避免前腿挡脸，狱牢头鬼也留出了跳跃空间；在大图里右键或按 `Home` 会回到该怪物各自的默认视角。打开大图时后台头像会自动暂停；插件滚动列表时会尽量复用屏幕内已有模型，进战斗则切回图标。桌面端最多用 6 MiB 缓存小头像的待机帧，滚出视野即释放；大图优先走 WebGL，显卡不可用时自动切软件渲染。即使系统开启「减少动态效果」，手动旋转和缩放照样可用。
 
-打开大图后，后面的头像会暂停。插件滚动列表时会保留仍在屏幕上的模型，进战斗后改用图标。桌面端最多用 6 MiB 缓存小头像的待机画面，滚出视野后释放。放大时优先使用 WebGL，显卡不可用时自动切到软件渲染。系统开启「减少动态效果」后仍可手动旋转和缩放。
+匹配规则方面：首领战直接按遭遇编号匹配（团灭也一样）；小怪优先找本场和标题同名的目标；混合怪群没写明目标时，把同编号怪物的承伤加总，平手分不清就留空，绝不会因为某个小怪挨打最多就顶掉首领头像。游戏内脱战后先读本场敌方承伤，必要时参考死亡摘要，拿到新怪编号后还会直接向客户端查询；桌面端全程离线运行，未收录的模型依次回退到首领头像、技能图标或生物类别图标。
 
-首领战先看遭遇编号，团灭也能匹配。小怪优先找本场和标题同名的目标。混合怪群没有明确标题时，把同一编号的怪物受到的伤害加起来。并列又分不清时，不随便挑一只。首领战也不会因为某个小怪挨打最多就显示小怪。
-
-游戏里脱战后读这一场的敌方承伤，必要时参考死亡摘要。拿到新怪编号后，插件还会向游戏客户端查询。桌面端离线运行，未收录的模型会依次尝试对应头像、技能或生物类别图标。
-
-图鉴里的 267 场首领战都配有离线模型。深穴的拉弗斯、达莉莎、德利纳尔·歌木、索尼娅·暗影之谷和翁布里诺斯已用 `1.60.1.71619` 客户端核对，外观编号见上表。游戏内脱战后输入 `/fl guide 3485`，或在桌面图鉴搜 `3485`。点「萨亚德的折磨」名字旁的头像放大，可分别查看拉弗斯和达莉莎。拖动旋转，滚轮缩放，右键复位。
+目前图鉴全部 267 场首领战均已配齐离线模型。深穴的拉弗斯、达莉莎、德利纳尔·歌木、索尼娅·暗影之谷和翁布里诺斯均已在 `1.60.1.71619` 实机核对，外观编号见上表。脱战后输入 `/fl guide 3485`（或在桌面图鉴搜 `3485`），点「萨亚德的折磨」名字旁的头像放大即可分别查看拉弗斯和达莉莎，拖动旋转、滚轮缩放、右键复位。

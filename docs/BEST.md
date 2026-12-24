@@ -1,14 +1,14 @@
 # BiS 配装 · Best in Slot
 
-《魔兽世界：无限》正式服第一阶段。9 个职业、27 棵天赋树，野性分猫和熊，共 28 套团本目标。另有生存猎、戒律牧两套团本前参考。计入阵营差异共 250 种装备。方案适合规划副本和兑换顺序。命中、武器技能、战斗时长、队伍配置或已经凑齐的套装会改变单件价值。
+面向《魔兽世界：无限》正式服第一阶段，覆盖 9 个职业、27 棵天赋树（野性拆为猫、熊两套），共 28 套团本毕业目标，另附生存猎、戒律牧两套团本前参考（计入阵营差异共 250 件装备）。清单适合规划打本和兑换优先级；实际单件收益仍会受命中、武器技能、战斗时长、团队配置及已有套装件数影响。
 
 ## 看配装与试穿
 
-- **桌面端和离线网页**打开「BiS 配装」，选职业、专精和阵营。左右两列放防具和饰品，下方放武器。鼠标悬停或用 Tab 聚焦查看属性，Esc 关闭。点选一个部位，在模型下方查看获取途径，点击带箭头的来源打开掉落图鉴。从成员的装备栏进入，还能对照开战时身上的装备。
-- **查一件装备**可以切换到「列表」。在搜索框里输入中英文物品名、首领、物品编号或凭证编号，自动列出跨专精的匹配项。例如搜 `279028` 可以找到对应的兑换装备。
-- **游戏内**输入 `/fl bis` 查看毕业推荐，旧命令 `/fl gear` 也会打开这里。选中装备后，下方会写明获取路线，有对应掉落时可以点进图鉴。`/fl talents` 可以查看该专精的 PvE 和 PvP 加点。
-- **桌面 3D 试衣间**直接拖动装备栏中间的人物，滚轮对准部位缩放，双击或右键复位。左下角选种族和体型，右上角放大。近战与远程武器共用握点，点击武器栏或弓箭按钮切换。按 Tab 聚焦模型后，左右键旋转，上下键缩放，Home 复位。桌面使用[离线展示模型](FITTING.md)，不读取角色捏脸。
-- **游戏内试穿**脱战后打开 BiS 即可看到整套推荐装备。切换专精、阵营或阶段时会自动换装。拖动旋转，滚轮缩放，右键复位视角。点「普通待机」或「战斗待机」切换动作。预览不会更换身上的装备。战斗中或模型不可用时显示职业立绘。
+- **桌面端与离线网页**：打开「BiS 配装」选好职业、专精和阵营，防具饰品排在左右两列，武器在下方。悬停或用 Tab 聚焦看属性（Esc 关闭），点中部位后在模型下方看获取途径，带箭头的来源可直接跳去掉落图鉴。从战报里的成员装备点进来，还能对照开战时身上已穿了几件。
+- **跨专精反查装备**：切到「列表」视图，搜中英文物品名、首领名、物品 ID 或凭证 ID（比如搜 `279028`），就能直接看哪些专精用得到。
+- **游戏内插件**：敲 `/fl bis`（旧命令 `/fl gear` 也会跳到这里）查毕业推荐与获取路线，有对应首领掉落的可一键进图鉴；敲 `/fl talents` 可看同专精的 PvE / PvP 推荐天赋。
+- **桌面 3D 试衣间**：在装备栏中央直接拖动旋转、滚轮对准部位缩放、双击或右键复位（也可按 Tab 聚焦后用方向键和 `Home` 控制）；左下角切换 9 种族 × 2 体型，右上角放大。近战与远程武器共用握持展示，点武器栏或弓箭按钮即可切换。桌面采用[离线展示模型](FITTING.md)，不读取个人捏脸。
+- **游戏内试穿**：脱战后打开 BiS 会自动给你当前角色试穿整套，切专精、阵营或阶段都会跟着换装，不会改动身上真实装备。支持拖动旋转、滚轮缩放、右键复位，以及「普通待机」「战斗待机」切换；进战斗或模型暂不可用时自动显示职业立绘。
 
 ![射击猎配装与凭证来源](screenshots/best-zh.png)
 
@@ -18,7 +18,7 @@
 
 ## Guides by specialization
 
-Select **Best in Slot** or use `/fl bis` in game. Pick a class, spec and faction. Select a slot to trace a drop or exchange. Hover or focus the item for details. On desktop you can also search across specs, change the model or compare against the gear recorded at the start of a pull. In game you see the outfit on your character outside combat. Drag to rotate, scroll to zoom, right-click to recenter and switch between idle and combat ready. The preview leaves your equipment alone. Open `/fl talents` for PvE and PvP builds.
+Open **Best in Slot** on desktop or type `/fl bis` in game, then pick a class, spec, and faction. Select any slot to trace its boss drop, token exchange, craft, or quest, and hover or focus an item for stats. Desktop also lets you search across every spec, swap display models, and compare against what a player wore on pull. In game, the fitting room dresses your own character outside combat—drag to rotate, scroll to zoom, right-click to reset, and switch between Idle and Combat stances without touching your real gear. Type `/fl talents` for matching PvE and PvP builds.
 
 | 职业 | 专精 · Wowhead Forever | Guide revision | Additional P1 check |
 | --- | --- | --- | --- |

@@ -10,43 +10,54 @@ ForeverLens - Combat Log & Raid Review
 
 ### Summary
 
-Automatic combat logging, post-fight reports, death recaps and boss guides for WoW Forever. Plan your gear with BiS lists, loot and drop estimates.
+Auto combat logging, post-fight reports, death recaps, boss guides, loot drop rates, 3D BiS fitting, and 51-point talent builds for WoW Forever.
 
 ### Description
 
-ForeverLens is a free, standalone addon for World of Warcraft: Forever (1.60.1).
+ForeverLens is a free, standalone addon built for World of Warcraft: Forever (1.60.1).
 
-After a boss fight
-- Report (/fl): damage, healing, damage taken, interrupts, dispels and deaths of every pull. Click a member for the spells behind the number.
-- Deaths: who fell first, to what, and the last hits before it, with health lost and healed.
-- Glance card: result, first deaths and top numbers on the right of your screen, gone after 15 seconds.
+After a pull
+- Fight reports (/fl): damage, healing, damage taken, interrupts, dispels, and deaths for every pull, with a compact single-table layout for 5-man groups. Click any player for their spell breakdown.
+- Death recaps: see who dropped first, what killed them, and the hits and heals leading up to the death.
+- Glance card: a brief post-boss summary on the right of your screen showing result, first deaths, and top numbers, fading out after 15 seconds.
 
-Before a boss fight
-- Best in Slot (/fl bis) shows each spec’s Phase 1 gear and where to get it. See the set on your character outside combat. Drag to rotate or switch to a combat stance.
-- Talent builds (/fl talents) shows the PvE and PvP point order for each spec. Hover over a talent to see its ranks and prerequisites.
-- Loot (/fl loot) shows each encounter’s rewards, with estimated chances where available. Find an item by name or by Shift-clicking it, hover for the tooltip, Shift-click to link it in chat.
-- Boss guides (/fl guide) have notes for each role. Copy the short version or click once to send it to the group.
+Before you pull
+- Best in Slot (/fl bis): Phase 1 gear and drop/token routes for all 28 specs. Out of combat, previews the full set on your character—drag to rotate, scroll to zoom, and switch between Idle and Combat stances.
+- Talent builds (/fl talents): three full trees side by side for PvE and PvP, with step-by-step 51-point order, rank effects, and prerequisites.
+- Loot lookup (/fl loot): 267 encounters with estimated per-kill drop chances, plus trash, rare, and chest drops for 29 instances. Search by name or Shift-click an item into the box, hover for native tooltips, and Shift-click drops to link them in chat.
+- Boss guides (/fl guide): pull alerts and role notes for Tank, Damage, and Healer. Copy a one-line briefing or click once to send it to party or raid chat.
 
 In the background
-- Combat logging starts when you enter a dungeon or raid and stops after you leave. Advanced logging has its own switch.
-- Results of your last 40 boss fights stay with your character, without any names.
+- Starts combat logging when you enter a dungeon or raid and stops 5 minutes after you leave, so corpse runs do not split your log. Advanced Combat Logging can be toggled right in settings.
+- Saves results from your last 40 boss fights per character without storing player names.
 
-Also
-- Click the portrait in a boss guide or loot page to see a larger model. Drag to rotate, scroll to zoom and right-click to reset. Switch to still icons in settings.
-- Switch themes, change scale from 70% to 135% and hide player names or the minimap button.
-- Follows the language of your game: English, German, French, Spanish, Portuguese, Russian, Korean and Chinese.
-- No required libraries. No account, no network, no scores for players.
+Good to know
+- Fight lists and the journal match bosses and mobs to 3D portraits. Click any boss portrait in Guide or Loot to open a larger interactive 3D view (drag to rotate, scroll to zoom, right-click to reset), or switch to 2D icons in settings.
+- Supports light/dark themes, 70%–135% window scaling, name hiding, and optional minimap icon.
+- Follows your game locale across 10 languages: English, Chinese (Simplified & Traditional), German, French, Spanish, Portuguese, Russian, and Korean.
+- Zero required libraries. No account, no network calls, and no player scoring.
 
-Type /fl demo outside combat to look around with a sample fight.
+Type /fl demo outside combat to explore with built-in sample data.
 
 ### Changelog
 
-1.3.2
+1.3.2 (Major update from 1.0.0)
 
-- Larger boss portraits in guides and loot. Click the portrait beside the name to rotate and zoom. Adjusted the cameras for Onyxia and Kathris the Haunted.
-- The addon pauses the portraits behind the enlarged model and reuses visible models as you scroll.
-- Checked four Barrow Deeps encounters against the live client. Switch between Ravus and Darlissa in the enlarged view.
-- The tooltip for item 249523 now explains the permanent +25 Strength enchant and the Enchanting skill it requires. The Chinese translation is searchable alongside the original title.
+Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.3.2.zip, already tagged for patch 1.60.2 (Interface 16002). Replace your old ForeverLens folder and keep your WTF settings intact.
+
+New since 1.0.0
+- Redesigned UI and reports: cleaner sidebar navigation, lead-with-what-mattered overview, compact single-table view for 5-man groups, missed key interrupt flags, detailed pre-death hit/heal bars, and fight results that survive /reload.
+- Phase 1 BiS & 3D fitting (/fl bis): 28 spec profiles with drop/token routes and out-of-combat full-set try-on on your own character (rotate, zoom, Idle and Combat stances).
+- 51-point talent builds (/fl talents): full three-tree PvE and PvP plans with step-by-step point order, rank tooltips, and prerequisites.
+- Loot drop chances & extra tables (/fl loot): estimated per-kill drop rates, trash/rare/chest tables across 29 instances (2,038 items total), plus Shift-click search and chat linking.
+- 3D boss & mob portraits: automatic matching for bosses, packs, and wipes, plus a larger interactive 3D boss viewer in guides and loot (with Ravus/Darlissa toggle for Torment of the Sayaad); switchable to 2D icons in settings.
+- One-click guide sharing (/fl guide): copy a short briefing or send one clean line to party, raid, or instance chat.
+- Smarter logging & fixes: built-in Advanced Combat Logging switch, 5-minute grace window after leaving an instance, preserved names after teammates leave group, and proper boss matching when the client prefixes boss names.
+
+Latest in 1.3.2
+- Larger boss portraits with click-to-enlarge 3D rotation and zoom; verified the final four Barrow Deeps boss models against the live client.
+- Reframed Onyxia and Kathris the Haunted, paused background portraits while the large viewer is open, and reduced model reloads when scrolling.
+- Fixed tooltip details and Chinese search for Formula: Enchant 2H Weapon - Strength (item 249523, Enchanting 290, +25 Strength).
 
 ### Preview caption
 
@@ -60,43 +71,54 @@ ForeverLens 无限战纪 - 战斗日志复盘工具
 
 ### 一句话简介
 
-打完首领直接看伤害、治疗、打断和死因，开打前查攻略、估算掉率和各专精 BiS 配装。进本自动记战斗日志。
+进本自动记日志，打完直接看伤害、治疗、打断和死因；内置首领攻略、估算掉率、3D 毕业试穿与全职业 51 点推荐天赋。
 
 ### 详细介绍
 
-ForeverLens 无限战纪是《魔兽世界：无限》（1.60.1）的免费独立插件。
+ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造的免费独立插件，不装桌面端也能直接用。
 
 打完首领
-- 战报（/fl）：每一把的伤害、治疗、承伤、打断、驱散和阵亡。点队员的名字看他用了什么技能。
-- 阵亡：谁先倒、死于什么，倒地前每一下掉了多少血、补回来多少。
-- 战后速览卡：在屏幕右侧显示结果、最先阵亡的人和排名，15 秒后自动收起。
+- 战报（/fl）：每场战斗的伤害、治疗、承伤、打断、驱散和阵亡一目了然，五人本自动切为紧凑总表；点任意队员可看技能占比。
+- 阵亡经过：按时间列出谁先倒、死于什么，以及倒地前每一击的掉血与治疗恢复。
+- 战后速览卡：首领战结束后在屏幕右侧弹出结果、首轮减员和前排排名，15 秒后自动收起。
 
 开打前
-- 毕业配装（/fl bis）列出九职业各专精的第一阶段装备和来源。脱战后可旋转角色，切换普通待机和战斗待机。
-- 推荐天赋（/fl talents）能查看 PvE 和 PvP 的 51 点分配。鼠标移到天赋上看效果、前置条件和加点顺序。
-- 掉落（/fl loot）列出首领奖励，有可靠记录的显示估算掉率。可以搜物品名，也可以按住 Shift 点物品直接查。鼠标停上去看属性，按住 Shift 点击发到聊天框。
-- 首领攻略（/fl guide）按职责列出要点。简明攻略可以复制，也可以点一下发到小队或团队。
+- BiS 配装（/fl bis）：九职业 28 套第一阶段毕业装与获取路线（掉落、凭证、任务、制作）。脱战后直接在自己角色身上 3D 试穿整套，支持拖动旋转、滚轮缩放及普通/战斗待机切换。
+- 推荐天赋（/fl talents）：三棵完整天赋树并排展示 PvE 与 PvP 的 51 点点法，悬停看各级效果和前置，按箭头逐步看加点顺序。
+- 掉落图鉴（/fl loot）：收录 267 场首领与 29 个副本的小怪、稀有、宝箱掉落（共 2,038 件物品），附每次击杀估算掉率。支持按名搜索或 Shift 点击物品直查，悬停看游戏原生提示，Shift 点击可发链接到聊天框。
+- 首领攻略（/fl guide）：开打前提醒加坦克、输出、治疗分职责要点；简明攻略支持复制，也能点一下直接发到小队或团队。
 
-平时
-- 进团本或五人本自动开始记战斗日志，出本后停止。高级战斗日志可以直接在插件里打开。
-- 最近 40 场首领战的结果按角色保存，不存任何名字。
+平时自动运行
+- 进团本或五人本自动开战斗日志，出本 5 分钟后自动停止（跑尸不切段），不会误关其他插件开的日志；高级战斗日志可在设置里一键开关。
+- 按角色保存最近 40 场首领战结果，不存任何角色姓名。
 
-其他
-- 战斗列表会按场次匹配首领和小怪。点攻略或掉落页的首领头像可放大查看。拖动旋转，滚轮缩放，右键复位。设置里也能选 2D 图标。
-- 支持深浅主题、70% 到 135% 的缩放，也能隐藏队员姓名和小地图按钮。
-- 跟随游戏语言，支持简体、繁體、英、德、法、西、葡、俄、韩。
-- 不需要前置库，不联网，不给玩家打分。
+其他特性
+- 战斗列表和图鉴自动匹配 3D 首领与小怪头像；在攻略或掉落页点首领头像可放大旋转、缩放查看（右键复位），喜欢静态图标可在设置里切回 2D。
+- 支持深浅主题、70%–135% 窗口缩放、隐藏队员姓名与小地图按钮开关。
+- 跟随游戏语言，支持简中、繁中、英、德、法、西、葡、俄、韩共 10 个客户端地区。
+- 零前置库依赖，不联网，不给玩家打分。
 
-脱战后输入 /fl demo 可以先看示例战报。
+脱战后输入 /fl demo 即可用内置示例战报先体验一圈。
 
 ### 版本更新
 
-1.3.2
+1.3.2（从 1.0.0 跨版本大更新）
 
-- 首领攻略和掉落图鉴里的头像更大了。点详情头像可以旋转和缩放。调整了奥妮克希亚和鬼影缠身的卡斯里斯的镜头。
-- 放大时会暂停后面的头像。滚动列表时，仍在屏幕上的首领不用重新加载模型。
-- 深穴四场首领战的外观已经在游戏内核对。点开「萨亚德的折磨」，可以分别看拉弗斯和达莉莎。
-- 通灵学院配方 249523 需要附魔 290 点，可给双手近战武器永久增加 25 点力量。按效果补了中文名，输入英文原名也能查到。
+从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.3.2.zip，并提前标注兼容下个补丁 1.60.2（16002）。退游戏后替换原 ForeverLens 文件夹即可，WTF 设置完全保留。
+
+相比 1.0.0 的核心升级
+- 全新战报与界面：重做侧栏与概览页，优先提示本场最关键减员，五人本自动合并为单表；新增关键读条漏断标示、阵亡前每击血条变化，首领胜负跨 /reload 保留，且队友退组后不再丢名字。
+- P1 BiS 配装与 3D 试穿（/fl bis）：补齐九职业 28 套配装与兑换/获取路线，脱战自动在自己角色身上试穿整套，支持拖动旋转、滚轮缩放及普通/战斗待机切换。
+- 全职业 51 点推荐天赋（/fl talents）：三系天赋树完整展示 PvE / PvP 方案，悬停看详情与前置，支持按步序查看加点。
+- 掉率估算与扩展掉落（/fl loot）：接入公开拾取记录估算每杀掉率，新增 29 个副本的「小怪、稀有与宝箱」掉落（扩充至 2,038 件物品），支持 Shift 点击搜索与发链接。
+- 3D 首领与小怪头像：自动匹配首领、小怪和团灭场次，攻略与掉落页点首领头像可放大旋转查看（深穴双萨亚德支持切换拉弗斯与达莉莎），设置可随时切回 2D。
+- 攻略一键发队（/fl guide）：开打前可复制简明攻略，或一键发到小队、团队、副本频道。
+- 日志与识别改进：内置高级战斗日志开关，出本 5 分钟后再停不切段，修复客户端首领名前缀导致的胜负匹配问题。
+
+1.3.2 最新打磨
+- 放大图鉴与详情页首领头像，补齐深穴最后 4 场首领实机外观核对，修正奥妮克希亚与卡斯里斯取景。
+- 打开大图时暂停后台头像，滚动列表复用已有模型减少重载开销。
+- 补全通灵学院配方 249523（附魔 290，双手武器永久 +25 力量）的中文名称与效果说明，中英文都能搜到。
 
 ### 预览图注
 
@@ -110,43 +132,42 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 
 ### 簡介
 
-打完首領直接看傷害、治療、中斷和死因，開打前查攻略、掉落機率估算和各專精 BiS 配裝。進副本自動記錄戰鬥日誌。
+進副本自動記錄戰鬥日誌，打完直接看傷害、治療、中斷與死因；內建首領攻略、掉落機率估算、3D 畢業試穿與全職業 51 點推薦天賦。
 
 ### 功能說明
 
-《魔獸世界：無限》（1.60.1）的免費獨立外掛。
+專為《魔獸世界：無限》（1.60.1）打造的免費獨立外掛，不裝桌面端也能單獨使用。
 
-- 戰報（/fl）：每一次首領戰的傷害、治療、承傷、中斷、驅散和陣亡。點隊員的名字看技能，陣亡頁列出倒地前的經過。
-- 畢業配裝（/fl bis）列出九職業各專精的第一階段裝備和來源。脫離戰鬥後可旋轉角色，切換一般待機和戰鬥待機。
-- 推薦天賦（/fl talents）可檢視 PvE 和 PvP 的 51 點分配。將滑鼠移到天賦上即可查看效果、前置條件和加點順序。
-- 掉落（/fl loot）列出首領獎勵，有可靠紀錄的顯示估算掉落機率。可以搜尋物品名稱，也可以按住 Shift 點物品直接查。
-- 攻略（/fl guide）：先看開打前要記住的幾條，再看坦克、輸出、治療各自要做的事。
-- 進團隊副本或地城自動開始記錄戰鬥日誌，離開後停止。進階戰鬥日誌可以直接在外掛裡開啟。
-- 首領與小怪預設使用 3D 頭像，可切換成 2D 圖示。支援深色和淺色主題、70% 到 135% 縮放，也可隱藏隊員姓名。首領攻略可複製或按一下傳送至隊伍。
-- 在攻略或掉落頁點首領名稱旁的頭像就能放大查看。拖曳旋轉、滾輪縮放，按右鍵重設視角。
+- 戰報（/fl）：每場首領戰的傷害、治療、承傷、中斷、驅散與陣亡一目了然，五人本自動切換為單一總表；點選隊員可看技能明細，陣亡頁按時間列出倒地前的承傷與治療經過。
+- 畢業配裝（/fl bis）：九職業 28 套第一階段裝備與取得路線。脫離戰鬥後直接在自己角色上 3D 試穿整套，支援拖曳旋轉、滾輪縮放與一般／戰鬥待機切換。
+- 推薦天賦（/fl talents）：並排顯示三棵完整天賦樹的 PvE 與 PvP 51 點配置，滑鼠移上可看各級效果與前置條件，按箭頭可逐步檢視配點順序。
+- 掉落圖鑑（/fl loot）：收錄 267 場首領與 29 個副本的小怪、稀有和寶箱掉落（共 2,038 件物品），附每次擊殺的估算掉落機率；支援名稱搜尋、Shift 點擊查詢與傳送物品連結。
+- 首領攻略（/fl guide）：開打前重點加坦克、傷害輸出、治療分職責說明，簡明攻略可複製或按一下傳送至隊伍／團隊頻道。
+- 自動記錄：進入團隊副本或地城自動開啟戰鬥日誌，離開 5 分鐘後停止（跑屍不中斷），進階戰鬥日誌可在設定裡直接切換。
+- 3D 頭像與大圖預覽：戰鬥列表與圖鑑預設顯示 3D 模型，點攻略或掉落頁的首領頭像可放大旋轉縮放（右鍵重設），偏好靜態圖示可隨時切回 2D。支援深淺主題、70%–135% 縮放與隱藏隊員姓名。
 
-不需要前置外掛，不連線，不替玩家評分。脫戰後輸入 /fl demo 可以先看範例戰報。
+不需前置外掛，不連線，不替玩家評分。脫戰後輸入 /fl demo 即可先看範例戰報。
 
 ## 审核与支持
 
 ### Reviewer note
 
-Standalone addon for WoW Forever 1.60.1 (Interface 16001 and 16002). Extract the ZIP into _forever_\Interface\AddOns\. It holds one ForeverLens folder with readable Lua, TGA textures, LICENSE and NOTICE.
+Standalone addon for WoW Forever 1.60.1 (Interface 16001 and 16002). Extract the ZIP into _forever_\Interface\AddOns\. It contains a single ForeverLens folder with readable Lua, TGA textures, LICENSE, and NOTICE.
 
-To test outside combat, enter /fl demo, /fl guide 3349, /fl loot, /fl bis or /fl talents. The guide sends one short group message only when the player clicks Send. Copy opens a text box.
+To test outside combat, run /fl demo, /fl guide 3349, /fl loot, /fl bis, or /fl talents. The guide only sends one short group message when the player clicks Send; Copy simply opens a selectable text box.
 
-No required dependencies. LibStub, LibDataBroker-1.1 and LibDBIcon-1.0 are used when present. No binaries and no download links. The game writes the combat log, the addon only switches it on and off, and changes the game's advanced logging setting only when the player clicks that switch. SavedVariables hold settings and the results of boss fights without names. Drop chances are calculated from public loot records, credited in NOTICE. AI tools helped with code, translations, the icon draft and extended background art. Blizzard's game images and trademarks belong to their owners.
+No required dependencies (LibStub, LibDataBroker-1.1, and LibDBIcon-1.0 are optional). No binaries and no external download links. WoW writes the combat log itself—the addon only toggles it on/off and only changes Advanced Combat Logging when clicked by the user. SavedVariables store settings and recent boss results with no player names. Drop chances are estimated from public loot records credited in NOTICE. AI tools assisted with parts of the code, translations, icon draft, and extended background art. Blizzard game assets and trademarks belong to their respective owners.
 
 ### 中文审核备注
 
-适配无限服 1.60.1 的独立插件，解压后是一个 ForeverLens 文件夹，包含可读的 Lua 源码、TGA 贴图和许可文件。脱战后输入 /fl demo 看示例战报，/fl guide 3349 看攻略，/fl loot 看掉落和几率，/fl logs 看日志文件位置。没有必装的前置库，不含可执行文件和下载链接。战斗日志由游戏自己写入，插件只负责开关；高级战斗日志只在玩家点击时改动。存档里只有设置和首领战结果，没有名字。掉落几率按公开的拾取记录计算，出处写在 NOTICE 里。部分代码、翻译、图标初稿和背景延伸有 AI 辅助，游戏素材与商标归各自权利人所有。 简明攻略只有点击发送时才会发出一条队伍消息。点击复制只会选中文字。
+适配《魔兽世界：无限》1.60.1（Interface 16001、16002）的独立插件，解压后为单层 ForeverLens 文件夹，内含可读 Lua 源码、TGA 贴图及许可文件。脱战后输入 /fl demo 看示例战报，/fl guide 3349 看攻略，/fl loot 看掉落与掉率，/fl bis 与 /fl talents 看配装与天赋，/fl logs 看日志位置。无必装前置库，不含可执行文件和外链。战斗日志由客户端自行写入，插件只负责开关，高级战斗日志仅在玩家手动点击时切换；SavedVariables 只存个人设置和首领战结果，不含角色名。掉落几率基于公开拾取记录估算，出处见 NOTICE。部分代码、翻译、图标初稿和背景延展使用了 AI 辅助，游戏素材与商标归各自权利人所有。简明攻略仅在点击发送时发出一条队伍消息，点复制只选中文字不发言。
 
 ### 问题反馈模板
 
-反馈时请写明：
+反馈时请尽量附上：
 1. 游戏版本、客户端语言和插件版本
-2. 哪个副本、哪个首领。掉落问题请附物品名或编号
-3. 做了什么操作，看到了什么
-4. 有 Lua 报错时，贴第一段
+2. 哪个副本、哪个首领（掉落问题请附物品名或编号）
+3. 做了什么操作、遇到什么现象
+4. 如果有 Lua 报错，贴第一段即可
 
-请不要贴账号信息、完整的战斗日志或带队友名字的截图。
+请勿附上账号信息、完整战斗日志或带队友真实姓名的截图。

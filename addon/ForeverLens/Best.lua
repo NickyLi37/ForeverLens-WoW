@@ -449,7 +449,7 @@ local function selectStep(p, i)
     p.steps:SetText(i .. " / " .. #p.plan.steps)
     p.pointsLabel:SetText(table.concat(p.plan.points, "/") .. "   ·   51/51")
     p.path:SetText(p.plan.note ~= "" and p.plan.note or
-        T("按箭头逐步加点，也可以点击亮起的天赋查看顺序。","Use the arrows to step through the build, or pick a lit talent to see when to learn it."))
+        T("按箭头逐步查看，也可以直接点亮着的天赋。","Use the arrows to step through the build, or pick a lit talent to see when to learn it."))
     K.can(p.backStep, i > 1)
     K.can(p.nextStep, i < #p.plan.steps)
 end
@@ -492,13 +492,13 @@ local function talentTip(box, byId, b)
     local n, step = b.node, b.step
     local max, rank = #n.ranks, step and step.rank or 0
     local text = {n.name .. "    " .. rank .. "/" .. max,
-        step and (range(step) .. "    +" .. rank) or T("这套方案不点此天赋","Skip this talent in this build")}
+        step and (range(step) .. "    +" .. rank) or T("这套方案不点","Skip this talent in this build")}
     if n.tier > 1 then
-        text[#text+1] = string.format(T("本系先投入 %d 点","Requires %d points in this tree"), (n.tier-1)*5)
+        text[#text+1] = string.format(T("需本系先投 %d 点","Requires %d points in this tree"), (n.tier-1)*5)
     end
     for _, id in ipairs(n.requires) do
         local parent = byId[id]
-        text[#text+1] = string.format(T("先点满%s","Requires %s"), parent.node.name) .. "  " .. #parent.node.ranks .. "/" .. #parent.node.ranks
+        text[#text+1] = string.format(T("需先点满%s","Requires %s"), parent.node.name) .. "  " .. #parent.node.ranks .. "/" .. #parent.node.ranks
         if b.cx ~= parent.cx then line(box, math.min(b.cx, parent.cx), parent.cy-1, math.abs(b.cx-parent.cx), 2, step) end
         if b.cy > parent.cy then line(box, b.cx-1, parent.cy, 2, b.cy-parent.cy, step) end
     end

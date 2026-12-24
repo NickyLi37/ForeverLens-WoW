@@ -1,10 +1,10 @@
 # Talent builds · 推荐天赋
 
-Open **Talent builds** on desktop or use `/fl talents` in game. Pick a class, spec and mode to see all three trees at level 60. A counter such as **2/5** means the build spends two of the five possible ranks there. Grey nodes receive no points. Hover a talent for its effect, prerequisites and where it fits in the build. The arrows move through groups of consecutive points. The guide does not spend points on your character.
+Open **Talent builds** on desktop or run `/fl talents` in game, then choose a class, spec, and PvE or PvP to view all three level-60 trees side by side. Badges like **2/5** show how many ranks the build invests out of the talent’s max (greyed-out nodes are skipped). Hover any talent for rank descriptions, prerequisites, and step placement, or step through the 51 points with the arrows—the view is read-only and never spends points automatically.
 
 ## How to read the table
 
-The numbers follow the three trees from left to right. For example, Marksmanship PvE puts **7** points into Beast Mastery, **39** into Marksmanship and **5** into Survival. Each spec links to the WoW Forever guide used to select the two builds. Some guides include PvP in a page with `pve` in its URL. The links open Wowhead only when selected.
+Splits follow the three trees from left to right—for instance, Marksmanship PvE puts **7** points in Beast Mastery, **39** in Marksmanship, and **5** in Survival. Each spec links to the WoW Forever reference guide (some Wowhead pages put PvP builds under a `pve` URL; links only open in your browser when clicked).
 
 | Class | Spec and source | PvE | PvP |
 | --- | --- | --- | --- |
@@ -49,6 +49,6 @@ The desktop, offline page and addon use the same [tree data](../src/gear/talents
 
 ## 中文说明
 
-在插件里输入 `/fl talents`，或在桌面端打开「推荐天赋」。选好职业、专精和 PvE 或 PvP 后，三棵树会列出每个天赋的推荐等级。比如 2/5 表示最多能点 5 级，这套方案投 2 点。鼠标悬停能看效果和前置要求，底部箭头可以逐步查看加点顺序。插件不会替你加点。
+在游戏里输入 `/fl talents`（或在桌面端打开「推荐天赋」），选好职业、专精和 PvE / PvP 后，三棵树会直接标出推荐等级（例如 `2/5` 表示上限 5 级、这套投 2 点，灰显节点不点）。悬停可看各级效果和前置条件，底部箭头可以按步序查看 51 点怎么分配；页面仅供对照参考，不会自动替你点天赋。
 
-上表依照游戏里三系从左到右的顺序统计，点专精名可看对应的 Wowhead《无限》攻略。方案按 60 级整理，顺序由工具按解锁条件排出。防战 PvP 的「钢铁意志」只能点 3 级，原链接多出的两点改投同层的「强化血性狂暴」。战斗和敏锐在 PvP 下共用一套混合点法。野性分猫和熊两栏。
+上表点数按游戏内三系从左到右排列，点专精名可直达对应的 Wowhead《无限》攻略。加点顺序由工具按解锁层级自动排出：防战 PvP 原攻略里「钢铁意志」超了无限服的 3 级上限，多出的 2 点改投同层「强化血性狂暴」；战斗和敏锐 PvP 共用同一套混合点法；野性分猫、熊两栏展示。

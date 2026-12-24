@@ -64,14 +64,14 @@ export type TalentPlan = ReturnType<typeof talentPlan>
 export function planNote(id: string, mode: Mode, locale: Locale) {
   const say = (cn: string, en: string) => bestLabel([cn, en], locale)
   if (mode === 'pve') {
-    if (id === 'druid/balance') return say('采用攻略中的群体输出方案，兼顾仇恨控制。', 'Uses the area damage build with threat reduction.')
-    if (id === 'hunter/survival') return say('这套生存天赋适合近战输出。', 'This build is for melee Survival.')
-    if (id === 'shaman/restoration') return say('侧重治疗图腾，适合团队治疗。', 'A totem build for raid healing.')
+    if (id === 'druid/balance') return say('偏 AOE 输出的团本点法，兼顾降仇恨。', 'Raid AoE build with threat reduction.')
+    if (id === 'hunter/survival') return say('近战生存猎点法。', 'Melee Survival build.')
+    if (id === 'shaman/restoration') return say('偏重治疗图腾的团本点法。', 'Totem-focused raid healing build.')
   } else {
-    if (id === 'warrior/protection') return say('钢铁意志最多 3 点，原攻略多出的 2 点改投强化血性狂暴。', 'Iron Will caps at 3. We moved the guide’s 2 extra points to Improved Bloodrage.')
-    if (id === 'priest/holy') return say('这套治疗方案主点戒律，副点神圣。', 'For PvP healing, this build invests more in Discipline than Holy.')
-    if (id === 'druid/feral-tank') return say('战场用三系混合点法，侧重控场和自保。', 'A three-tree build for battleground control and survival.')
-    if (id === 'rogue/combat' || id === 'rogue/subtlety') return say('战斗和敏锐的指南都推荐这套混合点法。', 'Combat and Subtlety share this PvP build.')
+    if (id === 'warrior/protection') return say('钢铁意志最多 3 点，原攻略多出的 2 点改投强化血性狂暴。', 'Iron Will caps at 3. Moved the guide’s 2 extra points into Improved Bloodrage.')
+    if (id === 'priest/holy') return say('PvP 治疗以戒律为主、神圣为辅。', 'PvP healing leans heavier into Discipline than Holy.')
+    if (id === 'druid/feral-tank') return say('战场用三系混合点法，侧重控场和自保。', 'Three-tree battleground build focused on control and survival.')
+    if (id === 'rogue/combat' || id === 'rogue/subtlety') return say('战斗和敏锐 PvP 共用这套混合点法。', 'Combat and Subtlety share this PvP hybrid build.')
   }
   return ''
 }

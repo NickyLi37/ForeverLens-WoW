@@ -155,8 +155,8 @@ function addonMessage(
     return [
       t('待安装', 'Ready to install'),
       t(
-        folder('安装到 Interface\\AddOns\\ForeverLens。重启游戏后，进本会自动记录日志。'),
-        folder('Installs to Interface\\AddOns\\ForeverLens. After a restart the game logs by itself inside instances.'),
+        folder('安装到 Interface\\AddOns\\ForeverLens。重启游戏后，进本就会自动记录日志。'),
+        folder('Installs to Interface\\AddOns\\ForeverLens. Restart WoW to start auto-logging instances.'),
       ),
     ]
   if (addon.state === 'newer')
@@ -172,8 +172,8 @@ function addonMessage(
       t('版本较旧', 'Outdated'),
       updating
         ? t(
-            '请先退出游戏。旧插件会移到 Interface 文件夹备份，插件设置不变。',
-            'Close the game first. The old addon moves to the Interface folder as a backup. Your addon settings stay.',
+            '请先退出游戏。旧插件会备份到 Interface 文件夹，原有设置不受影响。',
+            'Close WoW first. The old folder will be backed up under Interface, and your settings stay intact.',
           )
         : t(
             '桌面端随附的插件为 v' + addon.expectedVersion + '，可以直接更新。',
