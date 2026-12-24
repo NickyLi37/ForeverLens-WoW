@@ -59,7 +59,9 @@ Type `/fl demo` outside combat to test-drive the interface with sample data (typ
 
 ![In-game addon report overview](docs/screenshots/addon-en.png)
 
-![BiS targets and how to obtain each item, shown in the offline addon preview](docs/screenshots/addon-best-en.png)
+![Marksmanship hunter wearing the 3D BiS set in the addon layout](docs/screenshots/addon-best-en.png)
+
+This preview uses the addon's equipment slots and the desktop 3D renderer. In game, the fitting room uses your character.
 
 ![Addon talent trees with recommended ranks, prerequisites and point order](docs/screenshots/addon-talents-en.png)
 
@@ -78,11 +80,11 @@ Type `/fl demo` outside combat to test-drive the interface with sample data (typ
 
 ## Desktop App & Offline Viewer
 
-### 1. The Evening at a Glance
+### 1. Daily summary
 
-**Night** puts all logs of one evening together: bosses killed, pulls, where the time went, every pull of a boss as a column that shows how far it got, and the five spells that killed most. Click a column to open that pull, or copy the evening as a few lines of text without player names.
+**Daily summary** groups logs from the same session, even if you play past midnight. See which bosses you killed, how you spent your time and which five spells caused the most deaths. Each bar shows how far you got on one pull. Click it to open that fight or copy a short report without player names.
 
-![One evening of raiding: bosses, pulls, time and causes of death](docs/screenshots/night-en.png)
+![Daily summary with bosses, pulls, time and causes of death](docs/screenshots/night-en.png)
 
 ### 2. Fight Overview, Player Breakdown & Movement Replay
 
@@ -133,7 +135,7 @@ Try `/fl guide 1084` in game or search for `1084` in the desktop journal. Click 
 
 ![Boss journal loot search with item tooltip](docs/screenshots/loot-en.png)
 
-![Marksmanship hunter gear and token hand-ins](docs/screenshots/best-en.png)
+![3D Marksmanship hunter outfit with gear and token hand-ins](docs/screenshots/best-en.png)
 
 ### 6. BiS gear and talent builds
 

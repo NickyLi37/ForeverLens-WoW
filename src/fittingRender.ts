@@ -161,7 +161,8 @@ function software(canvas: HTMLCanvasElement): Renderer {
           const ny = a[1] * v[i + 3] + a[4] * v[i + 4] + a[7] * v[i + 5]
           const nz = a[2] * v[i + 3] + a[5] * v[i + 4] + a[8] * v[i + 5]
           p[i + 3] = flags & 8 ? 1.06 : .74 + .44 * Math.max(0, -.48 * nx + .73 * ny + .82 * nz)
-          p[i + 4] = (1 - Math.abs(nz)) ** 3 * Math.max(0, .4 * nx + .5 * ny + .6)
+          const rim = 1 - Math.abs(nz)
+          p[i + 4] = rim * rim * rim * Math.max(0, .4 * nx + .5 * ny + .6)
           p[i + 6] = v[i + 6] * tw
           p[i + 7] = v[i + 7] * th
         }
@@ -173,14 +174,16 @@ function software(canvas: HTMLCanvasElement): Renderer {
           if (Math.abs(determinant) < .001) continue
           const x0 = Math.max(0, Math.floor(Math.min(u, p[j], p[k])))
           const x1 = Math.min(w, Math.ceil(Math.max(u, p[j], p[k])))
+          if (x0 >= x1) continue
           const y0 = Math.max(0, Math.floor(Math.min(t, p[j + 1], p[k + 1])))
           const y1 = Math.min(h, Math.ceil(Math.max(t, p[j + 1], p[k + 1])))
+          const inverse = 1 / determinant
           for (let py = y0; py < y1; py++) {
             const dy = py + .5 - t
             for (let px = x0; px < x1; px++) {
               const dx = px + .5 - u
-              const b = (dx * vy - dy * vx) / determinant
-              const c = (dy * ux - dx * uy) / determinant
+              const b = (dx * vy - dy * vx) * inverse
+              const c = (dy * ux - dx * uy) * inverse
               const f = 1 - b - c
               if (b < 0 || c < 0 || f < 0) continue
               const at = py * w + px
@@ -192,14 +195,21 @@ function software(canvas: HTMLCanvasElement): Renderer {
               if (blend === 1 && data[src + 3] < 128) continue
               const light = f * p[i + 3] + b * p[j + 3] + c * p[k + 3]
               const rim = f * p[i + 4] + b * p[j + 4] + c * p[k + 4]
-              const alpha = blend > 1 ? data[src + 3] / 255 : 1
-              const back = blend > 2 ? 1 : 1 - alpha
               const target = 4 * at
+              if (blend <= 1) {
+                pixels[target] = data[src] * light + rim * 48
+                pixels[target + 1] = data[src + 1] * light + rim * 48
+                pixels[target + 2] = data[src + 2] * light + rim * 66
+                pixels[target + 3] = 255
+                depth[at] = z
+                continue
+              }
+              const alpha = data[src + 3] / 255
+              const back = blend > 2 ? 1 : 1 - alpha
               for (let ch = 0; ch < 3; ch++)
                 pixels[target + ch] = pixels[target + ch] * back +
                   (data[src + ch] * light + rim * (ch === 2 ? 66 : 48)) * alpha
               pixels[target + 3] = Math.min(255, pixels[target + 3] * back + alpha * 255)
-              if (blend < 2) depth[at] = z
             }
           }
         }

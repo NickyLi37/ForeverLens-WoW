@@ -360,7 +360,7 @@ function page.create(stage)
     end
     j.list = K.frame("Frame", j, 0, 45, 196, K.stage-45)
     K.wheel(j.list, scroll)
-    j.rows = {}
+    j.rows, j.spare = {}, {}
     for i = 1, visible do
         local b = K.button(j, 4, 52+(i-1)*tall, 186, tall, "", function(self) choose(self.boss) end, nil, "plain")
         b.chosen = K.round(b, 0, 1, 186, tall-2, "pick")
@@ -413,6 +413,18 @@ function page.render(j, locked)
         end
     end
     book.offset, book.total = K.clamp(book.offset, visible, #list), #list
+    -- Scrolling by three rows should only request three new models. Move
+    -- buttons with their existing cameras and recycle just the rows that left.
+    local shift = j.lastList == list and book.offset - j.first or 0
+    if shift ~= 0 and math.abs(shift) < visible then
+        for i = 1, visible do
+            local row = j.rows[(i-1+shift)%visible+1]
+            K.put(row, j, 4, 52+(i-1)*tall)
+            j.spare[i] = row
+        end
+        j.rows, j.spare = j.spare, j.rows
+    end
+    j.lastList, j.first = list, book.offset
     for i, b in ipairs(j.rows) do
         local item = list[book.offset+i]
         b.boss = item
@@ -425,7 +437,10 @@ function page.render(j, locked)
             -- The list has no room for both names. While searching the instance matters, and the
             -- entries for trash differ in nothing else.
             K.say(b.caption, filtered and item.stock and item.zone.name or item.name, on and "text" or "secondary")
-            b.tip = (filtered or K.measure(item.name, 12) > 134) and item.name .. "\n" .. item.zone.name or nil
+            if b.tipItem ~= item or b.filtered ~= filtered then
+                b.tipItem, b.filtered = item, filtered
+                b.tip = (filtered or K.measure(item.name, 12) > 134) and item.name .. "\n" .. item.zone.name or nil
+            end
         end
     end
     K.slide(j.thumb, book.offset, visible, #list)

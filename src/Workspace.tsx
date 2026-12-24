@@ -24,7 +24,7 @@ declare const BRAND_URL: string
 declare const DAY_BRAND_URL: string
 
 const entries = [
-  ['night', '今晚', CalendarDays],
+  ['night', '今日总结', CalendarDays],
   ['summary', '战斗总览', BookOpen],
   ['battle', '站位回放', ScanLine],
   ['review', '机制复盘', ShieldAlert],
@@ -114,8 +114,8 @@ export function WorkspaceRail({
   // Phones show the name under the icon, and so does the narrow rail.
   const below = layout === 'compact'
   const short = en
-    ? ['Night', 'Overview', 'Replay', 'Review', 'Analysis', 'Journal', 'BiS', 'Talents']
-    : ['今晚', '总览', '回放', '复盘', '分析', '图鉴', 'BiS', '天赋']
+    ? ['Daily', 'Overview', 'Replay', 'Review', 'Analysis', 'Journal', 'BiS', 'Talents']
+    : ['今日总结', '总览', '回放', '复盘', '分析', '图鉴', 'BiS', '天赋']
   const menu = useRef<HTMLDivElement>(null)
   function action(fn: () => void) {
     return () => {

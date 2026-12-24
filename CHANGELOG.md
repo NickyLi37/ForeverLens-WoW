@@ -5,6 +5,8 @@
 - Click the portrait beside a boss’s name to rotate and zoom the model on desktop or in the addon. Close it to return to the same page. The journal also gives portraits more room in the list.
 - All 267 encounters now have offline models. The four remaining Barrow Deeps encounters use appearances checked against the live client. Switch between Ravus and Darlissa in Torment of the Sayaad.
 - Reframe Onyxia and Kathris the Haunted. When the game drops a model from a reused row, the addon keeps an icon visible while it reloads.
+- Both apps pause portraits behind an enlarged model. The addon keeps rows and models together while scrolling. Desktop reuses small idle frames and draws the large preview with WebGL when available.
+- **Daily summary** replaces **Night**. Your saved links and sessions that cross midnight still work. The README now shows the hunter wearing the recommended set in both BiS layouts.
 - Item `249523` now shows the Enchanting requirement and the permanent +25 Strength effect. The Simplified Chinese client still returns the English title. You can search by either the original or the translated name.
 
 ### 中文说明
@@ -12,6 +14,8 @@
 - 首领列表和详情里的头像都放大了。在插件或桌面端点首领名字旁的头像，可以拖动旋转、滚轮缩放，右键复位。关掉预览会回到原来那一页。
 - 深穴最后四场的模型已按游戏客户端核对。桌面端的 267 场首领战都有离线模型。「萨亚德的折磨」可以切换拉弗斯和达莉莎。
 - 调整了奥妮克希亚和鬼影缠身的卡斯里斯的镜头。插件滚动列表时会重新检查模型是否还在，加载期间保留头像图标。
+- 打开大图时，插件和桌面端都会暂停后面的头像。插件滚动时只给新进入列表的行加载模型。桌面端会复用小头像的待机画面，放大后优先用显卡渲染。
+- 「今晚」改名为「今日总结」。跨午夜的活动和旧战报链接照常使用。中英文说明里的两张 BiS 截图都能看到射击猎试穿整套装备的效果。
 - 通灵学院配方 `249523` 需要附魔 290 点，学会后可给双手近战武器永久增加 25 点力量。简中客户端仍返回英文原名，中文按配方效果译作「公式：附魔双手武器 - 力量」。两种名称都能搜到。
 
 ## 1.3.1 · 2026-12-24 · Enemy portraits, BiS and talent builds / 敌人头像、毕业配装和推荐天赋

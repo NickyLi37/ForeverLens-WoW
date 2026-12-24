@@ -764,8 +764,8 @@ function App({
     journalOrigin.current === 'best' ? (en ? 'Back to BiS' : '返回 BiS') :
     journalOrigin.current === 'night'
       ? en
-        ? 'Back to night'
-        : '返回今晚'
+        ? 'Back to daily summary'
+        : '返回今日总结'
       : journalOrigin.current === 'home' || !f
         ? en
           ? 'Back to home'

@@ -1,6 +1,7 @@
 import { clamp, dressModel, framing, initialView, type Scene, type View } from './fitting.ts'
 import { readyStance } from './best.ts'
 import { renderer } from './fittingRender.ts'
+import { frameClock } from './motion.ts'
 
 export type ViewState = 'loading' | 'ready' | 'failed'
 export function fittingView(canvas: HTMLCanvasElement, view: View, notify: (state: ViewState) => void, cpu = false) {
@@ -9,18 +10,14 @@ export function fittingView(canvas: HTMLCanvasElement, view: View, notify: (stat
   const signal = listeners.signal
   let request: AbortController | undefined
   let model: Scene | undefined
-  let queued = 0, last = -Infinity, start = 0, stance = 26
+  let start = 0, stance = 26
   let combat = false, visible = true, changed = true
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
   let frame: ReturnType<typeof framing> | undefined
   const touches = new Map<number, [number, number]>()
+  const clock = frameClock(draw)
   function draw(now = performance.now()) {
-    queued = 0
     if (!model || !visible || document.hidden || signal.aborted) return
-    const moving = model.move && !reduced.matches
-    if (moving) queued = requestAnimationFrame(draw)
-    if (!changed && now - last < (canvas.dataset.renderer === 'webgl' ? 32 : 90)) return
-    last = now
     const { clientWidth: w, clientHeight: h } = canvas
     if (!w || !h) return
     const fast = canvas.dataset.renderer === 'webgl'
@@ -38,16 +35,18 @@ export function fittingView(canvas: HTMLCanvasElement, view: View, notify: (stat
     if (!frame || changed) {
       frame = framing(model, { ...view, zoom: view.zoom * (model.move ? .963 : 1) }, width, height)
       changed = false
+      canvas.dataset.pose = combat ? 'combat' : 'idle'
+      canvas.dataset.animation = String(action)
+      canvas.dataset.yaw = view.yaw.toFixed(3)
+      canvas.dataset.zoom = view.zoom.toFixed(2)
     }
     painter.paint(frame)
-    canvas.dataset.pose = combat ? 'combat' : 'idle'
-    canvas.dataset.animation = String(action)
-    canvas.dataset.yaw = view.yaw.toFixed(3)
-    canvas.dataset.zoom = view.zoom.toFixed(2)
+    if (model.move && !reduced.matches) clock.request(now + (fast ? 40 : 100))
   }
   const refresh = () => {
     changed = true
-    if (!queued && !signal.aborted) queued = requestAnimationFrame(draw)
+    if (model && visible && !document.hidden && !signal.aborted) clock.request()
+    else clock.cancel()
   }
   const visibility = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
@@ -141,6 +140,7 @@ export function fittingView(canvas: HTMLCanvasElement, view: View, notify: (stat
     },
     async equip(key: string, body: number, ranged: boolean) {
       request?.abort()
+      clock.cancel()
       const ticket = request = new AbortController()
       notify('loading')
       model = undefined
@@ -153,7 +153,6 @@ export function fittingView(canvas: HTMLCanvasElement, view: View, notify: (stat
         stance = readyStance(weapon)
         start = performance.now()
         changed = true
-        if (queued) cancelAnimationFrame(queued)
         draw()
         notify('ready')
       } catch {
@@ -165,7 +164,7 @@ export function fittingView(canvas: HTMLCanvasElement, view: View, notify: (stat
       listeners.abort()
       resize.disconnect()
       visibility.disconnect()
-      cancelAnimationFrame(queued)
+      clock.cancel()
       painter.dispose()
     },
   }

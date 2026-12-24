@@ -7611,3 +7611,48 @@ assert(not ui.menu and not p.enlarge.shown and not p.face.model.shown and p.face
 Combat=false;F.db.iconsOnly=true;F.draw()
 assert(not p.enlarge.shown and p.face.tex.shown and ic.tex.shown)
 assert(F.displays[259911]==142070 and F.displays[259912]==142071 and F.displays[259913]==144614)
+
+-- CASE Scrolling a journal reuses models and one camera timer, and a modal draws only its own model
+setup()
+local create,binds=CreateFrame,0
+function CreateFrame(kind,...)
+    local m=create(kind,...)
+    if kind=="PlayerModel" then
+        function m:SetDisplayInfo(id)
+            assert(not Combat)
+            self.display=id
+            binds=binds+1
+            self.scripts.OnModelLoaded()
+        end
+        function m:GetDisplayInfo() assert(not Combat);return self.display end
+        function m:GetModelFileID() assert(not Combat);return self.display and 42 end
+    end
+    return m
+end
+local ui=F.ui
+F.openJournal("loot", F.encounters[3346])
+local j=ui.journal
+advance(.2)
+assert(#j.rows==10 and ui.book.total>=13)
+ui.book.offset=0;F.draw();advance(.2)
+local before,scheduled,kept=binds,#Queued,j.rows[4]
+wheel(j.list,-1)
+assert(ui.book.offset==3 and j.rows[1]==kept and j.rows[1].boss==ui.book.zone.shelf[4])
+assert(binds-before==3 and #Queued-scheduled==1)
+wheel(j.list,1)
+assert(j.rows[4]==kept and ui.book.offset==0 and #Queued-scheduled==1)
+advance(.2)
+for i,b in ipairs(j.rows) do
+    assert(b.boss==ui.book.zone.shelf[i] and b.face.model:IsVisible() and b.face.loaded)
+    assert(b.face.model.display==F.displays[b.boss.npc])
+end
+click(ui.loot.enlarge)
+assert(ui.viewer.face.model:IsVisible() and not ui.loot.face.model:IsVisible())
+for _,b in ipairs(j.rows) do assert(not b.face.model:IsVisible() and b.face.tex:IsVisible()) end
+local opened=binds
+F.draw();advance(.2)
+click(ui.viewer.catcher)
+assert(binds==opened and ui.loot.face.model:IsVisible())
+for _,b in ipairs(j.rows) do assert(b.face.model:IsVisible() and not b.face.tex:IsVisible()) end
+Combat=true;F.draw();advance(.2)
+for _,b in ipairs(j.rows) do assert(not b.face.model:IsVisible()) end

@@ -1,4 +1,4 @@
-import { animate, inflate, type Rig } from './motion.ts'
+import { animate, decodeMesh, inflate, type Rig } from './motion.ts'
 
 // All inputs come from inert, checked nodes in the offline report. The
 // center of the paper doll uses the same resolved slot IDs as the tooltips.
@@ -75,7 +75,7 @@ export function releasePlates() {
 }
 
 function surface([id, tile, mount, flags]: Piece, textures: Map<number, HTMLCanvasElement>): Surface {
-  const bytes = Uint8Array.from(atob(asset('s' + id)), (s) => s.charCodeAt(0))
+  const bytes = decodeMesh(asset('s' + id))
   return { shape: id, mount, ...pose(bytes.buffer, index().mounts[mount]), flags, texture: textures.get(tile)! }
 }
 

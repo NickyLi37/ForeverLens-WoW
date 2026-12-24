@@ -110,16 +110,16 @@ function Head({
               {(older || newer) && (
                 <span className="nt-switch">
                   <button
-                    title={en ? 'Previous night' : '上一晚'}
-                    aria-label={en ? 'Previous night' : '上一晚'}
+                    title={en ? 'Previous session' : '上一次活动'}
+                    aria-label={en ? 'Previous session' : '上一次活动'}
                     disabled={!older}
                     onClick={older}
                   >
                     <ChevronLeft />
                   </button>
                   <button
-                    title={en ? 'Next night' : '下一晚'}
-                    aria-label={en ? 'Next night' : '下一晚'}
+                    title={en ? 'Next session' : '下一次活动'}
+                    aria-label={en ? 'Next session' : '下一次活动'}
                     disabled={!newer}
                     onClick={newer}
                   >

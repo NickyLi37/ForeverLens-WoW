@@ -280,7 +280,7 @@ export const Masthead = memo(function Masthead({
             onClick={back}
           >
             <ArrowLeft />
-            {!fromNight ? '返回明细' : en ? 'Back to night' : '返回今晚'}
+            {!fromNight ? '返回明细' : en ? 'Back to daily summary' : '返回今日总结'}
           </button>
         )}
         {overview && (

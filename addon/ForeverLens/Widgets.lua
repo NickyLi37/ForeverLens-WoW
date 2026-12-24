@@ -321,8 +321,8 @@ local Icon = {}
 Icon.__index = Icon
 function Icon:SetShown(shown)
     self.edge:SetShown(shown)
-    self.tex:SetShown(shown and not self.loaded)
-    if self.model then self.model:SetShown(shown and self.subject ~= nil) end
+    self.tex:SetShown(shown and (not self.loaded or self.paused == true))
+    if self.model then self.model:SetShown(shown and not self.paused and self.subject ~= nil) end
 end
 function Icon:Show() self:SetShown(true) end
 function Icon:Hide() self:SetShown(false) end
@@ -417,7 +417,7 @@ local function readyFile(ic)
 end
 local function faceReady(ic)
     local model, npc = ic.model, ic.subject
-    if not npc or F.locked() or ic.loaded then return end
+    if not npc or F.locked() or ic.loaded or ic.paused then return end
     local ready, display = readyFile(ic)
     if not ready then return end
     if display and display > 0 then
@@ -436,21 +436,37 @@ local function faceReady(ic)
     model:SetAlpha(1)
     ic.tex:Hide()
 end
-local function settle(ic)
-    -- ModelLoaded can precede the first layout of a recycled row. Recheck
-    -- once on a later frame, after the client installs its default camera.
-    local ticket = (ic.ticket or 0)+1
-    ic.ticket = ticket
-    C_Timer.After(.10, function()
-        if ic.ticket ~= ticket or not ic.subject or F.locked() or not ic.model:IsVisible() then return end
-        if ic.loaded and readyFile(ic) then camera(ic)
+-- SetDisplayInfo can fire OnModelLoaded synchronously. Coalesce both paths
+-- and every recycled row in the same frame into one delayed camera check.
+local pending, checking = {}, false
+local function checkCameras()
+    if F.locked() then pending, checking = {}, false; return end
+    local now, soonest = GetTime()
+    for ic, due in pairs(pending) do
+        if not ic.subject or not ic.model:IsVisible() then
+            pending[ic] = nil
+        elseif due > now then
+            soonest = math.min(soonest or due, due)
         else
-            ic.loaded = nil
-            ic.model:SetAlpha(0)
-            ic.tex:Show()
-            faceReady(ic)
+            pending[ic] = nil
+            if ic.loaded and readyFile(ic) then camera(ic)
+            else
+                ic.loaded = nil
+                ic.model:SetAlpha(0)
+                ic.tex:Show()
+                faceReady(ic)
+            end
         end
-    end)
+    end
+    checking = soonest ~= nil
+    if checking then C_Timer.After(math.max(.01, soonest-now), checkCameras) end
+end
+local function settle(ic)
+    pending[ic] = GetTime()+.10
+    if not checking then
+        checking = true
+        C_Timer.After(.10, checkCameras)
+    end
 end
 local portraitUnsupported = false
 local function modelFor(ic)
@@ -488,18 +504,35 @@ function Icon:Boss(boss, session)
     local npc = F.portraitID(boss, session)
     local display = npc and (resolved[npc] or F.displays[npc])
     local locked = F.locked()
+    -- Keep the binding, but let the client stop drawing the models behind
+    -- the enlarged portrait. Recheck the mesh on return just like any hide.
+    local covered = not self.large and F.ui.menu == "portrait" and not locked
+    if covered and self.model and self.subject and self.subject == npc then
+        if not self.paused then
+            self.paused = true
+            self.model:Hide()
+            self.tex:Show()
+        end
+        return
+    end
+    local resumed = self.paused
+    self.paused = nil
     local hint = (session and session.enemyIcon) or (npc and F.creatureIcons[npc])
     -- SetCreature may know an NPC missing from the offline catalogue. In
     -- icon mode use it only to ask the client for a portrait texture.
     local probe = F.db.iconsOnly and not display and not boss and type(SetPortraitTextureFromCreatureDisplayID) == "function"
-    local use = npc and not F.noModel[npc] and not locked and (not F.db.iconsOnly or probe)
+    local use = npc and not F.noModel[npc] and not locked and not covered and (not F.db.iconsOnly or probe)
     if self.model and (self.subject ~= (use and npc or nil) or self.probe ~= probe) then
         self.subject, self.loaded, self.probe, self.requested = nil, nil, nil, nil
         self.model:Hide()
     end
     if self.loaded and self.subject == npc then
-        self.model:Show()
-        if readyFile(self) then self.tex:Hide(); return end
+        if not self.model:IsShown() then self.model:Show() end
+        if readyFile(self) then
+            if resumed then settle(self) end
+            if self.tex:IsShown() then self.tex:Hide() end
+            return
+        end
         -- The client can discard a mesh while the row's parent is hidden.
         self.loaded, self.subject = nil, nil
     end

@@ -1,5 +1,5 @@
 import { pose, type Scene, type Surface, type Framing } from './fitting.ts'
-import { animate, inflate, type Rig } from './motion.ts'
+import { animate, frameClock, inflate, type Rig } from './motion.ts'
 import { renderer } from './fittingRender.ts'
 
 type Piece = [number, number, number, number]
@@ -40,7 +40,7 @@ async function prepare(id: number) {
   }
   const [surfaces, data] = await Promise.all([Promise.all(parts.map(piece)), inflate(asset('r' + model))])
   const scene: Scene = { parts: surfaces, move: animate(surfaces, rig, data) }
-  return { view, scene }
+  return { view, scene, period: rig.clips[0][0] }
 }
 
 function camera(view: Record3D['view'], yaw: number, size: number, zoom: number): Framing {
@@ -54,6 +54,8 @@ function camera(view: Record3D['view'], yaw: number, size: number, zoom: number)
 type Tile = {
   canvas: HTMLCanvasElement
   still: boolean
+  detail: boolean
+  stage?: ReturnType<typeof surface>
   angle: number
   zoom: number
   reload: boolean
@@ -62,72 +64,182 @@ type ActorView = {
   tiles: Set<Tile>
   draw?: (now: number) => void
   dispose?: () => void
-  last: number
+  next: number
 }
 const actors = new Map<number, ActorView>()
 const jobs = new Set<ActorView>()
-let frame = 0
+const clock = frameClock(paint)
+let enlarged: Tile | undefined
 function wake() {
-  if (!frame && jobs.size && !document.hidden) frame = requestAnimationFrame(paint)
+  if (!jobs.size || document.hidden) clock.cancel()
+  else clock.request()
 }
 function paint(now: number) {
-  frame = 0
   if (document.hidden) return
   const start = performance.now()
   // Draw at most one slice per frame. Long boss lists share a small budget,
   // and a repeated enemy in a banner and the history list shares one rig.
   for (const job of [...jobs]) {
-    if (now - job.last < 90 || !job.draw) continue
+    if (job.next > now + 4 || !job.draw || (enlarged && !job.tiles.has(enlarged))) continue
     jobs.delete(job)
-    job.last = now
     job.draw(now)
-    if ([...job.tiles].some((tile) => !tile.still)) jobs.add(job)
+    let delay = Infinity
+    for (const tile of job.tiles) {
+      if (tile.still || (enlarged && tile !== enlarged)) continue
+      // Small idle portraits share a long interval. The focused model and
+      // detail view get more frames. User input bypasses this delay.
+      delay = Math.min(delay, tile.stage ? (tile.stage.gpu ? 50 : 110) : tile.detail ? 90 : 190)
+    }
+    if (delay !== Infinity) {
+      job.next = now + delay
+      jobs.add(job)
+    }
     if (performance.now() - start > 5) break
   }
-  wake()
+  let due = Infinity
+  for (const job of jobs) if (!enlarged || job.tiles.has(enlarged)) due = Math.min(job.next, due)
+  if (due !== Infinity) clock.request(due)
+}
+
+// Use at most one WebGL context for the journal, only while the large
+// preview is open. The list keeps its small software buffers and last frame.
+function surface(scene: Scene, large = false) {
+  let canvas = document.createElement('canvas')
+  let painter: ReturnType<typeof renderer>
+  try {
+    painter = renderer(canvas, !large)
+    painter.install(scene)
+  } catch (error) {
+    if (!large) throw error
+    canvas = document.createElement('canvas')
+    painter = renderer(canvas, true)
+    painter.install(scene)
+  }
+  const gpu = canvas.dataset.renderer === 'webgl'
+  function fallback() {
+    painter.dispose()
+    canvas = document.createElement('canvas')
+    painter = renderer(canvas, true)
+    painter.install(scene)
+    if (enlarged) {
+      enlarged.reload = true
+      const job = actors.get(Number(enlarged.canvas.dataset.display))
+      if (job?.draw) { job.next = 0; jobs.add(job); wake() }
+    }
+  }
+  if (gpu) canvas.addEventListener('webglcontextlost', fallback, { once: true })
+  return {
+    get gpu() { return canvas.dataset.renderer === 'webgl' },
+    draw(view: Record3D['view'], face: Tile, size: number) {
+      if (canvas.width !== size) canvas.width = canvas.height = size
+      painter.paint(camera(view, face.angle, size, face.zoom))
+      return canvas
+    },
+    dispose() {
+      canvas.removeEventListener('webglcontextlost', fallback)
+      painter.dispose()
+      if (canvas.dataset.renderer === 'webgl')
+        canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
+    },
+  }
+}
+function present(face: Tile, target: HTMLCanvasElement, x = 0) {
+  const el = face.canvas, ctx = el.getContext('2d')!
+  ctx.clearRect(0, 0, el.width, el.height)
+  ctx.drawImage(target, x, 0, target.height, target.height, 0, 0, el.width, el.height)
+  if (face.reload) {
+    el.dataset.ready = '1'
+    el.dataset.renderer = target.dataset.renderer
+    face.reload = false
+  }
+}
+
+// A small, fixed camera repeats the same few idle poses. Save only those
+// frames, on demand, with one shared limit across the active list. Scrolling
+// out of view frees the strip. Detail and interactive views stay live.
+let stripBytes = 0
+function idleStrip(size: number, period: number) {
+  const count = Math.min(32, Math.max(2, Math.round(period / 190)))
+  const bytes = size * size * 4 * count
+  if (stripBytes + bytes > 6 * 1024 * 1024) return
+  const canvas = document.createElement('canvas')
+  canvas.width = size * count
+  canvas.height = size
+  canvas.dataset.renderer = 'cpu'
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  stripBytes += bytes
+  const ready = new Uint8Array(count)
+  return {
+    size, count, ready, canvas, ctx,
+    dispose() {
+      stripBytes -= bytes
+      canvas.width = 0
+    },
+  }
 }
 
 function join(id: number, tile: Tile) {
   let actor = actors.get(id)
   if (!actor) {
-    const entry: ActorView = { tiles: new Set(), last: -Infinity }
+    const entry: ActorView = { tiles: new Set(), next: 0 }
     actor = entry
     actors.set(id, entry)
     if (actors.size === 1) document.addEventListener('visibilitychange', wake)
-    void prepare(id).then(({ view, scene }) => {
+    void prepare(id).then(({ view, scene, period }) => {
       if (actors.get(id) !== entry) return
-      // Small portraits share the CPU depth-buffer renderer. This also
-      // keeps scrolling the journal from exhausting browser WebGL contexts.
-      const target = document.createElement('canvas')
-      const painter = renderer(target, true)
-      painter.install(scene)
-      entry.dispose = () => painter.dispose()
+      let sheet: ReturnType<typeof surface> | undefined
+      let strip: ReturnType<typeof idleStrip>
+      entry.dispose = () => {
+        strip?.dispose()
+        sheet?.dispose()
+      }
       entry.draw = (now) => {
-        const rendered = new Map<number | Tile, Tile[]>()
+        if (enlarged) {
+          const stage = enlarged.stage ??= surface(scene, true)
+          const size = Math.min(enlarged.canvas.width, stage.gpu ? 900 : 448)
+          scene.move?.(enlarged.still ? 0 : now)
+          present(enlarged, stage.draw(view, enlarged, size))
+          return
+        }
+        const first: Tile = entry.tiles.values().next().value!
+        const size = first.canvas.width
+        const small = !first.still && !first.detail && size <= 96 && entry.tiles.size === 1
+        if (strip && (!small || strip.size !== size)) {
+          strip.dispose()
+          strip = undefined
+        }
+        if (small) {
+          strip ??= idleStrip(size, period)
+          if (strip) {
+            const i = Math.floor((now % period) * strip.count / period)
+            if (!strip.ready[i]) {
+              scene.move?.(i * period / strip.count)
+              sheet ??= surface(scene)
+              strip.ctx.drawImage(sheet.draw(view, first, size), i * size, 0)
+              strip.ready[i] = 1
+            }
+            present(first, strip.canvas, i * size)
+            return
+          }
+        }
+        const rendered = new Map<number, Tile[]>()
+        let moving = false
         for (const face of entry.tiles) {
           if (face.still && !face.reload) continue
-          // A zoomed preview shares the animation, never the crop, with
-          // the matching thumbnail behind it.
-          const key = face.zoom === 1 ? face.angle : face
+          if (!face.still) moving = true
+          const key = face.angle
           const group = rendered.get(key) ?? []
           group.push(face)
           rendered.set(key, group)
         }
-        // A manual zoom or rotation should not advance a paused pose.
-        scene.move?.([...entry.tiles].every((tile) => tile.still) ? 0 : now)
+        if (!rendered.size) return
+        scene.move?.(moving ? now : 0)
+        sheet ??= surface(scene)
         for (const group of rendered.values()) {
           const size = Math.max(...group.map((face) => face.canvas.width))
-          if (target.width !== size) target.width = target.height = size
-          painter.paint(camera(view, group[0].angle, size, group[0].zoom))
-          for (const face of group) {
-            const el = face.canvas, ctx = el.getContext('2d')!
-            ctx.clearRect(0, 0, el.width, el.height)
-            ctx.drawImage(target, 0, 0, el.width, el.height)
-            if (face.reload) {
-              el.dataset.ready = '1'
-              face.reload = false
-            }
-          }
+          const target = sheet.draw(view, group[0], size)
+          for (const face of group) present(face, target)
         }
       }
       jobs.add(entry)
@@ -145,21 +257,28 @@ export function portraitView(el: HTMLCanvasElement, id: number, still: boolean, 
   controls?: (viewer: PortraitControls | null) => void) {
   still ||= library!.rigs[library!.scenes[id].model].clips[0][1] === 1
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const tile: Tile = { canvas: el, still: still || reduced.matches, angle: -.34, zoom: 1, reload: true }
+  const tile: Tile = { canvas: el, still: still || reduced.matches, detail: turn, angle: -.34, zoom: 1, reload: true }
   let actor: ActorView | undefined
   function update() {
     if (!actor) return
-    const size = Math.min(controls ? 576 : 400, Math.max(48, Math.ceil(el.clientWidth * 1.65)))
+    const size = Math.min(controls ? 900 : 400, Math.max(48, Math.ceil(el.clientWidth * (turn ? 1.65 : 1.35))))
     if (el.width !== size) el.width = el.height = size
     tile.still = still || reduced.matches
     tile.reload = true
-    actor.last = -Infinity
+    actor.next = 0
     if (actor.draw) jobs.add(actor)
     wake()
   }
   function hide() {
     if (!actor) return
     actor.tiles.delete(tile)
+    if (tile === enlarged) {
+      enlarged = undefined
+      tile.stage?.dispose()
+      tile.stage = undefined
+      if (actor.draw) jobs.add(actor)
+      actor.next = 0
+    }
     if (!actor.tiles.size) {
       jobs.delete(actor)
       actor.dispose?.()
@@ -167,10 +286,10 @@ export function portraitView(el: HTMLCanvasElement, id: number, still: boolean, 
     }
     if (!actors.size) {
       document.removeEventListener('visibilitychange', wake)
-      cancelAnimationFrame(frame)
-      frame = 0
+      clock.cancel()
     }
     actor = undefined
+    wake()
   }
   function orbit(e: PointerEvent) {
     const rect = el.getBoundingClientRect()
@@ -221,6 +340,7 @@ export function portraitView(el: HTMLCanvasElement, id: number, still: boolean, 
   const observer = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting) hide()
     else if (!actor) {
+      if (controls) enlarged = tile
       actor = join(id, tile)
       update()
     }
@@ -243,5 +363,6 @@ export function portraitView(el: HTMLCanvasElement, id: number, still: boolean, 
     el.removeEventListener('pointerleave', reset)
     hide()
     delete el.dataset.ready
+    delete el.dataset.renderer
   }
 }

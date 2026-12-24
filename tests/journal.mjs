@@ -108,6 +108,35 @@ try {
     assert.equal(await input.inputValue(), name)
     assert.ok(difference(await pixels(one('.journal-picks ' + canvas)), list) < .008)
   }
+  // Count actual blits, not timing or machine-dependent CPU percentages.
+  // The native dialog covers the journal, even though its canvases still
+  // intersect the viewport. Only the enlarged model should be animating.
+  await input.fill('奥妮克希亚')
+  await one('.journal-id canvas[data-display="8570"][data-ready]').waitFor()
+  await page.evaluate(() => {
+    const ctx = CanvasRenderingContext2D.prototype
+    const draw = ctx.drawImage
+    window.blits = { list: 0, viewer: 0 }
+    ctx.drawImage = function (...args) {
+      if (this.canvas.dataset.display) {
+        if (this.canvas.closest('.foe-dialog')) window.blits.viewer++
+        else window.blits.list++
+      }
+      return draw.apply(this, args)
+    }
+    window.restoreBlits = () => { ctx.drawImage = draw }
+  })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.waitForFunction(() => window.blits.list >= 4)
+  await one('.foe-enlarge').click()
+  await page.waitForFunction(() => window.blits.viewer >= 2)
+  const idle = await page.evaluate(() => ({ ...window.blits }))
+  await page.waitForFunction((n) => window.blits.viewer >= n + 3, idle.viewer)
+  assert.equal(await page.evaluate(() => window.blits.list), idle.list)
+  await page.keyboard.press('Escape')
+  await page.waitForFunction((n) => window.blits.list > n, idle.list)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(() => window.restoreBlits())
   await input.fill('物品：249523')
   await one('[data-item="249523"] .loot-item').hover()
   await one('.loot-tooltip[role=tooltip]').filter({ hasText: '力量提高 25 点' }).waitFor()

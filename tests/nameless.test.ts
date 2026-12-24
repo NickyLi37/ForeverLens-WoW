@@ -222,7 +222,7 @@ test('代号使用导出时的语言', () => {
   }
 })
 
-test('「今晚」把不含姓名的战报写成第几天，数字不变', () => {
+test('「今日总结」把不含姓名的战报写成第几天，数字不变', () => {
   // The second raid is a copy of the first. With the same spawns both would count as one.
   const spawns = (text: string) => text.replaceAll('-10001-', '-10002-')
   const raids = books.map((b, i): Book => (i === 1 ? JSON.parse(spawns(JSON.stringify(b))) : b))

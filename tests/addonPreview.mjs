@@ -4,8 +4,10 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { PNG } from 'pngjs'
 import { chromium } from 'playwright-core'
+import { build } from 'esbuild'
 import assert from 'node:assert/strict'
 import '../art/profile.mjs'
+import { fittingMarkup } from '../scripts/fitting.mjs'
 import { lootData } from '../src/lootData.ts'
 import { bossLoot } from '../src/loot.ts'
 import { lootDetails } from '../src/lootDetails.ts'
@@ -73,6 +75,50 @@ function asset(id) {
   return image
 }
 
+// The mock can't call the game's DressUpModel renderer. Feed the actual
+// seventeen Lua slots to the desktop renderer for the published still.
+const outfits = new Map()
+async function dress(page, model) {
+  const key = JSON.stringify([model.outfit, model.ranged, model.horde, model.stance, model.w, model.h])
+  if (outfits.has(key)) return outfits.get(key)
+  if (!outfits.size) {
+    const { outputFiles } = await build({
+      stdin: {
+        contents: "export * from './src/fitting.ts'; export { renderer } from './src/fittingRender.ts'",
+        resolveDir: process.cwd(),
+      },
+      bundle: true, format: 'iife', globalName: 'previewWardrobe', write: false,
+    })
+    await page.addScriptTag({ content: outputFiles[0].text })
+    await page.evaluate((html) => document.head.insertAdjacentHTML('beforeend', html), fittingMarkup())
+  }
+  const image = await page.evaluate(async ({ outfit, horde, ranged, stance, w, h }) => {
+    const { outfitKey, defaultModel, dressModel, initialView, renderer, framing, releasePlates } = previewWardrobe
+    const canvas = document.createElement('canvas')
+    canvas.width = 3 * w
+    canvas.height = 3 * h
+    const painter = renderer(canvas, true)
+    try {
+      const body = defaultModel('hunter/marksmanship', horde)
+      const scene = await dressModel(outfitKey(outfit), body, ranged, new AbortController().signal)
+      // Turn the crossbow toward the camera without covering the face.
+      scene.move(420, stance)
+      painter.install(scene)
+      painter.paint(framing(scene, { ...initialView(), yaw: .62 }, canvas.width, canvas.height))
+      return canvas.toDataURL()
+    } finally {
+      painter.dispose()
+      releasePlates()
+    }
+  }, model)
+  const pixels = PNG.sync.read(Buffer.from(image.split(',')[1], 'base64')).data
+  let visible = 0
+  for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 8) visible++
+  assert.ok(visible * 4 > pixels.length * .06, 'Empty BiS model in the addon preview')
+  outfits.set(key, image)
+  return image
+}
+
 async function render({ objects, assets }) {
   const root = objects[0]
   const layers = ['BACKGROUND', 'BORDER', 'ARTWORK', 'OVERLAY', 'HIGHLIGHT']
@@ -129,7 +175,7 @@ async function render({ objects, assets }) {
     if (o.itemID && alpha && h > 0 && w > 0) {
       rows.push({ id: o.itemID, x: x / innerWidth, y: y / innerHeight, w: w / innerWidth, h: h / innerHeight })
     }
-    if ((!o.text && o.kind !== 'texture') || !alpha || w <= 0 || h <= 0) continue
+    if ((!o.text && o.kind !== 'texture' && !o.outfit) || !alpha || w <= 0 || h <= 0) continue
     if (
       x < -0.5 ||
       y < -0.5 ||
@@ -256,7 +302,12 @@ try {
     const assets = {}
     for (const o of objects) {
       if (o.iconID != null && asset(o.iconID)) assets[o.iconID] = asset(o.iconID)
+      if (o.outfit) {
+        o.iconID = 'dressed'
+        assets.dressed = await dress(page, o)
+      }
     }
+    if (name.endsWith('-best')) assert.ok(assets.dressed, 'Missing DressUpModel frame')
     const { issues: errors, rows } = await page.evaluate(render, { objects, assets })
     if (errors.length) issues.push({ name, errors })
     const [lang, theme, scene] = name.split('-')

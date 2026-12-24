@@ -409,6 +409,7 @@ async function verifyNight() {
   }
   await page.goto(url.href, { timeout: 45000 })
   await at('.home-page').waitFor()
+  assert.equal(await at('nav [data-page=night]').getAttribute('title'), '今日总结')
   await at('nav [data-page=night]').click()
   assert.equal(await at('.nt-head em').innerText(), '演示')
   assert.equal(await rows.count(), 14)
@@ -470,7 +471,7 @@ async function verifyNight() {
     await at('.raid-member').waitFor()
     assert.ok((await at('.pullPicker').innerText()).includes(pull + ' / 14'))
     assert.equal(await page.evaluate(() => scrollY), 0)
-    assert.equal(await back.innerText(), '返回今晚')
+    assert.equal(await back.innerText(), '返回今日总结')
     await leave()
     await at('.nt').waitFor()
     await page.waitForFunction((y) => scrollY === y, place)

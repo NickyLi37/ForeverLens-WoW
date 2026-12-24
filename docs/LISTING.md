@@ -44,6 +44,7 @@ Type /fl demo outside combat to look around with a sample fight.
 1.3.2
 
 - Larger boss portraits in guides and loot. Click the portrait beside the name to rotate and zoom. Adjusted the cameras for Onyxia and Kathris the Haunted.
+- The addon pauses the portraits behind the enlarged model and reuses visible models as you scroll.
 - Checked four Barrow Deeps encounters against the live client. Switch between Ravus and Darlissa in the enlarged view.
 - The tooltip for item 249523 now explains the permanent +25 Strength enchant and the Enchanting skill it requires. The Chinese translation is searchable alongside the original title.
 
@@ -93,6 +94,7 @@ ForeverLens 无限战纪是《魔兽世界：无限》（1.60.1）的免费独�
 1.3.2
 
 - 首领攻略和掉落图鉴里的头像更大了。点详情头像可以旋转和缩放。调整了奥妮克希亚和鬼影缠身的卡斯里斯的镜头。
+- 放大时会暂停后面的头像。滚动列表时，仍在屏幕上的首领不用重新加载模型。
 - 深穴四场首领战的外观已经在游戏内核对。点开「萨亚德的折磨」，可以分别看拉弗斯和达莉莎。
 - 通灵学院配方 249523 需要附魔 290 点，可给双手近战武器永久增加 25 点力量。按效果补了中文名，输入英文原名也能查到。
 

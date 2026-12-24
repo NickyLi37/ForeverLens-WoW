@@ -17,6 +17,12 @@ Click the portrait beside a boss's name in **Guide** or **Loot**. Drag the model
 
 **Fallbacks** include an encounter portrait, a matching still from the model, a client icon, or the creature's associated ability or family. A family icon indicates the kind of creature. The generic encounter icon is the last resort.
 
+## Rendering
+
+Opening a model pauses the portraits behind it. The addon reuses the existing rows when you scroll and checks new cameras together. In combat it shows icons.
+
+The desktop viewer keeps up to 6 MiB of repeating idle frames for small portraits. It releases each strip when its last visible row leaves the screen. The enlarged view uses one WebGL context and falls back to software if the context is lost. The fitting room and journal stop drawing in hidden tabs. With reduced motion enabled, you can still turn or zoom the model by hand.
+
 ## Barrow Deeps checks
 
 On build `1.60.1.71619`, the [client model widget](https://braden1996.github.io/wow-forever-luau-types/api/widgets/PlayerModel/) loaded each creature by NPC ID. We checked the reported display and model file against the local `CreatureDisplayInfo` and `CreatureModelData` tables. Two known entries, 259907 and 259904, matched their existing display IDs 144670 and 145087. Combat logs supply creature IDs, so you can use these mappings on older pulls too.
@@ -36,6 +42,8 @@ See [tests](../tests/portraits.test.mjs), [asset credits](../licenses/ASSETS.md)
 ## 中文说明
 
 战斗列表和首领图鉴默认显示 3D 头像。桌面端和插件都能在设置里改成 2D。头像只用来认怪，战斗结果仍以原始记录为准。
+
+打开大图后，后面的头像会暂停。插件滚动列表时会保留仍在屏幕上的模型，进战斗后改用图标。桌面端最多用 6 MiB 缓存小头像的待机画面，滚出视野后释放。放大时优先使用 WebGL，显卡不可用时自动切到软件渲染。系统开启「减少动态效果」后仍可手动旋转和缩放。
 
 首领战先看遭遇编号，团灭也能匹配。小怪优先找本场和标题同名的目标。混合怪群没有明确标题时，把同一编号的怪物受到的伤害加起来。并列又分不清时，不随便挑一只。首领战也不会因为某个小怪挨打最多就显示小怪。
 

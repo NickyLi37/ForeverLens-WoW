@@ -48,7 +48,20 @@ SCENES = {
     "stock": 'local list = F.zones["229"].shelf; F.openJournal("loot", list[#list])',
     "search": 'F.openLoot(F.items[F.loot[1084][2]][F.locale == "zhCN" and 3 or 4])',
     "best": """
+        -- Exercise the same equipped frame, labels and pose controls as
+        -- the game. The offline viewer supplies the mesh for this frame.
+        local create = CreateFrame
+        function CreateFrame(kind, ...)
+            local m = create(kind, ...)
+            if kind == "DressUpModel" then
+                function m:SetUnit(unit) assert(unit == "player"); return true end
+                function m:TryOn(link) assert(link:match("^item:%d+$")); return 0 end
+                function m:SetAnimation(id) self.pose = id end
+            end
+            return m
+        end
         function UnitClass() return "Hunter","HUNTER" end
+        function UnitFactionGroup() return "Alliance" end
         function GetInventoryItemID(_, slot) return ({[3]=280897,[15]=278962,[13]=13965})[slot] end
         -- Select a hunter by highest branch, without learned ranks. The builds
         -- on the next page must come from the recommendation table alone.
@@ -58,7 +71,13 @@ SCENES = {
             end,
         }
         F.showBest(false)
-        F.ui.best.rows[3].scripts.OnClick()
+        F.ui.best.rows[17].scripts.OnClick()
+        CreateFrame = create
+        local p = F.ui.best
+        assert(p.model:IsVisible() and p.outfit and not p.partial and not p.figure.shown)
+        assert(p.poses[1]:IsVisible() and p.model.pose == 0)
+        p.poses[2].scripts.OnClick()
+        assert(p.ranged and p.model.pose > 0)
     """,
     "talents": """
         F.ui.nav.talents.scripts.OnClick()
@@ -179,6 +198,13 @@ def collect(g, root):
             assert o.at in ("TOPLEFT", None), "Unhandled anchor"
         else:
             record["x"] = record["y"] = 0
+        if o.kind == "DressUpModel":
+            p = g.F.ui.best
+            assert p.model.id == idx and len(p.rows) == 17
+            record["outfit"] = [row.itemID or 0 for row in vector(p.rows)]
+            record["ranged"] = bool(p.ranged)
+            record["stance"] = p.model.pose
+            record["horde"] = bool(p.horde)
         for key in ("uv", "fill", "color", "vertex", "grad"):
             if o[key] is not None:
                 record[key] = vector(o[key])

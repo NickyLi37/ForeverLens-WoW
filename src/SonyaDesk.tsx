@@ -351,7 +351,7 @@ function Spirits(c: Context) {
           </details>
         </>
       )}
-      <h4>{t('当晚各场对比', 'Pulls of the evening')}</h4>
+      <h4>{t('本次活动各场对比', 'Pulls this session')}</h4>
       <Grid
         labels={[
           t('开战', 'Pull'),

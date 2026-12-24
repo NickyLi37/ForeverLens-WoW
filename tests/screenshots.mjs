@@ -113,6 +113,8 @@ try {
     await click('.record-tabs .supplies')
     await shoot('supplies', '.su-track i')
     await click('header nav [data-page=night]')
+    assert.equal(await at('header nav [data-page=night]').getAttribute('title'),
+      lang === 'en' ? 'Daily summary' : tw ? '今日總結' : '今日总结')
     await shoot('night', '.nt-pulls')
     await click('header nav [data-page=review]')
     await page.locator('.co-nav button').nth(1).click()
@@ -142,7 +144,7 @@ try {
     await click('.best-classes [data-class="1485"]')
     await click('.best-switch [data-profile="hunter/marksmanship"]')
     await click('.best-doll [data-best="280897"] .best-gear')
-    await page.locator('.fit-model[data-status=ready] canvas').waitFor()
+    await page.locator('.fit-model[data-status=ready] canvas[data-renderer][data-pose=idle]').waitFor()
     await shoot('best', '.best-doll [data-best="280897"]', false)
     await page.setViewportSize({ width: 1440, height: 1000 })
     await click('header nav [data-page=talents]')
