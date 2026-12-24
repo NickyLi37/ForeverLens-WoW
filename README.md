@@ -8,9 +8,9 @@ A free, open-source **in-game addon and local combat log analyzer** built specif
 
 The addon starts logging when you enter an instance. After a wipe, check who died first, see the last few hits and share a short guide with the group. Open the same log on your desktop to replay the pull or compare attempts. Your logs stay on your computer.
 
-[**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Setup-1.3.1-x64.exe) · [In-game Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Addon-1.3.1.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Offline-1.3.1.zip) · [1.3.1 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.1) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
+[**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.2/ForeverLens-Setup-1.3.2-x64.exe) · [In-game Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.2/ForeverLens-Addon-1.3.2.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.2/ForeverLens-Offline-1.3.2.zip) · [1.3.2 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.2) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**New in 1.3.1** · Match [enemies to their portraits](docs/ENEMIES.md), preview a full [BiS set](docs/BEST.md) in two stances and follow a [51-point talent build](docs/TALENTS.md) one point at a time. You can browse gear, talents and guides before importing a log.
+**New in 1.3.2** · Click a [boss portrait](docs/ENEMIES.md) in the journal to open a larger 3D view. Drag to rotate, scroll to zoom and right-click to reset. All 267 encounters now have an offline model. In the Barrow Deeps, select Torment of the Sayaad to see Ravus and Darlissa separately.
 
 ![Home screen showing The Barrow Deeps, Hyjal Summit, Onyxia’s Lair, and dungeon sections](docs/screenshots/home-en.png)
 
@@ -20,16 +20,16 @@ The addon starts logging when you enter an instance. After a wipe, check who die
 
 | What you want | Download | Notes |
 | --- | --- | --- |
-| In-game auto-logging, post-fight reports, boss guides & loot | [`ForeverLens-Addon-1.3.1.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Addon-1.3.1.zip) | Extract to `_forever_\Interface\AddOns\`. Works without the desktop app. |
-| Live log tracking, movement replay, and multi-pull wipe review | [`ForeverLens-Setup-1.3.1-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Setup-1.3.1-x64.exe) | Windows x64 app. Includes one-click addon install. If Windows blocks the unsigned installer (Smart App Control), the offline viewer below shows the same reports without installing. |
-| No install: try the demo or import log files in your browser | [`ForeverLens-Offline-1.3.1.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Offline-1.3.1.zip) | Extract and open `ForeverLens.html` in Edge or Chrome. |
+| In-game auto-logging, post-fight reports, boss guides & loot | [`ForeverLens-Addon-1.3.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.2/ForeverLens-Addon-1.3.2.zip) | Extract to `_forever_\Interface\AddOns\`. Works without the desktop app. |
+| Live log tracking, movement replay, and multi-pull wipe review | [`ForeverLens-Setup-1.3.2-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.2/ForeverLens-Setup-1.3.2-x64.exe) | Windows x64 app. Includes one-click addon install. If Windows blocks the unsigned installer (Smart App Control), the offline viewer below shows the same reports without installing. |
+| No install: try the demo or import log files in your browser | [`ForeverLens-Offline-1.3.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.2/ForeverLens-Offline-1.3.2.zip) | Extract and open `ForeverLens.html` in Edge or Chrome. |
 
 > The installer includes the same addon as the standalone ZIP. If you're upgrading from 1.0, either edition can be replaced with this one.
 
 ## Getting Started
 
 1. **Install the desktop app (optional)**
-   Grab `ForeverLens-Setup-1.3.1-x64.exe` from [GitHub Releases](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.1) (or [build from source](#build-on-windows)). The installer is currently unsigned, so Windows SmartScreen may warn you; verify the hash against `SHA256SUMS` before running.
+   Grab `ForeverLens-Setup-1.3.2-x64.exe` from [GitHub Releases](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.2) (or [build from source](#build-on-windows)). The installer is currently unsigned, so Windows SmartScreen may warn you; verify the hash against `SHA256SUMS` before running.
 2. **Install the addon**
    Close WoW, then use **Logs & shortcuts** inside the desktop app, or extract the addon ZIP manually into `_forever_\Interface\AddOns\` so that `ForeverLens\ForeverLens.toc` sits directly inside `AddOns`. The same page updates an older addon and keeps the old folder in `_forever_\Interface\`. When updating by hand, replace the old `ForeverLens` folder and keep your `WTF` settings intact.
 3. **Enable Advanced Combat Logging**
@@ -126,6 +126,10 @@ Available even before importing a log. Covers **3 raids (23 bosses) and 29 dunge
 - City of Dalaran currently lists 8 encounters (Mana Wraith stays hidden pending a confirmed kill log). Missing localized item names on Chinese clients can be filled in memory from a matching client cache or the optional [in-game probe](docs/PROBE.md).
 
 ![Role notes and a map for the Priestess of the Eclipse](docs/screenshots/guide-en.png)
+
+Try `/fl guide 1084` in game or search for `1084` in the desktop journal. Click Onyxia’s portrait beside her name. Closing the preview takes you back to the same guide or page of loot.
+
+![Onyxia in the enlarged 3D journal preview](docs/screenshots/portrait-en.png)
 
 ![Boss journal loot search with item tooltip](docs/screenshots/loot-en.png)
 

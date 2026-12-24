@@ -131,16 +131,20 @@ local function readItem(p, id, data, locked)
         -- cache probe until we can safely ask the client again.
         p.denied[id] = ready == nil or nil
         local name = ready == true and F.text(F.call(getName, id))
-        -- A partially populated cache can contain a bracketed English name
-        -- or an obsolete label for a reused item ID. Never cache either.
-        if name and (F.locale == "zhCN" or F.locale == "zhTW") and
+        -- The live zhCN client actually returns the English title of this
+        -- formula. Requesting it again on every hover cannot translate it.
+        local chinese = F.locale == "zhCN" or F.locale == "zhTW"
+        local translated = id == 249523 and chinese and name and data and name == data[4]
+        if translated then
+            name = F.text(F.provisional[id])
+        elseif name and chinese and
             (name:match("^%[.*%]$") or (data and name == data[4]) or
              name == RETRIEVING_ITEM_INFO or
              (id == 22345 and (name == "重生圖騰" or name == "重生图腾"))) then name = nil end
         if name then
             local icon = F.number(F.call(api and api.GetItemIconByID or GetItemIcon, id))
             if icon == 0 or icon == 134400 then icon = nil end
-            info = {name=name, icon=icon}
+            info = {name=name, icon=icon, translated=translated}
             p.cache[id] = info
         elseif ready ~= nil and api and api.RequestLoadItemDataByID then
             requestItem(p, id, api.RequestLoadItemDataByID)
@@ -155,11 +159,12 @@ local function readItem(p, id, data, locked)
     end
     if not name then name = F.text(F.provisional[id]) end
     local icon = info and info.icon or data and data[1]
+    local native = p.native and not p.waiting[id] and not p.denied[id]
+    if id == 249523 and F.zh and (not info or info.translated) then native = false end
     if type(icon) == "string" then
-        return name, icon, rarity[data[2]] or "text", p.native and not p.waiting[id] and not p.denied[id]
+        return name, icon, rarity[data[2]] or "text", native
     end
-    return name, icon and icon > 0 and icon or 134400, rarity[data and data[2]] or "text",
-        p.native and not p.waiting[id] and not p.denied[id]
+    return name, icon and icon > 0 and icon or 134400, rarity[data and data[2]] or "text", native
 end
 -- Shift-click puts the item link in the open chat box. On a client without
 -- these calls, or with no chat box open, nothing happens.
@@ -220,30 +225,30 @@ function pane.create(parent)
     local p = K.frame("Frame", parent, 0, 0, 623, 444)
     ui.loot = p
     local inspect, loadDetails = pane.prepare(p)
-    p.face = K.icon(p, 12, 8, 32)
-    p.title = K.elide(K.text(p, 52, 6, 300, 19, "", 15))
+    F.journalPortrait(p)
+    p.title = K.elide(K.text(p, 76, 23, 300, 23, "", 16))
     p.filter = K.segment(p, 0, 8, 22, {T("全部","All"), T("装备","Gear"), T("其他","Other")}, function(i)
         local mode = i == 2 and "gear" or (i == 3 and "other" or nil)
         if p.mode == mode then return end
         p.mode, p.page = mode, 0
         F.draw()
     end)
-    K.put(p.filter, p, 611-p.filter.width, 13)
+    K.put(p.filter, p, 611-p.filter.width, 24)
     p.empty = K.text(p, 60, 180, 500, 40, T("还没有这个首领的掉落资料。","No loot listed for this boss yet."), 13, "muted", "CENTER", true)
     for i = 1, size do
-        local b = K.button(p, 12+((i-1)%columns)*306, 50+math.floor((i-1)/columns)*36, 293, 36, "", share, nil, "plain")
-        K.round(b, 0, 1, 293, 34, "surface", "BACKGROUND", .76)
-        b.found = K.round(b, 0, 1, 293, 34, "pick", "BORDER")
-        b.side = K.block(b, 0, 0, 2, 35, "accent", "ARTWORK")
+        local b = K.button(p, 12+((i-1)%columns)*306, 68+math.floor((i-1)/columns)*34, 293, 34, "", share, nil, "plain")
+        K.round(b, 0, 1, 293, 32, "surface", "BACKGROUND", .76)
+        b.found = K.round(b, 0, 1, 293, 32, "pick", "BORDER")
+        b.side = K.block(b, 0, 1, 2, 32, "accent", "ARTWORK")
         b.tipSide, b.loadDetails = "ANCHOR_LEFT", loadDetails
         b:SetScript("OnEnter", inspect)
-        b.icon = K.icon(b, 5, 4, 28)
-        K.put(b.caption, b, 41, 0, 190, 36)
+        b.icon = K.icon(b, 5, 3, 28)
+        K.put(b.caption, b, 41, 0, 190, 34)
         b.caption:SetJustifyH("LEFT")
         b.caption:SetWordWrap(false)
         K.font(b.caption, 13)
         K.elide(b.caption)
-        b.detail = K.elide(K.text(b, 41, 19, 190, 15, "", 11, "muted"))
+        b.detail = K.elide(K.text(b, 41, 18, 190, 14, "", 11, "muted"))
         b.rate = K.text(b, 234, 0, 54, 33, "", 15, "gold", "RIGHT")
         b.track = K.block(b, 243, 29, 45, 2, "line", "ARTWORK")
         b.portion = K.block(b, 243, 29, 45, 2, "gold", "OVERLAY")
@@ -347,9 +352,9 @@ function pane.render(p, boss, locked)
         p.boss, p.pageShown, p.visibleList = boss, page, list
     end
     p.page, p.total = page, count
-    p.face:Boss(boss)
+    F.paintPortrait(p, boss)
     p.title:SetText(boss.name)
-    K.put(p.title, p, 52, 15, (filtered and 603-p.filter.width or 611)-52, 19)
+    K.put(p.title, p, 76, 23, (filtered and 603-p.filter.width or 611)-76, 23)
     for i, b in ipairs(p.rows) do
         local id = list and list[offset+i]
         local fold = id == -1
@@ -365,7 +370,7 @@ function pane.render(p, boss, locked)
         if fold then
             b.icon:File(p.scroll)
             K.fill(b.icon.edge, "line")
-            K.put(b.caption, b, 41, 0, 190, 36)
+            K.put(b.caption, b, 41, 0, 190, 34)
             K.say(b.caption, string.format(T("共享配方 %d 种","%d shared recipes"), p.recipes), "text")
             K.put(b.arrow, b, 49+K.measure(b.caption:GetText(), 13), 13, 10, 10)
             b.detail:SetText("")
@@ -394,8 +399,8 @@ function pane.render(p, boss, locked)
             local gear = data and (data[8] or 0) > 0
             if gear then parts[#parts+1] = tostring(data[8]) end
             local reach = boss.stock and 246 or 190
-            K.put(b.caption, b, 41, #parts > 0 and 2 or 0, reach, #parts > 0 and 17 or 36)
-            K.put(b.detail, b, 41, 19, reach, 15)
+            K.put(b.caption, b, 41, #parts > 0 and 1 or 0, reach, #parts > 0 and 17 or 34)
+            K.put(b.detail, b, 41, 18, reach, 14)
             K.say(b.detail, table.concat(parts, "  ·  "), source == "token" and "gold" or "muted")
             local rate = chance(odds, id, gear, source == "recipe" and p.recipes)
             b.rate:SetText(rate)

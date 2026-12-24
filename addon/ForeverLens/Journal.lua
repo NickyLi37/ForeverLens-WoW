@@ -6,7 +6,75 @@ local T, K, ui = F.T, F.kit, F.ui
 local page, book = {}, {query="", offset=0, matches={}}
 F.pages.loot, F.pages.guide = page, page
 ui.book = book
-local visible, tall = 16, 27
+local visible, tall = 10, 43
+
+-- Both journal pages open the same model. Keep the loot grid and the
+-- guide in place, including their scroll positions, while it is enlarged.
+local viewer = {}
+F.menus.portrait = viewer
+local function tile(parent, x, y, size)
+    local face = K.icon(parent, x, y, size)
+    face.edge:Hide()
+    K.round(parent, x, y, size, size, "ground", "ARTWORK", .84)
+    return face
+end
+function F.journalPortrait(p)
+    p.face = tile(p, 12, 8, 54)
+    local b = K.button(p, 12, 8, 54, 54, "", function()
+        if not F.locked() and not F.db.iconsOnly and book.boss and book.boss.npc then
+            F.toggleMenu("portrait")
+        end
+    end, T("放大查看首领模型","Enlarge boss model"), "plain")
+    b:SetFrameLevel(p:GetFrameLevel()+3)
+    K.round(b, 38, 38, 16, 16, "ground", "BORDER", .88)
+    K.glyph(b, "search", 40, 40, 12, "secondary")
+    p.enlarge = b
+end
+function F.paintPortrait(p, boss)
+    p.face:Boss(boss)
+    p.enlarge:SetShown(boss.npc ~= nil and not F.noModel[boss.npc] and not F.db.iconsOnly and not F.locked()
+        and p.face.model ~= nil and p.face.subject ~= nil)
+end
+function viewer.create(root)
+    local box = K.popover(root, 161, 32, 350, 440, F.closeMenu)
+    ui.viewer = box
+    K.block(box.catcher, 0, 0, root:GetWidth(), root:GetHeight(), "ground", "BACKGROUND", .55)
+    box.title = K.elide(K.text(box, 14, 8, 290, 22, "", 16))
+    box.zone = K.elide(K.text(box, 14, 31, 320, 24, "", 12, "gold"))
+    K.iconButton(box, 310, 8, 28, "close", function() F.closeMenu(); F.draw() end)
+    box.choice = K.segment(box, 12, 31, 24, {T("拉弗斯","Ravus"), T("达莉莎","Darlissa")}, function(i)
+        box.index = i
+        F.draw()
+    end, 26)
+    K.round(box, 12, 62, 326, 326, "ground")
+    box.scene = K.scene(box, 12, 62, 326, 326, .58)
+    box.face = K.icon(box, 12, 62, 326)
+    box.face.edge:Hide()
+    box.face.large = true
+    box.hint = K.text(box, 10, 393, 330, 39, T("拖动旋转，滚轮缩放，右键复位","Drag to rotate, scroll to zoom, right-click to reset"),
+        12, "muted", "CENTER", true)
+    return box
+end
+function viewer.opened(box)
+    box.index = 1
+    box.face.loaded, box.face.subject = nil, nil
+end
+function viewer.render(box, locked)
+    local boss = book.boss
+    if locked or F.db.iconsOnly or not boss or not boss.npc then F.closeMenu(); return end
+    local pair = boss.encounter == 3485
+    box.title:SetText(boss.name)
+    box.zone:SetShown(not pair)
+    box.zone:SetText(boss.zone.name)
+    box.choice:SetShown(pair)
+    K.choose(box.choice, box.index)
+    K.paintScene(box.scene, boss.zone)
+    if pair and box.index == 2 then
+        box.face:Boss(nil, {npc=259906, name=box.choice.items[2].caption:GetText()})
+    else
+        box.face:Boss(boss)
+    end
+end
 
 -- What no boss of an instance drops has an entry of its own behind the bosses.
 -- It belongs to the loot page only: `shelf` is the list there, `guide` stays the bosses.
@@ -297,9 +365,11 @@ function page.create(stage)
         local b = K.button(j, 4, 52+(i-1)*tall, 186, tall, "", function(self) choose(self.boss) end, nil, "plain")
         b.chosen = K.round(b, 0, 1, 186, tall-2, "pick")
         b.side = K.block(b, 0, 5, 2, tall-10, "accent", "ARTWORK")
-        b.face = K.icon(b, 10, 3, 20)
-        K.put(b.caption, b, 36, 0, 148, tall)
+        b.face = tile(b, 7, 3, 36)
+        K.put(b.caption, b, 50, 0, 134, tall)
         b.caption:SetJustifyH("LEFT")
+        b.caption:SetWordWrap(true)
+        if b.caption.SetMaxLines then b.caption:SetMaxLines(2) end
         K.elide(b.caption)
         K.wheel(b, scroll)
         j.rows[i] = b
@@ -355,7 +425,7 @@ function page.render(j, locked)
             -- The list has no room for both names. While searching the instance matters, and the
             -- entries for trash differ in nothing else.
             K.say(b.caption, filtered and item.stock and item.zone.name or item.name, on and "text" or "secondary")
-            b.tip = (filtered or K.measure(item.name, 12) > 148) and item.name .. "\n" .. item.zone.name or nil
+            b.tip = (filtered or K.measure(item.name, 12) > 134) and item.name .. "\n" .. item.zone.name or nil
         end
     end
     K.slide(j.thumb, book.offset, visible, #list)

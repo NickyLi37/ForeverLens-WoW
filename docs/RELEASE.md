@@ -16,7 +16,7 @@ Publish dark screenshots only. Use synthetic data for all README, release and pl
 4. Run the full [test sequence](../TESTING.md), including Lua 5.1 & 5.4 addon tests, [supported languages](LOCALIZATION.md), both themes, packaged smoke/workflow tests, and payload verification. Review `npm audit` output, and re-run affected checks if anything changes.
 5. Complete the in-game checks in [TESTING.md](../TESTING.md) and document known limitations honestly in the release notes. If the packaging changed, install and remove a locally built installer under a disposable Windows account before you tag.
 
-Refresh the 22 desktop captures with `npm run screenshots` and the 14 addon renders with `npm run preview:addon -- --docs` from the synthetic Full Art build. Review them before staging. See the [testing instructions](../TESTING.md) for the Lua environment.
+Refresh the 24 desktop captures with `npm run screenshots` and the 14 addon renders with `npm run preview:addon -- --docs` from the synthetic Full Art build. Review them before staging. See the [testing instructions](../TESTING.md) for the Lua environment.
 
 For a cross-built draft, isolate the Windows x64 Electron runtime from the host installation, verify its pinned checksum, and compare the unpacked app, embedded NSIS payload, demo and ZIP contents with the staged source. On a Mac the Windows runtime is read from `.cache/electron/win32-x64` or from `FL_ELECTRON_WIN`. Record which smoke tests ran on the host. Leave Windows execution and in-game checks marked pending until performed on those platforms.
 

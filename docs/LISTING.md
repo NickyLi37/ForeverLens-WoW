@@ -1,6 +1,6 @@
-# ForeverLens 无限战纪 1.3.1 上架文案
+# ForeverLens 无限战纪 1.3.2 上架文案
 
-以下文案对应插件包 `ForeverLens-Addon-1.3.1.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
+以下文案对应插件包 `ForeverLens-Addon-1.3.2.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
 
 ## English
 
@@ -32,7 +32,8 @@ In the background
 - Results of your last 40 boss fights stay with your character, without any names.
 
 Also
-- The fight list matches bosses and packs to their portraits. Choose animated models or still icons in settings. Switch themes, change scale from 70% to 135% and hide player names or the minimap button.
+- Click the portrait in a boss guide or loot page to see a larger model. Drag to rotate, scroll to zoom and right-click to reset. Switch to still icons in settings.
+- Switch themes, change scale from 70% to 135% and hide player names or the minimap button.
 - Follows the language of your game: English, German, French, Spanish, Portuguese, Russian, Korean and Chinese.
 - No required libraries. No account, no network, no scores for players.
 
@@ -40,11 +41,11 @@ Type /fl demo outside combat to look around with a sample fight.
 
 ### Changelog
 
-1.3.1
+1.3.2
 
-- Follow all 51 talent points in PvE and PvP. Each spec has a complete three-tree view. The old My Gear tab has been removed.
-- Preview your full BiS set in idle and combat stances. The fight list recognizes enemies in a pack or a wipe. Switch to still portraits in settings.
-- Copy a short boss guide or send it to the group. Sidebar labels stay readable when you hover.
+- Larger boss portraits in guides and loot. Click the portrait beside the name to rotate and zoom. Adjusted the cameras for Onyxia and Kathris the Haunted.
+- Checked four Barrow Deeps encounters against the live client. Switch between Ravus and Darlissa in the enlarged view.
+- The tooltip for item 249523 now explains the permanent +25 Strength enchant and the Enchanting skill it requires. The Chinese translation is searchable alongside the original title.
 
 ### Preview caption
 
@@ -80,7 +81,8 @@ ForeverLens 无限战纪是《魔兽世界：无限》（1.60.1）的免费独�
 - 最近 40 场首领战的结果按角色保存，不存任何名字。
 
 其他
-- 战斗列表会按场次匹配首领和小怪。头像默认用 3D 模型，设置里能改为 2D 图标。支持深浅主题、70% 到 135% 的缩放，也能隐藏队员姓名和小地图按钮。
+- 战斗列表会按场次匹配首领和小怪。点攻略或掉落页的首领头像可放大查看。拖动旋转，滚轮缩放，右键复位。设置里也能选 2D 图标。
+- 支持深浅主题、70% 到 135% 的缩放，也能隐藏队员姓名和小地图按钮。
 - 跟随游戏语言，支持简体、繁體、英、德、法、西、葡、俄、韩。
 - 不需要前置库，不联网，不给玩家打分。
 
@@ -88,11 +90,11 @@ ForeverLens 无限战纪是《魔兽世界：无限》（1.60.1）的免费独�
 
 ### 版本更新
 
-1.3.1
+1.3.2
 
-- 推荐天赋按职业和专精列出 PvE、PvP 两套点法。三系并排，悬停看详情，按箭头看 51 点怎么分。移除了「我的装备」。
-- BiS 整套试穿新增普通待机和战斗待机。战斗列表会自动匹配首领和小怪，设置里可以切换 3D 头像和 2D 图标。
-- 可以把简明攻略复制出来，也可以一键发到队伍或团队。修复了鼠标悬停时按钮变白、看不清文字的问题。
+- 首领攻略和掉落图鉴里的头像更大了。点详情头像可以旋转和缩放。调整了奥妮克希亚和鬼影缠身的卡斯里斯的镜头。
+- 深穴四场首领战的外观已经在游戏内核对。点开「萨亚德的折磨」，可以分别看拉弗斯和达莉莎。
+- 通灵学院配方 249523 需要附魔 290 点，可给双手近战武器永久增加 25 点力量。按效果补了中文名，输入英文原名也能查到。
 
 ### 预览图注
 
@@ -119,6 +121,7 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 - 攻略（/fl guide）：先看開打前要記住的幾條，再看坦克、輸出、治療各自要做的事。
 - 進團隊副本或地城自動開始記錄戰鬥日誌，離開後停止。進階戰鬥日誌可以直接在外掛裡開啟。
 - 首領與小怪預設使用 3D 頭像，可切換成 2D 圖示。支援深色和淺色主題、70% 到 135% 縮放，也可隱藏隊員姓名。首領攻略可複製或按一下傳送至隊伍。
+- 在攻略或掉落頁點首領名稱旁的頭像就能放大查看。拖曳旋轉、滾輪縮放，按右鍵重設視角。
 
 不需要前置外掛，不連線，不替玩家評分。脫戰後輸入 /fl demo 可以先看範例戰報。
 

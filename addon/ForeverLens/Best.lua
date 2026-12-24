@@ -170,36 +170,8 @@ local function modelFrame(p)
         end
     end
     if not m then return end
-    local function stopDrag()
-        m:SetScript("OnUpdate", nil)
-    end
-    m:EnableMouse(true)
-    m:SetScript("OnHide", stopDrag)
-    m:SetScript("OnMouseUp", stopDrag)
-    m:SetScript("OnMouseDown", function(_, button)
-        if F.locked() or not p.ready then return end
-        if button == "RightButton" then
-            stopDrag()
-            p.angle = 0
-            position(p)
-            zoom(p)
-        elseif button == "LeftButton" then
-            local x, angle = F.number(F.call(GetCursorPosition)), p.angle
-            local scale = F.number(F.call(m.GetEffectiveScale, m)) or 1
-            if not x or scale == 0 then return end
-            m:SetScript("OnUpdate", function()
-                if F.locked() or not p.ready or not m:IsVisible() then stopDrag(); return end
-                local at = F.number(F.call(GetCursorPosition))
-                if not at then stopDrag(); return end
-                p.angle = (angle+(at-x)/scale*.022) % (2*math.pi)
-                position(p)
-            end)
-        end
-    end)
-    if m.SetCamDistanceScale then
-        m:EnableMouseWheel(true)
-        m:SetScript("OnMouseWheel", function(_, step) zoom(p, step) end)
-    end
+    K.modelControls(m, function() return p.ready end, function() return p.angle end,
+        function(angle) p.angle = angle; position(p) end, function(step) zoom(p, step) end)
     return m
 end
 local function restore(p)

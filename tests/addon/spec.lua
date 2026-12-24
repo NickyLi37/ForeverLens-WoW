@@ -963,18 +963,29 @@ for n,total in ipairs({9,13,1}) do
     assert(j.sub.text:find(total.." 个首领",1,true))
     local uv=j.scene.tex.uv
     assert(uv[1]>=0 and uv[1]<uv[2] and uv[2]<=1 and uv[3]>=0 and uv[3]<uv[4] and uv[4]<=1)
-    for i,b in ipairs(j.rows) do
-        assert(b.shown==(i<=total))
-        if b.shown then
-            local id,face=b.boss.encounter,b.boss.face
-            assert(not ids[id] and not faces[face] and face>=1 and face<=23)
-            ids[id],faces[face]=true,true
-            -- The whole name fits, so there is nothing for a tooltip to add.
-            assert(b.enabled and b.caption.text==b.boss.name and not b.tip)
-            local uv=b.face.tex.uv
-            assert(uv[1]>=0 and uv[2]<=1 and uv[3]>=0 and uv[4]<=1 and b.face.tex.iconID:find("RaidFaces",1,true))
+    local seen=0
+    repeat
+        local before=ui.book.offset
+        for i,b in ipairs(j.rows) do
+            local index=before+i
+            assert(b.shown==(index<=total))
+            if b.shown and index>seen then
+                assert(index==seen+1 and b.boss==raid.guide[index])
+                seen=index
+                local id,face=b.boss.encounter,b.boss.face
+                assert(not ids[id] and not faces[face] and face>=1 and face<=23)
+                ids[id],faces[face]=true,true
+                assert(b.enabled and b.caption.text==b.boss.name and b.face.size>=36)
+                assert(b.caption.wrap and b.caption.maxLines==2 and b.h>=b.face.size)
+                local clipped=F.kit.measure(b.boss.name,12)>b.caption:GetWidth()
+                assert(b.tip==(clipped and b.boss.name.."\n"..raid.name or nil))
+                local uv=b.face.tex.uv
+                assert(uv[1]>=0 and uv[2]<=1 and uv[3]>=0 and uv[4]<=1 and b.face.tex.iconID:find("RaidFaces",1,true))
+            end
         end
-    end
+        wheel(j.rows[1],-1)
+    until before==ui.book.offset
+    assert(seen==total)
 end
 assert(ids[1084] and ids[3488] and ids[3341] and #faces==23)
 assert(#F.history==0 and not F.current and not F.db.progress)
@@ -1990,7 +2001,7 @@ for index,zone in ipairs(F.guideZones) do
     click(item)
     assert(not ui.menu and book.zone==zone and book.boss==zone.guide[1] and j.name.text==zone.name)
     assert(j.scene.tex.shown and j.scene.tex.iconID==zone.texture and j.sub.text:find(tostring(#zone.guide)) and book.offset==0)
-    assert(j.sub.text:find(zone.raid and "团队副本" or "地下城") and j.thumb.bar.shown==(#zone.guide>16))
+    assert(j.sub.text:find(zone.raid and "团队副本" or "地下城") and j.thumb.bar.shown==(#zone.guide>#j.rows))
     local seen=0
     repeat
         for _,row in ipairs(j.rows) do
@@ -2002,7 +2013,7 @@ for index,zone in ipairs(F.guideZones) do
                 n,seen=n+1,seen+1
                 local face,own=p.face.tex,row.face.tex
                 assert(p.title.text==boss.name and face.iconID==own.iconID and face.uv[1]==own.uv[1] and face.uv[3]==own.uv[3])
-                assert((row.tip~=nil)==(F.kit.measure(boss.name,12)>150))
+                assert((row.tip~=nil)==(F.kit.measure(boss.name,12)>row.caption:GetWidth()))
                 assert(#boss.guide==3 and p.code.text=="更新于 "..(boss.checked or F.guideDate)..(boss.note and "  ·  "..notes[boss.note] or ""))
                 if boss.alerts then
                     assert(p.roles.shown and p.alertsTitle.shown and p.alertsTitle.text=="开打前")
@@ -2565,7 +2576,7 @@ F.openJournal("loot",F.encounters[3341])
 local ui=F.ui
 local p=ui.loot
 local b=p.rows[1]
-assert(b.w==293 and b.h==36 and b.icon.tex.parent==b and p.filter.shown and p.position.text=="1 / 2" and p.total==22)
+assert(b.w==293 and b.h==34 and b.icon.tex.parent==b and p.filter.shown and p.position.text=="1 / 2" and p.total==22)
 for _,region in ipairs({b.icon.tex,b.icon.edge,b.caption,b.detail,b.rate}) do
     assert(region.parent==b and not region.mouseEnabled and not region.scripts.OnEnter)
     b.scripts.OnEnter(b)
@@ -2898,6 +2909,30 @@ assert(p.rows[1].caption.text=="潮汐图腾" and p.rows[2].caption.text=="物�
 assert(p.rows[3].caption.text=="恐爪护胫" and p.rows[4].caption.text=="客户端头盔")
 assert(not p.cache[22345] and not p.cache[278990] and not p.cache[278459] and p.cache[278488])
 
+-- CASE A real English zhCN recipe title uses the complete translated summary without a request loop
+setup()
+local calls,requests=0,0
+F.loot={[3341]={249523}}
+C_Item={
+    GetItemNameByID=function(id) assert(id==249523);calls=calls+1;return F.items[id][4] end,
+    RequestLoadItemDataByID=function() requests=requests+1 end,
+}
+F.openJournal("loot",F.encounters[3341])
+local b=F.ui.loot.rows[1]
+assert(b.caption.text=="公式：附魔双手武器 - 力量" and not b.inspect)
+for i=1,3 do
+    b.scripts.OnEnter(b)
+    assert(GameTooltip.text:find("Formula: Enchant 2H Weapon - Strength",1,true))
+    assert(GameTooltip.text:find("需要附魔 (290)",1,true) and GameTooltip.text:find("力量提高 25 点",1,true))
+    b.scripts.OnLeave(b)
+    advance(6);F.draw()
+end
+assert(calls==1 and requests==0)
+F.ui.loot.cache[249523]=nil
+C_Item.GetItemNameByID=function() return "客户端新名称" end
+b.scripts.OnEnter(b)
+assert(b.caption.text=="客户端新名称" and b.inspect)
+
 -- CASE Ignore stale client names, slot text and tooltips when the UI language differs
 setup()
 local reads,requests,tips=0,0,0
@@ -3122,13 +3157,13 @@ local function names()
     end
     return named
 end
-assert(names()==#F.encounters[3349].zone.shelf)
+assert(names()==math.min(#ui.journal.rows,#F.encounters[3349].zone.shelf))
 F.loot[3311]={} -- Synthetic empty table to check that changing bosses clears prior rows.
 F.openJournal("loot",F.encounters[3311])
 assert(p.total==0 and p.empty.shown and not p.filter.shown and not p.next.shown and not p.prev.shown and not p.position.shown)
 for _,row in ipairs(p.rows) do assert(not row.shown and not row.itemID and not row.fold and not row.tip) end
 click(ui.nav.guide)
-assert(names()==#F.encounters[3311].zone.guide)
+assert(names()==math.min(#ui.journal.rows,#F.encounters[3311].zone.guide))
 
 -- CASE A loot row shows its own chance, the one all gear shares or nothing, with an estimate label in the footer
 setup()
@@ -3219,8 +3254,12 @@ assert(#zone.shelf==#zone.guide+1 and not entry.guide and entry.zone==zone)
 F.openJournal("loot",zone.guide[1])
 local ui=F.ui
 local j,p=ui.journal,ui.loot
-local last=j.rows[#zone.shelf]
-assert(last.shown and last.caption.text=="小怪、稀有与宝箱" and not j.rows[#zone.shelf+1].shown)
+for _=1,#zone.shelf do
+    if ui.book.offset+#j.rows>=#zone.shelf then break end
+    wheel(j.rows[1],-1)
+end
+local last=j.rows[#zone.shelf-ui.book.offset]
+assert(last.shown and last.caption.text=="小怪、稀有与宝箱" and last.boss==entry)
 click(last)
 assert(ui.book.boss==entry and last.chosen.shown and p.title.text=="小怪、稀有与宝箱" and p.total==6)
 -- The creature with a verified name, the kind without one, and never a chance.
@@ -3256,7 +3295,8 @@ box:SetText("")
 F.openJournal("loot",entry)
 assert(ui.book.boss==entry)
 F.browse("guide")
-assert(ui.view=="guide" and ui.book.boss==zone.guide[1] and not j.rows[#zone.guide+1].shown)
+assert(ui.view=="guide" and ui.book.boss==zone.guide[1] and ui.book.total==#zone.guide)
+for _,b in ipairs(j.rows) do assert(not b.shown or not b.boss.stock) end
 box:SetText("nameless")
 assert(#ui.book.matches==0)
 box:SetText("")
@@ -3264,7 +3304,7 @@ box:SetText("")
 local plain
 for _,other in ipairs(F.guideZones) do if not F.zoneLoot[other.key] then plain=other end end
 F.openJournal("loot",plain.guide[1])
-assert(plain.shelf==plain.guide and not j.rows[#plain.guide+1].shown)
+assert(plain.shelf==plain.guide and ui.book.total==#plain.guide)
 
 -- CASE A search names the instance of every trash entry
 setup()
@@ -7498,3 +7538,76 @@ Combat=true
 icon:Boss(nil,s)
 assert(not m.shown and icon.tex.shown)
 m.scripts.OnModelLoaded();assert(icon.tex.shown)
+
+-- CASE Journal thumbnails keep the right camera across reused rows and offer a larger view of both Sayaad
+setup()
+local old=CreateFrame
+local cursor=90
+function GetCursorPosition() return cursor,200 end
+function CreateFrame(kind,...)
+    local m=old(kind,...)
+    if kind=="PlayerModel" then
+        function m:SetDisplayInfo(id) assert(not Combat);self.display,self.file=id,42 end
+        function m:GetDisplayInfo() assert(not Combat);return self.display end
+        function m:GetModelFileID() assert(not Combat);return self.file end
+        function m:SetRotation(a) assert(not Combat);self.angle=a end
+        function m:SetPortraitZoom(z) assert(not Combat);self.zoom=z end
+        function m:SetCamDistanceScale(d) assert(not Combat);self.distance=d end
+        function m:SetAnimation(i) assert(not Combat);self.anim=i end
+    end
+    return m
+end
+local ui=F.ui
+local function open(view,id)
+    F.openJournal(view,F.encounters[id])
+    local p=view=="loot" and ui.loot or ui.tactics
+    local row
+    for _,r in ipairs(ui.journal.rows) do if r.boss==F.encounters[id] then row=r end end
+    assert(row and row.chosen.shown and row.face.loaded and p.face.loaded and row.face.model~=p.face.model)
+    assert(row.face.model.display==p.face.model.display and not row.face.tex.shown and not p.face.tex.shown)
+    assert(row.face.size>=36 and p.face.size>=54 and p.enlarge.shown)
+    return row.face,p
+end
+local ic,p=open("loot",3346)
+assert(ic.model.display==136184 and ic.model.zoom<.8 and ic.model.angle==0)
+ic.model.file=nil
+advance(.12)
+assert(ic.tex.shown and not ic.loaded)
+ic.model.file=42
+ic.model.scripts.OnModelLoaded()
+assert(ic.loaded and not ic.tex.shown and ic.model.alpha==1)
+ic.model.file=nil
+F.draw()
+assert(ic.loaded and ic.model.file==42)
+ic,p=open("guide",1084)
+advance(.2)
+assert(ic.model.display==8570 and ic.model.angle==0 and ic.model.zoom<.6)
+click(p.enlarge)
+local v=ui.viewer
+assert(v.face.size>=320 and v.face.model.display==8570 and not v.choice.shown)
+click(v.catcher)
+assert(not ui.menu and ui.book.boss.encounter==1084)
+ic,p=open("loot",3485)
+local offset,page=ui.book.offset,p.page
+click(p.enlarge)
+local m=v.face.model
+assert(m.display==105317 and v.choice.shown and m.anim==0)
+click(v.choice.items[2])
+assert(m.display==2834 and p.face.model.display==105317 and ui.book.boss.encounter==3485)
+m.scripts.OnMouseDown(m,"LeftButton")
+cursor=130;m.scripts.OnUpdate()
+m.scripts.OnMouseUp()
+wheel(m,1)
+assert(m.angle>0 and m.distance<1)
+m.scripts.OnMouseDown(m,"RightButton")
+assert(m.angle==0 and m.distance==1)
+click(v.catcher)
+assert(not ui.menu and ui.book.offset==offset and p.page==page)
+click(p.enlarge)
+assert(m.display==105317 and v.index==1)
+Combat=true
+F.draw();advance(.3)
+assert(not ui.menu and not p.enlarge.shown and not p.face.model.shown and p.face.tex.shown)
+Combat=false;F.db.iconsOnly=true;F.draw()
+assert(not p.enlarge.shown and p.face.tex.shown and ic.tex.shown)
+assert(F.displays[259911]==142070 and F.displays[259912]==142071 and F.displays[259913]==144614)

@@ -69,7 +69,7 @@ test('Each encounter has a usable portrait. Known creatures use matching visuals
     if (!scenes[s.display]) missing.push(s.npc)
     assert.ok(['jpg', 'webp', 'png'].some((ext) => existsSync('art/boss/' + encounter + '.' + ext)), String(encounter))
   }
-  assert.deepEqual(missing.sort(), [259905, 259911, 259912, 259913])
+  assert.deepEqual(missing, [])
   for (const npc of [10424, 10317, 9818, 13358, 13359, 9098, 10470, 10472, 10184, 11262, 256478, 250080])
     assert.ok(scenes[subject(npc).display], String(npc))
   const icons = new Set([...Object.keys(units.units), ...Object.keys(units.icons)].map((s) => creatureFallback(subject(+s))))
@@ -77,4 +77,26 @@ test('Each encounter has a usable portrait. Known creatures use matching visuals
   for (const icon of icons) assert.ok(['jpg', 'webp'].some((ext) => existsSync('art/spell/' + icon + '.' + ext)), icon)
   assert.equal(creatureFallback(subject(268252)), 'ability_hunter_pet_cat')
   assert.equal(creatureFallback(subject(999999)), '')
+})
+
+test('Barrow Deeps uses the display and model pair reported by the 71619 client, including both Sayaad', () => {
+  const { table: { scenes, rigs } } = readPortraits()
+  for (const [boss, npc, display, file, name] of [
+    [3485, 259905, 105317, 4382565, '拉弗斯'],
+    [0, 259906, 2834, 126081, '达莉莎'],
+    [3487, 259911, 142070, 974343, '德利纳尔·歌木'],
+    [3490, 259912, 142071, 7581814, '索尼娅·暗影之谷'],
+    [3488, 259913, 144614, 125427, '翁布里诺斯'],
+  ]) {
+    const target = actor(npc, name)
+    assert.equal(actorSubject(target).display, display)
+    if (boss) {
+      assert.equal(encounterSubject(boss).npc, npc)
+      assert.equal(fightSubject({ ...pull([], []), result: 'wipe', encounter: boss }).display, display)
+    } else assert.equal(actorSubject({ ...target, id: '' }).display, display)
+    assert.equal(scenes[display].model, file)
+    assert.ok(rigs[file].clips[0][1] > 1)
+  }
+  const shoulders = scenes[142070].parts.filter(([, tex, mount]) => tex === 7672477 && mount)
+  assert.equal(new Set(shoulders.map((p) => p[2])).size, 2)
 })

@@ -45,6 +45,7 @@ try {
   await still.click()
   assert.equal(await still.getAttribute('aria-pressed'), 'true')
   assert.equal(await page.locator('.journal canvas[data-display]').count(), 0)
+  assert.equal(await page.locator('.foe-enlarge').count(), 0)
   await one('.journal-id img').evaluate((img) => img.decode())
   await page.reload()
   await open()
@@ -52,6 +53,64 @@ try {
   await input.fill('寒嚎')
   await one('.journal-faces button:first-child').click()
   await portrait.waitFor()
+  // A missing model must not leave the list tile blank while the same
+  // creature renders correctly in the header. Read the actual canvas.
+  const pixels = (target) => target.evaluate((el) => {
+    const data = el.getContext('2d').getImageData(0, 0, el.width, el.height).data
+    let count = 0
+    const cells = Array(64).fill(0)
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] > 8) count++
+      const x = Math.floor(((i / 4) % el.width) * 8 / el.width)
+      const y = Math.floor(i * 8 / data.length)
+      cells[y * 8 + x] += (data[i] + data[i + 1] + data[i + 2] + data[i + 3]) / (255 * data.length)
+    }
+    return { width: el.clientWidth, coverage: count * 4 / data.length, cells }
+  })
+  // A translucent edge can round differently after a GPU readback. Compare
+  // the distribution of colour and opacity across the image.
+  const difference = (a, b) => a.cells.reduce((sum, x, i) => sum + Math.abs(x - b.cells[i]), 0)
+  for (const [name, display] of [['卡斯里斯', 136184], ['奥妮克希亚', 8570], ['萨亚德的折磨', 105317]]) {
+    await input.fill(name)
+    const canvas = 'canvas[data-ready][data-display="' + display + '"]'
+    const list = await pixels(one('.journal-picks ' + canvas))
+    const head = await pixels(one('.journal-id ' + canvas))
+    assert.ok(list.width >= 40 && list.coverage > .2 && head.width > list.width && head.coverage > .2)
+    await one('.foe-enlarge').click()
+    const large = one('.foe-dialog ' + canvas)
+    const before = await pixels(large)
+    assert.ok(before.width >= 300 && before.coverage > .2)
+    if (display === 105317) {
+      await one('.foe-pair button:last-child').click()
+      assert.ok((await pixels(one('.foe-dialog canvas[data-display="2834"][data-ready]'))).coverage > .2)
+    } else {
+      const changed = async (from) => {
+        for (let i = 0; i < 65; i++) {
+          const result = await pixels(large)
+          if (difference(result, from) > .01) return result
+          await page.waitForTimeout(40)
+        }
+        assert.fail('No response to camera controls')
+      }
+      const r = await large.boundingBox()
+      await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(r.x + r.width * .63, r.y + r.height / 2)
+      await page.mouse.up()
+      const turned = await changed(before)
+      await page.mouse.wheel(0, -150)
+      const closer = await changed(turned)
+      await large.click({ button: 'right' })
+      assert.ok(difference(await changed(closer), before) < .003)
+    }
+    await page.keyboard.press('Escape')
+    await one('.foe-dialog').waitFor({ state: 'hidden' })
+    assert.equal(await input.inputValue(), name)
+    assert.ok(difference(await pixels(one('.journal-picks ' + canvas)), list) < .008)
+  }
+  await input.fill('物品：249523')
+  await one('[data-item="249523"] .loot-item').hover()
+  await one('.loot-tooltip[role=tooltip]').filter({ hasText: '力量提高 25 点' }).waitFor()
   await input.fill('物品：278427')
   const icons = new Set()
   for (const [code, name] of [

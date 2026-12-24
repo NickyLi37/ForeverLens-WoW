@@ -86,7 +86,7 @@ local function copy(p)
     box.edit:HighlightText()
 end
 local function shareControls(p)
-    local box = K.panel(p, 12, 49, 599, 160, "panel", "line")
+    local box = K.panel(p, 12, 68, 599, 160, "panel", "line")
     box:SetFrameLevel(p:GetFrameLevel()+20)
     box:EnableMouse(true)
     p.clip = box
@@ -104,8 +104,8 @@ local function shareControls(p)
     box:SetScript("OnHide", function() edit:ClearFocus() end)
     K.text(box, 14, 123, 571, 30, T("按 Ctrl+C（Mac 上按 ⌘C）复制，再粘贴到聊天框。","Copy with Ctrl+C (⌘C on Mac), then paste into chat."), 12, "muted")
     box:Hide()
-    p.copy = K.button(p, 378, 9, 106, 30, T("复制攻略","Copy guide"), function() copy(p) end, nil, "field")
-    p.send = K.button(p, 490, 9, 121, 30, "", function()
+    p.copy = K.button(p, 378, 20, 106, 30, T("复制攻略","Copy guide"), function() copy(p) end, nil, "field")
+    p.send = K.button(p, 490, 20, 121, 30, "", function()
         -- Direct hardware click only. Recheck the visible destination at the
         -- last moment. Never retry, queue a send, or fall back to local chat.
         local target = channel()
@@ -136,10 +136,10 @@ function pane.create(parent)
     local p = K.frame("Frame", parent, 0, 0, 623, 444)
     ui.tactics = p
     shareControls(p)
-    p.face = K.icon(p, 10, 3, 42)
-    p.title = K.elide(K.text(p, 60, 6, 312, 19, "", 15))
-    p.code = K.elide(K.text(p, 60, 25, 312, 16, "", 12, "muted"))
-    p.alertsTitle = K.text(p, 12, 50, 599, 18, T("开打前","Before the pull"), 12, "secondary")
+    F.journalPortrait(p)
+    p.title = K.elide(K.text(p, 76, 14, 296, 22, "", 16))
+    p.code = K.elide(K.text(p, 76, 37, 296, 16, "", 12, "muted"))
+    p.alertsTitle = K.text(p, 12, 68, 599, 18, T("开打前","Before the pull"), 12, "secondary")
     p.alerts = {}
     for i = 1, 4 do
         local badge = K.frame("Frame", p, 12, 0, 20, 20)
@@ -190,7 +190,7 @@ function pane.render(p, boss)
         p.boss, p.brief = boss, brief(boss)
     end
     updateShare(p)
-    p.face:Boss(boss)
+    F.paintPortrait(p, boss)
     p.title:SetText(boss.name)
     p.code:SetText(T("更新于 ","Updated ") .. (boss.checked or F.guideDate) .. (notes[boss.note] and "  ·  " .. notes[boss.note] or ""))
     -- Outside a group the role is unknown. A raid may assign it later in the evening.
@@ -198,9 +198,9 @@ function pane.render(p, boss)
         local own = assigned[F.text(F.call(UnitGroupRolesAssigned, "player")) or ""]
         ui.role, ui.settled = own or 2, own ~= nil
     end
-    local y = 50
+    local y = 68
     p.alertsTitle:SetShown(alerts ~= nil)
-    if alerts then y = 72 end
+    if alerts then y = 90 end
     for i, row in ipairs(p.alerts) do
         local text = alerts and alerts[i]
         row.badge:SetShown(text ~= nil)
@@ -209,7 +209,7 @@ function pane.render(p, boss)
             local h = math.max(22, K.fit(row.body, text, 569, 12))
             K.put(row.badge, p, 12, y+math.floor((h-20)/2))
             K.put(row.body, p, 42, y, 569, h)
-            y = y+h+6
+            y = y+h+3
         end
     end
     -- With alerts above, one role at a time. Without them the page has room for all three.
@@ -217,7 +217,7 @@ function pane.render(p, boss)
     p.roles:SetShown(single)
     if single then
         K.choose(p.roles, ui.role)
-        y = y+4
+        y = y+2
         K.put(p.roles, p, 12, y)
         -- The choice sits on the card it changes.
         y = y+21
@@ -238,7 +238,7 @@ function pane.render(p, boss)
     end
     K.put(p.card, p, 12, y)
     K.resize(p.card, 599, inner)
-    y = y+inner+10
+    y = y+inner+6
     -- Long texts leave less room. What does not fit scrolls, and the title counts it.
     local list = boss.mechanics
     local need = list and math.ceil(#list/2) or 0

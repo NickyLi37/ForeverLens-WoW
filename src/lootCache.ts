@@ -11,7 +11,7 @@ const search = 0x198e28b5
 // Editorial aliases, deliberately outside the verified cache. Client
 // observations always win. Keep the original English name searchable.
 const provisionalTW: Record<number, string> = {
-  22345: '潮汐圖騰', 249523: '公式：附魔雙手武器 - 力量', 278452: '負重戰甲',
+  22345: '潮汐圖騰', 278452: '負重戰甲',
   278459: '恐爪護脛', 278488: '薩洛魯恩，荒野之王的冠冕', 278608: '惡魔皮背心',
   278613: '深淵領主肩鎧', 278655: '邪爪護手', 278678: '帝國收割者德拉祖爾',
   278685: '統御臂甲', 278913: '奧里諾斯之心', 278915: '碎峰肩鎧', 278917: '黑暗進軍披巾',
@@ -25,8 +25,12 @@ const provisionalTW: Record<number, string> = {
   287042: '石頭守護者的肩甲', 287043: '掠食指環', 287046: '水晶塔探杖',
 }
 export function provisionalLootName(id: number, locale: Locale) {
+  // The live zhCN client returns the same English title as ItemSparse.
+  // Follow 16249/16255 and the localized recipe text, leaving the raw
+  // title field open for a future client translation.
+  if (id === 249523 && locale !== 'en')
+    return locale === 'zh-TW' ? '公式：附魔雙手武器 - 力量' : '公式：附魔双手武器 - 力量'
   if (locale === 'zh-TW' && provisionalTW[id]) return provisionalTW[id] + '（暫譯）'
-  if (locale === 'zh-CN' && id === 249523) return '公式：附魔双手武器 - 力量（暂译）'
 }
 const names = new Map<Locale, Map<number, string>>()
 let revision = 0

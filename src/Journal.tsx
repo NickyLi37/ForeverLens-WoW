@@ -1,4 +1,4 @@
-import { EnemyPortrait, PortraitSetting } from './EnemyPortrait.tsx'
+import { EnemyPortrait, JournalPortrait, PortraitSetting } from './EnemyPortrait.tsx'
 import { Strategy } from './Strategy.tsx'
 import { JournalPanels, ZonePanel, type JournalTab } from './JournalLoot.tsx'
 import {
@@ -493,7 +493,7 @@ export function Journal({
               )}
               {detail && <div className="journal-info" key={detail.encounter}>
                 <div className="journal-id">
-                  <EnemyPortrait encounter={detail.encounter} detail />
+                  <JournalPortrait encounter={detail.encounter} title={t(title(detail))} en={en} />
                   <div>
                     <h2>{title(detail)}</h2>
                     <small>

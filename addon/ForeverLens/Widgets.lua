@@ -352,6 +352,40 @@ function Icon:Unit(row)
     local index = classTiles[row.class]
     if not row.icon and index then self:Tile("Glyphs", index, 16, 4) else self:File(row.icon) end
 end
+-- Only track the pointer while it is held down. The fitting room and
+-- enlarged boss portrait use the same gestures and respect lockdown.
+function K.modelControls(m, ready, angle, rotate, zoom)
+    local function stop()
+        m:SetScript("OnUpdate", nil)
+    end
+    m:EnableMouse(true)
+    m:SetScript("OnHide", stop)
+    m:SetScript("OnMouseUp", stop)
+    m:SetScript("OnMouseDown", function(_, button)
+        if F.locked() or not ready() then return end
+        if button == "RightButton" then
+            stop()
+            rotate(0)
+            zoom()
+        elseif button == "LeftButton" then
+            local x, initial = F.number(F.call(GetCursorPosition)), angle()
+            local scale = F.number(F.call(m.GetEffectiveScale, m)) or 1
+            if not x or scale == 0 then return end
+            m:SetScript("OnUpdate", function()
+                if F.locked() or not ready() or not m:IsVisible() then stop(); return end
+                local at = F.number(F.call(GetCursorPosition))
+                if at then rotate((initial+(at-x)/scale*.022) % (2*math.pi)) end
+            end)
+        end
+    end)
+    if m.SetCamDistanceScale then
+        m:EnableMouseWheel(true)
+        m:SetScript("OnMouseWheel", function(_, step)
+            if not F.locked() and ready() then zoom(step) end
+        end)
+    end
+end
+
 -- One reusable widget per visible icon slot. Do not subscribe to combat
 -- events or drive the pose on every frame. The client loops Stand itself.
 -- Keep recovered visuals only for this login. Creature IDs, not player
@@ -362,13 +396,31 @@ local function stillPortrait(ic, display)
     local ok, result = pcall(SetPortraitTextureFromCreatureDisplayID, ic.tex, display)
     if ok and F.plain(result) ~= false then ic.still = display end
 end
+-- A dragon rotates around its body, far behind its head. The banshee's
+-- portrait camera also clips at small sizes. Keep both facing forward.
+local portraitZoom = {[8570]=.54, [136184]=.62}
+local function camera(ic)
+    local m = ic.model
+    local zoom = portraitZoom[ic.requested]
+    F.call(m.SetPortraitZoom, m, ic.large and .32 or zoom or .82)
+    local angle = ic.angle or (zoom and 0 or .15)
+    if m.SetRotation then F.call(m.SetRotation, m, angle, false)
+    else F.call(m.SetFacing, m, angle) end
+    if ic.large then F.call(m.SetCamDistanceScale, m, ic.distance or 1) end
+end
+local function readyFile(ic)
+    local m = ic.model
+    if m.GetModelFileID and (F.number(F.call(m.GetModelFileID, m)) or 0) <= 0 then return end
+    local display = F.number(F.call(m.GetDisplayInfo, m))
+    if ic.requested and m.GetDisplayInfo and display ~= ic.requested then return end
+    return true, display
+end
 local function faceReady(ic)
     local model, npc = ic.model, ic.subject
-    if not npc or F.locked() then return end
-    if model.GetModelFileID and (F.number(F.call(model.GetModelFileID, model)) or 0) <= 0 then return end
-    local display = F.number(F.call(model.GetDisplayInfo, model))
+    if not npc or F.locked() or ic.loaded then return end
+    local ready, display = readyFile(ic)
+    if not ready then return end
     if display and display > 0 then
-        if ic.requested and display ~= ic.requested then return end
         if not ic.requested then resolved[npc] = display end
     end
     if ic.probe then
@@ -378,12 +430,27 @@ local function faceReady(ic)
         return
     end
     if F.db.iconsOnly then return end
-    F.call(model.SetPortraitZoom, model, .86)
-    F.call(model.SetRotation, model, .15, false)
-    F.call(model.SetAnimation, model, 0)
     ic.loaded = true
+    F.call(model.SetAnimation, model, 0)
+    camera(ic)
     model:SetAlpha(1)
     ic.tex:Hide()
+end
+local function settle(ic)
+    -- ModelLoaded can precede the first layout of a recycled row. Recheck
+    -- once on a later frame, after the client installs its default camera.
+    local ticket = (ic.ticket or 0)+1
+    ic.ticket = ticket
+    C_Timer.After(.10, function()
+        if ic.ticket ~= ticket or not ic.subject or F.locked() or not ic.model:IsVisible() then return end
+        if ic.loaded and readyFile(ic) then camera(ic)
+        else
+            ic.loaded = nil
+            ic.model:SetAlpha(0)
+            ic.tex:Show()
+            faceReady(ic)
+        end
+    end)
 end
 local portraitUnsupported = false
 local function modelFor(ic)
@@ -397,7 +464,23 @@ local function modelFor(ic)
     model:EnableMouse(false)
     if model.EnableMouseWheel then model:EnableMouseWheel(false) end
     if model.SetKeepModelOnHide then F.call(model.SetKeepModelOnHide, model, true) end
-    pcall(model.SetScript, model, "OnModelLoaded", function() faceReady(ic) end)
+    pcall(model.SetScript, model, "OnModelLoaded", function()
+        if ic.loaded then return end
+        faceReady(ic)
+        if ic.subject and not F.locked() then settle(ic) end
+    end)
+    if ic.large then
+        K.modelControls(model, function() return ic.loaded end, function() return ic.angle or 0 end,
+            function(angle)
+                ic.angle = angle
+                if model.SetRotation then F.call(model.SetRotation, model, angle, false)
+                else F.call(model.SetFacing, model, angle) end
+            end,
+            function(step)
+                ic.distance = step and math.max(.52, math.min(1.65, (ic.distance or 1)-step*.08)) or 1
+                F.call(model.SetCamDistanceScale, model, ic.distance)
+            end)
+    end
     inset(ic)
     return model
 end
@@ -415,9 +498,10 @@ function Icon:Boss(boss, session)
         self.model:Hide()
     end
     if self.loaded and self.subject == npc then
-        self.tex:Hide()
         self.model:Show()
-        return
+        if readyFile(self) then self.tex:Hide(); return end
+        -- The client can discard a mesh while the row's parent is hidden.
+        self.loaded, self.subject = nil, nil
     end
     self.tex:Show()
     if boss or self.still ~= display then self.still = nil end
@@ -444,6 +528,7 @@ function Icon:Boss(boss, session)
     m:SetAlpha(0)
     if m.ClearModel then F.call(m.ClearModel, m) end
     m:Show()
+    if self.large then self.angle, self.distance = 0, 1 end
     self.subject, self.loaded, self.probe, self.requested = npc, nil, probe, display
     local ok, result
     if display and m.SetDisplayInfo then ok, result = pcall(m.SetDisplayInfo, m, display) end
@@ -453,6 +538,7 @@ function Icon:Boss(boss, session)
     end
     if ok and F.plain(result) ~= false then
         faceReady(self)
+        if self.subject then settle(self) end
     else
         self.subject = nil
         m:Hide()

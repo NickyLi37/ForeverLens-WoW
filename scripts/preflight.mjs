@@ -97,7 +97,7 @@ const allow = [
   /^art\/fitting\/index\.json$/,
   /^scripts\/(?:bake-fitting\.mjs|fitting\.(?:py|mjs))$/,
   /^licenses\/(?:ASSETS\.md|THIRD_PARTY\.md|WoWSims-MIT)$/,
-  /^docs\/(?:[A-Z]+\.md|screenshots\/(?:addon(?:-(?:overview|deaths|guide|loot|best|talents))?|talents|home|guide|loot|night|overview|member|replay|review|supplies|best)-(?:en|zh)\.png)$/,
+  /^docs\/(?:[A-Z]+\.md|screenshots\/(?:addon(?:-(?:overview|deaths|guide|loot|best|talents))?|talents|home|guide|portrait|loot|night|overview|member|replay|review|supplies|best)-(?:en|zh)\.png)$/,
 ]
 const checks = [
   [
@@ -255,7 +255,7 @@ for (const [lang, file] of [
   ['en', 'README.md'],
 ]) {
   const doc = files.get(file)
-  for (const key of ['addon', 'home', 'night', 'overview', 'member', 'replay', 'supplies', 'review', 'guide', 'loot', 'best', 'addon-best', 'talents', 'addon-talents', 'addon-overview', 'addon-deaths', 'addon-guide', 'addon-loot']) {
+  for (const key of ['addon', 'home', 'night', 'overview', 'member', 'replay', 'supplies', 'review', 'guide', 'portrait', 'loot', 'best', 'addon-best', 'talents', 'addon-talents', 'addon-overview', 'addon-deaths', 'addon-guide', 'addon-loot']) {
     const path = 'docs/screenshots/' + key + '-' + lang + '.png'
     assert.ok(files.has(path) && doc.includes('](' + path + ')'), 'Missing preview ' + path)
     previews++

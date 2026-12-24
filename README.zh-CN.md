@@ -8,9 +8,9 @@
 
 进副本自动记日志。灭团后，在游戏里看谁先倒、最后吃了哪些技能，也可以把简明攻略发到队伍里。想对比几次尝试，或回看当时的站位，再用桌面端打开这份日志。战斗记录只保存在本机。
 
-[**下载 Windows 安装包**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Setup-1.3.1-x64.exe) · [游戏内插件](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Addon-1.3.1.zip) · [免安装离线网页版](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Offline-1.3.1.zip) · [1.3.1 与校验值](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.1) · [问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
+[**下载 Windows 安装包**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.2/ForeverLens-Setup-1.3.2-x64.exe) · [游戏内插件](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.2/ForeverLens-Addon-1.3.2.zip) · [免安装离线网页版](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.2/ForeverLens-Offline-1.3.2.zip) · [1.3.2 与校验值](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.2) · [问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**1.3.1 更新** · 战斗列表会自动匹配[首领和小怪头像](docs/ENEMIES.md)。在 [BiS 配装](docs/BEST.md)里可以旋转整套模型、切换待机动作。打开[推荐天赋](docs/TALENTS.md)，可以按顺序查看 51 点怎么分。查装备、天赋和攻略都不用先导入日志。
+**1.3.2 更新** · 点图鉴详情里的[首领头像](docs/ENEMIES.md)就能放大。拖动旋转，滚轮缩放，右键复位。桌面端的 267 场首领战都有了离线模型。打开深穴的「萨亚德的折磨」，还能分别看拉弗斯和达莉莎。
 
 ![主页界面：深穴、海加尔峰、奥妮克希亚的巢穴与五人地下城](docs/screenshots/home-zh.png)
 
@@ -20,16 +20,16 @@
 
 | 你想怎么用 | 下载哪个 | 说明 |
 | --- | --- | --- |
-| 只在游戏里自动记日志、看战报、查 Boss 攻略和掉落 | [`ForeverLens-Addon-1.3.1.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Addon-1.3.1.zip) | 解压到 `_forever_\Interface\AddOns\`，不装桌面端也能用 |
-| 实时追踪日志 + 站位回放 + 多把开荒对比复盘 | [`ForeverLens-Setup-1.3.1-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Setup-1.3.1-x64.exe) | Windows x64 桌面端，内置一键安装插件。Windows 拦下未签名的安装包时（智能应用控制），用下面的离线网页版，复盘功能一样，不用安装 |
-| 不想装软件，先试手感或偶尔导入旧日志看一眼 | [`ForeverLens-Offline-1.3.1.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.1/ForeverLens-Offline-1.3.1.zip) | 解压后用新版 Edge / Chrome 打开 `ForeverLens.html` |
+| 只在游戏里自动记日志、看战报、查 Boss 攻略和掉落 | [`ForeverLens-Addon-1.3.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.2/ForeverLens-Addon-1.3.2.zip) | 解压到 `_forever_\Interface\AddOns\`，不装桌面端也能用 |
+| 实时追踪日志 + 站位回放 + 多把开荒对比复盘 | [`ForeverLens-Setup-1.3.2-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.2/ForeverLens-Setup-1.3.2-x64.exe) | Windows x64 桌面端，内置一键安装插件。Windows 拦下未签名的安装包时（智能应用控制），用下面的离线网页版，复盘功能一样，不用安装 |
+| 不想装软件，先试手感或偶尔导入旧日志看一眼 | [`ForeverLens-Offline-1.3.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.3.2/ForeverLens-Offline-1.3.2.zip) | 解压后用新版 Edge / Chrome 打开 `ForeverLens.html` |
 
 > Windows 安装包内的插件和单独下载的插件包相同。还在用 1.0 的话，两个旧版都能直接换成这个版本。
 
 ## 安装与上手
 
 1. **安装桌面端（可选）**
-   从 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.1)下载 `ForeverLens-Setup-1.3.1-x64.exe`（或[从源码构建](#windows)）。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前可先对照 `SHA256SUMS` 核对校验值。
+   从 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.2)下载 `ForeverLens-Setup-1.3.2-x64.exe`（或[从源码构建](#windows)）。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前可先对照 `SHA256SUMS` 核对校验值。
 2. **安装游戏内插件**
    先退出游戏，在桌面端「日志与快捷键」里点一键安装；或者手动把插件 ZIP 解压到 `_forever_\Interface\AddOns\`，确认目录结构是 `AddOns\ForeverLens\ForeverLens.toc`（别多套一层文件夹）。已装的插件较旧时，同一页可以点「更新插件」，旧文件夹会留在 `_forever_\Interface\` 里。手动升级时直接替换插件目录即可，`WTF` 里的个人设置会自动保留。
 3. **打开「高级战斗日志」**
@@ -126,6 +126,10 @@
 - 达拉然城目前列出 8 场（法力怨魂暂隐藏待独立击杀数据确认）；如有缺失的中文物品名，可用同版本缓存或可选的[物品核对插件](docs/PROBE.md)在当前窗口临时补全。
 
 ![月蚀女祭司的职责攻略和场地示意图](docs/screenshots/guide-zh.png)
+
+游戏内输入 `/fl guide 1084`，或在桌面端的首领图鉴搜索 `1084`，点奥妮克希亚名字旁的头像。看完关掉大图，攻略和掉落还在刚才的位置。
+
+![放大查看奥妮克希亚的 3D 模型](docs/screenshots/portrait-zh.png)
 
 ![首领图鉴掉落查询与装备属性悬浮窗](docs/screenshots/loot-zh.png)
 

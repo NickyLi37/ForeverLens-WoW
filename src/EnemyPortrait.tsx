@@ -1,8 +1,9 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { Skull, Swords } from 'lucide-react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { ChevronLeft, ChevronRight, Maximize2, Minus, Plus, RotateCcw, Skull, Swords, X } from 'lucide-react'
 import { encounterIcon, gameIcon } from './art.ts'
 import { actorSubject, creatureFallback, encounterSubject, fightSubject, subject } from './enemies.ts'
-import { hasPortrait, portraitView } from './portraits.ts'
+import { hasPortrait, portraitView, type PortraitControls } from './portraits.ts'
+import { t } from './locale.ts'
 import type { Actor, Fight } from './model.ts'
 
 const key = 'foreverlens.enemyPortraits'
@@ -38,6 +39,75 @@ export function PortraitSetting({ en, compact }: { en: boolean; compact?: boolea
       <button type="button" aria-pressed={!model} title={en ? 'Still icons' : '静态图标'} onClick={() => select(false)}>2D</button>
     </div>
   </div>
+}
+
+function BossViewer({ encounter, title, en, close }: {
+  encounter: number; title: string; en: boolean; close: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const viewer = useRef<PortraitControls | null>(null)
+  const [other, choose] = useState(false)
+  const pair = encounter === 3485
+  const boss = pair && other ? subject(259906) : encounterSubject(encounter)
+  const { display, npc } = boss
+  const icon = (pair && other && gameIcon(creatureFallback(boss))) || encounterIcon(encounter)
+  const name = !pair ? title : other ? (en ? 'Darlissa' : t('达莉莎')) : (en ? 'Ravus' : t('拉弗斯'))
+  const hint = en ? 'Drag to rotate, scroll to zoom, right-click to reset' : t('拖动旋转，滚轮缩放，右键复位')
+  useEffect(() => {
+    const el = dialog.current!
+    el.showModal()
+    canvas.current?.focus({ preventScroll: true })
+    return () => el.close()
+  }, [])
+  useEffect(() => {
+    if (canvas.current && hasPortrait(display))
+      return portraitView(canvas.current, display, false, false, (v) => { viewer.current = v })
+  }, [display])
+  return (
+    <dialog className="foe-dialog" ref={dialog} aria-label={title}
+      onClose={(e) => { if (!e.currentTarget.open) close() }}
+      onClick={(e) => { if (e.target === e.currentTarget) close() }}>
+      <section>
+        <header>
+          <div><strong>{name}</strong><small>NPC #{npc}</small></div>
+          {pair && <div className="foe-pair">
+            <button type="button" aria-pressed={!other} onClick={() => choose(false)}>{en ? 'Ravus' : t('拉弗斯')}</button>
+            <button type="button" aria-pressed={other} onClick={() => choose(true)}>{en ? 'Darlissa' : t('达莉莎')}</button>
+          </div>}
+          <button type="button" onClick={close} aria-label={en ? 'Close' : t('关闭')}><X /></button>
+        </header>
+        <div className="foe-stage">
+          <img src={icon} alt="" draggable={false} />
+          <canvas ref={canvas} key={display} data-display={display} tabIndex={0} aria-label={name + ' · ' + hint} />
+        </div>
+        <footer>
+          <div>
+            <button type="button" onClick={() => viewer.current?.rotate(-.4)} aria-label={en ? 'Rotate left' : t('向左旋转')}><ChevronLeft /></button>
+            <button type="button" onClick={() => viewer.current?.zoom(1 / 1.2)} aria-label={en ? 'Zoom out' : t('缩小')}><Minus /></button>
+            <button type="button" onClick={() => viewer.current?.reset()} aria-label={en ? 'Reset view' : t('视角复位')}><RotateCcw /></button>
+            <button type="button" onClick={() => viewer.current?.zoom(1.2)} aria-label={en ? 'Zoom in' : t('放大')}><Plus /></button>
+            <button type="button" onClick={() => viewer.current?.rotate(.4)} aria-label={en ? 'Rotate right' : t('向右旋转')}><ChevronRight /></button>
+          </div>
+          <small>{hint}</small>
+        </footer>
+      </section>
+    </dialog>
+  )
+}
+
+export function JournalPortrait({ encounter, title, en }: { encounter: number; title: string; en: boolean }) {
+  const enabled = useSyncExternalStore(listen, read)
+  const [large, toggle] = useState(false)
+  const thumb = <EnemyPortrait encounter={encounter} detail />
+  if (!enabled || !hasPortrait(encounterSubject(encounter).display)) return thumb
+  const label = en ? 'Enlarge boss model' : t('放大查看首领模型')
+  return <>
+    <button type="button" className="foe-enlarge" aria-label={label} title={label} aria-haspopup="dialog" onClick={() => toggle(true)}>
+      {thumb}<Maximize2 aria-hidden />
+    </button>
+    {large && <BossViewer encounter={encounter} title={title} en={en} close={() => toggle(false)} />}
+  </>
 }
 
 export function EnemyPortrait({ fight, encounter, actor, className, alt = '', detail }: {

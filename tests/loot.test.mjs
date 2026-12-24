@@ -5,7 +5,7 @@ import { epicsWithoutSource, lootLua, validateDetails, validateLoot } from '../s
 import sources from '../scripts/loot-sources.json' with { type: 'json' }
 import { lootDetails, lootFacts } from '../src/lootDetails.ts'
 import { lootData, lootRow } from '../src/lootData.ts'
-import { bossLoot, lootCount, lootTerms, zoneLoot, zoneLootCount, zoneLootTerms } from '../src/loot.ts'
+import { bossLoot, displayLoot, lootCount, lootTerms, zoneLoot, zoneLootCount, zoneLootTerms } from '../src/loot.ts'
 import { item, itemName } from '../src/loadout.ts'
 import { loadClientNames, nameRevision, readItemCache } from '../src/lootCache.ts'
 import { fixture } from './itemCache.mjs'
@@ -44,6 +44,20 @@ test('缺物品名时写英文名，可按同版本效果名查询，提示中�
   assert.doesNotMatch(lootDetails(item, 'zh-CN')[0].text, /效果名/)
   assert.equal(lootDetails(bossLoot(3488, 'zh-TW').find((r) => r.id === 278990), 'zh-TW')[0].text, '效果名稱：奧里諾斯的左獠牙')
   assert.doesNotMatch(lootDetails({ id: 278990 }, 'en')[0].text, /Effect name/)
+})
+test('249523 用配方说明补全中文名和附魔效果，保留原名和未来客户端译名的优先权', () => {
+  const row = lootRow(249523)
+  const cn = displayLoot(row, 'zh-CN')
+  assert.equal(cn.name, '公式：附魔双手武器 - 力量')
+  assert.ok(cn.terms.includes(cn.name) && cn.terms.includes(row[2]) && cn.terms.includes('#249523'))
+  assert.equal(cn.original, 'Formula: Enchant 2H Weapon - Strength')
+  const text = (it, l) => lootDetails(it, l).map((line) => line.text).join(' ')
+  assert.match(text(cn, 'zh-CN'), /Formula:.*配方效果翻译.*附魔 \(290\).*双手近战武器.*力量提高 25 点/)
+  assert.match(text(displayLoot(row, 'en'), 'en'), /Enchanting \(290\).*two-handed melee weapon.*\+25 Strength/)
+  assert.match(text(displayLoot(row, 'zh-TW'), 'zh-TW'), /雙手近戰武器.*力量提高 25 點/)
+  const fresh = displayLoot(row.with(1, '客户端译名'), 'zh-CN')
+  assert.equal(fresh.name, '客户端译名')
+  assert.doesNotMatch(text(fresh, 'zh-CN'), /Formula|翻译/)
 })
 test('物品提示保留热修属性、武器速度、负值和触发条件，区分命中、爆击与评级', () => {
   const text = (id, lang = 'zh-CN') => lootDetails({ id }, lang).map((r) => r.text).join('\n')

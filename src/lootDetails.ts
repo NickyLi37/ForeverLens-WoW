@@ -185,6 +185,10 @@ export function lootDetails(item: Pick<LootItem, 'id' | 'original'>, locale: Loc
     }
   }
   if (item.original && locale !== 'en') lines.push({ text: item.original, tone: 'muted' })
+  if (item.original && item.id === 249523 && locale !== 'en') lines.push({
+    text: locale === 'zh-TW' ? '中文名稱依配方效果翻譯。' : '中文名按配方效果翻译。',
+    tone: 'muted',
+  })
   const bind = f.bind && bindings[f.bind]?.[lang]
   const unique = f.limit || f.unique === -1
     ? t('装备唯一', 'Unique-Equipped', '裝備唯一')
@@ -240,7 +244,17 @@ export function lootDetails(item: Pick<LootItem, 'id' | 'original'>, locale: Loc
     const [skill, rank] = f.profession
     lines.push({ text: t('需要', 'Requires ', '需要') + professions[skill][lang] + (rank ? ' (' + rank + ')' : '') })
   }
-  if (f.learn && !f.profession) lines.push({ text: t('使用后可学习', 'Use to learn', '使用後可學習'), tone: 'green' })
+  // ItemSparse 249523 on 1.60.1.71619 describes the learned enchant in
+  // zhCN even though both the item and spell titles are in English.
+  if (item.id === 249523 && f.learn) {
+    lines.push({ text: t(
+      '学会为双手近战武器永久附魔，使力量提高 25 点。',
+      'Teaches you to permanently enchant a two-handed melee weapon with +25 Strength.',
+      '學會為雙手近戰武器永久附魔，使力量提高 25 點。',
+    ), tone: 'green' })
+  } else if (f.learn && !f.profession) {
+    lines.push({ text: t('使用后可学习', 'Use to learn', '使用後可學習'), tone: 'green' })
+  }
   if (f.classes) lines.push({
     text: t('职业', 'Classes', '職業') + lead + f.classes.map((c) => classes[c]?.[lang]).join(t('、', ', ', '、')),
   })

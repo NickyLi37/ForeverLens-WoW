@@ -43,11 +43,11 @@ async function prepare(id: number) {
   return { view, scene }
 }
 
-function camera(view: Record3D['view'], yaw: number, size: number): Framing {
+function camera(view: Record3D['view'], yaw: number, size: number, zoom: number): Framing {
   const [x, y, z, span] = view
   const a = Math.cos(.055), b = Math.sin(.055), s = Math.sin(yaw), c = Math.cos(yaw)
   const axis = [s, -b * c, a * c, c, b * s, -s * a, 0, a, b]
-  const scale = size / span
+  const scale = size * zoom / span
   return { axis, scale, x: size / 2 - (s * x + c * y) * scale, y: size / 2 + (a * z - b * (c * x - s * y)) * scale }
 }
 
@@ -55,6 +55,7 @@ type Tile = {
   canvas: HTMLCanvasElement
   still: boolean
   angle: number
+  zoom: number
   reload: boolean
 }
 type ActorView = {
@@ -102,18 +103,22 @@ function join(id: number, tile: Tile) {
       painter.install(scene)
       entry.dispose = () => painter.dispose()
       entry.draw = (now) => {
-        const rendered = new Map<number, Tile[]>()
+        const rendered = new Map<number | Tile, Tile[]>()
         for (const face of entry.tiles) {
           if (face.still && !face.reload) continue
-          const group = rendered.get(face.angle) ?? []
+          // A zoomed preview shares the animation, never the crop, with
+          // the matching thumbnail behind it.
+          const key = face.zoom === 1 ? face.angle : face
+          const group = rendered.get(key) ?? []
           group.push(face)
-          rendered.set(face.angle, group)
+          rendered.set(key, group)
         }
-        scene.move?.(now)
-        for (const [yaw, group] of rendered) {
+        // A manual zoom or rotation should not advance a paused pose.
+        scene.move?.([...entry.tiles].every((tile) => tile.still) ? 0 : now)
+        for (const group of rendered.values()) {
           const size = Math.max(...group.map((face) => face.canvas.width))
           if (target.width !== size) target.width = target.height = size
-          painter.paint(camera(view, yaw, size))
+          painter.paint(camera(view, group[0].angle, size, group[0].zoom))
           for (const face of group) {
             const el = face.canvas, ctx = el.getContext('2d')!
             ctx.clearRect(0, 0, el.width, el.height)
@@ -135,14 +140,16 @@ function join(id: number, tile: Tile) {
   return actor
 }
 
-export function portraitView(el: HTMLCanvasElement, id: number, still: boolean, turn: boolean) {
+export type PortraitControls = { rotate: (by: number) => void; zoom: (by: number) => void; reset: () => void }
+export function portraitView(el: HTMLCanvasElement, id: number, still: boolean, turn: boolean,
+  controls?: (viewer: PortraitControls | null) => void) {
   still ||= library!.rigs[library!.scenes[id].model].clips[0][1] === 1
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const tile: Tile = { canvas: el, still: still || reduced.matches, angle: -.34, reload: true }
+  const tile: Tile = { canvas: el, still: still || reduced.matches, angle: -.34, zoom: 1, reload: true }
   let actor: ActorView | undefined
   function update() {
     if (!actor) return
-    const size = Math.min(400, Math.max(48, Math.ceil(el.clientWidth * 1.65)))
+    const size = Math.min(controls ? 576 : 400, Math.max(48, Math.ceil(el.clientWidth * 1.65)))
     if (el.width !== size) el.width = el.height = size
     tile.still = still || reduced.matches
     tile.reload = true
@@ -172,7 +179,44 @@ export function portraitView(el: HTMLCanvasElement, id: number, still: boolean, 
   }
   function reset() {
     tile.angle = -.34
+    tile.zoom = 1
     update()
+  }
+  const events = new AbortController()
+  if (controls) {
+    const { signal } = events
+    let drag: { id: number; x: number } | undefined
+    const rotate = (by: number) => { tile.angle += by; update() }
+    const zoom = (by: number) => { tile.zoom = Math.max(.55, Math.min(2.2, tile.zoom * by)); update() }
+    controls({ rotate, zoom, reset })
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !e.isPrimary) return
+      el.setPointerCapture(e.pointerId)
+      drag = { id: e.pointerId, x: e.clientX }
+    }, { signal })
+    el.addEventListener('pointermove', (e) => {
+      if (drag?.id !== e.pointerId) return
+      rotate((e.clientX - drag.x) * Math.PI * 2 / Math.max(1, el.clientWidth))
+      drag.x = e.clientX
+    }, { signal })
+    el.addEventListener('lostpointercapture', () => { drag = undefined }, { signal })
+    el.addEventListener('wheel', (e) => {
+      if (!e.deltaY || e.ctrlKey) return
+      e.preventDefault()
+      zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12)
+    }, { signal, passive: false })
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); reset() }, { signal })
+    el.addEventListener('keydown', (e) => {
+      switch (e.key) {
+        case 'ArrowLeft': rotate(-.35); break
+        case 'ArrowRight': rotate(.35); break
+        case 'ArrowUp': case '+': case '=': zoom(1.2); break
+        case 'ArrowDown': case '-': zoom(1 / 1.2); break
+        case 'Home': case '0': reset(); break
+        default: return
+      }
+      e.preventDefault()
+    }, { signal })
   }
   const observer = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting) hide()
@@ -190,6 +234,8 @@ export function portraitView(el: HTMLCanvasElement, id: number, still: boolean, 
     el.addEventListener('pointerleave', reset)
   }
   return () => {
+    events.abort()
+    controls?.(null)
     observer.disconnect()
     size.disconnect()
     reduced.removeEventListener('change', update)

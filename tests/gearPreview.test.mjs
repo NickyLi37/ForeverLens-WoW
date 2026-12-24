@@ -35,14 +35,18 @@ test('Worn items keep the opening snapshot separate from base attributes, sets a
   assert.ok(worn.items.length > 11000)
 })
 
-test('Journal names and temporary translations stay searchable in Chinese without changing verified rows', () => {
+test('Journal names, the translated Strength formula and provisional names stay searchable without changing client titles', () => {
   for (const row of lootData.items) for (const lang of langs) {
     const result = displayLoot(row, lang)
     const verified = localizedLootName(row, lang)
     assert.ok(result.name && result.terms.includes(result.name), row[0] + ' ' + lang)
     if (verified) assert.equal(result.name, verified)
     else {
-      assert.match(result.name, /（[暂暫][译譯]）$/)
+      if (row[0] === 249523) {
+        assert.notEqual(lang, 'en')
+        assert.equal(result.name, lang === 'zh-TW' ? '公式：附魔雙手武器 - 力量' : '公式：附魔双手武器 - 力量')
+        assert.match(text(equipmentPreview(row[0], lang)), /力量提高 25 [点點]/)
+      } else assert.match(result.name, /（[暂暫][译譯]）$/)
       assert.equal(result.original, row[2])
       assert.ok(result.terms.includes(row[2]))
       assert.ok(text(equipmentPreview(row[0], lang)).includes(row[2]), row[0])
