@@ -3,7 +3,7 @@ import { animate, frameClock, inflate, type Rig } from './motion.ts'
 import { renderer } from './fittingRender.ts'
 
 type Piece = [number, number, number, number]
-type Record3D = { model: number; parts: Piece[]; view: [number, number, number, number] }
+type Record3D = { model: number; parts: Piece[]; view: [number, number, number, number]; facing?: number }
 type Library = { scenes: Record<number, Record3D>; rigs: Record<number, Rig>; mounts: number[][] }
 let library: Library | undefined
 function asset(id: string) {
@@ -255,9 +255,13 @@ function join(id: number, tile: Tile) {
 export type PortraitControls = { rotate: (by: number) => void; zoom: (by: number) => void; reset: () => void }
 export function portraitView(el: HTMLCanvasElement, id: number, still: boolean, turn: boolean,
   controls?: (viewer: PortraitControls | null) => void) {
-  still ||= library!.rigs[library!.scenes[id].model].clips[0][1] === 1
+  if (!hasPortrait(id)) return () => {}
+  const { model, facing } = library!.scenes[id]
+  // A spider's face can disappear behind a leg at the usual three-quarter angle.
+  const initialAngle = facing ?? -.34
+  still ||= library!.rigs[model].clips[0][1] === 1
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const tile: Tile = { canvas: el, still: still || reduced.matches, detail: turn, angle: -.34, zoom: 1, reload: true }
+  const tile: Tile = { canvas: el, still: still || reduced.matches, detail: turn, angle: initialAngle, zoom: 1, reload: true }
   let actor: ActorView | undefined
   function update() {
     if (!actor) return
@@ -293,11 +297,11 @@ export function portraitView(el: HTMLCanvasElement, id: number, still: boolean, 
   }
   function orbit(e: PointerEvent) {
     const rect = el.getBoundingClientRect()
-    tile.angle = ((e.clientX - rect.left) / rect.width - .5) * 2.4
+    tile.angle = (facing ?? 0) + ((e.clientX - rect.left) / rect.width - .5) * 2.4
     update()
   }
   function reset() {
-    tile.angle = -.34
+    tile.angle = initialAngle
     tile.zoom = 1
     update()
   }

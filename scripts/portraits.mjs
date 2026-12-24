@@ -60,8 +60,9 @@ export function readPortraits(staged) {
     checkImage('art/portraits/tile-' + id + '.webp', records[n])
     rows.push(['t' + id, records[n++]])
   }
-  for (const { model, parts, view } of Object.values(scenes)) {
+  for (const { model, parts, view, facing } of Object.values(scenes)) {
     assert.ok(rigs[model] && parts.length && view.length === 4 && view.every(Number.isFinite) && view[3] > 0)
+    if (facing !== undefined) assert.ok(Number.isFinite(facing) && Math.abs(facing) <= Math.PI)
     for (const [shape, tex, mount, flags] of parts) {
       assert.ok(vertices[shape] && tiles.includes(tex) && flags >= 0 && flags < 32)
       if (mount) {

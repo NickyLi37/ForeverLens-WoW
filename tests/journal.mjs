@@ -70,7 +70,12 @@ try {
   // A translucent edge can round differently after a GPU readback. Compare
   // the distribution of colour and opacity across the image.
   const difference = (a, b) => a.cells.reduce((sum, x, i) => sum + Math.abs(x - b.cells[i]), 0)
-  for (const [name, display] of [['卡斯里斯', 136184], ['奥妮克希亚', 8570], ['萨亚德的折磨', 105317]]) {
+  // Include a leaping imp and a front-facing spider. Reset must restore
+  // their own camera, including formats where a facing of zero is intentional.
+  for (const [name, display] of [
+    ['卡斯里斯', 136184], ['奥妮克希亚', 8570], ['萨亚德的折磨', 105317],
+    ['狱牢头鬼', 130432], ['恐网者卡利斯', 144154],
+  ]) {
     await input.fill(name)
     const canvas = 'canvas[data-ready][data-display="' + display + '"]'
     const list = await pixels(one('.journal-picks ' + canvas))

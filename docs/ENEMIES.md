@@ -19,6 +19,8 @@ Click the portrait beside a boss's name in **Guide** or **Loot**. Drag the model
 
 ## Rendering
 
+Desktop portraits can have their own starting angle. Khalith the Dreadspinner faces the camera so you can see past the spider's legs. Impaan has room to jump. Right-click or press Home in the enlarged view to return to that creature's starting angle and zoom.
+
 Opening a model pauses the portraits behind it. The addon reuses the existing rows when you scroll and checks new cameras together. In combat it shows icons.
 
 The desktop viewer keeps up to 6 MiB of repeating idle frames for small portraits. It releases each strip when its last visible row leaves the screen. The enlarged view uses one WebGL context and falls back to software if the context is lost. The fitting room and journal stop drawing in hidden tabs. With reduced motion enabled, you can still turn or zoom the model by hand.
@@ -40,6 +42,8 @@ The journal uses Ravus for Torment of the Sayaad. Open the larger view to choose
 See [tests](../tests/portraits.test.mjs), [asset credits](../licenses/ASSETS.md) and the [build steps](FITTING.md#updating-the-artwork). To report a mismatch, include the zone, enemy name, client language, encounter or NPC number if available, and whether it was a kill, wipe or pack. Please leave player names and full logs out of public issues.
 
 ## 中文说明
+
+桌面端会根据怪物的体型和动作调整取景。恐网者卡利斯正对镜头，前腿不会挡住脸。狱牢头鬼跳起来时也留有空间。放大后点右键或按 Home，就能恢复这只怪物原来的角度和大小。
 
 战斗列表和首领图鉴默认显示 3D 头像。桌面端和插件都能在设置里改成 2D。头像只用来认怪，战斗结果仍以原始记录为准。
 
