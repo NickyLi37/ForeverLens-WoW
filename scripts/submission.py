@@ -35,7 +35,7 @@ FORBIDDEN = re.compile(
 CREDITS = re.compile(r"https://(?:github\.com/valcheffnet/DropTables|everloot\.app|efficient\.games)\b")
 
 
-def create_stage(stage):
+def create_stage(stage, previews=False):
     checksums = json.loads((ROOT / "art/checksums.json").read_text(encoding="utf-8"))
 
     def copy(rel):
@@ -44,11 +44,27 @@ def create_stage(stage):
                 f"Unsafe or missing source {rel}")
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dst)
-        if src.suffix in (".tga", ".webp", ".jpg", ".png"):
+        if src.suffix in (".tga", ".webp", ".jpg", ".png", ".mesh", ".rig"):
             require(checksums.get(Path(rel).as_posix()) == digest(dst), f"Check artwork {rel}")
 
     for file in BUILD_FILES:
         copy(file)
+    # The BiS still uses the offline renderer with slots from the extracted
+    # addon. Keep these inputs in the build directory only, outside the ZIP.
+    if previews:
+        for file in ("scripts/artwork.mjs", "scripts/fitting.mjs", "scripts/motion.mjs",
+                     "art/fitting/index.json", "art/motion/index.json"):
+            copy(file)
+        models = json.loads((stage / "art/fitting/index.json").read_text(encoding="utf-8"))
+        for name, checksum in models["files"].items():
+            require(re.fullmatch(r"(plate-\d{2}\.webp|surface-\d{2}\.mesh)", name), "Check fitting file")
+            checksums["art/fitting/" + name] = checksum
+            copy("art/fitting/" + name)
+        rigs = json.loads((stage / "art/motion/index.json").read_text(encoding="utf-8"))
+        for body, rig in rigs.items():
+            require(re.fullmatch(r"\d{1,3}", body), "Check model ID")
+            checksums[f"art/motion/body-{body}.rig"] = rig["sha256"]
+            copy(f"art/motion/body-{body}.rig")
     # Allow only source artwork and indexes. No old generated addon, private
     # reports or host files can become part of the candidate by directory copy.
     for folder in ("banners", "raids", "boss", "class", "specs", "heroes", "spell"):
@@ -190,7 +206,7 @@ def main():
         stage = Path(temporary)
         kit = stage / "kit"
         kit.mkdir()
-        create_stage(stage)
+        create_stage(stage, args.previews)
         mapping = product_files(stage, version, env)
         output = kit / f"ForeverLens-Addon-{version}.zip"
         archive(output, mapping)
