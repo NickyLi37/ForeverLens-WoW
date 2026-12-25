@@ -107,6 +107,36 @@ function F.sample()
         row("DamageTaken",hit[1],hit[2],{star(hit[2])})
         row("AvoidableDamageTaken",hit[1],hit[2],{star(hit[2])})
     end
+    -- Split the demo's existing damage, so totals agree across both tabs.
+    local targets = {known=true, total=s.stats.DamageDone.total, rows={}}
+    s.stats.EnemyDamageTaken = targets
+    for i, title in ipairs({s.name, T("镜像","Mirror Image")}) do
+        local mob = {person="enemy"..i, name=title, enemy=true, icon=i==1 and F.creatureIcons[249787] or 236168,
+            amount=0, byUnit=true, entries={}}
+        targets.rows[i] = mob
+        for n, source in ipairs(s.stats.DamageDone.rows) do
+            local add = math.floor(source.amount*.2)
+            local amount = i==1 and source.amount-add or add
+            mob.entries[n] = {name=source.name, person=source.person, class=source.class, mine=source.mine,
+                contributor=true, amount=amount}
+            mob.amount = mob.amount + amount
+        end
+    end
+    -- Exercise the same decoder as a pasted desktop fight.
+    local potion = "S,17531," .. T("特效法力药水","Major Mana Potion")
+    local wisdom = "S,25894," .. T("强效智慧祝福","Greater Blessing of Wisdom")
+    s.mana = F.parseMana(table.concat({
+        "FLM1,"..s.name..",20:30:00,"..s.duration..",1,5",
+        "P,"..party[5][1]..",1487,5",
+        potion..",1850,0,1", wisdom..",738,42,39",
+        "S,450554,"..T("刹那洞见","Sudden Insight")..",550,50,3",
+        "B,29166,"..T("激活","Innervate")..",20.0,1,0,3000,3375",
+        "B,23684,"..T("蓝龙光环","Aura of the Blue Dragon")..",15.0,1,0,141,281",
+        "P,"..party[6][1]..",1484,2", potion..",1710,105,1", wisdom..",714,66,39",
+        "P,"..party[10][1]..",1487,2", potion..",1417,283,1", wisdom..",630,150,39",
+        "P,"..party[1][1]..",1482,1", potion..",1860,0,1",
+        "P,"..party[11][1]..",1484,1", wisdom..",768,12,39", "END",
+    }, ";"))
     F.review(s)
     return s
 end

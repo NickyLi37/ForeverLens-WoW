@@ -244,9 +244,13 @@ function page.create(stage)
     p.demo = K.width-12-w
     p.tabs = {}
     x = 12
+    local tabsWidth = 0
+    for _, key in ipairs(F.tabs) do tabsWidth = tabsWidth + K.measure(K.tabLabel(key), 12) + 22 end
     for _, key in ipairs(F.tabs) do
         local label = K.tabLabel(key)
-        w = K.measure(label, 12)+20
+        -- Reserve room for the variant picker and the death count in
+        -- languages with long tab titles. Keep the death badge padding.
+        w = K.measure(label, 12) + (tabsWidth>590 and key~="Deaths" and 12 or 20)
         local b = K.button(p, x, 49, w, 20, label, function() switch(key) end, nil, "plain")
         b.bg = K.round(b, 0, 0, w, 20, "pick")
         b.line = K.block(b, 0, 19, w, 2, "accent", "ARTWORK")

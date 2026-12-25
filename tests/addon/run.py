@@ -124,6 +124,12 @@ def localized(runtime):
                 F.open(key)
                 assert(F.tab==key and ui.report.shown)
             end
+            cmd("mana")
+            assert(F.pages.mana.frame.data.demo and F.pages.mana.frame.data.total==10237)
+            click(F.pages.mana.frame.board.detail.rows[1])
+            assert(F.pages.mana.frame.filter.id==17531)
+            click(F.pages.mana.frame.all)
+            assert(F.pages.mana.frame.total==10237)
             F.open("DamageDone")
             assert(F.demo and F.sections.Ranking.frame.shown and ui.report.tabs.DamageDone.caption.text==F.metric.DamageDone.label)
             cmd("home")

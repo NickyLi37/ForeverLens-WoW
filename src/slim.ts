@@ -37,6 +37,7 @@ export function picturesOf(fights: Fight[]) {
       if (e.extraId) spell(e.extraId, e.extra)
     }
     for (const e of f.restores ?? []) spell(e.spell)
+    for (const e of f.mana ?? []) spell(e.spellId, e.spell)
     for (const a of f.actors) {
       if (a.kind === 'boss' || a.kind === 'enemy') portrait(actorSubject(a))
       if (a.spec) keep.add('class/' + a.spec)

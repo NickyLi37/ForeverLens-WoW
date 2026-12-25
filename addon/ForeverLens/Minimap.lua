@@ -3,7 +3,7 @@
 local addon, F = ...
 if not F.active then return end
 local T, ui = F.T, F.ui
-local broker, native, visible
+local broker, native, visible, registered
 local function open(_,mouse)
     if not F.demo and not F.locked() and not (ui.root and ui.root:IsShown()) then F.refresh() end
     if mouse=="RightButton" then F.open("Overview") else F.toggle() end
@@ -25,7 +25,7 @@ local function register()
     if not broker then return end
     local opts = type(F.db.minimap)=="table" and F.db.minimap or {}
     F.db.minimap=opts
-    local existing = F.call(icons.IsRegistered,icons,addon)
+    local existing = registered==icons or F.call(icons.IsRegistered,icons,addon)
     if not existing then
         -- LibDBIcon defers creating hidden launchers. A minimap drawer may
         -- only discover new buttons during the addon load pass. Create the
@@ -34,10 +34,15 @@ local function register()
         local ok=pcall(icons.Register,icons,addon,broker,opts)
         opts.hide=not F.db.button
         if not ok then return end
+        registered=icons
     end
+    -- A deferred registration can succeed without supplying a frame.
+    -- Keep the native launcher until we have an actual replacement.
+    local launcher=F.call(icons.GetMinimapButton,icons,addon) or _G["LibDBIcon10_"..addon]
+    if not launcher then return end
     if native then native:Hide() end
     F.iconLibrary=icons
-    ui.mini=F.call(icons.GetMinimapButton,icons,addon) or _G["LibDBIcon10_"..addon]
+    ui.mini=launcher
     visible=not existing and true or nil
 end
 local function nativeButton()
@@ -64,10 +69,11 @@ local function nativeButton()
     end)
     return b
 end
-function F.minimap()
+function F.minimap(recover)
     if not F.db then return end
-    if F.locked() then F.iconPending=true; return end
-    F.iconPending=nil
+    if F.locked() then F.iconPending=true; F.recoverIcon=recover or F.recoverIcon; return end
+    recover=recover or F.recoverIcon
+    F.iconPending,F.recoverIcon=nil,nil
     if not F.iconLibrary then register() end
     if not F.iconLibrary and not native and Minimap then
         -- Create even a hidden button at load. A later settings toggle
@@ -76,17 +82,20 @@ function F.minimap()
         ui.mini=native
     end
     -- Never force-show a button the drawer has hidden between openings.
+    -- An explicit /fl icon on can restore a hidden button on the minimap.
+    local b=ui.mini
+    if recover and b and F.db.button and F.call(b.GetParent,b)==Minimap and F.call(b.IsShown,b)==false then
+        visible=nil
+    end
     if visible==F.db.button then return end
     if F.iconLibrary then
         local lib=F.iconLibrary
         F.db.minimap.hide=not F.db.button
         -- Show() in LibDBIcon re-anchors to Minimap. Once a drawer has
         -- reparented the button it must retain its own position.
-        local b=ui.mini
         local parent=b and F.call(b.GetParent,b)
         if F.db.button and parent and parent~=Minimap then b:Show()
         elseif not pcall(F.db.button and lib.Show or lib.Hide,lib,addon) then return end
-        if not b then ui.mini=F.call(lib.GetMinimapButton,lib,addon) or _G["LibDBIcon10_"..addon] end
     elseif native then
         if F.db.button then native:Show() else native:Hide() end
     else return end

@@ -61,6 +61,7 @@ const members = [
   'Panel.lua',
   'Report.lua',
   'Ranking.lua',
+  'Mana.lua',
   'Actions.lua',
   'Deaths.lua',
   'Glance.lua',

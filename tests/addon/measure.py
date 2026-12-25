@@ -183,6 +183,11 @@ click(ui.best.styles[2])
 collect("talents pvp")
 F.open("Overview")
 report("demo")
+open("mana")
+for _,row in ipairs(F.pages.mana.frame.board.rows) do
+    if row.shown then click(row); collect("mana member") end
+end
+F.open("Overview")
 menus("demo")
 picker("demo")
 open("lab")
@@ -190,6 +195,7 @@ F.open("Overview")
 
 -- First use, logging states, combat and an unavailable meter.
 F.leaveDemo()
+open("mana")
 open("empty")
 menus("empty")
 picker("empty")

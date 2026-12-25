@@ -95,7 +95,7 @@ test('插件安装清单覆盖 32 组场景、全部肖像与指标图标，每�
     assert.ok(art.some((v, j) => j % 4 === 3 && v === 0))
   }
   const icons = texture('Glyphs', 512, 128)
-  for (let i = 0; i < 48; i++) checkCell(icons, i, 32)
+  for (let i = 0; i < 49; i++) checkCell(icons, i, 32)
   const skin = texture('Skin', 512, 256)
   for (const x of [4, 132]) {
     let pixels = 0

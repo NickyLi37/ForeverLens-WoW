@@ -172,16 +172,71 @@ local function creatures(snap, rows)
         if kinds[kind].sure then e.by = kinds[kind].name else e.by = known(e.by) or known(cut(e.by)) end
     end)
 end
+-- In the enemy view Blizzard can return one unit per detail, several
+-- spells for that unit, or only spell totals. Don't count both totals.
+local function contributors(s, row, raw)
+    local members, byName, grouped, skills = {}, {}, {}, {}
+    for _, member in ipairs(s.stats.DamageDone.rows) do
+        local name = member.name
+        if name then
+            if members[name] == nil then members[name] = member else members[name] = false end
+        end
+    end
+    for i, spell in list(raw, 500, row) do
+        local unit = read(spell, "combatSpellDetails")
+        local name = str(read(unit, "unitName"))
+        local amount = num(read(spell, "totalAmount"))
+        local value = num(read(unit, "amount"))
+        if not value or value == 0 then value = amount end
+        local pet = read(unit, "isPet") == true
+        -- Some details name the target instead of the attacker. Keep
+        -- their spell totals, without presenting the boss as a player.
+        if name and value and value > 0 and (pet or (read(unit,"isMob")~=true and name~=row.name)) then
+            local class = str(read(unit, "unitClassFilename"))
+            local key = (pet and "pet:" or "unit:") .. (class or "") .. ":" .. name
+            local e = byName[key]
+            if not e then
+                local member = not pet and members[name]
+                e = {name=name, class=class or (member and member.class), amount=0,
+                    person=member and member.person or nil, mine=member and member.mine,
+                    order=i, contributor=true, pet=pet}
+                grouped[#grouped+1], byName[key] = e, e
+            end
+            e.amount = e.amount + value
+        end
+        local id = num(read(spell, "spellID"))
+        if id and amount and amount > 0 then
+            local label, icon = F.spell(id, nil, id==0)
+            skills[#skills+1] = {name=label, icon=icon, spell=id, amount=amount, order=i}
+        end
+    end
+    local entries = #grouped > 0 and grouped or skills
+    row.byUnit = #grouped > 0
+    table.sort(entries, function(a,b)
+        if a.amount == b.amount then return a.order < b.order end
+        return a.amount > b.amount
+    end)
+    local sum = 0
+    for i, entry in ipairs(entries) do
+        entry.localIndex = i
+        sum = sum + entry.amount
+    end
+    row.conflictingSpells = sum > row.amount
+    if sum > 0 and sum < row.amount then row.spellSubtotal = sum end
+    return entries
+end
 local function spells(snap, key, row)
     local result, sum = {}, 0
     local api = C_DamageMeter
     if not api or not (row.guid or row.cid) then return result end
+    if not meterType(key) then return result end
     local detail
     if snap.currentType then
         detail=call(api.GetCombatSessionSourceFromType,snap.currentType,meterType(key),row.guid,row.cid)
     else
         detail=call(api.GetCombatSessionSourceFromID,snap.id,meterType(key),row.guid,row.cid)
     end
+    if row.enemy then return contributors(snap, row, read(detail, "combatSpells")) end
     for _, e in list(read(detail, "combatSpells"), 500) do
         local id, amount = num(read(e, "spellID")), num(read(e, "totalAmount"))
         if amount and amount > 0 then
@@ -338,7 +393,56 @@ local function creatureID(guid)
     if not guid or not (guid:find("^Creature%-") or guid:find("^Vehicle%-")) then return end
     return tonumber(guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
 end
-local function enemyID(s)
+-- Share a single read between the portrait and the ranking. Only use
+-- identifiers supplied by this session for drill-down, never guesses
+-- from a translated name or the current target.
+local function enemies(s)
+    local stats = {rows={}, total=0, known=false}
+    local kind = Enum and Enum.DamageMeterType and num(Enum.DamageMeterType.EnemyDamageTaken)
+    local api = C_DamageMeter
+    if not kind or not api or s.expired or s.demo or F.locked() then return stats end
+    local raw
+    if s.currentType then raw = call(api.GetCombatSessionFromType, s.currentType, kind)
+    elseif s.id then raw = call(api.GetCombatSessionFromID, s.id, kind) end
+    local sources = read(raw, "combatSources")
+    if type(sources) ~= "table" then return stats end
+    local ally = (Enum.DamageMeterSourceDisplayType and Enum.DamageMeterSourceDisplayType.Ally) or 1
+    local portraits = {}
+    for i, src in list(sources, 250, stats) do
+        local guid = str(read(src, "sourceGUID"))
+        local id = num(read(src, "sourceCreatureID"))
+        local fromGuid = creatureID(guid)
+        if id == 0 then id = nil end
+        local role = num(read(src, "sourceDisplayType"))
+        local name, amount = str(read(src, "name")), num(read(src, "totalAmount"))
+        local icon = num(read(src, "specIconID"))
+        if icon and (icon < 1 or icon > 2147483647 or icon%1 ~= 0 or icon == 134400) then icon=nil end
+        if read(src, "isLocalPlayer") == true or role == ally or guid and not fromGuid
+            or id and (id%1~=0 or id>2147483647 or fromGuid and id~=fromGuid)
+            or not id and not fromGuid and name and s.member and s.member[name] then
+            stats.partial = true
+        else
+            local npc = id or fromGuid
+            portraits[#portraits+1] = {id=npc, name=name, amount=amount, icon=icon}
+            if amount and amount > 0 and (name or npc) then
+                local row = {name=name or ("NPC #"..npc), amount=amount, enemy=true,
+                    guid=guid, cid=id, order=i, person=guid or (id and "npc:"..id) or name,
+                    icon=icon or F.creatureIcons[npc] or 132337}
+                stats.rows[#stats.rows+1] = row
+                stats.total = stats.total + amount
+            elseif amount ~= 0 then stats.partial = true end
+        end
+    end
+    table.sort(stats.rows, function(a,b)
+        if a.amount==b.amount then return a.order < b.order end
+        return a.amount > b.amount
+    end)
+    local reported = num(read(raw, "totalAmount"))
+    if reported and reported ~= stats.total then stats.partial = true end
+    stats.known = #stats.rows > 0
+    return stats, portraits
+end
+local function enemyID(s, portraits)
     local key = F.segmentKey(s.name or "")
     local totals, matches, exact, icons = {}, {}, false, {}
     local namedIcon, onlyIcon
@@ -359,26 +463,11 @@ local function enemyID(s)
         totals[id] = (totals[id] or 0) + math.max(0, amount or 0)
         if named then matches[id], exact = true, true end
     end
-    local kind = Enum and Enum.DamageMeterType and Enum.DamageMeterType.EnemyDamageTaken
-    local api = C_DamageMeter
-    if kind and s.id and api and not s.expired and not s.demo then
-        local data = call(api.GetCombatSessionFromID, s.id, kind)
-        for _, source in list(read(data, "combatSources"), 250) do
-            local guid = str(read(source, "sourceGUID"))
-            local role = num(read(source, "sourceDisplayType"))
-            local ally = Enum.DamageMeterSourceDisplayType and Enum.DamageMeterSourceDisplayType.Ally
-            if read(source, "isLocalPlayer") ~= true and (not ally or role ~= ally)
-                and (not guid or guid:find("^Creature%-") or guid:find("^Vehicle%-")) then
-                local id = num(read(source, "sourceCreatureID"))
-                local fromGuid = creatureID(guid)
-                if not id or id == 0 then id = fromGuid end
-                local name = str(read(source, "name"))
-                if not id and not guid and name and not s.encounter then id = F.creatureNames[F.segmentKey(name)] end
-                if not fromGuid or fromGuid == id then
-                    add(id, name, num(read(source, "totalAmount")), num(read(source, "specIconID")))
-                end
-            end
-        end
+    if not portraits then local _, direct = enemies(s); portraits = direct end
+    for _, source in ipairs(portraits or {}) do
+        local id, name = source.id, source.name
+        if not id and name and not s.encounter then id = F.creatureNames[F.segmentKey(name)] end
+        add(id, name, source.amount, source.icon)
     end
     if (not next(totals) or (namedIcon and not exact)) and s.stats and s.stats.Deaths then
         for _, row in ipairs(s.stats.Deaths.rows) do
@@ -445,9 +534,18 @@ function F.snapshot(info)
         kept.dirty, kept.expired = nil, nil
         s = kept
     end
+    local portraits
+    if s ~= kept then
+        s.stats.EnemyDamageTaken, portraits = enemies(s)
+        local prior = kept and kept.stats.EnemyDamageTaken
+        if prior and prior.known and not s.stats.EnemyDamageTaken.known and
+            s.stats.DamageDone.total == kept.stats.DamageDone.total and s.name == kept.name then
+            s.stats.EnemyDamageTaken = prior
+        end
+    end
     if not F.bossFor(s) then
         s.enemyIcon = info.enemyIcon or s.enemyIcon
-        s.npc = info.npc or s.npc or enemyID(s)
+        s.npc = info.npc or s.npc or enemyID(s, portraits or {})
         s.portraitChecked = true
         info.npc, info.enemyIcon = s.npc, s.enemyIcon
     end
@@ -471,6 +569,7 @@ function F.actor(s, e)
     return not e.from and not e.heal and e.by or nil
 end
 function F.spellLabel(s, e)
+    if e.contributor then return F.displayName(s, e) end
     local by = F.actor(s, e)
     return by and e.name .. " · " .. by or e.name
 end
@@ -490,9 +589,11 @@ end
 
 function F.displayName(s, row)
     if not row then return "—" end
+    if row.enemy then return row.name end
     if row.check then return row.label end
     if row.mine and (F.db.hideNames or not row.name) then return F.me end
     if row.name and not F.db.hideNames then return row.name end
+    if row.contributor and not row.person then return T("来源", "Source") .. " " .. row.localIndex end
     local alias = row.person and s.alias[row.person]
     return alias and (T("成员 ", "Member ") .. alias) or T("身份未提供", "Unidentified")
 end

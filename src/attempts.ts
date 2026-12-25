@@ -111,7 +111,8 @@ export function preferable(a: Fight, b: Fight) {
   return (
     (grade(a) - grade(b) ||
       Number(a.advanced) - Number(b.advanced) ||
-      a.events.length - b.events.length) > 0
+      a.events.length - b.events.length ||
+      Number(!!a.mana) - Number(!!b.mana)) > 0
   )
 }
 
@@ -239,7 +240,11 @@ export function foldPulls(logs: Log[], ruled?: (record: Fight) => boolean) {
     const by =
       sum(x, grade) - sum(y, grade) ||
       Number(x.every((f) => f.advanced)) - Number(y.every((f) => f.advanced))
-    return by ? by > 0 : sum(x, (f) => f.events.length) > sum(y, (f) => f.events.length) * 1.1
+    if (by) return by > 0
+    const a = sum(x, (f) => f.events.length), b = sum(y, (f) => f.events.length)
+    // Re-importing a pre-1.4 report under a different file name can add mana
+    // evidence without changing the combat-event count. Keep explicit rulings.
+    return a > b * 1.1 || (a === b && x.every((f) => f.mana) && y.some((f) => !f.mana))
   }
   for (const group of new Set(groups.values())) {
     const lists = logs

@@ -554,6 +554,8 @@ nav.rail-entries,
   color: var(--accent);
 }
 #workspace-menu {
+  position: fixed;
+  z-index: 10;
   margin: 0;
   inset: 52px auto auto var(--gutter);
   color: var(--text);

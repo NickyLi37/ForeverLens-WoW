@@ -36,6 +36,8 @@ F.refresh(true)
 SCENES = {
     "overview": 'F.open("Overview")',
     "damage": 'F.open("DamageDone")',
+    "enemies": 'F.open("EnemyDamageTaken")',
+    "mana": 'F.open("mana")',
     "healing": 'F.open("HealingDone")',
     "avoidable": 'F.open("AvoidableDamageTaken")',
     "actions": 'F.open("Interrupts")',

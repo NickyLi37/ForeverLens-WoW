@@ -642,7 +642,7 @@ K.metricGlyph = {DamageDone=16, HealingDone=17, DamageTaken=18, Absorbs=19, Inte
 K.metricTone = {DamageDone="gold", HealingDone="green", DamageTaken="red", Absorbs="power", Interrupts="accent", Dispels="accent", Deaths="red", AvoidableDamageTaken="red"}
 K.glyphs = {caret=9, settings=10, check=11, fold=12, prev=13, next=14, search=15, refresh=29, close=30,
     list=32, library=33, shirt=34, talents=35, sun=36, moon=37, file=38, help=39, rotate=40,
-    blocked=41, undo=42, home=43, slots=44, eye=45, save=46, crate=47}
+    blocked=41, undo=42, home=43, slots=44, eye=45, save=46, crate=47, mana=48}
 function K.reglyph(tex, name)
     local index = K.glyphs[name] or name
     local column, line = index%16, math.floor(index/16)

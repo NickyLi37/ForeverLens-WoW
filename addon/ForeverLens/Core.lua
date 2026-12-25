@@ -3,7 +3,7 @@ local addon, F = ...
 if WOW_PROJECT_ID ~= (WOW_PROJECT_CAMELOT or 18) then return end
 F.active = true
 F.addon = addon
-F.version = "1.3.2"
+F.version = "1.4.0"
 local T = F.T
 F.title = T("无限战纪", "ForeverLens")
 F.art = "Interface\\AddOns\\ForeverLens\\"
@@ -21,8 +21,11 @@ F.metrics = {
 }
 F.metric = {}
 for _, item in ipairs(F.metrics) do F.metric[item.key] = item end
+-- Enemies are not party members. Never count these rows in the roster,
+-- the party layout or the completeness check for player metrics.
+F.metric.EnemyDamageTaken = {key="EnemyDamageTaken", label=T("怪物承伤", "Enemies")}
 -- Report pages, in tab order. Absorbs sit with healing, avoidable damage with damage taken.
-F.tabs = {"Overview", "DamageDone", "HealingDone", "DamageTaken", "Actions", "Deaths"}
+F.tabs = {"Overview", "DamageDone", "HealingDone", "DamageTaken", "EnemyDamageTaken", "Actions", "Deaths"}
 F.glanceModes = {"boss", "wipe", "off"}
 
 -- Never compare, format, cache or route a secret value. A restricted field
@@ -103,7 +106,7 @@ end
 function F.setup(db)
     local d = type(db) == "table" and db or {}
     for _, key in ipairs({"auto", "notify", "hideNames", "button", "light", "iconsOnly"}) do
-        if type(d[key]) ~= "boolean" then d[key] = key == "auto" or key == "notify" end
+        if type(d[key]) ~= "boolean" then d[key] = key == "auto" or key == "notify" or key == "button" end
     end
     -- 0.13 replaced "open the review after a wipe" with the glance card after every boss.
     d.popup = nil

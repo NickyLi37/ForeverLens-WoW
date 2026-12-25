@@ -190,6 +190,7 @@ const navigation = [
   'M2 12q10-14 20 0-10 14-20 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   'M8 4h8M11 4v13m-5-4 5 5 5-5M3 19v2h18v-2',
   'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4m-9 4v10m-4-16 9 4',
+  'M12 2C10 6 5 10 5 14a7 7 0 1 0 14 0C19 10 14 6 12 2ZM8.5 14a3.5 3.5 0 0 0 3.5 3.5',
 ]
 for (const [i, path] of [...controls, ...symbols, ...navigation].entries()) {
   const line =

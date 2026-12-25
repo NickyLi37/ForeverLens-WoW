@@ -133,6 +133,8 @@ function demoGear(i) {
   const [neck, ring1, ring2, trinket1, trinket2, back, mainHand, offHand, ranged] = extras[role]
   Object.assign(worn, { 1: neck, 10: ring1, 11: ring2, 12: trinket1, 13: trinket2, 14: back })
   Object.assign(worn, { 15: mainHand, 16: offHand, 17: ranged })
+  // The priest's demonstrated Sudden Insight and Blue Dragon have matching gear.
+  if (i === 4) Object.assign(worn, { 0: 226947, 2: 226951, 4: 226945, 6: 226946, 12: 19288 })
   const magic = role === 'caster' || role === 'healer'
   const enchants = { 4: 1891, 6: 8489, 7: 1887, 8: 1886, 9: 927, 14: 1889, 15: magic ? 2504 : 1900 }
   // A few members show what a gap looks like.
@@ -679,6 +681,16 @@ export function exampleBattle() {
             add(t + 736, 'SPELL_HEAL,' + source + ',1390,1390,' + (1390 - amount) + ',0,nil')
           } else add(t + 736, 'SPELL_AURA_APPLIED,' + source + ',BUFF')
         }
+        // Mana effects belong to the recipient. A buff is separate evidence.
+        for (const i of [1, 2, 4, 5, 7, 9, 14, 15]) {
+          if (i >= n || !alive(i, j) || (i + j) % 5 < 1) continue
+          const gain = (j + i * 3) % 11 ? 20 : 8
+          add(t + 741, 'SPELL_PERIODIC_ENERGIZE,' + players[2] + ',' + players[i] +
+            ',25894,"强效智慧祝福",2,' + gain + ',' + (20 - gain) + ',0,3200')
+        }
+        if (alive(4, j) && (j === 2 || j === 8 || j === 19))
+          add(t + 746, 'SPELL_ENERGIZE,' + players[4] + ',' + players[4] +
+            ',450554,"刹那洞见",2,' + (j === 2 ? '150,50' : '200,0') + ',0,3200')
         // Sample uptime, gaps, refreshes and stack changes in the tutorial only.
         const aura = (from, to, spell, title, op, type = 'BUFF', stacks = '') => {
           if ([from, to].some((unit) => hp[players.indexOf(unit)] === 0)) return
@@ -699,6 +711,10 @@ export function exampleBattle() {
               stacks,
           )
         }
+        if (j === 3 || j === 13)
+          aura(players[5], players[4], 29166, '激活', j === 3 ? 'APPLIED' : 'REMOVED')
+        if (j === 15 || j === 22)
+          aura(players[4], players[4], 23684, '蓝龙光环', j === 15 ? 'APPLIED' : 'REMOVED')
         for (let i = 0; i < n; i++) {
           if (!alive(i, j)) continue
           if (i % 7 !== 4) {

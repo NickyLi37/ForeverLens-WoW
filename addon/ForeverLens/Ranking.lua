@@ -17,7 +17,7 @@ local function choose(b)
 end
 function ranking.create(parent)
     local v = K.frame("Frame", parent, 0, 0, 796, K.bodyTall)
-    K.text(v, 48, 0, 200, 18, T("成员","Member"), 12, "faint")
+    v.heading = K.text(v, 48, 0, 216, 18, "", 12, "faint")
     K.text(v, 268, 0, 64, 18, T("占比","Share"), 12, "faint", "RIGHT")
     K.text(v, 336, 0, 52, 18, T("总量","Total"), 12, "faint", "RIGHT")
     v.per = K.text(v, 388, 0, 48, 18, "", 12, "faint", "RIGHT")
@@ -28,7 +28,7 @@ function ranking.create(parent)
     end
     v.visible = pool
     v.thumb = K.thumb(v, 437, 20, pool*20)
-    v.empty = K.text(v, 0, 28, 436, 24, "", 12, "muted")
+    v.empty = K.text(v, 0, 28, 436, 42, "", 12, "muted", "LEFT", true)
     K.wheel(v, function(delta)
         local target = K.clamp(ui.offset+delta*3, v.visible, #K.rows(F.current, K.metricKey()))
         if target == ui.offset then return end
@@ -102,7 +102,8 @@ local function detail(d, s, key, row, rank, total, rate)
 
     -- From the bottom up: the same member elsewhere, the death, advice for an
     -- avoidable hit. The spells take whatever height is left.
-    for _, target in ipairs(others) do
+    for _, target in ipairs(others) do d.cells[target]:SetShown(not row.enemy) end
+    for _, target in ipairs(not row.enemy and others or {}) do
         local cell, metric = d.cells[target], s.stats[target]
         local unit, current = K.rate(target, metric), key == target
         -- The same reading as in the table of a small group: 0 is known, a dash is not.
@@ -120,8 +121,8 @@ local function detail(d, s, key, row, rank, total, rate)
         K.say(cell.caption, fmt(value), current and "accent" or ((value or 0) > 0 and "text" or "faint"))
         K.edgeInk(cell, current and "accent" or (cell.row and "line" or "hair"))
     end
-    local floor, death = K.bodyTall-56, nil
-    for _, source in ipairs(s.stats.Deaths.rows) do
+    local floor, death = K.bodyTall-(row.enemy and 8 or 56), nil
+    for _, source in ipairs(not row.enemy and s.stats.Deaths.rows or {}) do
         -- A certain death before one that may be feigned.
         if row.person and source.person == row.person and (not death or death.unconfirmed and not source.unconfirmed) then
             death = source
@@ -140,6 +141,10 @@ local function detail(d, s, key, row, rank, total, rate)
     end
     local list = F.details(s, key, row)
     local tip = key == "AvoidableDamageTaken" and F.advice(s, list[1] and list[1].spell) or nil
+    if row.enemy and #list > 0 then
+        tip = row.byUnit and T("按伤害来源统计","Damage by source") or T("按技能统计","Damage by ability")
+        if row.partial or row.conflictingSpells then tip = tip .. "  ·  " .. T("部分数据","Partial") end
+    end
     d.note:SetShown(tip ~= nil)
     if tip then
         local tall = K.fit(d.note, tip, 320, 12)
@@ -161,7 +166,7 @@ local function detail(d, s, key, row, rank, total, rate)
         b:SetShown(e ~= nil)
         if e then
             b.icon:SetShown(not e.rest)
-            if not e.rest then b.icon:File(e.icon) end
+            if e.contributor then b.icon:Unit(e) elseif not e.rest then b.icon:File(e.icon) end
             K.say(b.name, F.spellLabel(s, e), e.rest and "muted" or "text")
             local measured = not row.conflictingSpells and row.amount > 0 and e.amount and e.amount > 0 or false
             b.track:SetShown(measured)
@@ -191,6 +196,10 @@ function ranking.render(v, s, locked)
     K.restore(rows)
     K.reveal(visible, #rows)
     local total, rate = K.total(s, key), K.rate(key, data)
+    if key == "EnemyDamageTaken" then
+        local label = T("怪物承伤","Enemies")
+        v.heading:SetText(label .. (total and "  ·  " .. fmt(total) or data.partial and "  ·  " .. T("部分数据","Partial") or ""))
+    else v.heading:SetText(T("成员","Member")) end
     v.per:SetText(rate or "")
     local top = 0
     for _, row in ipairs(rows) do top = math.max(top, K.value(row, rate) or 0) end
@@ -210,6 +219,7 @@ function ranking.render(v, s, locked)
         end
     end
     K.slide(v.thumb, ui.offset, visible, #rows)
-    v.empty:SetText(#rows > 0 and "" or K.nothing(data))
+    v.empty:SetText(#rows > 0 and "" or key == "EnemyDamageTaken"
+        and T("游戏未提供这场的怪物承伤，可用桌面端查看日志。","No enemy data for this fight. Check the desktop log.") or K.nothing(data))
     detail(v.detail, s, key, rows[ui.selected], ui.selected, total, rate)
 end

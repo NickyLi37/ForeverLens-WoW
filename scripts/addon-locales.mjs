@@ -78,8 +78,10 @@ export async function localeLua() {
     if (tw) {
       const anywhere = clientNames(catalog.flatMap(({ encounter }) => guides[encounter].mechanics || []))
       // Only the tips and the sample fight speak of abilities. Elsewhere 吸收 is a metric.
-      for (const [cn, , file] of labels)
-        words.set(cn, cn === '输出' ? '傷害輸出' : /^(Review|Sample)/.test(file) ? anywhere(cn) : traditional(cn))
+      for (const [cn, , file] of labels) {
+        const proc = file === 'Sample.lua' && ({ 激活: '啟動', 刹那洞见: '迅速洞察' })[cn]
+        words.set(cn, proc || (cn === '输出' ? '傷害輸出' : /^(Review|Sample)/.test(file) ? anywhere(cn) : traditional(cn)))
+      }
       for (const { encounter } of catalog) {
         const g = guides[encounter], here = clientNames(g.mechanics || [])
         for (const [cn] of [...roles.map((k) => g[k]), ...(g.alerts || [])])

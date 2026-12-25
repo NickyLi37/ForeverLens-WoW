@@ -233,7 +233,7 @@ function settings.create(root)
             if key == "advanced" then F.setAdvanced(not F.advancedOn()); return end
             F.db[key] = not F.db[key]
             if key == "auto" then F.syncLog(F.db.auto); F.checkInstance() end
-            if key == "button" then F.minimap() end
+            if key == "button" then F.db.iconHinted=true; F.minimap() end
             F.draw()
         end
         line, y = row(box, i+1, def[2])

@@ -86,6 +86,18 @@ export type LogEvent = {
   heal?: string
   taken?: string
 }
+/** A successful mana effect, including a tick lost entirely to the cap.
+ * These are separate from casts and the much narrower consumables evidence. */
+export type ManaGain = {
+  t: number
+  src: string
+  dst: string
+  spellId: number
+  spell: string
+  amount: number
+  waste: number
+  periodic?: true
+}
 export type Fight = {
   id: string
   file: string
@@ -104,6 +116,8 @@ export type Fight = {
   inferred?: true
   actors: Actor[]
   events: LogEvent[]
+  /** Absent in older archives. An empty array means the log was checked. */
+  mana?: ManaGain[]
   /** Consumable power effects do not count as casts, heals or damage. */
   restores?: {
     t: number

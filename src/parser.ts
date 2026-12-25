@@ -1,4 +1,4 @@
-import type { Actor, EventKind, Fight, LogEvent, Parsed, Sample } from './model.ts'
+import type { Actor, EventKind, Fight, LogEvent, ManaGain, Parsed, Sample } from './model.ts'
 import { LogError, logProblems } from './logProblems.ts'
 import {
   canUseItem,
@@ -174,6 +174,7 @@ type Row = {
   snapId?: string
   snap?: Omit<Sample, 't'>
   event?: Omit<LogEvent, 't'>
+  mana?: Omit<ManaGain, 't'>
   restore?: Omit<NonNullable<Fight['restores']>[number], 't'>
   /** What a shield took of this hit. Only used to find its SPELL_ABSORBED row. */
   absorbed?: number
@@ -267,29 +268,29 @@ function decode(f: string[], time: number, owners: Map<string, string>): Row | u
     }
     i += 19
   }
-  if (
-    type === 'SPELL_ENERGIZE' &&
-    isPlayer(dst) &&
-    (!src || src === dst) &&
-    canUseItem(+f[9]) &&
-    !isFlask(+f[9])
-  ) {
+  if ((type === 'SPELL_ENERGIZE' || type === 'SPELL_PERIODIC_ENERGIZE') && isPlayer(dst)) {
     // v22 records the gained amount and the discarded amount separately.
-    const amount = +f[i],
+    const spellId = +f[9],
+      amount = +f[i],
       waste = +f[i + 1],
       power = +f[i + 2]
     if (
-      f[i] &&
-      f[i + 1] &&
-      f[i + 2] &&
-      Number.isFinite(amount) &&
-      amount >= 0 &&
-      Number.isFinite(waste) &&
-      waste >= 0 &&
-      Number.isInteger(power) &&
-      power >= 0
-    )
-      row.restore = { who: dst, spell: +f[9], amount, waste, power }
+      Number.isSafeInteger(spellId) && spellId > 0 && spellId <= 2147483647 &&
+      /^\d+(?:\.\d+)?$/.test(f[i]) && /^\d+(?:\.\d+)?$/.test(f[i + 1]) &&
+      /^\d+$/.test(f[i + 2]) && Number.isSafeInteger(power) &&
+      amount <= 2147483647 && waste <= 2147483647
+    ) {
+      if (power === 0 && (amount || waste)) {
+        row.mana = {
+          src, dst, spellId, spell: f[10] && f[10] !== 'nil' ? f[10] : '#' + spellId,
+          amount, waste, ...(type === 'SPELL_PERIODIC_ENERGIZE' ? { periodic: true } : {}),
+        }
+      }
+      // A blessing, totem or HoT-like tick is never evidence of drinking a potion.
+      if (type === 'SPELL_ENERGIZE' && (!src || src === dst) && canUseItem(spellId) && !isFlask(spellId))
+        row.restore = { who: dst, spell: spellId, amount, waste, power }
+    }
+    return row
   }
   let kind = damageTypes.has(type) ? ('damage' as const) : kinds.get(type)
   if (type.endsWith('_MISSED')) kind = 'miss'
@@ -489,6 +490,7 @@ function record(p: Pull, row: Row) {
     p.fight.advanced = true
   }
   if (row.restore) (p.fight.restores ??= []).push({ t, ...row.restore })
+  if (row.mana) p.fight.mana!.push({ t, ...row.mana })
   if (!row.event) return
   if (
     isPlayer(row.dst) &&
@@ -714,6 +716,7 @@ function complete(p: Pull, end: number, owners: Map<string, string>, names: Map<
   reconcileShields(p)
   f.events = f.events.filter((e) => e.t <= f.duration).sort((a, b) => a.t - b.t)
   if (f.restores) f.restores = f.restores.filter((e) => e.t <= f.duration)
+  if (f.mana) f.mana = f.mana.filter((e) => e.t <= f.duration).sort((a, b) => a.t - b.t)
   if (p.fatalHits.size) reconcileDeaths(p)
   if (f.markers)
     f.markers = f.markers.filter((m) => m.t <= f.duration && (m.end == null || m.end > m.t))
@@ -894,6 +897,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
         result: id ? 'partial' : 'pack',
         actors: [],
         events: [],
+        mana: [],
         duration: 0,
         advanced: false,
       },
@@ -1163,7 +1167,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     }
     if (isPlayer(r.src) && r.srcName !== 'nil') names.set(r.src, r.srcName)
     if (isPlayer(r.dst) && r.dstName !== 'nil') names.set(r.dst, r.dstName)
-    if (!r.snap && !r.event && !r.restore) return
+    if (!r.snap && !r.event && !r.restore && !r.mana) return
     if (r.event && ['cast', 'buff', 'remove', 'dispel'].includes(r.event.kind))
       flasks.record(r.event, time)
     const fighting = running(time)

@@ -48,6 +48,10 @@ Close WoW and click **Update addon** in **Logs & shortcuts** (or update via Curs
 
 ## In-Game Addon
 
+**Local 1.4.0 playtest** · The download links above still point to 1.3.2. With the local build, type `/fl icon on` to show the minimap launcher and `/fl enemies` to see enemy damage taken after combat. On desktop, **Enemies** can separate repeated spawns and show each attacker's abilities.
+
+For a mana breakdown, open a fight in the desktop or offline viewer. Under **Mana gains**, select **Copy to addon**, then paste into `/fl mana` out of combat. The summary follows the current name visibility setting. It clears on reload or logout. Recorded gains determine the ranking. Overflow and estimated Spirit gains from Innervate and Blue Dragon are shown separately.
+
 Type `/fl demo` outside combat to explore the interface with built-in sample data (run `/fl demo` again to exit).
 
 - **Fight list & reports** (`/fl`): Matches bosses and trash packs to their portraits. Open any pull for raid totals, per-player rankings, or a compact single table for 5-man groups—click any player or metric for a spell breakdown.

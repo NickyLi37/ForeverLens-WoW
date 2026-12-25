@@ -109,6 +109,7 @@ export function setFightLocale(f?: Fight) {
     add(e.spellId, e.spell)
     add(e.extraId, e.extra)
   }
+  for (const e of f.mana ?? []) add(e.spellId, e.spell)
 }
 const commonNames = new Map([
   ['近战攻击', 'Melee'],

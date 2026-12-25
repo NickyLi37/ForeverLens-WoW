@@ -93,6 +93,8 @@ export type RaidSection =
   | 'damage'
   | 'heal'
   | 'taken'
+  | 'enemies'
+  | 'mana'
   | 'death'
   | 'interrupt'
   | 'dispel'
@@ -110,7 +112,9 @@ export type BriefLink = {
 const unsettled = (f: Fight) => f.result === 'partial' || !!f.inferred
 // Trash has no marker either. Its record can be cut off by the end of what was written so far.
 const grew = (f: Fight, last: Fight) =>
-  f.duration > last.duration || f.events.length > last.events.length
+  f.duration > last.duration || f.events.length > last.events.length ||
+  (f.duration === last.duration && f.events.length === last.events.length &&
+    (f.mana?.length ?? -1) > (last.mana?.length ?? -1))
 export function combineFiles(books: Book[], updates: Feed[], notebook?: Notebook) {
   const files = new Map(books.map((b) => [b.file, b]))
   let ready: Fight | undefined

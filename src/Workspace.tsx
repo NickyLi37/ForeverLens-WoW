@@ -39,6 +39,7 @@ const railKey = 'foreverlens.compactNavigation'
 const wide = window.matchMedia('(min-width: 1300px)')
 const narrow = window.matchMedia('(max-width: 984px)')
 const phone = window.matchMedia('(max-width: 640px)')
+const nativeMenu = 'showPopover' in HTMLElement.prototype
 const flat = window.matchMedia('(max-height: 800px)')
 const placement = () => (wide.matches ? 'wide' : narrow.matches ? 'top' : 'compact')
 
@@ -117,9 +118,14 @@ export function WorkspaceRail({
     ? ['Daily', 'Overview', 'Replay', 'Review', 'Analysis', 'Journal', 'BiS', 'Talents']
     : ['今日总结', '总览', '回放', '复盘', '分析', '图鉴', 'BiS', '天赋']
   const menu = useRef<HTMLDivElement>(null)
+  const [openMenu, setOpenMenu] = useState(false)
+  useEffect(() => {
+    if (!small) setOpenMenu(false)
+  }, [small])
   function action(fn: () => void) {
     return () => {
-      menu.current?.hidePopover()
+      if (nativeMenu) menu.current?.hidePopover()
+      else setOpenMenu(false)
       fn()
     }
   }
@@ -172,17 +178,31 @@ export function WorkspaceRail({
   )
   return (
     <div className="workspace-rail">
-      <div className="rail-brand">
+      <div className="rail-brand"
+        onBlur={(e) => {
+          if (openMenu && !e.currentTarget.contains(e.relatedTarget)) setOpenMenu(false)
+        }}
+        onKeyDown={(e) => {
+          if (openMenu && e.key === 'Escape') {
+            e.stopPropagation()
+            setOpenMenu(false)
+            e.currentTarget.querySelector<HTMLButtonElement>('.rail-trigger')?.focus()
+          }
+        }}
+      >
         {small && (
           <>
             <button
               className="rail-trigger"
               title={en ? 'More actions' : '更多操作'}
-              popoverTarget="workspace-menu"
+              popoverTarget={nativeMenu ? 'workspace-menu' : undefined}
+              aria-expanded={nativeMenu ? undefined : openMenu}
+              onClick={nativeMenu ? undefined : () => setOpenMenu(!openMenu)}
             >
               <Menu />
             </button>
-            <div id="workspace-menu" popover="auto" ref={menu}>
+            <div id="workspace-menu" popover={nativeMenu ? 'auto' : undefined} ref={menu}
+              hidden={!nativeMenu && !openMenu}>
               {primary}
               {options}
             </div>

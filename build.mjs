@@ -124,8 +124,16 @@ const library = [
       return '<script id="' + id + '" type="application/json">' + text + '</script>'
     }),
 ].join('')
+// Offline copies can be opened in older Edge builds. They accept the custom
+// properties but discard every color that resolves to an unknown light-dark().
+// Generate both fallback palettes from the same tokens as the desktop app.
+const tokens = await compile('src/tokens.css')
+const pairs = [...tokens.matchAll(/(--[\w-]+):\s*light-dark\((#[\da-f]+),\s*(#[\da-f]+)\)/gi)]
+const palette = (index) => pairs.map((match) => match[1] + ':' + match[index]).join(';')
+const paletteFallback = '@supports not (color:light-dark(white,black)){:root{' + palette(3) +
+  '}html[data-theme=light]{' + palette(2) + '}}'
 const css =
-  (await compile('src/tokens.css')) +
+  tokens + paletteFallback +
   (await compile('src/replay.css')) +
   (await compile('src/playerReport.css')) +
   (await compile('src/insights.css')) +
@@ -146,6 +154,7 @@ const css =
   (await compile('src/legibility.css')) +
   (await compile('src/home.css')) +
   (await compile('src/supplies.css')) +
+  (await compile('src/resources.css')) +
   (await compile('src/loadout.css')) +
   (await compile('src/best.css')) +
   (await compile('src/plans.css')) +

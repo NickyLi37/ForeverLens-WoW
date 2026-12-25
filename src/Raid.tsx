@@ -5,6 +5,7 @@ import { SonyaDesk } from './SonyaDesk.tsx'
 import { SONYA } from './sonya.ts'
 import type { RaidSection } from './feed.ts'
 import { Supplies } from './Supplies.tsx'
+import { EnemyReport, ManaPanel } from './Resources.tsx'
 import { LoadoutPanel } from './Loadout.tsx'
 import { GuideStrip } from './Strategy.tsx'
 import { AuraPanel } from './Auras.tsx'
@@ -36,6 +37,7 @@ import {
   Swords,
   Sparkles,
   FlaskConical,
+  Droplets,
   Shield,
   ShieldAlert,
   ShieldX,
@@ -88,6 +90,8 @@ const iconFor = {
   damage: Swords,
   heal: HeartPulse,
   taken: Shield,
+  enemies: Target,
+  mana: Droplets,
   interrupt: ShieldX,
   dispel: Wind,
   death: Skull,
@@ -100,6 +104,8 @@ const tabs: Record<Section, string> = {
   damage: '伤害输出',
   heal: '治疗',
   taken: '承受伤害',
+  enemies: '怪物承伤',
+  mana: '回蓝排行',
   interrupt: '打断',
   dispel: '驱散',
   death: '阵亡',
@@ -844,7 +850,7 @@ export const RaidHome = memo(
     const aura = tab === 'aura'
     const supply = tab === 'supplies'
     const loadout = tab === 'loadout'
-    const utility = aura || supply || loadout
+    const utility = aura || supply || loadout || tab === 'enemies' || tab === 'mana'
     const [lastMetric, rememberMetric] = useState<Metric>('damage')
     const [sonyaOpen, setSonyaOpen] = useState(false)
     const holding = Boolean(sonyaOpen || actor || !['damage', 'heal', 'taken'].includes(tab))
@@ -878,7 +884,7 @@ export const RaidHome = memo(
       top()
     }
     function open(t: Section) {
-      const panel = t === 'aura' || t === 'supplies' || t === 'loadout'
+      const panel = t === 'aura' || t === 'supplies' || t === 'loadout' || t === 'mana'
       if (panel) rememberMetric(m)
       switchTo(t)
       if (!panel) select('')
@@ -938,6 +944,24 @@ export const RaidHome = memo(
             />
           ) : null}
         </div>
+        {tab === 'enemies' && (
+          <EnemyReport
+            key={f.id + String(props.hidden)}
+            f={f} r={r} seek={seek}
+            focus={(target) => {
+              targetDamage(target)
+              open('damage')
+            }}
+          />
+        )}
+        {tab === 'mana' && (
+          <ManaPanel
+            key={f.id + String(props.hidden)}
+            f={f} r={r} seek={seek} initial={actor?.id}
+            demo={props.demo} hidden={props.hidden}
+            back={actor ? () => { switchTo(lastMetric); top() } : undefined}
+          />
+        )}
         {supply && (
           <Supplies
             key={f.id + String(props.hidden)}

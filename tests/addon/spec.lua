@@ -1,6 +1,6 @@
 -- CASE Log ownership, manual stops and instance transitions
 setup()
-assert(F.db.auto and F.db.notify and F.db.glance=="boss" and not F.db.popup and not F.db.button)
+assert(F.db.auto and F.db.notify and F.db.glance=="boss" and not F.db.popup and F.db.button and F.ui.mini.shown)
 assert(#LogWrites==0)
 Zone,InstanceID="raid",2981
 fire("ZONE_CHANGED_NEW_AREA"); advance(8)
@@ -258,6 +258,8 @@ assert(r.detail.rows[1].icon.tex.iconID==132223 and r.detail.rows[1].name.text==
 click(ui.config)
 assert(ui.menu=="settings" and ui.settings.catcher.shown)
 click(ui.settings.switches.hideNames); click(ui.settings.switches.button)
+assert(not ui.mini.shown and F.db.iconHinted)
+click(ui.settings.switches.button)
 assert(ui.mini.shown and F.db.hideNames and ui.settings.switches.hideNames.on)
 click(ui.config)
 assert(not ui.menu and not ui.settings.catcher.shown)
@@ -4087,6 +4089,7 @@ Combat=false;fire("PLAYER_REGEN_ENABLED")
 assert(not Logging and #LogWrites==2)
 
 -- CASE Native drawer can discover the hidden button before first enable and controls it after grouping
+ForeverLensDB={button=false}
 fire("ADDON_LOADED","ForeverLens")
 local b=F.ui.mini
 assert(b and not b.shown and b.parent==Minimap and b.icon.iconID==F.icon)
@@ -4157,6 +4160,7 @@ click(switch)
 assert(F.db.button and shows==2 and switch.on and registrations==1)
 
 -- CASE Drawer scan can discover a disabled, deferred LibDBIcon launcher before it is first enabled
+ForeverLensDB={button=false}
 local ldb,icons={},{}
 LibStub={GetLibrary=function(self,key)
     if key=="LibDataBroker-1.1" then return ldb end
@@ -7656,3 +7660,198 @@ assert(binds==opened and ui.loot.face.model:IsVisible())
 for _,b in ipairs(j.rows) do assert(b.face.model:IsVisible() and not b.face.tex:IsVisible()) end
 Combat=true;F.draw();advance(.2)
 for _,b in ipairs(j.rows) do assert(not b.face.model:IsVisible()) end
+
+-- CASE A hidden launcher has a one-time recovery hint and explicit idempotent commands
+ForeverLensDB={button=false}
+setup()
+local cmd=SlashCmdList.FOREVERLENS
+local function hints()
+    local count=0
+    for _,s in ipairs(Chats) do if s:find("/fl icon on",1,true) then count=count+1 end end
+    return count
+end
+assert(hints()==1 and not F.ui.mini.shown)
+fire("PLAYER_ENTERING_WORLD",false,false)
+assert(hints()==1)
+cmd("icon on");cmd("icon on")
+assert(F.db.button and F.ui.mini.shown)
+cmd("icon off");cmd("icon off")
+assert(not F.db.button and not F.ui.mini.shown)
+cmd("status");assert(Chats[#Chats]:find("小地图按钮已关闭",1,true))
+Combat=true
+cmd("icon on")
+assert(F.iconPending and not F.ui.mini.shown)
+Combat=false;fire("PLAYER_REGEN_ENABLED")
+assert(F.ui.mini.shown and not F.iconPending)
+cmd("icon");assert(not F.ui.mini.shown)
+assert(not Subscriptions.COMBAT_LOG_EVENT_UNFILTERED)
+
+-- CASE Enemy damage has an independent denominator and lazily shows contributors once
+setup()
+session(7,"Hyjal",75,5)
+Enum.DamageMeterType.EnemyDamageTaken=10
+local mob="Creature-0-1-2-3-90001-0001"
+Data[7][10]={totalAmount=1400,combatSources={
+    {name="Add",sourceCreatureID=90002,totalAmount=400},
+    {name="Boss",sourceGUID=mob,totalAmount=1000,sourceDisplayType=2},
+}}
+local read=C_DamageMeter.GetCombatSessionSourceFromID
+local requests=0
+function C_DamageMeter.GetCombatSessionSourceFromID(s,k,g,c)
+    if k~=10 then return read(s,k,g,c) end
+    requests=requests+1
+    assert(not Combat and s==7)
+    if g==mob then
+        return {combatSpells={
+            {spellID=133,totalAmount=150,combatSpellDetails={unitName="Test1",unitClassFilename="MAGE",amount=150}},
+            {spellID=116,totalAmount=350,combatSpellDetails={unitName="Test1",unitClassFilename="MAGE",amount=350}},
+            {spellID=116,totalAmount=280,combatSpellDetails={unitName="Test2",amount=280}},
+            {spellID=75,totalAmount=170,combatSpellDetails={unitName="Test1",amount=170,isPet=true}},
+            {spellID=301,totalAmount=50,combatSpellDetails={unitName=SECRET,amount=SECRET}},
+        }}
+    end
+    if c==90002 and not g then return {combatSpells={{spellID=133,totalAmount=400,
+        combatSpellDetails={unitName="Add",isMob=true,amount=400}}}} end
+end
+F.refresh(true)
+local s=assert(F.current)
+local stats=s.stats.EnemyDamageTaken
+assert(s.people==5 and stats.known and stats.total==1400 and not stats.partial and #stats.rows==2)
+assert(s.stats.DamageDone.total==15000 and requests==0)
+SlashCmdList.FOREVERLENS("enemies")
+local v=F.sections.Ranking.frame
+assert(F.tab=="EnemyDamageTaken" and v.shown and v.rows[1].name.text=="Boss" and requests==1)
+assert(v.rows[1].cells[1].text=="71.4%" and v.rows[2].cells[2].text=="400")
+local d=v.detail
+assert(not d.cells.DamageDone.shown and not d.death.shown)
+assert(d.rows[1].name.text=="Test1" and d.rows[1].total.text=="500")
+assert(d.rows[2].name.text=="Test2" and d.rows[3].total.text=="170")
+assert(d.rows[4].total.text=="50" and d.rows[4].name.text=="其他")
+F.db.hideNames=true;F.draw()
+assert(requests==1 and d.rows[1].name.text=="成员 1" and d.rows[2].name.text==F.me)
+assert(d.rows[3].name.text=="来源 3" and not d.rows[3].tip:find("Test1") and v.rows[1].name.text=="Boss")
+click(v.rows[2])
+assert(requests==2 and d.rows[1].name.text=="Spell 133" and d.rows[1].total.text=="400")
+tab("DamageDone");assert(d.cells.DamageDone.shown and v.heading.text=="成员")
+SlashCmdList.FOREVERLENS("怪物承伤")
+assert(F.tab=="EnemyDamageTaken" and requests==2)
+
+-- CASE Enemy rows reject allies, secrets, conflicting IDs and misleading complete shares
+setup()
+session(12,"Wave",35,5)
+Enum.DamageMeterType.EnemyDamageTaken=10
+local id="Vehicle-0-1-2-3-441-0001"
+Data[12][10]={combatSources={
+    {name="Tank",sourceCreatureID=999,sourceGUID=id,totalAmount=200},
+    {name="Friendly",sourceDisplayType=1,totalAmount=300},
+    {name="Other",sourceGUID="Player-1-22",totalAmount=550},
+    {name="Test1",totalAmount=550},
+    {name=SECRET,sourceGUID=SECRET,totalAmount=SECRET},
+    {name="Driver",sourceGUID=id,totalAmount=100}, [8]={name="New add",totalAmount=250},
+}}
+local s=F.snapshot({id=12,name="Wave",duration=35})
+local stat=s.stats.EnemyDamageTaken
+assert(stat.known and stat.partial and not F.kit.total(s,"EnemyDamageTaken"))
+assert(#stat.rows==2 and stat.total==350 and stat.rows[2].name=="Driver")
+assert(#F.details(s,"EnemyDamageTaken",stat.rows[1])==0)
+Combat=true
+assert(not F.snapshot({id=12,name="Wave"}))
+assert(#F.details(s,"EnemyDamageTaken",stat.rows[2])==0 and not stat.rows[2].entries)
+Combat=false
+s.expired=true
+assert(#F.details(s,"EnemyDamageTaken",stat.rows[2])==0 and not stat.rows[2].entries)
+s.expired=nil
+BrokenMetric=10
+local kept=F.snapshot({id=12,name="Wave"})
+assert(kept.stats.EnemyDamageTaken==stat)
+Enum.DamageMeterType.EnemyDamageTaken=nil
+session(13,"Next wave",30,5)
+local other=F.snapshot({id=13,name="Next wave"})
+assert(not other.stats.EnemyDamageTaken.known and #other.stats.EnemyDamageTaken.rows==0)
+
+-- CASE Mana import is independent of meter sessions and ranks a selected source without changing totals
+setup()
+local cmd=SlashCmdList.FOREVERLENS
+cmd("mana")
+local v=F.pages.mana.frame
+assert(F.ui.view=="mana" and v.empty.shown and v.load.shown and not v.board.shown)
+local text="FLM1,Hyjal,21:05:06,54,0,3;P,Heal,1487,4;S,17531,大蓝,1610,190,1;S,450554,刹那洞见,200,0,1;B,29166,激活,20.0,1,0,2300,3000;B,23684,蓝龙光环,15.0,1,0,100,281;P,Mage,1482,1;S,17531,大蓝,1750,0,1;P,Other,1484,1;B,29166,激活,4.0,0,1,-,-;END"
+v.input:SetText(text);click(v.load)
+local data=v.data
+assert(data==v.imported and data.total==3560 and v.total==3560 and v.input.text=="")
+assert(not F.current and not F.db.mana and not F.db.imported and not F.db.data)
+assert(v.board.rows[1].name.text=="Heal" and v.board.rows[1].cells[2].text=="190")
+assert(v.board.rows[3].cells[1].text=="—" and v.board.rows[3].rank.text=="")
+local d=v.board.detail
+assert(d.rows[3].note.text:find("2300",1,true) and not d.rows[3].amount.shown)
+click(d.rows[3]);assert(not v.filter)
+click(d.rows[1])
+assert(v.filter.id==17531 and v.all.shown and #v.ranks==2 and v.total==3360)
+assert(v.board.rows[1].name.text=="Mage" and d.total.text=="1750")
+click(v.board.rows[2])
+assert(d.total.text=="1810" and v.board.rows[2].cells[1].text=="1610")
+click(v.all)
+assert(not v.filter and v.total==3560 and d.name.text=="Heal")
+v.input:SetText(text:sub(1,-4));v.input.scripts.OnEnterPressed()
+assert(v.error and v.data==data and v.input.text=="")
+F.db.hideNames=true;F.draw()
+assert(d.name.text=="成员 1" and v.board.rows[1].tip=="成员 1")
+cmd("demo");cmd("回蓝")
+assert(v.data.demo and v.imported==data and not v.box.shown and not v.load.shown)
+click(v.clear);cmd("mana")
+assert(not F.demo and v.data==data)
+v.input:SetText("unfinished")
+F.open("Overview");assert(v.input.text=="")
+F.open("mana")
+Combat=true;fire("PLAYER_REGEN_DISABLED")
+assert(not v.box.shown and not v.load.shown and v.data==data)
+Combat=false;fire("PLAYER_REGEN_ENABLED");advance(3)
+assert(v.box.shown and v.data==data)
+click(v.clear)
+assert(v.empty.shown and not v.data and not v.imported and not v.board.shown)
+
+-- CASE Strict mana reports reject untrusted markup, invalid numbers, oversize and trailing input
+setup()
+local h="FLM1,Demo,08:01:02,55,1,1;P,A,1482,1;"
+local s="S,17531,Potion,1511,12,1"
+local b="B,29166,Innervate,20.0,1,0,800,1050"
+local text=h..s..";END"
+assert(F.parseMana(text).demo and F.parseMana(h..b..";END").total==0)
+assert(not F.parseMana(nil) and not F.parseMana(SECRET))
+for _,bad in ipairs({
+    "",text.."extra",text..";END",text..";",text.."\n",h..s..";",
+    text:gsub("Potion","|cff00ffaa"),text:gsub("Potion","|Hitem:123|h"),
+    text:gsub("1511","-1"),text:gsub("1511","nan"),text:gsub("1511","1e60"),
+    text:gsub("08:01","30:61"),text:gsub("FLM1","FLM2"),
+    text:gsub("55,1,1","55,1,41"),text:gsub("1482,1","1482,81"),
+    text:gsub("1482,1","1482,2")..";END",string.rep("A",32001),
+    h.."B,29166,A,19.0,0,1,400,500;END",h.."B,29166,A,20.0,1,0,900,500;END",
+    h:gsub("1482,1","1482,2")..s..";"..s..";END",
+}) do assert(not F.parseMana(bad),bad:sub(1,64)) end
+
+-- CASE A deferred library cannot swallow the minimap button or undo a drawer's ownership
+local ldb,icons,registrations={},{},0
+LibStub={GetLibrary=function(_,name) return name=="LibDBIcon-1.0" and icons or ldb end}
+function ldb:NewDataObject(_,data) return data end
+function icons:Register() registrations=registrations+1 end
+function icons:GetMinimapButton() return self.b end
+function icons:Show() self.b:Show() end
+function icons:Hide() self.b:Hide() end
+setup()
+local native=F.ui.mini
+assert(registrations==1 and native and native.shown and not F.iconLibrary)
+function native:GetParent() return self.parent end
+native:Hide(); F.minimap(); assert(not native.shown)
+SlashCmdList.FOREVERLENS("icon on")
+assert(native.shown)
+icons.b=CreateFrame("Button","LibDBIcon10_ForeverLens",Minimap)
+function icons.b:GetParent() return self.parent end
+fire("ADDON_LOADED","Other")
+assert(registrations==1 and not native.shown and F.ui.mini==icons.b and icons.b.shown)
+icons.b:Hide()
+SlashCmdList.FOREVERLENS("icon on")
+assert(icons.b.shown)
+icons.b.parent=CreateFrame("Frame",nil,UIParent)
+icons.b:Hide()
+SlashCmdList.FOREVERLENS("icon on")
+assert(not icons.b.shown)

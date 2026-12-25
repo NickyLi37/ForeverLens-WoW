@@ -64,7 +64,7 @@ function F.toggleMenu(name)
     if ui.menu == name then closeMenu() else openMenu(name) end
     F.draw()
 end
--- The report page reads all eight metrics; the journal pages read none.
+-- Only the report page reads the meter.
 function F.show(view)
     closeMenu()
     if view == "report" and ui.view ~= "report" then F.loadReport() end
@@ -127,12 +127,13 @@ local function create()
     end
     entry("picker", 65, "list", T("战斗列表","Fight list"), function() F.open("picker") end)
     entry("report", 102, 26, T("战斗总览","Battle overview"), function() F.show("report") end, T("战报","Report"))
-    K.line(panel, 12, 148, rail-24, false, "hair", "ARTWORK")
-    entry("guide", 161, "library", T("首领攻略","Boss guides"), function() F.browse("guide") end, T("攻略","Guides"))
-    entry("loot", 198, "crate", T("掉落图鉴","Loot journal"), function() F.browse("loot") end, T("掉落","Loot"))
-    K.line(panel, 12, 244, rail-24, false, "hair", "ARTWORK")
-    entry("best", 257, 27, T("BiS 配装","BiS gear"), function() F.bestMode("best") end, T("毕业推荐","Best in slot"))
-    entry("talents", 294, "talents", T("推荐天赋","Talent builds"), function() F.bestMode("talents") end)
+    entry("mana", 139, "mana", T("回蓝排行","Mana gains"), function() F.show("mana") end)
+    K.line(panel, 12, 185, rail-24, false, "hair", "ARTWORK")
+    entry("guide", 198, "library", T("首领攻略","Boss guides"), function() F.browse("guide") end, T("攻略","Guides"))
+    entry("loot", 235, "crate", T("掉落图鉴","Loot journal"), function() F.browse("loot") end, T("掉落","Loot"))
+    K.line(panel, 12, 281, rail-24, false, "hair", "ARTWORK")
+    entry("best", 294, 27, T("BiS 配装","BiS gear"), function() F.bestMode("best") end, T("毕业推荐","Best in slot"))
+    entry("talents", 331, "talents", T("推荐天赋","Talent builds"), function() F.bestMode("talents") end)
     K.line(panel, 12, 381, rail-24, false, "hair", "ARTWORK")
     ui.recent = K.button(panel, 9, 398, rail-18, 48, "", function() F.show("report") end, nil, "soft")
     ui.portrait = K.icon(ui.recent, 8, 9, 30)
@@ -238,7 +239,7 @@ function F.open(tab)
     local menu = menus[tab]
     local shown = ui.root:IsShown()
     closeMenu()
-    if tab == "lab" then ui.view = "lab"
+    if tab == "lab" or tab == "mana" then ui.view = tab
     elseif tab == "best" then ui.view = "best"
     elseif menu == "picker" or not menu or not shown then
         -- Settings and the log guide open over whatever page is showing.

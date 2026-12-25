@@ -92,6 +92,13 @@ events:SetScript("OnEvent",function(_, event, ...)
     if not ready then return end
     if event == "PLAYER_ENTERING_WORLD" then
         local fresh,reloading=...
+        -- Older versions saved false by default. Respect the saved setting
+        -- and make the way back discoverable just once on upgrade.
+        if not F.db.button and not F.db.iconHinted and F.db.notify then
+            F.db.iconHinted=true
+            F.say(T("小地图按钮已关闭，输入 /fl icon on 可显示。","Minimap icon hidden. Type /fl icon on to show it."))
+        end
+        if not F.iconLibrary then F.minimap() end
         if F.plain(fresh)==true then F.fresh = true end
         -- Holds the time the fight began, or zero when nobody saw it begin.
         F.inCombat = (F.call(InCombatLockdown) or F.call(UnitAffectingCombat,"player")) and 0 or nil
@@ -187,6 +194,11 @@ SlashCmdList.FOREVERLENS = function(msg)
     elseif cmd == "review" or cmd == "概览" or cmd == "概覽" or cmd == "机制复盘" or cmd == "機制複盤" or cmd == "抓战犯" then
         if not F.locked() and not F.demo then F.refresh(true) end
         F.open("Overview")
+    elseif cmd == "enemies" or cmd == "targets" or cmd == "怪物承伤" or cmd == "怪物承傷" then
+        if not F.locked() and not F.demo then F.refresh() end
+        F.open("EnemyDamageTaken")
+    elseif cmd == "mana" or cmd == "回蓝" or cmd == "回藍" then
+        F.open("mana")
     elseif cmd == "home" or cmd == "主页" or cmd == "主頁" or cmd == "raids" or cmd == "团本" or cmd == "團本"
         or cmd == "fights" or cmd == "场次" or cmd == "場次" then
         -- The home and raid pages became the fight list.
@@ -211,9 +223,10 @@ SlashCmdList.FOREVERLENS = function(msg)
         F.open("settings")
     elseif cmd == "desktop" or cmd == "桌面端" or cmd == "logs" or cmd == "日志" or cmd == "日誌" then
         F.open("desktop")
-    elseif cmd == "icon" or cmd == "图标" or cmd == "圖示" then
-        F.db.button=not F.db.button
-        F.minimap()
+    elseif cmd == "icon" or cmd == "icon on" or cmd == "icon off" or cmd == "图标" or cmd == "圖示" then
+        F.db.button=cmd=="icon on" or (cmd~="icon off" and not F.db.button)
+        F.db.iconHinted=true
+        F.minimap(cmd=="icon on")
         F.say(F.iconStatus())
         F.draw()
     elseif cmd == "reset" then
@@ -229,7 +242,7 @@ SlashCmdList.FOREVERLENS = function(msg)
     elseif cmd == "status" then
         F.syncLog(false,false,true)
         if not F.locked() then F.refresh() end
-        F.say("v" .. F.version .. " · " .. F.logLabel() .. " · " ..
+        F.say("v" .. F.version .. " · " .. F.logLabel() .. " · " .. F.iconStatus() .. " · " ..
             (F.locked() and T("脱战后更新","Updates after combat") or F.hint or
                 string.format(T("%d 个分段","Segments: %d"), #F.history-(F.unlinked and 1 or 0))))
         if not F.locked() and F.unlinked and not F.hint then
@@ -240,7 +253,7 @@ SlashCmdList.FOREVERLENS = function(msg)
         end
     else
         F.say(T("/fl 开关面板   /fl home 全部场次   /fl settings 设置   /fl demo 示例","/fl Toggle panel   /fl home All fights   /fl settings Settings   /fl demo Sample"))
-        F.say("/fl bis   /fl talents")
+        F.say("/fl enemies   /fl mana   /fl bis   /fl talents")
         F.say(T("/fl loot [装备或首领]   /fl guide [首领]","/fl loot [item or boss]   /fl guide [boss]"))
         F.say(T("/fl status 日志状态   /fl log on|off 自动记录   /fl logs 日志文件","/fl status Log status   /fl log on|off Auto logging   /fl logs Log files"))
         F.say(T("/fl theme 配色   /fl icon 小地图按钮   /fl reset 重置窗口","/fl theme Light or dark   /fl icon Minimap icon   /fl reset Reset window"))

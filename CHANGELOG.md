@@ -1,5 +1,17 @@
 # Changelog · 更新记录
 
+## 1.4.0 · 2026-12-25 · Local playtest / 本地测试版
+
+- **In-game reports** now include enemy damage taken. Use `/fl enemies` after combat and select a target for the available sources or abilities. New characters start with the minimap launcher enabled. Existing settings are preserved. Use `/fl icon on` to restore it.
+- **Mana gains** ranks recipients by recorded gains and shows overflow separately. Select a source, expand its ticks, replay the moment or export CSV. Spirit regeneration estimates for Innervate and Blue Dragon stay outside the totals.
+- **Copy to addon** takes the current fight from the desktop or offline report to `/fl mana`. Paste it out of combat. The imported fight is independent of the game meter and is cleared on reload or logout.
+
+### 中文说明
+
+- **怪物承伤**可在战后用 `/fl enemies` 直接查看。桌面端还能拆分同种怪物，按成员展开技能，并追到首次命中的回放。新角色默认显示小地图按钮，老角色沿用原设置，输入 `/fl icon on` 可以找回。
+- **回蓝排行**按成员实际获得的法力排序，单列溢出。支持按来源重排、逐次回放和 CSV 导出。激活与蓝龙的精神回蓝估算单列，不加入实测总量。
+- **复制到插件**会复制当前整场战斗的回蓝汇总。在游戏里脱战后打开 `/fl mana` 粘贴，重载或退出后清除。旧战报未保存明细时，需要重新导入原日志。
+
 ## 1.3.2 · 2026-12-24 · Enlarged 3D boss viewer & full portrait coverage / 首领 3D 大图查看与模型全覆盖
 
 - **Interactive 3D boss viewer**: Journal portraits are now larger across both the addon and desktop. Click the portrait beside any boss’s name to rotate, zoom, and reset with a right-click; closing the preview puts you right back on the same page.

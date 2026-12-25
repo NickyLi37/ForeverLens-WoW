@@ -8,6 +8,10 @@ The same suites run on an Apple silicon Mac. See [macOS (Apple silicon)](#macos-
 
 ## Standard sequence · 常规测试顺序
 
+For the 1.4.0 playtest, `tests/mana.test.ts` checks mana accounting, Spirit estimates, encounter boundaries, anonymization, archive upgrades and per-spawn damage. The addon suite covers missing and protected fields, launchers, import validation, filters and combat restrictions. Desktop smoke exercises a real clipboard round trip with the sample and restores the clipboard. All fixtures are synthetic.
+
+实机验收时，分别用新角色和保留旧设置的角色测试小地图按钮、收纳栏和 `/fl icon on`。打完一波海山小怪或首领后，将 `/fl enemies` 的总量和明细与同分段游戏统计对照。记录一场有药水、套装触发和激活的战斗，脱战后复制到 `/fl mana`，核对场次、溢出、单项排行、匿名、重载清除。蓝龙需另有实际触发才能确认该客户端的技能编号与记录方式。模拟结果不替代这些实机检查。
+
 ```powershell
 $env:FOREVERLENS_PROFILE = 'full'
 npm.cmd ci

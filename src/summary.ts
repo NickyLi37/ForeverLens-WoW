@@ -14,7 +14,11 @@ export function reportLocation(fights: Fight[], hash: string) {
   const matches = fights.filter((f) => f.started === started)
   if (matches.length !== 1) return
   const f = matches[0]
-  if (view === 'supplies') {
+  if (view === 'enemies') {
+    if (params.has('member')) return
+    return { id: f.id, view: 'summary', section: view, who: undefined, time: undefined } as const
+  }
+  if (view === 'supplies' || view === 'mana') {
     const raw = params.get('member')
     let who: string | undefined
     if (raw !== null) {
@@ -22,7 +26,7 @@ export function reportLocation(fights: Fight[], hash: string) {
       who = f.actors.filter((a) => a.kind === 'player')[Number(raw) - 1]?.id
       if (!who) return
     }
-    return { id: f.id, view: 'summary', section: 'supplies', who, time: undefined } as const
+    return { id: f.id, view: 'summary', section: view, who, time: undefined } as const
   }
   if (
     view !== 'night' &&
@@ -137,22 +141,37 @@ export type DamageTarget = {
 
 /** Group repeated spawns, without merging a boss and an add that share a name. */
 export function damageTargets(f: Fight, r: Roster, to = f.duration) {
+  return targets(f, r, to)
+}
+
+/** Only enemies, never a player under mind control. Spawn order follows the
+ * first recorded hit, even if a later spawn ultimately took more damage. */
+export function monsterTargets(f: Fight, r: Roster, individual = false) {
+  const ids = new Set(f.actors.filter((a) =>
+    (a.kind === 'boss' || a.kind === 'enemy') && !a.id.startsWith('Player-')).map((a) => a.id))
+  return targets(f, r, f.duration, ids, individual)
+}
+
+function targets(f: Fight, r: Roster, to: number, only?: Set<string>, individual = false) {
   const groups = new Map<string, DamageTarget>()
   const byId = new Map<string, DamageTarget>()
+  const spawns = new Map<string, number>()
   let total = 0
   for (const e of f.events) {
     if (e.t > to) break
     // A fully absorbed hit still contributes to the hit/crit denominator.
     // An instant-kill marker has no damage roll at all.
-    if (!e.damage || e.amount == null || e.extra === '即死') continue
+    if (!e.damage || e.amount == null || e.extra === '即死' || (only && !only.has(e.dst))) continue
     let target = byId.get(e.dst)
     if (!target) {
       const npc = /^(?:Creature|Vehicle)-/.test(e.dst) && e.dst.split('-')[5]
       const boss = r.isBoss(e.dst)
-      const key = (boss ? 'boss:' : 'add:') + (npc || r.actors.get(e.dst)?.name || e.dst)
+      const group = (boss ? 'boss:' : 'add:') + (npc || r.actors.get(e.dst)?.name || e.dst)
+      const key = individual ? e.dst : group
+      if (individual) spawns.set(group, (spawns.get(group) ?? 0) + 1)
       target = groups.get(key) || {
         key,
-        name: r.name(e.dst),
+        name: r.name(e.dst) + (individual ? ' #' + spawns.get(group) : ''),
         boss,
         ids: new Set(),
         total: 0,

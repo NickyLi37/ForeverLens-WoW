@@ -2,6 +2,24 @@
 
 **English** · Flask coverage separates direct pull snapshots from prior aura evidence, marked `≈`. A successful cast is counted once. It is never sufficient by itself to prove coverage. Most items have a 30-second pre-pull window. Flasks can be traced up to two hours within a continuous recording. A log gap or a new file resets the inference. CSV exports follow the current filters and keep opening evidence at pull time. Reimport older logs to backfill missing fields. See [the parser](../src/parser.ts), [supply tracking](../src/supplies.ts), and [review rules](REVIEW.md).
 
+## 怪物承伤
+
+游戏内从[脱战统计接口](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/DamageMeterDocumentation.lua)读取当前分段的 `EnemyDamageTaken`，保留客户端给出的怪物行。玩家、友方、身份冲突和受限字段不会被当成怪物。明细按客户端可读的伤害来源或技能展示，二者不相加。记录残缺时隐藏总占比。不同客户端可能只给总量。
+
+桌面端按当前战斗中归属团队成员的有效伤害统计，过量部分已经扣除，打盾部分计入总量并单列。宠物伤害归主人，敌对玩家不进入怪物榜。同种怪物按 NPC 编号汇总，首领和小怪分开，缺编号时按名字。勾选「同种怪物逐只查看」后，编号按本场首次命中顺序排列。战斗里只要有一个受击目标就能打开。客户端与日志的分段和宠物归属可能不同。
+
+## 回蓝排行
+
+按单场战斗、受益人和技能编号统计日志 v22 的 `SPELL_ENERGIZE`、`SPELL_PERIODIC_ENERGIZE`。只取法力值类型 0 和团队成员。实际获得与溢出使用日志的两个独立字段。完全溢出的效果保留次数，获得量记作零。施放记录、自然回蓝、其他资源和蓝条采样差值都不加入。重复记录的自用药水、符文或法力宝石在同一毫秒只算一次，同毫秒的多次被动触发保留。这里的次数是资源事件次数，消耗品页另按使用次数统计。
+
+- 展开一项查看每次回蓝的时间、来源单位、实际回蓝与溢出。下拉菜单按该来源重新排行，右侧仍展示所选成员的全部来源。导出 CSV 和复制到插件都覆盖整场，使用当前可见的角色名或编号。
+- 「刹那洞见」由多个套装共用。开战装备快照只匹配一组门槛时，才附上对应套装和件数，例如[坚贞 4 件](https://foreverdb.net/set/1675)或[虔诚 5 件](https://foreverdb.net/set/182)。缺少证据时保留技能名。
+- [激活](https://foreverdb.net/spell/29166)和[蓝龙光环](https://foreverdiff.com/spells/aura-of-the-blue-dragon/)通常没有独立的逐次回蓝数值。按日志列出观察到的增益开始次数和覆盖时长。只看见移除时不补次数，边界不全时用近似时长。若同技能有直接回蓝事件，只计实际事件。
+- 金色区间只估算额外的精神回蓝，未扣除满蓝损失。令开战精神为 S、覆盖秒数为 d，采用[无限服精神回复公式](https://www.askmrrobot.com/forever/mechanics/spirit-mana-regeneration) R(S) = min(S / 4, 6.25 + S / 8)，单位为每秒法力。c 为依据开战天赋和已知装备确定的施法中保留比例，缺少证据时取 0 以放宽区间。激活的模型区间为 4 × R(S) × d 至 (5 − c) × R(S) × d。只有蓝龙 23684 的 150 点精神增益采用 c × ΔR × d 至 ΔR × d，ΔR = R(S + 150) − R(S)。同名的其他机制只列持续时间。
+- 估算不推断施法节奏、逐跳相位、临时属性变化或额外的五秒回蓝。缺少开战精神、边界不全、已知增益重叠等情况下，省略估算。只有增益记录的成员显示横线。上述估算不会加入总量、单项排名或实测 CSV 列。
+
+游戏内粘贴的 `FLM1` 只含场次标签、开始时分秒、时长、示例标记、显示名、职业和来源汇总，不含文件路径、角色 GUID、逐行日志或可执行脚本。上限为 40 人、每人 80 项、整段 32,000 字节。超限不截断，可在桌面端查看或导出 CSV。详见[导入方式](ADDON.md)。
+
 ## 用内置演示快速体验
 
 1. 在演示主页直接打开「消耗品」。合剂显示 7 / 10，其中开战快照确认 6 人，另有 1 人由战前光环推定。点「推定」再搜「自然轻功合剂」或 `#1293741`，即可找到猎人在开怪前 47 秒使用的自然侵攻合剂。点「合剂施放」只看这次使用。清除筛选，点「合剂」卡片查看另 3 名有快照但未见记录的成员。
