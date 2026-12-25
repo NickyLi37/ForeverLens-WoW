@@ -8,9 +8,14 @@ The same suites run on an Apple silicon Mac. See [macOS (Apple silicon)](#macos-
 
 ## Standard sequence · 常规测试顺序
 
-For the 1.4.0 playtest, `tests/mana.test.ts` checks mana accounting, Spirit estimates, encounter boundaries, anonymization, archive upgrades and per-spawn damage. The addon suite covers missing and protected fields, launchers, import validation, filters and combat restrictions. Desktop smoke exercises a real clipboard round trip with the sample and restores the clipboard. All fixtures are synthetic.
+For the 1.4.1 playtest, `tests/mana.test.ts` checks mana accounting, Spirit estimates, encounter boundaries, anonymization, archive upgrades and per-spawn damage. The addon suite simulates personal tracking with and without public mana, buffs or a meter. It checks item cooldowns, competing uses, clipped buffs, self vs. outgoing Innervate, unknown procs, a 40-pull history and isolation from imports. Desktop smoke exercises a real clipboard round trip with the sample and restores the clipboard. All fixtures are synthetic.
 
-实机验收时，分别用新角色和保留旧设置的角色测试小地图按钮、收纳栏和 `/fl icon on`。打完一波海山小怪或首领后，将 `/fl enemies` 的总量和明细与同分段游戏统计对照。记录一场有药水、套装触发和激活的战斗，脱战后复制到 `/fl mana`，核对场次、溢出、单项排行、匿名、重载清除。蓝龙需另有实际触发才能确认该客户端的技能编号与记录方式。模拟结果不替代这些实机检查。
+实机验收时，分别用新角色和保留旧设置的角色测试小地图按钮、收纳栏和 `/fl icon on`。打完一波海山小怪或首领后，将 `/fl enemies` 的总量和明细与同分段游戏统计对照。回蓝还需以下实机检查。
+
+1. 不开桌面端，用有蓝条的角色打一场首领，中途喝大蓝。脱战后点速览卡「我的回蓝」，核对使用时间与次数。关掉速览后再试 `/fl mana`。不应要求粘贴或开战斗日志。
+2. 连续打两场同名首领，分别试符文、法力宝石、自用激活和给他人激活。核对记录分场，后者不应算给自己。检查满蓝溢出时仍标注理论值。看不到蓝龙或坚贞 4 件的触发时，应标「已装备」并留空。
+3. 另录一场日志，对照同一场的 `SPELL_CAST_SUCCESS`、`SPELL_ENERGIZE`、增益覆盖和溢出。记录客户端版本、可读来源和缺项。内置示例和模拟施法都不能证明实机可见性。
+4. 从桌面端导入到 `/fl mana team`，核对单项排名、匿名和溢出。切换到 `/fl mana me` 确认个人页独立。重载后两页均应清空。
 
 ```powershell
 $env:FOREVERLENS_PROFILE = 'full'

@@ -38,6 +38,7 @@ SCENES = {
     "damage": 'F.open("DamageDone")',
     "enemies": 'F.open("EnemyDamageTaken")',
     "mana": 'F.open("mana")',
+    "personal": 'click(F.pages.mana.frame.modes.items[1])',
     "healing": 'F.open("HealingDone")',
     "avoidable": 'F.open("AvoidableDamageTaken")',
     "actions": 'F.open("Interrupts")',
@@ -94,6 +95,10 @@ SCENES = {
     "picker": FIGHTS + 'F.open("picker")',
     "glance": ROSTER + """
         F.ui.root:Hide()
+        local m = manaSurface()
+        m.gear={[1]=226947,[3]=226951,[5]=226945,[7]=226946,[13]=19288}
+        m.buffs[25894]={spellId=25894,duration=3600,expirationTime=Clock+3500}
+        fire("UNIT_STATS","player")
         local boss = F.encounters[3341]
         start(boss.name)
         session(8, boss.name, 214, 20)
@@ -120,13 +125,22 @@ SCENES = {
             data.combatSources = kept
         end
         Recaps[3][1].spellName = F.T("星辰坠落", "Starfall")
-        advance(214)
+        advance(44); manaCast(17531)
+        advance(33); manaCast(27869)
+        advance(94); manaCast(17531)
+        advance(43)
         finish(boss.name, 1)
         advance(3)
-        assert(F.ui.glance.shown)
+        assert(F.ui.glance.shown and F.ui.glance.mana.shown)
+    """,
+    "observed": """
+        click(F.ui.glance.mana)
+        local p=F.pages.mana.frame.mine.selected
+        assert(p.hidden and p.rows[1].count==2 and #p.rows==5 and not p.rows[5].low)
     """,
     # A five-player dungeon kill, by far the most common group.
     "five": """
+        F.ui.root:Hide()
         F.hideGlance()
         Zone, InstanceID = "party", 329
         local boss = F.encounters[484]

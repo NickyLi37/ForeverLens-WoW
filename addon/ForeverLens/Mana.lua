@@ -1,5 +1,5 @@
--- The native meter has no mana events. View one explicit clipboard summary
--- independently of its sessions. Nothing from it goes into SavedVariables.
+-- Automatic personal records and optional imported team data stay separate.
+-- Neither report goes into SavedVariables or depends on the native meter.
 local _, F = ...
 if not F.active then return end
 local T, K = F.T, F.kit
@@ -139,14 +139,166 @@ local function selectRow(b)
     v.selected, v.detailOffset = b.index, 0
     F.draw()
 end
+-- Boss history and personal estimates are a separate view. A manual team
+-- import never overwrites a boss pull and no estimate enters a team sum.
+local M = F.personalMana
+local mySize, sourceSize = 8,8
+local function personalView(parent)
+    local v=K.frame("Frame",parent,0,78,820,410)
+    v.list=K.panel(v,0,0,259,338,"panel","line")
+    v.detail=K.panel(v,270,0,550,338,"panel","line")
+    v.fights,v.sources={},{}
+    v.top,v.skip=0,0
+    v.heading=K.text(v.list,12,4,235,24,T("首领战","Boss fights"),12,"secondary")
+    K.line(v.list,1,32,257)
+    v.scroll=K.thumb(v.list,254,34,300)
+    for i=1,mySize do
+        local b=K.button(v.list,2,34+(i-1)*38,250,37,"",function(b)
+            if not b.fight then return end
+            if F.demo then v.sample=b.fight else M.selected=b.fight end
+            F.draw()
+        end,nil,"plain")
+        v.fights[i]=b
+        b.band=K.block(b,0,0,250,37,"accent","BACKGROUND",.14)
+        b.line=K.block(b,0,0,3,37,"accent","ARTWORK")
+        b.name=K.elide(K.text(b,10,1,181,18,"",13))
+        b.when=K.text(b,10,19,161,16,"",11,"muted")
+        b.result=K.elide(K.text(b,174,19,69,16,"",11,"muted","RIGHT"))
+        b.duration=K.text(b,194,1,49,18,"",11,"secondary","RIGHT")
+    end
+    K.wheel(v.list,function(delta)
+        v.top=K.clamp(v.top+delta*2,mySize,#v.history)
+        F.draw()
+    end)
+    local d=v.detail
+    K.text(d,12,4,183,24,T("回蓝来源","Mana source"),12,"secondary")
+    K.text(d,198,4,58,24,T("次数","Count"),12,"secondary","RIGHT")
+    K.text(d,258,4,76,24,T("持续","Uptime"),12,"secondary","RIGHT")
+    v.column=K.text(d,336,4,90,24,"",12,"secondary","RIGHT")
+    K.text(d,430,4,108,24,T("理论回蓝","Potential"),12,"gold","RIGHT")
+    K.line(d,1,32,548)
+    v.track=K.thumb(d,545,34,300)
+    for i=1,sourceSize do
+        local b=K.button(d,2,34+(i-1)*38,542,37,"",function() end,nil,"plain")
+        v.sources[i]=b
+        b.tipSide="ANCHOR_LEFT"
+        b.name=K.elide(K.text(b,10,1,184,29,"",13))
+        b.count=K.text(b,196,1,58,29,"",12,"secondary","RIGHT")
+        b.time=K.text(b,256,1,76,29,"",12,"secondary","RIGHT")
+        b.net=K.text(b,334,1,90,29,"",12,"power","RIGHT")
+        b.range=K.elide(K.text(b,428,1,108,29,"",13,"gold","RIGHT"))
+        b.bar=K.block(b,10,31,1,2,"gold","ARTWORK")
+    end
+    K.wheel(d,function(delta)
+        if not v.selected then return end
+        v.skip=K.clamp(v.skip+delta*2,sourceSize,#v.selected.rows)
+        F.draw()
+    end)
+    v.empty=K.text(d,30,98,490,126,
+        T("未观察到可辨认的回蓝来源。部分被动触发和他人施加的增益可能不可见。","No identifiable gains. Some procs and buffs from others may be hidden."),
+        14,"secondary","CENTER",true)
+    v.intro=K.text(v,70,78,680,174,
+        T("下一场首领战会自动记录个人回蓝。脱战后点速览卡的「我的回蓝」，或输入 /fl mana。无需打开桌面端。","Personal tracking starts at the next boss pull. After combat, open My mana on the summary card or use /fl mana. No desktop app needed."),
+        15,"secondary","CENTER",true)
+    v.note=K.text(v,0,342,820,30,
+        T("金色为理论值，未扣溢出。次数前的 ≈ 表示根据物品消耗和冷却推算。","Gold shows potential mana before overflow. ≈ counts are inferred from item use and cooldowns."),
+        12,"secondary","LEFT",true)
+    v.status=K.text(v,0,373,820,34,"",12,"muted","LEFT",true)
+    return v
+end
+local function evidence(s)
+    if s.count==0 and not s.seconds then return T("已装备","Equipped") end
+    if s.inferred then return T("物品消耗","Item used") end
+    if s.seconds and not s.expected then return T("增益","Buff") end
+    if s.id==450554 or s.id==20353 or s.id==23684 then return T("触发","Proc") end
+    return T("施法","Cast")
+end
+local function drawPersonal(parent,locked)
+    local v=parent.mine
+    local history=M.fights
+    if F.demo then history=F.current and F.current.personal or {} end
+    local fight
+    if F.demo then fight=v.sample or history[1] else fight=M.selected or history[1] end
+    if v.history~=history or v.first~=history[1] then
+        v.history,v.first,v.top=history,history[1],0
+        if F.demo then v.sample=nil;fight=history[1] end
+    end
+    if v.selected~=fight then v.selected,v.skip=fight,0 end
+    parent.title:SetText(fight and (fight.name.."  ·  "..(fight.clock or "—").."  ·  "..F.time(fight.duration)) or T("我的回蓝","My mana"))
+    K.say(parent.caption, F.demo and T("示例数据","Sample data") or locked and T("脱战后更新","Updates after combat")
+        or T("自动记录 · 本次登录","Automatic · this session"),"secondary")
+    v.list:SetShown(fight~=nil)
+    v.detail:SetShown(fight~=nil)
+    v.intro:SetShown(not fight)
+    v.note:SetShown(fight~=nil)
+    v.status:SetShown(fight~=nil)
+    if not fight then return end
+    v.heading:SetText(T("首领战","Boss fights").."  ·  "..#history)
+    for i,b in ipairs(v.fights) do
+        local f=history[v.top+i]
+        b.fight=f
+        b:SetShown(f~=nil)
+        if f then
+            b.band:SetShown(f==fight)
+            b.line:SetShown(f==fight)
+            b.name:SetText(f.name)
+            b.when:SetText(f.clock or "—")
+            b.duration:SetText(F.time(f.duration))
+            K.say(b.result,F.outcome(f))
+            b.tip=f.name.."  ·  "..(f.clock or "—")
+        end
+    end
+    K.slide(v.scroll,v.top,mySize,#history)
+    local rows=fight.rows
+    local showNet=false
+    for _,row in ipairs(rows) do if row.net then showNet=true;break end end
+    v.column:SetText(showNet and T("同期净增","Net rise") or T("记录依据","Evidence"))
+    v.empty:SetShown(#rows==0)
+    for i,b in ipairs(v.sources) do
+        local s=rows[v.skip+i]
+        b:SetShown(s~=nil)
+        if s then
+            local label=M.label(s,fight)
+            local potential=s.low and (s.low==s.high and F.whole(s.low) or F.whole(s.low).."–"..F.whole(s.high)) or "—"
+            K.say(b.name,label,s.count==0 and not s.seconds and "muted" or "text")
+            b.count:SetText(s.count>0 and ((s.inferred and "≈" or "")..s.count) or "—")
+            b.time:SetText(s.seconds and ((s.expected and "≈" or "")..string.format("%.1fs",s.seconds)) or "—")
+            local basis=evidence(s)
+            K.say(b.net,showNet and (s.net and F.whole(s.net) or "—") or basis,showNet and "power" or "secondary")
+            b.range:SetText(potential)
+            b.bar:SetShown(s.high and s.high>0 or false)
+            if s.high and s.high>0 then b.bar:SetWidth(math.max(1,180*s.high/rows[1].high)) end
+            b.tip=label.."  #"..s.id.."  ·  "..basis
+            if s.times then
+                b.tip=b.tip.."\n"..table.concat(s.times,"  ·  ")..(s.count>#s.times and "  …" or "")
+            end
+            if s.count==0 and not s.seconds then
+                b.tip=b.tip.."\n"..T("已装备，未观察到触发。","Equipped. No proc observed.")
+            elseif s.seconds then
+                b.tip=b.tip.."\n"..T("按增益覆盖估算，≈ 时长来自施法记录。","Based on buff uptime. ≈ duration comes from a cast.")
+            end
+        end
+    end
+    K.slide(v.track,v.skip,sourceSize,#rows)
+    v.status:SetText(fight.partial and T("记录不完整","Partial record") or fight.hidden
+        and T("蓝量受限，无法核实实得。部分触发可能不可见，横线不代表零。","Mana is restricted. Actual gains and some procs are unavailable. A dash does not mean zero.")
+        or T("同期净增是使用前后观察到的蓝量变化，可能包含其他回复。横线表示无法确认。","Net rises around a use may include other gains. A dash means unknown."))
+end
+
 function page.create(parent)
     local v = K.frame("Frame", parent, 0, 0, K.width, K.stage)
     rank(v)
     v.banner = K.panel(v, 0, 0, 820, 69, "panel", "line")
-    v.title = K.elide(K.text(v.banner, 14, 8, 490, 22, "", 16))
-    v.caption = K.elide(K.text(v.banner, 14, 34, 790, 22, "", 12, "secondary"))
-    v.all = K.button(v.banner, 510, 8, 128, 24, T("全部","All"), function() rank(v); F.draw() end, nil, "control")
-    v.clear = K.button(v.banner, 648, 8, 158, 24, "", function()
+    v.modes=K.segment(v.banner,12,7,25,{T("我的回蓝","My mana"),T("团队导入","Team import")},function(i)
+        if F.demo then page.demoSelf=i==1 else M.auto=i==1 end
+        if i==1 then clearInput(v); v.error=nil end
+        F.draw()
+    end)
+    local start=v.modes.width+26
+    v.caption = K.elide(K.text(v.banner, start, 8, 804-start, 23, "", 12, "secondary"))
+    v.title = K.elide(K.text(v.banner, 14, 36, 490, 25, "", 16))
+    v.all = K.button(v.banner, 510, 36, 128, 24, T("全部","All"), function() rank(v); F.draw() end, nil, "control")
+    v.clear = K.button(v.banner, 648, 36, 158, 24, "", function()
         if F.demo then F.leaveDemo(); F.open("Overview"); return end
         v.imported, v.error = nil, nil
         clearInput(v)
@@ -252,6 +404,23 @@ local function paint(d, data, row, offset, source)
     K.slide(d.thumb, offset, rightSize, #row.entries)
 end
 function page.render(v, locked)
+    if not F.demo and M.auto==nil and not locked then M.auto=M.available() end
+    local mine=M.auto
+    if F.demo then mine=page.demoSelf==true end
+    K.choose(v.modes,mine and 1 or 2)
+    if mine and not v.mine then v.mine=personalView(v) end
+    if v.mine then v.mine:SetShown(mine==true) end
+    if mine then
+        for _,part in ipairs({v.empty,v.board,v.clear,v.all,v.box,v.load,v.note}) do part:Hide() end
+        if F.demo then
+            v.clear.caption:SetText(T("退出示例","Close sample"))
+            v.clear:Show()
+        end
+        if locked then clearInput(v) end
+        drawPersonal(v,locked)
+        return
+    end
+    v.note:Show()
     local data = v.imported
     if F.demo then data = F.current and F.current.mana end
     if data~=v.data then v.data = data; rank(v) end
@@ -270,7 +439,7 @@ function page.render(v, locked)
     K.say(v.note, note, v.error and "red" or "muted")
     if not data then
         v.title:SetText(T("回蓝排行","Mana gains"))
-        v.caption:SetText(T("游戏不提供回蓝明细，需从战斗日志导入。","The game does not supply mana details. Import them from a combat log."))
+        v.caption:SetText(T("整队回蓝和溢出需从日志导入。","Import a log for team gains and overflow."))
         return
     end
     v.title:SetText(data.name.."  ·  "..data.clock.."  ·  "..F.time(data.duration))

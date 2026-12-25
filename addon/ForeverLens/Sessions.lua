@@ -190,12 +190,13 @@ function F.startEncounter(id, name, _, size)
         size = F.number(size), started = GetTime(), before = before, late = math.max(0, late),
     }
     F.pending, F.unlinked = nil, nil
+    F.personalMana.begin(F.encounter)
 end
 function F.endEncounter(id, name, _, size, success)
     local old = F.encounter
     F.encounter = nil
     id, success = F.number(id), F.number(success)
-    if not id or (success ~= 0 and success ~= 1) then return end
+    if not id or (success ~= 0 and success ~= 1) then F.personalMana.cancel(); return end
     local paired = old and old.encounter == id
     local p = {
         encounter = id, name = F.text(name) or (paired and old.name) or T("首领", "Boss"),
@@ -206,6 +207,7 @@ function F.endEncounter(id, name, _, size, success)
         finished = GetTime(), at = F.text(F.call(date, "%H:%M")),
     }
     F.pending = p
+    F.personalMana.finish(paired and p)
     p.segment = claim(p)
     if not p.segment then waiting = waiting+1 end
 end
@@ -323,6 +325,7 @@ function F.loadReport()
     if snap then F.current, F.cache[item.id] = snap, snap end
 end
 function F.showDemo()
+    F.pages.mana.demoSelf=nil
     if not F.demo and F.current then
         demoReturn={id=F.current.id,tab=F.tab,focus=F.ui.focus,detail=F.ui.offsetR}
     end
@@ -354,6 +357,7 @@ local function others(item)
 end
 function F.refresh(force, fromTimer)
     if F.locked() then return end
+    F.personalMana.settle()
     local available, reason = F.available()
     local p, match = F.pending, nil
     if p then p.ready = p.ready or GetTime() end

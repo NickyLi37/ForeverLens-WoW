@@ -15,8 +15,8 @@
 ## Notes-ptBR: Relatórios de combate, guias de chefes, equipamento BiS, talentos, saque com chances e registro automático. Digite /fl.
 ## Notes-ruRU: Отчёты о боях, тактики боссов, BiS-экипировка, таланты, добыча с шансами и автозапись журнала боя. Введите /fl.
 ## Author: ForeverLens contributors
-## Version: 1.4.0
-## X-ForeverLens-Desktop: 1.4.0
+## Version: 1.4.1
+## X-ForeverLens-Desktop: 1.4.1
 ## OptionalDeps: LibStub, LibDataBroker-1.1, LibDBIcon-1.0
 ## SavedVariablesPerCharacter: ForeverLensDB
 ## IconTexture: Interface\AddOns\ForeverLens\Mark
@@ -45,6 +45,7 @@ Widgets.lua
 Panel.lua
 Report.lua
 Ranking.lua
+PersonalMana.lua
 Mana.lua
 Actions.lua
 Deaths.lua

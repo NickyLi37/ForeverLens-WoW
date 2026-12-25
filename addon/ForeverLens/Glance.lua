@@ -69,6 +69,12 @@ local function create()
     c.face = K.icon(c, 8, 6, 32)
     c.name = K.elide(K.text(c, 48, 5, 150, 18, "", 15))
     c.zone = K.elide(K.text(c, 48, 24, 226, 15, "", 12, "secondary"))
+    c.mana = K.button(c, 194, 23, 100, 19, T("我的回蓝","My mana"), function()
+        if not c.personal then return end
+        F.personalMana.selected,F.personalMana.auto=c.personal,true
+        F.open("mana")
+    end, nil, "plain")
+    K.ink(c.mana.caption,"power")
     c.result = K.pill(c, 0, 6, 16)
     c.close = K.iconButton(c, W-22, 2, 18, "close", hide)
     c.tone = K.block(c, 1, 44, 3, 34, "accent", "ARTWORK")
@@ -115,6 +121,7 @@ end
 function F.glance(p)
     if not F.glanceWanted(p) or F.locked() then return end
     if not ui.glance then create() end
+    ui.glance.personal=p.personal
     ui.glanceMode, ui.glanceReady = "DamageDone", nil
     ui.glance:Show()
     arm(15)
@@ -139,6 +146,8 @@ function F.drawGlance()
     K.put(c.name, c, 48, 5, span, 18)
     K.paintPill(c.result, result, tone, true)
     K.put(c.result, c, 56+span, 6)
+    c.mana:SetShown(c.personal~=nil)
+    K.put(c.zone,c,48,24,c.personal and 141 or 226,15)
     c.zone:SetText((zone and zone.name .. "  ·  " or "") .. F.time(s.duration))
     local ready = s.stats and true or false
     -- The countdown starts again once, when late numbers arrive.

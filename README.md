@@ -48,9 +48,11 @@ Close WoW and click **Update addon** in **Logs & shortcuts** (or update via Curs
 
 ## In-Game Addon
 
-**Local 1.4.0 playtest** · The download links above still point to 1.3.2. With the local build, type `/fl icon on` to show the minimap launcher and `/fl enemies` to see enemy damage taken after combat. On desktop, **Enemies** can separate repeated spawns and show each attacker's abilities.
+**Local 1.4.1 playtest** · The download links above still point to 1.3.2. With the local build, type `/fl icon on` to show the minimap launcher and `/fl enemies` to see enemy damage taken after combat. On desktop, **Enemies** can separate repeated spawns and show each attacker's abilities.
 
-For a mana breakdown, open a fight in the desktop or offline viewer. Under **Mana gains**, select **Copy to addon**, then paste into `/fl mana` out of combat. The summary follows the current name visibility setting. It clears on reload or logout. Recorded gains determine the ranking. Overflow and estimated Spirit gains from Innervate and Blue Dragon are shown separately.
+**My mana** records your own identifiable mana sources automatically during boss fights. Click **My mana** on the post-fight card or type `/fl mana`. The addon keeps the last 40 attempts until a reload or logout. Gold values estimate potential mana before overflow. If a proc is hidden, its amount stays unknown. No desktop app, clipboard or log file is needed.
+
+For **team** rankings based on recorded gains and overflow, open a fight in the desktop or offline viewer. Under **Mana gains**, select **Copy to addon**, then paste into `/fl mana team` out of combat. This optional import respects name visibility and stays separate from your personal records. Innervate and Blue Dragon estimates stay outside the team totals.
 
 Type `/fl demo` outside combat to explore the interface with built-in sample data (run `/fl demo` again to exit).
 

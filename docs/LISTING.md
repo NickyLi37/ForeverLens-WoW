@@ -1,6 +1,6 @@
-# ForeverLens 无限战纪 1.4.0 上架文案
+# ForeverLens 无限战纪 1.4.1 上架文案
 
-以下文案对应插件包 `ForeverLens-Addon-1.4.0.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
+以下文案对应插件包 `ForeverLens-Addon-1.4.1.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
 
 ## English
 
@@ -18,7 +18,8 @@ ForeverLens is a free, standalone addon built for World of Warcraft: Forever (1.
 
 After a pull
 - Enemy damage taken (/fl enemies) lists targets and the attackers or abilities available from the game meter.
-- Mana gains (/fl mana) shows a fight summary pasted from the optional desktop app or offline report. Select a source to rank players by that source. Paste out of combat.
+- My mana (/fl mana) automatically records the sources your character can see during boss fights. Open it on the summary card to check usage, buff uptime and potential mana before overflow. A dash means the amount is unknown.
+- Team import (/fl mana team) accepts one fight from the desktop app or offline report. Choose a source to rank players by recorded gains and check overflow.
 - Fight reports (/fl): damage, healing, damage taken, interrupts, dispels, and deaths for every pull, with a compact single-table layout for 5-man groups. Click any player for their spell breakdown.
 - Death recaps: see who dropped first, what killed them, and the hits and heals leading up to the death.
 - Glance card: a brief post-boss summary on the right of your screen showing result, first deaths, and top numbers, fading out after 15 seconds.
@@ -43,9 +44,9 @@ Type /fl demo outside combat to explore with built-in sample data.
 
 ### Changelog
 
-1.4.0 (Major update from 1.0.0)
+1.4.1 (Major update from 1.0.0)
 
-Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.4.0.zip, already tagged for patch 1.60.2 (Interface 16002). Replace your old ForeverLens folder and keep your WTF settings intact.
+Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.4.1.zip, already tagged for patch 1.60.2 (Interface 16002). Replace your old ForeverLens folder and keep your WTF settings intact.
 
 New since 1.0.0
 - Redesigned UI and reports: cleaner sidebar navigation, lead-with-what-mattered overview, compact single-table view for 5-man groups, missed key interrupt flags, detailed pre-death hit/heal bars, and fight results that survive /reload.
@@ -56,7 +57,10 @@ New since 1.0.0
 - One-click guide sharing (/fl guide): copy a short briefing or send one clean line to party, raid, or instance chat.
 - Smarter logging & fixes: built-in Advanced Combat Logging switch, 5-minute grace window after leaving an instance, preserved names after teammates leave group, and proper boss matching when the client prefixes boss names.
 
-Latest in 1.4.0
+Latest in 1.4.1
+- Check your own mana sources after a boss without leaving the game. The addon keeps up to 40 attempts until you reload or log out. Hidden procs cannot be counted reliably.
+
+In 1.4.0
 - See damage taken by each enemy and import one fight's mana rankings. Overflow and estimated regeneration stay separate from recorded gains.
 - The minimap button is on by default for new characters. Use /fl icon on to restore it on an existing character.
 
@@ -85,7 +89,8 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 
 打完首领
 - 怪物承伤（/fl enemies）按目标统计受到的伤害。点选首领或小怪可看游戏提供的攻击者或技能。
-- 回蓝排行（/fl mana）可在脱战后粘贴桌面端或离线网页里的单场汇总，选中来源就能按该项回蓝量排名。
+- 我的回蓝（/fl mana）自动记录本人可辨认的来源。脱战后点速览卡即可看次数、增益时长和理论回蓝。金色数字未扣溢出，横线表示无法确认。
+- 团队导入（/fl mana team）支持粘贴桌面端或离线网页的单场汇总，选中来源可按实际回蓝量排名并核对溢出。
 - 战报（/fl）：每场战斗的伤害、治疗、承伤、打断、驱散和阵亡一目了然，五人本自动切为紧凑总表；点任意队员可看技能占比。
 - 阵亡经过：按时间列出谁先倒、死于什么，以及倒地前每一击的掉血与治疗恢复。
 - 战后速览卡：首领战结束后在屏幕右侧弹出结果、首轮减员和前排排名，15 秒后自动收起。
@@ -110,9 +115,9 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 
 ### 版本更新
 
-1.4.0（从 1.0.0 跨版本大更新）
+1.4.1（从 1.0.0 跨版本大更新）
 
-从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.4.0.zip，并提前标注兼容下个补丁 1.60.2（16002）。退游戏后替换原 ForeverLens 文件夹即可，WTF 设置完全保留。
+从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.4.1.zip，并提前标注兼容下个补丁 1.60.2（16002）。退游戏后替换原 ForeverLens 文件夹即可，WTF 设置完全保留。
 
 相比 1.0.0 的核心升级
 - 全新战报与界面：重做侧栏与概览页，优先提示本场最关键减员，五人本自动合并为单表；新增关键读条漏断标示、阵亡前每击血条变化，首领胜负跨 /reload 保留，且队友退组后不再丢名字。
@@ -123,7 +128,10 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 - 攻略一键发队（/fl guide）：开打前可复制简明攻略，或一键发到小队、团队、副本频道。
 - 日志与识别改进：内置高级战斗日志开关，出本 5 分钟后再停不切段，修复客户端首领名前缀导致的胜负匹配问题。
 
-1.4.0 最新打磨
+1.4.1 最新打磨
+- 不用切出游戏就能看自己每场首领战的回蓝来源。本次登录保留最近 40 场，重载或退出后清除。客户端隐藏的触发无法准确统计。
+
+1.4.0 更新
 - 增加怪物承伤和单场回蓝排行。溢出与精神回蓝估算单独显示，不计入实测回蓝。
 - 新角色默认显示小地图按钮，老角色可用 /fl icon on 找回。
 
@@ -151,7 +159,8 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 專為《魔獸世界：無限》（1.60.1）打造的免費獨立外掛，不裝桌面端也能單獨使用。
 
 - 怪物承傷（/fl enemies）列出首領與小怪受到的傷害，可點選目標查看遊戲提供的攻擊者或技能。
-- 回藍排行（/fl mana）支援脫離戰鬥後貼上桌面端或離線網頁的單場統計，選取來源即可重新排名。小地圖按鈕可用 /fl icon on 恢復。
+- 我的回藍（/fl mana）自動記錄自己可辨認的回藍來源，首領戰後可直接查看。金色數字為未扣溢出的理論值，橫線表示無法確認。
+- 團隊匯入（/fl mana team）可在脫離戰鬥後貼上桌面端或離線網頁的單場統計，選取來源即可重新排名。小地圖按鈕可用 /fl icon on 恢復。
 - 戰報（/fl）：每場首領戰的傷害、治療、承傷、中斷、驅散與陣亡一目了然，五人本自動切換為單一總表；點選隊員可看技能明細，陣亡頁按時間列出倒地前的承傷與治療經過。
 - 畢業配裝（/fl bis）：九職業 28 套第一階段裝備與取得路線。脫離戰鬥後直接在自己角色上 3D 試穿整套，支援拖曳旋轉、滾輪縮放與一般／戰鬥待機切換。
 - 推薦天賦（/fl talents）：並排顯示三棵完整天賦樹的 PvE 與 PvP 51 點配置，滑鼠移上可看各級效果與前置條件，按箭頭可逐步檢視配點順序。

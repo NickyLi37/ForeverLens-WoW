@@ -1,0 +1,423 @@
+-- One local, event-driven record per boss attempt. The meter and the combat
+-- log are not inputs. Discard restricted values before using or storing them.
+local _, F = ...
+if not F.active then return end
+local T, num, call, plain = F.T, F.number, F.call, F.plain
+local M = {fights={}}
+F.personalMana = M
+local active, pending, baseline
+local events = CreateFrame("Frame")
+
+-- Spell -> carried item, low and high tooltip values (before the mana cap).
+-- See docs/DATA.md. Keep the spell as the key, even on an uncached item.
+local items = {
+    [437]={2455,140,180}, [438]={3385,280,360}, [2023]={3827,455,585},
+    [2370]={2456,90,150}, [11387]={9144,1,1875},
+    [11903]={6149,700,900}, [17530]={13443,900,1500}, [17531]={13444,1350,2250},
+    [22729]={18253,1440,1760}, [1312702]={282013}, -- 20% of maximum mana
+    [16666]={12662,900,1500,"rune"}, [27869]={20520,900,1500,"rune"},
+    [5405]={5514,375,425,"gem"}, [10052]={5513,550,650,"gem"},
+    [10057]={8007,775,925,"gem"}, [10058]={8008,1000,1200,"gem"},
+}
+local gearUses = {[18385]=14152, [15604]=11819}
+local wisdom = {[19742]=12, [19850]=18, [19852]=24, [19853]=30, [19854]=36,
+    [25894]=36, [25290]=40, [25918]=40}
+local buffs = {[29166]=20, [23684]=15, [12051]=8, [1299796]=3600, [15604]=10}
+for id in pairs(wisdom) do buffs[id]=3600 end
+-- An energize in a log need not raise a player cast event. In particular,
+-- wearing a set never establishes a proc. Missing sources remain unknown.
+local procs = {[450554]=200, [20353]=59}
+local labels = {
+    [17531]=T("特效法力药水","Major Mana Potion"),
+    [17530]=T("超强法力药水","Superior Mana Potion"),
+    [11903]=T("强效法力药水","Greater Mana Potion"),
+    [16666]=T("恶魔符文","Demonic Rune"), [27869]=T("黑暗符文","Dark Rune"),
+    [10058]=T("法力红宝石","Mana Ruby"), [450554]=T("刹那洞见","Sudden Insight"),
+    [29166]=T("激活","Innervate"), [23684]=T("蓝龙光环","Aura of the Blue Dragon"),
+    [12051]=T("唤醒","Evocation"), [20353]=T("智慧审判","Judgement of Wisdom"),
+    [25894]=T("强效智慧祝福","Greater Blessing of Wisdom"), [19854]=T("智慧祝福","Blessing of Wisdom"),
+}
+function M.label(row, fight)
+    if row.id==450554 and fight.set then return T("刹那洞见 · 坚贞 4 件","Sudden Insight · Virtuous 4pc") end
+    local itemID = gearUses[row.id] or items[row.id] and items[row.id][1]
+    local item = itemID and F.text(call(C_Item and C_Item.GetItemNameByID,itemID))
+    return item or labels[row.id] or F.spell(row.id)
+end
+
+local function permitted(which,...)
+    local fn = C_Secrets and C_Secrets[which]
+    if not fn then return true end
+    return call(fn,...)==false
+end
+local function maximum()
+    if permitted("ShouldUnitPowerMaxBeSecret","player",0) then
+        return num(call(UnitPowerMax, "player", 0))
+    end
+end
+function M.available()
+    local class = call(UnitClassBase,"player")
+    if class=="ROGUE" or class=="WARRIOR" then return false end
+    if type(UnitPowerMax)~="function" then return class~=nil end
+    local max = maximum()
+    return not max or max>0 or class=="DRUID"
+end
+local function spirit()
+    if not UnitStat or not permitted("ShouldUnitStatsBeSecret") then return end
+    local ok,_,effective = pcall(UnitStat,"player",5)
+    local n = ok and num(effective)
+    if n and n>0 and n<100000 then return n end
+end
+-- Do not ask for a restricted aura, even by its well-known spell ID.
+-- A failed query is different from a public query returning no aura.
+local function aura(id)
+    local api = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
+    if not api or not permitted("ShouldSpellAuraBeSecret",id) then return end
+    if not (C_Secrets and C_Secrets.ShouldSpellAuraBeSecret) and F.locked() then return end
+    local ok, value = pcall(api,id)
+    if not ok or (issecretvalue and issecretvalue(value)) then return end
+    if value==nil then return false end
+    if type(value)~="table" or (issecrettable and issecrettable(value)) then return end
+    local actual = num(F.read(value,"spellId"))
+    if actual~=id then return end
+    local d, ends = num(F.read(value,"duration")), num(F.read(value,"expirationTime"))
+    if not d or d<=0 or d>buffs[id]+.5 or not ends or ends<=0 then return end
+    return ends-d, ends
+end
+function M.prepare()
+    if active or F.locked() or not M.available() then return end
+    baseline = nil
+    local n = spirit()
+    if n and aura(23684)==false and aura(1299796)==false then
+        baseline = {value=n, time=GetTime()}
+    end
+end
+local function equipped()
+    local count, dragon = 0,false
+    for _,slot in ipairs({1,3,5,6,7,8,9,10,13,14}) do
+        local id = num(call(GetInventoryItemID,"player",slot))
+        -- The three variations of set 1675 share the bonus.
+        if id and id>=226945 and id<=226968 and slot<13 then count=count+1 end
+        if slot>=13 and id==19288 then dragon=true end
+    end
+    return count>=4,dragon
+end
+
+local function source(p,id)
+    local s=p.sources[id]
+    if not s then
+        s={id=id, count=0}
+        p.sources[id]=s
+    end
+    return s
+end
+local function use(p,id,at,bag)
+    local item,last=items[id],p.last[id]
+    -- A cast and a bag notification can arrive in either order. For
+    -- consumables the true cooldown is much longer than this window.
+    if item and last and math.abs(at-last.at)<3 then
+        if last.bag and not bag then last.bag=nil;last.at=at end
+        return
+    end
+    if #p.uses>=512 then p.partial=true;return end
+    local low, high = procs[id],procs[id]
+    if item then low,high=item[2],item[3] end
+    if id==18385 then low,high=375,625 end -- Robe of the Archmage
+    if id==1312702 then
+        local n=maximum()
+        if n and n>0 then low,high=math.floor(n*.2),math.ceil(n*.2) end
+    end
+    local hit={id=id,at=at,bag=bag,low=low,high=high}
+    p.uses[#p.uses+1],p.last[id]=hit,hit
+end
+-- Cooldowns can be reported just after the item count. Recheck only
+-- unresolved losses, never all the player's bags on a cooldown event.
+local function cooldowns(p,now)
+    local cd=C_Item and C_Item.GetItemCooldown or C_Container and C_Container.GetItemCooldown or GetItemCooldown
+    if not cd then return end
+    for id,at in pairs(p.losses) do
+        if now-at>2 then p.losses[id]=nil
+        else
+            local ok,start,duration,enabled=pcall(cd,items[id][1])
+            start,duration,enabled=num(start),num(duration),plain(enabled)
+            if ok and start and start>0 and start>=p.start and start<=(p.stop or now+.05) and
+                now-start<=2 and duration and duration>=10 and (enabled==1 or enabled==true) then
+                use(p,id,start,true)
+                p.losses[id]=nil
+            end
+        end
+    end
+end
+local function bags(p,now)
+    local counter = C_Item and C_Item.GetItemCount or GetItemCount
+    if not counter then return end
+    for id,info in pairs(items) do
+        local n=num(call(counter,info[1],false,false,false,false))
+        local prior=p.bags[id]
+        p.bags[id]=n
+        if n~=prior then p.losses[id]=n and prior and prior==n+1 and now or nil end
+    end
+    cooldowns(p,now)
+end
+
+-- A visible increase is still only a simultaneous net change. Do not
+-- attribute it when there are several changes or competing effects.
+local function power(p,now)
+    if p.hidden then return end
+    local current
+    if permitted("ShouldUnitPowerBeSecret","player",0) then current=num(call(UnitPower,"player",0)) end
+    if not current then p.hidden=true;p.changes={};return end
+    if p.lastPower and current~=p.lastPower then
+        if #p.changes>=2048 then p.hidden=true;p.changes={};return end
+        p.changes[#p.changes+1]={at=now,delta=current-p.lastPower,cap=current==p.max}
+    end
+    p.lastPower=current
+end
+local function netRise(p,u)
+    if p.hidden or u.bag or not u.low then return end
+    for _,other in ipairs(p.uses) do
+        if other~=u and math.abs(u.at-other.at)<=.4 then return end
+    end
+    local found
+    for _,change in ipairs(p.changes) do
+        if math.abs(change.at-u.at)<=.20 then
+            if found or change.delta<=0 or change.delta>u.high or
+                (change.delta<u.low and not change.cap) then return end
+            found=change.delta
+        end
+    end
+    return found
+end
+-- If two stacks fell on a shared cooldown, trust only a confirmed cast.
+local function ambiguous(p,u)
+    if not u.bag then return false end
+    for _,other in ipairs(p.uses) do
+        if other~=u and items[other.id] and items[other.id][4]==items[u.id][4]
+            and math.abs(u.at-other.at)<3 then return true end
+    end
+    return false
+end
+local function matchChanges(p)
+    for _,u in ipairs(p.uses) do
+        if ambiguous(p,u) then p.partial=true
+        else
+            local s=source(p,u.id)
+            s.count=s.count+1
+            if s.count<=8 then
+                s.times=s.times or {}
+                s.times[s.count]=F.time(u.at-p.start)
+            end
+            if u.bag then s.inferred=true end
+            if u.low then
+                s.low,s.high=(s.low or 0)+u.low,(s.high or 0)+u.high
+            else s.unknown=true end
+            local rise=netRise(p,u)
+            if rise then s.net=(s.net or 0)+rise else s.missing=true end
+        end
+    end
+end
+
+local function close(p,id,t)
+    local w=p.open[id]
+    if w then w.stop=math.min(w.stop,t);p.open[id]=nil end
+end
+local function window(p,id,first,last,seen)
+    if last<=p.start or p.stop and first>=p.stop then return end
+    if first<=p.start and (id==23684 or id==1299796) then p.spirit=nil end
+    -- A surviving aura can become readable again after combat. Do not
+    -- reopen a window that was already closed at death or a channel stop.
+    if p.death and first<p.death then return end
+    local old=p.open[id]
+    if old and (math.abs(old.first-first)<.45 or not seen and first<old.stop and old.seen) then
+        if seen then old.first,old.stop,old.seen=first,last,true end
+        return
+    end
+    if #p.windows>=200 then p.partial=true;return end
+    close(p,id,first)
+    local w={id=id,first=first,stop=last,seen=seen}
+    p.open[id]=w
+    p.windows[#p.windows+1]=w
+end
+local function readBuffs(p,now)
+    if not C_UnitAuras then return end
+    for id in pairs(buffs) do
+        local first, last=aura(id)
+        if first and first<=now+.1 and last>now then
+            window(p,id,first,last,true)
+        elseif first==false and p.open[id] and p.open[id].seen then close(p,id,now) end
+    end
+end
+local function spiritRate(n) return math.min(n/4,6.25+n/8) end
+local function spiritEffect(id) return id~=15604 and not wisdom[id] end
+local function windows(p)
+    for _,w in ipairs(p.windows) do
+        local a,b=math.max(w.first,p.start),math.min(w.stop,p.stop)
+        if w.id~=1299796 and b>a then
+            local s, seconds=source(p,w.id),b-a
+            s.seconds=(s.seconds or 0)+seconds
+            if w.first>=p.start-.05 then s.count=s.count+1 end
+            if not w.seen then s.expected=true end
+            if w.id==15604 then
+                -- Second Wind doubles in mountainous areas. Use both
+                -- rates because this event does not expose the terrain.
+                s.low=(s.low or 0)+math.floor(seconds)*63
+                s.high=(s.high or 0)+math.ceil(seconds)*126
+            elseif wisdom[w.id] then
+                -- Unknown tick phase. Never count two ranks at the same time.
+                local each=wisdom[w.id]
+                s.low=(s.low or 0)+math.floor(seconds/5)*each
+                s.high=(s.high or 0)+math.ceil(seconds/5)*each
+            end
+            for _,v in ipairs(p.windows) do
+                if w~=v and a<v.stop and v.first<b and
+                    (wisdom[w.id] and wisdom[v.id] or spiritEffect(w.id) and spiritEffect(v.id)) then
+                    s.overlap=true
+                end
+            end
+        end
+    end
+    for id,s in pairs(p.sources) do
+        if s.overlap then s.low,s.high=nil,nil
+        elseif s.seconds and p.spirit and (id==29166 or id==23684) then
+            local normal=spiritRate(p.spirit)
+            if id==29166 then
+                s.low,s.high=4*normal*s.seconds,5*normal*s.seconds
+            else
+                s.low,s.high=0,(spiritRate(p.spirit+150)-normal)*s.seconds
+            end
+        end
+    end
+end
+
+local function publish(p)
+    matchChanges(p)
+    windows(p)
+    -- Show an equipped source without claiming any unobserved procs.
+    if p.set then source(p,450554) end
+    if p.dragon then source(p,23684) end
+    local report={name=p.name, encounter=p.encounter, clock=p.clock, result=p.result,
+        duration=p.stop-p.start, rows={}, set=p.set, hidden=p.hidden, partial=p.partial}
+    for _,s in pairs(p.sources) do
+        if s.missing then s.net=nil end
+        if s.unknown then s.low,s.high=nil,nil end
+        if s.low then s.low,s.high=math.floor(s.low+.5),math.floor(s.high+.5) end
+        report.rows[#report.rows+1]=s
+    end
+    table.sort(report.rows,function(a,b)
+        if a.high~=b.high then return (a.high or -1)>(b.high or -1) end
+        if a.count~=b.count then return a.count>b.count end
+        return a.id<b.id
+    end)
+    table.insert(M.fights,1,report)
+    M.fights[41]=nil
+    M.latest, M.selected = report,report
+    -- Remember the exact end event for the glance card, never match by
+    -- translated name, clock, meter order or a later combat session.
+    if p.outcome then p.outcome.personal=report end
+    M.auto=true
+end
+
+local watched={"UNIT_SPELLCAST_SENT","UNIT_SPELLCAST_SUCCEEDED","UNIT_SPELLCAST_CHANNEL_STOP",
+    "UNIT_AURA","UNIT_POWER_UPDATE","UNIT_MAXPOWER","PLAYER_DEAD","BAG_UPDATE_DELAYED","BAG_UPDATE_COOLDOWN"}
+local function listen(on)
+    for _,event in ipairs(watched) do
+        if not on then pcall(events.UnregisterEvent,events,event)
+        elseif event:sub(1,5)=="UNIT_" and events.RegisterUnitEvent then
+            pcall(events.RegisterUnitEvent,events,event,"player")
+        else pcall(events.RegisterEvent,events,event) end
+    end
+end
+function M.cancel()
+    if active then listen(false) end
+    active,baseline=nil,nil
+end
+function M.begin(encounter)
+    if active then M.cancel() end
+    if pending then publish(pending);pending=nil end
+    if not encounter or not encounter.encounter or not M.available() then return end
+    local now=encounter.started
+    local p={start=now, encounter=encounter.encounter, name=encounter.name, clock=F.text(call(date,"%H:%M:%S")),
+        max=maximum(), bags={}, losses={}, uses={}, last={}, seen={}, seenCount=0, sources={}, changes={}, windows={}, open={}}
+    p.set,p.dragon=equipped()
+    p.spirit=spirit()
+    if not p.spirit and baseline and now-baseline.time<=120 then p.spirit=baseline.value end
+    baseline=nil
+    active=p
+    listen(true)
+    power(p,now)
+    bags(p,now)
+    readBuffs(p,now)
+    if p.open[23684] or p.open[1299796] then p.spirit=nil end
+end
+function M.finish(outcome)
+    local p=active
+    if not p then return end
+    M.cancel()
+    if not outcome or outcome.encounter~=p.encounter or not outcome.duration then return end
+    p.stop,p.result,p.outcome=outcome.finished,outcome.result,outcome
+    bags(p,p.stop)
+    pending=p
+end
+function M.settle()
+    if not pending or active or F.locked() then return end
+    -- If a buff remains public after the boss, its visible lifetime
+    -- can cover (part of) this pull. Never use a later bag or cast.
+    local p=pending
+    pending=nil
+    readBuffs(p,GetTime())
+    publish(p)
+    M.prepare()
+end
+-- Refresh the pre-pull baseline when a stat buff or equipment changes.
+-- No timer or per-frame samples. In combat only the attempt listens.
+if events.RegisterUnitEvent then pcall(events.RegisterUnitEvent,events,"UNIT_STATS","player") end
+events:SetScript("OnEvent",function(_,event,unit,a,b,c)
+    if event=="UNIT_STATS" then
+        if not active and plain(unit)=="player" then M.prepare() end
+        return
+    end
+    local p=active
+    if not p then return end
+    local now=GetTime()
+    if event=="BAG_UPDATE_DELAYED" then bags(p,now);return end
+    if event=="BAG_UPDATE_COOLDOWN" then cooldowns(p,now);return end
+    if event=="PLAYER_DEAD" then
+        for id in pairs(p.open) do close(p,id,now) end
+        p.sent,p.death=nil,now
+        return
+    end
+    if plain(unit)~="player" then return end
+    if event=="UNIT_POWER_UPDATE" then
+        if plain(a)=="MANA" then power(p,now) end
+    elseif event=="UNIT_MAXPOWER" then
+        if plain(a)=="MANA" and maximum()~=p.max then p.hidden=true;p.changes={} end
+    elseif event=="UNIT_AURA" then readBuffs(p,now)
+    elseif event=="UNIT_SPELLCAST_SENT" then
+        p.sent=nil
+        if num(c)==29166 then
+            local target, guid = F.text(a),F.text(b)
+            if target and guid and (target==F.text(call(UnitName,"player")) or
+                target==F.text(call(GetUnitName,"player",true))) then
+                p.sent={guid=guid,at=now}
+            end
+        end
+    elseif event=="UNIT_SPELLCAST_CHANNEL_STOP" then
+        if num(b)==12051 then close(p,12051,now) end
+    elseif event=="UNIT_SPELLCAST_SUCCEEDED" then
+        local id, guid=num(b),F.text(a)
+        if not id or not (items[id] or procs[id] or gearUses[id] or id==29166 or id==12051 or id==23684) then return end
+        if guid then
+            local key=guid..":"..id
+            if p.seen[key] then return end
+            if p.seenCount>=768 then p.partial=true;return end
+            p.seen[key],p.seenCount=true,p.seenCount+1
+        end
+        if items[id] or procs[id] or id==18385 then use(p,id,now)
+        elseif id==29166 then
+            -- A druid casting Innervate on somebody else gains nothing.
+            if p.sent and p.sent.guid==guid and now-p.sent.at<=3 then
+                window(p,id,now,now+20)
+            end
+            p.sent=nil
+        else window(p,id,now,now+buffs[id]) end
+    end
+end)

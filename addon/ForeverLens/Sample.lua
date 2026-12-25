@@ -127,16 +127,33 @@ function F.sample()
     local wisdom = "S,25894," .. T("强效智慧祝福","Greater Blessing of Wisdom")
     s.mana = F.parseMana(table.concat({
         "FLM1,"..s.name..",20:30:00,"..s.duration..",1,5",
-        "P,"..party[5][1]..",1487,5",
-        potion..",1850,0,1", wisdom..",738,42,39",
-        "S,450554,"..T("刹那洞见","Sudden Insight")..",550,50,3",
+        "P,"..party[5][1]..",1487,6",
+        potion..",1850,0,1", "S,27869,"..T("黑暗符文","Dark Rune")..",1250,0,1", wisdom..",738,18,21",
+        "S,450554,"..T("刹那洞见 · 坚贞 4 件","Sudden Insight · Virtuous 4pc")..",550,50,3",
         "B,29166,"..T("激活","Innervate")..",20.0,1,0,3000,3375",
         "B,23684,"..T("蓝龙光环","Aura of the Blue Dragon")..",15.0,1,0,141,281",
-        "P,"..party[6][1]..",1484,2", potion..",1710,105,1", wisdom..",714,66,39",
-        "P,"..party[10][1]..",1487,2", potion..",1417,283,1", wisdom..",630,150,39",
+        "P,"..party[6][1]..",1484,2", potion..",1710,105,1", wisdom..",714,42,21",
+        "P,"..party[10][1]..",1487,2", potion..",1417,283,1", wisdom..",630,126,21",
         "P,"..party[1][1]..",1482,1", potion..",1860,0,1",
-        "P,"..party[11][1]..",1484,1", wisdom..",768,12,39", "END",
+        "P,"..party[11][1]..",1484,1", wisdom..",756,0,21", "END",
     }, ";"))
+    -- Personal rows are potential gains. Keep the actual log import
+    -- above available for comparing coverage and overflow.
+    s.personal = {
+        {name=s.name, clock="20:30:00", result="wipe", duration=s.duration, set=true, hidden=true, rows={
+            {id=29166,count=1,seconds=20,low=3000,high=3750},
+            {id=17531,count=1,low=1350,high=2250},
+            {id=27869,count=1,low=900,high=1500,inferred=true},
+            {id=25894,count=0,seconds=104,low=720,high=756},
+            {id=450554,count=3,low=600,high=600},
+            {id=23684,count=1,seconds=15,low=0,high=281},
+        }},
+        {name=s.name, clock="20:23:18", result="wipe", duration=80, hidden=true, rows={
+            {id=17531,count=1,low=1350,high=2250},
+            {id=25894,count=0,seconds=80,low=576,high=576},
+            {id=23684,count=0},
+        }},
+    }
     F.review(s)
     return s
 end

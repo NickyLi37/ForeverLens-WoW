@@ -7855,3 +7855,302 @@ icons.b.parent=CreateFrame("Frame",nil,UIParent)
 icons.b:Hide()
 SlashCmdList.FOREVERLENS("icon on")
 assert(not icons.b.shown)
+
+-- CASE Personal mana uses self spells without reading restricted power, no log or meter needed
+local m=manaSurface()
+setup()
+Available=false
+F.db.auto=false
+assert(not Subscriptions.UNIT_SPELLCAST_SUCCEEDED and not Subscriptions.COMBAT_LOG_EVENT_UNFILTERED)
+start("Hydra")
+fire("UNIT_SPELLCAST_SUCCEEDED","party2","other",17531)
+fire("UNIT_SPELLCAST_SUCCEEDED",SECRET,SECRET,SECRET)
+fire("UNIT_SPELLCAST_SUCCEEDED","player",SECRET,SECRET)
+fire("UNIT_POWER_UPDATE","player",SECRET)
+fire("UNIT_AURA","player",SECRET)
+advance(2);manaCast(17531,"first");manaCast(17531,"first");manaCast(17531,"duplicate")
+advance(4);manaCast(27869)
+advance(120);manaCast(17531,"second")
+finish("Hydra",0)
+assert(not Subscriptions.UNIT_SPELLCAST_SUCCEEDED and not Subscriptions.UNIT_AURA)
+Restriction=true;advance(1)
+assert(not F.personalMana.latest)
+Restriction=false;advance(1.2)
+local f=F.personalMana.latest
+assert(f.name=="Hydra" and f.result=="wipe" and f.duration==126 and #f.rows==2 and f.hidden)
+assert(f.rows[1].id==17531 and f.rows[1].count==2 and f.rows[1].low==2700 and f.rows[1].high==4500 and not f.rows[1].net)
+assert(f.rows[2].id==27869 and f.rows[2].low==900 and f.rows[2].high==1500)
+assert(not f.changes and not f.uses and not f.guid and not F.db.mana and not F.db.personal)
+local c=F.ui.glance
+assert(c and c.shown and c.mana.shown and c.personal==f)
+click(c.mana)
+local v=F.pages.mana.frame
+assert(F.ui.view=="mana" and v.mine.shown and v.mine.selected==f and not c.shown and not v.box.shown)
+assert(v.mine.sources[1].range.text=="2700–4500" and v.mine.sources[1].net.text=="施法")
+assert(not Logging and not v.data)
+
+-- CASE Personal mana requires a new cooldown with a bag loss and never doubles casts
+local m=manaSurface()
+m.items={[13444]=5,[20520]=5,[12662]=4,[8008]=1,[13443]=2}
+setup();start("Warden");advance(2)
+m.items[20520]=4 -- loss, no cooldown
+m.cooldowns[12662]=Clock -- cooldown, no loss
+m.cooldowns[13444]=Clock;m.items[13444]=4
+m.items[8008]=0;m.cooldowns[8008]=Clock
+m.items[13443]=SECRET;m.cooldowns[13443]=SECRET
+fire("BAG_UPDATE_DELAYED")
+advance(.15);manaCast(17531)
+advance(3);manaCast(16666)
+m.items[12662]=3;m.cooldowns[12662]=Clock
+fire("BAG_UPDATE_DELAYED")
+advance(2)
+finish("Warden",1);advance(1)
+assert(#F.personalMana.latest.rows==3)
+assert(manaRow(17531).count==1 and not manaRow(17531).inferred)
+assert(manaRow(10058).inferred and manaRow(10058).high==1200)
+assert(manaRow(16666).count==1 and not manaRow(16666).inferred)
+assert(not manaRow(27869) and not manaRow(17530))
+
+-- CASE Personal mana accepts a delayed cooldown once but rejects a returned or stale item
+local m=manaSurface()
+m.items={[13444]=2,[20520]=2,[8008]=1}
+C_Container=nil
+C_Item.GetItemCooldown=function(id) return m.cooldowns[id] or 0,120,true end
+setup();start("Hydra");advance(2)
+m.items[13444]=1;m.items[20520]=1;m.items[8008]=0
+fire("BAG_UPDATE_DELAYED")
+m.items[20520]=2
+fire("BAG_UPDATE_DELAYED")
+advance(.2)
+m.cooldowns[13444]=Clock;m.cooldowns[20520]=Clock
+fire("BAG_UPDATE_COOLDOWN")
+fire("BAG_UPDATE_COOLDOWN")
+advance(3);m.cooldowns[8008]=Clock;fire("BAG_UPDATE_COOLDOWN")
+advance(1);finish("Hydra",1);advance(.6)
+assert(#F.personalMana.latest.rows==1 and manaRow(17531).count==1 and manaRow(17531).inferred)
+assert(not Subscriptions.BAG_UPDATE_COOLDOWN)
+
+-- CASE Personal mana never mistakes an outgoing Innervate or a secret target for a self buff
+local m=manaSurface()
+setup();start("Hydra");advance(1)
+fire("UNIT_SPELLCAST_SENT","player","Other","d1",29166)
+manaCast(29166,"d1")
+fire("UNIT_SPELLCAST_SENT","player",SECRET,"d2",29166)
+manaCast(29166,"d2")
+fire("UNIT_SPELLCAST_SENT","player","Caster","d3",29166)
+manaCast(29166,"wrong")
+advance(5);finish("Hydra",1);advance(1)
+assert(not manaRow(29166))
+start("Hydra");advance(1)
+fire("UNIT_SPELLCAST_SENT","player","Caster","d4",29166)
+manaCast(29166,"d4")
+advance(5);fire("PLAYER_DEAD")
+advance(15);finish("Hydra",0);advance(1)
+local inn=manaRow(29166)
+assert(inn.count==1 and inn.expected and inn.seconds==5 and inn.low==750 and inn.high==938)
+
+-- CASE Personal mana reads public buff windows, clips to each pull and excludes overlapping models
+local m=manaSurface()
+m.allowBuffs=true
+setup();start("Warden")
+advance(2)
+m.buffs[29166]={spellId=29166,duration=20,expirationTime=Clock+20}
+fire("UNIT_AURA","player",SECRET)
+fire("UNIT_AURA","player",SECRET)
+advance(20);m.buffs[29166]=nil;fire("UNIT_AURA","player")
+advance(2)
+m.buffs[23684]={spellId=23684,duration=15,expirationTime=Clock+15}
+fire("UNIT_AURA","player");manaCast(23684)
+advance(15)
+m.buffs[23684]=nil;fire("UNIT_AURA","player")
+advance(2)
+manaCast(12051);advance(2);fire("UNIT_SPELLCAST_CHANNEL_STOP","player","channel",12051)
+advance(3);finish("Warden",1);advance(1)
+local inn,blue=manaRow(29166),manaRow(23684)
+assert(inn.count==1 and not inn.expected and inn.seconds==20 and inn.low==3000 and inn.high==3750)
+assert(blue.count==1 and blue.seconds==15 and blue.low==0 and blue.high==281)
+assert(manaRow(12051).seconds==2 and not manaRow(12051).low)
+start("Warden");advance(2)
+m.buffs[29166]={spellId=29166,duration=20,expirationTime=Clock+20}
+m.buffs[23684]={spellId=23684,duration=15,expirationTime=Clock+15}
+fire("UNIT_AURA","player");advance(6);finish("Warden",1);advance(1)
+assert(manaRow(29166).seconds==6 and manaRow(23684).seconds==6)
+assert(not manaRow(29166).low and not manaRow(23684).high)
+
+-- CASE Personal mana can observe public post-fight buffs without counting an earlier or a later cast
+local m=manaSurface()
+setup()
+m.buffs[25894]={spellId=25894,duration=3600,expirationTime=Clock+3560}
+start("Hydra");advance(24)
+m.buffs[29166]={spellId=29166,duration=20,expirationTime=Clock+14}
+finish("Hydra",1)
+m.buffs[23684]={spellId=23684,duration=15,expirationTime=Clock+15.25}
+advance(1)
+local w=manaRow(25894)
+assert(w and w.count==0 and w.seconds==24 and w.low==144 and w.high==180)
+assert(manaRow(29166).seconds==6 and manaRow(29166).count==1)
+assert(not manaRow(23684))
+
+-- CASE Personal mana requires actual signals for a set or Blue Dragon and never retains actor identity
+local m=manaSurface()
+m.gear={[1]=226947,[3]=226951,[5]=226945,[7]=226946,[13]=19288}
+setup();start("Warden");advance(6);finish("Warden",0);advance(1)
+local f=F.personalMana.latest
+assert(f.set and #f.rows==2 and manaRow(450554).count==0 and not manaRow(450554).low and not manaRow(23684).low)
+assert(F.personalMana.label(manaRow(450554),f):find("坚贞 4",1,true))
+start("Warden");advance(2)
+manaCast(450554,"same");manaCast(450554,"same")
+advance(3);manaCast(450554,"new")
+advance(1);finish("Warden",1);advance(1)
+assert(manaRow(450554).low==400 and manaRow(450554).count==2)
+assert(f~=F.personalMana.latest and #F.personalMana.fights==2)
+m.gear[7]=nil;start("Warden");advance(3);manaCast(450554)
+advance(1);finish("Warden",1);advance(1)
+assert(not F.personalMana.latest.set and F.personalMana.label(manaRow(450554),F.personalMana.latest)=="刹那洞见")
+assert(not F.db.personalMana and not F.db.fights[1])
+
+-- CASE Personal mana only shows an isolated public net rise and never calls it effective gain
+local m=manaSurface()
+m.allowPower=true
+setup();start("Warden"); advance(1)
+m.power=3000;fire("UNIT_POWER_UPDATE","player","MANA")
+advance(.05);manaCast(17531)
+advance(2);manaCast(27869)
+m.power=4200;fire("UNIT_POWER_UPDATE","player","MANA")
+m.power=4236;fire("UNIT_POWER_UPDATE","player","MANA")
+advance(2);manaCast(10058)
+m.power=5000;fire("UNIT_POWER_UPDATE","player","MANA")
+advance(3);manaCast(1312702)
+advance(1);finish("Warden",1);advance(1)
+assert(not F.personalMana.latest.hidden and manaRow(17531).net==1800)
+assert(manaRow(10058).net==764 and not manaRow(27869).net)
+assert(manaRow(1312702).low==1000 and not manaRow(1312702).net)
+SlashCmdList.FOREVERLENS("mana")
+local v=F.pages.mana.frame
+assert(v.mine.column.text=="同期净增" and v.mine.sources[1].net.text=="1800" and not v.imported)
+m.power=1200
+start("Warden");advance(2)
+manaCast(17531); m.power=2900;fire("UNIT_POWER_UPDATE","player","MANA")
+advance(2);m.power=SECRET;fire("UNIT_POWER_UPDATE","player","MANA")
+advance(1);finish("Warden",1);advance(1)
+assert(F.personalMana.latest.hidden and not manaRow(17531).net)
+
+-- CASE Personal mana isolates import, demo, consecutive attempts and unpaired endings
+local m=manaSurface()
+setup()
+local cmd=SlashCmdList.FOREVERLENS
+cmd("mana")
+local v=F.pages.mana.frame
+assert(v.mine.intro.shown and not v.box.shown)
+cmd("mana team")
+v.input:SetText("FLM1,Sample,01:23:45,120,0,1;P,Recipient,1487,1;S,17531,Potion,1999,20,1;END")
+click(v.load)
+local manual=v.imported
+assert(manual and manual.total==1999 and v.board.shown)
+start("Warden");advance(3);manaCast(17531);finish("Warden",0)
+start("Warden");advance(3);manaCast(16666);finish("Warden",1)
+advance(2)
+assert(v.mine.shown and v.imported==manual and #F.personalMana.fights==2)
+assert(v.mine.selected.result=="kill" and v.mine.sources[1].range.text=="900–1500")
+click(v.mine.fights[2])
+assert(v.mine.selected.result=="wipe" and v.mine.sources[1].range.text=="1350–2250")
+click(v.modes.items[2]);assert(v.data==manual and v.board.shown)
+cmd("demo");cmd("mana")
+click(v.modes.items[1])
+assert(v.mine.selected.set and v.mine.selected~=F.personalMana.latest)
+click(v.clear);cmd("mana me")
+assert(not F.demo and v.mine.selected.result=="wipe" and v.imported==manual)
+start("Warden");advance(1);manaCast(17531)
+fire("ENCOUNTER_END",9001,"Other",242,20,0);Combat=false;fire("PLAYER_REGEN_ENABLED");advance(1)
+assert(#F.personalMana.fights==2 and not Subscriptions.UNIT_SPELLCAST_SUCCEEDED)
+
+-- CASE Personal mana never registers per-unit watchers for a non-mana character
+local m=manaSurface()
+m.max=0;m.class="WARRIOR"
+setup();start("Warden")
+assert(not Subscriptions.UNIT_AURA and not Subscriptions.BAG_UPDATE_DELAYED)
+advance(2);finish("Warden",1);advance(1)
+assert(not F.personalMana.latest and not F.ui.glance.mana.shown)
+
+-- CASE Personal mana separates simultaneous procs, repeated cast IDs and ambiguous stack losses
+local m=manaSurface()
+m.items={[13444]=5,[13443]=5,[12662]=2,[20520]=2}
+setup();start("Warden");advance(4)
+for item,n in pairs(m.items) do
+    m.items[item],m.cooldowns[item]=n-1,Clock
+end
+fire("BAG_UPDATE_DELAYED")
+advance(.1);manaCast(17531)
+advance(2);manaCast(450554,"d1");manaCast(450554,"d2");manaCast(450554,"d1")
+advance(1);finish("Warden",0);advance(.6)
+assert(F.personalMana.latest.partial and #F.personalMana.latest.rows==2)
+assert(not manaRow(17530) and not manaRow(16666) and not manaRow(27869))
+assert(manaRow(17531).count==1 and not manaRow(17531).inferred and manaRow(17531).times[1]=="00:04")
+assert(manaRow(450554).count==2 and manaRow(450554).low==400 and not manaRow(450554).last)
+SlashCmdList.FOREVERLENS("mana")
+assert(F.pages.mana.frame.mine.sources[1].tip:find("00:04",1,true))
+
+-- CASE Personal mana remembers forty pulls without a meter, scrolls and returns to the next result
+local m=manaSurface()
+setup();Available=false;F.db.notify=false;F.db.glance="off"
+for i=1,42 do
+    start("Pull "..i);advance(1);manaCast(17531)
+    finish("Pull "..i,i%2);advance(.6)
+end
+local history=F.personalMana.fights
+assert(#history==40 and history[1].name=="Pull 42" and history[40].name=="Pull 3")
+local cmd=SlashCmdList.FOREVERLENS
+cmd("mana")
+local v=F.pages.mana.frame
+for i=1,20 do wheel(v.mine.list,-1) end
+click(v.mine.fights[8])
+assert(v.mine.selected==history[40])
+cmd("mana team");assert(v.box.shown and not v.mine.shown)
+cmd("mana");assert(v.mine.shown and not v.box.shown)
+cmd("demo");cmd("mana me");assert(v.mine.shown and v.mine.selected~=history[40])
+cmd("mana team");assert(v.board.shown and v.data.demo)
+click(v.clear);cmd("mana team")
+start("Next");advance(4);finish("Next",1);advance(1)
+assert(#history==40 and v.mine.shown and v.mine.top==0 and v.mine.empty.shown)
+assert(v.mine.selected==history[1] and history[1].name=="Next" and not F.db.personalMana)
+
+-- CASE Personal mana clips equipment effects, handles shape changes and uses fresh public Spirit
+local m=manaSurface()
+m.class="DRUID";m.max=0
+setup();advance(150)
+m.spirit=300
+fire("UNIT_STATS","player")
+start("Hydra");advance(1)
+fire("UNIT_SPELLCAST_SENT","player","Caster","d1",29166)
+manaCast(29166,"d1");manaCast(15604)
+advance(5);manaCast(18385)
+advance(3);finish("Hydra",1);advance(.6)
+assert(manaRow(29166).low==1400 and manaRow(29166).high==1750)
+assert(manaRow(15604).seconds==8 and manaRow(15604).low==504 and manaRow(15604).high==1008)
+assert(manaRow(18385).count==1 and manaRow(18385).low==375 and manaRow(18385).high==625)
+assert(not manaRow(15604).overlap)
+UnitPowerMax=nil
+start("Hydra");advance(2);manaCast(1312702);manaCast(17531)
+advance(2);finish("Hydra",1);advance(1)
+assert(manaRow(1312702).count==1 and not manaRow(1312702).low and manaRow(17531).count==1)
+
+-- CASE Personal mana missing APIs and restricted data do not create spurious numbers
+local m=manaSurface()
+setup()
+C_Secrets.ShouldUnitPowerMaxBeSecret=function() return true end
+function UnitPowerMax() error("restricted") end
+C_Item.GetItemCount=function() return SECRET end
+C_Item.GetItemNameByID=function() return SECRET end
+C_UnitAuras.GetPlayerAuraBySpellID=function(id)
+    if id==29166 then return {spellId=id,duration=SECRET,expirationTime=Clock+10} end
+    if id==23684 then return SECRET end
+    if id==25894 then error("unavailable") end
+end
+m.allowBuffs=true
+start("Warden");advance(1);fire("UNIT_AURA","player")
+manaCast(1312702);manaCast(17531);fire("UNIT_MAXPOWER","player","MANA")
+advance(1);finish("Warden",1);advance(1)
+local f=F.personalMana.latest
+assert(f.hidden and #f.rows==2 and f.rows[1].id==17531 and not f.rows[2].low)
+assert(F.personalMana.label(f.rows[1],f)=="特效法力药水")
+assert(not manaRow(29166) and not manaRow(23684) and not manaRow(25894))

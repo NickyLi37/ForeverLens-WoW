@@ -36,7 +36,7 @@ local function afterCombat()
     local function settle()
         if token~=epoch or not ready or F.inCombat then return end
         -- No end was announced, and the client says that the fight is over.
-        if F.encounter and F.underway()==false then F.encounter=nil end
+        if F.encounter and F.underway()==false then F.encounter=nil; F.personalMana.cancel() end
         if F.encounter then return end
         if F.locked() then
             if retries<3 then
@@ -104,7 +104,8 @@ events:SetScript("OnEvent",function(_, event, ...)
         F.inCombat = (F.call(InCombatLockdown) or F.call(UnitAffectingCombat,"player")) and 0 or nil
         -- After a reload, what others begin from here on is not this player's fight either.
         if not F.inCombat then F.fought = F.fought or GetTime() end
-        if F.encounter and not F.underway() then F.encounter = nil end
+        if F.encounter and not F.underway() then F.encounter = nil; F.personalMana.cancel() end
+        F.personalMana.prepare()
         -- A UI reload can preserve the running client log but recreates
         -- this Lua state. Never inherit ownership across a fresh login.
         if priorOwner and F.plain(reloading)==true and F.logging()~=false and not F.ownLog then
@@ -122,6 +123,7 @@ events:SetScript("OnEvent",function(_, event, ...)
     elseif event == "LOGOUT_CANCEL" then
         F.leaving = nil
     elseif event == "PLAYER_LOGOUT" then
+        F.personalMana.cancel()
         F.endLog()
         F.db.startedBeforeReload=F.ownLog and F.logging()~=false or nil
     elseif event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then
@@ -142,6 +144,7 @@ events:SetScript("OnEvent",function(_, event, ...)
         F.draw()
     elseif event == "PLAYER_REGEN_ENABLED" then
         F.inCombat, F.fought = nil, GetTime()
+        F.personalMana.prepare()
         F.checkInstance()
         if F.iconPending then F.minimap() end
         afterCombat()
@@ -197,7 +200,14 @@ SlashCmdList.FOREVERLENS = function(msg)
     elseif cmd == "enemies" or cmd == "targets" or cmd == "怪物承伤" or cmd == "怪物承傷" then
         if not F.locked() and not F.demo then F.refresh() end
         F.open("EnemyDamageTaken")
-    elseif cmd == "mana" or cmd == "回蓝" or cmd == "回藍" then
+    elseif cmd == "mana" or cmd == "回蓝" or cmd == "回藍" or cmd=="mana me" or cmd=="mana team" then
+        local mana=F.personalMana
+        if not F.locked() then mana.settle() end
+        if F.demo then
+            if cmd=="mana me" or cmd=="mana team" then F.pages.mana.demoSelf=cmd=="mana me" end
+        elseif cmd=="mana team" then mana.auto=false
+        elseif cmd=="mana me" or mana.latest then mana.auto=true
+        elseif not F.locked() then mana.auto=mana.available() end
         F.open("mana")
     elseif cmd == "home" or cmd == "主页" or cmd == "主頁" or cmd == "raids" or cmd == "团本" or cmd == "團本"
         or cmd == "fights" or cmd == "场次" or cmd == "場次" then

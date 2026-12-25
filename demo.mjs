@@ -681,12 +681,16 @@ export function exampleBattle() {
             add(t + 736, 'SPELL_HEAL,' + source + ',1390,1390,' + (1390 - amount) + ',0,nil')
           } else add(t + 736, 'SPELL_AURA_APPLIED,' + source + ',BUFF')
         }
-        // Mana effects belong to the recipient. A buff is separate evidence.
-        for (const i of [1, 2, 4, 5, 7, 9, 14, 15]) {
-          if (i >= n || !alive(i, j) || (i + j) % 5 < 1) continue
-          const gain = (j + i * 3) % 11 ? 20 : 8
-          add(t + 741, 'SPELL_PERIODIC_ENERGIZE,' + players[2] + ',' + players[i] +
-            ',25894,"强效智慧祝福",2,' + gain + ',' + (20 - gain) + ',0,3200')
+        // Rank 25894 restores 36 mana every five seconds. Each iteration
+        // covers two seconds, so alternate between even and odd offsets.
+        if (j % 5 === 0 || j % 5 === 2) {
+          const tick = t + 741 + (j % 5 === 2 ? 1000 : 0)
+          for (const i of [1, 2, 4, 5, 7, 9, 14, 15]) {
+            if (i >= n || !alive(i, j)) continue
+            const gain = (j + i * 3) % 11 ? 36 : 24
+            add(tick, 'SPELL_PERIODIC_ENERGIZE,' + players[2] + ',' + players[i] +
+              ',25894,"强效智慧祝福",2,' + gain + ',' + (36 - gain) + ',0,3200')
+          }
         }
         if (alive(4, j) && (j === 2 || j === 8 || j === 19))
           add(t + 746, 'SPELL_ENERGIZE,' + players[4] + ',' + players[4] +

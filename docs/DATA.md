@@ -10,6 +10,23 @@
 
 ## 回蓝排行
 
+### 我的回蓝
+
+从 1.4.1 起，[个人记录](../addon/ForeverLens/PersonalMana.lua)以成对的 `ENCOUNTER_START` 和 `ENCOUNTER_END` 划分场次。只订阅本人可读的[施法、法力与增益事件](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua)，并核对消耗品的数量和冷却。脱战后结算，保留本次登录最近 40 场。没有战斗日志、统计分段或桌面端也能工作。
+
+无限服对[法力、增益和施法数据](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/SecretPredicatesDocumentation.lua)分别设限。[战斗浮字接口](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/CombatTextDocumentation.lua)也不能提供可用于归因的公开明细。插件会先检查[保密条件](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/SecretPredicateAPIDocumentation.lua)，丢弃受限字段。没有收到事件时不按触发概率补次数。
+
+| 记录依据 | 个人页如何计算 |
+| --- | --- |
+| 使用消耗品 | 本人成功使用才按技能编号计数。缺少施法事件时，背包数量减一且对应冷却刚开始才推算一次，标 `≈`。同物品施法与背包变化去重，冷却冲突时放弃不确定的推算。悬停列出前八次直接使用或触发的相对时间。 |
+| 未扣溢出的理论值 | 例如[特效法力药水](https://foreverdb.net/item/13444)每次 1350–2250，[黑暗符文](https://foreverdb.net/item/20520)和[恶魔符文](https://foreverdb.net/item/12662)每次 900–1500。[大法师之袍](https://foreverdb.net/spell/18385)每次 375–625。[复苏之风](https://www.foreverdb.app/en/forever/spells/15604/second-wind)每秒 63，山区翻倍，按覆盖时间给区间。用区间上限排序，不求实得总和。 |
+| 祝福和精神回蓝 | 只取与本场重叠的可读增益。脱战时仍有增益，可用其公开时长与到期时间回推本场覆盖。[强效智慧祝福 25894](https://foreverdb.net/spell/25894)按每 5 秒 36 点估算。给别人施放激活不计入自己。自用激活等只有施法证据时，时长标 `≈`，遇到死亡或战斗结束会截断。 |
+| 激活和蓝龙 | 使用开战时可读的精神，或最近 120 秒内的脱战精神快照。采用下文公式中 c = 0 的宽区间，缺少精神或已知同类增益重叠时不估算。蓝龙只认 23684 的 150 精神效果。唤醒仅列时长。 |
+| 套装和饰品 | [坚贞 4 件](https://foreverdb.net/set/1675)与蓝龙卡片按开战装备识别。只有本人可见的 450554 触发才按每次 200 点列出理论值。仅在日志中出现的资源事件可能完全不出现在个人页。已装备但未观察到触发时，次数和金额均为横线。 |
+| 同期净增 | 仅当法力可读，前后 0.2 秒内恰有一次与数值范围或满蓝上限相符的增长，且没有相邻来源竞争归因时显示。只要同一来源有一次无法匹配，即隐藏该项净增。净增可能包含自然回复，不能据此计算溢出。 |
+
+### 团队实得和溢出
+
 按单场战斗、受益人和技能编号统计日志 v22 的 `SPELL_ENERGIZE`、`SPELL_PERIODIC_ENERGIZE`。只取法力值类型 0 和团队成员。实际获得与溢出使用日志的两个独立字段。完全溢出的效果保留次数，获得量记作零。施放记录、自然回蓝、其他资源和蓝条采样差值都不加入。重复记录的自用药水、符文或法力宝石在同一毫秒只算一次，同毫秒的多次被动触发保留。这里的次数是资源事件次数，消耗品页另按使用次数统计。
 
 - 展开一项查看每次回蓝的时间、来源单位、实际回蓝与溢出。下拉菜单按该来源重新排行，右侧仍展示所选成员的全部来源。导出 CSV 和复制到插件都覆盖整场，使用当前可见的角色名或编号。

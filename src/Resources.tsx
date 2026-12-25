@@ -170,9 +170,9 @@ function ManaCopy({ f, r, report, demo, hidden }: {
       {!payload
         ? en ? 'Too large for the addon. Use CSV for this fight.' : '本场超出插件容量，可导出 CSV。'
         : state === 'copied'
-          ? en ? 'Copied. Paste in /fl mana after combat.' : '已复制。脱战后打开 /fl mana 粘贴。'
+          ? en ? 'Copied. Paste in /fl mana team after combat.' : '已复制。脱战后打开 /fl mana team 粘贴。'
           : state === 'manual'
-            ? en ? 'Select and copy the text below, then paste in /fl mana.' : '请复制下方文字，脱战后到 /fl mana 粘贴。'
+            ? en ? 'Select and copy the text below, then paste in /fl mana team.' : '请复制下方文字，脱战后到 /fl mana team 粘贴。'
             : hidden ? en ? 'Whole fight · names hidden' : '复制整场战斗 · 已隐藏姓名'
               : en ? 'Whole fight · includes player names' : '复制整场战斗 · 含角色名'}
     </span>

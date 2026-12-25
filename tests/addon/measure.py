@@ -187,6 +187,15 @@ open("mana")
 for _,row in ipairs(F.pages.mana.frame.board.rows) do
     if row.shown then click(row); collect("mana member") end
 end
+local mana=F.pages.mana.frame
+click(mana.modes.items[1]); collect("personal mana")
+click(mana.mine.fights[2]); collect("personal mana older pull")
+mana.mine.selected.hidden=false
+mana.mine.selected.rows[1].net=1924
+F.draw(); collect("personal mana public net")
+mana.mine.selected.rows={}
+F.draw(); collect("personal mana empty")
+click(mana.modes.items[2]); collect("team import")
 F.open("Overview")
 menus("demo")
 picker("demo")
@@ -196,6 +205,8 @@ F.open("Overview")
 -- First use, logging states, combat and an unavailable meter.
 F.leaveDemo()
 open("mana")
+click(mana.modes.items[1]); collect("personal mana first use")
+click(mana.modes.items[2]); collect("team first use")
 open("empty")
 menus("empty")
 picker("empty")
@@ -275,6 +286,8 @@ advance(1)
 local card=ui.glance
 assert(card and card.shown)
 collect("glance waiting",card)
+card.personal={}
+F.draw(); collect("glance with personal mana",card)
 session(18,priestess.name,120,20)
 advance(3)
 assert(card.shown and card.rows[1].shown)

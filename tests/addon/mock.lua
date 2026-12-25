@@ -99,6 +99,10 @@ local function object(kind, parent, name, strata)
     return t
 end
 function obj:RegisterEvent(e) Subscriptions[e] = self end
+function obj:RegisterUnitEvent(e,unit)
+    assert(e:match("^UNIT_") and unit=="player")
+    Subscriptions[e]=self
+end
 function obj:UnregisterEvent(e) if Subscriptions[e]==self then Subscriptions[e]=nil end end
 function obj:SetScript(k,fn) self.scripts[k]=fn end
 function obj:Show() self.shown=true end
@@ -276,3 +280,42 @@ function finish(name,success)
     Combat=false
     fire("PLAYER_REGEN_ENABLED")
 end
+
+-- Opt-in player surface. By default combat hides mana and auras, and
+-- asking for a restricted field fails the fixture even inside a pcall.
+function manaSurface()
+    local m={power=1200,max=5000,spirit=250,items={},cooldowns={},gear={},buffs={},class="PRIEST"}
+    function UnitClassBase(unit) assert(unit=="player");return m.class end
+    function UnitPowerMax(unit,kind) assert(unit=="player" and kind==0);return m.max end
+    function UnitName(unit) assert(unit=="player");return "Caster" end
+    function GetInventoryItemID(unit,slot) assert(unit=="player");return m.gear[slot] end
+    C_Secrets={
+        ShouldUnitPowerBeSecret=function(unit,kind) assert(unit=="player" and kind==0);return m.allowPower~=true end,
+        ShouldUnitStatsBeSecret=function() return Combat or Restriction end,
+        ShouldSpellAuraBeSecret=function() return (Combat or Restriction) and not m.allowBuffs end,
+    }
+    function UnitPower(unit,kind)
+        assert(unit=="player" and kind==0)
+        if not m.allowPower then poison() end
+        return m.power
+    end
+    function UnitStat(unit,index)
+        assert(unit=="player" and index==5)
+        if Combat or Restriction then poison() end
+        return 100,m.spirit
+    end
+    C_Item={GetItemCount=function(id,bank,uses,reagents,account)
+        assert(not (bank or uses or reagents or account))
+        return m.items[id] or 0
+    end}
+    C_Container={GetItemCooldown=function(id) return m.cooldowns[id] or 0,120,1 end}
+    C_UnitAuras={GetPlayerAuraBySpellID=function(id)
+        if C_Secrets.ShouldSpellAuraBeSecret(id) then poison() end
+        return m.buffs[id]
+    end}
+    return m
+end
+function manaRow(id,report)
+    for _,s in ipairs((report or F.personalMana.latest).rows) do if s.id==id then return s end end
+end
+function manaCast(id,guid) fire("UNIT_SPELLCAST_SUCCEEDED","player",guid or ("Cast-"..Clock),id) end

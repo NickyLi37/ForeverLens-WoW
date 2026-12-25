@@ -1,5 +1,17 @@
 # Changelog · 更新记录
 
+## 1.4.1 · 2026-12-25 · Local playtest / 本地测试版
+
+- **My mana** automatically records your own identifiable mana sources during boss attempts. After a kill or wipe, click **My mana** on the summary card or type `/fl mana`. Browse up to 40 attempts until you reload or log out. You can leave the desktop app closed.
+- **Potential** ranks sources by their upper estimate before overflow. Inspect usage times, buff uptime and the evidence for each row. An equipped trinket or set with no visible proc shows a dash. A visible net rise can include other gains.
+- **Team import** remains available at `/fl mana team` for gains and overflow recorded in the combat log. Both views keep their own data.
+
+### 中文说明
+
+- **我的回蓝**会自动记录每一场首领战中可辨认的个人回蓝来源。击杀或灭团后，点速览卡上的「我的回蓝」或输入 `/fl mana`。无需桌面端或粘贴，本次登录保留最近 40 场，重载或退出后清空。
+- **理论回蓝**按未扣溢出的估算上限排序，可查看使用时间、增益时长和记录依据。装备了蓝龙或坚贞 4 件但未观察到触发时显示横线。蓝量可读时的「同期净增」可能包含其他回复。
+- **团队导入**改用 `/fl mana team`，保留日志里的实得和溢出，与个人自动记录分开。
+
 ## 1.4.0 · 2026-12-25 · Local playtest / 本地测试版
 
 - **In-game reports** now include enemy damage taken. Use `/fl enemies` after combat and select a target for the available sources or abilities. New characters start with the minimap launcher enabled. Existing settings are preserved. Use `/fl icon on` to restore it.
