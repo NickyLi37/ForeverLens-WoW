@@ -1,5 +1,17 @@
 # Changelog · 更新记录
 
+## 1.4.2 · 2026-12-26 · Local playtest / 本地测试版
+
+- **My mana** adds up observed rises when the client exposes mana. It matches isolated changes to uses, shows how many uses matched and keeps the rest unattributed. Potential amounts now live in tooltips. The addon still records times and counts when mana is restricted.
+- **Quick review** has a Mana tab. Enable **Show mana after each boss fight** under **Logs & shortcuts** while watching the current log to see the recorder's gains and overflow after a kill or wipe. Switch to the team ranking or open the first gain in replay. The setting starts off.
+- **Buffs** show positive changes between comparable samples during known windows. These can include other sources. Neither these changes nor estimates are added to recorded gains.
+
+### 中文说明
+
+- **我的回蓝**在蓝量可读时累计蓝条回升，按时间匹配单次变化和触发，显示匹配次数和未归因量。蓝量受限时保留时间和次数，悬停可查看理论值。
+- **战后速览**新增「回蓝」。在桌面端「日志与快捷键」开启实时监控和「首领战后自动显示回蓝」，击杀或团灭后自动显示日志实得、溢出及来源。默认选中日志记录者，支持切换团队排行和回放。新开关默认关闭。
+- **增益覆盖**单列可比较的蓝量快照在增益期间的回升。该值可能包含其他回复，与耗蓝校正、精神回蓝估算一样，均不计入日志实得。
+
 ## 1.4.1 · 2026-12-25 · Local playtest / 本地测试版
 
 - **My mana** automatically records your own identifiable mana sources during boss attempts. After a kill or wipe, click **My mana** on the summary card or type `/fl mana`. Browse up to 40 attempts until you reload or log out. You can leave the desktop app closed.

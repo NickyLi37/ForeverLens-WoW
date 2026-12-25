@@ -204,10 +204,127 @@ nav {
 }
 nav button {
   flex: 1;
+  white-space: nowrap;
   height: 100%;
   border-bottom: 2px solid transparent;
   color: var(--muted);
   font-weight: 600;
+}
+nav [data-tab="mana"] {
+  flex: .76;
+}
+@media (max-width: 457px) {
+  nav button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  nav small {
+    display: none;
+  }
+}
+.quick-mana {
+  padding: 13px 12px 12px 17px;
+}
+.mana-picker, .mana-amounts, .mana-amounts > div, .mana-buffs > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mana-picker select, .mana-picker button {
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  height: 30px;
+  gap: 3px;
+}
+.mana-picker select {
+  min-width: 0;
+  flex: 1;
+  text-overflow: ellipsis;
+}
+.mana-picker :is(select, button):hover {
+  border-color: var(--accent);
+}
+.mana-picker svg {
+  width: 14px;
+  color: var(--accent);
+}
+.mana-amounts {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 13px 1px;
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.mana-amounts strong {
+  color: var(--accent);
+  font-size: clamp(20px, 5.5vw, 26px);
+  line-height: 1.15;
+}
+.mana-amounts b {
+  color: var(--text);
+  font-size: 16px;
+}
+.mana-table {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(13%, max-content) minmax(20%, max-content) minmax(18%, max-content);
+  border-block: 1px solid var(--line);
+  column-gap: 8px;
+}
+.mana-table > * {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: subgrid;
+  gap: inherit;
+  text-align: right;
+  align-items: center;
+  padding: 8px 6px;
+  font-size: 13px;
+}
+.mana-table > div {
+  color: var(--muted);
+  background: var(--panel);
+  padding-block: 6px;
+  font-size: 12px;
+}
+.mana-table button + button {
+  border-top: 1px solid var(--line);
+}
+.mana-table b {
+  color: var(--accent);
+}
+.mana-table span:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.mana-table span:last-child, .mana-table span:nth-child(2) {
+  color: var(--muted);
+}
+.mana-buffs {
+  margin-top: 12px;
+}
+.mana-buffs > div {
+  justify-content: space-between;
+  font-size: 13px;
+  margin-top: 6px;
+}
+.mana-note {
+  margin-top: 10px;
+  font-size: 12px;
+}
+@media (max-width: 436px), (max-height: 500px) {
+  .quick-mana {
+    padding: 9px 7px 9px 11px;
+  }
+  .mana-amounts {
+    padding-block: 8px;
+  }
+  .mana-table > * {
+    padding-block: 6px;
+  }
 }
 nav button[aria-pressed='true'] {
   color: var(--accent);

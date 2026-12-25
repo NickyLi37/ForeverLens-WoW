@@ -136,6 +136,7 @@ export function nameless(books: Book[]) {
     head: (book: Omit<Book, 'fights'>) => ({ ...copy(book), nameless: true as const }),
     fight(f: Fight) {
       const out = copy(f)
+      delete out.recorder
       // By id, not by spelling: two characters can share a name, and pets are named freely.
       out.actors.forEach((a, i) => {
         a.name = names.get(f.actors[i].id) ?? a.name

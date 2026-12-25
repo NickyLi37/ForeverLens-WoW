@@ -211,7 +211,7 @@ function BuffDetail({ buff, actor, r, seek }: { buff: RegenWindow; actor: Actor;
       <span title={label + ' · #' + buff.id}><ChevronRight /><AbilityIcon id={buff.id} name={buff.name} kind="buff" /><span>{label}</span></span>
       <span>{buff.triggers || '—'}</span>
       <span>{buff.incomplete && '≈'}{buff.seconds.toFixed(1)} s</span>
-      <b>{buff.estimate ? '≈' + buff.estimate.map(fmt).join('–') : '—'}</b>
+      <b>{buff.observed ? fmt(buff.observed.rise) : '—'}</b>
     </summary>
     {buff.spans.map((span, i) =>
       <div className="rs-window" key={i}>
@@ -220,6 +220,12 @@ function BuffDetail({ buff, actor, r, seek }: { buff: RegenWindow; actor: Actor;
         <span data-raw="name">{r.name(span.begin.src)}</span>
         {(span.missingStart || span.missingEnd) && <span>{en ? 'Partial window' : '起止不全'}</span>}
       </div>)}
+    {buff.observed && <p className="rs-note">{en
+      ? `Samples cover ${buff.observed.seconds.toFixed(1)}s. Positive changes include all sources and can miss gains offset by spending.`
+      : `可比较的采样覆盖 ${buff.observed.seconds.toFixed(1)} 秒。只累计蓝量上涨，含其他来源，同时耗蓝可能抵消回升。`}</p>}
+    {buff.estimate && <p className="rs-note">{en
+      ? 'Additional Spirit regen before overflow, estimated from starting Spirit and casting vs. idle time'
+      : '按开战精神和施法状态估算的额外回蓝，未扣溢出'} · ≈{buff.estimate.map(fmt).join('–')}</p>}
   </details>
 }
 
@@ -228,7 +234,7 @@ export function ManaPanel({ f, r, seek, demo, hidden, initial, back }: ReportPro
 }) {
   const en = language()
   const report = useMemo(() => manaReport(f), [f])
-  const [who, choose] = useState(initial)
+  const [who, choose] = useState(initial || f.recorder)
   const [spell, filter] = useState(0)
   const ranks = useMemo(() => manaRanking(report, spell), [report, spell])
   const row = ranks.find((x) => x.member.actor.id === who)?.member ?? ranks[0]?.member
@@ -272,6 +278,7 @@ export function ManaPanel({ f, r, seek, demo, hidden, initial, back }: ReportPro
         <section className="rs-card rs-details" key={row.actor.id}>
           <div className="rs-title">
             <h3><Person r={r} actor={row.actor} /></h3>
+            {row.actor.id === f.recorder && <span>{en ? 'Recorder' : '记录者'}</span>}
             <span>{en ? 'All sources' : '全部来源'} <b>{row.sources.length ? fmt(row.amount) : '—'}</b></span>
             <span>{en ? 'Overflow' : '溢出'} <b>{row.sources.length ? fmt(row.waste) : '—'}</b></span>
           </div>
@@ -285,12 +292,12 @@ export function ManaPanel({ f, r, seek, demo, hidden, initial, back }: ReportPro
           {!!row.buffs.length && <>
             <div className="rs-grid rs-labels rs-buff">
               <span>{en ? 'Buffs · excluded' : '增益 · 不计入排行'}</span><span>{en ? 'Starts' : '次数'}</span>
-              <span>{en ? 'Uptime' : '持续'}</span><span>{en ? 'Est. mana' : '估算回蓝'}</span>
+              <span>{en ? 'Uptime' : '持续'}</span><span>{en ? 'Rises' : '期间回升'}</span>
             </div>
             {row.buffs.map((b) => <BuffDetail key={b.id} buff={b} actor={row.actor} r={r} seek={seek} />)}
             <p className="rs-note">{en
-              ? 'Estimates use Spirit at the pull and casting vs. idle regeneration before the mana cap. Missing stats, partial windows or overlapping effects can prevent an estimate.'
-              : '按开战精神、施法与空闲两种状态估算额外回蓝，未扣满蓝损失。属性缺失、起止不全或增益重叠时可能无法估算。'}</p>
+              ? 'Rises compare mana snapshots during the buff and include other sources. A dash means insufficient data. Expand for timing and Spirit estimates.'
+              : '期间回升来自增益内的蓝量快照，含其他来源。横线表示数据不足。展开查看时间和精神回蓝估算。'}</p>
           </>}
         </section>
       </div>

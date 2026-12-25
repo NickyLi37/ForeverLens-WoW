@@ -52,6 +52,7 @@ export type DesktopOptions = {
   directory: string
   enabled: boolean
   autoPop: boolean
+  manaPop: boolean
   follow: boolean
   tray: boolean
   pinned: boolean

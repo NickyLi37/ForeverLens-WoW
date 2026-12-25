@@ -247,7 +247,7 @@ export function DesktopControls({
   }
   const edit = (patch: Partial<DesktopOptions>) => doTask(() => api.desktopSettings(patch))
   const toggle = (
-    name: 'enabled' | 'follow' | 'autoPop' | 'tray' | 'pinned',
+    name: 'enabled' | 'follow' | 'autoPop' | 'manaPop' | 'tray' | 'pinned',
     label: string,
     subtitle?: string,
   ) => (
@@ -498,6 +498,16 @@ export function DesktopControls({
               ))}
             </div>
           </div>
+          {toggle(
+            'manaPop',
+            t('首领战后自动显示回蓝', 'Show mana after each boss fight'),
+            t(
+              '监控日志时，击杀或团灭后显示记录者的实得和溢出。' +
+                (mac ? '置顶时小窗会显示在所有桌面。' : '建议游戏使用窗口化或无边框模式。'),
+              'Show the recorder’s gains and overflow after a kill or wipe while watching logs. ' +
+                (mac ? 'When pinned, the window appears on all Spaces.' : 'Use windowed or borderless mode.'),
+            ),
+          )}
           {toggle(
             'autoPop',
             t('团灭后自动弹出速览', 'Show quick review after a wipe'),

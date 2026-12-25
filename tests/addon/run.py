@@ -132,7 +132,8 @@ def localized(runtime):
             assert(F.pages.mana.frame.total==11475)
             local mana=F.pages.mana.frame
             click(mana.modes.items[1])
-            assert(mana.mine.shown and mana.mine.sources[2].range.text=="1350–2250")
+            assert(mana.mine.shown and mana.mine.sources[2].tip:find("1350–2250",1,true))
+            assert(mana.mine.sources[2].value.text=="00:54")
             click(mana.mine.fights[2])
             assert(mana.mine.sources[3].count.text=="—" and #F.personalMana.fights==0)
             click(mana.modes.items[2])

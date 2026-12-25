@@ -39,6 +39,7 @@ SCENES = {
     "enemies": 'F.open("EnemyDamageTaken")',
     "mana": 'F.open("mana")',
     "personal": 'click(F.pages.mana.frame.modes.items[1])',
+    "tracked": 'click(F.pages.mana.frame.mine.fights[3])',
     "healing": 'F.open("HealingDone")',
     "avoidable": 'F.open("AvoidableDamageTaken")',
     "actions": 'F.open("Interrupts")',

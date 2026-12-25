@@ -423,6 +423,7 @@ function flaskHistory() {
 
 type Pull = {
   fight: Fight
+  recorder?: string | null
   start: number
   byId: Map<string, Actor>
   roster: Set<string>
@@ -478,8 +479,16 @@ function actor(p: Pull, id: string, name: string, flags: number) {
   return a
 }
 
+function identifyRecorder(p: Pull, id: string, flags: number) {
+  // Real event headers only. COMBATANT_INFO synthesizes group membership,
+  // and player-controlled pets are also marked mine.
+  if (p.recorder === null || (flags & 7) !== 1 || !isPlayer(id) || hostile(flags)) return
+  p.recorder = p.recorder === undefined || p.recorder === id ? id : null
+}
 function record(p: Pull, row: Row) {
   const t = Math.max(0, (Math.min(p.end ?? row.time, row.time) - p.start) / 1000)
+  identifyRecorder(p, row.src, row.srcFlags)
+  identifyRecorder(p, row.dst, row.dstFlags)
   if (row.src) actor(p, row.src, row.srcName, row.srcFlags)
   if (row.dst) actor(p, row.dst, row.dstName, row.dstFlags)
   if (row.snap && row.snapId) {
@@ -744,6 +753,7 @@ function complete(p: Pull, end: number, owners: Map<string, string>, names: Map<
     if (met && !isPlayer(a.id) && !a.samples.length && !met.has(a.id)) continue
     f.actors.push(a)
   }
+  if (p.recorder && units.get(p.recorder)?.kind === 'player') f.recorder = p.recorder
   const bosses = f.actors.filter((a) => a.kind === 'boss')
   if (bosses.length > 1) {
     // After a reset the old GUID can still emit aura removals. Do not put this

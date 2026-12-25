@@ -190,9 +190,9 @@ end
 local mana=F.pages.mana.frame
 click(mana.modes.items[1]); collect("personal mana")
 click(mana.mine.fights[2]); collect("personal mana older pull")
-mana.mine.selected.hidden=false
-mana.mine.selected.rows[1].net=1924
-F.draw(); collect("personal mana public net")
+click(mana.mine.fights[3]); collect("personal mana public net")
+mana.mine.selected.rows[1].charge=350
+F.draw(); collect("personal mana cost adjustment")
 mana.mine.selected.rows={}
 F.draw(); collect("personal mana empty")
 click(mana.modes.items[2]); collect("team import")

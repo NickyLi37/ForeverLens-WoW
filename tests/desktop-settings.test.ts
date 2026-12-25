@@ -571,6 +571,9 @@ test('设置只接受明确字段，快捷键可关闭，冲突或无效组合�
   const s = settings(root, true, 'win32'),
     cfg = s.get()
   assert.ok(!cfg.enabled && !cfg.autoPop && !cfg.tray && cfg.follow && cfg.pinned)
+  assert.equal(cfg.manaPop, false)
+  assert.equal(options(cfg, { manaPop: 'true' }, 'win32').manaPop, false)
+  assert.equal(options(cfg, { manaPop: true }, 'win32').manaPop, true)
   assert.deepEqual(options(cfg, { directory: 'any', running: true, locale: 'xx' }, 'win32'), cfg)
   assert.throws(() => options(cfg, { mainKey: cfg.briefKey }, 'win32'))
   for (const candidate of [
@@ -591,7 +594,7 @@ test('设置只接受明确字段，快捷键可关闭，冲突或无效组合�
   assert.deepEqual(keys(api, undefined, cfg, callbacks), { mainOK: false, briefOK: true })
   const next = options(
     cfg,
-    { mainKey: cfg.briefKey, briefKey: '', pinned: false, autoPop: true },
+    { mainKey: cfg.briefKey, briefKey: '', pinned: false, autoPop: true, manaPop: true },
     'win32',
   )
   assert.deepEqual(keys(api, cfg, next, callbacks), { mainOK: true, briefOK: true })

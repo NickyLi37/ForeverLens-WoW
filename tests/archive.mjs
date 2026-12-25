@@ -298,7 +298,7 @@ try {
   // A report says neither when the archive was saved nor how long the log is.
   assert.equal(await exportReport(report), 'completed')
   const [, seed] = /<script id="seed"[^>]*>([^<]+)/.exec(await readFile(report, 'utf8'))
-  assert.doesNotMatch(gunzipSync(Buffer.from(seed, 'base64')).toString(), /"(read|saved)":/)
+  assert.doesNotMatch(gunzipSync(Buffer.from(seed, 'base64')).toString(), /"(read|saved|recorder)":/)
   await update('已保存到本机')
   const archive = await store()
   assert.equal(archive.length, stored)

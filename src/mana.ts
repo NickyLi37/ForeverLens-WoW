@@ -21,6 +21,8 @@ export type RegenWindow = {
   seconds: number
   incomplete: boolean
   triggers: number
+  /** Positive changes between comparable snapshots inside the buff, all sources. */
+  observed?: { rise: number; seconds: number }
   /** Modelled additional Spirit regeneration before caps, never part of the ranking. */
   estimate?: [number, number]
 }
@@ -112,6 +114,27 @@ function estimate(actor: Actor, buff: RegenWindow, other: Span[]): [number, numb
   const extra = (spiritRate(spirit + 150) - spiritRate(spirit)) * seconds
   return [Math.round(casting * extra), Math.round(extra)]
 }
+function windowRises(actor: Actor, buff: RegenWindow, deaths: number[]) {
+  if (buff.incomplete || actor.samples.length < 2) return
+  const { samples } = actor
+  let index = 0, stop = -1, death = 0, rise = 0, seconds = 0
+  // Both endpoints have to be inside a known interval. Never interpolate
+  // across pull boundaries, a death, a form switch, or a change in capacity.
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1], b = samples[i]
+    while (index < buff.spans.length && buff.spans[index].first <= a.t)
+      stop = Math.max(stop, buff.spans[index++].last)
+    if (b.t >= stop || a.t >= b.t) continue
+    while (death < deaths.length && deaths[death] < a.t) death++
+    if (deaths[death] <= b.t || a.hp <= 0 || b.hp <= 0 ||
+        a.resource !== 0 || b.resource !== 0 || !a.cap || a.cap !== b.cap ||
+        a.power === undefined || b.power === undefined || a.power < 0 || b.power < 0 ||
+        a.power > a.cap || b.power > a.cap) continue
+    rise += Math.max(0, b.power - a.power)
+    seconds += b.t - a.t
+  }
+  if (seconds > 0) return { rise, seconds }
+}
 function regenWindows(f: Fight, team: Map<string, ManaMember>) {
   const observed = new Map<string, Span[]>()
   for (const span of spansFor(f)) {
@@ -120,6 +143,13 @@ function regenWindows(f: Fight, team: Map<string, ManaMember>) {
     const list = observed.get(dst) ?? []
     list.push(span)
     observed.set(dst, list)
+  }
+  const deaths = new Map<string, number[]>()
+  if (observed.size) for (const event of f.events) {
+    if (event.kind !== 'death' || !observed.has(event.dst)) continue
+    const times = deaths.get(event.dst) ?? []
+    times.push(event.t)
+    deaths.set(event.dst, times)
   }
   for (const [who, spans] of observed) {
     const row = team.get(who)!
@@ -142,6 +172,7 @@ function regenWindows(f: Fight, team: Map<string, ManaMember>) {
     for (const b of groups.values()) {
       b.spans.sort((a, c) => a.first - c.first)
       b.seconds = covered(b.spans)
+      b.observed = windowRises(row.actor, b, deaths.get(who) ?? [])
       if (!row.sources.some((s) => s.id === b.id)) b.estimate = estimate(row.actor, b, spans)
       row.buffs.push(b)
     }

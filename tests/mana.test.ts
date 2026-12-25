@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { roster } from '../src/analysis.ts'
 import { foldPulls, preferable } from '../src/attempts.ts'
+import { briefData } from '../src/brief.ts'
 import { combineFiles } from '../src/feed.ts'
 import { preferences } from '../src/locale.ts'
 import { manaName, manaRanking, manaReport, manaTable, manaTransfer } from '../src/mana.ts'
@@ -60,6 +61,35 @@ test('回蓝只归受益人，直接与周期事件分列，溢出不再扣减�
   assert.equal(manaRanking(report, 450554)[0].waste, 200)
   assert.equal(f.actors.find((x) => x.id === who)?.samples[0].power, 3000)
   assert.equal(f.events.length, fight().events.length)
+  const brief = briefData(f, [f], false, false, true, false)
+  const mine = brief.mana.rows.find((row) => row.member === brief.mana.recorder)!
+  assert.equal(f.recorder, who)
+  assert.equal(brief.mana.amount, 3501)
+  assert.equal(brief.mana.waste, 282)
+  assert.notEqual(brief.mana.rows[0], mine)
+  assert.deepEqual([mine.amount, mine.waste], [1750, 282])
+  assert.deepEqual(mine.sources.map((s) => [s.id, s.count, s.amount, s.waste, s.at]), [
+    [17531, 1, 1730, 80, 2], [25894, 1, 20, 2, 5], [450554, 1, 0, 200, 9],
+  ])
+  assert.doesNotMatch(JSON.stringify(brief.mana), /Player-|00AA|00BB|Heal-Sun|Mage-Sky/)
+})
+
+test('速览只认唯一的日志记录者，区分全溢出、无记录和身份冲突', () => {
+  const brief = (f: Fight) => briefData(f, [f], false, false, true, false).mana
+  const full = brief(fight(effect(13, 450554, '0,200,0,3200')))
+  assert.equal(full.rows[0].member, full.recorder)
+  assert.deepEqual([full.rows[0].amount, full.rows[0].waste], [0, 200])
+  const otherOnly = brief(fight(effect(13, 450554, '200,0,0,3200', b, b)))
+  assert.ok(otherOnly.recorder >= 0 && otherOnly.recorder !== otherOnly.rows[0].member)
+  const shared = fight(gain, effect(13, 450554, '200,0,0,3200', b.replace('0x514', '0x511'), b))
+  assert.equal(shared.recorder, undefined)
+  assert.equal(brief(shared).recorder, -1)
+  const old = brief({ ...shared, mana: undefined })
+  assert.equal(old.tracked, false)
+  assert.deepEqual(old.rows, [])
+  const missing = brief(fight())
+  assert.equal(missing.tracked, true)
+  assert.ok(missing.recorder >= 0 && missing.rows.length === 0)
 })
 
 test('拒绝非蓝资源、团外角色、NPC、残缺值；同一时间的不同智慧审判触发都有效', () => {
@@ -115,6 +145,30 @@ test('激活、蓝龙只单列观察窗口与精神估算，期间喝药不归�
   assert.equal(table.length, 4)
   assert.deepEqual(table[2].slice(3), ['', '', '', 1, 20, 0, 3000, 3375])
   assert.ok(!JSON.stringify(table).includes('Heal-Sun'))
+})
+
+test('增益窗口只累计同种资源、同上限且存活的相邻快照回升，不能再加到日志实得', () => {
+  const f = fight(aura(11, 29166), gain, aura(31, 29166, true))
+  const actor = priest(f)
+  const snap = (t: number, power: number, cap = 3200, resource = 0, hp = 100) =>
+    ({ t, power, cap, resource, hp, max: 100, x: 0, y: 0, facing: 0 })
+  actor.samples = [
+    snap(.4, 0), snap(1, 820), snap(2, 2600), snap(3, 1950), snap(4, 2013),
+    snap(5, 2500, 3300), snap(6, 3000), snap(7, 100, 3200, 3),
+    snap(8, 2000), snap(9, 0, 3200, 0, 0), snap(10, 300), snap(13, 2400), snap(21, 2700),
+  ]
+  f.events.push({ t: 11, src: '', dst: who, kind: 'death', spell: '' })
+  const report = manaReport(f)
+  assert.deepEqual(report.members[0].buffs[0].observed, { rise: 1843, seconds: 3 })
+  assert.equal(report.amount, 1730)
+  const quick = briefData(f, [f], false, false, true, false).mana
+  assert.deepEqual(quick.rows[0].buffs[0].observed, { rise: 1843, seconds: 3 })
+  assert.equal(quick.amount, 1730)
+  actor.samples = [snap(1, 3000), snap(2, 2000)]
+  assert.deepEqual(manaReport(f).members[0].buffs[0].observed, { rise: 0, seconds: 1 })
+  const partial = fight(aura(11, 29166))
+  priest(partial).samples = actor.samples
+  assert.equal(manaReport(partial).members[0].buffs[0].observed, undefined)
 })
 
 test('缺少属性、起止不全、增益重叠和已有直接回蓝时不重复估算', () => {
@@ -174,6 +228,7 @@ test('重新导入升级旧战报，隐藏姓名导出后来源与成员仍对�
   assert.equal(foldPulls(copies).find(f.id)?.id, duplicate.id)
   assert.equal(foldPulls(copies, (x) => x === old).find(f.id)?.id, old.id)
   const masked = withoutNames([book])[0].fights[0]
+  assert.equal(masked.recorder, undefined)
   assert.equal(manaReport(masked).amount, 1750)
   assert.doesNotMatch(JSON.stringify(masked.mana), /00AA|00BB|Heal-Sun|Mage-Sky/)
   assert.equal(reportLocation([f], '#fight=' + f.started + '&view=mana&member=2')?.who, who)

@@ -498,7 +498,8 @@ export function exampleBattle() {
   }
   const players = names.map(
     (name, i) =>
-      'Player-9900-' + String(i + 1).padStart(8, '0') + ',"' + name + '-PvP-CN",0x514,0x0',
+      'Player-9900-' + String(i + 1).padStart(8, '0') + ',"' + name + '-PvP-CN",' +
+      (i === 4 ? '0x511' : '0x514') + ',0x0',
   )
   add(-1900, 'COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,1,BUILD_VERSION,1.60.1,PROJECT_ID,18')
   for (const [enc, name, npc, n, map, zone] of trials) {

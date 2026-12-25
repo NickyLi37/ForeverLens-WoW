@@ -84,6 +84,7 @@ function desktop(win, cancelRequest) {
   const emit = (compressed) => send('desktop-update', { ...state(), compressed })
   const infoPanel = () => ({
     brief,
+    manaPop: config.manaPop,
     pinned: config.pinned,
     watch: info.state,
     en: config.locale === 'en',
@@ -147,6 +148,17 @@ function desktop(win, cancelRequest) {
       fs.writeFileSync(posFile, JSON.stringify(panel.getBounds()))
     } catch {}
   }
+  // A full-screen game has its own Space on macOS. Only the opt-in pinned
+  // mana window may follow it. Never move the main window or activate it.
+  function panelSpaces() {
+    if (!mac || !panel || panel.isDestroyed()) return
+    const visible = config.pinned && config.manaPop
+    if (panel.isVisibleOnAllWorkspaces() !== visible)
+      panel.setVisibleOnAllWorkspaces(visible, {
+        visibleOnFullScreen: visible,
+        skipTransformProcessType: true,
+      })
+  }
   function openPanel(active = true) {
     if (exiting) return
     displayRequested = active ? 'focus' : 'silent'
@@ -193,6 +205,7 @@ function desktop(win, cancelRequest) {
         preload: path.join(__dirname, 'brief-preload.cjs'),
       },
     })
+    panelSpaces()
     panel.setMenu(null)
     panel.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     panel.webContents.on('will-navigate', (e) => e.preventDefault())
@@ -241,7 +254,7 @@ function desktop(win, cancelRequest) {
     if (
       data.section !== undefined &&
       (data.page !== 'summary' ||
-        !['damage', 'heal', 'taken', 'death', 'interrupt', 'dispel', 'aura', 'supplies'].includes(
+        !['damage', 'heal', 'taken', 'death', 'interrupt', 'dispel', 'aura', 'supplies', 'mana'].includes(
           data.section,
         ))
     )
@@ -483,6 +496,7 @@ function desktop(win, cancelRequest) {
     )
       register(prev)
     if (prev.pinned !== next.pinned) panel?.setAlwaysOnTop(next.pinned)
+    if (prev.pinned !== next.pinned || prev.manaPop !== next.manaPop) panelSpaces()
     if (prev.textSize !== next.textSize) zoom.apply()
     if (prev.enabled !== next.enabled || prev.directory !== next.directory) start()
     else {
@@ -682,9 +696,9 @@ function desktop(win, cancelRequest) {
       brief = summary
       updatePanel()
       if (
-        config.autoPop &&
+        (config.manaPop || (config.autoPop && brief.result === 'wipe')) &&
         packet.notify === true &&
-        brief.result === 'wipe' &&
+        (brief.result === 'wipe' || brief.result === 'kill') &&
         !brief.example &&
         brief.id !== lastPopped
       ) {

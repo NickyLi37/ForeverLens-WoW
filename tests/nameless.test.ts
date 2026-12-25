@@ -70,8 +70,10 @@ function alike(before: unknown, after: unknown, note: string) {
       if (seen.has(a)) return
       seen.add(a)
       if (a instanceof Map || a instanceof Set) return walk([...a], [...(b as Set<unknown>)], path)
-      assert.deepEqual(Object.keys(b), Object.keys(a), path)
-      for (const key of Object.keys(a)) walk(a[key as never], b[key as never], path + '.' + key)
+      // The local recorder identifies the owner even after names are replaced.
+      const keys = Object.keys(a).filter((key) => key !== 'recorder' || !('actors' in a && 'events' in a))
+      assert.deepEqual(Object.keys(b), keys, path)
+      for (const key of keys) walk(a[key as never], b[key as never], path + '.' + key)
       return
     }
     if (typeof a !== 'function') assert.equal(b, a, path)
@@ -190,6 +192,8 @@ test('回放、装备、消耗品、复核和多场对比与原报告一致', ()
     }
   }
   const [all, copies] = [fightsOf(books), fightsOf(plain)]
+  assert.ok(all.some((f) => !!f.recorder))
+  assert.ok(copies.every((f) => !Object.hasOwn(f, 'recorder')))
   let ruled = 0
   for (const [i, [f, g]] of pairs.entries()) {
     // Phases and mechanics are recognized by the unit type and the NPC number in an ID.

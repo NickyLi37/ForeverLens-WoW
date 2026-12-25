@@ -7886,7 +7886,8 @@ assert(c and c.shown and c.mana.shown and c.personal==f)
 click(c.mana)
 local v=F.pages.mana.frame
 assert(F.ui.view=="mana" and v.mine.shown and v.mine.selected==f and not c.shown and not v.box.shown)
-assert(v.mine.sources[1].range.text=="2700–4500" and v.mine.sources[1].net.text=="施法")
+assert(v.mine.sources[1].tip:find("2700–4500",1,true) and v.mine.sources[1].net.text=="施法")
+assert(v.mine.sources[1].value.text=="00:02" and not f.rise)
 assert(not Logging and not v.data)
 
 -- CASE Personal mana requires a new cooldown with a bag loss and never doubles casts
@@ -8034,6 +8035,145 @@ manaCast(17531); m.power=2900;fire("UNIT_POWER_UPDATE","player","MANA")
 advance(2);m.power=SECRET;fire("UNIT_POWER_UPDATE","player","MANA")
 advance(1);finish("Warden",1);advance(1)
 assert(F.personalMana.latest.hidden and not manaRow(17531).net)
+assert(F.personalMana.latest.rise==nil and F.personalMana.latest.other==nil)
+
+-- CASE Personal mana samples frequent, classic and normal updates only once with both cast orders
+local m=manaSurface()
+m.allowPower=true
+setup();start("Warden");advance(1)
+m.power=1250;fire("UNIT_POWER_FREQUENT","player","MANA")
+fire("UNIT_POWER_UPDATE","player","MANA");fire("UNIT_MANA","player")
+advance(1);m.power=3010;fire("UNIT_MANA","player")
+advance(.04);manaCast(17531)
+advance(1);m.power=2500;fire("UNIT_POWER_UPDATE","player","MANA")
+advance(1);manaCast(27869);advance(.02);m.power=3700
+fire("UNIT_POWER_FREQUENT","player","MANA");fire("UNIT_POWER_UPDATE","player","MANA")
+advance(1);m.power=3730;finish("Warden",1);advance(1)
+local p=F.personalMana.latest
+assert(p.rise==3040 and p.other==80 and manaRow(17531).net==1760 and manaRow(27869).net==1200)
+assert(not p.changes and not p.spending and not p.pre and not Subscriptions.UNIT_POWER_FREQUENT)
+SlashCmdList.FOREVERLENS("mana")
+local v=F.pages.mana.frame
+assert(v.caption.text:find("3040",1,true) and v.mine.sources[1].value.text=="1/1")
+
+-- CASE Personal mana corrects only one public pre-cast cost, never adds a price to measured rises
+local m=manaSurface()
+m.allowPower=true;m.power=1000
+local price=350
+C_Spell.GetSpellPowerCost=function(id)
+    assert(id==2061)
+    return {{type=0,cost=price,minCost=price,costPerSec=0,costPercent=0,requiredAuraID=0}}
+end
+setup();start("Warden");advance(1)
+fire("UNIT_SPELLCAST_SENT","player","target","cost",2061)
+advance(1);price=600;manaCast(2061,"cost");manaCast(17531,"potion")
+m.power=2200;fire("UNIT_POWER_FREQUENT","player","MANA")
+advance(1);finish("Warden",1);advance(1)
+local s=manaRow(17531)
+assert(s.net==1200 and s.charge==350 and s.matched==1)
+local p=F.personalMana.latest
+assert(p.rise==1200 and p.other==0)
+SlashCmdList.FOREVERLENS("mana")
+local v=F.pages.mana.frame.mine
+assert(v.sources[1].net.text=="1200" and v.sources[1].value.text=="≈1550" and v.last.text=="耗蓝校正")
+
+-- CASE Personal mana cannot correct variable, secret, unmatched or already charged costs or capped ticks
+local m=manaSurface()
+m.allowPower=true
+setup()
+for _,kind in ipairs({"rate","multi","secret","guid","after","cap","inrange","two","unknown","aura","minimum","percent","secretField"}) do
+    C_Spell.GetSpellPowerCost=function()
+        if kind=="secret" then return SECRET end
+        if kind=="unknown" then error("unreadable") end
+        local cost={type=0,cost=350,minCost=kind=="minimum" and 100 or 350,
+            costPercent=kind=="percent" and 10 or kind=="secretField" and SECRET or 0,
+            costPerSec=kind=="rate" and 10 or 0,requiredAuraID=kind=="aura" and 10 or 0}
+        return {cost,kind=="multi" and cost or nil}
+    end
+    m.power=kind=="cap" and 3800 or 1000
+    start("Warden");advance(1)
+    fire("UNIT_SPELLCAST_SENT","player","target","cast",2061)
+    advance(.6);manaCast(2061,kind=="guid" and "other" or "cast");manaCast(17531,"item")
+    if kind=="two" then manaCast(133,"second") end
+    local rise=kind=="inrange" and 1560 or 1200
+    m.power=m.power+rise;fire("UNIT_MANA","player")
+    if kind=="after" then advance(.28);m.power=m.power-350;fire("UNIT_MANA","player") end
+    advance(1);finish("Warden",0);advance(1)
+    assert(not manaRow(17531).net and not manaRow(17531).charge,kind)
+    assert(F.personalMana.latest.other==rise and F.personalMana.latest.rise==rise,kind)
+end
+
+-- CASE Personal mana separates an ambiguous overlap, a full cap and one successful use from three attempts
+local m=manaSurface()
+m.allowPower=true;m.power=3000
+setup();start("Warden");advance(1)
+manaCast(17531,"first");manaCast(450554,"proc")
+m.power=4600;fire("UNIT_POWER_UPDATE","player","MANA")
+advance(120);manaCast(17531,"second");m.power=5000;fire("UNIT_MANA","player")
+advance(120);manaCast(17531,"third")
+advance(1);finish("Warden",1);advance(1)
+local s=manaRow(17531)
+assert(s.count==3 and s.matched==1 and s.net==400 and not manaRow(450554).net)
+assert(F.personalMana.latest.rise==2000 and F.personalMana.latest.other==1600)
+SlashCmdList.FOREVERLENS("mana")
+assert(F.pages.mana.frame.mine.sources[1].value.text=="1/3")
+
+-- CASE Personal mana does not bridge death, resurrection, cap changes or hidden life states
+local m=manaSurface()
+m.allowPower=true
+local alive=false
+function UnitIsDeadOrGhost() return not alive end
+setup();start("Warden");advance(1)
+m.power=1450;fire("UNIT_MANA","player");advance(1);fire("PLAYER_DEAD")
+m.power=0;fire("UNIT_MANA","player");fire("PLAYER_ALIVE")
+advance(1);m.power=3100;fire("UNIT_POWER_FREQUENT","player","MANA")
+alive=true;fire("PLAYER_UNGHOST");advance(1)
+manaCast(17531);m.power=4650;fire("UNIT_MANA","player")
+advance(1);finish("Warden",1);advance(1)
+assert(F.personalMana.latest.rise==1800 and F.personalMana.latest.other==250 and manaRow(17531).net==1550)
+start("Warden");advance(1)
+m.max=5300;fire("UNIT_MAXPOWER","player","MANA")
+m.max=5000;advance(1);m.power=4990;fire("UNIT_MANA","player")
+advance(1);finish("Warden",0);advance(1)
+assert(F.personalMana.latest.partial and not F.personalMana.latest.rise)
+
+-- CASE Personal mana keeps clean samples on both sides of max changes regardless of event order
+local m=manaSurface()
+m.allowPower=true
+setup();start("Warden");advance(2)
+manaCast(17531,"potion");m.power=2800;fire("UNIT_MANA","player")
+advance(2);m.power=3100;fire("UNIT_MANA","player")
+advance(.04);m.max=5300;fire("UNIT_MAXPOWER","player","MANA")
+advance(2);m.power=3220;fire("UNIT_MANA","player")
+advance(1);m.max=5700;fire("UNIT_MAXPOWER","player","MANA")
+advance(.04);m.power=3620;fire("UNIT_POWER_FREQUENT","player","MANA")
+advance(2);manaCast(27869,"rune");m.power=4720;fire("UNIT_MANA","player")
+advance(2);m.max=4200;fire("UNIT_MAXPOWER","player","MANA")
+advance(.04);m.power=2800;fire("UNIT_MANA","player")
+advance(1);m.power=2870;fire("UNIT_MANA","player")
+advance(1);finish("Warden",1);advance(1)
+local p=F.personalMana.latest
+assert(p.partial and not p.hidden and p.rise==2890 and p.other==190)
+assert(manaRow(17531).net==1600 and manaRow(27869).net==1100)
+SlashCmdList.FOREVERLENS("mana")
+assert(F.pages.mana.frame.caption.text:find("记录不完整",1,true))
+start("Warden");advance(1);m.power=3000;fire("UNIT_MANA","player")
+advance(1);m.max=SECRET;fire("UNIT_MAXPOWER","player","MANA")
+advance(1);m.max=4200;finish("Warden",1);advance(1)
+assert(F.personalMana.latest.hidden and not F.personalMana.latest.rise)
+
+-- CASE Personal mana reports rises during readable aura coverage separately from attributed uses
+local m=manaSurface()
+m.allowPower=true;m.allowBuffs=true
+setup();start("Warden");advance(3)
+m.buffs[29166]={spellId=29166,expirationTime=Clock+20,duration=20};fire("UNIT_AURA","player")
+advance(1);manaCast(17531);m.power=2700;fire("UNIT_MANA","player")
+advance(3);m.power=3000;fire("UNIT_MANA","player")
+advance(18);m.buffs[29166]=nil;fire("UNIT_AURA","player")
+advance(1);m.power=3080;fire("UNIT_MANA","player")
+advance(1);finish("Warden",1);advance(1)
+assert(manaRow(29166).during==1800 and manaRow(29166).first=="00:03" and not manaRow(29166).net)
+assert(F.personalMana.latest.rise==1880 and F.personalMana.latest.other==380)
 
 -- CASE Personal mana isolates import, demo, consecutive attempts and unpaired endings
 local m=manaSurface()
@@ -8051,9 +8191,9 @@ start("Warden");advance(3);manaCast(17531);finish("Warden",0)
 start("Warden");advance(3);manaCast(16666);finish("Warden",1)
 advance(2)
 assert(v.mine.shown and v.imported==manual and #F.personalMana.fights==2)
-assert(v.mine.selected.result=="kill" and v.mine.sources[1].range.text=="900–1500")
+assert(v.mine.selected.result=="kill" and v.mine.sources[1].tip:find("900–1500",1,true))
 click(v.mine.fights[2])
-assert(v.mine.selected.result=="wipe" and v.mine.sources[1].range.text=="1350–2250")
+assert(v.mine.selected.result=="wipe" and v.mine.sources[1].tip:find("1350–2250",1,true))
 click(v.modes.items[2]);assert(v.data==manual and v.board.shown)
 cmd("demo");cmd("mana")
 click(v.modes.items[1])

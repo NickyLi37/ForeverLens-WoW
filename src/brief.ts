@@ -6,6 +6,7 @@ import { englishTerm } from './locale.ts'
 import { zoneArtKey } from './catalog.ts'
 import { progressOf, progressText } from './progress.ts'
 import { contribution, groupsFor, teamProfile } from './summary.ts'
+import { manaName, manaReport } from './mana.ts'
 
 export function briefData(
   f: Fight,
@@ -38,6 +39,24 @@ export function briefData(
   })
   const classes: Record<number, string> = {}
   for (const a of team) if (a.spec) classes[a.spec] = classIcon(a.spec)
+  // The small window gets only member indices and source aggregates.
+  // Never substitute the top healer for an unidentified recorder.
+  const gains = manaReport(f)
+  const mana = {
+    tracked: gains.tracked, amount: gains.amount, waste: gains.waste,
+    recorder: r.team.findIndex((a) => a.id === f.recorder),
+    rows: gains.members.map((row) => ({
+      member: r.team.indexOf(row.actor),
+      amount: row.amount, waste: row.waste,
+      sources: row.sources.map((s) => ({
+        id: s.id, name: manaName(s, row.actor), count: s.events.length,
+        amount: s.amount, waste: s.waste, at: s.events[0].t,
+      })),
+      buffs: row.buffs.map((b) => ({
+        id: b.id, name: manaName(b), seconds: b.seconds, incomplete: b.incomplete, observed: b.observed,
+      })),
+    })),
+  }
   const wipe = f.result === 'wipe'
   const label = last.length
     ? t(
@@ -142,6 +161,7 @@ export function briefData(
     reach: [who, value].filter(Boolean).join(' '),
     fights,
     team,
+    mana,
     classes,
     deaths,
     deathCount: report.packets.length,

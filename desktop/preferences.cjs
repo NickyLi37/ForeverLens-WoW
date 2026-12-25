@@ -155,7 +155,7 @@ function options(prev, patch, platform = process.platform) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch))
     throw Error('无效设置 / Invalid preferences.')
   const next = { ...prev }
-  for (const value of ['enabled', 'autoPop', 'follow', 'tray', 'pinned']) {
+  for (const value of ['enabled', 'autoPop', 'manaPop', 'follow', 'tray', 'pinned']) {
     if (typeof patch[value] === 'boolean') next[value] = patch[value]
   }
   for (const key of ['briefKey', 'mainKey'])
@@ -194,6 +194,7 @@ function settings(dir, testing, platform = process.platform, detect = detectDire
     directory: '',
     enabled: false,
     autoPop: false,
+    manaPop: false,
     follow: true,
     tray: false,
     pinned: true,

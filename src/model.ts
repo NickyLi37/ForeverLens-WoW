@@ -115,6 +115,9 @@ export type Fight = {
   /** The client wrote no end marker. The kill is concluded from the deaths of all bosses. */
   inferred?: true
   actors: Actor[]
+  /** Unique player carrying the "mine" affiliation in this local log.
+   * Never exported. A shared log may belong to somebody else. */
+  recorder?: string
   events: LogEvent[]
   /** Absent in older archives. An empty array means the log was checked. */
   mana?: ManaGain[]

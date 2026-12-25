@@ -204,6 +204,7 @@ try {
   await wait('.home-start:has-text("文件夹里还没有日志")')
   assert.ok(await el('nav [data-page=night]').isDisabled())
   assert.equal(await el('[data-option=autoPop]').isChecked(), true)
+  assert.equal(await el('[data-option=manaPop]').isChecked(), false)
   if (mac) {
     // macOS keeps the program in the Dock, so the tray choice gives way to a note,
     // and the menu bar and the Dock carry the commands.
@@ -637,6 +638,55 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log('PASS saved rulings and the open page survive reading the same log again, no HTTP')
+  // A new pull must select the recorder even when somebody else gained more.
+  // Use the same synthetic players, never the user's real logs or settings.
+  await click('.desktop-config')
+  await click('[data-option=autoPop]')
+  await desktop(({ options }) => !options.autoPop)
+  await click('[data-option=manaPop]')
+  await desktop(({ options }) => options.manaPop)
+  const followsSpaces = () => app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('Brief.html')).isVisibleOnAllWorkspaces())
+  if (mac) assert.equal(await followsSpaces(), false)
+  await click('[data-option=pinned]')
+  await desktop(({ options }) => options.pinned)
+  if (mac) assert.equal(await followsSpaces(), true)
+  await click('.dialogHead button')
+  const next = raidLog().replace(/^01\/0(\d)/gm, (_, day) => '01/0' + (+day + 5))
+    .replaceAll('-00000000AA', '-00000000AC').split('\r\n')
+  const player = (flag) => next.find((s) => s.includes('  SPELL_CAST_SUCCESS,Player-') && s.includes(',' + flag + ','))
+    .split('  SPELL_CAST_SUCCESS,')[1].split(',').slice(0, 4).join(',')
+  const recorder = player('0x511'), friend = player('0x514')
+  await desktop(({ info }) => info.state === 'ready' && info.file === path.basename(watched))
+  const last = next.findIndex((s) => s.includes('ENCOUNTER_END'))
+  for (const [i, data] of [next.slice(1, last + 1), next.slice(last + 1)].entries()) {
+    const end = data.pop()
+    const gain = (unit, id, fields) => end.split('  ')[0] + '  SPELL_ENERGIZE,' +
+      unit + ',' + unit + ',' + id + ',"测试回蓝",1,' + fields + ',0,6000'
+    data.push(gain(recorder, 17531, i ? '1836,4' : '1500,0'), gain(recorder, 450554, '0,200'),
+      gain(friend, 17531, '2200,0'), end)
+    await appendFile(watched, data.join('\r\n') + '\r\n')
+    await wait(i ? '.lead .kill' : '.lead .wipe', pocket)
+    await wait('.quick-mana .mana-amounts strong:text-is("' + (i ? '1,836' : '1,500') + '")', pocket)
+    assert.equal(await el('.quick-mana .mana-amounts b', pocket).innerText(), i ? '204' : '200')
+    assert.match(await el('.mana-picker option:checked', pocket).innerText(), /记录者.*同名-测试甲/)
+    assert.equal(await pocket.locator('.mana-table button').count(), 2)
+    assert.equal(await el('.mana-table button:last-child b', pocket).innerText(), '0')
+    await ss(i ? 'mana-kill' : 'mana-wipe', pocket)
+    await click('.mana-picker button', pocket)
+    await wait('.mana-table button:first-of-type:has-text("同名-测试乙")', pocket)
+    if (!i) await click('nav button:nth-child(2)', pocket)
+  }
+  await click('.mana-picker button', pocket)
+  await click('[data-section=mana]', pocket)
+  await wait('.rs-mana .rs-details h3:has-text("同名-测试甲")')
+  assert.match(await el('.rs-mana .rs-title').innerText(), /1,836/)
+  if (mac) {
+    await main.evaluate(() => window.lens.desktopSettings({ manaPop: false }))
+    assert.equal(await followsSpaces(), false)
+  }
+  assert.deepEqual(errors, [])
+  console.log('PASS automatic mana on live wipe and kill, cap, ranking and link to the recorder')
 } catch (e) {
   console.log('Errors', errors)
   if (main)

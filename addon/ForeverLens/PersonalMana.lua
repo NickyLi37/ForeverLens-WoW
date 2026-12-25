@@ -114,7 +114,7 @@ local function use(p,id,at,bag)
     local item,last=items[id],p.last[id]
     -- A cast and a bag notification can arrive in either order. For
     -- consumables the true cooldown is much longer than this window.
-    if item and last and math.abs(at-last.at)<3 then
+    if item and last and last.life==p.life and math.abs(at-last.at)<3 then
         if last.bag and not bag then last.bag=nil;last.at=at end
         return
     end
@@ -126,7 +126,7 @@ local function use(p,id,at,bag)
         local n=maximum()
         if n and n>0 then low,high=math.floor(n*.2),math.ceil(n*.2) end
     end
-    local hit={id=id,at=at,bag=bag,low=low,high=high}
+    local hit={id=id,at=at,life=p.life,bag=bag,low=low,high=high}
     p.uses[#p.uses+1],p.last[id]=hit,hit
 end
 -- Cooldowns can be reported just after the item count. Recheck only
@@ -159,33 +159,108 @@ local function bags(p,now)
     cooldowns(p,now)
 end
 
--- A visible increase is still only a simultaneous net change. Do not
--- attribute it when there are several changes or competing effects.
+-- Mana events report a resource, not a delta. Read only an ordinary,
+-- public value. One restricted sample invalidates the whole trace.
+local function hidePower(p)
+    p.hidden,p.lastPower,p.changes,p.spending,p.pre=true,nil,{},{},nil
+end
+local function changeCap(p,now,cap)
+    -- A stat buff or a resurrection can change max and current mana in
+    -- either event order. Keep the rest of the fight, never the transition.
+    p.max,p.lastPower,p.pre,p.partial,p.hold=cap,nil,{},true,now+.20
+    for i=#p.changes,1,-1 do
+        local c=p.changes[i]
+        if c.at<now-.20 or c.life~=p.life then break end
+        if c.delta>0 then p.rise=p.rise-c.delta end
+        p.changes[i]=nil
+    end
+end
 local function power(p,now)
-    if p.hidden then return end
+    if p.hidden or p.dead then return end
     local current
     if permitted("ShouldUnitPowerBeSecret","player",0) then current=num(call(UnitPower,"player",0)) end
-    if not current then p.hidden=true;p.changes={};return end
-    if p.lastPower and current~=p.lastPower then
-        if #p.changes>=2048 then p.hidden=true;p.changes={};return end
-        p.changes[#p.changes+1]={at=now,delta=current-p.lastPower,cap=current==p.max}
+    local cap=maximum()
+    if not current or not cap or cap<=0 then hidePower(p);return end
+    if cap~=p.max then changeCap(p,now,cap) end
+    local transition=p.hold and now<=p.hold
+    if current>cap then
+        if transition then p.lastPower=nil else hidePower(p) end
+        return
     end
-    p.lastPower=current
+    if not transition and p.lastPower and current~=p.lastPower then
+        if #p.changes>=4096 then p.partial=true;hidePower(p);return end
+        local delta=current-p.lastPower
+        p.changes[#p.changes+1]={from=p.lastAt,at=now,delta=delta,cap=current==p.max,life=p.life}
+        if delta>0 then p.rise=p.rise+delta end
+    end
+    p.lastPower,p.lastAt=current,now
+end
+
+-- Only a fixed, public price read BEFORE this very cast is a candidate
+-- for correcting a merged tick. A listed cost is not a receipt for mana.
+local function fixedCost(id)
+    local costs=call(C_Spell and C_Spell.GetSpellPowerCost,id)
+    if type(costs)~="table" or (issecrettable and issecrettable(costs)) or #costs~=1 then return end
+    local entry=F.read(costs,1)
+    if type(entry)~="table" or (issecrettable and issecrettable(entry)) or num(F.read(entry,"type"))~=0 then return end
+    local n=num(F.read(entry,"cost"))
+    if n and num(F.read(entry,"minCost"))==n and num(F.read(entry,"costPerSec"))==0
+        and num(F.read(entry,"costPercent"))==0 and num(F.read(entry,"requiredAuraID"))==0 then return n end
+end
+local function prepareCast(p,now,id,guid)
+    if p.hidden or p.dead or not guid or not id or items[id] or gearUses[id] or procs[id] then return end
+    -- Keep a few overlapping requests (queue, instant casts). The success
+    -- event, never a sent/failed spell by itself, establishes the timestamp.
+    p.preIndex=p.preIndex%8+1
+    p.pre[p.preIndex]={at=now,id=id,guid=guid,cost=fixedCost(id)}
+end
+local function spending(p,now,id,guid)
+    if p.hidden or p.dead or items[id] or gearUses[id] or procs[id] or id==23684 then return end
+    local cost
+    if guid then
+        for i=1,8 do
+            local cast=p.pre[i]
+            if cast and cast.guid==guid and cast.id==id and now-cast.at<=15 then
+                if cast.cost and cast.cost<=p.max then cost=cast.cost end
+                p.pre[i]=nil
+                break
+            end
+        end
+    end
+    if cost==0 then return end
+    if #p.spending>=2048 then p.partial=true;hidePower(p);return end
+    -- Unknown or variable cost still prevents clean attribution.
+    p.spending[#p.spending+1]={at=now,cost=cost,life=p.life}
 end
 local function netRise(p,u)
     if p.hidden or u.bag or not u.low then return end
     for _,other in ipairs(p.uses) do
         if other~=u and math.abs(u.at-other.at)<=.4 then return end
     end
-    local found
+    local found,charge
     for _,change in ipairs(p.changes) do
-        if math.abs(change.at-u.at)<=.20 then
-            if found or change.delta<=0 or change.delta>u.high or
-                (change.delta<u.low and not change.cap) then return end
-            found=change.delta
+        if change.life==u.life and math.abs(change.at-u.at)<=.20 then
+            if found or change.delta<=0 or change.delta>u.high then return end
+            found=change
         end
     end
-    return found
+    if not found then return end
+    for _,cast in ipairs(p.spending) do
+        if cast.life==u.life and math.abs(cast.at-u.at)<=.4 then
+            if charge or not cast.cost or math.abs(found.at-cast.at)>.20 then return end
+            charge=cast.cost
+        end
+    end
+    if charge then
+        -- A cost might be settled on a later update. Only show a separate
+        -- estimate if the raw rise cannot explain the use, the gap can be
+        -- accounted for and neither a cap nor another debit confounds it.
+        if found.cap or found.delta>=u.low or found.delta+charge<u.low or found.delta+charge>u.high then return end
+        for _,change in ipairs(p.changes) do
+            if math.abs(change.at-found.at)<=.4 and change.delta<0 then return end
+        end
+    elseif found.delta<u.low and not found.cap then return end
+    return found.delta,charge
 end
 -- If two stacks fell on a shared cooldown, trust only a confirmed cast.
 local function ambiguous(p,u)
@@ -210,8 +285,13 @@ local function matchChanges(p)
             if u.low then
                 s.low,s.high=(s.low or 0)+u.low,(s.high or 0)+u.high
             else s.unknown=true end
-            local rise=netRise(p,u)
-            if rise then s.net=(s.net or 0)+rise else s.missing=true end
+            local rise,charge=netRise(p,u)
+            if rise then
+                s.net=(s.net or 0)+rise
+                s.matched=(s.matched or 0)+1
+                if charge then s.charge=(s.charge or 0)+charge end
+                p.matched=p.matched+rise
+            end
         end
     end
 end
@@ -254,8 +334,18 @@ local function windows(p)
         if w.id~=1299796 and b>a then
             local s, seconds=source(p,w.id),b-a
             s.seconds=(s.seconds or 0)+seconds
-            if w.first>=p.start-.05 then s.count=s.count+1 end
-            if not w.seen then s.expected=true end
+            if w.first>=p.start-.05 then
+                s.count=s.count+1
+                s.first=s.first or F.time(math.max(0,w.first-p.start))
+            end
+            if not w.seen then s.expected=true
+            elseif not p.hidden then
+                -- These rises can include other effects. Never add an
+                -- uptime window to the source rows or to the total again.
+                for _,c in ipairs(p.changes) do
+                    if c.from>=a and c.at<b then s.during=(s.during or 0)+math.max(0,c.delta) end
+                end
+            end
             if w.id==15604 then
                 -- Second Wind doubles in mountainous areas. Use both
                 -- rates because this event does not expose the terrain.
@@ -296,13 +386,16 @@ local function publish(p)
     if p.dragon then source(p,23684) end
     local report={name=p.name, encounter=p.encounter, clock=p.clock, result=p.result,
         duration=p.stop-p.start, rows={}, set=p.set, hidden=p.hidden, partial=p.partial}
+    if not p.hidden and #p.changes>0 then
+        report.rise,report.other=p.rise,p.rise-p.matched
+    end
     for _,s in pairs(p.sources) do
-        if s.missing then s.net=nil end
         if s.unknown then s.low,s.high=nil,nil end
         if s.low then s.low,s.high=math.floor(s.low+.5),math.floor(s.high+.5) end
         report.rows[#report.rows+1]=s
     end
     table.sort(report.rows,function(a,b)
+        if a.net~=b.net then return (a.net or -1)>(b.net or -1) end
         if a.high~=b.high then return (a.high or -1)>(b.high or -1) end
         if a.count~=b.count then return a.count>b.count end
         return a.id<b.id
@@ -317,7 +410,8 @@ local function publish(p)
 end
 
 local watched={"UNIT_SPELLCAST_SENT","UNIT_SPELLCAST_SUCCEEDED","UNIT_SPELLCAST_CHANNEL_STOP",
-    "UNIT_AURA","UNIT_POWER_UPDATE","UNIT_MAXPOWER","PLAYER_DEAD","BAG_UPDATE_DELAYED","BAG_UPDATE_COOLDOWN"}
+    "UNIT_AURA","UNIT_POWER_UPDATE","UNIT_POWER_FREQUENT","UNIT_MANA","UNIT_MAXPOWER",
+    "PLAYER_DEAD","PLAYER_ALIVE","PLAYER_UNGHOST","BAG_UPDATE_DELAYED","BAG_UPDATE_COOLDOWN"}
 local function listen(on)
     for _,event in ipairs(watched) do
         if not on then pcall(events.UnregisterEvent,events,event)
@@ -336,6 +430,7 @@ function M.begin(encounter)
     if not encounter or not encounter.encounter or not M.available() then return end
     local now=encounter.started
     local p={start=now, encounter=encounter.encounter, name=encounter.name, clock=F.text(call(date,"%H:%M:%S")),
+        life=1, rise=0, matched=0, pre={}, preIndex=0, spending={},
         max=maximum(), bags={}, losses={}, uses={}, last={}, seen={}, seenCount=0, sources={}, changes={}, windows={}, open={}}
     p.set,p.dragon=equipped()
     p.spirit=spirit()
@@ -354,6 +449,7 @@ function M.finish(outcome)
     M.cancel()
     if not outcome or outcome.encounter~=p.encounter or not outcome.duration then return end
     p.stop,p.result,p.outcome=outcome.finished,outcome.result,outcome
+    power(p,p.stop)
     bags(p,p.stop)
     pending=p
 end
@@ -382,16 +478,28 @@ events:SetScript("OnEvent",function(_,event,unit,a,b,c)
     if event=="BAG_UPDATE_COOLDOWN" then cooldowns(p,now);return end
     if event=="PLAYER_DEAD" then
         for id in pairs(p.open) do close(p,id,now) end
-        p.sent,p.death=nil,now
+        p.sent,p.death,p.dead,p.lastPower=nil,now,true,nil
+        p.pre,p.life={},p.life+1
+        return
+    elseif event=="PLAYER_ALIVE" or event=="PLAYER_UNGHOST" then
+        if p.dead and call(UnitIsDeadOrGhost,"player")==false then
+            p.dead=nil
+            power(p,now)
+        end
         return
     end
     if plain(unit)~="player" then return end
-    if event=="UNIT_POWER_UPDATE" then
-        if plain(a)=="MANA" then power(p,now) end
+    if event=="UNIT_POWER_UPDATE" or event=="UNIT_POWER_FREQUENT" or event=="UNIT_MANA" then
+        if event=="UNIT_MANA" or plain(a)=="MANA" then power(p,now) end
     elseif event=="UNIT_MAXPOWER" then
-        if plain(a)=="MANA" and maximum()~=p.max then p.hidden=true;p.changes={} end
-    elseif event=="UNIT_AURA" then readBuffs(p,now)
+        if plain(a)=="MANA" then power(p,now) end
+    elseif event=="UNIT_AURA" then
+        local prior=#p.windows
+        readBuffs(p,now)
+        if #p.windows>prior then power(p,now) end
     elseif event=="UNIT_SPELLCAST_SENT" then
+        power(p,now)
+        prepareCast(p,now,num(c),F.text(b))
         p.sent=nil
         if num(c)==29166 then
             local target, guid = F.text(a),F.text(b)
@@ -404,6 +512,8 @@ events:SetScript("OnEvent",function(_,event,unit,a,b,c)
         if num(b)==12051 then close(p,12051,now) end
     elseif event=="UNIT_SPELLCAST_SUCCEEDED" then
         local id, guid=num(b),F.text(a)
+        power(p,now)
+        spending(p,now,id,guid)
         if not id or not (items[id] or procs[id] or gearUses[id] or id==29166 or id==12051 or id==23684) then return end
         if guid then
             local key=guid..":"..id

@@ -175,7 +175,7 @@ local function personalView(parent)
     K.text(d,198,4,58,24,T("次数","Count"),12,"secondary","RIGHT")
     K.text(d,258,4,76,24,T("持续","Uptime"),12,"secondary","RIGHT")
     v.column=K.text(d,336,4,90,24,"",12,"secondary","RIGHT")
-    K.text(d,430,4,108,24,T("理论回蓝","Potential"),12,"gold","RIGHT")
+    v.last=K.text(d,430,4,108,24,"",12,"secondary","RIGHT")
     K.line(d,1,32,548)
     v.track=K.thumb(d,545,34,300)
     for i=1,sourceSize do
@@ -183,11 +183,12 @@ local function personalView(parent)
         v.sources[i]=b
         b.tipSide="ANCHOR_LEFT"
         b.name=K.elide(K.text(b,10,1,184,29,"",13))
+        b.window=K.elide(K.text(b,10,19,184,16,"",11,"muted"))
         b.count=K.text(b,196,1,58,29,"",12,"secondary","RIGHT")
         b.time=K.text(b,256,1,76,29,"",12,"secondary","RIGHT")
         b.net=K.text(b,334,1,90,29,"",12,"power","RIGHT")
-        b.range=K.elide(K.text(b,428,1,108,29,"",13,"gold","RIGHT"))
-        b.bar=K.block(b,10,31,1,2,"gold","ARTWORK")
+        b.value=K.elide(K.text(b,428,1,108,29,"",12,"secondary","RIGHT"))
+        b.bar=K.block(b,10,31,1,2,"power","ARTWORK")
     end
     K.wheel(d,function(delta)
         if not v.selected then return end
@@ -200,9 +201,7 @@ local function personalView(parent)
     v.intro=K.text(v,70,78,680,174,
         T("下一场首领战会自动记录个人回蓝。脱战后点速览卡的「我的回蓝」，或输入 /fl mana。无需打开桌面端。","Personal tracking starts at the next boss pull. After combat, open My mana on the summary card or use /fl mana. No desktop app needed."),
         15,"secondary","CENTER",true)
-    v.note=K.text(v,0,342,820,30,
-        T("金色为理论值，未扣溢出。次数前的 ≈ 表示根据物品消耗和冷却推算。","Gold shows potential mana before overflow. ≈ counts are inferred from item use and cooldowns."),
-        12,"secondary","LEFT",true)
+    v.note=K.text(v,0,342,820,30,"",12,"secondary","LEFT",true)
     v.status=K.text(v,0,373,820,34,"",12,"muted","LEFT",true)
     return v
 end
@@ -225,8 +224,15 @@ local function drawPersonal(parent,locked)
     end
     if v.selected~=fight then v.selected,v.skip=fight,0 end
     parent.title:SetText(fight and (fight.name.."  ·  "..(fight.clock or "—").."  ·  "..F.time(fight.duration)) or T("我的回蓝","My mana"))
-    K.say(parent.caption, F.demo and T("示例数据","Sample data") or locked and T("脱战后更新","Updates after combat")
-        or T("自动记录 · 本次登录","Automatic · this session"),"secondary")
+    local measured=fight and fight.rise~=nil
+    local caption=F.demo and T("示例数据","Sample data") or locked and T("脱战后更新","Updates after combat")
+        or (not measured and T("自动记录 · 本次登录","Automatic · this session")) or ""
+    if measured then
+        if fight.partial and caption=="" then caption=T("记录不完整","Partial record") end
+        caption=(caption~="" and (caption.."  ·  ") or "")..T("蓝条累计回升","Total observed rises").."  "..F.whole(fight.rise)
+            .."    ·    "..T("未归因","Unattributed").."  "..F.whole(fight.other)
+    end
+    K.say(parent.caption,caption,measured and "power" or "secondary")
     v.list:SetShown(fight~=nil)
     v.detail:SetShown(fight~=nil)
     v.intro:SetShown(not fight)
@@ -250,9 +256,11 @@ local function drawPersonal(parent,locked)
     end
     K.slide(v.scroll,v.top,mySize,#history)
     local rows=fight.rows
-    local showNet=false
-    for _,row in ipairs(rows) do if row.net then showNet=true;break end end
-    v.column:SetText(showNet and T("同期净增","Net rise") or T("记录依据","Evidence"))
+    local corrected=false
+    for _,row in ipairs(rows) do if row.charge then corrected=true;break end end
+    local matches=T("匹配次数","Matched")
+    v.column:SetText(measured and T("同期净增","Net rise") or T("记录依据","Evidence"))
+    v.last:SetText(not measured and T("首次记录","First seen") or corrected and T("耗蓝校正","Adjusted") or matches)
     v.empty:SetShown(#rows==0)
     for i,b in ipairs(v.sources) do
         local s=rows[v.skip+i]
@@ -261,17 +269,32 @@ local function drawPersonal(parent,locked)
             local label=M.label(s,fight)
             local potential=s.low and (s.low==s.high and F.whole(s.low) or F.whole(s.low).."–"..F.whole(s.high)) or "—"
             K.say(b.name,label,s.count==0 and not s.seconds and "muted" or "text")
+            b.name:SetHeight(s.during and 18 or 29)
+            b.window:SetShown(s.during~=nil)
+            if s.during then b.window:SetText(T("期间回升（全部）","Rises (all)").."  "..F.whole(s.during)) end
             b.count:SetText(s.count>0 and ((s.inferred and "≈" or "")..s.count) or "—")
             b.time:SetText(s.seconds and ((s.expected and "≈" or "")..string.format("%.1fs",s.seconds)) or "—")
             local basis=evidence(s)
-            K.say(b.net,showNet and (s.net and F.whole(s.net) or "—") or basis,showNet and "power" or "secondary")
-            b.range:SetText(potential)
-            b.bar:SetShown(s.high and s.high>0 or false)
-            if s.high and s.high>0 then b.bar:SetWidth(math.max(1,180*s.high/rows[1].high)) end
+            K.say(b.net,measured and (s.net and F.whole(s.net) or "—") or basis,measured and "power" or "secondary")
+            local fraction=s.matched and s.matched.."/"..s.count
+            local value
+            if not measured then value=s.times and s.times[1] or s.first
+            elseif not corrected then value=fraction
+            elseif s.charge then value="≈"..F.whole(s.net+s.charge) end
+            K.say(b.value,value or "—",s.charge and "gold" or "secondary")
+            b.bar:SetShown(s.net~=nil)
+            if s.net then b.bar:SetWidth(math.max(1,180*s.net/fight.rise)) end
             b.tip=label.."  #"..s.id.."  ·  "..basis
             if s.times then
                 b.tip=b.tip.."\n"..table.concat(s.times,"  ·  ")..(s.count>#s.times and "  …" or "")
+            elseif s.first then
+                b.tip=b.tip.."\n"..T("首次记录","First seen").."  "..s.first
             end
+            if fraction then b.tip=b.tip.."\n"..matches.."  "..fraction end
+            if s.during then
+                b.tip=b.tip.."\n"..T("增益期间回升（含其他来源）","Rises during buff (all sources)").."  "..F.whole(s.during)
+            end
+            if s.low then b.tip=b.tip.."\n"..T("理论回蓝","Potential").."  "..potential end
             if s.count==0 and not s.seconds then
                 b.tip=b.tip.."\n"..T("已装备，未观察到触发。","Equipped. No proc observed.")
             elseif s.seconds then
@@ -280,9 +303,14 @@ local function drawPersonal(parent,locked)
         end
     end
     K.slide(v.track,v.skip,sourceSize,#rows)
-    v.status:SetText(fight.partial and T("记录不完整","Partial record") or fight.hidden
-        and T("蓝量受限，无法核实实得。部分触发可能不可见，横线不代表零。","Mana is restricted. Actual gains and some procs are unavailable. A dash does not mean zero.")
-        or T("同期净增是使用前后观察到的蓝量变化，可能包含其他回复。横线表示无法确认。","Net rises around a use may include other gains. A dash means unknown."))
+    v.note:SetText(measured
+        and T("累计回升含自然回复，同时耗蓝可能使结果偏低。同期净增只列匹配到的变化，可能包含其他回复。","Rises include passive regen and can miss gains masked by spending. Matched rises may include other effects.")
+        or fight.hidden and T("蓝量受限，无法核实实得。部分触发可能不可见，横线不代表零。","Mana is restricted. Actual gains and some procs are unavailable. A dash does not mean zero.")
+        or T("未观察到蓝量变化，无法核实实得。","No mana changes observed. Actual gains are unknown."))
+    local status=corrected
+        and T("≈ 校正值加回了同期施法的预计耗蓝。仅供参考，不计入累计回升。","≈ adds the estimated cost of a simultaneous cast. This adjustment is excluded from total rises.")
+        or T("≈ 为推算。要自动看日志实得，请在桌面端开启「首领战后自动显示回蓝」。","≈ means estimated. For logged gains, enable automatic post-boss mana in the desktop app.")
+    v.status:SetText((fight.partial and T("记录不完整","Partial record").."  ·  " or "")..status)
 end
 
 function page.create(parent)

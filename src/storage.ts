@@ -58,7 +58,9 @@ export async function preload(): Promise<Book[]> {
 }
 // A line for each log, followed by a line for each of its fights.
 function* rows(books: Book[], names: boolean) {
-  const copy = names ? { head: (b: object) => b, fight: (f: Fight) => f } : nameless(books)
+  const copy = names
+    ? { head: (b: object) => b, fight: ({ recorder: _recorder, ...f }: Fight) => f }
+    : nameless(books)
   for (const { fights, read: _read, saved: _saved, ...book } of books) {
     yield { ...copy.head(book), fights: fights.length }
     for (const f of fights) yield copy.fight(f)

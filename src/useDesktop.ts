@@ -36,7 +36,7 @@ export function useDesktop(data: Inputs) {
   const [seen, note] = useState<Record<string, LiveInfo>>({})
   const history = useRef<Feed[]>([])
   const asked = useRef('')
-  const showWipe = useRef(''),
+  const showAfterPull = useRef(''),
     openRequested = useRef(false)
   const [flush, setFlush] = useState(0)
   const [request, setRequest] = useState(0)
@@ -159,11 +159,12 @@ export function useDesktop(data: Inputs) {
     const finished = current.current.receive(feeds, !!host?.options.follow, asked.current)
     asked.current = ''
     if (finished) {
-      showWipe.current = host?.options.autoPop && finished.result === 'wipe' ? finished.id : ''
+      const show = host?.options.manaPop || (host?.options.autoPop && finished.result === 'wipe')
+      showAfterPull.current = show ? finished.id : ''
       change(finished.id)
       setLatest(finished.id)
     }
-  }, [flush, data.idle, host?.info.state, host?.options.follow, host?.options.autoPop])
+  }, [flush, data.idle, host?.info.state, host?.options.follow, host?.options.autoPop, host?.options.manaPop])
   useEffect(() => {
     const api = window.lens
     if (api && host && host.options.locale !== data.locale)
@@ -174,9 +175,9 @@ export function useDesktop(data: Inputs) {
   useEffect(() => {
     const api = window.lens
     if (!api) return
-    const notify = !!brief && showWipe.current === brief.id
+    const notify = !!brief && showAfterPull.current === brief.id
     const pop = openRequested.current
-    showWipe.current = ''
+    showAfterPull.current = ''
     openRequested.current = false
     const payload = brief
       ? briefData(brief, data.all, data.en, data.light, data.hidden, data.example)
