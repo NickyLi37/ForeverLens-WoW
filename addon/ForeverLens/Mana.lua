@@ -200,7 +200,7 @@ local function personalView(parent)
         T("未观察到可辨认的回蓝来源。部分被动触发和他人施加的增益可能不可见。","No identifiable gains. Some procs and buffs from others may be hidden."),
         14,"secondary","CENTER",true)
     v.intro=K.text(v,70,78,680,174,
-        T("下一场首领战会自动记录个人回蓝。脱战后点速览卡的「我的回蓝」，或输入 /fl mana。无需打开桌面端。","Personal tracking starts at the next boss pull. After combat, open My mana on the summary card or use /fl mana. No desktop app needed."),
+        T("下一场首领战会自动记录个人回蓝。脱战后点速览卡的「我的回蓝」，或输入 /fl mana。无须开启战斗日志。","Personal tracking starts at the next boss pull. After combat, open My mana on the summary card or use /fl mana. No log file is required."),
         15,"secondary","CENTER",true)
     v.note=K.text(v,0,342,820,30,"",12,"secondary","LEFT",true)
     v.status=K.text(v,0,373,820,34,"",12,"muted","LEFT",true)
@@ -333,7 +333,7 @@ local function drawPersonal(parent,locked)
         or T("未观察到蓝量变化，无法核实实得。","No mana changes observed. Actual gains are unknown."))
     local status=corrected
         and T("≈ 校正值加回了同期施法的预计耗蓝。仅供参考，不计入累计回升。","≈ adds the estimated cost of a simultaneous cast. This adjustment is excluded from total rises.")
-        or T("≈ 为推算。要自动看日志实得，请在桌面端开启「首领战后自动显示回蓝」。","≈ means estimated. For logged gains, enable automatic post-boss mana in the desktop app.")
+        or T("≈ 表示推算。装备只列每 5 秒回蓝属性，实际回蓝与溢出请核对本场战斗日志。","≈ marks estimates. Gear shows MP5 only. Check the fight log for actual gains and overflow.")
     v.status:SetText((fight.partial and T("记录不完整","Partial record").."  ·  " or "")..status)
 end
 
