@@ -102,9 +102,14 @@ export function duplicate(a: Fight, b: Fight, ahead?: number) {
   if (!units.size || !b.actors.length) return away === 0
   return b.actors.some((x) => units.has(x.id))
 }
-// Seconds. Anything shorter that is not a kill was reset at once and has nothing to compare.
-const shortest = 15
-const reset = (f: Fight) => f.result !== 'kill' && f.duration < shortest
+// A short failed pull can be real. Leave the original record untouched
+// and keep any positive combat evidence, even a fatality with no damage roll.
+export function suspectedReset(f: Fight) {
+  return f.result === 'wipe' && f.duration >= 0 && f.duration < 15 && f.events.length > 0 &&
+    !f.events.some((e) => e.t >= 0 && e.t <= f.duration && (e.kind === 'death' || e.kind === 'resurrect' ||
+      e.kind === 'interrupt' || e.kind === 'dispel' || e.kind === 'absorb' ||
+      (e.kind === 'damage' && ((e.amount ?? 0) > 0 || e.extra === '即死'))))
+}
 const grade = (f: Fight) => (!isAttempt(f) ? 0 : f.result === 'partial' ? 1 : f.inferred ? 2 : 3)
 /** Whether a is the more complete record of the two. */
 export function preferable(a: Fight, b: Fight) {
@@ -297,7 +302,7 @@ export function candidates(f: Fight, all: Fight[]) {
   }
   const list = group.filter(isAttempt).sort((a, b) => b.started.localeCompare(a.started))
   const priority = (t: Fight) =>
-    Number(reset(t)) * 8 +
+    Number(suspectedReset(t)) * 8 +
     Number(t.result === 'partial') * 4 +
     Number(t.difficulty !== f.difficulty) * 2 +
     Number(t.size !== f.size)
@@ -313,11 +318,11 @@ export function candidates(f: Fight, all: Fight[]) {
  * An unfinished recording or another difficulty only counts when there is nothing else.
  */
 export function previousAttempt(f: Fight, all: Fight[]) {
-  if (!isAttempt(f) || reset(f)) return
+  if (!isAttempt(f) || suspectedReset(f)) return
   const unlike = (g: Fight) =>
     Number(g.result === 'partial') * 2 + Number(g.difficulty !== f.difficulty)
   return candidates(f, all)
-    .list.filter((g) => g.started < f.started && !reset(g))
+    .list.filter((g) => g.started < f.started && !suspectedReset(g))
     .sort((a, b) => unlike(a) - unlike(b))[0]
 }
 

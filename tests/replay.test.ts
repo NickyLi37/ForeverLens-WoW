@@ -12,6 +12,7 @@ import {
   makeCamera,
   project,
   projection,
+  spawnStatus,
   tooltip,
   unitsAt,
 } from '../src/scene.ts'
@@ -450,6 +451,11 @@ test('交给测距工具的单位与回放显示的一致：小怪看开关，�
   // 小怪最后一次采样超过 5 秒算失联，超过 8 秒从图上消失
   assert.equal(add(12)!.stale, true)
   assert.equal(add(14.5), undefined)
+  const position = sample(6, 12, 10)
+  assert.equal(spawnStatus(undefined, false, 3), 'pending')
+  assert.equal(spawnStatus(position, false, 14), 'visible')
+  assert.equal(spawnStatus(position, false, 14.5), 'expired')
+  assert.equal(spawnStatus(position, true, 7), 'dead')
   // 成员不会消失：最后位置过旧时标记失联，阵亡状态与回放一致
   const last = f.actors.find((a) => a.kind === 'player' && a.samples.at(-1)!.t < 20)!
   const late = unitsAt(f, 29, life, false)

@@ -8,16 +8,34 @@ import spells from '../src/locales/spells.json' with { type: 'json' }
 
 const q = JSON.stringify
 const pair = /\bT\(\s*("(?:[^"\\]|\\.)*")\s*,\s*("(?:[^"\\]|\\.)*")\s*\)/g
-export async function phrases(directory = 'addon/ForeverLens') {
+const generatedLua = new Set([
+  'Guides.lua',
+  'Locales.lua',
+  'Catalog.lua',
+  'Loot.lua',
+  'Odds.lua',
+  'ManaGear.lua',
+  'JournalTips.lua',
+  'BestData.lua',
+  'BiSTips.lua',
+  'TalentData.lua',
+  'GearCN.lua',
+  'GearTW.lua',
+  'GearEN.lua',
+])
+export async function phrases(directories = ['addon/ForeverLens', 'addon/ForeverLens_Journal', 'addon/ForeverLens_BiS']) {
+  const dirs = Array.isArray(directories) ? directories : [directories]
   const result = []
-  for (const file of (await readdir(directory)).sort()) {
-    if (!/\.lua$/.test(file) || ['Guides.lua', 'Locales.lua', 'Catalog.lua', 'Loot.lua'].includes(file)) continue
-    const body = await readFile(directory + '/' + file, 'utf8')
-    const matches = [...body.matchAll(pair)]
-    if (matches.length !== (body.match(/\bT\s*\(/g) || []).length)
-      throw Error('Use two literal strings in every T() call: ' + file)
-    for (const [, cn, en] of matches) {
-      result.push([JSON.parse(cn), JSON.parse(en), file])
+  for (const directory of dirs) {
+    for (const file of (await readdir(directory)).sort()) {
+      if (!/\.lua$/.test(file) || generatedLua.has(file)) continue
+      const body = await readFile(directory + '/' + file, 'utf8')
+      const matches = [...body.matchAll(pair)]
+      if (matches.length !== (body.match(/\bT\s*\(/g) || []).length)
+        throw Error('Use two literal strings in every T() call: ' + file)
+      for (const [, cn, en] of matches) {
+        result.push([JSON.parse(cn), JSON.parse(en), file])
+      }
     }
   }
   return result
@@ -33,7 +51,7 @@ function clientNames(mechanics) {
 function validate(locale, key, value) {
   const shape = (s) => [
     s.match(/^\s*/)[0], s.match(/\s*$/)[0], s.split('\n').length,
-    ...(s.match(/\/(?:fl(?: (?:review|demo|settings|guide|home|raids|loot|icon|theme|logs|desktop|status|reset|log on\|off))?|combatlog)\b|%[.\d]*[dsf]|\|/g) || []),
+    ...(s.match(/\/(?:fl(?: (?:review|demo|settings|guide|home|raids|loot|enemies|mana(?: (?:me|team|me\|team))?|bis|talents|icon(?: (?:on|off|on\|off))?|theme|logs|desktop|status|reset|log (?:on|off|on\|off)))?|combatlog)\b|%[.\d]*[dsf]|\|/g) || []),
   ]
   if (typeof value !== 'string' || !value || /[\0-\x09\x0b-\x1f]/.test(value) || q(shape(key)) !== q(shape(value)))
     throw Error(locale + ' invalid label for ' + q(key) + ' → ' + q(value))

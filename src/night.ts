@@ -1,7 +1,7 @@
 import { abilityName } from './abilityNames.ts'
-import { dayOne } from './analysis.ts'
+import { dayOne, fmt } from './analysis.ts'
 import { raidName } from './art.ts'
-import { foldPulls } from './attempts.ts'
+import { foldPulls, recordOf, suspectedReset } from './attempts.ts'
 import { catalog, type CatalogEntry } from './catalog.ts'
 import { englishTerm, type Locale } from './locale.ts'
 import type { Actor, Fight, Parsed } from './model.ts'
@@ -20,7 +20,7 @@ const begin = (f: Fight) => moment(f.started)
 const end = (f: Fight) => begin(f) + f.duration * 1000
 const byStart = (a: Fight, b: Fight) => a.started.localeCompare(b.started)
 
-type Log = Pick<Parsed, 'fights' | 'gaps' | 'recordings'> & { file: string }
+type Log = Pick<Parsed, 'fights' | 'gaps' | 'recordings' | 'emptyResets'> & { file: string }
 type Folded = ReturnType<typeof foldPulls>
 export type Span = { from: number; to: number }
 const span = (f: Fight): Span => ({ from: begin(f), to: end(f) })
@@ -28,6 +28,8 @@ const span = (f: Fight): Span => ({ from: begin(f), to: end(f) })
 export type Evening = Span & {
   date: string
   pulls: Fight[]
+  resets: Fight[]
+  emptyResets: NonNullable<Parsed['emptyResets']>
   trash: Fight[]
   /** The stretches that no log covers. */
   unlogged: Span[]
@@ -61,6 +63,7 @@ export type NightPart = {
 export type NightCause = { spell: string; spellId?: number; count: number }
 export type Night = Evening & {
   kills: KillStats
+  allPulls: KillStats
   zones: NightZone[]
   wins: number
   total?: number
@@ -105,11 +108,15 @@ function recorded({ file, fights, gaps = [], recordings }: Log, time: Folded['ti
   return without({ from: Math.min(...starts), to: Math.max(...ends) }, spans(gaps))
 }
 
+/** Local overrides stay independent of file names, log order and character names. */
+export const resetKey = (f: Fight) => [recordOf(f).started, f.encounter, f.duration].join('|')
+
 /** All evenings with a boss pull, newest first. */
-export function nights(logs: Log[]): Evening[] {
+export function nights(logs: Log[], restored: ReadonlySet<string> = new Set()): Evening[] {
   const groups: { to: number; fights: Fight[] }[] = []
   const { fights: pulls, time } = foldPulls(logs, hasRuling)
-  const reached = progressOf(pulls)
+  const excluded = new Set(pulls.filter((f) => suspectedReset(f) && !restored.has(resetKey(f))))
+  const reached = progressOf(pulls.filter((f) => !excluded.has(f)))
   for (const f of pulls.sort(byStart)) {
     const night = groups.at(-1)
     if (night && begin(f) - night.to <= pause) {
@@ -118,7 +125,7 @@ export function nights(logs: Log[]): Evening[] {
     } else groups.push({ to: end(f), fights: [f] })
   }
   const logged = logs.flatMap((log) => recorded(log, time))
-  return groups
+  const evenings = groups
     .map(({ to, fights }) => {
       const from = begin(fights[0])
       const gaps = without({ from, to }, [...logged, ...fights.map(span)])
@@ -126,15 +133,32 @@ export function nights(logs: Log[]): Evening[] {
         date: eveningOf(fights[0]),
         from,
         to,
-        pulls: fights.filter((f) => f.result !== 'pack'),
+        pulls: fights.filter((f) => f.result !== 'pack' && !excluded.has(f)),
+        resets: fights.filter(suspectedReset),
+        emptyResets: [] as Evening['emptyResets'],
         trash: fights.filter((f) => f.result === 'pack'),
         // Restarting the game takes a few minutes. That is not worth a part of its own.
         unlogged: gaps.filter((gap) => gap.to - gap.from >= restart),
         reached,
       }
     })
-    .filter((night) => night.pulls.length)
+    .filter((night) => night.pulls.length || night.resets.length)
     .reverse()
+  // A skipped marker may precede the first recorded attempt or follow the
+  // last. Attach it to the nearest session without moving the session clock.
+  const seen = new Set<string>()
+  for (const log of logs) for (const reset of log.emptyResets ?? []) {
+    const started = time(log.file, reset.started)
+    const key = started + '|' + reset.encounter
+    if (seen.has(key)) continue
+    seen.add(key)
+    const at = moment(started)
+    const gap = (n: Evening) => Math.max(0, n.from - at, at - n.to)
+    const nearest = evenings.reduce<Evening | undefined>(
+      (best, n) => !best || gap(n) < gap(best) ? n : best, undefined)
+    if (nearest && gap(nearest) <= pause) nearest.emptyResets.push({ ...reset, started })
+  }
+  return evenings
 }
 
 /** Whole numbers in proportion to `parts` that add up to `whole`. */
@@ -188,12 +212,19 @@ function bossRow({ boss, state, pulls: fights }: BossRow, reached: Evening['reac
 function causesOf(pulls: Fight[]) {
   const byName = new Map<string, NightCause>()
   const byId = new Map<number, NightCause>()
+  const seenDeaths = new Map<string, number[]>()
   let deaths = 0
-  for (const f of pulls) {
+  for (const f of [...pulls].sort(byStart)) {
+    const from = begin(f)
     const team = new Set(f.actors.filter((a) => a.kind === 'player').map((a) => a.id))
     for (let i = 0; i < f.events.length; i++) {
       const e = f.events[i]
       if (e.kind !== 'death' || !team.has(e.dst)) continue
+      const ms = from + Math.round((e.loggedAt ?? e.t) * 1000)
+      const prior = seenDeaths.get(e.dst)
+      if (prior?.some((t) => Math.abs(t - ms) <= 200)) continue
+      if (prior) prior.push(ms)
+      else seenDeaths.set(e.dst, [ms])
       deaths++
       const hit = visibleFinalHit(deathPacket(f, e, 8, i))
       if (!hit) continue
@@ -210,62 +241,166 @@ function causesOf(pulls: Fight[]) {
 }
 
 type Totals = { damage: number; boss: number; heal: number; uses: number }
-type KillRow = Totals & { actor: Actor; fights: number; items: Map<number, number> }
+type Shared = Totals & { shield?: number; first: Fight; second: Fight }
+export type PrepCoverage = {
+  flask: number
+  elixir: number
+  food: number
+  // A carried-over flask proves nothing about food or elixirs without a snapshot.
+  known: Record<'flask' | 'elixir' | 'food', number>
+  items: Map<number, number>
+}
+export type KillRow = Totals & {
+  shield: number
+  actor: Actor
+  fights: number
+  items: Map<number, number>
+  prep: PrepCoverage
+}
 export type KillStats = Totals & {
+  shield: number
   count: number
   inferred: number
   overlap: boolean
+  shared: Shared[]
   members: KillRow[]
   items: Map<number, number>
+  prep: PrepCoverage
 }
 const zeros = (): Totals => ({ damage: 0, boss: 0, heal: 0, uses: 0 })
+const emptyPrep = (): PrepCoverage => ({
+  flask: 0, elixir: 0, food: 0, known: { flask: 0, elixir: 0, food: 0 }, items: new Map(),
+})
 
-/** Boss kills only. foldPulls has already chosen one copy per encounter,
- * but two different bosses can be active at the same time (Scholomance).
- * Use the maximum multiplicity of each shared event, preserving genuine
- * identical same-millisecond hits. Only index the overlapping intervals. */
-export function killStats(pulls: Fight[]): KillStats {
-  const kills = pulls.filter((f) => f.result === 'kill').sort(byStart)
+/** Aggregate credited stats across either kills only or all counted boss pulls.
+ * foldPulls has already chosen one copy per encounter, but two different bosses
+ * can be active at the same time (Scholomance). Use the maximum multiplicity of
+ * each shared event, preserving genuine identical same-millisecond hits. */
+export function pullStats(pulls: Fight[], mode: 'kills' | 'all' = 'kills'): KillStats {
+  const chosen = pulls
+    .filter((f) => (mode === 'kills' ? f.result === 'kill' : f.result !== 'pack'))
+    .sort(byStart)
   const team = new Map<string, KillRow>()
   const bosses = new Set<string>()
   const totals: KillStats = {
-    ...zeros(), members: [], items: new Map(), count: kills.length,
-    inferred: kills.filter((f) => f.inferred).length, overlap: false,
+    ...zeros(),
+    shield: 0,
+    members: [],
+    items: new Map(),
+    prep: emptyPrep(),
+    count: chosen.length,
+    inferred: chosen.filter((f) => f.inferred).length,
+    overlap: false,
+    shared: [],
   }
-  for (const f of kills) {
+  for (const f of chosen) {
     for (const actor of f.actors) {
       if (actor.kind === 'boss') bosses.add(actor.id)
       if (actor.kind !== 'player') continue
       const row = team.get(actor.id)
-      if (row) row.fights++
-      else team.set(actor.id, { ...zeros(), actor, fights: 1, items: new Map() })
+      if (row) {
+        row.fights++
+        if (!row.actor.spec && actor.spec) row.actor = actor
+      } else {
+        team.set(actor.id, {
+          ...zeros(),
+          shield: 0,
+          actor,
+          fights: 1,
+          items: new Map(),
+          prep: emptyPrep(),
+        })
+      }
     }
   }
-  const seen = new Map<string, number>()
+  // Which earlier pull supplied each copy? Tracking the source lets us
+  // explain the discount once even when three encounters overlap.
+  const seen = new Map<string, Fight[]>()
+  const seenUses = new Map<string, { ms: number; fights: Fight[] }[]>()
+  const active = new Map<Fight, number>()
   let priorEnd = -Infinity
-  for (const [i, f] of kills.entries()) {
+  for (const [i, f] of chosen.entries()) {
     const from = begin(f)
-    const next = kills[i + 1] ? begin(kills[i + 1]) : Infinity
+    const next = chosen[i + 1] ? begin(chosen[i + 1]) : Infinity
     let until = Math.round(end(f))
+    const actorsById = new Map(f.actors.map((a) => [a.id, a]))
     const counts = new Map<string, number>()
-    const unique = (key: string) => {
+    const pairs = new Map<Fight, Shared>()
+    const pair = (first: Fight) => {
+      let row = pairs.get(first)
+      if (!row) {
+        row = { ...zeros(), first, second: f }
+        pairs.set(first, row)
+        totals.shared.push(row)
+        totals.overlap = true
+      }
+      return row
+    }
+    for (const [a, to] of active) {
+      if (from < to) pair(a)
+      else active.delete(a)
+    }
+    const duplicate = (key: string) => {
       const count = (counts.get(key) ?? 0) + 1
       counts.set(key, count)
-      if (count <= (seen.get(key) ?? 0)) return false
-      seen.set(key, count)
-      return true
+      const prior = seen.get(key)
+      if (!prior) seen.set(key, [f])
+      else if (count <= prior.length) return pair(prior[count - 1])
+      else prior.push(f)
     }
-    if (from < priorEnd) totals.overlap = true
+    const duplicateUse = (actorId: string, itemId: number, ms: number) => {
+      const bucketKey = actorId + '|' + itemId
+      const list = seenUses.get(bucketKey)
+      if (list) {
+        const match = list.find((entry) => Math.abs(entry.ms - ms) <= 100 &&
+          active.has(entry.fights[0]) && !entry.fights.includes(f))
+        if (match) {
+          const first = match.fights[0]
+          match.fights.push(f)
+          return pair(first)
+        }
+        list.push({ ms, fights: [f] })
+      } else {
+        seenUses.set(bucketKey, [{ ms, fights: [f] }])
+      }
+    }
     for (const e of f.events) {
+      if (!e.amount || e.t < 0 || e.t > f.duration) continue
+      if (e.kind === 'absorb') {
+        const src = actorsById.get(e.src)
+        const dst = actorsById.get(e.dst)
+        const casterId = src?.owner || e.src
+        const row = team.get(casterId)
+        const friendlyDst = dst?.kind === 'player' || team.has(dst?.owner || '')
+        if (!row || !friendlyDst) continue
+        const ms = from + Math.round((e.loggedAt ?? e.t) * 1000)
+        if (ms > until) until = ms
+        if (ms <= priorEnd || ms >= next) {
+          const shared = duplicate([ms, 'absorb', e.src, e.dst, e.spellId, e.amount].join('|'))
+          if (shared) {
+            shared.shield = (shared.shield ?? 0) + e.amount
+            continue
+          }
+        }
+        totals.shield += e.amount
+        row.shield += e.amount
+        continue
+      }
       const id = e.damage || e.heal
-      if (!id || !e.amount || e.t < 0 || e.t > f.duration) continue
+      if (!id) continue
       const row = team.get(id)
       if (!row) continue
       const ms = from + Math.round((e.loggedAt ?? e.t) * 1000)
       if (ms > until) until = ms
-      if ((ms <= priorEnd || ms >= next) &&
-          !unique([ms, e.kind, e.src, e.dst, e.spellId, e.amount, e.periodic, e.crit].join('|'))) continue
       const metric = e.damage ? 'damage' : 'heal'
+      if (ms <= priorEnd || ms >= next) {
+        const shared = duplicate([ms, e.kind, e.src, e.dst, e.spellId, e.amount, e.periodic, e.crit].join('|'))
+        if (shared) {
+          shared[metric] += e.amount
+          if (e.damage && bosses.has(e.dst)) shared.boss += e.amount
+          continue
+        }
+      }
       totals[metric] += e.amount
       row[metric] += e.amount
       if (e.damage && bosses.has(e.dst)) {
@@ -273,13 +408,37 @@ export function killStats(pulls: Fight[]): KillStats {
         row.boss += e.amount
       }
     }
-    for (const { actor, uses } of teamSupplies(f)) {
-      const row = team.get(actor.id)!
+    for (const { actor, buffs, uses } of teamSupplies(f)) {
+      const row = team.get(actor.id)
+      if (!row) continue
+      if (actor.opening != null || buffs.some((b) => b.status === 'opening')) {
+        const kinds = new Set<'flask' | 'elixir' | 'food'>()
+        const seenBuff = new Set<number>()
+        for (const b of buffs) {
+          if (b.status !== 'opening') continue
+          if (b.kind !== 'flask' && b.kind !== 'elixir' && b.kind !== 'food') continue
+          kinds.add(b.kind)
+          if (seenBuff.has(b.id)) continue
+          seenBuff.add(b.id)
+          row.prep.items.set(b.id, (row.prep.items.get(b.id) ?? 0) + 1)
+          totals.prep.items.set(b.id, (totals.prep.items.get(b.id) ?? 0) + 1)
+        }
+        for (const kind of ['flask', 'elixir', 'food'] as const) {
+          for (const prep of [row.prep, totals.prep]) {
+            if (actor.opening || kinds.has(kind)) prep.known[kind]++
+            if (kinds.has(kind)) prep[kind]++
+          }
+        }
+      }
       for (const use of uses) {
         // Exclude pre-pull buffs, active gear and coverage without an actual use.
         if (use.evidence === 'prep' || use.kind === 'gear' || use.t < 0 || use.t > f.duration) continue
         const ms = from + Math.round(use.t * 1000)
-        if (!unique([ms, 'item', actor.id, use.id].join('|'))) continue
+        const shared = duplicateUse(actor.id, use.id, ms)
+        if (shared) {
+          shared.uses++
+          continue
+        }
         for (const target of [totals, row]) {
           target.uses++
           target.items.set(use.id, (target.items.get(use.id) ?? 0) + 1)
@@ -287,14 +446,19 @@ export function killStats(pulls: Fight[]): KillStats {
       }
     }
     priorEnd = Math.max(priorEnd, until)
+    active.set(f, until)
   }
   totals.members = [...team.values()]
   return totals
 }
 
+export function killStats(pulls: Fight[]): KillStats {
+  return pullStats(pulls, 'kills')
+}
+
 export function nightReport(evening: Evening): Night {
   const { pulls } = evening
-  const zones = [...new Set(pulls.map(raidName))].map((zone): NightZone => {
+  const zones = [...new Set((pulls.length ? pulls : evening.resets).map(raidName))].map((zone): NightZone => {
     const { raid, rows, other, wins } = bossDirectory(zone, pulls)
     const bosses = [...rows, ...other]
       .filter((row) => row.pulls.length)
@@ -305,7 +469,8 @@ export function nightReport(evening: Evening): Night {
   const sum = (key: 'wins' | 'total') => zones.reduce((n, zone) => n + (zone[key] ?? 0), 0)
   return {
     ...evening,
-    kills: killStats(pulls),
+    kills: pullStats(pulls, 'kills'),
+    allPulls: pullStats(pulls, 'all'),
     zones,
     wins: sum('wins'),
     total: zones.every((zone) => zone.total) ? sum('total') : undefined,
@@ -352,7 +517,7 @@ export const zoneLabel = (zone: string, en: boolean) =>
   en ? (catalog.find((b) => b.zone === zone)?.zoneEn ?? englishTerm(zone)) : zone
 
 /** The evening in a few lines for a chat window or a forum. Never names a player. */
-export function nightText(night: Night, locale: Locale) {
+export function nightText(night: Night, locale: Locale, scope: 'kills' | 'all' = 'kills') {
   const en = locale === 'en'
   // Names go through this one by one. The Taiwanese client has its own for bosses and instances.
   const say = (zh: string, english: string) =>
@@ -393,16 +558,29 @@ export function nightText(night: Night, locale: Locale) {
       const [zh, english] = partNames[key]
       return say(zh, english.toLowerCase()) + ' ' + percent + '%'
     })
-  const { count, damage, boss, heal, uses } = night.kills
+  const all = scope === 'all'
+  const { count, damage, boss, heal, shield, uses, inferred, overlap } = all ? night.allPulls : night.kills
+  const totalHeal = heal + shield
+  const notes = [
+    inferred && say(`含 ${inferred} 场推定`, `${inferred} inferred`),
+    overlap && say('重叠事件已去重', 'overlapping events counted once'),
+  ].filter(Boolean).join(comma)
+  const excluded = night.resets.filter((f) => !night.pulls.includes(f)).length
+  const resetNote = [
+    excluded && say(`疑似重置 ${excluded} 次`, `${excluded} suspected reset${excluded === 1 ? '' : 's'}`),
+    night.emptyResets.length && say(`瞬间重置 ${night.emptyResets.length} 次`,
+      `${night.emptyResets.length} instant reset${night.emptyResets.length === 1 ? '' : 's'}`),
+  ].filter(Boolean).join(comma)
   const causes = night.causes.map((c) => abilityName(c.spell, c.spellId, locale) + ' ' + c.count)
   return [
     [dayLabel(night.date, locale), ...zones].join(' · '),
-    say('开怪 ', '') + pulls(night.pulls.length) + comma +
+    (resetNote ? say('有效开怪 ', '') + pulls(night.pulls.length) +
+      open + say('已排除', 'excluded ') + resetNote + close : say('开怪 ', '') + pulls(night.pulls.length)) + comma +
       say(duration(night.minutes, false), duration(night.minutes, true)) +
       (time.length ? open + time.join(comma) + close : ''),
     ...(count ? [say(
-      `击杀场次 ${count} 场 · 伤害 ${damage}（首领本体 ${boss}）· 有效治疗 ${heal} · 消耗品 ${uses} 次`,
-      `Kills only (${count}) · Damage ${damage} (bosses ${boss}) · Effective healing ${heal} · Consumables ${uses}`,
+      `${all ? '全部首领战' : '击杀场次'} ${count} 场${notes ? open + notes + close : ''} · 伤害 ${fmt(damage)}（首领本体 ${fmt(boss)}）· 有效治疗${shield ? '（含盾）' : ''} ${fmt(totalHeal)} · 消耗品 ${fmt(uses)} 次`,
+      `${all ? 'All boss pulls' : 'Kill totals'} (${count}${notes ? comma + notes : ''}) · Damage ${fmt(damage)} (bosses ${fmt(boss)}) · Effective healing${shield ? ' + shields' : ''} ${fmt(totalHeal)} · Consumables ${fmt(uses)}`,
     )] : []),
     ...bosses('kill', '击杀', 'Killed'),
     ...bosses('wipe', '未击杀', 'Not killed'),

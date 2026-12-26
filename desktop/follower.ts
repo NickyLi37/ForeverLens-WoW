@@ -143,6 +143,7 @@ class Stream {
   currentLive = false
   reset: boolean
   sent = false
+  sentResets = 0
   constructor(source: Candidate, history: boolean, reset: boolean) {
     this.source = { ...source }
     this.parser = createParser(source.file, (id) => {
@@ -231,9 +232,12 @@ class Stream {
       }
     }
     const book = final ? this.parser.finish() : this.parser.drain(quiet)
-    // A finished log can go on after its last fight. The report still needs to know until when.
-    if (!book.fights.length && !(final && this.sent)) return
+    // Empty resets are cumulative metadata, never battles. Send new ones once
+    // even if no further pull follows, but do not create an empty archive.
+    const resets = book.emptyResets?.length ?? 0
+    if (!book.fights.length && !(this.sent && (final || resets > this.sentResets))) return
     this.sent = true
+    this.sentResets = resets
     const fresh: string[] = []
     for (const f of book.fights) {
       if (f.result !== 'kill' && f.result !== 'wipe') continue

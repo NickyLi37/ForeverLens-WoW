@@ -2060,6 +2060,7 @@ for _,zone in ipairs(F.guideZones) do
 end
 
 -- CASE Read-only loot pages keep unverified drops distinct from an empty result
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 local cmd=SlashCmdList.FOREVERLENS
 F.loot,F.items={[3341]={},[3311]={}},{}
@@ -2131,6 +2132,7 @@ end
 assert(n==#UIObjects and ApiCalls==calls and F.current==session and F.tab==chosen and #LogWrites==0)
 
 -- CASE Localized equipment metadata keeps conditional sources and long item names intact
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot={[3341]={401,402,403,404,405,406,407,408}}
 F.items={}
@@ -2172,6 +2174,7 @@ click(p.filter.items[1])
 assert(not p.mode and p.total==8 and rows[8].itemID==408)
 
 -- CASE Loot search finds an item by either name or its number, marks it and opens its page
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot,F.items={[3337]={},[3341]={},[3349]={}},{}
 local function add(boss,id,name,english)
@@ -2261,6 +2264,7 @@ for _,row in ipairs(j.rows) do inView=inView or row.shown and row.chosen.shown a
 assert(inView and book.offset>0 and #UIObjects==objects and ApiCalls==calls)
 
 -- CASE Searching a shared recipe opens the folded list on its page and clearing folds it again
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot,F.items,F.lootSource={[1084]={301,302},[3341]={},[3349]={303}},{},{[1084]={},[3341]={},[3349]={}}
 for id=301,303 do F.items[id]={70000+id,4,"护甲"..id,"Armor "..id,nil,nil,nil,72} end
@@ -2313,6 +2317,7 @@ box:SetText("图样425");box:SetText("")
 assert(not p.mode and p.page==0 and fold.fold and not rows[1].found.shown)
 
 -- CASE An item search belongs to the loot page, so each tab answers the same text for itself
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot={[3341]={8100},[3349]={8200}}
 F.items={[8100]={70000,4,"月影法杖","Staff of the Moonshadow"},[8200]={70001,4,"荒野护符","Charm of the Wilds"}}
@@ -2361,6 +2366,7 @@ for _,text in ipairs({"荒野护符"," "}) do
 end
 
 -- CASE Item search in combat reads the bundled names only and stays in place afterwards
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot={[3341]={8100},[3349]={8200}}
 F.items={[8100]={70000,4,"月影法杖","Staff of the Moonshadow"},[8200]={70001,4,"荒野护符","Charm of the Wilds"}}
@@ -2390,6 +2396,7 @@ Restriction=false;fire("ADDON_RESTRICTION_STATE_CHANGED");advance(3)
 assert(asked==1 and row.caption.text=="客户端8200" and row.found.shown and box.text=="8200" and #book.matches==1)
 
 -- CASE The loot command opens a boss, looks up an item or its link and without a word leaves the page alone
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot={[3341]={8100},[3349]={8200}}
 F.items={[8100]={70000,4,"月影法杖","Staff of the Moonshadow"},[8200]={70001,4,"荒野护符","Charm of the Wilds"}}
@@ -2437,6 +2444,7 @@ click(ui.close);cmd("loot 月影法杖")
 assert(ui.root.shown and ui.view=="loot" and book.boss.encounter==3341 and p.rows[1].found.shown and #Chats==said)
 
 -- CASE English item search reads English names in any case and writes them for a link
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot={[3341]={8100},[3349]={8200}}
 F.items={[8100]={70000,4,"月影法杖","Staff of the Moonshadow"},[8200]={70001,4,"荒野护符","Charm of the Wilds"}}
@@ -2457,6 +2465,7 @@ ChatFrameUtil.InsertLink("|cnIQ1:|Hitem:2770:0:0|h[Copper Ore]|h|r")
 assert(box.text=="Copper Ore" and j.none.shown and book.boss.encounter==3341)
 
 -- CASE English loot cache updates, tooltip fallback, synchronous replies and combat lockdown
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 local requests,names,lookups,inspections={},{},0,0
 F.loot={[3341]={}}
@@ -2542,6 +2551,7 @@ click(ui.nav.loot)
 assert(p.rows[1].caption.text=="Page two" and p.rows[1].itemID==121)
 
 -- CASE Every part of a loot row opens the native item and follows the wheel, filter and boss
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot={[3341]={},[3311]={230}}
 F.lootSource={[3341]={[222]="recipe"}}
@@ -2619,6 +2629,7 @@ click(ui.nav.guide)
 assert(not tip.shown)
 
 -- CASE Shift-click links the row's own item in chat, never in combat and never a mismatched link
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot={[3341]={501,502,503}}
 F.items={}
@@ -2665,6 +2676,7 @@ click(p.rows[1])
 assert(#shared==2 and ui.view=="loot" and p.rows[1].itemID==501)
 
 -- CASE Shift-click on an item writes its name into the focused search box and nowhere else
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot={[3341]={8100,8102},[3349]={8101}}
 F.items={[8100]={70000,4,"月影法杖","Staff of the Moonshadow"},[8101]={70001,4,nil,"Left Tusk of Umbrinoth"},[8102]={70002,4,"荒野","Wilds"}}
@@ -2718,6 +2730,7 @@ ChatFrameUtil.InsertLink(link(8100,"月影法杖"));ChatEdit_InsertLink(link(810
 assert(box.text=="" and not box.focused and book.query=="")
 
 -- CASE Another addon can pass the older link call on to the newer one, and the item is still the one that was clicked
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 Late={}
 -- Both calls are hooked, so one click runs the hook twice before the client tells of the changed text.
 function ChatEdit_InsertLink(link) return ChatFrameUtil.InsertLink(link) end
@@ -2736,6 +2749,7 @@ for _=1,3 do
 end
 
 -- CASE Shift-click search works on a client that only has the older global call
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 F.loot={[3341]={8100}}
 F.items={[8100]={70000,4,"月影法杖","Staff of the Moonshadow"}}
 ChatFrameUtil=nil
@@ -2748,6 +2762,7 @@ ChatEdit_InsertLink("|Hitem:8100:0|h[月影法杖]|h")
 assert(#Linked==1 and box.text=="月影法杖" and ui.book.boss.encounter==3341)
 
 -- CASE Item details load separately from cached names without stealing a tooltip or crossing combat
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot={[3341]={}}
 F.items={}
@@ -2833,6 +2848,7 @@ advance(6)
 assert(not tip.shown and not Subscriptions.ITEM_DATA_LOAD_RESULT)
 
 -- CASE Regional language changes and failing tooltip hooks do not leak stale item descriptions
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 local tip,calls=GameTooltip,0
 F.loot,F.items={[3341]={401}},{}
@@ -2866,6 +2882,7 @@ b.scripts.OnLeave(b)
 assert(calls==n)
 
 -- CASE Item names prefer the client locale, then bundled data without guessing translations
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot={[3341]={901,902,903}}
 F.items={
@@ -2895,6 +2912,7 @@ rows[1].scripts.OnEnter(rows[1])
 assert(GameTooltip.text=="native item:901")
 
 -- CASE An unresolved client name must not override a verified localized label
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot={[3341]={22345,278990,278459,278488}}
 F.items={
@@ -2912,6 +2930,7 @@ assert(p.rows[3].caption.text=="恐爪护胫" and p.rows[4].caption.text=="客�
 assert(not p.cache[22345] and not p.cache[278990] and not p.cache[278459] and p.cache[278488])
 
 -- CASE A real English zhCN recipe title uses the complete translated summary without a request loop
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 local calls,requests=0,0
 F.loot={[3341]={249523}}
@@ -2936,6 +2955,7 @@ b.scripts.OnEnter(b)
 assert(b.caption.text=="客户端新名称" and b.inspect)
 
 -- CASE Ignore stale client names, slot text and tooltips when the UI language differs
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 local reads,requests,tips=0,0,0
 local names={[41]="客户端甲",[42]="客户端乙",[43]="客户端丙"}
@@ -2985,6 +3005,7 @@ F.draw()
 assert(first.caption.text=="Client A" and rows[2].caption.text=="Gear B" and tips==3)
 
 -- CASE Missing regional names have bounded item requests, timeout and hover recovery
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 local names,sent,queries={},0,0
 F.locale,LOCALE="ptBR","ptBR"
@@ -3041,6 +3062,7 @@ advance(10)
 assert(sent==count+20 and not Subscriptions.ITEM_DATA_LOAD_RESULT and not p:IsVisible())
 
 -- CASE Observe native cache readiness and defer replies received in combat
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 local ready,queries,requests=false,0,0
 F.loot,F.items={[3341]={55,56,57}},{}
@@ -3073,6 +3095,7 @@ Combat=false;fire("PLAYER_REGEN_ENABLED")
 assert(queries==1 and rows[1].caption.text=="客户端名称")
 
 -- CASE Unreadable cache probes stay blocked through immediate hover and repaging, then recover
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot,F.items={[3341]={}},{}
 for id=51,71 do F.loot[3341][id-50]=id end
@@ -3168,6 +3191,7 @@ click(ui.nav.guide)
 assert(names()==math.min(#ui.journal.rows,#F.encounters[3311].zone.guide))
 
 -- CASE A loot row shows its own chance, the one all gear shares or nothing, with an estimate label in the footer
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 local list,origin=F.loot[3349],F.lootSource[3349]
 assert(#list==23 and origin[list[1]]=="token" and origin[list[2]]=="token" and origin[list[4]]=="mount" and not origin[list[5]] and origin[list[23]]=="quest")
@@ -3230,6 +3254,7 @@ for _,id in ipairs({3349,598}) do
 end
 
 -- CASE What no boss drops stands behind the bosses of the loot page, with the creature it comes from
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.zoneLoot["229"]={
     {kind="rare",npc=9217,name="尖石首席法师",en="Spirestone Lord Magus",items={13282,13283},recipes={601,602,603,604,605,606}},
@@ -3326,6 +3351,7 @@ box:SetText("")
 for _,b in ipairs(j.rows) do assert(not b.shown or b.caption.text==b.boss.name) end
 
 -- CASE An item search keeps the open boss in view, unless that would hide a boss found by name
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 -- Thirty bosses share an item. The open one is the last of them. One of its other items has the name of the first.
 local bosses={}
@@ -3491,6 +3517,7 @@ for _,view in ipairs({"loot","guide"}) do
 end
 
 -- CASE Six shared recipes fold into one last row that opens their filter, five do not and blueprints stay outside
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.items,F.loot,F.lootSource={},{},{}
 -- Mixed on purpose: recipes 601 to 606, a blueprint, a book and two pieces of gear.
@@ -3550,6 +3577,7 @@ click(p.filter.items[3])
 listed(601,602,801,603,604,802,605)
 
 -- CASE Generated loot preserves catalog order for every boss and shows gaps explicitly
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 local calls=ApiCalls
 local ui=F.ui
@@ -3784,6 +3812,7 @@ end
 assert(bosses>=23 and lines>=2*bosses)
 
 -- CASE Mechanics at a glance list bundled spells with tags, audience and the answer in the tooltip
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 local ui=F.ui
 local calls=ApiCalls
@@ -3910,6 +3939,7 @@ assert(not F.advice({encounter=3341},1297898))
 assert(F.advice({encounter=3410},8398):find("连发寒冰箭"))
 
 -- CASE Advice for a spell is our own answer, then the guide's for that spell in that fight, or nothing at all
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 local function guide(encounter,spell)
     for _,m in ipairs(F.encounters[encounter].mechanics) do if m.spell==spell then return m.how end end
@@ -3965,6 +3995,7 @@ click(v.rows[3])
 assert(d.name.text=="Test3" and d.card.shown and d.advice.text:find("星辰坠落"))
 
 -- CASE English advice is the guide's English text and never cut, however long it is
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 local moonfire="The other tank taunts at once. The debuffed tank gets more than 20 yards from the raid, is dispelled there, then returns as the off-tank."
 assert(F.advice({encounter=3341},1270650)==moonfire and F.advice({encounter=3349},1269603):find("Swap tanks"))
@@ -5336,6 +5367,7 @@ SlashCmdList.FOREVERLENS("guide 3349")
 assert(book.query=="" and book.boss.encounter==3349 and j.rows[2].shown)
 
 -- CASE A search that was left behind opens no other boss, although the client tells of a changed text a frame late
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 Late={}
 setup()
 F.loot={[3341]={8100},[3349]={8200}}
@@ -6700,6 +6732,7 @@ advance(40)
 assert(ApiCalls==calls)
 
 -- CASE A loot row keeps its text when the client has no data for the item
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 F.loot[3341]={901,902,903}
 F.items={}
@@ -6944,6 +6977,7 @@ fighting=false;fire("PLAYER_REGEN_ENABLED");advance(7)
 assert(not F.encounter and not F.locked())
 
 -- CASE BiS links real tokens, supports both factions for each list and remembers the selected item
+assert(C_AddOns.LoadAddOn("ForeverLens_Journal"))
 setup()
 local ui=F.ui
 SlashCmdList.FOREVERLENS("bis")
@@ -8068,14 +8102,18 @@ setup();start("Warden");advance(1)
 fire("UNIT_SPELLCAST_SENT","player","target","cost",2061)
 advance(1);price=600;manaCast(2061,"cost");manaCast(17531,"potion")
 m.power=2200;fire("UNIT_POWER_FREQUENT","player","MANA")
+advance(1);manaCast(27869,"rune")
+m.power=3250;fire("UNIT_POWER_UPDATE","player","MANA")
 advance(1);finish("Warden",1);advance(1)
 local s=manaRow(17531)
 assert(s.net==1200 and s.charge==350 and s.matched==1)
 local p=F.personalMana.latest
-assert(p.rise==1200 and p.other==0)
+assert(p.rise==2250 and p.other==0)
 SlashCmdList.FOREVERLENS("mana")
 local v=F.pages.mana.frame.mine
-assert(v.sources[1].net.text=="1200" and v.sources[1].value.text=="≈1550" and v.last.text=="耗蓝校正")
+assert(v.sources[1].net.text=="1200" and v.sources[1].value.text=="1/1" and v.last.text=="匹配次数")
+assert(v.sources[1].window.shown and v.sources[1].window.text=="耗蓝校正  ≈1550" and not v.sources[1].bar.shown)
+assert(v.sources[2].value.text=="1/1" and v.sources[2].net.text=="1050" and not v.sources[2].window.shown)
 
 -- CASE Personal mana cannot correct variable, secret, unmatched or already charged costs or capped ticks
 local m=manaSurface()
@@ -8297,6 +8335,41 @@ setup();start("Warden")
 assert(not Subscriptions.UNIT_AURA and not Subscriptions.BAG_UPDATE_DELAYED)
 advance(2);finish("Warden",1);advance(1)
 assert(not F.personalMana.latest and not F.ui.glance.mana.shown)
+for _,class in ipairs({"WARRIOR","ROGUE"}) do
+    m.class=class
+    F.open("Overview");click(F.ui.report.mana)
+    local v=F.pages.mana.frame
+    assert(v.box.shown and not F.personalMana.auto)
+    SlashCmdList.FOREVERLENS("mana me")
+    assert(v.mine.intro.shown and v.mine.intro.text:find("当前职业不使用法力",1,true))
+    assert(not v.caption.text:find("自动记录",1,true))
+    SlashCmdList.FOREVERLENS("mana")
+    assert(v.box.shown and not v.mine.shown)
+end
+
+-- CASE Empty instant wipes do not replace real mana records or claim the next meter segment
+local m=manaSurface()
+m.gear[13]=19288
+setup()
+start("Warden");advance(4);manaCast(17531);session(31,"Warden",4,20);finish("Warden",0);advance(1)
+local history=F.personalMana.fights
+local first=history[1]
+assert(first and first.record.id==31)
+for i=1,2 do
+    start("Warden");advance(.001);finish("Warden",0)
+    SlashCmdList.FOREVERLENS("mana");advance(2)
+    assert(#history==1 and F.personalMana.latest==first and F.pages.mana.frame.mine.selected==first)
+end
+start("Warden");advance(.001);session(32,"Warden",.001,20);finish("Warden",0);advance(1)
+assert(#history==2 and history[1].record.id==32)
+start("Warden");advance(.001);finish("Warden",1);advance(1)
+assert(#history==3 and history[1].result=="kill")
+start("Warden");advance(.001);manaCast(2061);finish("Warden",0);advance(1)
+assert(#history==4 and history[1].duration<.05)
+start("Warden");advance(.001);fire("PLAYER_DEAD");finish("Warden",0);advance(1)
+assert(#history==5 and history[1].result=="wipe")
+start("Warden");advance(.4);finish("Warden",0);advance(1)
+assert(#history==6 and history[1].duration>.39)
 
 -- CASE Personal mana separates simultaneous procs, repeated cast IDs and ambiguous stack losses
 local m=manaSurface()
@@ -8405,6 +8478,56 @@ assert(not Logging and #LogWrites==6)
 LoggingCombat(true);advance(46);click(b.auto);click(b.auto)
 assert(Logging and not F.ownLog and #LogWrites==7)
 
+-- CASE Actual and permitted log states differ in an excluded instance, even after a manual toggle
+Zone,InstanceID="party",289
+ForeverLensDB={autoParty=false}
+setup();F.open("Overview")
+local auto=F.sections.Start.frame.checks[2]
+local cmd=SlashCmdList.FOREVERLENS
+assert(auto.title.text=="仅团本" and auto.value.text=="当前五人本未记录")
+assert(auto.fix.shown and auto.fix.caption.text=="设置")
+click(auto.fix);assert(F.ui.menu=="settings" and not Logging)
+cmd("log on")
+assert(Chats[#Chats]:find("仅团本 · 当前五人本未记录",1,true) and #LogWrites==0)
+cmd("logs")
+local note=F.ui.desktop
+assert(note.auto.text=="仅团本" and note.state.text=="当前五人本未记录")
+LoggingCombat(true);advance(2)
+assert(note.state.text=="记录中" and auto.value.text=="记录中" and not F.ownLog and #LogWrites==1)
+LoggingCombat(false);advance(2)
+assert(note.state.text=="当前五人本未记录" and not F.ownLog and #LogWrites==2)
+-- Simulate a change with no Lua hook. Opening the panel refreshes it.
+Logging=true;advance(2);cmd("logs")
+assert(note.state.text=="记录中" and #LogWrites==2 and not F.ownLog)
+Logging=false;advance(2);cmd("logs")
+assert(note.state.text=="当前五人本未记录" and #LogWrites==2)
+cmd("settings")
+click(F.ui.settings.switches.autoRaid);cmd("log on")
+assert(Chats[#Chats]:find("副本自动记录已关闭",1,true) and #LogWrites==2)
+Zone,InstanceID="raid",3052;fire("ZONE_CHANGED_NEW_AREA")
+cmd("settings");click(F.ui.settings.switches.autoParty);cmd("logs")
+assert(note.auto.text=="仅五人本" and note.state.text=="当前团本未记录" and #LogWrites==2)
+
+-- CASE Manual logging switches share a read and do not start automated writes during a status check
+Zone,InstanceID="party",289
+ForeverLensDB={autoParty=false}
+C_ChatInfo=nil
+local reads,base=0,LoggingCombat
+function LoggingCombat(...)
+    if select("#",...)==0 then reads=reads+1 end
+    return base(...)
+end
+setup();F.open("logs")
+local seen=reads
+LoggingCombat(true);LoggingCombat(false);LoggingCombat(true)
+for i=1,10 do F.open("logs") end
+advance(2)
+assert(reads==seen+1 and F.logging() and not F.ownLog and #LogWrites==3)
+LoggingCombat(false);Combat=true;fire("PLAYER_REGEN_DISABLED");advance(3)
+assert(reads==seen+1)
+Combat=false;fire("PLAYER_REGEN_ENABLED");advance(2)
+assert(not F.logging() and not F.ownLog and #LogWrites==4)
+
 -- CASE Leaving a raid and disabling only raids cancels that log's five-minute grace
 Zone,InstanceID="raid",3052
 setup();F.open("settings")
@@ -8440,6 +8563,24 @@ assert(u.view=="best" and F.bestMode()=="talents" and u.nav.talents.y==161)
 click(u.config);click(switches.talents)
 assert(u.view=="report" and u.menu=="settings")
 
+-- CASE Hidden loot searches exit before creating a journal or editing the active guide query
+setup()
+local u,cmd=F.ui,SlashCmdList.FOREVERLENS
+cmd("settings");click(u.settings.switches.loot)
+local queries={"loot","loot #19364","loot 雷霆之怒","loot |Hitem:19364|h[Item]|h","loot 1084"}
+for _,query in ipairs(queries) do
+    cmd(query)
+    assert(u.menu=="settings" and not u.journal)
+end
+cmd("guide 1084")
+u.journal.search.search:SetText("奥妮克希亚")
+local original=u.book.query
+assert(original~="")
+for _,query in ipairs(queries) do
+    cmd(query)
+    assert(u.menu=="settings" and u.view=="guide" and u.book.query==original)
+end
+
 -- CASE Battle report opens only its linked mana record and shows item icons
 local m=manaSurface()
 C_Item.GetItemIconByID=function(id) if id==13444 then return 9922 end end
@@ -8459,7 +8600,20 @@ assert(u.view=="mana" and u.nav.report.line.shown and p.mine.selected==F.persona
 assert(p.mine.sources[1].icon.tex.iconID==9922 and not F.db.fights[1].personal)
 click(p.back);assert(u.view=="report" and F.current.id==101)
 click(u.report.newer);click(u.report.mana)
-assert(p.mine.selected==F.personalMana.fights[1] and p.mine.sources[1].icon.tex.iconID==12000+27869)
+assert(p.mine.selected==F.personalMana.fights[1] and p.mine.sources[1].icon.tex.iconID==136192)
+
+-- CASE Dark and Demonic Runes use different item icons despite a shared combat spell texture
+manaSurface()
+setup()
+C_Spell.GetSpellTexture=function() return 134417 end
+local files={[20520]=136192,[12662]=134417}
+for _,cached in ipairs({false,true}) do
+    C_Item.GetItemIconByID=cached and function(id) return assert(files[id]) end or nil
+    for spell,item in pairs({[27869]=20520,[16666]=12662}) do
+        local _,icon=F.spell(spell)
+        assert(icon==files[item] and F.personalMana.icon(spell)==files[item])
+    end
+end
 
 -- CASE Passive weapon and trinket stats describe opening gear without inventing gains
 local m=manaSurface()
@@ -8474,3 +8628,174 @@ assert(rows[1].name.text=="蓝龙光环" and rows[1].icon.tex.iconID==2001)
 assert(rows[2].name.text=="智慧手杖" and rows[2].icon.tex.iconID==2002)
 assert(rows[2].window.text:find("每 5 秒恢复 6 点法力") and rows[2].net.text=="已装备")
 assert(not F.personalMana.latest.rise and not F.personalMana.latest.rows[2].net)
+
+-- CASE LoadOnDemand sub-addons stay unloaded until opened and work independently
+setup()
+local cold = F.advice({encounter=3341},1270650)
+assert(cold and cold:find("20 码",1,true) and not F.advice({encounter=3349},1270650))
+assert(F.advice({encounter=3349},1269603):find("治疗效果减半",1,true))
+assert(not C_AddOns.IsAddOnLoaded("ForeverLens_Journal") and not C_AddOns.IsAddOnLoaded("ForeverLens_BiS"))
+F.open(); F.showDemo()
+for _,key in ipairs(F.tabs) do F.open(key) end
+SlashCmdList.FOREVERLENS("mana")
+assert(not C_AddOns.IsAddOnLoaded("ForeverLens_Journal") and not C_AddOns.IsAddOnLoaded("ForeverLens_BiS"))
+SlashCmdList.FOREVERLENS("guide 3341")
+assert(C_AddOns.IsAddOnLoaded("ForeverLens_Journal") and not C_AddOns.IsAddOnLoaded("ForeverLens_BiS"))
+assert(F.ui.journal.shown and F.ui.book.boss.encounter==3341)
+assert(F.advice({encounter=3341},1270650)==cold)
+SlashCmdList.FOREVERLENS("talents")
+assert(C_AddOns.IsAddOnLoaded("ForeverLens_BiS") and F.ui.view=="best" and F.bestMode()=="talents")
+
+-- CASE Disabled sub-addons hide navigation, lock setting switches and keep reports and logging intact
+DisabledAddOns = { ForeverLens_Journal = true, ForeverLens_BiS = true }
+Zone, InstanceID = "raid", 2981
+setup()
+assert(Logging and F.ownLog)
+F.open()
+local u = F.ui
+assert(not u.nav.guide.shown and not u.nav.loot.shown and not u.nav.best.shown and not u.nav.talents.shown)
+assert(not u.booksLine.shown and not u.buildsLine.shown and not F.sections.Start.frame.guide.shown)
+F.open("settings")
+for _,key in ipairs({"guide","loot","best","talents"}) do
+    local sw = u.settings.switches[key]
+    assert(not sw.on and not sw.enabled and not sw.row.enabled and sw.tip:find(F.subAddons[key],1,true))
+end
+local before = #Chats
+for _,cmd in ipairs({"guide","loot","bis","talents"}) do
+    SlashCmdList.FOREVERLENS(cmd)
+end
+assert(#Chats == before + 4)
+assert(Chats[#Chats-3]:find("ForeverLens_Journal",1,true) and Chats[#Chats]:find("ForeverLens_BiS",1,true))
+assert(not C_AddOns.IsAddOnLoaded("ForeverLens_Journal") and not C_AddOns.IsAddOnLoaded("ForeverLens_BiS"))
+u.root:Hide()
+start("Eclipse"); advance(30); session(41,"Eclipse",30,20); finish("Eclipse",1); advance(2)
+assert(u.glance.shown and not u.glance.loot.shown)
+
+-- CASE A disabled or missing sub-addon is never requested and saved visibility survives re-enabling
+ForeverLensDB={guide=false,loot=true,best=false,talents=true,autoParty=false}
+DisabledAddOns.ForeverLens_BiS=true
+local calls,load=0,C_AddOns.LoadAddOn
+C_AddOns.DoesAddOnExist=function(name) return name~="ForeverLens_Journal" end
+C_AddOns.LoadAddOn=function(name) calls=calls+1;return load(name) end
+setup();F.open("settings")
+local u=F.ui
+local cmd=SlashCmdList.FOREVERLENS
+cmd("loot #19364");cmd("talents")
+assert(calls==0 and F.db.loot and F.db.talents and not F.db.best and not F.db.guide and not F.db.autoParty)
+assert(not u.nav.loot.shown and not u.nav.talents.shown)
+C_AddOns.DoesAddOnExist=function() return true end
+DisabledAddOns.ForeverLens_BiS=nil
+F.draw()
+assert(u.nav.loot.shown and u.nav.talents.shown and not u.nav.guide.shown and not u.nav.best.shown)
+cmd("bis");cmd("guide 3341")
+assert(calls==0 and u.menu=="settings")
+cmd("talents");cmd("loot 1084")
+assert(calls==2 and u.view=="loot" and u.book.boss.encounter==1084)
+
+-- CASE Info-only and loader-only clients open the requested module on their first command
+GetAddOnEnableState,GetAddOnInfo,IsAddOnLoaded,LoadAddOn=nil,nil,nil,nil
+C_AddOns.GetAddOnEnableState=nil
+C_AddOns.GetAddOnInfo=function(name) return name,name,"",true end
+setup();F.open()
+assert(F.ui.nav.guide.shown and F.ui.nav.best.shown)
+SlashCmdList.FOREVERLENS("bis")
+local p=F.ui.best
+assert(p.jump.shown and p.drop and not F.journalImpl)
+C_AddOns.GetAddOnInfo=nil
+local query="#"..p.drop
+click(p.jump)
+assert(F.ui.view=="loot" and F.ui.book.query==query and F.journalImpl)
+
+-- CASE Combat load refusal can be retried and broken module files never replace a working report
+setup();F.open("Overview")
+local cmd,load=SlashCmdList.FOREVERLENS,C_AddOns.LoadAddOn
+C_AddOns.LoadAddOn=function(name)
+    if Combat then return false,"IN_COMBAT" end
+    local ok=load(name)
+    if name=="ForeverLens_Journal" then F.lootPane=nil else F.bis.classes[1].plans=nil end
+    return ok
+end
+Combat=true;fire("PLAYER_REGEN_DISABLED")
+cmd("guide 3341");cmd("talents")
+assert(F.ui.view=="report" and not F.journalImpl and not F.bisImpl)
+Combat=false;fire("PLAYER_REGEN_ENABLED");advance(2)
+cmd("guide 3341");cmd("talents");cmd("loot");cmd("bis")
+assert(F.journalImpl and F.bisImpl and F.ui.view=="report" and F.ui.report.shown)
+assert(Chats[#Chats]:find("ForeverLens_BiS",1,true))
+
+-- CASE ForeverLens_BiS runs standalone when ForeverLens_Journal is disabled
+DisabledAddOns = { ForeverLens_Journal = true }
+setup()
+F.open()
+local u = F.ui
+assert(not u.nav.guide.shown and not u.nav.loot.shown and u.nav.best.shown and u.nav.talents.shown)
+SlashCmdList.FOREVERLENS("bis")
+assert(C_AddOns.IsAddOnLoaded("ForeverLens_BiS") and not C_AddOns.IsAddOnLoaded("ForeverLens_Journal"))
+assert(u.best.shown and not u.best.jump.shown)
+local id = F.bis.classes[1].specs[1].ids[1]
+assert(F.itemSummary(id):find("\n"))
+
+-- CASE Personal mana folds multiple MP5 items, respects Alchemist's Stone, free spells and interleaved Innervate
+local m = manaSurface()
+m.allowPower = true
+m.gear = {[13]=13503, [16]=11932, [17]=11932}
+C_Item.GetItemNameByID = function(id) return id==11932 and "智慧手杖" or ("#"..id) end
+C_Spell.GetSpellPowerCost = function(id) return id==9999 and {} or nil end
+setup()
+start("Warden"); advance(1)
+fire("UNIT_SPELLCAST_SENT","player","","inn1",29166)
+fire("UNIT_SPELLCAST_SENT","player","target","free1",9999)
+manaCast(9999,"free1")
+manaCast(29166,"inn1")
+advance(1)
+manaCast(17531,"pot1")
+m.power = m.power + 2600; fire("UNIT_POWER_UPDATE","player","MANA")
+advance(2); finish("Warden",1); advance(1)
+local pot, inn = manaRow(17531), manaRow(29166)
+assert(pot and pot.net == 2600 and pot.high == math.ceil(2250 * 1.4))
+assert(inn and inn.count == 1 and inn.expected)
+SlashCmdList.FOREVERLENS("mana")
+local mp5Row
+for _,r in ipairs(F.personalMana.latest.rows) do if r.items then mp5Row = r end end
+assert(mp5Row and #mp5Row.items == 2 and mp5Row.mp5 == 12)
+assert(F.parseMana("  FLM1,Demo,08:01:02,55,1,1;P,A,1482,1;S,17531,Potion,1511,12,1;END  ") ~= nil)
+assert(F.parseMana("FLM1,Demo,08:01:02,55,1,1;P,A,1482,1;S,17531,Potion,1511,12,1;END\n") == nil)
+
+-- CASE Non-mana classes skip 1ms empty wipes and enemy contributors match realm names and aggregate skills
+local m = manaSurface()
+m.class = "WARRIOR"; m.max = 0
+setup()
+start("Warden"); advance(.001); finish("Warden",0)
+assert(not F.pending and not F.unlinked)
+Enum.DamageMeterType.EnemyDamageTaken = 10
+session(50,"Boss",60,2)
+Data[50][10] = {totalAmount=500, combatSources={{name="Boss", sourceCreatureID=10184, totalAmount=500}}}
+Details[50][10] = {["Creature-0-1-1-1-10184-01"] = nil}
+Data[50][10].combatSources[1].sourceGUID = "Creature-0-1-1-1-10184-01"
+Details[50][10]["Creature-0-1-1-1-10184-01"] = {combatSpells={
+    {spellID=133, totalAmount=200, combatSpellDetails={unitName="Test1-Realm", amount=200, unitClassFilename="MAGE"}},
+    {spellID=133, totalAmount=300, combatSpellDetails={unitName="Test1", amount=300, unitClassFilename="MAGE"}},
+}}
+F.refresh(true)
+local enemies = F.current.stats.EnemyDamageTaken
+local list = F.details(F.current, "EnemyDamageTaken", enemies.rows[1])
+assert(#list == 1 and list[1].name == "Test1" and list[1].amount == 500 and list[1].person == "A1")
+
+-- CASE Same-name attackers from different realms stay separate even when the roster lacks realm suffixes
+setup()
+Enum.DamageMeterType.EnemyDamageTaken=10
+local guid="Creature-0-1-1-1-10184-01"
+for i,roster in ipairs({"Test1","Test1-East","Other"}) do
+    session(i,"Boss",60,2)
+    Data[i][0].combatSources[1].name=roster
+    Data[i][10]={totalAmount=500,combatSources={{name="Boss",sourceGUID=guid,sourceCreatureID=10184,totalAmount=500}}}
+    Details[i][10]={[guid]={combatSpells={
+        {spellID=133,totalAmount=200,combatSpellDetails={unitName="Test1-East",amount=200,unitClassFilename="MAGE"}},
+        {spellID=133,totalAmount=300,combatSpellDetails={unitName="Test1-West",amount=300,unitClassFilename="MAGE"}},
+    }}}
+    F.refresh(true)
+    local enemies=F.current.stats.EnemyDamageTaken
+    local list=F.details(F.current,"EnemyDamageTaken",enemies.rows[1])
+    assert(#list==2 and list[1].name=="Test1-West" and list[1].amount==300 and not list[1].person)
+    assert(list[2].name=="Test1-East" and list[2].amount==200 and list[2].person==(i==2 and "A1" or nil))
+end

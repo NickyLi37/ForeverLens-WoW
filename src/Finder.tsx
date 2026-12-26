@@ -37,6 +37,7 @@ const shortcuts: Record<string, string> = {
   critical: '打断 / 驱散 / 复活',
   over: '过量治疗',
   absorb: '护盾吸收',
+  mana: '回蓝明细',
   out: '团队输出',
 }
 function exportEvents(list: LogEvent[], r: Roster) {
@@ -247,7 +248,7 @@ export function Finder({
               <ListFilter />
               匹配 {fmt(found.length)} 条
             </h2>
-            <small>共 {fmt(f.events.length)} 条</small>
+            <small>共 {fmt(f.events.length + (f.mana?.length ?? 0))} 条</small>
             <span className="grow" />
             <button
               className="more"
@@ -378,7 +379,11 @@ export function Finder({
                   event.periodic ? '周期' : '',
                   event.amount != null ? '有效 ' + fmt(event.amount) : '',
                   event.excess
-                    ? (event.kind === 'heal' ? '过量 ' : '过杀 ') + fmt(event.excess)
+                    ? (event.kind === 'heal'
+                        ? '过量 '
+                        : event.kind === 'mana'
+                          ? '溢出 '
+                          : '过杀 ') + fmt(event.excess)
                     : '',
                   event.blocked ? '格挡 ' + fmt(event.blocked) : '',
                   event.resisted ? '抵抗 ' + fmt(event.resisted) : '',

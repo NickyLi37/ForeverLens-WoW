@@ -33,6 +33,7 @@ local function shelve(ids)
         if F.hasMeterRows(snap) and (snap.result or snap.boss) then
             shelved = shelved+1
             local id = "kept" .. shelved
+            snap.personal = snap.personal or F.personalMana.forReport(snap)
             snap.id, snap.dirty = id, nil
             F.cache[id], F.seen[id] = snap, F.seen[sid]
             table.insert(shelf, 1, {id=id, from=sid, name=snap.name, result=snap.result, encounter=snap.encounter,
@@ -209,9 +210,13 @@ function F.endEncounter(id, name, _, size, success)
         before = paired and old.before or nil, late = paired and old.late or 0,
         finished = GetTime(), at = F.text(F.call(date, "%H:%M")),
     }
-    F.pending = p
-    F.personalMana.finish(paired and p)
     p.segment = claim(p)
+    -- An empty, instant reset has no segment to wait for. Counting it
+    -- would incorrectly reserve the next real segment for this reset.
+    if F.personalMana.finish(paired and p)==false then return end
+    if not F.personalMana.available() and paired and p.result == "wipe"
+        and p.duration and p.duration <= .05 and not p.segment then return end
+    F.pending = p
     if not p.segment then waiting = waiting+1 end
 end
 local function claimed(p, available)

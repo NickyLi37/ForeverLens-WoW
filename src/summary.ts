@@ -18,7 +18,7 @@ export function reportLocation(fights: Fight[], hash: string) {
     if (params.has('member')) return
     return { id: f.id, view: 'summary', section: view, who: undefined, time: undefined } as const
   }
-  if (view === 'supplies' || view === 'mana') {
+  if (view === 'supplies' || view === 'mana' || view === 'casts') {
     const raw = params.get('member')
     let who: string | undefined
     if (raw !== null) {

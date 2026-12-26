@@ -6,6 +6,7 @@ import { SONYA } from './sonya.ts'
 import type { RaidSection } from './feed.ts'
 import { Supplies } from './Supplies.tsx'
 import { EnemyReport, ManaPanel } from './Resources.tsx'
+import { CastTimelinePanel } from './CastTimeline.tsx'
 import { LoadoutPanel } from './Loadout.tsx'
 import { GuideStrip } from './Strategy.tsx'
 import { AuraPanel } from './Auras.tsx'
@@ -22,6 +23,7 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  Activity,
   ArrowLeft,
   ChevronsUpDown,
   ChevronRight,
@@ -91,6 +93,7 @@ const iconFor = {
   heal: HeartPulse,
   taken: Shield,
   enemies: Target,
+  casts: Activity,
   mana: Droplets,
   interrupt: ShieldX,
   dispel: Wind,
@@ -105,6 +108,7 @@ const tabs: Record<Section, string> = {
   heal: '治疗',
   taken: '承受伤害',
   enemies: '怪物承伤',
+  casts: '施法时间线',
   mana: '回蓝排行',
   interrupt: '打断',
   dispel: '驱散',
@@ -850,7 +854,7 @@ export const RaidHome = memo(
     const aura = tab === 'aura'
     const supply = tab === 'supplies'
     const loadout = tab === 'loadout'
-    const utility = aura || supply || loadout || tab === 'enemies' || tab === 'mana'
+    const utility = aura || supply || loadout || tab === 'enemies' || tab === 'mana' || tab === 'casts'
     const [lastMetric, rememberMetric] = useState<Metric>('damage')
     const [sonyaOpen, setSonyaOpen] = useState(false)
     const holding = Boolean(sonyaOpen || actor || !['damage', 'heal', 'taken'].includes(tab))
@@ -884,7 +888,7 @@ export const RaidHome = memo(
       top()
     }
     function open(t: Section) {
-      const panel = t === 'aura' || t === 'supplies' || t === 'loadout' || t === 'mana'
+      const panel = t === 'aura' || t === 'supplies' || t === 'loadout' || t === 'mana' || t === 'casts'
       if (panel) rememberMetric(m)
       switchTo(t)
       if (!panel) select('')
@@ -915,7 +919,9 @@ export const RaidHome = memo(
                     ? (language() ? 'Supplies & mana' : '补给与回蓝')
                     : language() && key === 'loadout'
                       ? 'Gear'
-                      : tabs[key]}
+                      : language() && key === 'casts'
+                        ? 'Casts'
+                        : tabs[key]}
                   {key === 'damage' || key === 'heal' ? (
                     <small>{units[key]}</small>
                   ) : key === 'death' || key === 'interrupt' || key === 'dispel' ? (
@@ -964,9 +970,19 @@ export const RaidHome = memo(
             }}
           />
         )}
+        {tab === 'casts' && (
+          <CastTimelinePanel
+            key={f.id + String(props.hidden) + who}
+            f={f}
+            r={r}
+            seek={seek}
+            initial={actor?.id}
+            back={actor ? () => { switchTo(lastMetric); top() } : undefined}
+          />
+        )}
         {tab === 'mana' && (
           <ManaPanel
-            key={f.id + String(props.hidden)}
+            key={f.id + String(props.hidden) + who}
             f={f} r={r} seek={seek} initial={actor?.id}
             demo={props.demo} hidden={props.hidden}
             back={actor ? () => { switchTo(lastMetric); top() } : undefined}
@@ -1042,6 +1058,8 @@ export const RaidHome = memo(
               metric={m}
               auras={() => open('aura')}
               supplies={() => open('supplies')}
+              mana={() => open('mana')}
+              casts={() => open('casts')}
               loadout={() => open('loadout')}
               select={choose}
               back={() => {

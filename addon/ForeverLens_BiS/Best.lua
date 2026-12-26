@@ -1,8 +1,8 @@
 -- Character dressing room and Phase 1 shopping list. All recommendations
 -- are static. Only the visible page may read the local player, out of combat.
-local _, F = ...
-if not F.active then return end
-local K, T, B = F.kit, F.T, F.bis
+local F = ForeverLensCore
+if not F or not F.active then return end
+local K, T, B, R = F.kit, F.T, F.bis, F.itemReader
 local page, menu = {}, {}
 F.pages.best, F.menus.classes = page, menu
 local state = {class=1, spec=1, picked=1, mode="best"}
@@ -17,13 +17,18 @@ local function chooseClass(index, spec)
     state.class, state.spec, state.picked = index, spec or 1, 1
     state.prep = nil
 end
-function F.bestMode(mode)
+local impl = {}
+F.bisImpl = impl
+function impl.mode()
+    return state.mode
+end
+function impl.bestMode(mode)
     if not mode then return state.mode end
     if not F.db[mode] then F.open("settings"); return end
     state.mode = mode
     F.show("best")
 end
-function F.showBest(mode)
+function impl.showBest(mode)
     if not F.db[mode == "talents" and "talents" or "best"] then F.open("settings"); return end
     state.mode = mode == "talents" and "talents" or "best"
     F.open("best")
@@ -65,7 +70,7 @@ end
 local function equippedData(id, icon, quality, raw)
     local data = {icon, quality}
     local label = raw and raw:match("h%[(.-)%]h")
-    if F.gearIndex and not B.items[id] and not F.items[id] then
+    if F.gearIndex and not B.items[id] and not (F.items and F.items[id]) then
         local _, pos = F.gearIndex:find("\n" .. id .. "\t", 1, true)
         if pos then
             local level, color, name, numbers = F.gearIndex:match("^(%d+)\t(%d+)\t([^\t]+)\t([^\n]*)", pos+1)
@@ -548,7 +553,7 @@ end
 function page.create(stage)
     local p = K.frame("Frame", stage, 0, 0, K.width, K.stage)
     F.ui.best = p
-    local inspect, load = F.lootPane.prepare(p)
+    local inspect, load = R.prepare(p)
     p.events = CreateFrame("Frame", nil, p)
     p.events:SetScript("OnEvent", function() playerChanged(p) end)
     p.items, p.points, p.names, p.specs = {}, {}, {}, {}
@@ -592,7 +597,7 @@ function page.create(stage)
     return p
 end
 function page.hide(p)
-    F.lootPane.stop(p)
+    R.stop(p)
     if p.watching then
         p.events:UnregisterEvent("PLAYER_EQUIPMENT_CHANGED")
         p.events:UnregisterEvent("PLAYER_TALENT_UPDATE")
@@ -617,8 +622,8 @@ local function fillRow(p, b, i, id, equipped, locked)
     local name, tone, level = empty, "faint", nil
     if id > 0 then
         local info = B.items[id]
-        local data = F.items[id] or info or gear and gear.data
-        local label, icon, color, readable = F.lootPane.read(p, id, data, locked)
+        local data = (F.items and F.items[id]) or info or gear and gear.data
+        local label, icon, color, readable = R.read(p, id, data, locked)
         name, tone = label or info and info[4] or "#" .. id, color
         p.names[id] = name
         level = info and info.level or data and data[8]
@@ -639,7 +644,7 @@ local function fillRow(p, b, i, id, equipped, locked)
         K.say(b.detail, short, equipped and "green" or "muted")
         if pick then
             p.active = id
-            p.drop = info and info.drop or F.items[id] and id
+            p.drop = info and info.drop or (F.items and F.items[id] and id)
             p.path:SetText(b.origin or slot .. "  ·  #" .. id)
         end
     else
@@ -663,14 +668,14 @@ function page.render(p, locked)
         end
         readPlayer(p)
     end
-    F.lootPane.language(p)
+    R.language(p)
     local c = B.classes[state.class]
     local set = c.specs[state.spec]
     local prep = set.prep and state.prep
     local ids = prep and set.prep or set.ids
     local tree = state.mode == "talents"
     if p.group ~= ids or p.mode ~= state.mode or p.horde ~= state.horde then
-        F.lootPane.stop(p)
+        R.stop(p)
         p.group, p.mode, p.horde = ids, state.mode, state.horde
         restore(p)
     end
@@ -734,8 +739,9 @@ function page.render(p, locked)
         end
         fillRow(p, p.rows[i], i, id, owned, locked)
     end
-    p.jump:SetShown(F.db.loot and p.drop and true or false)
-    p.path:SetWidth(p.drop and 668 or 792)
+    local canLoot = F.moduleEnabled("loot") and p.drop and true or false
+    p.jump:SetShown(canLoot)
+    p.path:SetWidth(canLoot and 668 or 792)
     K.say(p.header, compare and worn or set.name, "secondary")
     p.progress:SetText(compare and count .. " / " .. total or "BiS")
     p.dock:SetShown(compare or false)

@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { parseLog } from '../src/parser.ts'
+import { createParser, parseLog } from '../src/parser.ts'
 import { summarize, roster } from '../src/analysis.ts'
 
 const vacant = '0000000000000000,nil,0,0'
@@ -172,4 +172,61 @@ test('牧师死亡延迟依据归零或即死定位，合并重复通知并保�
   assert.equal(deaths[0].loggedAt, 16.01)
   assert.equal(f.events.find((e) => e.spell === '心碎')?.extra, '即死')
   assert.equal(summarize(f).total.taken, 110)
+})
+
+test('神牧迟到死亡只回填战内致命时刻，窗口从该次命中起算，战斗时长和后续小怪不受影响', () => {
+  const boss = npc(250077)
+  const death = `UNIT_DIED,${vacant},${member},0`
+  const dead = `SPELL_INSTAKILL,${boss},${member},30,"心碎",1,0`
+  const rescue = `SPELL_RESURRECT,Player-2,"队友",0x514,0,${member},88,"战复",2`
+  const wipe = end.replace(',1,30000', ',0,30000')
+  const cases: [string, string][] = [['01.001', info(1487)], ['26.000', dead], ['31.000', wipe]]
+  const deaths = (rows: [string, string][]) =>
+    fixture(rows).fights[0].events.filter((e) => e.kind === 'death')
+  assert.deepEqual(deaths([...cases, ['41.500', death], ['41.501', death]]).map(
+    (e) => [e.t, e.loggedAt]), [[25, 40.5]])
+  assert.deepEqual(deaths([...cases, ['41.501', death]]), [])
+  for (const stop of [
+    rescue, 'ENCOUNTER_START,9999,"下一场",242,20,2981',
+    'ZONE_CHANGE,1,"野外",0', 'COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,1,PROJECT_ID,18',
+  ]) assert.deepEqual(deaths([...cases, ['32.000', stop], ['39.000', death]]), [], stop)
+  assert.deepEqual(deaths([...cases, ['33.000', death.replace('Player-1', 'Player-2')]]), [])
+  assert.deepEqual(deaths([['01.001', info(1485)], ...cases.slice(1), ['39.000', death]]), [])
+  assert.deepEqual(deaths([cases[0], ['26.000', hit(boss, member, 90)], cases[2], ['39.000', death]]), [])
+  assert.deepEqual(deaths([...cases.slice(0, 2), ['27.000', rescue], cases[2], ['39.000', death]]), [])
+  assert.equal(deaths([...cases.slice(0, 2), ['27.000', death], cases[2], ['39.000', death]]).length, 1)
+  const trash = hit(member, npc(8888, '小怪'), 50)
+  const [f, pack] = fixture([
+    cases[0], ['26.000', hit(boss, member, 400, 120)], ['31.000', end],
+    ['31.200', hit(member, boss, 50)],
+    ['31.400', `SPELL_HEAL,${member},${member},22,"恢复",2,100,100,0,0,nil`],
+    ['32.000', trash], ['33.000', trash], ['34.000', death], ['35.000', trash], ['38.000', trash],
+  ]).fights
+  assert.equal(f.duration, 30)
+  assert.deepEqual(f.events.map((e) => [e.kind, e.t, e.loggedAt]), [
+    ['damage', 25, undefined], ['death', 25, 33],
+  ])
+  assert.equal(pack.result, 'pack')
+  assert.equal(pack.events.some((e) => e.kind === 'death'), false)
+})
+
+test('战报已显示后再收到神牧死亡，沿用同一战斗 ID，旧快照不变且不会二次弹窗', () => {
+  const announced: string[] = []
+  const parser = createParser('generated.txt', (id) => announced.push(id))
+  const line = (t: string, event: string) => parser.push('12/01/2026 00:00:' + t + '8  ' + event)
+  line('00.000', 'COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,1,PROJECT_ID,18')
+  line('01.000', 'ENCOUNTER_START,3346,"测试首领",242,20,2981')
+  line('01.001', info(1487))
+  line('26.000', `SPELL_INSTAKILL,${npc(250077)},${member},30,"心碎",1,0`)
+  line('31.000', end.replace(',1,30000', ',0,30000'))
+  const [before] = parser.drain(2000).fights
+  assert.equal(before.result, 'wipe')
+  assert.deepEqual(parser.drain(4000).fights, [])
+  line('39.000', `UNIT_DIED,${vacant},${member},0`)
+  const [after] = parser.drain().fights
+  assert.deepEqual(announced, [before.id])
+  assert.equal(after.id, before.id)
+  assert.equal(before.events.length, 1)
+  assert.equal(after.events.length, 2)
+  assert.deepEqual(parser.finish().fights, [])
 })

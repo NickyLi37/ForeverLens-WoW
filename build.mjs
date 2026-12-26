@@ -127,43 +127,52 @@ const library = [
 // Offline copies can be opened in older Edge builds. They accept the custom
 // properties but discard every color that resolves to an unknown light-dark().
 // Generate both fallback palettes from the same tokens as the desktop app.
-const tokens = await compile('src/tokens.css')
-const pairs = [...tokens.matchAll(/(--[\w-]+):\s*light-dark\((#[\da-f]+),\s*(#[\da-f]+)\)/gi)]
-const palette = (index) => pairs.map((match) => match[1] + ':' + match[index]).join(';')
-const paletteFallback = '@supports not (color:light-dark(white,black)){:root{' + palette(3) +
-  '}html[data-theme=light]{' + palette(2) + '}}'
-const css =
-  tokens + paletteFallback +
-  (await compile('src/replay.css')) +
-  (await compile('src/playerReport.css')) +
-  (await compile('src/insights.css')) +
-  (await compile('src/attempts.css')) +
-  (await compile('src/base.css')) +
-  (await compile('src/timeline.css')) +
-  (await compile('src/lens.css')) +
-  (await compile('src/finder.css')) +
-  (await compile('src/assistant.css')) +
-  (await compile('src/raid.css')) +
-  (await compile('src/journal.css')) +
-  (await compile('src/modern.css')) +
-  (await compile('src/desktop.css')) +
-  (await compile('src/review.css')) +
-  (await compile('src/controls.css')) +
-  (await compile('src/auras.css')) +
-  (await compile('src/directory.css')) +
-  (await compile('src/legibility.css')) +
-  (await compile('src/home.css')) +
-  (await compile('src/supplies.css')) +
-  (await compile('src/resources.css')) +
-  (await compile('src/loadout.css')) +
-  (await compile('src/best.css')) +
-  (await compile('src/plans.css')) +
-  (await compile('src/fitting.css')) +
-  (await compile('src/coaching.css')) +
-  (await compile('src/strategy.css')) +
-  (await compile('src/sonya.css')) +
-  (await compile('src/night.css')) +
-  (await compile('src/workspace.css'))
+const sheets = await Promise.all([
+  compile('src/tokens.css'),
+  compile('src/replay.css'),
+  compile('src/playerReport.css'),
+  compile('src/insights.css'),
+  compile('src/attempts.css'),
+  compile('src/base.css'),
+  compile('src/timeline.css'),
+  compile('src/lens.css'),
+  compile('src/finder.css'),
+  compile('src/assistant.css'),
+  compile('src/raid.css'),
+  compile('src/journal.css'),
+  compile('src/modern.css'),
+  compile('src/desktop.css'),
+  compile('src/review.css'),
+  compile('src/controls.css'),
+  compile('src/auras.css'),
+  compile('src/directory.css'),
+  compile('src/legibility.css'),
+  compile('src/home.css'),
+  compile('src/supplies.css'),
+  compile('src/resources.css'),
+  compile('src/castTimeline.css'),
+  compile('src/loadout.css'),
+  compile('src/best.css'),
+  compile('src/plans.css'),
+  compile('src/fitting.css'),
+  compile('src/coaching.css'),
+  compile('src/strategy.css'),
+  compile('src/sonya.css'),
+  compile('src/night.css'),
+  compile('src/workspace.css'),
+])
+const allCss = sheets.join('')
+const pairs = [...allCss.matchAll(/(--[\w-]+):\s*light-dark\((#[\da-f]+),\s*(#[\da-f]+)\)/gi)]
+const seenVars = new Map()
+for (const match of pairs) seenVars.set(match[1], [match[2], match[3]])
+const palette = (index) => [...seenVars].map(([k, v]) => k + ':' + v[index]).join(';')
+const paletteFallback =
+  '@supports not (color:light-dark(white,black)){:root{' +
+  palette(1) +
+  '}html[data-theme=light]{' +
+  palette(0) +
+  '}}'
+const css = allCss + paletteFallback
 // Only a generated test encounter is included in the distributable.
 const seed = packedBattle()
 const licenses = await Promise.all(

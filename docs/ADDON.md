@@ -15,8 +15,11 @@
 所有渠道用的是同一个插件，文件名是 `ForeverLens-Addon-<版本>.zip`。
 
 1. 退出游戏。
-2. 把压缩包里的 `ForeverLens` 文件夹放进 `_forever_\Interface\AddOns\`，路径应当是 `_forever_\Interface\AddOns\ForeverLens\ForeverLens.toc`，中间不要多一层目录。升级时先把旧文件夹移走。
-3. 启动游戏，在角色选择界面的插件列表里勾选「无限战纪 ForeverLens」。
+2. 把压缩包里的三个目录（`ForeverLens`、`ForeverLens_Journal`、`ForeverLens_BiS`）放进 `_forever_\Interface\AddOns\`，确保路径是 `_forever_\Interface\AddOns\ForeverLens\ForeverLens.toc`，中间不要多一层目录。升级时先把旧文件夹移走。
+3. 启动游戏，在角色选择界面的插件列表里默认已全部启用主插件「无限战纪 ForeverLens」与两个按需加载（`LoadOnDemand`）子插件：
+   - `ForeverLens_Journal`（首领攻略与掉落图鉴）
+   - `ForeverLens_BiS`（3D BiS 配装试穿与推荐天赋）
+   两个子插件平时不占内存，打开对应页面时才加载；如果只想使用战报、个人回蓝和自动战斗日志，可以在插件列表直接取消勾选子插件。
 
 装了桌面端的话，也可以在「日志与快捷键」里选好 `_forever_\Logs`（Mac 上是 `_forever_/Logs`），点「安装无限服插件」。插件有新版时，同一处会出现「更新插件」：先退出游戏再点，旧文件夹会整个移到 `Interface\ForeverLens-<旧版本>`，插件设置不变。
 
@@ -179,7 +182,7 @@
 | 桌面端没有自动找到游戏 | 在「日志与快捷键」里选游戏目录里的 `_forever_` 文件夹。还没启动过游戏也能选，插件可以先装好 |
 | 桌面端读不到新日志 | 用 `/fl status` 确认正在记录，再看 `_forever_\Logs` 里最新的 `WoWCombatLog-*.txt` |
 | 桌面端没有站位 | 打开「高级战斗日志」后重新记录一场 |
-| 卸载 | 退出游戏后删除 `_forever_\Interface\AddOns\ForeverLens` |
+| 卸载 | 退出游戏后从 `_forever_\Interface\AddOns\` 移出 `ForeverLens`、`ForeverLens_Journal`、`ForeverLens_BiS` 三个文件夹。个人设置保存在 `WTF` 中。 |
 
 ## 实机验证页
 

@@ -1,5 +1,6 @@
 /* With the encounter list present, tabs may have much less room than the window. */
 .app .record-tabs button.enemies svg { color: var(--damage-stroke) }
+.app .record-tabs button.casts svg { color: var(--teal) }
 
 @container (max-width: 1280px) {
   .app .record-tabs button { padding-inline: var(--space-2); gap: var(--space-2); font-size: 13px }
@@ -12,13 +13,14 @@
   .app .record-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) }
   .app .record-tabs button { font-size: 12px; min-height: 38px; gap: var(--space-1); padding-inline: var(--space-1) }
   .app .record-tabs button.aura { grid-column: auto }
-  .app .record-tabs button:is(.supplies, .loadout) { grid-column: span 2 }
+  /* Eleven sections fill two rows when only the longest title spans two cells. */
+  .app .record-tabs button.supplies { grid-column: span 2 }
 }
 @container (max-width: 495px) {
   .app .record-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) }
-  .app .record-tabs button { white-space: normal; min-height: 34px; padding-inline: var(--space-1); }
+  .app .record-tabs button { white-space: normal; min-height: 34px; font-size: 12px; padding-inline: var(--space-1); }
   .app .record-tabs button.aura { grid-column: auto }
-  .app .record-tabs button:is(.supplies, .loadout) { grid-column: span 2 }
+  .app .record-tabs button.supplies { grid-column: span 2 }
 }
 .rs-report {
   --rs-tone: var(--damage-stroke);
@@ -59,6 +61,7 @@
 .rs-copy > div { gap: var(--space-4); justify-content: end }
 .rs-copy button.rs-primary { color: var(--on-accent); background: var(--accent); border-color: transparent; font-weight: 600 }
 .rs-copy button.rs-primary:hover { background: var(--accent-hover) }
+.rs-copy button.rs-primary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
 .rs-copy textarea { width: 100%; resize: vertical; word-break: break-all }
 .rs-columns { display: grid; grid-template-columns: minmax(358px, 36fr) minmax(0, 64fr); gap: var(--space-8); align-items: start }
 .rs-card, .rs-empty {
@@ -208,7 +211,7 @@
 
 .resource-switch {
   display: inline-flex;
-  margin-block: var(--space-4) var(--space-6);
+  margin: var(--space-4) var(--space-2) var(--space-6);
   padding: var(--space-2);
   gap: var(--space-2);
   background: var(--surface);
@@ -230,7 +233,7 @@
 .resource-switch button.mana[aria-pressed='true'] { color: var(--power); }
 .rs-gear {
   border-top: 1px solid var(--hair);
-  padding: var(--space-6);
+  padding: var(--space-6) var(--space-8);
 }
 .rs-gear h4 { font-size: 13px; color: var(--secondary); margin-bottom: var(--space-2); }
 .rs-gear > div {
@@ -243,3 +246,76 @@
 .rs-gear :is(img, svg) { height: 22px; width: 22px; border-radius: var(--radius-sm); color: var(--power); }
 .rs-gear b { margin-left: auto; color: var(--power); }
 .rs-gear .rs-note { padding: var(--space-2) 0 0; }
+.rs-head label + label { margin-left: 0 }
+.mc {
+  padding: var(--space-6) clamp(10px, 2cqi, 22px);
+  border-bottom: 1px solid var(--hair);
+  container-type: inline-size;
+}
+.mc-header, .mc-header label, .mc-readout, .mc-readout output {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+.mc-header h4 { font-size: 15px; margin: 0 }
+.mc-header span, .mc p { color: var(--muted) }
+.mc-header label { margin-left: auto; gap: 5px; cursor: pointer }
+.mc-header input { accent-color: var(--accent) }
+.mc svg[role=slider] {
+  display: block;
+  width: 100%;
+  height: 190px;
+  margin: 7px 0;
+  touch-action: pan-y;
+  cursor: crosshair;
+  overflow: visible;
+}
+.mc svg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+.mc text { fill: var(--muted); font: 12px var(--numeric); user-select: none }
+.mc line { stroke: var(--edge) }
+.mc .mc-curve { stroke: var(--mana-stroke); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none }
+.mc .mc-cursor { stroke: var(--gold); stroke-dasharray: 3 3 }
+.mc circle { fill: var(--text); stroke: var(--panel); stroke-width: 1.5; cursor: pointer }
+.mc .mc-unmatched { fill: var(--power) }
+.mc .mc-selected { fill: var(--gold); pointer-events: none }
+.mc-markers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 84px),1fr));
+  gap: 5px;
+  max-height: 126px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.mc-markers button {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 2px;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.mc-markers button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.mc-markers button small { font: 600 12px var(--numeric); color: var(--muted) }
+.mc-markers button:hover { border-color: var(--accent) }
+.mc-markers button[aria-pressed=true] {
+  color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 10%, var(--panel));
+  border-color: var(--gold);
+}
+.mc-markers button[aria-pressed=true] small { color: inherit }
+.mc-readout { margin-top: 10px; padding: 6px 12px; background: var(--wash); border-radius: var(--radius-md) }
+.mc-readout output { flex: 1 1 250px; gap: 4px 12px; overflow-wrap: anywhere; color: var(--secondary) }
+.mc-readout b { color: var(--mana-stroke) }
+.mc .mc-readout button { font: 600 13px var(--numeric); margin-left: auto }
+.mc p { margin-top: 8px; font-size: 12px; line-height: 1.6 }
+@container (max-width: 400px) {
+  .mc-markers { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  .mc-header label { margin-left: 0 }
+}

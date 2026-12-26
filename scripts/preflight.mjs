@@ -84,6 +84,8 @@ const allow = [
   /^scripts\/(?:addon-locales\.mjs|data-check\.mjs|locales\.mjs|loot\.mjs|loot-review\.mjs|loot-sources\.json|odds\.mjs|odds-counts\.(?:mjs|json)|submission\.py|listing\.html|artwork\.mjs|gamedata\.mjs|gear-icons\.json|media\.mjs|preflight\.mjs|python\.mjs|reconcile\.mjs|verify-package\.mjs|release\.py)$/,
   /^desktop\/(?:[\w-]+\.(?:ts|cjs|mjs)|installer\.nsh|mark\.svg)$/,
   /^addon\/ForeverLens\/(?:[A-Z][A-Za-z]*\.lua|ForeverLens\.toc|LICENSE|NOTICE)$/,
+  /^addon\/ForeverLens_Journal\/(?:[A-Z][A-Za-z]*\.lua|ForeverLens_Journal\.toc)$/,
+  /^addon\/ForeverLens_BiS\/(?:[A-Z][A-Za-z]*\.lua|ForeverLens_BiS\.toc)$/,
   /^addon\/ForeverLensProbe\/(?:Probe\.lua|ForeverLensProbe\.toc)$/,
   /^art\/(?:profile\.mjs|manifest\.json|checksums\.json|banners\/(?:index|prompts)\.json|maps\/sources\.json)$/,
   artFile,
@@ -141,7 +143,7 @@ const spelledColours = {
   'src/attempts.css': 22,
   'src/auras.css': 2,
   'src/brief.css': 18,
-  'src/controls.css': 3,
+  'src/controls.css': 2,
   'src/directory.css': 34,
   'src/finder.css': 4,
   'src/home.css': 68,
@@ -165,7 +167,7 @@ const rows = git(['ls-files', '--stage', '-z'])
   .filter(Boolean)
   .map((line) => {
     const m = /^100644 ([a-f0-9]+) 0\t(.+)$/.exec(line)
-    if (!m || !allow.some((r) => r.test(m[2])) || /\/(?:Guides|Locales|Loot|BestData|ItemTips|TalentData|GearCN|GearTW|GearEN)\.lua$/.test(m[2]))
+    if (!m || !allow.some((r) => r.test(m[2])) || /\/(?:ManaGear|Guides|Locales|Loot|JournalTips|ItemTips|BestData|BiSTips|TalentData|GearCN|GearTW|GearEN)\.lua$/.test(m[2]))
       throw Error(
         'Unexpected Git mode or path. Review the allowlist for ' + (m?.[2] || 'the staged tree'),
       )
@@ -288,7 +290,9 @@ for (const file of [
   'src/gear/plans.json',
   'src/gear/worn.json',
   'src/gear/talentTips.json',
-  'addon/ForeverLens/Best.lua',
+  'addon/ForeverLens_BiS/Best.lua',
+  'addon/ForeverLens_Journal/ForeverLens_Journal.toc',
+  'addon/ForeverLens_BiS/ForeverLens_BiS.toc',
   'docs/OPENSOURCE.md',
   'scripts/loot-sources.json',
   'src/gear/loot.json',
@@ -327,12 +331,12 @@ assert.equal(pkg.private, true)
 assert.equal(pkg.homepage, 'https://github.com/NickyLi37/ForeverLens-WoW#readme')
 assert.equal(pkg.repository.url, 'git+https://github.com/NickyLi37/ForeverLens-WoW.git')
 for (const version of [pkg.version, pkg.addonVersion]) assert.match(version, /^\d+\.\d+\.\d+$/)
-for (const name of ['ForeverLens', 'ForeverLensProbe']) {
+for (const name of ['ForeverLens', 'ForeverLens_Journal', 'ForeverLens_BiS', 'ForeverLensProbe']) {
   const toc = files.get('addon/' + name + '/' + name + '.toc')
   assert.deepEqual(toc.match(/^## Version: .*$/gm), ['## Version: ' + pkg.addonVersion])
 }
 for (const [file, text] of files)
-  if (/^addon\/ForeverLens\/[^/]+\.lua$/.test(file)) assert.doesNotMatch(String(text), /https?:|github\.com/i, 'Addon platforms refuse links in ' + file)
+  if (/^addon\/ForeverLens(?:_Journal|_BiS)?\/[^/]+\.lua$/.test(file)) assert.doesNotMatch(String(text), /https?:|github\.com/i, 'Addon platforms refuse links in ' + file)
 assert.equal(pkg.license, 'MIT')
 assert.equal(lock.version, pkg.version)
 assert.equal(lock.packages[''].version, pkg.version)

@@ -75,7 +75,7 @@ test('生成的 Guides.lua 与共用攻略一致：每个遭遇一行职责，�
   const encounters = catalog.map((b) => b.encounter)
   const lua = guideLua(encounters, guides, guideDate)
   // `npm test` regenerates the file first, so a stale copy means the generator is not wired up.
-  const file = readFileSync('addon/ForeverLens/Guides.lua', 'utf8').replaceAll('\r\n', '\n')
+  const file = readFileSync('addon/ForeverLens_Journal/Guides.lua', 'utf8').replaceAll('\r\n', '\n')
   // The complete byte comparison, including the remaining client packs, is in localization.test.mjs.
   assert.equal(file.slice(0, lua.length), lua)
   assert.ok(file.slice(lua.length).startsWith('-- Localized role tips'))

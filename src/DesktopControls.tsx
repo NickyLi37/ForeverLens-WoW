@@ -139,8 +139,8 @@ function addonMessage(
       return [
         t('已更新', 'Updated'),
         t(
-          folder('旧插件在 Interface\\' + addon.backup + '，不再需要时可以删除。'),
-          folder('The old addon is in Interface\\' + addon.backup + '. Delete it when you no longer need it.'),
+          folder('旧插件已备份到 Interface\\' + addon.backup + '。原有子插件也会用相同后缀单独备份。请重启游戏。'),
+          folder('Backup saved to Interface\\' + addon.backup + '. Existing modules are backed up separately with the same suffix. Restart WoW.'),
         ),
       ]
     return [
@@ -155,8 +155,8 @@ function addonMessage(
     return [
       t('待安装', 'Ready to install'),
       t(
-        folder('安装到 Interface\\AddOns\\ForeverLens。重启游戏后，进本就会自动记录日志。'),
-        folder('Installs to Interface\\AddOns\\ForeverLens. Restart WoW to start auto-logging instances.'),
+        folder('将 ForeverLens、ForeverLens_Journal 和 ForeverLens_BiS 一起安装到 Interface\\AddOns。重启游戏后生效。'),
+        folder('Installs ForeverLens, ForeverLens_Journal and ForeverLens_BiS in Interface\\AddOns. Restart WoW to load them.'),
       ),
     ]
   if (addon.state === 'newer')
@@ -169,15 +169,15 @@ function addonMessage(
     ]
   if (addon.state === 'older')
     return [
-      t('版本较旧', 'Outdated'),
+      addon.version === addon.expectedVersion ? t('旧版单目录插件', 'Single-folder edition') : t('版本较旧', 'Outdated'),
       updating
         ? t(
-            '请先退出游戏。旧插件会备份到 Interface 文件夹，原有设置不受影响。',
-            'Close WoW first. The old folder will be backed up under Interface, and your settings stay intact.',
+            '请先退出游戏。旧插件及已有子插件将分别备份到 Interface，原有设置不受影响。',
+            'Close WoW first. Each existing addon folder will be backed up under Interface. Your settings stay intact.',
           )
         : t(
-            '桌面端随附的插件为 v' + addon.expectedVersion + '，可以直接更新。',
-            'The bundled addon is v' + addon.expectedVersion + '. You can update here.',
+            '可更新到 v' + addon.expectedVersion + ' 的三目录版本。攻略和 BiS 会在打开时加载。',
+            'Update to the three-folder edition of v' + addon.expectedVersion + '. The journal and BiS load on demand.',
           ),
     ]
   if (addon.state === 'different') {
@@ -193,8 +193,8 @@ function addonMessage(
       return [
         t('请检查插件文件', 'Check addon files'),
         t(
-          addon.file + folder(' 缺失或内容不同。已保留现有文件，请通过原安装渠道修复，或删除 AddOns\\ForeverLens，再点「重新检查」。'),
-          addon.file + folder(' is missing or differs. Your files are unchanged. Repair the addon using the original installer, or delete AddOns\\ForeverLens, then recheck.'),
+          addon.file + ' 缺失或内容不同。请保留现有文件，核对 ForeverLens、ForeverLens_Journal 和 ForeverLens_BiS 三个目录，修复后点「重新检查」。',
+          addon.file + ' is missing or differs. Keep your files. Check ForeverLens, ForeverLens_Journal and ForeverLens_BiS, then repair and recheck.',
         ),
       ]
     return [
@@ -205,8 +205,8 @@ function addonMessage(
   return [
     t('未定位游戏', 'Game not found'),
     t(
-      folder('选择游戏目录下的 _forever_\\Logs 即可检测插件，也可手动复制随附文件。'),
-      folder('Select _forever_\\Logs in your game directory to detect the addon, or copy the bundled files manually.'),
+      folder('选择游戏目录下的 _forever_\\Logs 即可检测插件，也可手动复制随附的三个插件目录。'),
+      folder('Select _forever_\\Logs in your game directory or copy all three bundled addon folders manually.'),
     ),
   ]
 }

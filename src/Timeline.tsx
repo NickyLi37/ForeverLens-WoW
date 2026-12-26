@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   Waves,
 } from 'lucide-react'
+import { useModules } from './Modules.tsx'
 import { spellIcon } from './art.ts'
 import type { Replay } from './Battle.tsx'
 import type { Fight, LogEvent, Metric } from './model.ts'
@@ -134,7 +135,8 @@ export function Timeline({
   const dragging = useRef(false)
   const [hover, tip] = useState<number | null>(null)
   const en = language()
-  const stages = useMemo(() => fightPhases(f), [f])
+  const { guide } = useModules()
+  const stages = useMemo(() => (guide ? fightPhases(f) : undefined), [guide, f])
   const [shown, show] = useState<{ i: number; up: boolean } | null>(null)
   const tipId = useId()
   const reveal = (i: number) => (e: React.SyntheticEvent<HTMLElement>) => {

@@ -33,7 +33,7 @@ Enter a dungeon or raid and the addon starts logging automatically. After a wipe
 1. **Install the desktop app (optional)**
    Download `ForeverLens-Setup-1.3.2-x64.exe` from [GitHub Releases](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.3.2) (or [build from source](#build-on-windows)). Because the installer isn’t code-signed yet, Windows SmartScreen may show a warning; check the file against `SHA256SUMS` before running.
 2. **Install the addon**
-   Close WoW, then use **Logs & shortcuts** inside the desktop app—or unzip the addon into `_forever_\Interface\AddOns\` so that `ForeverLens\ForeverLens.toc` sits directly inside `AddOns`. Updating through the desktop app backs up your previous folder under `_forever_\Interface\`. Updating manually? Replace the `ForeverLens` folder and leave your `WTF` settings alone.
+   Close WoW, then use **Logs & shortcuts** in the desktop app. The updater backs up the old folders under `_forever_\Interface\`. To install manually, move the previous addon folders out of `AddOns` and extract the ZIP directly into `_forever_\Interface\AddOns\`. The published 1.3.2 ZIP contains `ForeverLens`. The 1.5.1 playtest also includes `ForeverLens_Journal` and `ForeverLens_BiS` alongside it. Keep your `WTF` settings.
 3. **Turn on Advanced Combat Logging**
    Positioning replay and pull loadouts need it. Type `/fl settings` in game and toggle **Advanced combat logging** (or enable it in WoW’s system settings). The addon starts logging automatically when you zone into a dungeon or raid and stops five minutes after you leave, so corpse runs don’t split your file—and it never stops a log started by something else. Type `/fl status` inside an instance to check. You don’t need the desktop app open while raiding; launch it afterward to review the log.
 4. **Watch or import logs**
@@ -48,9 +48,11 @@ Close WoW and click **Update addon** in **Logs & shortcuts** (or update via Curs
 
 ## In-Game Addon
 
-**1.5.0 playtest** · The download links above still point to 1.3.2. The minimap button defaults to on. Use `/fl icon on` to restore it and `/fl enemies` to see enemy damage taken after combat. On desktop, **Enemies** can separate repeated spawns and show each attacker's abilities.
+**1.5.1 playtest** · The download links above still point to 1.3.2. The minimap button defaults to on. Use `/fl icon on` to restore it and `/fl enemies` to see enemy damage taken after combat. On desktop, **Enemies** can separate repeated spawns and show each attacker's abilities.
 
-In `/fl settings`, choose automatic logging for raids and dungeons independently. Both default to on. The addon skips battlegrounds and arenas, stops only its own recording on entry, and leaves the game’s Advanced Combat Logging setting alone. Guides, loot, BiS and talents can be hidden individually.
+In **Supplies & mana → Mana gains**, select a sample or consumable on the mana chart and replay from two seconds earlier. In **Daily Summary**, check inferred kills, totals shared by overlapping encounters and short resets.
+
+In `/fl settings`, choose automatic logging for raids and dungeons independently. Both default to on. The addon skips battlegrounds and arenas, stops only its own recording on entry, and leaves the game’s Advanced Combat Logging setting alone. Boss guides & loot (`ForeverLens_Journal`) and 3D BiS & talents (`ForeverLens_BiS`) now ship as native WoW `LoadOnDemand` sub-addons—enabled by default, loaded lazily when opened, and disableable in WoW’s AddOns list to free memory completely.
 
 **My mana** records your own identifiable mana sources without a log file or desktop app. Click **My mana** after a boss fight or type `/fl mana`. When the client exposes mana, the addon adds up rises and shows which uses coincided with a change. Rises can include passive regen and miss gains offset by spending. When mana is restricted, check times, counts and buff uptime. Hover for potential amounts. The last 40 attempts stay available until reload or logout.
 
@@ -89,11 +91,11 @@ Type `/fl demo` outside combat to explore the interface with built-in sample dat
 
 ## Desktop App & Offline Viewer
 
-**Settings → Visible modules** lets you hide guides, loot, BiS fitting, talent builds or the review assistant. **Focus on logs and replay** hides the first four. The viewer and addon save separate preferences.
+**Settings → Visible modules** lets you hide guides, loot, BiS fitting, talent builds or the review assistant. **Reports & replay only** hides the first four. The viewer and addon save separate preferences.
 
 ### 1. Daily Summary
 
-**Successful pulls** totals damage, damage to bosses, effective healing and consumables. Pick a total for the player ranking or item breakdown. Trash pulls and wipes are excluded, inferred kills are flagged, and overlapping events count once.
+**Raid totals** switch between **Kills only** and **All pulls (including wipes)**, showing damage, damage to bosses, healing + shields, pre-pull Flask/Elixir/Food coverage, and combat consumables with member search, sorting, and CSV export. Inferred kills are flagged, and overlapping events and deaths count once.
 
 **Daily summary** pulls together every log from a session—even runs that go past midnight—showing bosses cleared, total time split across bosses, trash, and downtime, per-pull progress bars, and the five deadliest spells. Click any pull bar to jump straight into that fight, or copy a name-free summary for guild chat.
 
@@ -101,7 +103,7 @@ Type `/fl demo` outside combat to explore the interface with built-in sample dat
 
 ### 2. Fight Overview, Player Breakdown & Movement Replay
 
-Open **Supplies & mana → Mana gains** for sources, times and overflow by player. Gear stats and observed rises during Innervate and Blue Dragon stay separate from logged gains. **Exact dots** shows player names or anonymous labels by default, with connecting lines at crowded positions.
+Open **Cast timeline** to inspect horizontal cast bars (`start → finish/cancel`) for any player or boss, or switch to **Healing gaps** to view synchronized per-healer swimlanes alongside tank HP drops and jump straight into replay. Open **Supplies & mana → Mana gains** for sources, times and overflow by player. Gear stats and observed rises during Innervate and Blue Dragon stay separate from logged gains. **True positions** shows player names or anonymous labels with connecting lines at crowded positions.
 
 Pick any pull to inspect the raid DPS curve, death clusters, effective damage (including damage into enemy shields), and player breakdowns with target switches, item level, talents, enchants, and set bonuses. Wipes show the lowest boss HP reached (or remaining council bosses) and highlight your closest pull. Characters use WoW Forever’s `First-Last` format and are searchable by either half. Click anywhere on the curve or cast timeline to open 2D movement replay—clicking a death marker starts 6 seconds early and follows that player, while clustered deaths merge into a numbered marker.
 

@@ -73,6 +73,16 @@ const makeInstaller = () =>
       extraResources: [
         { from: 'dist/watcher.cjs', to: 'watcher.cjs' },
         { from: 'addon/ForeverLens', to: 'AddOns/ForeverLens', filter: addonKit.members },
+        {
+          from: 'addon/ForeverLens_Journal',
+          to: 'AddOns/ForeverLens_Journal',
+          filter: addonKit.subAddons.ForeverLens_Journal,
+        },
+        {
+          from: 'addon/ForeverLens_BiS',
+          to: 'AddOns/ForeverLens_BiS',
+          filter: addonKit.subAddons.ForeverLens_BiS,
+        },
       ],
       mac: {
         icon: 'desktop/brand.icns',

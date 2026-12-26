@@ -13,7 +13,7 @@
   border-radius: var(--radius-sm);
   color: var(--secondary);
   background: var(--surface);
-  outline: 1px solid #ffffff25;
+  outline: 1px solid var(--line);
   outline-offset: -1px;
 }
 span.fl-ability svg {

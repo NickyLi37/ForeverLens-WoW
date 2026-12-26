@@ -310,11 +310,16 @@ test('插件更新占用文件时保留目录，释放后可重新检测', (t) =
   }
 })
 
+function copyBundle(root: string) {
+  const sourceParent = path.dirname(bundle)
+  for (const name of ['ForeverLens', 'ForeverLens_Journal', 'ForeverLens_BiS'])
+    fs.cpSync(path.join(sourceParent, name), path.join(root, name), { recursive: true })
+  return path.join(root, 'ForeverLens')
+}
 test('随附插件不完整或项目标志错误时中断，不创建半套插件', (t) => {
   const root = temp(t)
   const { logs, target } = mock(root)
-  const pack = path.join(root, 'payload')
-  fs.cpSync(bundle, pack, { recursive: true })
+  const pack = copyBundle(path.join(root, 'payload'))
   fs.writeFileSync(path.join(pack, 'ForeverLens.toc'), '## Interface: 120000\n## Version: 0.1.0\n')
   assert.throws(() => kit.install(logs, pack))
   assert.equal(fs.existsSync(target), false)
@@ -339,6 +344,9 @@ function contents(root: string): Record<string, string> {
 function installedVersion(t: TestContext, version = '0.9.9', store = false) {
   const game = mock(temp(t))
   kit.install(game.logs, bundle)
+  // Older releases shipped a single folder; remove sub-addons to model upgrading from one.
+  for (const sub of ['ForeverLens_Journal', 'ForeverLens_BiS'])
+    fs.rmSync(path.join(game.client, 'Interface/AddOns', sub), { recursive: true, force: true })
   const put = (name: string, text: string) => {
     fs.mkdirSync(path.dirname(path.join(game.client, name)), { recursive: true })
     fs.writeFileSync(path.join(game.client, name), text)
@@ -353,8 +361,7 @@ function installedVersion(t: TestContext, version = '0.9.9', store = false) {
 }
 
 test('职业立绘只为 TGA 头保留额外空间，其他文件仍按原有上限检查', (t) => {
-  const pack = path.join(temp(t), 'payload')
-  fs.cpSync(bundle, pack, { recursive: true })
+  const pack = copyBundle(path.join(temp(t), 'payload'))
   const game = mock(temp(t))
   const { version } = kit.readPayload(pack)
   kit.install(game.logs, pack)
@@ -371,11 +378,15 @@ test('职业立绘只为 TGA 头保留额外空间，其他文件仍按原有上
 })
 
 test('版本按数字比较：已装的更新时只说明，更旧时才可更新', (t) => {
-  const pack = path.join(temp(t), 'payload')
-  fs.cpSync(bundle, pack, { recursive: true })
+  const pack = copyBundle(path.join(temp(t), 'payload'))
   const { version } = kit.readPayload(bundle)
-  for (const name of ['ForeverLens.toc', 'Core.lua']) {
-    const file = path.join(pack, name)
+  for (const rel of [
+    'ForeverLens/ForeverLens.toc',
+    'ForeverLens/Core.lua',
+    'ForeverLens_Journal/ForeverLens_Journal.toc',
+    'ForeverLens_BiS/ForeverLens_BiS.toc',
+  ]) {
+    const file = path.join(path.dirname(pack), rel)
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(version, '1.10.0'))
   }
   assert.equal(kit.readPayload(pack).version, '1.10.0')
@@ -401,7 +412,10 @@ test('更新时旧插件整个移出 AddOns，改过的文件、其他插件和�
   assert.deepEqual(contents(path.join(int, 'ForeverLens-0.9.9')), old)
   assert.deepEqual(fs.readdirSync(target).sort(), [...kit.members].sort())
   assert.deepEqual(fs.readdirSync(int).sort(), ['AddOns', 'ForeverLens-0.9.9'])
-  assert.deepEqual(fs.readdirSync(path.join(int, 'AddOns')).sort(), ['ForeverLens', 'Other'])
+  assert.deepEqual(
+    fs.readdirSync(path.join(int, 'AddOns')).sort(),
+    ['ForeverLens', 'ForeverLens_BiS', 'ForeverLens_Journal', 'Other'],
+  )
   const rest = (all: Record<string, string>) =>
     Object.fromEntries(Object.entries(all).filter(([name]) => !name.includes('/ForeverLens')))
   assert.deepEqual(rest(contents(client)), rest(before))
@@ -431,8 +445,7 @@ test('更新中途失败时旧插件原样回到 AddOns，之后可以重试', (
     assert.equal(kit.status(logs, bundle).state, 'older')
   }
   // An incomplete bundle is noticed before anything moves.
-  const pack = path.join(temp(t), 'payload')
-  fs.cpSync(bundle, pack, { recursive: true })
+  const pack = copyBundle(path.join(temp(t), 'payload'))
   fs.unlinkSync(path.join(pack, 'Meter.lua'))
   assert.throws(() => kit.update(logs, pack))
   assert.deepEqual(contents(client), before)
@@ -443,7 +456,7 @@ test('更新中途失败时旧插件原样回到 AddOns，之后可以重试', (
     if (moves++) throw Object.assign(Error('busy'), { code: 'EPERM' })
     renameSync(from, to)
   })
-  assert.throws(() => kit.update(logs, bundle), /请把 Interface.ForeverLens-0\.9\.9 移回 AddOns.*Move Interface/)
+  assert.throws(() => kit.update(logs, bundle), /把 Interface.ForeverLens-0\.9\.9 移回 AddOns.*Move Interface/)
   full.mock.restore()
   blocked.mock.restore()
   const old = Object.fromEntries(Object.entries(before)
@@ -453,7 +466,7 @@ test('更新中途失败时旧插件原样回到 AddOns，之后可以重试', (
   assert.equal(kit.update(logs, bundle).state, 'current')
 })
 
-test('没装完的新插件删不掉时，提示先删掉它，旧插件一个文件也不少', (t) => {
+test('回滚遇占用时指出实际备份，不建议删除可能包含玩家文件的目录', (t) => {
   const { client, logs } = installedVersion(t)
   const before = contents(client)
   const { writeFileSync } = fs
@@ -465,10 +478,118 @@ test('没装完的新插件删不掉时，提示先删掉它，旧插件一个�
   t.mock.method(fs, 'unlinkSync', () => {
     throw Object.assign(Error('in use'), { code: 'EBUSY' })
   })
-  assert.throws(() => kit.update(logs, bundle), /先删掉 AddOns 里没装完的 ForeverLens，再把 Interface.*Delete the unfinished/)
+  assert.throws(() => kit.update(logs, bundle), /先保留 AddOns.*再把 Interface.ForeverLens-0\.9\.9.*Keep any conflicting/)
   const after = contents(client)
   for (const [name, text] of Object.entries(before))
     assert.equal(after[name.replace('AddOns/ForeverLens/', 'ForeverLens-0.9.9/')], text, name)
+})
+
+test('同版本单目录测试版可迁移到三目录，但不把自定义 TOC 当旧版', (t) => {
+  const { target, logs, int } = installedVersion(t, '1.5.1')
+  const version = kit.readPayload(bundle).version
+  const toc = path.join(target, 'ForeverLens.toc')
+  const old = fs.readFileSync(path.join(bundle, 'ForeverLens.toc'), 'utf8')
+    .replace('## Version: ' + version, '## Version: 1.5.1')
+    .replace('ManaGear.lua', ['Guides', 'Loot', 'Odds', 'BestData', 'ItemTips', 'TalentData',
+      'GearCN', 'GearTW', 'GearEN'].map((s) => s + '.lua').join('\n'))
+    .replace(/ItemCache\.lua\r?\n/, '')
+    .replace('Menus.lua', 'Drops.lua\nTactics.lua\nJournal.lua\nBest.lua\nMenus.lua')
+  if (version === '1.5.1') {
+    fs.writeFileSync(toc, old + '\nMine.lua\n')
+    assert.equal(kit.status(logs, bundle).state, 'different')
+    assert.throws(() => kit.update(logs, bundle), /No addon to update/)
+  }
+  fs.writeFileSync(toc, old)
+  assert.deepEqual(kit.status(logs, bundle), { state: 'older', version: '1.5.1', expectedVersion: version })
+  const { backup } = kit.update(logs, bundle)
+  assert.equal(fs.readFileSync(path.join(int, backup, 'Mine/Mine.lua'), 'utf8'), '-- my own file')
+  assert.deepEqual(kit.status(logs, bundle), { state: 'current', version })
+})
+
+test('部分安装、同名个人文件夹、目录链接和更高版本子插件不会被旧主插件带走', (t) => {
+  const { client, target, logs } = installedVersion(t)
+  const sub = 'ForeverLens_BiS'
+  const dest = path.join(path.dirname(target), sub)
+  const manifest = sub + '.toc'
+  const toc = path.join(dest, manifest)
+  const original = fs.readFileSync(path.join(path.dirname(bundle), sub, manifest), 'utf8')
+  const version = kit.readPayload(bundle).version
+  const protectedFolder = () => {
+    const before = contents(client)
+    assert.deepEqual(kit.status(logs, bundle), {
+      state: 'different', version: '0.9.9', file: sub + '/' + manifest,
+    })
+    assert.throws(() => kit.update(logs, bundle), /No addon to update/)
+    assert.throws(() => kit.install(logs, bundle), /Existing addon preserved/)
+    assert.deepEqual(contents(client), before)
+  }
+  const real = temp(t)
+  fs.writeFileSync(path.join(real, 'mine.txt'), 'mine')
+  fs.symlinkSync(real, dest, 'junction')
+  protectedFolder()
+  fs.unlinkSync(dest)
+  assert.deepEqual(contents(real), { 'mine.txt': 'mine' })
+  fs.mkdirSync(dest)
+  fs.writeFileSync(path.join(dest, 'mine.txt'), 'mine')
+  protectedFolder()
+  for (const text of [
+    original.replace('## Version: ' + version, '## Version: 999.0.0'),
+    original.replace('## Dependencies: ForeverLens', '## Dependencies: Other'),
+    original.replace('## LoadOnDemand: 1', '## LoadOnDemand: 0'),
+  ]) {
+    fs.writeFileSync(toc, text)
+    protectedFolder()
+  }
+  fs.renameSync(target, path.join(client, 'safe'))
+  assert.deepEqual(kit.status(logs, bundle), { state: 'different', version: '', file: 'ForeverLens.toc' })
+  assert.equal(kit.openable(logs, bundle, 'target'), dest)
+  assert.throws(() => kit.install(logs, bundle), /Existing addon preserved/)
+})
+
+test('三目录升级分步回滚，无法回滚的子插件明确指向备份且不覆盖新文件', (t) => {
+  const { target, logs, int } = installedVersion(t)
+  const addons = path.dirname(target)
+  const first = path.join(addons, 'ForeverLens_Journal')
+  const last = path.join(addons, 'ForeverLens_BiS')
+  for (const sub of [first, last]) {
+    fs.cpSync(path.join(path.dirname(bundle), path.basename(sub)), sub, { recursive: true })
+    fs.writeFileSync(path.join(sub, 'my.txt'), 'user settings')
+  }
+  // Every backup uses one suffix, including when only a companion name was taken.
+  const earlier = path.join(int, 'ForeverLens_BiS-0.9.9')
+  fs.mkdirSync(earlier)
+  fs.writeFileSync(path.join(earlier, 'marker'), 'earlier')
+  const before = contents(int)
+  const { renameSync, writeFileSync } = fs
+  const busy = t.mock.method(fs, 'renameSync', (a: string, b: string) => {
+    if (a === last) throw Error('busy')
+    renameSync(a, b)
+  })
+  assert.throws(() => kit.update(logs, bundle), /Could not move/)
+  busy.mock.restore()
+  assert.deepEqual(contents(int), before)
+  let writes = 0
+  const full = t.mock.method(fs, 'writeFileSync', (fd: number, data: Buffer) => {
+    if (++writes === kit.members.length + kit.subAddons.ForeverLens_Journal.length) throw Error('disk full')
+    writeFileSync(fd, data)
+  })
+  assert.throws(() => kit.update(logs, bundle), /old addon is back/)
+  full.mock.restore()
+  assert.deepEqual(contents(int), before)
+  const conflict = t.mock.method(fs, 'renameSync', (a: string, b: string) => {
+    if (a === last) {
+      fs.mkdirSync(first)
+      fs.writeFileSync(path.join(first, 'new.txt'), 'external')
+      throw Error('busy')
+    }
+    renameSync(a, b)
+  })
+  assert.throws(() => kit.update(logs, bundle), /Interface.ForeverLens_Journal-0\.9\.9-2 移回 AddOns/)
+  conflict.mock.restore()
+  assert.deepEqual(contents(first), { 'new.txt': 'external' })
+  assert.equal(fs.readFileSync(path.join(int, 'ForeverLens_Journal-0.9.9-2', 'my.txt'), 'utf8'), 'user settings')
+  assert.equal(fs.readFileSync(path.join(target, 'Mine/Mine.lua'), 'utf8'), '-- my own file')
+  assert.deepEqual(contents(earlier), { marker: 'earlier' })
 })
 
 test('盘符大小写不同也认得自己的页面，别的文件和地址都不算', () => {

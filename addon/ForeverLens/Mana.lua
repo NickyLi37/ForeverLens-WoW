@@ -46,6 +46,8 @@ end
 function F.parseMana(text)
     text = F.plain(text)
     if type(text)~="string" or #text>32000 or text:find("[|%c]") then return end
+    text = text:match("^ *(.-) *$")
+    if text=="" then return end
     local nextRecord = (text..";"):gmatch("([^;]*);")
     local function fields()
         local line = nextRecord()
@@ -199,9 +201,7 @@ local function personalView(parent)
     v.empty=K.text(d,30,98,490,126,
         T("未观察到可辨认的回蓝来源。部分被动触发和他人施加的增益可能不可见。","No identifiable gains. Some procs and buffs from others may be hidden."),
         14,"secondary","CENTER",true)
-    v.intro=K.text(v,70,78,680,174,
-        T("下一场首领战会自动记录个人回蓝。脱战后点速览卡的「我的回蓝」，或输入 /fl mana。无须开启战斗日志。","Personal tracking starts at the next boss pull. After combat, open My mana on the summary card or use /fl mana. No log file is required."),
-        15,"secondary","CENTER",true)
+    v.intro=K.text(v,70,78,680,174,"",15,"secondary","CENTER",true)
     v.note=K.text(v,0,342,820,30,"",12,"secondary","LEFT",true)
     v.status=K.text(v,0,373,820,34,"",12,"muted","LEFT",true)
     return v
@@ -230,8 +230,10 @@ local function drawPersonal(parent,locked)
         end
     end
     parent.title:SetText(fight and (fight.name.."  ·  "..(fight.clock or "—").."  ·  "..F.time(fight.duration)) or T("我的回蓝","My mana"))
+    local noMana=not fight and not F.demo and M.noMana()
     local measured=fight and fight.rise~=nil
     local caption=F.demo and T("示例数据","Sample data") or locked and T("脱战后更新","Updates after combat")
+        or noMana and ""
         or (not measured and T("自动记录 · 本次登录","Automatic · this session")) or ""
     if measured then
         if fight.partial and caption=="" then caption=T("记录不完整","Partial record") end
@@ -244,7 +246,12 @@ local function drawPersonal(parent,locked)
     v.intro:SetShown(not fight)
     v.note:SetShown(fight~=nil)
     v.status:SetShown(fight~=nil)
-    if not fight then return end
+    if not fight then
+        v.intro:SetText(noMana
+            and T("当前职业不使用法力。切换到「团队导入」可查看队伍回蓝。","This class does not use mana. Switch to Team import to inspect your group.")
+            or T("下一场首领战会自动记录个人回蓝。脱战后点速览卡的「我的回蓝」，或输入 /fl mana。无须开启战斗日志。","Personal tracking starts at the next boss pull. After combat, open My mana on the summary card or use /fl mana. No log file is required."))
+        return
+    end
     v.heading:SetText(T("首领战","Boss fights").."  ·  "..#history)
     for i,b in ipairs(v.fights) do
         local f=history[v.top+i]
@@ -266,7 +273,7 @@ local function drawPersonal(parent,locked)
     for _,row in ipairs(rows) do if row.charge then corrected=true;break end end
     local matches=T("匹配次数","Matched")
     v.column:SetText(measured and T("同期净增","Net rise") or T("记录依据","Evidence"))
-    v.last:SetText(not measured and T("首次记录","First seen") or corrected and T("耗蓝校正","Adjusted") or matches)
+    v.last:SetText(measured and matches or T("首次记录","First seen"))
     v.empty:SetShown(#rows==0)
     for i,b in ipairs(v.sources) do
         local s=rows[v.skip+i]
@@ -276,10 +283,11 @@ local function drawPersonal(parent,locked)
             b.icon:File(M.icon(s.id,s.mp5))
             local potential=s.low and (s.low==s.high and F.whole(s.low) or F.whole(s.low).."–"..F.whole(s.high)) or "—"
             K.say(b.name,label,s.count==0 and not s.seconds and "muted" or "text")
+            local detail=s.during or s.mp5 or s.charge
             for _,field in ipairs({b.name,b.count,b.time,b.net,b.value}) do
-                field:SetHeight((s.during or s.mp5) and 18 or 29)
+                field:SetHeight(detail and 18 or 29)
             end
-            b.window:SetShown(s.during~=nil or s.mp5~=nil)
+            b.window:SetShown(detail~=nil)
             local during
             if s.during then
                 during=T("期间回升（全部）","Rises (all)").."  "..F.whole(s.during)
@@ -293,13 +301,10 @@ local function drawPersonal(parent,locked)
             local basis=evidence(s)
             local amount=s.net and ((s.inferredNet and "≈" or "")..F.whole(s.net)) or "—"
             K.say(b.net,measured and amount or basis,measured and "power" or "secondary")
-            local fraction=s.matched and s.matched.."/"..s.count
-            local value
-            if not measured then value=s.times and s.times[1] or s.first
-            elseif not corrected then value=fraction
-            elseif s.charge then value="≈"..F.whole(s.net+s.charge) end
-            K.say(b.value,value or "—",s.charge and "gold" or "secondary")
-            b.bar:SetShown(s.net~=nil)
+            local fraction=measured and s.times and (s.matched or 0).."/"..s.count
+            local value=measured and fraction or not measured and (s.times and s.times[1] or s.first)
+            K.say(b.value,value or "—","secondary")
+            b.bar:SetShown(s.net~=nil and not detail)
             if s.net then b.bar:SetWidth(math.max(1,154*s.net/fight.rise)) end
             b.tip=label.."  #"..s.id.."  ·  "..basis
             if s.times then
@@ -308,6 +313,11 @@ local function drawPersonal(parent,locked)
                 b.tip=b.tip.."\n"..T("首次记录","First seen").."  "..s.first
             end
             if fraction then b.tip=b.tip.."\n"..matches.."  "..fraction end
+            if s.charge then
+                local adjusted=T("耗蓝校正","Adjusted").."  ≈"..F.whole(s.net+s.charge)
+                K.say(b.window,adjusted,"gold")
+                b.tip=b.tip.."\n"..adjusted
+            else K.ink(b.window,"muted") end
             if during then
                 b.tip=b.tip.."\n"..T("增益期间回升（含其他来源）","Rises during buff (all sources)").."  "..F.whole(s.during)
                 if s.duringOther then
@@ -315,7 +325,16 @@ local function drawPersonal(parent,locked)
                 end
             end
             if s.low then b.tip=b.tip.."\n"..T("理论回蓝","Potential").."  "..potential end
-            if s.mp5 then
+            if s.items then
+                local info=string.format(T("共 %d 件 · 合计每 5 秒恢复 %d 点法力，实得无法拆分","%d items · %d mana per 5 sec total, actual gains not separable"),#s.items,s.mp5)
+                b.window:SetText(info)
+                local lines={label.."  ·  "..basis, info}
+                for _,item in ipairs(s.items) do
+                    local itemName=F.text(F.call(C_Item and C_Item.GetItemNameByID,item.id)) or ("#"..item.id)
+                    lines[#lines+1]=itemName.."  +"..item.mp5.."/5s"
+                end
+                b.tip=table.concat(lines,"\n")
+            elseif s.mp5 then
                 local info=string.format(T("装备属性 · 每 5 秒恢复 %d 点法力，实得无法拆分","Gear stat · %d mana per 5 sec, actual gains not separable"),s.mp5)
                 b.window:SetText(info)
                 b.tip=b.tip.."\n"..info
@@ -414,7 +433,6 @@ function page.create(parent)
     input:SetAutoFocus(false)
     input:SetMaxLetters(32001)
     if input.SetMaxBytes then input:SetMaxBytes(32001) end
-    if input.SetPassword then input:SetPassword(true) end
     K.font(input, 12)
     K.ink(input, "text")
     input:SetScript("OnTextChanged", function(self) v.prompt:SetShown(self:GetText()=="") end)
@@ -459,7 +477,10 @@ local function paint(d, data, row, offset, source)
     K.slide(d.thumb, offset, rightSize, #row.entries)
 end
 function page.render(v, locked)
-    if not F.demo and M.auto==nil and not locked then M.auto=M.available() end
+    if not F.demo and M.auto==nil then
+        M.auto = not M.noMana() and (M.latest~=nil or (not locked and M.available()) or true)
+        if not locked then M.auto = M.available() end
+    end
     local mine=M.auto
     if F.demo then mine=page.demoSelf==true end
     K.choose(v.modes,mine and 1 or 2)

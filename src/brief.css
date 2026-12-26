@@ -217,6 +217,20 @@ nav button {
   align-items: center;
   min-width: 0;
 }
+.mana-source > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mana-source .mana-play {
+  width: 12px;
+  height: 12px;
+  opacity: 0.55;
+  margin-left: 2px;
+}
+.mana-table button:hover .mana-play {
+  opacity: 1;
+}
 .mana-source :is(img, svg) {
   width: 21px;
   height: 21px;
@@ -224,6 +238,9 @@ nav button {
   border-radius: var(--radius-sm);
 }
 .mana-source svg { color: var(--power); }
+nav button[data-tab="mana"][aria-pressed="true"] {
+  color: var(--power);
+}
 @media (max-width: 440px) {
   .utilities button { gap: 3px; }
   .utilities .lucide-arrow-up-right { display: none; }
@@ -275,7 +292,7 @@ nav button {
   row-gap: 3px;
 }
 .mana-amounts strong {
-  color: var(--accent);
+  color: var(--power);
   font-size: clamp(20px, 5.5vw, 26px);
   line-height: 1.15;
 }
@@ -321,7 +338,7 @@ nav button {
   border-top: 1px solid var(--line);
 }
 .mana-table b {
-  color: var(--accent);
+  color: var(--power);
 }
 .mana-table span:first-child {
   text-align: left;
@@ -349,8 +366,16 @@ nav button {
   .mana-amounts {
     padding-block: 8px;
   }
+  .mana-table {
+    column-gap: 4px;
+  }
   .mana-table > * {
-    padding-block: 6px;
+    padding: 6px 4px;
+    font-size: 12px;
+  }
+  .mana-buffs > div {
+    flex-wrap: wrap;
+    row-gap: 2px;
   }
 }
 nav button[aria-pressed='true'] {

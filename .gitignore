@@ -44,15 +44,26 @@ __pycache__/
 
 # Generated addon files, executables and private reports
 /addon/**/*.tga
+/addon/ForeverLens/Locales.lua
+/addon/ForeverLens/ManaGear.lua
+# Generated files left in an existing checkout by pre-split builds
 /addon/ForeverLens/Guides.lua
 /addon/ForeverLens/Loot.lua
-/addon/ForeverLens/Locales.lua
 /addon/ForeverLens/BestData.lua
 /addon/ForeverLens/ItemTips.lua
 /addon/ForeverLens/TalentData.lua
 /addon/ForeverLens/GearCN.lua
 /addon/ForeverLens/GearTW.lua
 /addon/ForeverLens/GearEN.lua
+/addon/ForeverLens_Journal/Guides.lua
+/addon/ForeverLens_Journal/Loot.lua
+/addon/ForeverLens_Journal/JournalTips.lua
+/addon/ForeverLens_BiS/BestData.lua
+/addon/ForeverLens_BiS/BiSTips.lua
+/addon/ForeverLens_BiS/TalentData.lua
+/addon/ForeverLens_BiS/GearCN.lua
+/addon/ForeverLens_BiS/GearTW.lua
+/addon/ForeverLens_BiS/GearEN.lua
 /desktop/*.ico
 /desktop/*.icns
 /docs/*.png

@@ -18,6 +18,11 @@ from release import archive, digest, require, PREVIEW_SCENES
 
 ROOT = Path(__file__).resolve().parents[1]
 ADDON = Path("addon/ForeverLens")
+ADDONS = ("ForeverLens", "ForeverLens_Journal", "ForeverLens_BiS")
+GENERATED_LUA = {
+    "Locales.lua", "ManaGear.lua", "Guides.lua", "Loot.lua", "JournalTips.lua", "ItemTips.lua",
+    "BestData.lua", "BiSTips.lua", "TalentData.lua", "GearCN.lua", "GearTW.lua", "GearEN.lua",
+}
 BUILD_FILES = [
     "package.json", "addon-art.mjs", "addon-faces.mjs", "addon-icon.mjs",
     "addon-catalog.mjs", "scripts/addon-locales.mjs", "src/tokens.css", "art/manifest.json",
@@ -74,16 +79,17 @@ def create_stage(stage, previews=False):
     for file in (ROOT / "src").rglob("*"):
         if file.is_file() and file.suffix in (".ts", ".json"):
             copy(file.relative_to(ROOT))
-    folder = ROOT / ADDON
-    for file in folder.iterdir():
-        if file.name in {"Guides.lua", "Locales.lua", "Loot.lua", "BestData.lua", "ItemTips.lua",
-                          "TalentData.lua", "GearCN.lua", "GearTW.lua", "GearEN.lua"}:
-            continue
-        if file.suffix not in (".lua", ".toc") and file.name not in ("LICENSE", "NOTICE"):
-            continue
-        copy(ADDON / file.name)
-        path = stage / ADDON / file.name
-        path.write_text(path.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+    for addon_name in ADDONS:
+        folder = ROOT / "addon" / addon_name
+        for file in folder.iterdir():
+            if file.name in GENERATED_LUA:
+                continue
+            if file.suffix not in (".lua", ".toc") and file.name not in ("LICENSE", "NOTICE"):
+                continue
+            rel = Path("addon") / addon_name / file.name
+            copy(rel)
+            path = stage / rel
+            path.write_text(path.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
 
 
 def product_files(stage, version, env):
@@ -95,27 +101,31 @@ def product_files(stage, version, env):
     manifest = node("--input-type=module", "-e", """
 import addon from './desktop/addon.cjs'
 const {version} = addon.readPayload('addon/ForeverLens')
-console.log(JSON.stringify({version, members: addon.members}))
+console.log(JSON.stringify({version, folders: addon.folders}))
 """, capture_output=True, text=True)
     info = json.loads(manifest.stdout)
     require(info["version"] == version, "TOC version differs from package.json addonVersion")
+    mapping = {}
+    for folder_name, member_list in info["folders"]:
+        addon_dir = stage / "addon" / folder_name
+        names = set(member_list)
+        require(names == {p.name for p in addon_dir.iterdir()}, f"Unreviewed addon file in {folder_name}")
+        for name in names:
+            file = addon_dir / name
+            require(file.is_file() and not file.is_symlink(), f"Not a regular file: {folder_name}/{name}")
+            require(name in ("LICENSE", "NOTICE") or re.fullmatch(r"[A-Za-z0-9_-]+\.(lua|toc|tga)", name),
+                    f"Unexpected file type: {folder_name}/{name}")
+            if file.suffix == ".tga":
+                raw = file.read_bytes()
+                w, h = (int.from_bytes(raw[i:i+2], "little") for i in (12, 14))
+                require(raw[2] == 2 and raw[16:18] == bytes([32, 40]) and w and h
+                        and len(raw) == 18 + w * h * 4, f"Invalid TGA {name}")
+            else:
+                text = file.read_text(encoding="utf-8")
+                require(not FORBIDDEN.search(CREDITS.sub("", text) if name == "NOTICE" else text),
+                        f"Private reference or URL in {folder_name}/{name}")
+            mapping[f"{folder_name}/{name}"] = file
     addon = stage / ADDON
-    names = set(info["members"])
-    require(names == {p.name for p in addon.iterdir()}, "Unreviewed addon file")
-    for name in names:
-        file = addon / name
-        require(file.is_file() and not file.is_symlink(), f"Not a regular file: {name}")
-        require(name in ("LICENSE", "NOTICE") or re.fullmatch(r"[A-Za-z0-9-]+\.(lua|toc|tga)", name),
-                f"Unexpected file type: {name}")
-        if file.suffix == ".tga":
-            raw = file.read_bytes()
-            w, h = (int.from_bytes(raw[i:i+2], "little") for i in (12, 14))
-            require(raw[2] == 2 and raw[16:18] == bytes([32, 40]) and w and h
-                    and len(raw) == 18 + w * h * 4, f"Invalid TGA {name}")
-        else:
-            text = file.read_text(encoding="utf-8")
-            require(not FORBIDDEN.search(CREDITS.sub("", text) if name == "NOTICE" else text),
-                    "Private reference or URL in " + name)
     require((addon / "LICENSE").read_text() == (ROOT / "LICENSE").read_text(), "Check license")
     require((ROOT / "licenses/WoWSims-MIT").read_text(encoding="utf-8").strip()
             in (addon / "NOTICE").read_text(encoding="utf-8"), "Check WoWSims attribution")
@@ -134,14 +144,15 @@ for (const n of [400, 512]) {
   writeFileSync('ForeverLens-' + n + '.png', image.asPng())
 }
 """)
-    return {"ForeverLens/" + name: addon / name for name in names}
+    return mapping
 
 
 def verify_zip(path, mapping):
     with ZipFile(path) as z:
         require(len(z.namelist()) == len(mapping) and set(z.namelist()) == set(mapping),
                 "Duplicate or unexpected ZIP member")
-        require("ForeverLens/ForeverLens.toc" in z.namelist(), "Missing case-sensitive TOC")
+        for folder_name in ADDONS:
+            require(f"{folder_name}/{folder_name}.toc" in z.namelist(), f"Missing case-sensitive TOC for {folder_name}")
         for name in z.namelist():
             require(z.read(name) == mapping[name].read_bytes(), "ZIP differs from tested " + name)
 
@@ -215,7 +226,8 @@ def main():
             shutil.copyfile(img, kit / img.name)
         if args.test or args.previews:
             # Run checks against the bytes in the ZIP, after validating every member.
-            (stage / ADDON).rename(stage / "unpacked-source")
+            for addon_name in ADDONS:
+                (stage / "addon" / addon_name).rename(stage / f"unpacked-{addon_name}")
             with ZipFile(output) as z:
                 z.extractall(stage / ADDON.parent)
             subprocess.run([sys.executable, "tests/addon/run.py"], cwd=stage, env=env, check=True)
@@ -238,7 +250,7 @@ def main():
                          for p in sorted(kit.iterdir(), key=lambda item: item.name))
         (kit / "SHA256SUMS").write_text(hashes, encoding="utf-8", newline="\n")
         kit.rename(target)
-    print("Verified", len(mapping), "addon files under ForeverLens/. Upload only the addon ZIP.")
+    print("Verified", len(mapping), "addon files in", ", ".join(ADDONS) + ". Upload only the addon ZIP.")
     print(target)
 
 

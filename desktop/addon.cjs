@@ -1,5 +1,5 @@
-// Writes a new ForeverLens directory and never overwrites a file. An update moves
-// the old directory out of AddOns first. Both paths originate in the main process.
+// Writes three new addon directories and never overwrites a file. An update moves
+// recognized old directories out of AddOns first. Both paths originate in the main process.
 // There is no path argument in renderer IPC.
 const fs = require('node:fs')
 const path = require('node:path')
@@ -41,15 +41,7 @@ const members = [
   'Locales.lua',
   'Core.lua',
   'Catalog.lua',
-  'Guides.lua',
-  'Loot.lua',
-  'Odds.lua',
-  'BestData.lua',
-  'ItemTips.lua',
-  'TalentData.lua',
-  'GearCN.lua',
-  'GearTW.lua',
-  'GearEN.lua',
+  'ManaGear.lua',
   'Directory.lua',
   'Meter.lua',
   'Review.lua',
@@ -58,6 +50,7 @@ const members = [
   'Theme.lua',
   'Copy.lua',
   'Widgets.lua',
+  'ItemCache.lua',
   'Panel.lua',
   'Report.lua',
   'Ranking.lua',
@@ -66,10 +59,6 @@ const members = [
   'Actions.lua',
   'Deaths.lua',
   'Glance.lua',
-  'Drops.lua',
-  'Tactics.lua',
-  'Journal.lua',
-  'Best.lua',
   'Menus.lua',
   'Lab.lua',
   'Minimap.lua',
@@ -87,6 +76,48 @@ const members = [
   'NOTICE',
   'ForeverLens.toc',
 ]
+const subAddons = {
+  ForeverLens_Journal: [
+    'Guides.lua',
+    'Loot.lua',
+    'Odds.lua',
+    'JournalTips.lua',
+    'Drops.lua',
+    'Tactics.lua',
+    'Journal.lua',
+    'ForeverLens_Journal.toc',
+  ],
+  ForeverLens_BiS: [
+    'BestData.lua',
+    'BiSTips.lua',
+    'TalentData.lua',
+    'GearCN.lua',
+    'GearTW.lua',
+    'GearEN.lua',
+    'Best.lua',
+    'ForeverLens_BiS.toc',
+  ],
+}
+const folders = [
+  ['ForeverLens', members],
+  ['ForeverLens_Journal', subAddons.ForeverLens_Journal],
+  ['ForeverLens_BiS', subAddons.ForeverLens_BiS],
+]
+// The first 1.5.1 playtest still used the monolithic TOC. Match its exact
+// load order, not arbitrary locally modified builds with the same version.
+const singleFolder = [
+  'Locales', 'Core', 'Catalog', 'Guides', 'Loot', 'Odds', 'BestData', 'ItemTips',
+  'TalentData', 'GearCN', 'GearTW', 'GearEN', 'Directory', 'Meter', 'Review', 'Sessions',
+  'Sample', 'Theme', 'Copy', 'Widgets', 'Panel', 'Report', 'Ranking', 'PersonalMana',
+  'Mana', 'Actions', 'Deaths', 'Glance', 'Drops', 'Tactics', 'Journal', 'Best',
+  'Menus', 'Lab', 'Minimap', 'Controller',
+].map((name) => name + '.lua').join('|')
+const tocFiles = (toc) => toc.split(/\r?\n/).map((s) => s.trim())
+  .filter((s) => s && !s.startsWith('#')).join('|')
+const forForever = (toc) => header(toc, 'Interface').split(/\s*,\s*/).includes('16001') &&
+  header(toc, 'AllowLoadGameType') === 'camelot'
+const companion = (toc) => header(toc, 'Dependencies') === 'ForeverLens' &&
+  header(toc, 'LoadOnDemand') === '1'
 const absent = { state: 'unavailable', version: '' }
 const stat = (p) => fs.lstatSync(p, { throwIfNoEntry: false })
 // lstat inspects the entry itself, including Windows directory junctions.
@@ -135,34 +166,48 @@ function layout(dir) {
 }
 // Only the nine 512 × 512 portraits need a full MiB of pixels plus the TGA header.
 function memberLimit(name) {
-  if (name === 'ForeverLens.toc') return 65536
+  if (name.endsWith('.toc')) return 65536
   return /^Hero[1-9]\.tga$/.test(name) ? 18 + 512 * 512 * 4 : 1024 * 1024
 }
-function readPayload(root) {
-  if (!normalDir(root)) throw Error('无法读取插件包 / Addon bundle missing.')
-  const entries = members.map((name) => {
-    const file = path.join(root, name)
+function readFolder(dir, name, list, expectedVersion) {
+  if (!normalDir(dir)) throw Error('无法读取插件包 / Addon bundle missing.')
+  const entries = list.map((fileName) => {
+    const file = path.join(dir, fileName)
     const fileInfo = stat(file)
-    if (!fileInfo?.isFile() || fileInfo.size > memberLimit(name) || !fileInfo.size)
+    if (!fileInfo?.isFile() || fileInfo.size > memberLimit(fileName) || !fileInfo.size)
       throw Error('插件文件不完整 / Incomplete addon.')
-    return [name, fs.readFileSync(file)]
+    return [fileName, fs.readFileSync(file)]
   })
+  const tocName = name + '.toc'
   const toc = entries.at(-1)[1].toString()
   const version = versionOf(toc)
-  const core = entries.find(([name]) => name === 'Core.lua')[1].toString()
+  const validCore =
+    name !== 'ForeverLens' ||
+    /^F\.version = "([^"]+)"\s*$/m.exec(
+      entries.find(([fileName]) => fileName === 'Core.lua')[1].toString(),
+    )?.[1] === version
+  const validSub =
+    name === 'ForeverLens' ||
+    (version === expectedVersion && companion(toc))
   if (
     !version ||
-    /^F\.version = "([^"]+)"\s*$/m.exec(core)?.[1] !== version ||
-    !header(toc, 'Interface').split(/\s*,\s*/).includes('16001') ||
-    header(toc, 'AllowLoadGameType') !== 'camelot' ||
-    toc
-      .split(/\r?\n/)
-      .map((x) => x.trim())
-      .filter((x) => x && !x.startsWith('#'))
-      .join('|') !== members.filter((f) => f.endsWith('.lua')).join('|')
+    !validCore ||
+    !validSub ||
+    !forForever(toc) ||
+    tocFiles(toc) !== list.filter((f) => f.endsWith('.lua')).join('|')
   )
     throw Error('插件包不适用于无限服 / Wrong addon bundle.')
-  return { entries, version }
+  return { name, tocName, entries, version }
+}
+function readPayload(root) {
+  const core = readFolder(root, 'ForeverLens', members)
+  const parent = path.dirname(root)
+  const packages = [core]
+  for (const [subName, list] of folders.slice(1)) {
+    packages.push(readFolder(path.join(parent, subName), subName, list, core.version))
+  }
+  const allEntries = packages.flatMap((p) => p.entries.map(([f, bytes]) => [p.name + '/' + f, bytes]))
+  return { entries: core.entries, allEntries, packages, version: core.version }
 }
 // A manager may have rewritten LF as CRLF. Preserve all other bytes, including
 // invalid UTF-8, and never normalize binary textures.
@@ -183,19 +228,62 @@ function installedFile(target, file, version) {
     return { issue: { ...issue, unreadable: true } }
   }
 }
-function checkFiles(target, pkg) {
+function checkFiles(addonsDir, pkg) {
+  const coreTarget = path.join(addonsDir, 'ForeverLens')
   // Read the TOC once. Even an incomplete older addon can report its version.
-  const toc = installedFile(target, 'ForeverLens.toc', '')
+  const toc = installedFile(coreTarget, 'ForeverLens.toc', '')
   if (toc.issue) return toc.issue
-  const version = versionOf(toc.bytes.toString('utf8'))
+  const main = toc.bytes.toString('utf8')
+  const version = versionOf(main)
   if (!version) return { state: 'different', version, file: 'ForeverLens.toc' }
   const order = compareVersions(version, pkg.version)
-  if (order > 0) return { state: 'newer', version, expectedVersion: pkg.version }
-  if (order < 0) return { state: 'older', version, expectedVersion: pkg.version }
-  for (const [name, expected] of pkg.entries) {
-    const { bytes, issue } = name === 'ForeverLens.toc' ? toc : installedFile(target, name, version)
-    if (issue) return issue
-    if (!bytes.equals(canonical(name, expected))) return { state: 'different', version, file: name }
+  const legacy = version === '1.5.1' && forForever(main) && tocFiles(main) === singleFolder
+  if (order || legacy) {
+    // Recognize a partial migration without treating a user's similarly named
+    // directory, a junction or a newer companion as an old addon to move.
+    const split = tocFiles(main).split('|').includes('ItemCache.lua')
+    for (const part of pkg.packages.slice(1)) {
+      const dir = path.join(addonsDir, part.name)
+      const issue = { state: 'different', version, file: part.name + '/' + part.tocName }
+      if (!stat(dir) || emptyDir(dir)) {
+        if (order > 0 && split) return issue
+        continue
+      }
+      if (!normalDir(dir)) return issue
+      const found = installedFile(dir, part.tocName, version)
+      if (found.issue) return { ...found.issue, file: issue.file }
+      const sub = found.bytes.toString('utf8')
+      const v = versionOf(sub)
+      if (!v || !forForever(sub) || !companion(sub) ||
+          (order > 0 ? v !== version : compareVersions(v, pkg.version) > 0)) return issue
+    }
+    return { state: order > 0 ? 'newer' : 'older', version, expectedVersion: pkg.version }
+  }
+  for (const part of pkg.packages) {
+    const dir = path.join(addonsDir, part.name)
+    if (!normalDir(dir))
+      return {
+        state: 'different',
+        version,
+        file: part.name === 'ForeverLens' ? 'ForeverLens.toc' : part.name + '/' + part.tocName,
+      }
+    for (const [name, expected] of part.entries) {
+      const { bytes, issue } =
+        part.name === 'ForeverLens' && name === 'ForeverLens.toc'
+          ? toc
+          : installedFile(dir, name, version)
+      if (issue) {
+        return part.name === 'ForeverLens'
+          ? issue
+          : { ...issue, file: part.name + '/' + name }
+      }
+      if (!bytes.equals(canonical(name, expected)))
+        return {
+          state: 'different',
+          version,
+          file: part.name === 'ForeverLens' ? name : part.name + '/' + name,
+        }
+    }
   }
   return { state: 'current', version }
 }
@@ -203,10 +291,21 @@ function status(dir, bundle) {
   try {
     const game = layout(dir)
     if (!game) return absent
-    if (!stat(game.target) || emptyDir(game.target))
-      return { state: 'missing', version: readPayload(bundle).version }
+    const pkg = readPayload(bundle)
+    const coreMissing = !stat(game.target) || emptyDir(game.target)
+    if (coreMissing) {
+      const subPresent = folders
+        .slice(1)
+        .some(([name]) => {
+          const p = path.join(game.addons, name)
+          return stat(p) && !emptyDir(p)
+        })
+      return subPresent
+        ? { state: 'different', version: '', file: 'ForeverLens.toc' }
+        : { state: 'missing', version: pkg.version }
+    }
     if (!normalDir(game.target)) return { ...absent, state: 'different' }
-    return checkFiles(game.target, readPayload(bundle))
+    return checkFiles(game.addons, pkg)
   } catch {
     return absent
   }
@@ -214,55 +313,70 @@ function status(dir, bundle) {
 function install(dir, bundle) {
   const game = layout(dir)
   if (!game) throw Error('请先选择无限服的 Logs 目录 / Select _forever_ logs first.')
-  const reused = emptyDir(game.target)
-  if (stat(game.target) && !reused)
-    throw Error('已保留现有插件，未覆盖文件 / Existing addon preserved.')
   const payload = readPayload(bundle)
+  const targets = payload.packages.map((part) => {
+    const target = path.join(game.addons, part.name)
+    const reused = emptyDir(target)
+    if (stat(target) && !reused)
+      throw Error('已保留现有插件，未覆盖文件 / Existing addon preserved.')
+    return { part, target, reused, dirInfo: null }
+  })
   const created = []
-  let installedDir
-  const ownDir = () => layout(dir) && sameEntry(installedDir, stat(game.target))
+  const ownTarget = (item) => layout(dir) && sameEntry(item.dirInfo, stat(item.target))
   try {
     for (const p of [game.int, game.addons]) {
       if (!stat(p)) fs.mkdirSync(p)
       if (!normalDir(p)) throw Error()
     }
-    if (!reused) fs.mkdirSync(game.target)
-    installedDir = stat(game.target)
-    if (!installedDir?.isDirectory()) throw Error()
-    // Publish the TOC last. Never follow or overwrite a destination file.
-    for (const [name, bytes] of payload.entries) {
-      if (!ownDir()) throw Error()
-      const dest = path.join(game.target, name)
-      const fd = fs.openSync(dest, 'wx')
-      try {
-        // A failed write (e.g. no free space) can still create a short file.
-        // Record its identity immediately so retry can cleanly start over.
-        const entry = { dest, bytes, info: fs.fstatSync(fd), complete: false }
-        created.push(entry)
-        fs.writeFileSync(fd, bytes)
-        entry.complete = true
-      } finally {
-        fs.closeSync(fd)
+    for (const item of targets) {
+      if (!item.reused) fs.mkdirSync(item.target)
+      item.dirInfo = stat(item.target)
+      if (!item.dirInfo?.isDirectory()) throw Error()
+    }
+    // Publish the main TOC only after both load-on-demand parts are ready.
+    const [core, ...modules] = targets
+    const batches = [
+      [core, core.part.entries.slice(0, -1)],
+      ...modules.map((item) => [item, item.part.entries]),
+      [core, core.part.entries.slice(-1)],
+    ]
+    for (const [item, entries] of batches) {
+      for (const [name, bytes] of entries) {
+        if (!ownTarget(item)) throw Error()
+        const dest = path.join(item.target, name)
+        const fd = fs.openSync(dest, 'wx')
+        try {
+          // A failed write (e.g. no free space) can still create a short file.
+          // Record its identity immediately so retry can cleanly start over.
+          const entry = { item, dest, bytes, info: fs.fstatSync(fd), complete: false }
+          created.push(entry)
+          fs.writeFileSync(fd, bytes)
+          entry.complete = true
+        } finally {
+          fs.closeSync(fd)
+        }
+        if (!regular(dest) || !fs.readFileSync(dest).equals(bytes)) throw Error()
       }
-      if (!regular(dest) || !fs.readFileSync(dest).equals(bytes)) throw Error()
     }
     const result = status(dir, bundle)
     if (result.state !== 'current') throw Error()
     return result
   } catch {
     // Only undo this call's files and only if their contents are unchanged.
-    for (const { dest, bytes, info, complete } of created.reverse()) {
+    for (const { item, dest, bytes, info, complete } of created.reverse()) {
       try {
-        if (!ownDir()) break
+        if (!ownTarget(item)) continue
         const current = stat(dest)
         if (!current?.isFile() || !sameEntry(info, current) || current.size > bytes.length) continue
         const expected = complete ? bytes : bytes.subarray(0, current.size)
         if (fs.readFileSync(dest).equals(expected)) fs.unlinkSync(dest)
       } catch {}
     }
-    try {
-      if (!reused && ownDir()) fs.rmdirSync(game.target)
-    } catch {}
+    for (const item of [...targets].reverse()) {
+      try {
+        if (!item.reused && ownTarget(item)) fs.rmdirSync(item.target)
+      } catch {}
+    }
     throw Error(
       '安装未完成，请检查权限或手动复制插件 / Check permissions or copy the addon manually.',
     )
@@ -275,12 +389,51 @@ function update(dir, bundle) {
   const { state, version } = status(dir, bundle)
   if (!game || state !== 'older')
     throw Error('没有可更新的插件 / No addon to update here.')
-  let backup = 'ForeverLens-' + version
-  for (let n = 2; stat(path.join(game.int, backup)); n++) backup = 'ForeverLens-' + version + '-' + n
-  const moved = path.join(game.int, backup)
+  const existing = folders
+    .map(([name]) => ({ name, src: path.join(game.addons, name) }))
+    .filter(({ name, src }) => name === 'ForeverLens' || (stat(src) && !emptyDir(src)))
+  for (const item of existing) {
+    item.info = stat(item.src)
+    if (!item.info?.isDirectory()) throw Error('没有可更新的插件 / No addon to update here.')
+  }
+  let suffix = '-' + version
+  for (
+    let n = 2;
+    existing.some(({ name }) => stat(path.join(game.int, name + suffix)));
+    n++
+  )
+    suffix = '-' + version + '-' + n
+  const backup = 'ForeverLens' + suffix
+  const movedPairs = []
+  function restore() {
+    const failed = []
+    for (const { src, dst, info } of movedPairs.reverse()) {
+      try {
+        // Never rename over a new directory created by another manager.
+        if (!layout(dir) || stat(src) || !sameEntry(info, stat(dst))) throw Error()
+        fs.renameSync(dst, src)
+      } catch {
+        failed.push(path.join('Interface', path.basename(dst)))
+      }
+    }
+    if (failed.length) {
+      const kept = failed.join(', ')
+      throw Error(
+        '更新未完成。请先保留 AddOns 中的同名文件夹，再把 ' + kept +
+          ' 移回 AddOns 并去掉版本后缀 / Update failed. Keep any conflicting AddOns folders. Move ' +
+          kept + ' back into AddOns and remove the version suffix.',
+      )
+    }
+  }
   try {
-    fs.renameSync(game.target, moved)
+    for (const item of existing) {
+      const dst = path.join(game.int, item.name + suffix)
+      if (!layout(dir) || stat(dst) || !sameEntry(item.info, stat(item.src))) throw Error()
+      fs.renameSync(item.src, dst)
+      movedPairs.push({ ...item, dst })
+    }
   } catch {
+    restore()
     // Windows refuses while the game or an addon manager has a file open.
     throw Error(
       '未能移动旧插件。请退出游戏后重试，仍然不行就检查 Interface 和 AddOns 文件夹的写入权限 / ' +
@@ -290,18 +443,7 @@ function update(dir, bundle) {
   try {
     return { ...install(dir, bundle), backup }
   } catch {
-    try {
-      fs.renameSync(moved, game.target)
-    } catch {
-      const kept = path.join('Interface', backup)
-      const rest = stat(game.target)
-      throw Error(
-        '更新未完成。请' + (rest ? '先删掉 AddOns 里没装完的 ForeverLens，再' : '') +
-          '把 ' + kept + ' 移回 AddOns 并改名为 ForeverLens / Update failed. ' +
-          (rest ? 'Delete the unfinished ForeverLens in AddOns, then move ' : 'Move ') +
-          kept + ' back into AddOns and rename it to ForeverLens.',
-      )
-    }
+    restore()
     throw Error(
       '更新未完成，已恢复旧插件。请检查权限和磁盘空间 / Update failed and the old addon is back. Check permissions and disk space.',
     )
@@ -314,8 +456,11 @@ function openable(dir, bundle, action) {
   }
   if (action === 'target') {
     const game = layout(dir)
-    if (game && normalDir(game.target)) return game.target
+    if (game) for (const [name] of folders) {
+      const folder = path.join(game.addons, name)
+      if (normalDir(folder)) return folder
+    }
   }
   throw Error('无法打开插件目录 / Addon folder unavailable.')
 }
-module.exports = { status, install, update, openable, members, readPayload }
+module.exports = { status, install, update, openable, members, subAddons, folders, readPayload }

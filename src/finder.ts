@@ -17,12 +17,51 @@ export type Query = {
   mode?: string
   free?: string
 }
+const manaCache = new WeakMap<Fight, LogEvent[]>()
+export function manaAsEvents(f: Fight): LogEvent[] {
+  const cached = manaCache.get(f)
+  if (cached) return cached
+  const list: LogEvent[] = (f.mana ?? []).map((m) => ({
+    t: m.t,
+    kind: 'mana',
+    src: m.src,
+    dst: m.dst,
+    spell: m.spell,
+    spellId: m.spellId,
+    amount: m.amount,
+    ...(m.waste ? { excess: m.waste } : {}),
+    ...(m.periodic ? { periodic: true } : {}),
+  }))
+  manaCache.set(f, list)
+  return list
+}
+
+function allEvents(f: Fight, includeMana: boolean): LogEvent[] {
+  if (!includeMana || !f.mana?.length) return f.events
+  const mana = manaAsEvents(f)
+  if (!f.events.length) return mana
+  const out: LogEvent[] = []
+  let i = 0,
+    j = 0
+  while (i < f.events.length && j < mana.length) {
+    if (f.events[i].t <= mana[j].t) out.push(f.events[i++])
+    else out.push(mana[j++])
+  }
+  while (i < f.events.length) out.push(f.events[i++])
+  while (j < mana.length) out.push(mana[j++])
+  return out
+}
+
 export function findEvents(f: Fight, r: Roster, q: Query) {
   const tokens = q.free?.trim().toLowerCase().split(/\s+/).filter(Boolean) || []
   const matches = eventTextMatcher(r, tokens)
   const match = q.spell?.trim().toLowerCase()
   const deaths = r.deaths
-  const selected = f.events.filter((e) => {
+  const source =
+    q.kind === 'mana'
+      ? manaAsEvents(f)
+      : allEvents(f, !q.kind || q.kind === 'all')
+  const selected = source.filter((e) => {
     if (e.t < (q.from ?? 0) || e.t > (q.to ?? Infinity) || (e.amount ?? 0) < (q.amount || 0))
       return false
     // '@none' finds events the log names no source for, as it does in the breakdown.
@@ -35,7 +74,9 @@ export function findEvents(f: Fight, r: Roster, q: Query) {
           ? e.heal !== q.credit
           : q.kind === 'out'
             ? e.damage !== q.credit
-            : ![e.damage, e.heal, e.taken, r.actors.get(e.src)?.owner || e.src].includes(q.credit))
+            : q.kind === 'mana'
+              ? e.dst !== q.credit
+              : ![e.damage, e.heal, e.taken, e.kind === 'mana' ? e.dst : r.actors.get(e.src)?.owner || e.src].includes(q.credit))
     )
       return false
     if (q.who && ![e.src, e.dst, e.damage, e.taken, e.heal].includes(q.who)) return false
@@ -70,7 +111,7 @@ export function findEvents(f: Fight, r: Roster, q: Query) {
     if (
       (q.mode === 'crit' && !e.crit) ||
       (q.mode === 'dot' && !e.periodic) ||
-      (q.mode === 'direct' && (e.periodic || !['damage', 'heal'].includes(e.kind)))
+      (q.mode === 'direct' && (e.periodic || !['damage', 'heal', 'mana'].includes(e.kind)))
     )
       return false
     if (tokens.length) {
@@ -95,7 +136,7 @@ export function findEvents(f: Fight, r: Roster, q: Query) {
   return selected
 }
 export function near(f: Fight, event: LogEvent, seconds = 2) {
-  return f.events.filter(
+  return allEvents(f, true).filter(
     (e) =>
       Math.abs(e.t - event.t) <= seconds &&
       (e === event ||

@@ -55,6 +55,7 @@ function desktop(win, cancelRequest) {
     isClosing = false,
     displayRequested
   let lastPopped = '',
+    popSeq = 0,
     pendingTimer
   function canSend() {
     return !exiting && !win.isDestroyed() && !win.webContents.isDestroyed()
@@ -69,7 +70,7 @@ function desktop(win, cancelRequest) {
   const addonInstalled = () => {
     try {
       const folder = companion.openable(config.directory, bundle, 'target')
-      newVersion = newerVersion(folder, app.getVersion())
+      newVersion = path.basename(folder) === 'ForeverLens' ? newerVersion(folder, app.getVersion()) : ''
     } catch {
       newVersion = ''
     }
@@ -85,6 +86,8 @@ function desktop(win, cancelRequest) {
   const infoPanel = () => ({
     brief,
     manaPop: config.manaPop,
+    autoPop: config.autoPop,
+    popSeq,
     pinned: config.pinned,
     watch: info.state,
     en: config.locale === 'en',
@@ -135,11 +138,30 @@ function desktop(win, cancelRequest) {
     }
     const width = Math.max(380, Math.min(saved.width || 460, 760, target.width))
     const height = Math.max(410, Math.min(saved.height || 584, 920, target.height - 24))
+    const fit =
+      saved.x != null
+        ? screen
+            .getAllDisplays()
+            .find(
+              ({ workArea: r }) =>
+                saved.x + 64 >= r.x &&
+                saved.x + 64 <= r.x + r.width &&
+                saved.y >= r.y &&
+                saved.y + 64 <= r.y + r.height,
+            )?.workArea ?? target
+        : target
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
     return {
       width,
       height,
-      x: saved.x ?? target.x + target.width - width - 24,
-      y: saved.y ?? target.y + Math.round((target.height - height) / 2),
+      x:
+        saved.x != null
+          ? clamp(saved.x, fit.x, Math.max(fit.x, fit.x + fit.width - width))
+          : target.x + target.width - width - 24,
+      y:
+        saved.y != null
+          ? clamp(saved.y, fit.y, Math.max(fit.y, fit.y + fit.height - height))
+          : target.y + Math.round((target.height - height) / 2),
     }
   }
   function rememberBounds() {
@@ -148,11 +170,11 @@ function desktop(win, cancelRequest) {
       fs.writeFileSync(posFile, JSON.stringify(panel.getBounds()))
     } catch {}
   }
-  // A full-screen game has its own Space on macOS. Only the opt-in pinned
-  // mana window may follow it. Never move the main window or activate it.
+  // A full-screen game has its own Space on macOS. Only the pinned quick
+  // review window may follow it. Never move the main window or activate it.
   function panelSpaces() {
     if (!mac || !panel || panel.isDestroyed()) return
-    const visible = config.pinned && config.manaPop
+    const visible = Boolean(config.pinned)
     if (panel.isVisibleOnAllWorkspaces() !== visible)
       panel.setVisibleOnAllWorkspaces(visible, {
         visibleOnFullScreen: visible,
@@ -253,10 +275,11 @@ function desktop(win, cancelRequest) {
       return
     if (
       data.section !== undefined &&
-      (data.page !== 'summary' ||
-        !['damage', 'heal', 'taken', 'death', 'interrupt', 'dispel', 'aura', 'supplies', 'mana'].includes(
-          data.section,
-        ))
+      !((data.page === 'battle' && data.section === 'mana') ||
+        (data.page === 'summary' &&
+          ['damage', 'heal', 'taken', 'enemies', 'casts', 'death', 'interrupt', 'dispel', 'aura', 'supplies', 'mana'].includes(
+            data.section,
+          )))
     )
       return
     if (
@@ -695,14 +718,19 @@ function desktop(win, cancelRequest) {
         throw Error('Invalid brief')
       brief = summary
       updatePanel()
-      if (
-        (config.manaPop || (config.autoPop && brief.result === 'wipe')) &&
-        packet.notify === true &&
-        (brief.result === 'wipe' || brief.result === 'kill') &&
-        !brief.example &&
-        brief.id !== lastPopped
-      ) {
+      const hasManaData = Boolean(
+        brief.mana?.tracked && Array.isArray(brief.mana.rows) &&
+          (brief.mana.recorder >= 0
+            ? brief.mana.rows.some((r) => r?.member === brief.mana.recorder)
+            : brief.mana.rows.length > 0),
+      )
+      const wantPop =
+        (config.autoPop && brief.result === 'wipe') ||
+        (config.manaPop && hasManaData && (brief.result === 'kill' || brief.result === 'wipe'))
+      if (wantPop && packet.notify === true && !brief.example && brief.id !== lastPopped) {
         lastPopped = brief.id
+        popSeq++
+        updatePanel()
         openPanel(false)
       }
     },

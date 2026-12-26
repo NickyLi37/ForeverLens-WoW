@@ -1,0 +1,479 @@
+/* WCL-style cast timeline and target healing-gap diagnosis. Uses tokens.css variables only. */
+.ct {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.ct-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.ct-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font: 650 18px/1.3 var(--heading);
+}
+.ct-spacer {
+  flex: 1;
+}
+.ct-mode {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.ct-mode button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--secondary);
+}
+.ct-mode button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.ct-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 30px;
+  padding-inline: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+}
+.ct-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.ct-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-5) var(--space-7);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+.ct-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: 12px;
+  color: var(--secondary);
+}
+.ct-field select {
+  height: 30px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+.ct-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 12px;
+  color: var(--secondary);
+  cursor: pointer;
+}
+.ct-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.ct-kpis > div {
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+.ct-kpis small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ct-kpis strong {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  font: 650 18px/1.3 var(--numeric);
+  font-variant-numeric: tabular-nums;
+}
+.ct-class {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-xs);
+  flex: none;
+}
+.ct-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.ct-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--secondary);
+  font-size: 12px;
+}
+.ct-chips button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ct-chips b {
+  font-variant-numeric: tabular-nums;
+}
+.ct-jump-death {
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 45%, var(--line));
+}
+.ct-card {
+  padding: var(--space-6) var(--space-7);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+.ct-axis {
+  position: relative;
+  height: 20px;
+  margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--hair);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.ct-axis span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.ct-lane {
+  position: relative;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+.ct-lane-single {
+  height: 44px;
+}
+.ct-lane-hp {
+  height: 44px;
+}
+.ct-dead {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--red) 18%, transparent) 0 4px,
+    transparent 4px 8px
+  );
+  pointer-events: none;
+}
+.ct-idle {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--gold) 18%, transparent);
+  border-inline: 1px dashed color-mix(in srgb, var(--gold) 50%, transparent);
+}
+.ct-bar {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  min-width: 3px;
+  border-radius: var(--radius-xs);
+  border: 1px solid transparent;
+  padding: 0;
+}
+.ct-cast {
+  background: var(--accent);
+}
+.ct-instant {
+  background: var(--green);
+  top: 9px;
+  bottom: 9px;
+}
+.ct-failed {
+  background: color-mix(in srgb, var(--red) 40%, transparent);
+  border: 1px dashed var(--red);
+}
+.ct-interrupted {
+  background: var(--red);
+}
+.ct-summon {
+  background: var(--gold);
+  top: 9px;
+  bottom: 9px;
+}
+.ct-mana {
+  background: var(--power);
+  top: 10px;
+  bottom: 10px;
+}
+.ct-on-target {
+  background: var(--green);
+}
+.ct-other-target {
+  background: color-mix(in srgb, var(--secondary) 32%, transparent);
+  top: 10px;
+  bottom: 10px;
+}
+.ct-selected {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+  z-index: 2;
+}
+.ct-hint {
+  margin: var(--space-4) 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ct-table-wrap {
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  overflow: auto;
+  max-height: min(52vh, 480px);
+}
+.ct-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.ct-table th,
+.ct-table td {
+  padding: var(--space-3) var(--space-5);
+  text-align: left;
+  border-bottom: 1px solid var(--hair);
+  white-space: nowrap;
+}
+.ct-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+.ct-table tbody tr:hover {
+  background: var(--surface);
+}
+.ct-row-selected {
+  background: var(--accent-soft);
+}
+.ct-mono {
+  font-variant-numeric: tabular-nums;
+}
+.ct-spell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ct-badge {
+  display: inline-block;
+  padding: 1px var(--space-3);
+  border-radius: var(--radius-xs);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ct-b-cast {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ct-b-instant {
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+  color: var(--green);
+}
+.ct-b-failed,
+.ct-b-interrupted {
+  background: color-mix(in srgb, var(--red) 18%, transparent);
+  color: var(--red);
+}
+.ct-b-summon {
+  background: color-mix(in srgb, var(--gold) 18%, transparent);
+  color: var(--gold);
+}
+.ct-b-mana {
+  background: color-mix(in srgb, var(--power) 18%, transparent);
+  color: var(--power);
+}
+.ct-reason,
+.ct-excess {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ct-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  color: var(--secondary);
+}
+.ct-play:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ct-empty {
+  text-align: center;
+  color: var(--muted);
+  padding: var(--space-10);
+}
+.ct-gap-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-4);
+}
+.ct-gap-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+.ct-gap-card.ct-fatal {
+  border-color: color-mix(in srgb, var(--red) 60%, var(--edge));
+}
+.ct-gap-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  color: var(--gold);
+}
+.ct-gap-card.ct-fatal .ct-gap-top {
+  color: var(--red);
+}
+.ct-fatal-tag {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 1px var(--space-3);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--red) 18%, transparent);
+  color: var(--red);
+  font-size: 11px;
+}
+.ct-gap-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  font-size: 12px;
+  color: var(--secondary);
+}
+.ct-gap-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.ct-ok {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  color: var(--green);
+  font-size: 13px;
+}
+.ct-swim {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.ct-swim-row {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+}
+.ct-swim-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+}
+.ct-swim-label small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.ct-healer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ct-healer-link:hover {
+  text-decoration: underline;
+}
+.ct-gap-band {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--gold) 20%, transparent);
+  border-inline: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  padding: 0;
+}
+.ct-gap-band.ct-fatal {
+  background: color-mix(in srgb, var(--red) 22%, transparent);
+  border-inline-color: color-mix(in srgb, var(--red) 55%, transparent);
+}
+.ct-hp-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ct-hp-svg path {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.ct-death-mark {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--red);
+  pointer-events: none;
+}
+@container report (max-width: 760px) {
+  .ct-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ct-swim-row {
+    grid-template-columns: 120px minmax(0, 1fr);
+  }
+}

@@ -569,7 +569,7 @@ export function Journal({
                       </div>
                     </div>
                   )}
-                  <Strategy
+                  {guide && <Strategy
                     id={detail.encounter}
                     boss={title(detail)}
                     selected={selected}
@@ -578,7 +578,7 @@ export function Journal({
                     en={en}
                     inspect={inspect}
                     focus={detail.encounter === initialEncounter ? initialCard : undefined}
-                  />
+                  />}
                   {map?.src && (
                     <button
                       className="journal-map"

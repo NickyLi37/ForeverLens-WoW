@@ -54,6 +54,8 @@ function F.advice(s, spell)
     local rule = spells[spell]
     if rule and s.encounter == rule[1] then return rule[2] end
     local boss = (F.zh or F.locale == "enUS") and F.bossFor(s)
+    -- The report can explain the hit before the optional journal is loaded.
+    if boss and boss.advice and boss.advice[spell] then return boss.advice[spell] end
     for _, m in ipairs(boss and boss.mechanics or {}) do
         if m.spell == spell then return m.how end
     end

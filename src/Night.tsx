@@ -6,6 +6,8 @@ import {
   ChevronRight,
   ClipboardCopy,
   Clock3,
+  Download,
+  Search,
   Swords,
   HeartPulse,
   FlaskConical,
@@ -14,9 +16,13 @@ import {
 } from 'lucide-react'
 import { AbilityIcon } from './Ability.tsx'
 import { abilityName } from './abilityNames.ts'
+import { classIcon } from './art.ts'
+import { downloadCsv } from './csv.ts'
+import { memberMatches } from './playerNames.ts'
 import { supplyName } from './supplyReport.ts'
 import { clock, fightLength, fmt, nameColor, playerNames } from './analysis.ts'
 import { InstanceArt } from './InstanceBook.tsx'
+import { encounterEntry } from './catalog.ts'
 import { currentLocale } from './locale.ts'
 import { useNavStrip } from './NavStrip.tsx'
 import { progressNote } from './progress.ts'
@@ -30,7 +36,10 @@ import {
   nightText,
   partNames,
   reachText,
+  resetKey,
   zoneLabel,
+  type KillRow,
+  type KillStats,
   type Night,
   type NightBoss,
   type NightPull,
@@ -187,7 +196,8 @@ function Totals({ night, en }: { night: Night; en: boolean }) {
           </dd>
         </div>
         <div>
-          <dt>{en ? 'Pulls' : '开怪'}</dt>
+          <dt>{night.resets.length || night.emptyResets.length
+            ? en ? 'Counted pulls' : '有效开怪' : en ? 'Pulls' : '开怪'}</dt>
           <dd>
             {night.pulls.length}
             {!en && <small> 次</small>}
@@ -316,75 +326,395 @@ function BossLine({ row, en, open }: { row: NightBoss; en: boolean; open: Open }
   )
 }
 
-function Items({ items, en }: { items: Map<number, number>; en: boolean }) {
-  return <ul className="nt-items">{[...items].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([id, n]) => {
-    const label = supplyName(id, en)
-    return <li key={id} title={label}>
-      <AbilityIcon id={id} name={label} size={20} /><span>{label}</span><b>×{n}</b>
-    </li>
-  })}</ul>
+function Items({ items, en, limit }: { items: Map<number, number>; en: boolean; limit?: number }) {
+  const sorted = [...items].sort((a, b) => b[1] - a[1] || a[0] - b[0])
+  const visible = limit ? sorted.slice(0, limit) : sorted
+  const rest = sorted.length - visible.length
+  return (
+    <ul className="nt-items">
+      {visible.map(([id, n]) => {
+        const label = supplyName(id, en)
+        return (
+          <li key={id} title={label + ' ×' + n}>
+            <AbilityIcon id={id} name={label} size={18} />
+            <span>{label}</span>
+            <b>×{n}</b>
+          </li>
+        )
+      })}
+      {rest > 0 && (
+        <li
+          className="nt-items-more"
+          title={sorted
+            .slice(visible.length)
+            .map(([id, n]) => supplyName(id, en) + ' ×' + n)
+            .join(en ? ', ' : '、')}
+        >
+          +{rest}
+        </li>
+      )}
+    </ul>
+  )
 }
 
-function Kills({ night, hidden, en }: { night: Night; hidden: boolean; en: boolean }) {
-  const { kills: stats } = night
-  const [detail, select] = useState<'boss' | 'damage' | 'heal' | 'uses'>()
-  if (!stats.count) return null
+function pullName(f: { started: string; encounter: number; name: string }, en: boolean) {
+  const boss = encounterEntry(f.encounter)
+  return f.started.slice(11, 19) + ' · ' + (boss ? en ? boss.nameEn : boss.name : f.name)
+}
+
+function Resets({ night, en, open, toggle }: {
+  night: Night; en: boolean; open: Open; toggle: (key: string) => void
+}) {
+  const { resets, emptyResets, pulls } = night
+  if (!resets.length && !emptyResets.length) return null
+  const excluded = resets.filter((f) => !pulls.includes(f)).length
+  const labels = [
+    resets.length && (en ? `Suspected resets · ${excluded} excluded` : `疑似重置 · 已排除 ${excluded} 次`),
+    emptyResets.length && (en ? count(emptyResets.length, 'instant reset', true) : `瞬间重置 ${emptyResets.length} 次`),
+  ]
+  return <details className="nt-notes nt-resets">
+    <summary>{labels.filter(Boolean).join(' · ')}</summary>
+    {resets.length > 0 && <p>{en
+      ? 'Short failed pulls with no recorded damage or deaths. Open the original report or count a pull in this summary.'
+      : '短时间内结束，未记录到有效伤害或死亡。可打开原战报核对，也可恢复计入今日总结。'}</p>}
+    <ul>
+      {resets.map((f) => {
+        const restored = pulls.includes(f)
+        return <li key={f.id}>
+          <button className="nt-link" data-pull={restored ? undefined : f.id} onClick={() => open(f.id)}>
+            {pullName(f, en)} · {f.duration.toFixed(3)} {en ? 's' : '秒'}
+          </button>
+          <button className="nt-restore" onClick={() => toggle(resetKey(f))}>
+            {restored ? en ? 'Exclude again' : '撤销计入' : en ? 'Count this pull' : '恢复计入'}
+          </button>
+        </li>
+      })}
+      {emptyResets.map((f) => <li key={f.started + f.encounter}>
+        <span>{pullName(f, en)} · {Math.round(f.duration * 1000)} ms</span>
+        <span>{en ? 'No combat events' : '无战斗事件'}</span>
+      </li>)}
+    </ul>
+  </details>
+}
+
+function KillNotes({
+  pulls,
+  stats,
+  scope,
+  en,
+  open,
+}: {
+  pulls: Night['pulls']
+  stats: KillStats
+  scope: 'kills' | 'all'
+  en: boolean
+  open: Open
+}) {
+  const { inferred, shared } = stats
+  if (!inferred && !shared.length) return null
+  const labels = [
+    inferred && (en ? `${inferred} inferred` : `含 ${inferred} 场推定`),
+    shared.length && (en ? 'Overlapping events counted once' : '重叠事件已去重'),
+  ]
+  const link = (f: Night['pulls'][number]) =>
+    <button className="nt-link" onClick={() => open(f.id)}>{pullName(f, en)}</button>
+  const inferredPulls = pulls.filter(
+    (f) => f.inferred && (scope === 'all' ? f.result !== 'pack' : f.result === 'kill'),
+  )
+  return <details className="nt-notes nt-kill-notes">
+    <summary>{labels.filter(Boolean).join(' · ')}</summary>
+    <ul>
+      {inferredPulls.map((f) => <li key={f.id}>
+        {link(f)}
+        <span>{en ? 'Inferred from boss deaths. No end marker.' : '缺少结束标记，根据首领死亡推定击杀。'}</span>
+      </li>)}
+      {shared.map(({ first, second, damage, heal, shield, uses }) => <li key={first.id + second.id}>
+        <div>{link(first)} + {link(second)}</div>
+        <span>{en
+          ? `Duplicates removed · Damage ${fmt(damage)} · Effective healing ${fmt(heal + (shield || 0))}`
+          : `已扣除重复 · 伤害 ${fmt(damage)} · 有效治疗 ${fmt(heal + (shield || 0))}`}
+          {uses > 0 && (en ? ` · Consumables ${uses}` : ` · 消耗品 ${uses} 次`)}
+        </span>
+      </li>)}
+    </ul>
+  </details>
+}
+
+type SortKey = 'name' | 'fights' | 'damage' | 'boss' | 'heal' | 'uses'
+const metricValue = (m: KillRow, key: 'damage' | 'boss' | 'heal' | 'uses') =>
+  key === 'heal' ? m.heal + m.shield : m[key]
+
+type Scope = 'kills' | 'all'
+function Kills({ night, hidden, en, open, activeScope, setScope }: {
+  night: Night; hidden: boolean; en: boolean; open: Open
+  activeScope: Scope; setScope: (scope: Scope) => void
+}) {
+  const hasKills = night.kills.count > 0
+  const stats = activeScope === 'kills' ? night.kills : night.allPulls
+  const [detail, select] = useState<SortKey>()
+  const [asc, setAsc] = useState(false)
+  const [query, setQuery] = useState('')
+  const [expanded, setExpanded] = useState<string>()
+  const healingTotal = stats.heal + stats.shield
   const columns = [
-    ['damage', en ? 'Damage in kills' : '击杀战总伤害', Swords],
+    ['damage', activeScope === 'kills' ? (en ? 'Damage in kills' : '击杀战总伤害') : (en ? 'Total damage' : '全部场次总伤害'), Swords],
     ['boss', en ? 'To bosses only' : '其中对首领本体', Target],
-    ['heal', en ? 'Effective healing' : '有效治疗', HeartPulse],
+    ['heal', stats.shield ? (en ? 'Healing + shields' : '有效治疗（含盾）') : (en ? 'Effective healing' : '有效治疗'), HeartPulse],
     ['uses', en ? 'Consumables used' : '消耗品使用次数', FlaskConical],
   ] as const
-  const names = playerNames(stats.members.map((m) => m.actor), hidden)
-  const rows = detail ? [...stats.members].sort((a, b) => b[detail] - a[detail]) : []
-  const top = detail && rows[0]?.[detail]
+  const names = useMemo(() => playerNames(stats.members.map((m) => m.actor), hidden), [stats.members, hidden])
+  const rankKey = detail && detail !== 'name' && detail !== 'fights' ? detail : 'damage'
+  const filtered = useMemo(() => {
+    const q = query.trim()
+    return q
+      ? stats.members.filter((m) => memberMatches(names.get(m.actor.id) || '', q))
+      : stats.members
+  }, [stats.members, names, query])
+  const rows = useMemo(() => {
+    if (!detail) return []
+    const dir = asc ? 1 : -1
+    return [...filtered].sort((a, b) => {
+      if (detail === 'name')
+        return dir * (names.get(a.actor.id) || '').localeCompare(names.get(b.actor.id) || '')
+      if (detail === 'fights') return dir * (a.fights - b.fights) || b.damage - a.damage
+      return dir * (metricValue(a, detail) - metricValue(b, detail))
+    })
+  }, [filtered, detail, asc, names])
+  const top =
+    detail && detail !== 'name' && detail !== 'fights'
+      ? Math.max(0, ...filtered.map((m) => metricValue(m, detail)))
+      : 0
+  const pickSort = (key: SortKey) => {
+    if (detail === key) setAsc((v) => !v)
+    else {
+      select(key)
+      setAsc(key === 'name')
+    }
+  }
+  const prepSummary = (['flask', 'elixir', 'food'] as const).flatMap((kind, i) => {
+    const n = stats.prep.known[kind]
+    const label = (en ? ['Flask', 'Elixir', 'Food'] : ['合剂', '药剂', '食物'])[i]
+    return n ? [label + ' ' + Math.round(100 * stats.prep[kind] / n) + '%'] : []
+  })
+  const exportCsv = () => {
+    const list = detail ? rows : [...stats.members].sort((a, b) => b.damage - a.damage)
+    const header = en
+      ? ['Member', activeScope === 'kills' ? 'Kills' : 'Pulls', 'Damage', 'Boss damage', 'Effective healing', 'Shields', 'Healing + shields', 'Consumables', 'Flask pulls', 'Elixir pulls', 'Food pulls']
+      : ['成员', activeScope === 'kills' ? '击杀场次' : '参与场次', '总伤害', '首领本体', '有效治疗', '护盾吸收', '含盾总治疗', '战斗消耗品', '合剂场次', '药剂场次', '食物场次']
+    downloadCsv(
+      `ForeverLens-${night.date}-${activeScope}.csv`,
+      [
+        header,
+        ...list.map((m) => [
+          names.get(m.actor.id) || '',
+          m.fights,
+          m.damage,
+          m.boss,
+          m.heal,
+          m.shield,
+          m.heal + m.shield,
+          m.uses,
+          m.prep.flask,
+          m.prep.elixir,
+          m.prep.food,
+        ]),
+      ],
+    )
+  }
+  const cardValue = (key: 'damage' | 'boss' | 'heal' | 'uses') =>
+    key === 'heal' ? healingTotal : stats[key]
   return <section className="nt-kills" aria-labelledby="nt-kill-heading">
     <div className="nt-zone">
-      <h2 id="nt-kill-heading">{en ? 'Successful pulls' : '击杀统计'}<span>
-        {en ? count(stats.count, 'kill', true) : stats.count + ' 场'}
-        {!!stats.inferred && (en ? ' · ' + stats.inferred + ' inferred' : ' · 含 ' + stats.inferred + ' 场推定')}
-      </span></h2>
-      <button className="nt-more" aria-expanded={!!detail} onClick={() => select(detail ? undefined : 'damage')}>
-        {detail ? en ? 'Collapse' : '收起明细' : en ? 'View members' : '查看成员'}
-        <ChevronRight size={15} />
-      </button>
+      <h2 id="nt-kill-heading">
+        {activeScope === 'kills'
+          ? en ? 'Kill totals' : '击杀统计'
+          : en ? 'All boss pulls' : '全部首领战统计'}
+        <span>
+          {activeScope === 'kills'
+            ? en ? count(stats.count, 'kill', true) : stats.count + ' 场'
+            : en ? count(stats.count, 'pull', true) : stats.count + ' 场'}
+        </span>
+      </h2>
+      <div className="nt-scope-bar">
+        {hasKills && night.allPulls.count > night.kills.count && (
+          <div className="nt-scope" role="group" aria-label={en ? 'Summary scope' : '统计口径'}>
+            <button
+              type="button"
+              aria-pressed={activeScope === 'kills'}
+              onClick={() => setScope('kills')}
+            >
+              {en ? `Kills (${night.kills.count})` : `仅击杀 (${night.kills.count})`}
+            </button>
+            <button
+              type="button"
+              aria-pressed={activeScope === 'all'}
+              onClick={() => setScope('all')}
+            >
+              {en ? `All pulls (${night.allPulls.count})` : `全部场次 (${night.allPulls.count})`}
+            </button>
+          </div>
+        )}
+        <button className="nt-more" aria-expanded={!!detail} onClick={() => select(detail ? undefined : 'damage')}>
+          {detail ? en ? 'Collapse' : '收起明细' : en ? 'View members' : '查看成员'}
+          <ChevronRight size={15} />
+        </button>
+      </div>
     </div>
     <div className="nt-measures">
       {columns.map(([key, label, Icon]) => <button key={key} aria-pressed={detail === key}
-        onClick={() => select(detail === key ? undefined : key)}>
+        onClick={() => {
+          if (detail === key) select(undefined)
+          else { select(key); setAsc(false) }
+        }}>
         <span><Icon size={16} />{label}</span>
-        <b>{fmt(stats[key])}</b>
+        <b>{fmt(cardValue(key))}</b>
+        {key === 'heal' && stats.shield > 0 && (
+          <small className="nt-sub">
+            {en ? `Incl. ${fmt(stats.shield)} shields` : `含护盾 ${fmt(stats.shield)}`}
+          </small>
+        )}
+        {key === 'uses' && prepSummary.length > 0 && (
+          <small className="nt-sub">
+            {en ? 'Pre-pull · ' : '战前覆盖 · '}{prepSummary.join(' · ')}
+          </small>
+        )}
       </button>)}
     </div>
     {detail && <div className="nt-detail">
-      {detail === 'uses' && <Items items={stats.items} en={en} />}
+      <div className="nt-detail-bar">
+        <label className="nt-find">
+          <Search size={14} />
+          <input
+            type="search"
+            value={query}
+            placeholder={en ? 'Filter members…' : '搜索成员…'}
+            aria-label={en ? 'Filter members' : '搜索成员'}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <span className="grow" />
+        <button type="button" className="nt-csv" onClick={exportCsv}>
+          <Download size={14} />
+          {en ? 'Export CSV' : '导出 CSV'}
+        </button>
+      </div>
+      {(stats.items.size > 0 || stats.prep.items.size > 0) && (
+        <details className="nt-items-fold" open={detail === 'uses'}>
+          <summary>
+            {en
+              ? `Item breakdown · ${stats.items.size} in-combat · ${stats.prep.items.size} pre-pull`
+              : `消耗品与战前汇总 · 战中 ${stats.items.size} 种 · 战前合剂/药剂/食物 ${stats.prep.items.size} 种`}
+          </summary>
+          {stats.items.size > 0 && (
+            <div className="nt-items-group">
+              <h4>{en ? 'In-combat consumables' : '战斗中使用'}</h4>
+              <Items items={stats.items} en={en} />
+            </div>
+          )}
+          {stats.prep.items.size > 0 && (
+            <div className="nt-items-group">
+              <h4>{en ? 'Pre-pull flasks, elixirs & food (player-pulls)' : '战前合剂 / 药剂 / 食物（按人次场数）'}</h4>
+              <Items items={stats.prep.items} en={en} />
+            </div>
+          )}
+        </details>
+      )}
       <div className="nt-scroll">
         <table>
           <thead><tr>
-            <th scope="col">{en ? 'Member' : '成员'}</th>
-            <th scope="col">{en ? 'Kills' : '场次'}</th>
-            {columns.map(([key, label]) => <th key={key} scope="col" aria-sort={key === detail ? 'descending' : undefined}>
-              <button onClick={() => select(key)}>{label}{key === detail && ' ↓'}</button>
+            <th scope="col" aria-sort={detail === 'name' ? (asc ? 'ascending' : 'descending') : undefined}>
+              <button onClick={() => pickSort('name')}>
+                {en ? 'Member' : '成员'}{detail === 'name' && (asc ? ' ↑' : ' ↓')}
+              </button>
+            </th>
+            <th scope="col" aria-sort={detail === 'fights' ? (asc ? 'ascending' : 'descending') : undefined}>
+              <button onClick={() => pickSort('fights')}>
+                {activeScope === 'kills' ? (en ? 'Kills' : '场次') : (en ? 'Pulls' : '场次')}
+                {detail === 'fights' && (asc ? ' ↑' : ' ↓')}
+              </button>
+            </th>
+            {columns.map(([key, label]) => <th key={key} scope="col" aria-sort={key === detail ? (asc ? 'ascending' : 'descending') : undefined}>
+              <button onClick={() => pickSort(key)}>{label}{key === detail && (asc ? ' ↑' : ' ↓')}</button>
             </th>)}
           </tr></thead>
-          <tbody>{rows.map((m) => <tr key={m.actor.id}>
-            <th scope="row"><span className="nt-person" style={{ color: nameColor(m.actor) }}>{names.get(m.actor.id)}</span>
-              {detail === 'uses' && m.uses > 0 && <Items items={m.items} en={en} />}
-            </th>
-            <td>{m.fights}</td>
-            {columns.map(([key]) => <td key={key} className={key === detail ? 'nt-ranked' : ''}>
-              {key === detail && !!top && <i aria-hidden="true" style={{ width: (100 * m[key]) / top + '%' }} />}
-              {fmt(m[key])}
-            </td>)}
-          </tr>)}</tbody>
+          <tbody>{rows.map((m) => {
+            const icon = classIcon(m.actor.spec)
+            const who = names.get(m.actor.id) || ''
+            const openRow = expanded === m.actor.id
+            const healTip = m.shield > 0
+              ? (en
+                  ? `Effective healing ${fmt(m.heal)} + Shields ${fmt(m.shield)}`
+                  : `有效治疗 ${fmt(m.heal)} + 护盾 ${fmt(m.shield)}`)
+              : undefined
+            const prepBadges = [
+              m.prep.flask > 0 && (en ? 'Flask ' : '合剂 ') + m.prep.flask + '/' + m.prep.known.flask,
+              m.prep.elixir > 0 && (en ? 'Elixir ' : '药剂 ') + m.prep.elixir + '/' + m.prep.known.elixir,
+              m.prep.food > 0 && (en ? 'Food ' : '食物 ') + m.prep.food + '/' + m.prep.known.food,
+            ].filter(Boolean) as string[]
+            return <tr key={m.actor.id}>
+              <th scope="row">
+                <span className="nt-person" style={{ color: nameColor(m.actor) }} title={who}>
+                  {icon && <img className="nt-class" src={icon} alt="" />}
+                  <span data-raw="name">{who}</span>
+                </span>
+                {detail === 'uses' && prepBadges.length > 0 && (
+                  <div className="nt-prep-tags">
+                    {prepBadges.map((b) => <span key={b}>{b}</span>)}
+                  </div>
+                )}
+              </th>
+              <td>{m.fights}</td>
+              {columns.map(([key]) => {
+                const value = metricValue(m, key)
+                return <td
+                  key={key}
+                  className={key === rankKey && detail === key ? 'nt-ranked' : ''}
+                  title={key === 'heal' ? healTip : undefined}
+                >
+                  {key === detail && !!top && <i aria-hidden="true" style={{ width: (100 * value) / top + '%' }} />}
+                  {key === 'uses' && m.uses > 0 ? (
+                    <div className="nt-use-cell">
+                      <button
+                        type="button"
+                        className="nt-use-toggle"
+                        aria-expanded={openRow}
+                        onClick={() => setExpanded(openRow ? undefined : m.actor.id)}
+                      >
+                        {fmt(value)}
+                      </button>
+                      {openRow ? (
+                        <Items items={m.items} en={en} />
+                      ) : (
+                        detail === 'uses' && <Items items={m.items} en={en} limit={3} />
+                      )}
+                    </div>
+                  ) : fmt(value)}
+                </td>
+              })}
+            </tr>
+          })}</tbody>
         </table>
       </div>
     </div>}
-    <p>{en ? 'Kills only. Excludes trash pulls and wipes. Consumables exclude pre-pull uses and equipment.'
-      : '只统计击杀场次，排除独立小怪战和未击杀场次。消耗品不含战前使用和装备主动效果。'}
-      {stats.overlap && (en ? ' Overlapping events counted once.' : '重叠场次的相同事件只计一次。')}
+    <p>{activeScope === 'kills'
+      ? (en
+          ? 'Kills only. Excludes trash pulls and wipes. Healing includes shields (matching fight overview). In-combat consumables exclude active gear; pre-pull flasks, elixirs and food are shown separately.'
+          : '仅统计击杀场次，不含独立小怪与未击杀场次。治疗含护盾吸收（与单场总览一致）；战斗消耗品不含装备主动效果，战前合剂/药剂/食物单独统计。')
+      : (en
+          ? 'Includes all counted boss pulls (kills and wipes), excluding trash and excluded resets. Healing includes shields. Overlapping events are counted once.'
+          : '包含本晚全部有效首领战（含未击杀与击杀），不含独立小怪与已排除重置。治疗含护盾吸收，重叠事件自动去重。')}
     </p>
+    <KillNotes pulls={night.pulls} stats={stats} scope={activeScope} en={en} open={open} />
   </section>
+}
+
+const restoredKey = 'foreverlens.countedPulls'
+function readRestored() {
+  try {
+    const value = JSON.parse(localStorage.getItem(restoredKey) || '[]')
+    if (Array.isArray(value)) return new Set<string>(value.filter((s) => typeof s === 'string'))
+  } catch { /* Storage may be disabled for an offline report. */ }
+  return new Set<string>()
 }
 
 export function NightPage({
@@ -404,29 +734,40 @@ export function NightPage({
   choose: (night: NightChoice) => void
   open: Open
 }) {
-  const evenings = useMemo(() => nights(books), [books])
+  const [restored, setRestored] = useState(readRestored)
+  const [selection, setSelection] = useState<{ from: number; scope: Scope }>()
+  const toggle = (key: string) => {
+    const next = new Set(restored)
+    if (!next.delete(key)) next.add(key)
+    setRestored(next)
+    try { localStorage.setItem(restoredKey, JSON.stringify([...next])) } catch { /* Session only. */ }
+  }
+  const evenings = useMemo(() => nights(books, restored), [books, restored])
   const latest = evenings[0]?.from
   const time = chosen && chosen.latest >= latest ? moment(chosen.started) : NaN
   const at = Math.max(0, evenings.findIndex((n) => time >= n.from && time <= n.to))
   const night = useMemo(() => evenings[at] && nightReport(evenings[at]), [evenings, at])
   if (!night) return <p className="nt-none">{en ? 'No boss pulls yet' : '还没有首领战记录'}</p>
+  const scope = !night.kills.count ? 'all' : selection?.from === night.from ? selection.scope : 'kills'
   const turn = (step: number) => {
     const next = evenings[at + step]
-    return next && (() => choose({ started: next.pulls[0].started, latest }))
+    return next && (() => choose({ started: (next.pulls[0] ?? next.resets[0]).started, latest }))
   }
   const most = night.causes[0]?.count
   return (
     <div className="nt">
       <Head
         night={night}
-        text={nightText(night, currentLocale())}
+        text={nightText(night, currentLocale(), scope)}
         demo={demo}
         en={en}
         older={turn(1)}
         newer={turn(-1)}
       />
       <Totals night={night} en={en} />
-      <Kills key={night.from} night={night} hidden={hidden} en={en} />
+      <Resets key={'resets' + night.from} night={night} en={en} open={open} toggle={toggle} />
+      {night.allPulls.count > 0 && <Kills key={night.from} night={night} hidden={hidden} en={en} open={open}
+        activeScope={scope} setScope={(scope) => setSelection({ from: night.from, scope })} />}
       <div className="nt-body">
         <section className="nt-bosses" aria-label={en ? 'Bosses' : '首领'}>
           {night.zones.map(({ zone, wins, total, bosses }) => (

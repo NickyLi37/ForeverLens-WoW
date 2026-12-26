@@ -225,7 +225,10 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
   const parts = addon.readPayload(join(resources, 'AddOns/ForeverLens'))
   assert.equal(parts.version, pkg.addonVersion, 'Bundled addon version')
   const bundle = addon.readPayload('addon/ForeverLens')
-  const payload = addon.members.map((f) => 'AddOns/ForeverLens/' + f)
+  // Paths are relative to AddOns in the release ZIP, including the two optional modules.
+  const addonFiles = parts.allEntries.map(([name]) => name)
+  assert.deepEqual(addonFiles, bundle.allEntries.map(([name]) => name))
+  const payload = addonFiles.map((name) => 'AddOns/' + name)
   const equal = (x, y) => assert.ok(readFileSync(x).equals(readFileSync(y)), x + ' differs')
   let entries, runtimeVersion, signature
   if (mac) {
@@ -259,9 +262,9 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
       equal(join(electron, f), join(root, f === 'LICENSE' ? 'LICENSE.electron.txt' : f))
   }
   equal('dist/watcher.cjs', join(resources, 'watcher.cjs'))
-  for (const [i, [key, data]] of parts.entries.entries()) {
-    assert.equal(key, bundle.entries[i][0])
-    assert.ok(data.equals(bundle.entries[i][1]), 'Mismatch in addon ' + key)
+  for (const [i, [key, data]] of parts.allEntries.entries()) {
+    assert.equal(key, bundle.allEntries[i][0])
+    assert.ok(data.equals(bundle.allEntries[i][1]), 'Mismatch in addon ' + key)
   }
   assert.equal(profile, 'full')
   verifyEmbeddedArt(html)
@@ -274,7 +277,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
       bundle: root,
       electron: runtimeVersion,
       adhoc: /Signature=adhoc/.test(signature),
-      addon: addon.members,
+      addon: addonFiles,
       packageFiles: entries.length,
       asarFiles: expected.length,
     }
@@ -290,7 +293,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
           ' resource files, ' +
           expected.length +
           ' ASAR files, ' +
-          addon.members.length +
+          addonFiles.length +
           ' addon files, locked runtime, bundle identity, ' +
           (summary.adhoc ? 'ad hoc signature for this Mac' : 'signature') +
           ', notices and demo seed',
@@ -310,7 +313,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
     installer,
     sha256: createHash('sha256').update(setup).digest('hex'),
     electron: runtimeVersion,
-    addon: addon.members,
+    addon: addonFiles,
     packageFiles: entries.length,
     asarFiles: expected.length,
   }
@@ -326,7 +329,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
         ' payload files, ' +
         expected.length +
         ' ASAR files, ' +
-        addon.members.length +
+        addonFiles.length +
         ' addon files, locked Windows x64 runtime, notices and demo seed\nSHA-256 ' +
         summary.sha256,
     )

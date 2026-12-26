@@ -34,6 +34,7 @@ const itemIcons = new Map(lootData.items.map((item) => [item[7], item[8]]))
 const samples = {
   135812: 133, 135846: 116, 135807: 2136, 236168: 1294728, 135907: 2061, 132223: 6603, 136189: 1752,
   132369: 75, 135953: 139, 136041: 5185, 135940: 17, 132219: 1766, 135894: 527,
+  136192: 27869, 134417: 16666,
 }
 function asset(id) {
   if (cache.has(id)) return cache.get(id)

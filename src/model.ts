@@ -49,6 +49,9 @@ export type EventKind =
   | 'absorb'
   | 'cast'
   | 'start'
+  | 'failed'
+  | 'summon'
+  | 'mana'
   | 'death'
   | 'interrupt'
   | 'dispel'
@@ -97,6 +100,8 @@ export type ManaGain = {
   amount: number
   waste: number
   periodic?: true
+  /** Arrived after a same-millisecond mana snapshot without its own snapshot. */
+  afterSnap?: true
 }
 export type Fight = {
   id: string
@@ -141,6 +146,8 @@ export type Parsed = {
   version: number
   lines: number
   warnings: string[]
+  /** Zero-action reset markers are visible for auditing, never announced as fights. */
+  emptyResets?: { started: string; encounter: number; name: string; duration: number }[]
   gaps?: RecordingGap[]
   /** When the log was written: one stretch per file header, up to the last line before the
    * next. Missing in reports saved by version 1.0. */

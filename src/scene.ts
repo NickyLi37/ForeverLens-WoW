@@ -185,6 +185,8 @@ type Marker = Point & {
   close?: boolean
   /** Set by a range ring that contains this unit: the ring's colour. */
   inside?: string
+  /** Rendered name label bounding box, used for hit-testing stacked dots. */
+  labelBox?: Box
 }
 type Box = [number, number, number, number]
 /** Find the closest gap in successive rows of text, without moving the dot.
@@ -239,6 +241,7 @@ type View = {
   trails: boolean
   names: boolean
   focus: string
+  spawn?: { id: string; label: string }
   zoom: number
   pan: Point
   adds: boolean
@@ -291,6 +294,10 @@ export function projection(w: number, h: number, bounds: Bounds | null, zoom: nu
   const at = (p: Point) => ({ x: -((p.y - h / 2) / scale + cy), y: -((p.x - w / 2) / scale + cx) })
   return { scale, ox, oy, pos, at, viewport }
 }
+/** A followed spawn must disappear from both the map and the camera together. */
+export function spawnStatus(sample: Sample | undefined, dead: boolean, t: number) {
+  return dead ? 'dead' : !sample ? 'pending' : t - sample.t > 8 ? 'expired' : 'visible'
+}
 /** Who is on the map at `t`, at interpolated recorded positions. The replay draws exactly these. */
 export function unitsAt(
   f: Fight,
@@ -306,7 +313,7 @@ export function unitsAt(
     if (index < 0) continue
     const s = project(a.samples[index], a.samples[index + 1], t)
     const dead = defeated(life, a, t)
-    if (small && (dead || t - s.t > 8)) continue
+    if (small && spawnStatus(s, dead, t) !== 'visible') continue
     units.push({ a, s, index, dead, stale: t - s.t > 5 && !dead })
   }
   return units
@@ -314,6 +321,8 @@ export function unitsAt(
 const glyphPaths = new Map<string, Path2D>()
 /** Which candidate place each ruler and ring label took on a canvas in the last frame. */
 const settled = new WeakMap<HTMLCanvasElement, Map<string, number>>()
+/** Previous label anchor per unit on a canvas so exact-mode labels don't flicker during playback. */
+const labelMemory = new WeakMap<HTMLCanvasElement, Map<string, Point>>()
 export function draw(c: HTMLCanvasElement, view: View) {
   const { t, f, roster: r, names, focus, zoom, pan, bounds } = view
   const w = c.clientWidth,
@@ -683,10 +692,141 @@ export function draw(c: HTMLCanvasElement, view: View) {
   if (layer && w > 540) panels.push([0, h - (w > 760 ? 210 : 183), w > 760 ? 168 : 122, h])
   if (overlay?.avoid) panels.push(...overlay.avoid)
   blocked.push(...panels)
+  // Keep the tracked spawn visible even among units sharing its coordinates.
+  const tracked = view.spawn?.id
+  if (tracked) {
+    const index = markers.findIndex(m => m.a.id === tracked)
+    if (index >= 0) markers.push(...markers.splice(index, 1))
+  }
+  // Plan labels in priority order (Boss -> focused/tracked -> targeted -> living -> dead/stale)
+  // so important callouts win tight space, then draw in 3 passes: leader lines -> markers -> labels.
+  const prevLabels = labelMemory.get(c) ?? new Map<string, Point>()
+  labelMemory.set(c, prevLabels)
+  const nextLabels = new Map<string, Point>()
+  type PlannedLabel = {
+    m: Marker
+    title: string
+    font: string
+    ink: string
+    tx: number
+    ty: number
+    half: number
+    alpha: number
+  }
+  const planned: PlannedLabel[] = []
+  const rankMarker = (m: Marker) => {
+    if (m.a.kind === 'boss') return 0
+    if (m.a.id === focus || m.a.id === tracked) return 1
+    if (targets.has(m.a.id)) return 2
+    if (!m.dead && !m.stale) return 3
+    return 4
+  }
+  const labelOrder = [...markers].sort((a, b) => rankMarker(a) - rankMarker(b))
+  const overlaps = (tx: number, ty: number, half: number) =>
+    blocked.some(([l, u, r2, b]) => tx + half > l && tx - half < r2 && ty + 8 > u && ty - 8 < b)
+  const insideScreen = (tx: number, ty: number, half: number) =>
+    tx - half >= 1 && tx + half <= w - 1 && ty >= 10 && ty <= h - 9
+  for (const m of labelOrder) {
+    const { a, s, x, y, radius: rad, dead, stale } = m
+    const boss = a.kind === 'boss',
+      active = a.id === focus || a.id === tracked,
+      small = a.kind === 'enemy'
+    if (x < -rad || x > w + rad || y < -rad || y > h + rad) continue
+    if (!(active || (boss && (exact || (!dead && !stale))) || targets.has(a.id) || (names && !small)))
+      continue
+    const hp = dead ? 0 : Math.max(0, Math.min(1, s.hp / s.max))
+    const tone = dead ? '#999ea6' : markerColor(a)
+    const lowTone = tone.toLowerCase()
+    const ink = active ? '#fff' : lowTone === '#0070dd' || lowTone === '#0070de' ? '#61afff' : tone
+    const title =
+      (view.spawn?.id === a.id ? view.spawn.label : r.name(a.id)) +
+      (boss || active ? '  ' + Math.round(hp * 100) + '%' : '') +
+      (dead ? ' †' : stale ? ' ···' : '')
+    const font = '600 ' + (raid && !boss ? 11 : 12) + 'px "Microsoft YaHei", sans-serif'
+    ctx.font = font
+    const half = ctx.measureText(title).width / 2 + 3,
+      side = half + rad + 7
+    const place = (tx: number, ty: number) => {
+      const box: Box = [tx - half, ty - 8, tx + half, ty + 8]
+      blocked.push(box)
+      m.labelBox = box
+      nextLabels.set(a.id, { x: tx, y: ty })
+      planned.push({ m, title, font, ink, tx, ty, half, alpha: stale ? 0.56 : 1 })
+    }
+    // Temporal hysteresis in exact mode: keep the previous frame's spot if still clear and nearby.
+    const remembered = exact ? prevLabels.get(a.id) : undefined
+    if (
+      remembered &&
+      Math.hypot(remembered.x - x, remembered.y - y) <= Math.max(88, side + 40) &&
+      insideScreen(remembered.x, remembered.y, half) &&
+      !overlaps(remembered.x, remembered.y, half)
+    ) {
+      place(remembered.x, remembered.y)
+      continue
+    }
+    const positions = [
+      [0, -rad - 14],
+      [0, rad + 16],
+      [side, 0],
+      [-side, 0],
+      [side, -rad - 7],
+      [-side, rad + 7],
+      [side, rad + 7],
+      [-side, -rad - 7],
+    ]
+    if (!boss) positions.reverse()
+    let labeled = false
+    for (let i = 0; i < positions.length; i++) {
+      const tx = x + positions[i][0],
+        ty = y + positions[i][1]
+      if (!insideScreen(tx, ty, half)) continue
+      if (overlaps(tx, ty, half) && !(!exact && (active || boss) && i === positions.length - 1))
+        continue
+      place(tx, ty)
+      labeled = true
+      break
+    }
+    if (!labeled && exact && (!small || active)) {
+      const spot = exactLabel(x, y, half, w, h, blocked)
+      if (spot) place(spot.x, spot.y)
+    }
+  }
+  labelMemory.set(c, nextLabels)
+
+  // Pass 1: Draw leader lines under markers and text, stopping cleanly at the text box edge.
+  if (exact) {
+    for (const { m, ink, tx, ty, half, alpha } of planned) {
+      const { x, y, radius: rad } = m
+      const dx = tx - x,
+        dy = ty - y
+      const dist = Math.hypot(dx, dy)
+      if (dist <= rad + 6) continue
+      const sx = dx ? half / Math.abs(dx) : Infinity
+      const sy = dy ? 9 / Math.abs(dy) : Infinity
+      const trim = Math.min(sx, sy)
+      const ex = tx - dx * trim,
+        ey = ty - dy * trim
+      const len = Math.hypot(ex - x, ey - y)
+      if (len <= rad + 2) continue
+      const start = { x: x + (rad * (ex - x)) / len, y: y + (rad * (ey - y)) / len }
+      const end = { x: ex, y: ey }
+      ctx.save()
+      ctx.globalAlpha = alpha * 0.72
+      ctx.strokeStyle = 'rgba(7,13,18,.82)'
+      ctx.lineWidth = 2.6
+      line(start, end)
+      ctx.strokeStyle = ink
+      ctx.lineWidth = 1.1
+      line(start, end)
+      ctx.restore()
+    }
+  }
+
+  // Pass 2: Draw markers/dots.
   for (const m of markers) {
     const { a, s, x, y, anchor, radius: rad, dead, stale } = m
     const boss = a.kind === 'boss',
-      active = a.id === focus,
+      active = a.id === focus || a.id === tracked,
       small = a.kind === 'enemy'
     const tone = dead ? '#999ea6' : markerColor(a)
     ctx.save()
@@ -723,8 +863,8 @@ export function draw(c: HTMLCanvasElement, view: View) {
     }
     if (active) {
       arc(x, y, rad + 9)
-      ctx.strokeStyle = '#fff'
-      ctx.lineWidth = 1.5
+      ctx.strokeStyle = a.id === tracked ? '#ffd56b' : '#fff'
+      ctx.lineWidth = a.id === tracked ? 2.5 : 1.5
       ctx.stroke()
     }
     if (exact) {
@@ -796,64 +936,14 @@ export function draw(c: HTMLCanvasElement, view: View) {
         ctx.restore()
       }
     }
-    if (active || (boss && (exact || (!dead && !stale))) || targets.has(a.id) || (names && !small)) {
-      const title =
-        r.name(a.id) +
-        (boss || active ? '  ' + Math.round(hp * 100) + '%' : '') +
-        (dead ? ' †' : stale ? ' ···' : '')
-      const font = '600 ' + (raid && !boss ? 11 : 12) + 'px "Microsoft YaHei", sans-serif'
-      ctx.font = font
-      const half = ctx.measureText(title).width / 2 + 3,
-        side = half + rad + 7
-      const positions = [
-        [0, -rad - 14],
-        [0, rad + 16],
-        [side, 0],
-        [-side, 0],
-        [side, -rad - 7],
-        [-side, rad + 7],
-        [side, rad + 7],
-        [-side, -rad - 7],
-      ]
-      if (!boss) positions.reverse()
-      const ink = active ? '#fff' : tone === '#0070dd' || tone === '#0070de' ? '#61afff' : tone
-      const label = (tx: number, ty: number) => {
-        if (view.precision) {
-          const end = { x: Math.max(tx - half, Math.min(tx + half, x)), y: ty }
-          const d = Math.hypot(end.x - x, ty - y)
-          if (d > rad) {
-            ctx.save()
-            ctx.strokeStyle = ink
-            ctx.globalAlpha *= 0.55
-            ctx.lineWidth = 1
-            line({ x: x + rad * (end.x - x) / d, y: y + rad * (ty - y) / d }, end)
-            ctx.restore()
-          }
-        }
-        blocked.push([tx - half, ty - 8, tx + half, ty + 8])
-        text(title, tx, ty + 4, ink, font)
-      }
-      let labeled = false
-      for (let i = 0; i < positions.length; i++) {
-        const tx = x + positions[i][0],
-          ty = y + positions[i][1]
-        if (tx - half < 1 || tx + half > w || ty < 10 || ty > h - 9) continue
-        if (
-          blocked.some(
-            ([l, u, r, b]) => tx + half > l && tx - half < r && ty + 8 > u && ty - 8 < b,
-          ) &&
-          !(!view.precision && (active || boss) && i === positions.length - 1)
-        )
-          continue
-        label(tx, ty)
-        labeled = true
-        break
-      }
-      if (!labeled && view.precision && !small) {
-        const spot = exactLabel(x, y, half, w, h, blocked)
-        if (spot) label(spot.x, spot.y)
-      }
-    }
+    ctx.restore()
+  }
+
+  // Pass 3: Draw labels on top of all markers and leader lines.
+  for (const { title, font, ink, tx, ty, alpha } of planned) {
+    ctx.save()
+    ctx.globalAlpha = alpha
+    text(title, tx, ty + 4, ink, font)
     ctx.restore()
   }
   const unit = [1, 2, 5, 10, 20, 50, 100, 200, 500].find((n) => n * scale > 43) || 1000

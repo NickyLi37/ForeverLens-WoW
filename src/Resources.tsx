@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Copy, Download, Droplets, Gem, Play, Sword, Target } from 'lucide-react'
 import { AbilityIcon } from './Ability.tsx'
 import { EnemyPortrait } from './EnemyPortrait.tsx'
+import { ManaCurve } from './ManaCurve.tsx'
 import { abilityName } from './abilityNames.ts'
 import { barColor, clock, fmt, nameColor, type Roster } from './analysis.ts'
 import { classIcon, gameIcon } from './art.ts'
@@ -37,7 +38,7 @@ function Rank({ index, amount, total, active, choose, color, children, note }: {
 function TimeLink({ time, seek, follow, children }: {
   time: number; seek: Seek; follow?: Actor; children?: ReactNode
 }) {
-  return <button className="rs-time" onClick={() => seek(Math.max(0, time - 2), follow?.samples.length ? follow.id : undefined)}
+  return <button className="rs-time" onClick={() => seek(Math.max(0, time - 2), follow?.samples.length ? follow.id : undefined, follow?.kind === 'enemy')}
     title={language() ? 'Replay from two seconds earlier' : '从此前两秒开始回放'}>
     <Play />{children}{clock(time, true)}
   </button>
@@ -65,13 +66,15 @@ function hitsByPlayer(f: Fight, target: DamageTarget) {
 
 function Attackers({ f, r, seek, target, focus }: ReportProps & { target: DamageTarget; focus?: () => void }) {
   const en = language()
+  const unit = target.ids.size === 1 ? r.actors.get(target.ids.values().next().value!) : undefined
   const data = useMemo(() => teamProfile(f, r, 'damage', target), [f, r, target])
   const hits = useMemo(() => hitsByPlayer(f, target), [f, target])
   const shield = data.rows.reduce((n, row) => n + row.shield, 0)
   return <section className="rs-card rs-details">
     <div className="rs-title">
       <h3>{target.name}</h3>
-      <TimeLink time={target.first} seek={seek}>{en ? 'First hit ' : '首次受击 '}</TimeLink>
+      <TimeLink time={target.first} seek={seek} follow={unit}>{en ? 'First hit ' : '首次受击 '}</TimeLink>
+      {unit && !unit.samples.length && <span>{en ? 'No coordinates · time only' : '无坐标，仅定位时间'}</span>}
       {focus && <button onClick={focus}>{en ? 'Damage chart' : '查看伤害曲线'}<ArrowUpRight /></button>}
     </div>
     <div className="rs-facts">
@@ -109,9 +112,12 @@ function Attackers({ f, r, seek, target, focus }: ReportProps & { target: Damage
 export function EnemyReport({ f, r, seek, focus }: ReportProps & { focus: (key: string) => void }) {
   const en = language()
   const [individual, split] = useState(false)
+  const [chronological, sortByTime] = useState(false)
   const [selected, select] = useState('')
   const grouped = useMemo(() => monsterTargets(f, r), [f, r])
-  const { groups, total } = useMemo(() => individual ? monsterTargets(f, r, true) : grouped, [f, r, individual, grouped])
+  const { groups: byDamage, total } = useMemo(() => individual ? monsterTargets(f, r, true) : grouped, [f, r, individual, grouped])
+  const groups = useMemo(() => chronological ? [...byDamage].sort((a,b) => a.first - b.first) : byDamage,
+    [byDamage, chronological])
   const target = groups.find((g) => g.key === selected) ?? groups[0]
   const repeated = grouped.groups.some((g) => g.ids.size > 1)
   return <div className="rs-report rs-enemies">
@@ -127,6 +133,13 @@ export function EnemyReport({ f, r, seek, focus }: ReportProps & { focus: (key: 
         }} />
         {en ? 'Separate spawns' : '同种怪物逐只查看'}
       </label>}
+      {groups.length > 1 && <label>
+        <input type="checkbox" checked={chronological} onChange={() => {
+          select(target.key)
+          sortByTime(!chronological)
+        }} />
+        {en ? 'Order by first hit' : '按首次受击排序'}
+      </label>}
     </div>
     {target ? <div className="rs-columns">
       <section className="rs-card">
@@ -134,7 +147,7 @@ export function EnemyReport({ f, r, seek, focus }: ReportProps & { focus: (key: 
         <div className="rs-rows">
           {groups.map((g, i) =>
             <Rank key={g.key} index={i + 1} active={g === target} choose={() => select(g.key)}
-              amount={g.total} total={groups[0].total} note={percent(g.total, total)}>
+              amount={g.total} total={byDamage[0].total} note={percent(g.total, total)}>
               <span className="rs-portrait"><EnemyPortrait actor={r.actors.get(g.ids.values().next().value!)} /></span>
               <span title={g.name}>{g.name}</span>
               {g.ids.size > 1 && <small>×{g.ids.size}</small>}
@@ -159,6 +172,7 @@ function ManaCopy({ f, r, report, demo, hidden }: {
     try {
       await navigator.clipboard.writeText(payload)
       update('copied')
+      setTimeout(() => update((cur) => (cur === 'copied' ? 'ready' : cur)), 2200)
     } catch {
       update('manual')
     }
@@ -169,7 +183,10 @@ function ManaCopy({ f, r, report, demo, hidden }: {
         <Download />CSV
       </button>
       {canImport && <button className="rs-primary" disabled={!payload} onClick={copy}>
-        {state === 'copied' ? <Check /> : <Copy />}{en ? 'Copy to addon' : '复制到插件'}
+        {state === 'copied' ? <Check /> : <Copy />}
+        {state === 'copied'
+          ? en ? 'Copied' : '已复制'
+          : en ? 'Copy to addon' : '复制到插件'}
       </button>}
     </div>
     <span role="status">
@@ -218,7 +235,7 @@ function BuffDetail({ buff, actor, r, seek }: { buff: RegenWindow; actor: Actor;
       <span>{buff.triggers || '—'}</span>
       <span>{buff.incomplete && '≈'}{buff.seconds.toFixed(1)} s</span>
       <b>{buff.observed ? fmt(buff.observed.rise) : '—'}
-        {buff.observed && <small>{en ? 'Unattributed ' : '未归因 '}{fmt(buff.observed.unattributed)}</small>}
+        {buff.observed && <small>{en ? 'Passive/other ' : '自然及其他 '}{fmt(buff.observed.unattributed)}</small>}
       </b>
     </summary>
     {buff.spans.map((span, i) =>
@@ -245,7 +262,9 @@ export function ManaPanel({ f, r, seek, demo, hidden, initial, back }: ReportPro
   const [who, choose] = useState(initial || f.recorder)
   const [spell, filter] = useState(0)
   const ranks = useMemo(() => manaRanking(report, spell), [report, spell])
-  const row = ranks.find((x) => x.member.actor.id === who)?.member ?? ranks[0]?.member
+  const chosen = who ? r.actors.get(who) : undefined
+  const row = chosen ? report.members.find(m => m.actor.id === chosen.id) : ranks[0]?.member
+  const outside = !!spell && !!row && !row.sources.some(s => s.id === spell)
   const total = report.sources.find((s) => s.id === spell) ?? report
   return <div className="rs-report rs-mana">
     <div className="rs-head">
@@ -262,11 +281,18 @@ export function ManaPanel({ f, r, seek, demo, hidden, initial, back }: ReportPro
           {manaName(s)} · {fmt(s.amount)}
         </option>)}
       </select>}
-      {row && <ManaCopy key={currentLocale()} {...{ f, r, demo, hidden, report }} />}
+      {!!report.members.length && <ManaCopy key={currentLocale()} {...{ f, r, demo, hidden, report }} />}
     </div>
     {!report.tracked ? <p className="rs-empty">{en
       ? 'This older report has no mana details. Reimport the original combat log.'
-      : '旧战报未保存回蓝明细，请重新导入原始战斗日志。'}</p> : !row ? <p className="rs-empty">{en
+      : '旧战报未保存回蓝明细，请重新导入原始战斗日志。'}</p> : !row && chosen ? <section className="rs-card rs-details">
+        <div className="rs-title"><h3><Person r={r} actor={chosen} /></h3>
+          {chosen.id === f.recorder && <span>{en ? 'Recorder' : '记录者'}</span>}
+          {!!ranks.length && <button onClick={() => choose(undefined)}>{en ? 'View team' : '查看团队'}</button>}
+        </div>
+        <p className="rs-note">{en ? 'No mana gains were recorded for this player.' :
+          chosen.id === f.recorder ? '本场未记录到你的回蓝。' : '本场未记录到这名成员的回蓝。'}</p>
+      </section> : !row ? <p className="rs-empty">{en
       ? 'No mana gains or relevant buffs were recorded in this fight.'
       : '本场未记录到回蓝事件或相关增益。'}</p> : <>
       <div className="rs-columns">
@@ -287,14 +313,16 @@ export function ManaPanel({ f, r, seek, demo, hidden, initial, back }: ReportPro
           <div className="rs-title">
             <h3><Person r={r} actor={row.actor} /></h3>
             {row.actor.id === f.recorder && <span>{en ? 'Recorder' : '记录者'}</span>}
-            <span>{en ? 'Logged gains' : '日志实得'} <b>{row.sources.length ? fmt(row.amount) : '—'}</b></span>
+            {outside && <span>{en ? 'No gains from this source · showing all sources' : '未获得该来源的回蓝，以下为全场明细'}</span>}
+            <span>{en ? 'Logged gains' : '有效回蓝'} <b>{row.sources.length ? fmt(row.amount) : '—'}</b></span>
             <span>{en ? 'Overflow' : '溢出'} <b>{row.sources.length ? fmt(row.waste) : '—'}</b></span>
           </div>
           {row.observed && <div className="rs-facts rs-observed">
-            <span>{en ? 'Total observed rises' : '蓝条累计回升'} <b>{fmt(row.observed.rise)}</b></span>
-            <span>{en ? 'Unattributed' : '其中未归因'} <b>{fmt(row.observed.unattributed)}</b></span>
+            <span>{en ? 'Total observed rises' : '法力回升总计'} <b>{fmt(row.observed.rise)}</b></span>
+            <span>{en ? 'Passive & other' : '自然回蓝及其他'} <b>{fmt(row.observed.unattributed)}</b></span>
             <span>{en ? 'Sampled' : '采样覆盖'} {row.observed.seconds.toFixed(1)} s</span>
           </div>}
+          <ManaCurve f={f} row={row} spell={outside ? 0 : spell} seek={seek} />
           {!!row.sources.length && <>
             <div className="rs-grid rs-labels">
               <span>{en ? 'Mana source' : '回蓝来源'}</span><span>{en ? 'Gains' : '次数'}</span>
@@ -313,17 +341,21 @@ export function ManaPanel({ f, r, seek, demo, hidden, initial, back }: ReportPro
               : '增益期间可能同时有其他回复。横线表示数据不足。展开查看时间和精神回蓝估算。'}</p>
           </>}
           {!!row.gear.length && <div className="rs-gear">
-            <h4>{en ? 'Opening gear · mana per 5 sec' : '开战装备 · 每 5 秒回蓝'}</h4>
+            <h4>
+              {en
+                ? `Opening gear · +${row.gear.reduce((n, g) => n + g.mp5, 0)} MP5`
+                : `开战装备 · 共 +${row.gear.reduce((n, g) => n + g.mp5, 0)} 每 5 秒回蓝`}
+            </h4>
             {row.gear.map((g) => <div key={g.slot} title={'#' + g.id}>
               {gameIcon(g.icon) ? <img alt="" src={gameIcon(g.icon)} /> : g.slot >= 15 ? <Sword /> : <Gem />}
               <span>{manaGearName(g, en)}</span><b>+{g.mp5}</b>
             </div>)}
-            <p className="rs-note">{en ? 'Item stats only. The log does not separate actual passive gains by item.'
-              : '这里只列装备属性。日志没有逐件记录被动回蓝的实得值，不计入排行。'}</p>
+            <p className="rs-note">{en ? 'Item, enchant and oil stats only. The log does not separate passive regen by item.'
+              : '含装备、附魔与法力之油属性。日志未逐件拆分被动回蓝，不计入有效回蓝排行。'}</p>
           </div>}
           {row.observed && <p className="rs-note">{en
-            ? 'Unattributed rises exclude logged gains in each sample interval. They can include passive regen and miss gains offset by spending. Keep them separate from logged gains.'
-            : '未归因量逐段扣除了同期日志回蓝，仍含自然回复，同时耗蓝会抵消部分回升。蓝条回升和日志实得不能相加。'}</p>}
+            ? 'Passive & other excludes logged gains in each sample interval. It can include passive regen and misses gains offset by spending. Keep it separate from logged gains.'
+            : '「自然回蓝及其他」已逐段扣除同期日志回蓝，仍含精神/装备回蓝，耗蓝也会抵消部分回升；法力回升总计与有效回蓝不能相加。'}</p>}
         </section>
       </div>
       <p className="rs-note">{en

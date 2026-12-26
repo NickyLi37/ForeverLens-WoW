@@ -196,6 +196,39 @@ test('旧日志在最后一场之后又记了一段，换文件时补上它的�
   assert.deepEqual(combineFiles([], updates.slice(1, 2)).books, [])
 })
 
+test('仅追加空重置时同步一次摘要，不弹窗；历史重读与归档合并保留重置', async (t) => {
+  const { a, watch } = await folder(t)
+  await writeFile(a, first + end)
+  await watch.poll(1)
+  const initial = (await watch.poll(2300)).updates
+  const before = combineFiles([], initial).books
+  const instant = [
+    '01/02/2026 00:19:00.0008  ENCOUNTER_START,9900,"另一场",9,20,249',
+    '01/02/2026 00:19:00.0058  ENCOUNTER_END,9900,"另一场",9,20,0,1',
+    '',
+  ].join('\r\n')
+  await appendFile(a, instant)
+  const { updates } = await watch.poll(3100)
+  assert.equal(updates.length, 1)
+  assert.deepEqual(updates[0].book.fights, [])
+  assert.deepEqual(updates[0].fresh, [])
+  assert.deepEqual((await watch.poll(6000)).updates, [])
+  const { books, ready } = combineFiles(before, updates)
+  assert.equal(ready, undefined)
+  assert.equal(books[0].fights, before[0].fights)
+  assert.deepEqual(books[0].emptyResets, [{
+    started: '2026-01-02T00:19:00.000', encounter: 9900, name: '另一场', duration: 0.005,
+  }])
+  assert.ok(books[0].warnings.some((s) => s.includes('瞬间重置')))
+  assert.equal(before[0].emptyResets, undefined)
+  const saved = structuredClone(books)
+  const reread = combineFiles(saved, initial.map((u) => ({ ...u, history: true })))
+  assert.deepEqual(reread.books[0].emptyResets, books[0].emptyResets)
+  const history = []
+  for await (const chunk of readLog(path.dirname(a), file, 5011)) history.push(...chunk.updates)
+  assert.deepEqual(combineFiles([], history).books[0].emptyResets, books[0].emptyResets)
+})
+
 test('同名等长替换只改中段时重读战斗，历史结果不会再次弹窗', async (t) => {
   const { a, watch } = await folder(t)
   const original = Buffer.from(sample)

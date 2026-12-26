@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { abilityName } from '../src/abilityNames.ts'
 import type { Locale } from '../src/locale.ts'
 import type { Actor, Fight } from '../src/model.ts'
-import { apportion, duration, killStats, nightReport, nights, nightText, type Night } from '../src/night.ts'
+import { apportion, duration, killStats, nightReport, nights, nightText, resetKey, type Night } from '../src/night.ts'
 import { parseLog } from '../src/parser.ts'
 import { laterLog, nightLog, raidLog } from './fixture.ts'
 
@@ -400,7 +400,7 @@ test('文字版只有几行，三种语言都不出现队员姓名', () => {
     [
       '1 月 5 日 周一 · 奥妮克希亚的巢穴 1/1',
       '开怪 2 次，9 分钟（首领战 60%，脱战 40%）',
-      '击杀场次 1 场 · 伤害 20400（首领本体 20400）· 有效治疗 0 · 消耗品 0 次',
+      '击杀场次 1 场 · 伤害 20,400（首领本体 20,400）· 有效治疗 0 · 消耗品 0 次',
       '击杀：奥妮克希亚（第 2 次）',
       '死因：火球术 8',
     ].join('\n'),
@@ -410,7 +410,7 @@ test('文字版只有几行，三种语言都不出现队员姓名', () => {
     [
       "Mon, Jan 5 · Onyxia's Lair 1/1",
       '2 pulls, 9m (boss fights 60%, out of combat 40%)',
-      'Kills only (1) · Damage 20400 (bosses 20400) · Effective healing 0 · Consumables 0',
+      'Kill totals (1) · Damage 20,400 (bosses 20,400) · Effective healing 0 · Consumables 0',
       'Killed: Onyxia (pull 2)',
       'Causes of death: Fireball 8',
     ].join('\n'),
@@ -467,10 +467,85 @@ test('击杀汇总合并重叠首领战，保留同毫秒的真实连击，归�
   assert.equal(stats.count, 2)
   assert.equal(stats.inferred, 1)
   assert.equal(stats.overlap, true)
+  assert.deepEqual(stats.shared, [{ first: a, second: b, damage: 27, boss: 27, heal: 15, uses: 1 }])
+  const report = nightReport(evenings(a, b)[0])
+  assert.match(nightText(report, 'zh-CN'), /含 1 场推定，重叠事件已去重/)
+  assert.match(nightText(report, 'en'), /1 inferred, overlapping events counted once/)
   assert.deepEqual([stats.damage, stats.boss, stats.heal, stats.uses], [36, 27, 30, 1])
   assert.deepEqual([...stats.items], [[17531, 1]])
   assert.equal(stats.members.length, 1)
   const [me] = stats.members
   assert.deepEqual([me.damage, me.boss, me.heal, me.uses, me.fights], [36, 27, 30, 1, 2])
   assert.equal(killStats([other('wipe')]).members.length, 0)
+})
+
+test('疑似重置可恢复计入，短击杀、短伤害、即死、死亡和残缺记录保持原样', () => {
+  const miss = { t: 0.5, kind: 'miss' as const, src: 'a', dst: 'b', spell: '射击' }
+  const brief = pull('07T22:00:00.000', 1.175, { events: [miss, { ...miss, kind: 'cast', spell: '消失' }] })
+  const raw = structuredClone(brief.events)
+  const others = [
+    pull('07T22:00:03.000', 1, { events: [{ ...miss, kind: 'damage', amount: 1 }] }),
+    pull('07T22:00:06.000', 1, { events: [{ ...miss, kind: 'death' }] }),
+    pull('07T22:00:09.000', 1, { events: [{ ...miss, kind: 'damage', amount: 0, extra: '即死' }] }),
+    pull('07T22:00:12.000', 1, { result: 'partial', events: [miss] }),
+    pull('07T22:00:15.000', 15, { events: [miss] }),
+    pull('07T22:00:35.000', 1, { result: 'kill', events: [miss] }),
+  ]
+  const marker = { started: shift(brief, 1800), encounter: brief.encounter, name: brief.name, duration: 0.005 }
+  const logs = [{ file: brief.file, fights: [brief, ...others], emptyResets: [marker] }]
+  const night = nightReport(nights(logs)[0])
+  assert.deepEqual(night.pulls, others)
+  assert.deepEqual(night.resets, [brief])
+  assert.deepEqual(night.emptyResets, [marker])
+  assert.match(nightText(night, 'zh-CN'), /有效开怪 6 次（已排除疑似重置 1 次，瞬间重置 1 次）/)
+  assert.match(nightText(night, 'en'), /6 pulls \(excluded 1 suspected reset, 1 instant reset\)/)
+  const restored = nightReport(nights(logs, new Set([resetKey(brief)]))[0])
+  assert.deepEqual(restored.pulls, [brief, ...others])
+  assert.match(nightText(restored, 'zh-CN'), /有效开怪 7 次（已排除瞬间重置 1 次）/)
+  assert.deepEqual(brief.events, raw)
+  const only = nightReport(evenings(brief)[0])
+  assert.equal(only.pulls.length, 0)
+  assert.equal(only.resets.length, 1)
+  assert.equal(only.zones.length, 1)
+  assert.match(nightText(only, 'zh-CN'), /有效开怪 0 次/)
+})
+
+test('全部场次的复制口径跟随选择，重叠护盾只归给施法者一次', () => {
+  const member: Actor = { id: 'p', kind: 'player', name: '甲', samples: [] }
+  const pet: Actor = { id: 'pet', kind: 'pet', owner: member.id, name: '宠物', samples: [] }
+  const boss: Actor = { id: 'boss', kind: 'boss', name: '首领', samples: [] }
+  const shield = { kind: 'absorb' as const, src: pet.id, dst: member.id, amount: 25, spell: '护盾' }
+  const first = pull('01T21:00:00.000', 30, {
+    actors: [member, pet, boss], result: 'kill', events: [{ ...shield, t: 10 }, { ...shield, t: 12, dst: boss.id }],
+  })
+  const next = pull('01T21:00:05.000', 40, {
+    actors: [member, pet, boss], result: 'wipe', encounter: 999,
+    events: [{ ...shield, t: 5 }, { ...shield, t: 35, amount: 11 }],
+  })
+  const report = nightReport({ ...evenings(first)[0], pulls: [first, next] })
+  assert.equal(report.kills.shield, 25)
+  assert.equal(report.allPulls.shield, 36)
+  assert.equal(report.allPulls.members[0].shield, 36)
+  assert.equal(report.allPulls.shared[0].shield, 25)
+  assert.match(nightText(report, 'zh-CN', 'all'), /全部首领战 2 场.*有效治疗（含盾） 36/)
+  assert.match(nightText(report, 'en', 'all'), /All boss pulls \(2, overlapping events counted once\).*shields 36/)
+  assert.match(nightText(report, 'zh-CN', 'kills'), /击杀场次 1 场.*有效治疗（含盾） 25/)
+})
+
+test('战前覆盖按可确认的场次计数，延续合剂不代表已经检查食物和药剂', () => {
+  const player: Actor = { id: 'Player-1', name: '甲', kind: 'player', samples: [] }
+  const withActor = (second: number, extra: Partial<Actor>) =>
+    pull('01T20:00:' + second + '.000', 5, {
+      actors: [{ ...player, ...extra }], result: 'kill', events: [], restores: [],
+    })
+  const stats = killStats([
+    withActor(10, { opening: [{ spell: 1248420, stacks: 1 }, { spell: 17538, stacks: 1 }] }),
+    withActor(20, { flaskAtPull: { spell: 17628, seen: -10, until: 3600, origin: 'previous' } }),
+    withActor(30, { opening: [] }),
+    withActor(40, {}),
+  ])
+  for (const prep of [stats.prep, stats.members[0].prep]) {
+    assert.deepEqual(prep.known, { flask: 3, elixir: 2, food: 2 })
+    assert.deepEqual([prep.flask, prep.elixir, prep.food], [1, 1, 1])
+  }
 })

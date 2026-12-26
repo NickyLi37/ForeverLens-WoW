@@ -33,7 +33,16 @@ import type { ViewTarget, RaidSection } from './feed.ts'
 import type { Metric } from './model.ts'
 import { runUp } from './watch.ts'
 
-type Pocket = { brief: QuickData | null; pinned: boolean; manaPop: boolean; watch: string; en: boolean; locale?: Locale }
+type Pocket = {
+  brief: QuickData | null
+  pinned: boolean
+  manaPop: boolean
+  autoPop?: boolean
+  popSeq?: number
+  watch: string
+  en: boolean
+  locale?: Locale
+}
 declare const BRAND_URL: string
 declare const BRIEF_SCENES: Record<string, { src: string; focus: number }>
 const scenes = BRIEF_SCENES
@@ -52,7 +61,7 @@ const clock = (time: number) =>
   String(Math.floor(time % 60)).padStart(2, '0')
 const amount = (n: number, metric: Metric) =>
   n.toLocaleString('en-US', { maximumFractionDigits: metric === 'taken' ? 0 : 1 })
-const manaValue = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 })
+const manaValue = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 0 })
 function ManaReview({ b, t, details, replay }: {
   b: QuickData
   t: (cn: string, us: string) => string
@@ -81,28 +90,28 @@ function ManaReview({ b, t, details, replay }: {
         {(!all || mana.recorder >= 0) && <button onClick={() => select(all ? mana.recorder : -1)}>
           {all ? t('看记录者', 'Recorder') : t('团队排行', 'Team ranking')}
         </button>}
-        <button data-section="mana" onClick={() => details(!all && row ? selected : undefined)}>
+        <button data-section="mana" onClick={() => details(all ? mana.rows[0]?.member : selected)}>
           {t('明细', 'Details')}<ArrowUpRight />
         </button>
       </div>
       {all && mana.recorder < 0 && mana.rows.length > 0 &&
         <p>{t('未识别记录者，点选成员查看来源。', 'Recorder unknown. Choose a member to see sources.')}</p>}
       <div className="mana-amounts">
-        <div>{t('日志实得', 'Logged gains')} <strong>{recorded && gains ? manaValue(gains.amount) : '—'}</strong></div>
+        <div>{t('有效回蓝', 'Mana gained')} <strong>{recorded && gains ? manaValue(gains.amount) : '—'}</strong></div>
         <div>{t('溢出', 'Overflow')} <b>{recorded && gains ? manaValue(gains.waste) : '—'}</b></div>
       </div>
       {row?.observed && <div className="mana-observed"
         title={t('可比较的采样覆盖 ', 'Time covered by mana samples ') + row.observed.seconds.toFixed(1) + 's'}>
-        <span>{t('蓝条累计回升 ', 'Total rises ')}<b>{manaValue(row.observed.rise)}</b></span>
-        <span>{t('其中未归因 ', 'Unattributed ')}<b>{manaValue(row.observed.unattributed)}</b></span>
+        <span>{t('法力回升总计 ', 'Total rises ')}<b>{manaValue(row.observed.rise)}</b></span>
+        <span>{t('自然回蓝及其他 ', 'Passive & other ')}<b>{manaValue(row.observed.unattributed)}</b></span>
       </div>}
       {!mana.tracked ? <p>{t('旧战报没有回蓝明细，请重新载入原始日志。', 'Reload the original log for mana details.')}</p>
-        : !recorded && <p>{t('未记录到直接回蓝，无法确认实得。', 'No explicit mana gains were logged.')}</p>}
+        : !recorded && <p>{t('未记录到直接回蓝事件。', 'No explicit mana gains were logged.')}</p>}
       {(all ? mana.rows.length > 0 : recorded) && <div className="mana-table">
         <div>
           <span>{all ? t('成员', 'Player') : t('回蓝来源', 'Source')}</span>
           <span>{all ? t('来源数', 'Sources') : t('次数', 'Gains')}</span>
-          <span>{t('实得', 'Gained')}</span><span>{t('溢出', 'Overflow')}</span>
+          <span>{t('有效回蓝', 'Gained')}</span><span>{t('溢出', 'Overflow')}</span>
         </div>
         {all ? mana.rows.map((x) => (
           <button key={x.member} onClick={() => select(x.member)}>
@@ -112,9 +121,9 @@ function ManaReview({ b, t, details, replay }: {
             <span>{x.sources.length ? manaValue(x.waste) : '—'}</span>
           </button>
         )) : row?.sources.map((s) => (
-          <button key={s.id} title={t(s.name, s.name) + ' · ' + t('回放首次回蓝 ', 'Replay first gain ') + clock(s.at)}
-            onClick={() => replay(selected, s.at)}>
-            <span className="mana-source">{icon(s.id)}{t(s.name, s.name)}</span>
+          <button key={s.id} title={t(s.name, s.name) + ' · ' + t('提前 2 秒回放首次回蓝 ', 'Replay first gain (−2s) ') + clock(s.at)}
+            onClick={() => replay(selected, Math.max(0, s.at - 2))}>
+            <span className="mana-source">{icon(s.id)}<span>{t(s.name, s.name)}</span><Play className="mana-play" /></span>
             <span>{s.count}</span><b>{manaValue(s.amount)}</b><span>{manaValue(s.waste)}</span>
           </button>
         ))}
@@ -126,20 +135,25 @@ function ManaReview({ b, t, details, replay }: {
           <small title={s.observed && t('蓝量快照覆盖 ', 'Time covered by mana samples ') + s.observed.seconds.toFixed(1) + 's'}>
             {s.incomplete && t('记录不全 · ', 'Partial · ')}{s.seconds.toFixed(1)}s
             {s.observed && ' · ' + t('期间回升 ', 'Rises ') + manaValue(s.observed.rise)
-              + ' · ' + t('未归因 ', 'Unattributed ') + manaValue(s.observed.unattributed)}</small>
+              + ' · ' + t('自然及其他 ', 'Passive/other ') + manaValue(s.observed.unattributed)}</small>
         </div>)}
       </div>}
       {!!row?.gear.length && <div className="mana-buffs">
-        <h3>{t('装备属性 · 每 5 秒回蓝（不计入实得）', 'MP5 on gear · excluded from gains')}</h3>
+        <h3>
+          {t(
+            `开战装备 · 共 +${row.gear.reduce((n, g) => n + g.mp5, 0)} 每 5 秒回蓝（不计入有效回蓝）`,
+            `Starting gear · +${row.gear.reduce((n, g) => n + g.mp5, 0)} MP5 (excluded from gains)`,
+          )}
+        </h3>
         {row.gear.map((g) => <div key={g.slot}>
           <span className="mana-source">{icon(-g.id, g.slot)}{t(g.name, g.name)}</span><b>+{g.mp5}</b>
         </div>)}
       </div>}
       {mana.tracked && <p className="mana-note">{row?.observed ? t(
-        '未归因量已逐段扣除同期日志回蓝，仍含自然回复。蓝条回升不计入实得。',
-        'Unattributed rises exclude logged gains per interval and may include passive regen. Rises are separate from logged gains.',
+        '「自然回蓝及其他」已扣除同期日志回蓝；法力回升总计单独展示，不混入有效回蓝。',
+        'Passive & other excludes logged gains per interval. Total rises are shown separately from logged mana gains.',
       ) : t(
-        '实得只加总日志明确记录的回蓝，不含溢出、自然回复和增益估算。',
+        '有效回蓝只统计日志明确记录的回蓝，不含溢出、自然回复与增益估算。',
         'Only logged mana gains count. Overflow, passive regen and buff estimates are excluded.',
       )}</p>}
     </main>
@@ -148,6 +162,7 @@ function ManaReview({ b, t, details, replay }: {
 function App() {
   const [host, update] = useState<Pocket>()
   const [tab, setTab] = useState<'cause' | 'team' | 'mana'>('cause')
+  const [lastPop, setLastPop] = useState(0)
   const [metric, choose] = useState<Metric>('damage')
   const [error, fail] = useState(false)
   const [query, filter] = useState('')
@@ -198,12 +213,23 @@ function App() {
     }
   }, [])
   useEffect(() => {
-    const mana = host?.manaPop && b?.mana.tracked && (b.result === 'kill' || b.result === 'wipe')
-    setTab(mana ? 'mana' : b?.result === 'wipe' ? 'cause' : 'team')
+    if (!b) return
+    const seq = host?.popSeq || 0
+    const autoPopped = seq > lastPop
+    if (autoPopped) setLastPop(seq)
+    if (autoPopped) {
+      const preferMana =
+        host?.manaPop &&
+        b.mana.tracked &&
+        (b.result === 'kill' || (b.result === 'wipe' && !host.autoPop))
+      setTab(preferMana ? 'mana' : b.result === 'wipe' ? 'cause' : 'team')
+    } else if (tab !== 'mana') {
+      setTab(b.result === 'wipe' ? 'cause' : 'team')
+    }
     choose('damage')
     filter('')
     document.querySelector('main')?.scrollTo(0, 0)
-  }, [b?.id])
+  }, [b?.id, host?.popSeq])
   useEffect(() => {
     document.querySelector('main')?.scrollTo(0, 0)
   }, [metric, tab])
@@ -239,7 +265,7 @@ function App() {
         >
           {host?.pinned ? <Pin /> : <PinOff />}
         </button>
-        <button title={t('日志与快捷键', 'Logs & shortcuts')} onClick={() => send('settings')}>
+        <button title={t('设置', 'Settings')} onClick={() => send('settings')}>
           <Settings2 />
         </button>
         <button title={t('隐藏 (Esc)', 'Hide (Esc)')} onClick={() => send('hide')}>
@@ -333,16 +359,19 @@ function App() {
               <ShieldAlert />
               {wipe ? t('团灭经过', 'Wipe summary') : t('机制回顾', 'Mechanics')}
             </button>
-            <button aria-pressed={tab !== 'cause'} onClick={() => setTab('team')}>
+            <button aria-pressed={tab === 'team'} onClick={() => setTab('team')}>
               <ChartNoAxesColumn />
               {t('团队统计', 'Team stats')} <small>{b.team.length}</small>
-              {tab === 'mana' && t(' / 回蓝', ' / Mana')}
+            </button>
+            <button aria-pressed={tab === 'mana'} data-tab="mana" onClick={() => setTab('mana')}>
+              <Droplets />
+              {t('回蓝', 'Mana')}
             </button>
           </nav>
           {tab === 'mana' ? (
             <ManaReview key={b.id} b={b} t={t}
               details={(member) => go('summary', undefined, 'mana', member)}
-              replay={(member, at) => go('battle', at, undefined, member)} />
+              replay={(member, at) => go('battle', at, 'mana', member)} />
           ) : tab === 'cause' ? (
             <main className="cause" key="cause">
               <div className="headline">

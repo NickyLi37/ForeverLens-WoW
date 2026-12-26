@@ -147,7 +147,15 @@ function F.drawGlance()
     K.paintPill(c.result, result, tone, true)
     K.put(c.result, c, 56+span, 6)
     c.mana:SetShown(c.personal~=nil)
-    K.put(c.zone,c,48,24,c.personal and 141 or 226,15)
+    if c.personal then
+        local mw = math.min(110, K.measure(c.mana.caption:GetText(), 12)+14)
+        K.resize(c.mana, mw, 19)
+        K.put(c.mana, c, W-6-mw, 23)
+        K.put(c.mana.caption, c.mana, 4, 0, mw-8, 19)
+        K.put(c.zone, c, 48, 24, W-58-mw, 15)
+    else
+        K.put(c.zone, c, 48, 24, 244, 15)
+    end
     c.zone:SetText((zone and zone.name .. "  ·  " or "") .. F.time(s.duration))
     local ready = s.stats and true or false
     -- The countdown starts again once, when late numbers arrive.
@@ -156,7 +164,7 @@ function F.drawGlance()
     for _, part in ipairs({c.modes, c.figure, c.rule, c.tiles[1], c.tiles[2], c.tiles[3], c.tiles[4]}) do part:SetShown(ready) end
     c.waiting:SetShown(not ready)
     -- Loot matters after a kill. Otherwise one button takes the whole foot.
-    local loot = F.db.loot and ready and s.result == "kill" and boss ~= nil and boss.guide ~= nil
+    local loot = F.moduleEnabled("loot") and ready and s.result == "kill" and boss ~= nil and (boss.guide ~= nil or not F.journalImpl)
     c.loot:SetShown(loot)
     c.half:SetShown(loot)
     K.resize(c.open, (loot and W/2 or W)-2, 25)

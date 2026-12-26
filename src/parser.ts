@@ -101,6 +101,7 @@ const PACK_GAP = 10000
 // A boss may leave the fight for a while, and the game may write late.
 const REST = 180000
 const TAIL = 100
+const PRIEST_DELAY = 15500 // ms from the lethal hit, never from the encounter end
 // Ground effects and missiles of a dead boss still land for a moment. After that it is up again.
 const AFTERMATH = 3000
 const acts = new Set<EventKind>(['cast', 'start', 'damage', 'miss'])
@@ -174,6 +175,7 @@ type Row = {
   snapId?: string
   snap?: Omit<Sample, 't'>
   event?: Omit<LogEvent, 't'>
+  castFailed?: { src: string; dst: string; spell: string; spellId?: number; extra?: string }
   mana?: Omit<ManaGain, 't'>
   restore?: Omit<NonNullable<Fight['restores']>[number], 't'>
   /** What a shield took of this hit. Only used to find its SPELL_ABSORBED row. */
@@ -197,7 +199,31 @@ function decode(f: string[], time: number, owners: Map<string, string>): Row | u
     swing: type === 'SWING_DAMAGE',
     landed: type === 'SWING_DAMAGE_LANDED',
   }
-  if (type === 'SPELL_SUMMON' && src && dst && !isPlayer(dst)) owners.set(dst, src)
+  if (type === 'SPELL_SUMMON') {
+    if (src && dst && !isPlayer(dst)) owners.set(dst, src)
+    if (f[10]) {
+      row.event = {
+        src,
+        dst,
+        kind: 'summon',
+        spell: f[10],
+        ...(+f[9] > 0 ? { spellId: +f[9] } : {}),
+      }
+    }
+    return row
+  }
+  if (type === 'SPELL_CAST_FAILED') {
+    if (src && f[10]) {
+      row.castFailed = {
+        src,
+        dst,
+        spell: f[10],
+        ...(+f[9] > 0 ? { spellId: +f[9] } : {}),
+        ...(f[12] && f[12] !== 'nil' ? { extra: f[12] } : {}),
+      }
+    }
+    return row
+  }
   // The last field is 1 for feign death. Keep its aura and cast, not a fatality.
   if (type === 'UNIT_DIED' && f[9] === '1') return row
   if (type === 'SPELL_INSTAKILL' && f[10]) {
@@ -209,7 +235,7 @@ function decode(f: string[], time: number, owners: Map<string, string>): Row | u
   if (type === 'SPELL_ABSORBED') {
     // A spell hit has a three-field spell prefix before the shield caster.
     // The shield amount is a separate event and must never inflate healing.
-    const base = Number.isFinite(+f[9]) ? 12 : 9
+    const base = /^[1-9]\d*$/.test(f[9]) ? 12 : 9
     const amount = +f[base + 7]
     if (!f[base + 5] || !Number.isFinite(amount) || amount < 0) return
     const spell = base === 12 ? f[10] : '近战攻击'
@@ -262,15 +288,58 @@ function decode(f: string[], time: number, owners: Map<string, string>): Row | u
       row.snap = { x, y, hp, max, facing }
       if (isPlayer(id)) {
         // An empty resource or current value must not synthesize a zero
-        // mana sample followed by a large apparent gain.
-        if (/^\d+$/.test(f[i + 10]) && /^\d+(?:\.\d+)?$/.test(f[i + 11]) &&
-            /^\d+(?:\.\d+)?$/.test(f[i + 12]) && +f[i + 12] > 0 &&
-            Number.isFinite(+f[i + 12]) && Number.isFinite(+f[i + 11]))
-          Object.assign(row.snap, { resource: +f[i + 10], power: +f[i + 11], cap: +f[i + 12] })
+        // mana sample followed by a large apparent gain. Multi-resource
+        // frames use pipe-delimited lists; prefer mana (0) when present.
+        const rTypes = f[i + 10].split('|')
+        const rPowers = f[i + 11].split('|')
+        const rCaps = f[i + 12].split('|')
+        let ri = rTypes.indexOf('0')
+        if (ri < 0) ri = 0
+        if (
+          rTypes.length === rPowers.length &&
+          rTypes.length === rCaps.length &&
+          /^\d+$/.test(rTypes[ri]) &&
+          /^\d+(?:\.\d+)?$/.test(rPowers[ri]) &&
+          /^\d+(?:\.\d+)?$/.test(rCaps[ri]) &&
+          +rCaps[ri] > 0 &&
+          Number.isFinite(+rCaps[ri]) &&
+          Number.isFinite(+rPowers[ri])
+        )
+          Object.assign(row.snap, {
+            resource: +rTypes[ri],
+            power: +rPowers[ri],
+            cap: +rCaps[ri],
+          })
         if (+f[i + 18] > 0) row.snap.level = +f[i + 18]
       }
     }
     i += 19
+  }
+  if ((type === 'SPELL_LEECH' || type === 'SPELL_PERIODIC_LEECH') && isPlayer(src)) {
+    const spellId = +f[9],
+      power = +f[i + 1],
+      gained = +f[i + 2]
+    if (
+      Number.isSafeInteger(spellId) &&
+      spellId > 0 &&
+      spellId <= 2147483647 &&
+      /^\d+$/.test(f[i + 1]) &&
+      /^\d+(?:\.\d+)?$/.test(f[i + 2]) &&
+      power === 0 &&
+      gained > 0 &&
+      gained <= 2147483647
+    ) {
+      row.mana = {
+        src,
+        dst: src,
+        spellId,
+        spell: f[10] && f[10] !== 'nil' ? f[10] : '#' + spellId,
+        amount: gained,
+        waste: 0,
+        ...(type === 'SPELL_PERIODIC_LEECH' ? { periodic: true } : {}),
+      }
+    }
+    return row
   }
   if ((type === 'SPELL_ENERGIZE' || type === 'SPELL_PERIODIC_ENERGIZE') && isPlayer(dst)) {
     // v22 records the gained amount and the discarded amount separately.
@@ -433,6 +502,9 @@ type Pull = {
   roster: Set<string>
   hostileUnits: Set<string>
   fatalHits: Map<string, number[]>
+  /** Only a UNIT_DIED with this GUID may be added after the normal boss tail. */
+  awaitingDeaths?: Map<string, number>
+  openCasts: Map<string, { spellId?: number; spell: string; t: number }>
   melee: Map<string, { source: LogEvent[]; landed: LogEvent[] }>
   absorbed: Map<LogEvent, number>
   flasks: Map<string, Flask>
@@ -498,17 +570,67 @@ function record(p: Pull, row: Row) {
   if (row.snap && row.snapId) {
     const samples = p.byId.get(row.snapId)!.samples
     const sample = { t, ...row.snap }
-    if (samples.length && samples[samples.length - 1].t === t) samples[samples.length - 1] = sample
-    else samples.push(sample)
+    if (samples.length && samples[samples.length - 1].t === t) {
+      const prev = samples[samples.length - 1]
+      if (sample.power == null && prev.power != null) {
+        sample.resource = prev.resource
+        sample.power = prev.power
+        sample.cap = prev.cap
+      } else if (sample.power != null && p.fight.mana) {
+        for (let idx = p.fight.mana.length - 1; idx >= 0 && p.fight.mana[idx].t === t; idx--)
+          if (p.fight.mana[idx].dst === row.snapId) delete p.fight.mana[idx].afterSnap
+      }
+      samples[samples.length - 1] = sample
+    } else samples.push(sample)
     p.fight.advanced = true
   }
   if (row.restore) (p.fight.restores ??= []).push({ t, ...row.restore })
-  if (row.mana) p.fight.mana!.push({ t, ...row.mana })
+  if (row.mana) {
+    const lastSnap = p.byId.get(row.mana.dst)?.samples.at(-1)
+    const afterSnap =
+      (row.snapId !== row.mana.dst || row.snap?.power == null) &&
+      lastSnap != null && lastSnap.t === t && lastSnap.power != null
+    p.fight.mana!.push({ t, ...row.mana, ...(afterSnap ? { afterSnap: true } : {}) })
+  }
+  if (row.castFailed) {
+    const active = p.openCasts.get(row.castFailed.src)
+    if (
+      active &&
+      t - active.t <= 15 &&
+      (row.castFailed.spellId
+        ? active.spellId === row.castFailed.spellId
+        : active.spell === row.castFailed.spell)
+    ) {
+      p.openCasts.delete(row.castFailed.src)
+      p.fight.events.push({
+        t,
+        kind: 'failed',
+        src: row.castFailed.src,
+        dst: row.castFailed.dst,
+        spell: row.castFailed.spell,
+        ...(row.castFailed.spellId ? { spellId: row.castFailed.spellId } : {}),
+        ...(row.castFailed.extra ? { extra: row.castFailed.extra } : {}),
+      })
+    }
+    return
+  }
   if (!row.event) return
+  if (row.event.kind === 'start' && row.src) {
+    p.openCasts.set(row.src, { spellId: row.event.spellId, spell: row.event.spell, t })
+  } else if (row.event.kind === 'cast' && row.src) {
+    // An unrelated instant ability can succeed while a cast is still pending.
+    const active = p.openCasts.get(row.src)
+    if (active && (active.spellId && row.event.spellId
+      ? active.spellId === row.event.spellId
+      : active.spell === row.event.spell)) p.openCasts.delete(row.src)
+  } else if ((row.event.kind === 'interrupt' || row.event.kind === 'death') && row.dst) {
+    p.openCasts.delete(row.dst)
+  }
   if (
     isPlayer(row.dst) &&
     row.event.kind === 'damage' &&
-    (row.event.extra === '即死' || (row.snapId === row.dst && row.snap?.hp === 0))
+    (row.event.extra === '即死' || (row.event.excess ?? 0) > 0 ||
+      (row.snapId === row.dst && row.snap?.hp === 0))
   ) {
     const times = p.fatalHits.get(row.dst) ?? []
     if (times.at(-1) !== t) times.push(t)
@@ -652,18 +774,18 @@ function isSlain(p: Pull, name: string, id: string) {
 // A priest can have one marker at the fatal hit and another as the spirit
 // ends, or only the latter. Correct only when the hit is explicit in the log.
 // Do not infer a death from missing samples or from inactivity alone.
-function reconcileDeaths(p: Pull) {
+function reconcileDeaths(p: Pull, specs?: Map<string, number>) {
   const lastDeath = new Map<string, number>()
   const f = p.fight
   f.events = f.events.filter((e) => {
     if (e.kind === 'resurrect') lastDeath.delete(e.dst)
-    if (e.kind !== 'death' || p.byId.get(e.dst)?.spec !== 1487) return true
+    if (e.kind !== 'death' || (p.byId.get(e.dst)?.spec ?? specs?.get(e.dst)) !== 1487) return true
     const prior = lastDeath.get(e.dst)
     const lastHit = p.fatalHits
       .get(e.dst)
-      ?.filter((t) => t <= e.t && e.t - t <= 15.5)
+      ?.filter((t) => t <= e.t && Math.round((e.t - t) * 1000) <= PRIEST_DELAY)
       .at(-1)
-    if (prior != null && e.t - prior <= 15.5 && (lastHit == null || lastHit <= prior)) return false
+    if (prior != null && Math.round((e.t - prior) * 1000) <= PRIEST_DELAY && (lastHit == null || lastHit <= prior)) return false
     if (lastHit != null && e.t - lastHit > 0.2 && (prior == null || lastHit > prior)) {
       e.loggedAt = e.t
       e.t = lastHit
@@ -673,6 +795,20 @@ function reconcileDeaths(p: Pull) {
     return true
   })
   f.events.sort((a, b) => a.t - b.t)
+}
+
+// The priest may still be in spirit form at ENCOUNTER_END. Keep just the
+// last unresolved fatal hit. A resurrection or an earlier death settles it.
+function waitForPriest(p: Pull, end: number, specs?: Map<string, number>) {
+  for (const [id, times] of p.fatalHits) {
+    if ((p.byId.get(id)?.spec ?? specs?.get(id)) !== 1487) continue
+    const t = times.at(-1)!
+    const age = end - p.start - Math.round(t * 1000)
+    if (age < 0 || age > PRIEST_DELAY) continue
+    if (p.fight.events.some((e) => e.dst === id && e.t >= t &&
+      (e.kind === 'death' || e.kind === 'resurrect'))) continue
+    ;(p.awaitingDeaths ??= new Map()).set(id, t)
+  }
 }
 
 function fought(p: Pull, row: Row, blow: boolean) {
@@ -724,7 +860,13 @@ function carries(p: Pull, { event, src, dst, time }: Row, contact: boolean) {
   return contact && (!p.engaged || !over(p, time))
 }
 
-function complete(p: Pull, end: number, owners: Map<string, string>, names: Map<string, string>) {
+function complete(
+  p: Pull,
+  end: number,
+  owners: Map<string, string>,
+  names: Map<string, string>,
+  specs?: Map<string, number>,
+) {
   const f = p.fight
   const pack = f.result === 'pack'
   f.duration = Math.max(0, (end - p.start) / 1000)
@@ -734,7 +876,7 @@ function complete(p: Pull, end: number, owners: Map<string, string>, names: Map<
   f.events = f.events.filter((e) => e.t <= f.duration).sort((a, b) => a.t - b.t)
   if (f.restores) f.restores = f.restores.filter((e) => e.t <= f.duration)
   if (f.mana) f.mana = f.mana.filter((e) => e.t <= f.duration).sort((a, b) => a.t - b.t)
-  if (p.fatalHits.size) reconcileDeaths(p)
+  if (p.fatalHits.size) reconcileDeaths(p, specs)
   if (f.markers)
     f.markers = f.markers.filter((m) => m.t <= f.duration && (m.end == null || m.end > m.t))
   const units = p.byId
@@ -850,7 +992,6 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     offset = NaN,
     invalid = 0,
     afterZone = false,
-    emptyReset = false,
     overlap = false,
     rewound = false
 
@@ -892,6 +1033,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       roster: new Set(),
       hostileUnits: new Set(),
       fatalHits: new Map(),
+      openCasts: new Map(),
       lastHit: time,
       hits: 0,
       bosses: new Set(),
@@ -934,7 +1076,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
         p.fight.inferred = true
       } else if (p.hits) end = p.lastHit
     }
-    const fight = complete(p, end, owners, names)
+    const fight = complete(p, end, owners, names, specs)
     if (!fight) return
     // A pack is kept only after the last hit and minimum size are known.
     // Do not also count its casts as preparation for the following boss.
@@ -1003,9 +1145,12 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     // the recording clock or treating a loading screen as a log break.
     // Only the contiguous out-of-combat batch qualifies. A rewound pull,
     // a new log header or any other event takes the normal path.
-    const lateAura = afterZone && time < prior && prior - time < 5 * 60000 &&
+    const lateAura =
+      afterZone &&
+      time <= prior &&
+      prior - time < 5 * 60000 &&
       line.startsWith('SPELL_AURA_', m[0].length)
-    afterZone = lateAura
+    afterZone = lateAura || (afterZone && line.startsWith('MAP_CHANGE,', m[0].length))
     last = lateAura ? prior : time
     since ||= time
     // Do not bridge a recording interruption even if the new header is lost.
@@ -1014,9 +1159,17 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       prepared.length = 0
     }
     if (!lateAura && time < prior - 5000) rewound = true
-    while (pending.length && time > pending[0].end! + TAIL) {
-      const p = pending.shift()!
-      close(p, p.end!)
+    for (let i = 0; i < pending.length;) {
+      const p = pending[i]
+      if (p.awaitingDeaths) {
+        for (const [id, t] of p.awaitingDeaths)
+          if (time < p.end! - 1000 || time - p.start - Math.round(t * 1000) > PRIEST_DELAY)
+            p.awaitingDeaths.delete(id)
+      }
+      if (time > p.end! + TAIL && !p.awaitingDeaths?.size) {
+        pending.splice(i, 1)
+        close(p, p.end!)
+      } else i++
     }
     if (pack && time - pack.lastHit > PACK_GAP) endPack()
     const row = line.slice(m[0].length).trimEnd()
@@ -1029,6 +1182,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       f[1] = intern(f[1])
       if (+f[25] > 0) specs.set(f[1], +f[25])
       for (const p of open.values()) {
+        if (p.roster.has(f[1]) && time - p.start > 5000) continue
         p.roster.add(f[1])
         const a = actor(p, f[1], names.get(f[1]) ?? '', 1)
         if (specs.has(f[1])) a.spec = specs.get(f[1])
@@ -1162,6 +1316,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
         invalid++
         return
       }
+      for (const p of pending) p.awaitingDeaths?.clear()
       for (const [id, p] of open)
         if (id === +f[1] || over(p, time)) {
           close(p, time)
@@ -1178,17 +1333,38 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       if (!p) return
       p.end = time
       published.delete(p)
-      resume()
       p.fight.result = f[5] === '1' ? 'kill' : f[5] === '0' ? 'wipe' : 'partial'
       open.delete(+f[1])
       // Some resets emit only START, the roster and END (reported length
-      // 1ms). Do not issue a post-fight notification for a phantom wipe.
+      // 1ms). Do not issue a post-fight notification for a phantom wipe,
+      // and restore pre-pull preparation consumed by the phantom pull.
       // Keep short pulls with any activity, and never discard a kill.
-      if (p.fight.result === 'wipe' && f[6] === '1' && time >= p.start && time - p.start <= 50 &&
-          !p.fight.events.length && !p.fight.mana?.length && !p.fight.restores?.length && !p.hits) {
-        emptyReset = true
+      if (
+        p.fight.result === 'wipe' &&
+        f[6] === '1' &&
+        time >= p.start &&
+        time - p.start <= 50 &&
+        !p.fight.events.length &&
+        !p.fight.mana?.length &&
+        !p.fight.restores?.length &&
+        !p.hits
+      ) {
+        const { started, encounter, name } = p.fight
+        ;(result.emptyResets ??= []).push({ started, encounter, name, duration: (time - p.start) / 1000 })
+        for (const [who, list] of p.prep) {
+          for (const item of list) {
+            prepared.push({
+              who,
+              spell: item.spell,
+              time: p.start + Math.round(item.t * 1000),
+              ...(item.end != null ? { end: p.start + Math.round(item.end * 1000) } : {}),
+            })
+          }
+        }
         return
       }
+      resume()
+      waitForPriest(p, time, specs)
       pending.push(p)
       onEnd?.(p.fight.id)
       return
@@ -1204,7 +1380,22 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     }
     if (isPlayer(r.src) && r.srcName !== 'nil') names.set(r.src, r.srcName)
     if (isPlayer(r.dst) && r.dstName !== 'nil') names.set(r.dst, r.dstName)
-    if (!r.snap && !r.event && !r.restore && !r.mana) return
+    if (!r.snap && !r.event && !r.restore && !r.mana && !r.castFailed) return
+    let priestDeathSettled = false
+    if (r.event?.kind === 'death' || r.event?.kind === 'resurrect') {
+      for (const p of pending) {
+        const t = p.awaitingDeaths?.get(r.dst)
+        if (t == null || time < p.end!) continue
+        p.awaitingDeaths!.delete(r.dst)
+        if (r.event.kind !== 'death') continue
+        // Append only this event, at the fatal hit. Do not extend the fight
+        // or allow a second copy of the death into a following trash pack.
+        p.fight.events.push({ ...r.event, t, loggedAt: (time - p.start) / 1000, extra: '按归零或即死事件定位' })
+        published.delete(p)
+        priestDeathSettled = true
+      }
+      if (priestDeathSettled && !open.size) return
+    }
     if (r.event && ['cast', 'buff', 'remove', 'dispel'].includes(r.event.kind))
       flasks.record(r.event, time)
     const fighting = running(time)
@@ -1239,7 +1430,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     let tail = false
     if (r.event?.kind === 'damage' || r.event?.kind === 'death') {
       for (const p of pending) {
-        if (p.fight.result === 'kill' && isSlain(p, r.dstName, r.dst)) {
+        if (time <= p.end! + TAIL && p.fight.result === 'kill' && isSlain(p, r.dstName, r.dst)) {
           record(p, r)
           published.delete(p)
           tail = true
@@ -1256,7 +1447,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       if (!over(p, time)) published.delete(p)
     }
     if (running(time)) return resume()
-    if (tail || !inside()) return
+    if (tail || priestDeathSettled || !inside()) return
     if (contact) pack ??= begin(time)
     if (pack) {
       record(pack, r)
@@ -1268,17 +1459,17 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
   // rotation may close an encounter for which no END marker has arrived.
   // Until then one that rests is only shown.
   function drain(quietMs = 0): Parsed {
-    if (quietMs >= 1800) {
-      for (let i = pending.length - 1; i >= 0; i--) {
-        const p = pending[i]
-        if (published.has(p)) continue
-        if (p.fight.result === 'kill') {
-          close(structuredClone(p), p.end!)
-          published.add(p)
-        } else {
-          close(p, p.end!)
-          pending.splice(i, 1)
-        }
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const p = pending[i]
+      if (published.has(p) || (quietMs < 1800 && last <= p.end! + TAIL)) continue
+      if (p.fight.result === 'kill' || p.awaitingDeaths?.size) {
+        // Publish on the usual schedule. If the death arrives later, the next
+        // batch replaces this snapshot under the same id without a second END.
+        close(structuredClone(p), p.end!)
+        published.add(p)
+      } else {
+        close(p, p.end!)
+        pending.splice(i, 1)
       }
     }
     for (const p of open.values()) {
@@ -1291,6 +1482,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     if (quietMs >= PACK_GAP + 1500) endPack()
     const batch: Parsed = { ...result, fights: result.fights.splice(0), warnings: [] }
     if (batch.gaps) batch.gaps = batch.gaps.slice()
+    if (batch.emptyResets) batch.emptyResets = batch.emptyResets.slice()
     if (last) batch.recordings = [...recordings, stretch(since, last)]
     return seal(batch)
   }
@@ -1309,9 +1501,9 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       }
     if (rewound) result.warnings.push(logProblems.clock)
     if (invalid) result.warnings.push('跳过格式异常的行数 ' + invalid)
-    if (emptyReset) result.warnings.push('已跳过没有战斗事件的瞬间重置')
+    if (result.emptyResets?.length) result.warnings.push('已跳过没有战斗事件的瞬间重置')
     if (result.version !== 22) result.warnings.push('未识别到 v22 日志头，请核对统计口径')
-    if (overlap) result.warnings.push('首领战时段有重叠，单场请勿相加。今日总结合并计算重叠事件。')
+    if (overlap) result.warnings.push('首领战时段有重叠，单场请勿相加。今日总结会自动去重。')
     if (result.fights.some((f) => f.result === 'partial'))
       result.warnings.push('部分战斗缺少结束标记，已保留可用片段')
     return result

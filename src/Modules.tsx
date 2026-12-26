@@ -40,12 +40,14 @@ export function useModulePreferences() {
 
 export function ModuleControls({ en, save }: { en: boolean; save: (values: Modules) => void }) {
   const modules = useModules()
+  const focused = !modules.guide && !modules.loot && !modules.best && !modules.talents
+  const allShown = options.every(([id]) => modules[id])
   return <section className="module-options" id="module-options" tabIndex={-1} aria-labelledby="module-heading">
     <div className="ctrl-heading" id="module-heading">
       <PanelsTopLeft />{en ? 'Visible modules' : '显示模块'}
     </div>
-    <p>{en ? 'Hide tools on this device. Logs and saved reports stay intact. For in-game options, use /fl settings.'
-      : '只调整本机界面，保留日志和复盘数据。游戏内请用 /fl settings 单独设置。'}</p>
+    <p>{en ? 'Hide tools on this device. Logs and saved reports stay intact. In WoW, you can also disable sub-addons in the AddOns menu or use /fl settings.'
+      : '只调整本机界面，保留日志和复盘数据。游戏内可在插件列表禁用子插件，或用 /fl settings 单独设置。'}</p>
     <div className="module-list">
       {options.map(([id, zh, us, Icon]) => <label key={id}>
         <Icon aria-hidden /><span>{en ? us : zh}</span>
@@ -54,10 +56,15 @@ export function ModuleControls({ en, save }: { en: boolean; save: (values: Modul
       </label>)}
     </div>
     <div className="module-presets">
-      <button onClick={() => save({ ...modules, guide: false, loot: false, best: false, talents: false })}>
-        {en ? 'Focus on logs and replay' : '专注日志与复盘'}
+      <button
+        aria-pressed={focused}
+        onClick={() => save({ ...modules, guide: false, loot: false, best: false, talents: false })}
+      >
+        {en ? 'Reports & replay only' : '仅留战报与回放'}
       </button>
-      <button onClick={() => save(defaults)}>{en ? 'Show all' : '全部显示'}</button>
+      <button aria-pressed={allShown} onClick={() => save(defaults)}>
+        {en ? 'Show all' : '全部显示'}
+      </button>
     </div>
   </section>
 }

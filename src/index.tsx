@@ -32,6 +32,7 @@ import { TalentPlans } from './TalentPlans.tsx'
 import { Best, type BestChoice } from './Best.tsx'
 import { OpenBest } from './Loadout.tsx'
 import { Journal } from './Journal.tsx'
+import { PortraitSetting } from './EnemyPortrait.tsx'
 import { RecordingNote } from './RecordingNote.tsx'
 import { SaveReport } from './SaveReport.tsx'
 import { HomePage, HomeSearch } from './Home.tsx'
@@ -751,7 +752,7 @@ function App({
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) run(true)
         rememberView({
           y: 0,
-          from: 'review',
+          from: to.section === 'mana' ? 'summary' : 'review',
           follow: person?.samples.length ? person.id : undefined,
         })
       }
@@ -780,6 +781,7 @@ function App({
   const navPage = inAnalysis ? 'analysis' : page
   const journalBack =
     journalOrigin.current === 'best' ? (en ? 'Back to BiS' : '返回 BiS') :
+    journalOrigin.current === 'talents' ? (en ? 'Back to talents' : '返回推荐天赋') :
     journalOrigin.current === 'night'
       ? en
         ? 'Back to daily summary'
@@ -1028,7 +1030,10 @@ function App({
       )}
       {modal === 'control' && !desktop.host && (
         <Modal title={en ? 'Settings' : '设置'} close={close}>
-          <div className="desktop-body"><ModuleControls en={en} save={save} /></div>
+          <div className="desktop-body">
+            <ModuleControls en={en} save={save} />
+            <PortraitSetting en={en} />
+          </div>
         </Modal>
       )}
       {modal === 'control' && desktop.host && (

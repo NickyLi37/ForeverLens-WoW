@@ -119,11 +119,32 @@ try {
   const toc = await readFile(path.join(target, 'ForeverLens.toc'), 'utf8')
   assert.match(toc, /^## Interface: 16001/m)
   assert.ok(toc.split(/\r?\n/).includes('## Version: ' + pkg.addonVersion))
-  const catalog = ['Guides', 'Loot', 'Odds', 'BestData', 'ItemTips', 'TalentData', 'GearCN', 'GearTW', 'GearEN', 'Directory']
-  assert.ok(toc.replaceAll('\r', '').includes(catalog.map((name) => name + '.lua').join('\n')))
-  assert.match(toc, /Journal\.lua\r?\nBest\.lua\r?\nMenus\.lua/)
-  for (const name of [...catalog, 'Best'])
-    assert.ok((await readFile(path.join(target, name + '.lua'))).length, name)
+  assert.match(toc, /ManaGear\.lua\r?\nDirectory\.lua/)
+  assert.match(toc, /ItemCache\.lua\r?\nPanel\.lua/)
+  assert.doesNotMatch(toc, /^(Journal|Best|Loot|ItemTips)\.lua$/m)
+  const modules = {
+    ForeverLens_Journal: ['Guides', 'Loot', 'Odds', 'JournalTips', 'Drops', 'Tactics', 'Journal'],
+    ForeverLens_BiS: ['BestData', 'BiSTips', 'TalentData', 'GearCN', 'GearTW', 'GearEN', 'Best'],
+  }
+  const moduleTocs = new Map()
+  for (const [name, files] of Object.entries(modules)) {
+    const dir = path.join(path.dirname(target), name)
+    const manifest = path.join(dir, name + '.toc')
+    const text = await readFile(manifest, 'utf8')
+    moduleTocs.set(manifest, text)
+    assert.ok(text.split(/\r?\n/).includes('## Version: ' + pkg.addonVersion))
+    assert.match(text, /^## Dependencies: ForeverLens$/m)
+    assert.match(text, /^## LoadOnDemand: 1$/m)
+    assert.deepEqual(text.split(/\r?\n/).filter((line) => line.endsWith('.lua')), files.map((s) => s + '.lua'))
+    for (const file of files) assert.ok((await readFile(path.join(dir, file + '.lua'))).length, file)
+  }
+  const missingModule = path.join(path.dirname(target), 'ForeverLens_BiS')
+  const savedModule = path.join(temp, 'held-module')
+  await rename(missingModule, savedModule)
+  await click('.addon-check')
+  await wait('[data-addon=different] p:has-text("ForeverLens_BiS/ForeverLens_BiS.toc")')
+  assert.equal(await main.locator('.addon-install').count(), 0)
+  await rename(savedModule, missingModule)
   const notice = path.join(target, 'NOTICE')
   assert.ok((await readFile(notice, 'utf8')).trim())
   // The previous bundle had no NOTICE. Exercise the preserve-and-recheck
@@ -149,6 +170,8 @@ try {
   const tocFile = path.join(target, 'ForeverLens.toc')
   const versioned = async (version) => {
     await writeFile(tocFile, toc.replace('## Version: ' + pkg.addonVersion, '## Version: ' + version))
+    for (const [manifest, text] of moduleTocs)
+      await writeFile(manifest, text.replace('## Version: ' + pkg.addonVersion, '## Version: ' + version))
     await click('.addon-check')
   }
   await versioned('99.0.0')
@@ -173,6 +196,12 @@ try {
   assert.equal(await readFile(tocFile, 'utf8'), toc)
   const moved = path.join(game, 'Interface', 'ForeverLens-0.9.9')
   assert.equal(await readFile(path.join(moved, 'Core.lua'), 'utf8'), '-- my changes\n')
+  for (const [manifest, text] of moduleTocs) {
+    const moduleName = path.basename(manifest, '.toc')
+    const backup = path.join(game, 'Interface', moduleName + '-0.9.9', path.basename(manifest))
+    assert.match(await readFile(backup, 'utf8'), /^## Version: 0\.9\.9$/m)
+    assert.equal(await readFile(manifest, 'utf8'), text)
+  }
   await click('.addon-check')
   await wait('[data-addon=current] b:has-text("已安装")')
   console.log('PASS newer addon left alone, older one updated after a confirmation, old folder kept')
@@ -672,7 +701,7 @@ try {
     assert.match(await el('.mana-picker option:checked', pocket).innerText(), /记录者.*同名-测试甲/)
     assert.equal(await pocket.locator('.mana-table button').count(), 2)
     assert.equal(await pocket.locator('.mana-table .mana-source img').count(), 2)
-    assert.equal(await pocket.locator('nav [data-tab=mana]').count(), 0)
+    assert.equal(await pocket.locator('nav [data-tab=mana][aria-pressed=true]').count(), 1)
     assert.equal(await el('.mana-table button:last-child b', pocket).innerText(), '0')
     await ss(i ? 'mana-kill' : 'mana-wipe', pocket)
     await click('.mana-picker button', pocket)
@@ -685,6 +714,8 @@ try {
   assert.match(await el('.rs-mana .rs-title').innerText(), /1,836/)
   if (mac) {
     await main.evaluate(() => window.lens.desktopSettings({ manaPop: false }))
+    assert.equal(await followsSpaces(), true)
+    await main.evaluate(() => window.lens.desktopSettings({ pinned: false }))
     assert.equal(await followsSpaces(), false)
   }
   assert.deepEqual(errors, [])

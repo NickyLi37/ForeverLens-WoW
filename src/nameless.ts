@@ -69,23 +69,33 @@ export function nameless(books: Book[]) {
   }
   const log = language() ? 'Log' : t('日志')
   const files = new Map(books.map((b, i) => [b.file, log + ' ' + (i + 1)]))
-  const times = (list: Book[]) =>
+  const fightTimes = (list: Book[]) =>
     list
       .flatMap((b) => [
         ...b.fights.map((f) => f.started),
         ...(b.gaps || []).flatMap((g) => [g.from, g.to]),
       ])
       .sort()
+  const allTimes = (list: Book[]) =>
+    [
+      ...fightTimes(list),
+      ...list.flatMap((b) => [
+        ...(b.recordings || []).flatMap((r) => [r.from, r.to]),
+        ...(b.emptyResets || []).map((r) => r.started),
+      ]),
+    ].sort()
   // An opened report without names counts its days already. How much later a log added
   // to it was, nobody can tell, so that log begins on the day after.
   const opened = books.filter((b) => b.nameless)
-  const ends = opened.flatMap((b) => b.recordings || []).map(({ to }) => to)
-  const last = [...times(opened), ...ends].sort().at(-1)
+  const last = allTimes(opened).at(-1)
   const first = last ? Date.parse(last.slice(0, 10)) + 86400000 : dayOne
-  const start = Date.parse(times(books.filter((b) => !b.nameless))[0] + 'Z')
+  const fresh = books.filter((b) => !b.nameless)
+  const anchor = fightTimes(fresh)[0] ?? allTimes(fresh)[0]
+  const start = anchor ? Date.parse(anchor + 'Z') : NaN
   const shift = (s: string) => {
     const time = Date.parse(s + 'Z')
-    return time < first ? s : new Date(first + time - start).toISOString().slice(0, -1)
+    if (!Number.isFinite(start) || !Number.isFinite(time) || time < first) return s
+    return new Date(first + time - start).toISOString().slice(0, -1)
   }
   const ids = new Map<string, string>()
   function code(id: string) {

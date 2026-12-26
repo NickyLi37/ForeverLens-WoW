@@ -5,6 +5,7 @@ import { AbilityIcon, abilityHint } from './Ability.tsx'
 import { spellAlias, language, t } from './locale.ts'
 import { useMemo, useState, type CSSProperties, type PointerEvent } from 'react'
 import {
+  Activity,
   ArrowLeft,
   ArrowRight,
   Ban,
@@ -13,6 +14,7 @@ import {
   ChevronRight,
   Clock3,
   Cross,
+  Droplets,
   HeartPulse,
   ListFilter,
   Play,
@@ -73,6 +75,8 @@ type PlayerProps = Context & {
   back: () => void
   auras: () => void
   supplies: () => void
+  mana?: () => void
+  casts?: () => void
   loadout: () => void
 }
 type RecordProps = Context & { kind: 'death' | Support }
@@ -297,6 +301,8 @@ function MemberPanel({
   back,
   auras,
   supplies,
+  mana,
+  casts,
   loadout,
 }: PlayerProps) {
   const [m, change] = useState<Measure>(metric),
@@ -411,6 +417,26 @@ function MemberPanel({
                 </button>
               )
             })}
+            {mana && (
+              <button
+                className="pr-mana"
+                onClick={mana}
+                title={language() ? 'Mana gains and regen curve' : '查看该成员的回蓝来源与蓝量曲线'}
+              >
+                <Droplets />
+                {language() ? 'Mana' : '回蓝'}
+              </button>
+            )}
+            {casts && (
+              <button
+                className="pr-casts"
+                onClick={casts}
+                title={language() ? 'Chronological cast timeline' : '查看该成员的施法时间线'}
+              >
+                <Activity />
+                {language() ? 'Casts' : '施法时间线'}
+              </button>
+            )}
             <button
               className="pr-supplies"
               onClick={supplies}

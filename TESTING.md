@@ -8,7 +8,7 @@ The same suites run on an Apple silicon Mac. See [macOS (Apple silicon)](#macos-
 
 ## Standard sequence · 常规测试顺序
 
-For the 1.5.0 playtest, `tests/mana.test.ts` checks mana accounting, Spirit estimates, encounter boundaries, anonymization, archive upgrades and per-spawn damage. The addon suite simulates personal tracking with and without public mana, buffs or a meter. It checks item cooldowns, competing uses, clipped buffs, self vs. outgoing Innervate, unknown procs, a 40-pull history and isolation from imports. Desktop smoke exercises a real clipboard round trip with the sample and restores the clipboard. All fixtures are synthetic.
+For the 1.5.1 playtest, `tests/mana.test.ts` checks mana accounting, Spirit estimates, encounter boundaries, anonymization, archive upgrades and per-spawn damage. The addon suite simulates personal tracking with and without public mana, buffs or a meter. It checks item cooldowns, competing uses, clipped buffs, self vs. outgoing Innervate, unknown procs, a 40-pull history and isolation from imports. Desktop smoke exercises a real clipboard round trip with the sample and restores the clipboard. All fixtures are synthetic.
 
 实机验收时，分别用新角色和保留旧设置的角色测试小地图按钮、收纳栏和 `/fl icon on`。打完一波海山小怪或首领后，将 `/fl enemies` 的总量和明细与同分段游戏统计对照。回蓝还需以下实机检查。
 
@@ -19,8 +19,11 @@ For the 1.5.0 playtest, `tests/mana.test.ts` checks mana accounting, Spirit esti
 5. 桌面端新开关默认关闭。在「日志与快捷键」开启实时监控、战后速览置顶和首领战后自动显示回蓝。在窗口化、无边框及全屏下分别检查击杀、团灭后的小窗可见性及游戏焦点。团队最高回蓝由其他人获得时应选中记录者。打开历史日志、重新扫描或击杀小怪不应自动弹出。关闭自动回蓝后复查原有团灭速览。
 
 6. 在 `/fl settings` 只开启团本自动记录。野外组团、进入五人本、战场或竞技场均不应开日志。进团本后应开启。普通出本跑尸保留 5 分钟，期间转入战场或关闭团本开关应停止插件开的日志。重复操作验证手动日志和高级日志选项保持原状。
-7. 分别隐藏攻略、掉落、BiS 和天赋，重启后确认保留。桌面端试「专注日志与复盘」和「全部显示」。站位回放开启精确落点，切换姓名、匿名和缩放，检查点位不偏移。
-8. 今日总结点开四项击杀统计，核对成员与团队合计。重复导入、重叠首领、小怪和灭团不得重复贡献。战斗总览的「补给与回蓝」中检查来源图标、装备五秒回蓝与实得分列。
+7. 分别隐藏攻略、掉落、BiS 和天赋，重启后确认保留。桌面端试「仅留战报与回放」和「全部显示」。站位回放开启「真实站位」，切换姓名、匿名和缩放，检查点位不偏移。点重叠角色的姓名，核对选中对象。
+8. 在「施法时间线」切换个人和首领，核对取消的读条与瞬发技能。在「断疗排查」中选择坦克，核对治疗、血量、死亡和复活，点时间跳回放。
+9. 在「今日总结」切换仅击杀和全部场次，核对复制结果、护盾吸收和战前覆盖。搜索成员，按列排序后导出 CSV，核对筛选结果和匿名名称。
+10. 在游戏插件列表分别禁用攻略掉落、BiS 天赋两个子插件，验证主插件的战报和日志开关仍可用。重新启用后，先看战报再打开图鉴，核对机制提示一致。
+11. 今日总结点开四项击杀统计，核对成员与团队合计。重复导入、重叠首领、小怪和灭团不得重复贡献。战斗总览的「补给与回蓝」中检查来源图标、装备五秒回蓝与实得分列。
 
 ```powershell
 $env:FOREVERLENS_PROFILE = 'full'

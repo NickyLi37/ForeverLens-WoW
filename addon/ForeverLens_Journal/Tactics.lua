@@ -1,7 +1,7 @@
 -- The guide pane: what to remember before the pull, the line for your role
 -- and the mechanics by tag. Bundled text; opening it never reads the meter.
-local _, F = ...
-if not F.active then return end
+local F = ForeverLensCore
+if not F or not F.active then return end
 local T, K, ui = F.T, F.kit, F.ui
 local pane = {}
 F.guidePane = pane

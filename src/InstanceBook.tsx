@@ -1,4 +1,5 @@
 import { EnemyPortrait } from './EnemyPortrait.tsx'
+import { useModules } from './Modules.tsx'
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import {
   Castle,
@@ -184,7 +185,12 @@ function ZoneCard({
 
 export function BossList({ f, all, pick, library, journal, demo }: Props) {
   const en = language()
-  const zones = useMemo(() => instanceDirectory(all), [all])
+  const { guide, loot } = useModules()
+  const hasJournal = guide || loot
+  const zones = useMemo(
+    () => instanceDirectory(all).filter((z) => hasJournal || z.chosen),
+    [all, hasJournal],
+  )
   const name = raidName(f)
   const active = zones.find((z) => z.zone === name)!
   const [show, open] = useState(false)

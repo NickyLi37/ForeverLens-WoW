@@ -14,7 +14,9 @@ local items = {
     [437]={2455,140,180}, [438]={3385,280,360}, [2023]={3827,455,585},
     [2370]={2456,90,150}, [11387]={9144,1,1875},
     [11903]={6149,700,900}, [17530]={13443,900,1500}, [17531]={13444,1350,2250},
+    [21395]={17351,980,1260}, [21396]={17352,560,720},
     [22729]={18253,1440,1760}, [1312702]={282013}, -- 20% of maximum mana
+    [15701]={11952,394,456,"plant"}, [18832]={14894,394,456,"plant"},
     [16666]={12662,900,1500,"rune"}, [27869]={20520,900,1500,"rune"},
     [5405]={5514,375,425,"gem"}, [10052]={5513,550,650,"gem"},
     [10057]={8007,775,925,"gem"}, [10058]={8008,1000,1200,"gem"},
@@ -22,22 +24,39 @@ local items = {
 local gearUses = {[18385]=14152, [15604]=11819}
 local wisdom = {[19742]=12, [19850]=18, [19852]=24, [19853]=30, [19854]=36,
     [25894]=36, [25290]=40, [25918]=40}
-local buffs = {[29166]=20, [23684]=15, [12051]=8, [1299796]=3600, [15604]=10}
+local buffs = {
+    [29166]=20, [23684]=15, [12051]=8, [1299796]=3600, [15604]=10,
+    [16190]=12, [16191]=12, [17354]=12, [17359]=12, [1325257]=12,
+    [5677]=60, [10491]=60, [10493]=60, [10494]=60, [408510]=600,
+}
 for id in pairs(wisdom) do buffs[id]=3600 end
 -- An energize in a log need not raise a player cast event. In particular,
 -- wearing a set never establishes a proc. Missing sources remain unknown.
 local procs = {[450554]=200, [20353]=59}
+local lifeTaps = {[1454]=true, [1455]=true, [1456]=true, [11687]=true, [11688]=true, [11689]=true, [31818]=true}
+local unmeasured = {[31818]=true, [1317007]=true}
 local labels = {
     [17531]=T("特效法力药水","Major Mana Potion"),
     [17530]=T("超强法力药水","Superior Mana Potion"),
     [11903]=T("强效法力药水","Greater Mana Potion"),
+    [21395]=T("特效法力合剂","Major Mana Draught"),
+    [21396]=T("超强法力合剂","Superior Mana Draught"),
+    [15701]=T("夜龙之息","Night Dragon's Breath"),
+    [18832]=T("百合根","Lily Root"),
     [16666]=T("恶魔符文","Demonic Rune"), [27869]=T("黑暗符文","Dark Rune"),
     [10058]=T("法力红宝石","Mana Ruby"), [450554]=T("刹那洞见","Sudden Insight"),
+    [1317007]=T("圣光连祷","Litany of Light"), [31818]=T("生命分流","Life Tap"),
+    [408510]=T("水之护盾","Water Shield"),
+    [16190]=T("法力之潮","Mana Tide"), [16191]=T("法力之潮","Mana Tide"),
+    [17354]=T("法力之潮","Mana Tide"), [17359]=T("法力之潮","Mana Tide"), [1325257]=T("法力之潮","Mana Tide"),
+    [5677]=T("法力之泉","Mana Spring"), [10491]=T("法力之泉","Mana Spring"),
+    [10493]=T("法力之泉","Mana Spring"), [10494]=T("法力之泉","Mana Spring"),
     [29166]=T("激活","Innervate"), [23684]=T("蓝龙光环","Aura of the Blue Dragon"),
     [12051]=T("唤醒","Evocation"), [20353]=T("智慧审判","Judgement of Wisdom"),
     [25894]=T("强效智慧祝福","Greater Blessing of Wisdom"), [19854]=T("智慧祝福","Blessing of Wisdom"),
 }
 function M.label(row, fight)
+    if row.items then return T("开战装备 · 每 5 秒回蓝","Opening gear · MP5") end
     if row.mp5 then return F.text(call(C_Item and C_Item.GetItemNameByID,row.id)) or ("#"..row.id) end
     if row.id==450554 and fight.set then return T("刹那洞见 · 坚贞 4 件","Sudden Insight · Virtuous 4pc") end
     local itemID = gearUses[row.id] or items[row.id] and items[row.id][1]
@@ -58,7 +77,7 @@ function M.forReport(s)
     if s.demo then return s.personal and s.personal[1] end
     local record = s.id and F.results[s.id]
     for _,fight in ipairs(M.fights) do
-        if (record and fight.record == record) or (s.retry and fight == s.retry.personal) then
+        if (s.personal and fight == s.personal) or (record and fight.record == record) or (s.retry and fight == s.retry.personal) then
             return fight
         end
     end
@@ -68,7 +87,7 @@ function M.openReport()
     if F.demo then F.pages.mana.demoSelf=true
     else
         M.selected=M.forReport(F.current) or M.latest
-        M.auto=true
+        M.auto=M.selected~=nil or M.available()
     end
     F.show("mana")
 end
@@ -83,9 +102,21 @@ local function maximum()
         return num(call(UnitPowerMax, "player", 0))
     end
 end
-function M.available()
+local function playerClass()
     local class = call(UnitClassBase,"player")
-    if class=="ROGUE" or class=="WARRIOR" then return false end
+    if not class and UnitClass then
+        local ok,_,token = pcall(UnitClass,"player")
+        if ok then class=plain(token) end
+    end
+    return class
+end
+function M.noMana(class)
+    class = class or playerClass()
+    return class=="ROGUE" or class=="WARRIOR"
+end
+function M.available()
+    local class = playerClass()
+    if M.noMana(class) then return false end
     if type(UnitPowerMax)~="function" then return class~=nil end
     local max = maximum()
     return not max or max>0 or class=="DRUID"
@@ -109,7 +140,7 @@ local function aura(id)
     local actual = num(F.read(value,"spellId"))
     if actual~=id then return end
     local d, ends = num(F.read(value,"duration")), num(F.read(value,"expirationTime"))
-    if not d or d<=0 or d>buffs[id]+.5 or not ends or ends<=0 then return end
+    if not d or d<=0 or d>buffs[id]*1.5+1 or not ends or ends<=0 then return end
     return ends-d, ends
 end
 function M.prepare()
@@ -121,16 +152,17 @@ function M.prepare()
     end
 end
 local function equipped()
-    local count, dragon, passives = 0,false,{}
+    local count, dragon, stone, passives = 0, false, false, {}
     for slot=1,18 do
         local id = num(call(GetInventoryItemID,"player",slot))
         -- The three variations of set 1675 share the bonus.
         if id and id>=226945 and id<=226968 and slot<13 then count=count+1 end
         if slot>=13 and id==19288 then dragon=true end
+        if slot>=13 and id==13503 then stone=true end
         local mp5 = id and F.manaGear[id]
         if mp5 then passives[#passives+1]={id=id,slot=slot,count=0,mp5=mp5} end
     end
-    return count>=4,dragon,passives
+    return count>=4,dragon,stone,passives
 end
 
 local function source(p,id)
@@ -145,13 +177,17 @@ local function use(p,id,at,bag)
     local item,last=items[id],p.last[id]
     -- A cast and a bag notification can arrive in either order. For
     -- consumables the true cooldown is much longer than this window.
-    if item and last and last.life==p.life and math.abs(at-last.at)<3 then
+    if item and last and math.abs(at-last.at)<3 then
         if last.bag and not bag then last.bag=nil;last.at=at end
         return
     end
+    if id==31818 and last and math.abs(at-last.at)<.5 then return end
     if #p.uses>=512 then p.partial=true;return end
     local low, high = procs[id],procs[id]
-    if item then low,high=item[2],item[3] end
+    if item then
+        low,high=item[2],item[3]
+        if p.stone and not item[4] and high then high=math.ceil(high*1.4) end
+    end
     if id==18385 then low,high=375,625 end -- Robe of the Archmage
     if id==1312702 then
         local n=maximum()
@@ -231,22 +267,27 @@ end
 -- for correcting a merged tick. A listed cost is not a receipt for mana.
 local function fixedCost(id)
     local costs=call(C_Spell and C_Spell.GetSpellPowerCost,id)
-    if type(costs)~="table" or (issecrettable and issecrettable(costs)) or #costs~=1 then return end
+    if type(costs)~="table" or (issecrettable and issecrettable(costs)) then return end
+    if #costs==0 then return 0 end
+    if #costs~=1 then return end
     local entry=F.read(costs,1)
-    if type(entry)~="table" or (issecrettable and issecrettable(entry)) or num(F.read(entry,"type"))~=0 then return end
+    if type(entry)~="table" or (issecrettable and issecrettable(entry)) then return end
+    local kind=num(F.read(entry,"type"))
+    if kind==nil then return end
+    if kind~=0 then return 0 end
     local n=num(F.read(entry,"cost"))
     if n and num(F.read(entry,"minCost"))==n and num(F.read(entry,"costPerSec"))==0
         and num(F.read(entry,"costPercent"))==0 and num(F.read(entry,"requiredAuraID"))==0 then return n end
 end
 local function prepareCast(p,now,id,guid)
-    if p.hidden or p.dead or not guid or not id or items[id] or gearUses[id] or procs[id] then return end
+    if p.hidden or p.dead or not guid or not id or items[id] or gearUses[id] or procs[id] or lifeTaps[id] or unmeasured[id] then return end
     -- Keep a few overlapping requests (queue, instant casts). The success
     -- event, never a sent/failed spell by itself, establishes the timestamp.
     p.preIndex=p.preIndex%8+1
     p.pre[p.preIndex]={at=now,id=id,guid=guid,cost=fixedCost(id)}
 end
 local function spending(p,now,id,guid)
-    if p.hidden or p.dead or items[id] or gearUses[id] or procs[id] or id==23684 then return end
+    if p.hidden or p.dead or items[id] or gearUses[id] or procs[id] or lifeTaps[id] or unmeasured[id] or id==23684 or id==29166 or id==12051 then return end
     local cost
     if guid then
         for i=1,8 do
@@ -303,7 +344,7 @@ local function netRise(p,u)
         -- accounted for and neither a cap nor another debit confounds it.
         if found.cap or found.delta>=u.low or found.delta+charge<u.low or found.delta+charge>u.high then return end
         for _,change in ipairs(p.changes) do
-            if math.abs(change.at-found.at)<=.4 and change.delta<0 then return end
+            if change.life==u.life and math.abs(change.at-found.at)<=.4 and change.delta<0 then return end
         end
     elseif found.delta<u.low and not found.cap then return end
     found.matched=true
@@ -375,7 +416,7 @@ local function readBuffs(p,now)
     end
 end
 local function spiritRate(n) return math.min(n/4,6.25+n/8) end
-local function spiritEffect(id) return id~=15604 and not wisdom[id] end
+local function spiritEffect(id) return id==29166 or id==23684 or id==12051 end
 local function windows(p)
     for _,w in ipairs(p.windows) do
         local a,b=math.max(w.first,p.start),math.min(w.stop,p.stop)
@@ -410,7 +451,7 @@ local function windows(p)
                 s.high=(s.high or 0)+math.ceil(seconds/5)*each
             end
             for _,v in ipairs(p.windows) do
-                if w~=v and a<v.stop and v.first<b and
+                if w~=v and w.id~=v.id and math.min(b,v.stop)-math.max(a,v.first)>.5 and
                     (wisdom[w.id] and wisdom[v.id] or spiritEffect(w.id) and spiritEffect(v.id)) then
                     s.overlap=true
                 end
@@ -446,7 +487,13 @@ local function publish(p)
         if s.low then s.low,s.high=math.floor(s.low+.5),math.floor(s.high+.5) end
         report.rows[#report.rows+1]=s
     end
-    for _,item in ipairs(p.passives) do report.rows[#report.rows+1]=item end
+    if #p.passives >= 2 then
+        local total = 0
+        for _,item in ipairs(p.passives) do total = total + item.mp5 end
+        report.rows[#report.rows+1] = {id=p.passives[1].id, slot=0, count=0, mp5=total, items=p.passives}
+    else
+        for _,item in ipairs(p.passives) do report.rows[#report.rows+1]=item end
+    end
     table.sort(report.rows,function(a,b)
         if a.mp5 or b.mp5 then
             if a.mp5 and b.mp5 then return a.slot<b.slot end
@@ -492,7 +539,7 @@ function M.begin(encounter)
     local p={start=now, encounter=encounter.encounter, name=encounter.name, clock=F.text(call(date,"%H:%M:%S")),
         life=1, rise=0, matched=0, pre={}, preIndex=0, spending={},
         max=maximum(), bags={}, losses={}, uses={}, last={}, seen={}, seenCount=0, sources={}, changes={}, windows={}, open={}}
-    p.set,p.dragon,p.passives=equipped()
+    p.set,p.dragon,p.stone,p.passives=equipped()
     p.spirit=spirit()
     if not p.spirit and baseline and now-baseline.time<=120 then p.spirit=baseline.value end
     baseline=nil
@@ -511,6 +558,13 @@ function M.finish(outcome)
     p.stop,p.result,p.outcome=outcome.finished,outcome.result,outcome
     power(p,p.stop)
     bags(p,p.stop)
+    -- The client can send a start/end pair on the same frame. A real
+    -- segment, a cast, an item, a power change or a death keeps a short
+    -- attempt. Existing gear and pre-pull buffs alone are not activity.
+    if outcome.result=="wipe" and outcome.duration<=.05 and not outcome.segment
+        and not p.acted and not p.death and #p.uses==0 and #p.changes==0 then
+        return false
+    end
     pending=p
 end
 function M.settle()
@@ -538,7 +592,7 @@ events:SetScript("OnEvent",function(_,event,unit,a,b,c)
     if event=="BAG_UPDATE_COOLDOWN" then cooldowns(p,now);return end
     if event=="PLAYER_DEAD" then
         for id in pairs(p.open) do close(p,id,now) end
-        p.sent,p.death,p.dead,p.lastPower=nil,now,true,nil
+        p.innervates,p.death,p.dead,p.lastPower=nil,now,true,nil
         p.pre,p.life={},p.life+1
         return
     elseif event=="PLAYER_ALIVE" or event=="PLAYER_UNGHOST" then
@@ -560,34 +614,45 @@ events:SetScript("OnEvent",function(_,event,unit,a,b,c)
     elseif event=="UNIT_SPELLCAST_SENT" then
         power(p,now)
         prepareCast(p,now,num(c),F.text(b))
-        p.sent=nil
         if num(c)==29166 then
-            local target, guid = F.text(a),F.text(b)
-            if target and guid and (target==F.text(call(UnitName,"player")) or
-                target==F.text(call(GetUnitName,"player",true))) then
-                p.sent={guid=guid,at=now}
+            local guid = F.text(b)
+            local secretTarget = issecretvalue and issecretvalue(a)
+            local target = not secretTarget and F.text(a) or nil
+            if guid and not secretTarget and (target == nil or target == F.text(call(UnitName,"player"))
+                or target == F.text(call(GetUnitName,"player",true))) then
+                p.innervates = p.innervates or {}
+                p.innervateIndex = (p.innervateIndex or 0) % 4 + 1
+                p.innervates[p.innervateIndex] = {guid=guid, at=now}
             end
         end
     elseif event=="UNIT_SPELLCAST_CHANNEL_STOP" then
         if num(b)==12051 then close(p,12051,now) end
     elseif event=="UNIT_SPELLCAST_SUCCEEDED" then
+        p.acted=true
         local id, guid=num(b),F.text(a)
         power(p,now)
         spending(p,now,id,guid)
-        if not id or not (items[id] or procs[id] or gearUses[id] or id==29166 or id==12051 or id==23684) then return end
+        if not id or not (items[id] or procs[id] or gearUses[id] or lifeTaps[id] or unmeasured[id] or id==29166 or id==12051 or id==23684) then return end
         if guid then
             local key=guid..":"..id
             if p.seen[key] then return end
             if p.seenCount>=768 then p.partial=true;return end
             p.seen[key],p.seenCount=true,p.seenCount+1
         end
-        if items[id] or procs[id] or id==18385 then use(p,id,now)
+        if lifeTaps[id] then use(p,31818,now)
+        elseif items[id] or procs[id] or unmeasured[id] or id==18385 then use(p,id,now)
         elseif id==29166 then
             -- A druid casting Innervate on somebody else gains nothing.
-            if p.sent and p.sent.guid==guid and now-p.sent.at<=3 then
-                window(p,id,now,now+20)
+            if p.innervates then
+                for i=1,4 do
+                    local sent = p.innervates[i]
+                    if sent and sent.guid==guid and now-sent.at<=3 then
+                        window(p,id,now,now+20)
+                        p.innervates[i]=nil
+                        break
+                    end
+                end
             end
-            p.sent=nil
         else window(p,id,now,now+buffs[id]) end
     end
 end)

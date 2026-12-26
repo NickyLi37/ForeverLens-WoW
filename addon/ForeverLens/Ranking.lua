@@ -220,6 +220,6 @@ function ranking.render(v, s, locked)
     end
     K.slide(v.thumb, ui.offset, visible, #rows)
     v.empty:SetText(#rows > 0 and "" or key == "EnemyDamageTaken"
-        and T("游戏未提供这场的怪物承伤，可用桌面端查看日志。","No enemy data for this fight. Check the desktop log.") or K.nothing(data))
+        and T("游戏未提供这场的怪物承伤。","No enemy damage data for this fight.") or K.nothing(data))
     detail(v.detail, s, key, rows[ui.selected], ui.selected, total, rate)
 end

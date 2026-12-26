@@ -43,6 +43,7 @@
   /* Chart strokes */
   --damage-stroke: light-dark(#965008, #f4be69);
   --heal-stroke: light-dark(#006e55, #50d5ab);
+  --mana-stroke: light-dark(#087963, #7be4ca);
   --taken-stroke: light-dark(#b02940, #ff797f);
 
   /* Overlays: the text colour at low strength, glass over a map, and shadows */

@@ -160,9 +160,9 @@ def build():
         shutil.copyfile(setup, folder / setup.name)
         require(digest(folder / setup.name) == info["sha256"], "Setup changed")
         if not args.desktop_only:
-            addon = unpacked / "resources" / "AddOns" / "ForeverLens"
+            addon = unpacked / "resources" / "AddOns"
             archive(folder / f"ForeverLens-Addon-{addon_version}.zip",
-                    {"ForeverLens/" + name: addon / name for name in info["addon"]})
+                    {name: addon / name for name in info["addon"]})
             archive(folder / f"ForeverLens-Offline-{version}.zip", {
                 "ForeverLens.html": Path("dist/ForeverLens.html"),
                 "LICENSE": Path("LICENSE"),

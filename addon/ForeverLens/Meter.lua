@@ -172,14 +172,32 @@ local function creatures(snap, rows)
         if kinds[kind].sure then e.by = kinds[kind].name else e.by = known(e.by) or known(cut(e.by)) end
     end)
 end
+-- A recap or enemy detail may add the realm to a name that the meter gives without.
+local function bareName(name) return name and name:match("^[^%-]+") or name end
 -- In the enemy view Blizzard can return one unit per detail, several
 -- spells for that unit, or only spell totals. Don't count both totals.
 local function contributors(s, row, raw)
-    local members, byName, grouped, skills = {}, {}, {}, {}
+    local members, byName, grouped, skills, bySkill = {}, {}, {}, {}, {}
+    -- A short roster name is usable only if the details contain one
+    -- possible realm. Check all rows before assigning the first hit.
+    local realms = {}
+    for _, spell in list(raw, 500) do
+        local unit = read(spell, "combatSpellDetails")
+        local name = str(read(unit, "unitName"))
+        local short = bareName(name)
+        if name and short ~= name and read(unit,"isPet")~=true and read(unit,"isMob")~=true then
+            if realms[short] == nil then realms[short] = name
+            elseif realms[short] ~= name then realms[short] = false end
+        end
+    end
     for _, member in ipairs(s.stats.DamageDone.rows) do
         local name = member.name
         if name then
+            local short = bareName(name)
             if members[name] == nil then members[name] = member else members[name] = false end
+            if short ~= name then
+                if members[short] == nil then members[short] = member else members[short] = false end
+            end
         end
     end
     for i, spell in list(raw, 500, row) do
@@ -193,12 +211,16 @@ local function contributors(s, row, raw)
         -- their spell totals, without presenting the boss as a player.
         if name and value and value > 0 and (pet or (read(unit,"isMob")~=true and name~=row.name)) then
             local class = str(read(unit, "unitClassFilename"))
-            local key = (pet and "pet:" or "unit:") .. (class or "") .. ":" .. name
+            local short = bareName(name)
+            local member = not pet and members[name] or nil
+            if not member and not pet and realms[short] == name and members[short] and members[short].name == short then
+                member = members[short]
+            end
+            local key = (pet and "pet:" or "unit:") .. (member and member.person or ((class or "") .. ":" .. name))
             local e = byName[key]
             if not e then
-                local member = not pet and members[name]
-                e = {name=name, class=class or (member and member.class), amount=0,
-                    person=member and member.person or nil, mine=member and member.mine,
+                e = {name=member and member.name or name, class=not pet and (class or (member and member.class)) or nil, amount=0,
+                    person=member and member.person or nil, mine=member and member.mine or nil,
                     order=i, contributor=true, pet=pet}
                 grouped[#grouped+1], byName[key] = e, e
             end
@@ -206,8 +228,13 @@ local function contributors(s, row, raw)
         end
         local id = num(read(spell, "spellID"))
         if id and amount and amount > 0 then
-            local label, icon = F.spell(id, nil, id==0)
-            skills[#skills+1] = {name=label, icon=icon, spell=id, amount=amount, order=i}
+            local entry = bySkill[id]
+            if not entry then
+                local label, icon = F.spell(id, nil, id==0)
+                entry = {name=label, icon=icon, spell=id, amount=0, order=i}
+                skills[#skills+1], bySkill[id] = entry, entry
+            end
+            entry.amount = entry.amount + amount
         end
     end
     local entries = #grouped > 0 and grouped or skills

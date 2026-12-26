@@ -16,6 +16,7 @@ local cast = {
 # Fights for the list.
 FIGHTS = ROSTER + """
 F.leaveDemo()
+F.loadModule("guide")
 local raid = F.zones["2981"].guide
 for id = 1, 7 do
     local boss = raid[(id-1) % 4 + 1]

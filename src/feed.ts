@@ -95,6 +95,7 @@ export type RaidSection =
   | 'heal'
   | 'taken'
   | 'enemies'
+  | 'casts'
   | 'mana'
   | 'death'
   | 'interrupt'
@@ -120,13 +121,24 @@ export function combineFiles(books: Book[], updates: Feed[], notebook?: Notebook
   const files = new Map(books.map((b) => [b.file, b]))
   let ready: Fight | undefined
   for (const u of updates) {
-    // The last update of a finished log can be nothing but the time it ended.
-    const known = files.get(u.file)
-    if (known && !u.book.fights.length)
-      files.set(u.file, { ...known, recordings: u.book.recordings, read: u.read ?? known.read })
-    if (u.book.project !== 18 || u.book.version !== 22 || !u.book.fights.length) continue
+    if (u.book.project !== 18 || u.book.version !== 22) continue
     const before = files.get(u.file)
     const old = u.reset ? undefined : before
+    // A historical reread starts at byte zero. Its partial list must not
+    // replace the complete list restored from an archive.
+    const prior = old?.emptyResets
+    const incoming = u.book.emptyResets
+    const emptyResets = prior && prior.length > (incoming?.length ?? 0) ? prior : incoming
+    const metadata = emptyResets ? { emptyResets } : {}
+    const warnings = [...new Set([...(old?.warnings || []), ...u.book.warnings])]
+    // The final batch may contain only a reset or the recording end.
+    if (!u.book.fights.length) {
+      if (old) files.set(u.file, {
+        ...old, ...metadata, warnings, lines: Math.max(old.lines, u.book.lines),
+        recordings: u.book.recordings ?? old.recordings, read: u.read ?? old.read,
+      })
+      continue
+    }
     const prev = old?.fights ?? []
     const byId = new Map(prev.map((f) => [f.id, f]))
     const specs = new Map<string, number>()
@@ -167,11 +179,12 @@ export function combineFiles(books: Book[], updates: Feed[], notebook?: Notebook
     }).sort((a, b) => a.started.localeCompare(b.started))
     const book: Book = {
       ...u.book,
+      ...metadata,
       file: u.file,
       read: u.read ?? before?.read,
       lines: Math.max(old?.lines || 0, u.book.lines),
       fights,
-      warnings: [...new Set([...(old?.warnings || []), ...u.book.warnings])].filter(
+      warnings: warnings.filter(
         (x) => !x.includes('缺少结束标记') || fights.some((f) => f.result === 'partial'),
       ),
     }

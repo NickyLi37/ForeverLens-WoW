@@ -302,9 +302,13 @@ function page.render(p, locked)
     end
     local linked = F.personalMana.forReport(s)
     p.mana:SetShown(s~=nil)
-    p.mana.caption:SetText(linked and T("我的回蓝","My mana") or T("回蓝记录","Mana history"))
-    K.put(p.mana,p,edge-8-p.mana:GetWidth(),11)
-    local room = edge-72-p.mana:GetWidth()
+    local manaText = linked and T("我的回蓝","My mana") or T("回蓝记录","Mana history")
+    local manaWidth = K.measure(manaText, 12)+34
+    K.resize(p.mana, manaWidth, 22)
+    K.put(p.mana.caption, p.mana, 23, 0, manaWidth-29, 22)
+    p.mana.caption:SetText(manaText)
+    K.put(p.mana,p,edge-8-manaWidth,11)
+    local room = edge-72-manaWidth
     p.name:SetShown(s ~= nil)
     p.sub:SetShown(s ~= nil)
     local gaps = ready and not s.demo and K.gaps(s) or nil
@@ -396,12 +400,13 @@ end
 local function check(v, i, title, run)
     local b = K.frame("Frame", v, 24, 0, 460, 30)
     b.dot = K.block(b, 0, 12, 6, 6, "green", "ARTWORK")
-    b.title = K.text(b, 16, 0, 200, 30, title, 13)
-    b.value = K.text(b, 220, 0, 110, 30, "", 12, "muted")
+    b.title = K.elide(K.text(b, 16, 0, 200, 30, title, 13))
+    b.value = K.elide(K.text(b, 220, 0, 110, 30, "", 12, "muted"))
     if i < 3 then K.line(b, 0, 29, 460) end
     if run then
         local label = T("开启","Turn on")
-        local w = K.measure(label, 12)+24
+        local w = math.max(K.measure(label, 12), i==2 and K.measure(T("设置","Settings"),12) or 0)+24
+        if i==2 then b.value:SetWidth(460-w-220-8) end
         b.fix = K.primary(K.button(b, 460-w, 4, w, 22, label, run))
     end
     return b
@@ -428,6 +433,8 @@ function start.create(parent)
     v.checks = {
         check(v, 1, F.text(_G.DAMAGE_METER_LABEL) or T("伤害统计","Damage meter")),
         check(v, 2, T("副本自动记录","Auto logging"), function()
+            local inside, kind = F.zone()
+            if inside and not F.autoFor(kind) and F.db.auto then F.open("settings"); return end
             if not F.db.autoParty and not F.db.autoRaid then F.open("settings"); return end
             if not F.db.auto then F.db.auto = true end
             F.syncLog(true)
@@ -465,7 +472,7 @@ function start.render(v, s, locked)
     v.reload:SetShown((unavailable or s) and not locked and true or false)
     v.try:SetShown(not F.demo and not s and not locked)
     v.mana:SetShown(not s)
-    v.guide:SetShown(F.db.guide and (not s or locked))
+    v.guide:SetShown(F.moduleEnabled("guide") and (not s or locked))
     for _, b in ipairs({v.browse, v.segment}) do K.can(b, not locked) end
     local x = 24
     for _, b in ipairs({v.segment, v.browse, v.reload, v.try, v.mana, v.guide}) do
@@ -480,9 +487,17 @@ function start.render(v, s, locked)
     K.fade(v.shade, "panel", 1, 0)
     local logging = F.logging()
     paintCheck(v.checks[1], not unavailable, unavailable and T("不可用","Unavailable") or T("已开启","On"))
-    paintCheck(v.checks[2], F.hasAuto() and not K.resumable() and true or false,
-        not F.hasAuto() and T("未开启","Off") or K.resumable() and T("已暂停记录","Log paused")
-        or logging and T("记录中","Recording") or T("已开启","On"))
+    local inside, kind = F.zone()
+    local enabled = F.hasAuto() and (not inside or F.autoFor(kind))
+    local auto = v.checks[2]
+    auto.title:SetText(F.db.auto and F.db.autoParty and F.db.autoRaid and T("副本自动记录","Auto logging") or F.logScope())
+    local value = logging and T("记录中","Recording") or F.logLabel()
+    local needsAction = not enabled or K.resumable()
+    local good
+    if logging then good=true elseif needsAction then good=false end
+    paintCheck(auto, good, value)
+    auto.fix:SetShown(needsAction and true or false)
+    auto.fix.caption:SetText(F.db.auto and not enabled and T("设置","Settings") or T("开启","Turn on"))
     -- The client's setting, and whether our own running log has it too. The button
     -- cannot change a log the player started, so that one does not count.
     local advanced = F.advancedOn() and (F.advanced() or not F.ownLog)

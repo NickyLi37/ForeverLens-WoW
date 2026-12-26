@@ -127,7 +127,7 @@ test('插件各语种覆盖有效界面字串和客户端目录，生成结果�
   for (const key of Object.keys(mx)) assert.ok(keys.has(key), key)
   const lua = await localeLua()
   assert.equal(lua, await readFile('addon/ForeverLens/Locales.lua','utf8'))
-  const guide = await readFile('addon/ForeverLens/Guides.lua','utf8')
+  const guide = await readFile('addon/ForeverLens_Journal/Guides.lua','utf8')
   assert.equal(guide, guideLua(catalog.map((c) => c.encounter), guides, guideDate) + (await tacticsLua()))
 })
 

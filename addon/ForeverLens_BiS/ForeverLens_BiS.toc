@@ -1,0 +1,22 @@
+## Interface: 16001, 16002
+## AllowLoadGameType: camelot
+## ExcludeLoadGameType: standard, classic
+## Title: |cfff4c47aForeverLens|r - BiS Gear & Talents
+## Title-zhCN: |cfff4c47a无限战纪|r - BiS 配装与推荐天赋
+## Title-zhTW: |cfff4c47a無限戰紀|r - BiS 配裝與推薦天賦
+## Notes: On-demand BiS gear, 3D dressing room and talent builds for ForeverLens. Disable in AddOns if you only want reports and logging.
+## Notes-zhCN: 无限战纪按需加载模块：BiS 配装、3D 试穿与推荐天赋。如只需复盘和自动日志，可在插件列表取消勾选。
+## Notes-zhTW: 無限戰紀按需載入模組：BiS 配裝、3D 試穿與推薦天賦。如只需複盤與自動紀錄，可在插件列表取消勾選。
+## Author: ForeverLens contributors
+## Version: 1.5.1
+## Dependencies: ForeverLens
+## LoadOnDemand: 1
+## IconTexture: Interface\AddOns\ForeverLens\Mark
+
+BestData.lua
+BiSTips.lua
+TalentData.lua
+GearCN.lua
+GearTW.lua
+GearEN.lua
+Best.lua

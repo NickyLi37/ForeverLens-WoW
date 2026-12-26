@@ -13,6 +13,38 @@ Enum = {DamageMeterType={DamageDone=0,HealingDone=2,Absorbs=4,Interrupts=5,Dispe
     AddOnRestrictionType={Combat=1,Encounter=2}}
 WOW_PROJECT_CAMELOT = 18
 UISpecialFrames, SlashCmdList = {}, {}
+DisabledAddOns, LoadedAddOns = {}, {}
+local function addonExists(name)
+    return name == "ForeverLens" or name == "ForeverLens_Journal" or name == "ForeverLens_BiS"
+end
+local function isAddOnLoaded(name)
+    if name == "ForeverLens" then return true end
+    return LoadedAddOns[name] == true
+end
+local function addOnEnableState(name)
+    if not addonExists(name) or DisabledAddOns[name] then return 0 end
+    return 2
+end
+local function loadAddOn(name)
+    if isAddOnLoaded(name) then return true end
+    if not addonExists(name) then return false, "MISSING" end
+    if DisabledAddOns[name] then return false, "DISABLED" end
+    if SubAddonLoader then
+        SubAddonLoader(name)
+        LoadedAddOns[name] = true
+        return true
+    end
+    return false, "MISSING"
+end
+C_AddOns = {
+    IsAddOnLoaded = isAddOnLoaded,
+    DoesAddOnExist = addonExists,
+    GetAddOnEnableState = function(name) return addOnEnableState(name) end,
+    LoadAddOn = loadAddOn,
+}
+IsAddOnLoaded = isAddOnLoaded
+GetAddOnEnableState = function(_, name) return addOnEnableState(name) end
+LoadAddOn = loadAddOn
 RAID_CLASS_COLORS = {MAGE={r=.25,g=.78,b=.92},PRIEST={r=1,g=1,b=1},WARRIOR={r=.78,g=.61,b=.43},
   DRUID={r=1,g=.49,b=.04},ROGUE={r=1,g=.96,b=.41},HUNTER={r=.67,g=.83,b=.45}}
 function print(msg) Chats[#Chats+1] = msg end

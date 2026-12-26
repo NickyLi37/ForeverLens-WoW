@@ -529,10 +529,12 @@ export function HomeSearch({
     () =>
       text.trim()
         ? homeSearch(data, text).filter((hit) => guide || loot || hit.chosen)
-        : [...data.raids, ...data.dungeons.slice(0, 3)].map((zone) => ({
-            zone,
-            chosen: zone.chosen,
-          })),
+        : [...data.raids, ...data.dungeons.slice(0, 3)]
+            .filter((zone) => guide || loot || zone.chosen)
+            .map((zone) => ({
+              zone,
+              chosen: zone.chosen,
+            })),
     [text, data, guide, loot],
   )
   const at = Math.max(0, Math.min(hits.length - 1, index))

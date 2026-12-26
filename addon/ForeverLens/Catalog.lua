@@ -321,6 +321,206 @@ register("389", 2732, 11517, T("奥格弗林特", "Oggleflint"), nil, 241, "奥�
 register("389", 2733, 11520, T("饥饿者塔拉加曼", "Taragaman the Hungerer"), nil, 242, "饥饿者塔拉加曼", "Taragaman the Hungerer")
 register("389", 2734, 11518, T("祈求者耶戈什", "Jergosh the Invoker"), nil, 243, "祈求者耶戈什", "Jergosh the Invoker")
 register("389", 2735, 11519, T("巴扎兰", "Bazzalan"), nil, 244, "巴扎兰", "Bazzalan")
+if F.zh or F.locale == "enUS" then
+    encounters[3491].advice = {
+        [1304936]=T("风暴一起就往外跑，别等读条。砸完再回位，坦克把首领带到干净地面。", "Run out as soon as the Squall starts, not when the cast appears. Return after it lands; tanks move the boss to clean floor."),
+        [1302882]=T("背对首领持续外跑，正常移速即可跑赢吸力。注意绕开地上的旧积雪。", "Keep running away from the boss; normal run speed beats the pull. Steer clear of old Snowdrift patches."),
+        [1302770]=T("读条结束后离开原地 5 码。平时别扎堆，别让雪球落进人群。", "Once the cast finishes, move 5 yards off that spot. Stay spread so the snowball never lands on a group."),
+        [1302987]=T("被点的人躲不掉，只能靠散开 5 码不连带别人。治疗保持全团血线。", "The target cannot dodge it. Stay 5 yards apart so it never splashes, and keep the whole raid topped."),
+        [1302623]=T("两个坦克轮流拉，层数高的一方交出去。高层时猛击读条就开减伤。", "Two tanks alternate; the one with more stacks hands the boss over. At high stacks use a defensive on the Rime Slam cast."),
+        [1311628]=T("治疗边跑边刷全团。远程和治疗可以跑出范围不吃，但会断输出和治疗距离。", "Healers raid-heal on the move. Ranged and healers can leave the area to avoid it, at the cost of damage and healing range."),
+        [1305338]=T("坦克贴墙拉，每次砸完沿墙换到干净地面，把场中留给远程散开。", "Tank along the wall and shift to clean floor after each smash, leaving the middle free for ranged to spread."),
+    }
+    encounters[3483].advice = {
+        [1311134]=T("中了就离人 8 码全力打。它没有持续时间，也驱散不掉，扛不住了去踩绿水清层。", "Move 8 yards from everyone and go all out. It has no duration and cannot be dispelled; step into a green pool when the damage gets too high."),
+        [1293604]=T("坦克始终贴着井。坦克倒了或被迫离开时，最近的近战立刻补位。", "The tank never leaves the Well. If the tank dies or has to move, the nearest melee steps in at once."),
+        [1311670]=T("层数高了及时去踩水。每滩绿水通常仅供一人清层，别把几只腐化之泪全杀在同一点。", "Step in when your stacks climb too high. Each pool only clears one player, so spread the Corrupted Tears out as you kill them."),
+        [1293569]=T("读条前把高层队友血线抬满，残血及时交自保或喝药。堆冰霜抗性可明显减伤。", "Top high-stack players before it lands and use defensives or potions if low. Frost Resistance helps reduce the hit."),
+        [1293400]=T("坦克第一时间接住，输出顺劈击杀，按近战、远程分开位置杀。", "The tank picks them up at once. Cleave them down and kill them in separate spots for melee and ranged."),
+        [1293599]=T("治疗随时准备补坦。腐化之泪在身上时把坦克血线抬高，必要时开减伤或喝药。", "Healers stay ready to spot-heal the tank. Keep the tank high while Tears are on him and use a defensive or a potion if needed."),
+    }
+    encounters[3484].advice = {
+        [1322304]=T("当前坦背靠墙。两坦一人一下轮流接（第 1、3 下同一人），另一坦立刻嘲讽。其他人不站正面。", "Active tank keeps his back to the wall. Tanks alternate every hit (the same tank takes 1 and 3) and the other taunts at once. Nobody else stands in front."),
+        [1303673]=T("身上有层数就别接下一发。接第 3 下前看第 1 下的层数掉了没有，没掉就开减伤，治疗预读。", "Never take the next Breaker with a stack on you. Before the third, check that the stack from the first has dropped; if it has not, use a defensive and have healers pre-cast."),
+        [1305867]=T("第一发后马上群刷，第二发前全团回满。残血的人开自保或喝药。", "Raid-heal right after the first pulse so everyone is full before the second. Low players use a defensive or a potion."),
+        [1306262]=T("水晶一出，坦克沿墙把首领朝约定方向带开，全团跟着走。场地用完就是软狂暴。", "When one appears, the tank drags the boss along the wall in the agreed direction and the raid follows. Running out of floor is the soft enrage."),
+        [1304518]=T("读条时提前准备转场，注意别站在小水晶飞向首领的路径上，避免被途经的水晶擦伤。", "Prepare to relocate during the cast and stay out of the small crystals' flight paths toward the boss."),
+        [1305127]=T("第三下击退完别回原位，直接去下一个位置，然后准备接两发晶簇脉冲。", "After the third knockback do not walk back to the old spot. Move on to the next position and get ready for two Geode Pulses."),
+    }
+    encounters[3489].advice = {
+        [1292328]=T("先群刷抬血，再解毒，先解残血和脆皮。能解毒的输出也帮忙。", "Raid-heal first, then cure the poison, lowest and squishiest players first. Damage dealers who can cure poison help."),
+        [1308207]=T("被点的人绕着阿拉克丝跑，全程给卡利斯挂减速。凝视快到时间时，她身边别留人。", "The target runs circles around Arrax while Khalith is kept slowed the whole time. Clear away from her as each Fixate runs out."),
+        [1308194]=T("所有人转火蛛网救人。救完立刻从卡利斯身边散开，她马上凝视下一个。", "Everyone switches to the web to free them. Then get away from Khalith at once, because she fixates a new target immediately."),
+        [1308190]=T("别被追上，减速不断，沿内圈跑，别踩蛛网。有解除昏迷的技能可以解掉再跑开。", "Do not get caught: keep the slow up, run the inner ring and stay off the webs. A stun-break ends it so you can run again."),
+        [1292327]=T("读条时开减伤。它可能和毁灭凋零撞在一起，治疗提前给坦克预读。", "Use a defensive during the cast. It can line up with Ruinous Blight, so healers pre-cast on the tank."),
+        [1311115]=T("两只血量压齐同时击杀最稳。若来不及同时打死，优先收掉阿拉克丝更容易处理。", "Keep both health bars even and kill them together. If one must die first, finishing Arrax first is safer to handle."),
+        [1310530]=T("阿拉克丝拉在房间中间，风筝走内圈。被凝视的人尤其不能踩网。", "Tank Arrax in the middle of the room and kite on the inner ring. The Fixate target above all must stay off the webs."),
+    }
+    encounters[3486].advice = {
+        [1302496]=T("压到 30% 前先清掉火焰和轻风图腾。四种同时在场时开爆发，仍按火焰、轻风、水之、大地点。", "Kill Fire and Wind Totems before pushing to 30%. With all four up, use cooldowns and still go Fire, Wind, Water, Earth."),
+        [1298920]=T("图腾里第一个点掉。它活着的时候治疗抬全团。", "First totem to die. Healers keep the whole raid up while it lives."),
+        [1298962]=T("第二个点掉轻风图腾。层数高时坦克开减伤，治疗盯坦。", "The Wind Totem dies second. At high stacks the tank uses a defensive and healers focus the tank."),
+        [1301177]=T("选中名叫怒涛碾压的水泡，用单体技能打破。治疗和近战被关最优先。", "Target the bubble (the unit is named Crushing Waters) and break it with single-target attacks. Healers and melee come out first."),
+        [1302131]=T("全程保持至少 5 码分散站位，跑去打破水泡救人时也别扎堆。", "Stay at least 5 yards apart throughout the fight, and avoid clumping up when moving in to break bubbles."),
+        [1299020]=T("坦克接住小怪，别让它们打治疗。图腾排最后打，但拖得越久小怪越多。", "The tank picks the adds up before they reach healers. The totem is last in the order, but the adds keep piling up while it lives."),
+        [1298801]=T("图腾一出立刻转火，顺序：火焰、轻风、水之、大地。爆发留给图腾。", "Switch as soon as totems appear, in the order Fire, Wind, Water, Earth. Burst belongs on totems."),
+    }
+    encounters[3485].advice = {
+        [1292375]=T("用定身、减速、昏迷或恐惧拦住，再打到半血解控（别挂持续伤害）。每边安排一人站最远当引诱目标。", "Root, slow, stun, or fear them and damage them to half health to break the charm (no DoTs). Assign one bait player farthest from each boss."),
+        [1292465]=T("一坦一个首领，全程稳住仇恨。按间隔提前开减伤，治疗一直把坦克抬满。坦克危险时叫外部减伤。", "One tank per boss, holding threat all fight. Use defensives ahead of time and keep both tanks topped up; call for an external when a tank is low."),
+        [1292397]=T("被点立刻离开人群，6 秒内跑到墙边，离队友 15 码以上再炸。水池沿墙依次排开，别留在场地中间。", "Leave the group at once and reach the wall within 6 sec, at least 15 yards from anyone. Line the pools up along the wall, never in the middle of the room."),
+        [1292412]=T("别站别穿。墙边被水占满后，两个坦克一起把首领往干净处挪，仍保持 30 码以上间距。", "Never stand in or run through it. When the wall fills up, both tanks move their bosses to clean floor together, still over 30 yards apart."),
+        [1293180]=T("两个首领相距 30 码以上，团队只站一个首领身边，只吃一边的新星。读条时提前抬血。", "Keep the bosses over 30 yards apart and the raid at one of them, so it only takes one nova. Pre-heal during the cast."),
+    }
+    encounters[3487].advice = {
+        [1295752]=T("轮到的组出三个人站到球和坦克之间各撞一下。第四个人挡了没用，只多一个易伤。坦克后退留出位置。", "Three players from the group on duty stand between the orb and the tank. A fourth soaker changes nothing and only gains the debuff. The tank steps back to make room."),
+        [1298674]=T("两组轮流挡球，带易伤的人离开球的飞行路线。减益没掉之前不要再挡。", "Two groups take orbs in turn; anyone with the debuff stays out of the orb's path and does not soak again until it has expired."),
+        [1296945]=T("第二个球后全团先回场地中间，看清他落在哪面墙，一起跑向对面墙。别穿过影像，别踩水，冲击停了再回中间。", "After the second orb gather in the middle, see which wall he lands on and run together to the opposite wall. Never cross between images or stand in pools; return to the middle once the blasts stop."),
+        [1295636]=T("离每个影像 8 码以上，影像闪到身边立刻走开。不要打影像。坦克把首领带到离影像远的位置。", "Stay 8 yards from every image and walk away at once when one blinks to you. Do not attack them. Tanks keep the boss clear of the images."),
+        [1296873]=T("被点的人立刻离开人群 5 码以上，站到效果结束。治疗单体跟上。", "The marked player moves at least 5 yards from everyone and stays out until it ends. Healers spot heal them."),
+        [1297966]=T("快到 10% 时先把全团血抬满，离开水池和影像再压血线。昏迷期间什么都做不了。", "Near 10%, top the raid and get clear of pools and images before pushing him over. Nothing can be done during the stun."),
+    }
+    encounters[3490].advice = {
+        [1295565]=T("爆发留到这里，全团立刻转火化身，副坦接住，别打复仇之魂。化身死后索尼娅昏迷 10 秒并多承受 15% 伤害，趁机收尾。", "Save cooldowns for it: everyone switches at once, the second tank picks it up, ignore the spirits. When it dies Sonya is stunned for 10 sec and takes 15% more damage: finish her."),
+        [1292753]=T("坦克背靠墙站，身后别留暗影之池。暗影打击一中另一坦立刻嘲讽，带减益的坦克等 14 秒结束再接。", "Tank with your back to a wall and no Shadow Pool behind you. The other tank taunts the instant Shadow Strike lands; the debuffed tank waits out the 14 sec before taking her back."),
+        [1292989]=T("全团在外圈标记处集合引她，她一出现就同向离开 10 码再集合，共三次。暗影之池不消失，下次天黑换下一个标记。", "Stack on an outer-ring marker to bait her; when she appears everyone moves the same way out of 10 yards, then restacks, three times. Shadow Pools never fade: use the next marker for the next darkness."),
+        [1295482]=T("跑位时看清脚下绕开符文，别重叠走位。陷阱偶尔会刷在墙根或柱子边，尽量别贴墙贴柱。", "Watch the floor and route around runes without stacking on teammates. Avoid hugging walls or pillars where traps can clip out of sight."),
+        [1308915]=T("被点名者把光线带往空地，切勿横穿人群。绕到柱子后卡视野可以甩掉光线。", "Lead the beam into open ground without sweeping allies. Breaking line of sight behind a pillar drops the beam."),
+        [1292467]=T("亮着的时候所有非近战互相散开，她闪到你旁边的人身上就走开。治疗盯住流血的人。", "While the room is lit, everyone outside melee stays spread and steps away if she blinks to a neighbour. Healers keep the bleeding players up."),
+    }
+    encounters[3488].advice = {
+        [1296016]=T("中了立刻离开人群 3 码以上，站定喊解诅咒。提前指定解诅咒的人，10 秒内必须解掉。", "Step at least 3 yards from everyone at once, stop and call for the curse removal. Assign the removers before the pull: it must be gone within 10 sec."),
+        [1295903]=T("近战、远程分两组，轮流站到正面标记处一起分摊，另一组和带印记的人离开正面。坦克不能单吃。", "Split into melee and ranged groups that take turns stacking on the frontal marker; the other group and marked players stay out of the front. The tank must never take it alone."),
+        [1295719]=T("火雨一落地全团同方向走出去，出了火再回正面分摊。火焰抗性有用。", "As it lands everyone steps out the same way, then returns to the front for the next soak. Fire resistance helps."),
+        [1295767]=T("中了马上离队往场边走，别穿过人群，把火和地狱火留在边上。所有人离地狱火 10 码以上。", "Leave the group at once and walk to the edge without crossing the raid, so the flames and the Infernal stay there. Everyone keeps 10 yards from each Infernal."),
+        [1295984]=T("指定的人处理小怪，其余人不离开首领。恶魔卫士连续昏迷打死。对首领放邪能灌注的怪立刻杀：它让首领减伤 15% 并持续回血。", "Only the assigned players take the adds; the rest stay on the boss. Chain-stun the Felguard. Kill at once any add casting Fel Infusion: the boss takes 15% less damage and keeps healing."),
+        [1296422]=T("别把小鬼带进人群，小鬼闪到身边就离开 10 码。聚在一起时用范围昏迷和范围伤害清掉。", "Keep imps out of the group and move 10 yards away when one blinks next to you. When they are bunched, use area stuns and area damage to clear them."),
+        [1295981]=T("坦克减伤留到这里，治疗在塌方读条时抬满全团。不再清小怪，所有爆发和炸药打首领。", "Tank defensives go here and healers top the raid during the Cave In cast. Stop killing adds: every cooldown and explosive goes into the boss."),
+    }
+    encounters[3337].advice = {
+        [1250387]=T("被点的人各自跑到空地，离人群和其他被点的人 10 码以上，炸完再回来。", "Marked players each run to open ground, more than 10 yards from the raid and from the other marked players, and return after the blast."),
+        [1250381]=T("立刻驱散魔法，先解同时被苍穹之怒点名的人，再解其他人。", "Dispel Magic at once, starting with anyone who is also marked by Heaven's Wrath, then the rest."),
+        [1250494]=T("主坦把首领背对人群并固定朝向，其他人只站侧后。挥砍前把主坦血量抬满。", "The main tank faces him away from the raid and holds that facing; everyone else stays to the side or behind. Top the tank before each cast."),
+        [1250316]=T("副坦全部接住并聚到首领身边，全团顺劈和范围技能清掉，别拖到下一波。", "The off-tank picks them all up and gathers them on the boss. The raid cleaves and AoEs them down before the next wave."),
+        [1330887]=T("治疗持续照看近战组。近战血量危险就停手或改打树人，等血抬起来再打。", "Healers keep steady healing on the melee group. Melee at dangerous health stop attacking or hit treants until healed."),
+    }
+    encounters[3338].advice = {
+        [1315307]=T("读条一出就去找，谁先发现就用标记报点。输出全部转火打掉，再回首领。", "Start searching as the cast begins. Whoever finds it calls the nearest marker; all damage dealers kill it, then return to the boss."),
+        [1271866]=T("恐魔死得越快掉血越少。治疗在恐魔存活期间用群体治疗抬住团血。", "The faster the Horror dies, the less the raid loses. Healers use group healing for as long as one is alive."),
+        [1289927]=T("恐魔刷在首领附近时，坦克先把首领拉开 30 码以上，输出再开打。", "If a Horror spawns near the boss, the tank drags the boss more than 30 yards away before damage dealers commit."),
+        [1306438]=T("背靠石头或树缩短击退距离。被击退的坦克立刻嘲讽拉回。首领转向别人时由浓雾潜伏者坦克接手。", "Stand with your back to a rock or tree to shorten the knockback. The hit tank taunts back at once; if the boss turns elsewhere, the Foglurker tank takes him."),
+        [1271848]=T("迷雾里只看得到 23 码，站到 30 码外就看不见首领：正常站位硬吃，治疗随时把团血抬满。", "The mist limits sight to 23 yards, so from beyond 30 yards you cannot see the boss: take it in normal positions and keep the raid topped up."),
+        [1271816]=T("开打前沿场边放好标记，用标记和信号报恐魔位置。大团始终贴近首领。", "Place markers around the arena before the pull and call the Horror by marker or ping. The raid stays close to the boss."),
+    }
+    encounters[3339].advice = {
+        [1291148]=T("全团立刻全力打盾，爆发留给它。保持分散，躲开飞来的奥术球，治疗抬住团血。", "Everyone burns the shield at once and saves cooldowns for it. Stay spread, dodge the incoming arcane orbs, and healers hold the raid up."),
+        [1291080]=T("任何时候都别站在他正面的直线上。看到读条就横移，别直线后退。坦克让他面向空地。", "Never stand in the line in front of him. Sidestep when the cast starts instead of backing straight up. The tank keeps him facing an empty side."),
+        [1291019]=T("全团保持 10 码间距，别扎堆。他的坦克开减伤，变身结束时准备嘲讽。", "Keep 10 yards between players and never clump. His tank uses a defensive and is ready to taunt as the form ends."),
+        [1290729]=T("立刻驱散魔法，一个都别漏。中了的人先离开人堆。", "Dispel every one at once. Marked players step away from others until it is gone."),
+        [1313152]=T("法师、德鲁伊在 5 秒内解诅咒。已经定身的也要解，别让人定在巨石路线上。", "Mages and druids remove the curse within 5 seconds. Remove the root too if it lands, so nobody is stuck in a boulder's path."),
+        [1313321]=T("中了立刻跑到没人的场边，别堵通道。到空地再驱散，或等 5 秒自己炸。绝不在人群里驱散。", "Run to an empty edge at once and keep it off walkways. Dispel there or let the 5 seconds run out. Never dispel it inside the group."),
+        [1290793]=T("带着首领沿场边走，把火留在没人的一侧。也可由另一坦嘲讽，中烙印的坦克自己把火带走。其他人不踩火。", "Walk the boss along the edge so the fire stays on an empty side, or let the other tank taunt while the branded tank carries the fire away. Nobody stands in the patches."),
+    }
+    encounters[3340].advice = {
+        [1272973]=T("法师、德鲁伊按区域分工，每一个都在到期前解诅咒。解诅咒的人要能覆盖全场。", "Mages and druids split the room and remove every curse before it expires. Decursers must be able to reach the whole raid."),
+        [1272771]=T("目标坦克开减伤、背靠柱子。另一坦在读条时嘲讽接手，别让她转向其他人。", "The target tank uses a defensive with their back to a pillar. The other tank taunts during the cast so she never turns to anyone else."),
+        [1272758]=T("远程和治疗保持 10 码间距。近战分成左右两组、站在最远近战距离，减少连跳。", "Ranged and healers keep 10 yards apart. Melee split into two groups at maximum melee range to cut the chain short."),
+        [1272959]=T("保持 10 码分散，让它每次只砸到一个人。它跳走后坦克把它拉回原位。", "Stay 10 yards apart so each leap catches only one player. Its tank brings it back into position after every leap."),
+        [1272606]=T("脚下出现就走出去，别往人堆里躲。落在近战或坦克身上时，坦克带首领挪开。", "Step out as soon as it lands on you, and not into other players. If it lands on melee or the tanks, the tanks move the boss."),
+        [1272982]=T("只有坦克站它正面，近战站侧后。层数叠高就换坦，两只同场时随充能射击互换即可。", "Only the tank stands in front; melee stay to the side or behind. Swap when stacks climb, or simply swap bosses on each Charged Shot once both are active."),
+        [1307007]=T("远程和治疗站到风暴怨灵 10 码外。近战会持续掉血，治疗要一直照看。", "Ranged and healers stay more than 10 yards from Stormwraith. Melee take steady damage and need constant healing."),
+    }
+    encounters[3341].advice = {
+        [1271351]=T("立刻走出人群到指定的一侧，一出人群马上驱散。星都留在同一侧，别留在大团要走的路上。", "Step out of the group to the assigned side at once and get dispelled as soon as you are clear. Keep all stars on one side, off the path the raid will walk."),
+        [1286114]=T("读条结束全团朝同一方向挪出落点，不折返，也别踩进别人的圈。治疗提前把团血抬满。", "As the cast ends the whole raid steps the same direction out of the markers, never doubling back or into another circle. Healers top everyone up beforehand."),
+        [1270650]=T("另一坦立刻嘲讽。带火的坦克马上离开人群 20 码以上，到位再驱散，然后回来待命。", "The other tank taunts at once. The debuffed tank gets more than 20 yards from the raid, is dispelled there, then returns as the off-tank."),
+        [1293989]=T("读条时就离开中场，15 秒内一直背对中心往外跑，避开场边的幽影虚空和坍缩之星。", "Leave the middle during the cast and keep running outward for the full 15 seconds, steering clear of Umbral Voids and Collapsing Stars near the edge."),
+        [1271352]=T("走到远离大团的场边再驱散，虚空都放在同一侧。驱散后立刻往外走，别被吸回去。", "Walk to an edge far from the raid before the dispel and keep all voids on one side. Step away right after the dispel so it cannot pull you back in."),
+        [1288388]=T("提前抬满团血。注意击退方向，别被推进幽影虚空或坍缩之星。也可以躲到石桥下卡视角。", "Top the raid beforehand and mind the knockback so nobody is pushed into a void or star. Hiding under the stone bridge to break line of sight also works."),
+    }
+    encounters[3342].advice = {
+        [1331089]=T("刷出即减速、昏迷并由坦克风筝，全团优先集火，近战切勿抢仇恨。该效果属于激怒类，猎人可用宁神射击尝试驱散。", "Slow, stun, and have a tank kite it while DPS focus it down; melee must hold threat. It is a Frenzy effect, so Hunters can try Tranquilizing Shot."),
+        [1289916]=T("坦克让首领背对人群。读条时离开他正面，旋风回程时别站在它和首领之间的路线上。", "The tank keeps Minderel facing away from the raid. Leave his front during the cast and stay off the line between the cyclone and the boss while it returns."),
+        [1286043]=T("先解诅咒：能量衰弱 10 秒后爆暗影伤害并降低 25% 伤害。再解毒：绽放每秒自然伤害 30 秒。枯萎只减速 30%，最后祛病。能解的都上。", "Decurse Enfeeble first: after 10 seconds it bursts for Shadow damage and cuts damage dealt by 25%. Then cure Bloom, a 30-second Nature DoT. Wither is only a 30% slow, so it goes last. Everyone helps."),
+        [1331079]=T("解不掉，只能硬抬。治疗给 7 个目标都挂上持续治疗，血线低的先加。", "It cannot be removed, only healed through. Healers put heal-over-time effects on all 7 targets and take the lowest ones first."),
+        [1300821]=T("光束一落就走开，坦克把女猎手挪离近战。身上的效果是魔法，牧师、圣骑士尽快驱散，层数高的先解。", "Step out as soon as a beam lands; the tank moves the Huntress off melee. Priests and Paladins dispel the effect, highest stacks first."),
+        [1288561]=T("每次精灵之火后另一个坦克嘲讽接首领，带减益的坦克去管小怪，25 秒过了再换回。", "The other tank taunts the boss after every Faerie Fire. The debuffed tank handles adds and trades back once the 25 seconds are up."),
+        [1306794]=T("读条时全员退到 12 码外，输出转火另一只女猎手。15 秒结束坦克马上把她接回，两只继续分开拉。", "Everyone moves out of 12 yards during the cast and DPS swap to the other Huntress. When the 15 seconds end, her tank picks her up again and keeps the two apart."),
+        [1307882]=T("远程站后排两侧，刷出来就点掉，别让奶熊白奶。二阶段由坦克接住他们。", "Ranged stand at the back on both sides and kill them as they appear so the bear healing is not wasted. In phase two a tank picks them up."),
+    }
+    encounters[3343].advice = {
+        [1285990]=T("他的鸟出现在场边哪一侧，风就从哪边来，朝那侧逆风跑，身后留足空间。站在已触发陷阱的冰面上被推得更少。", "His bird appears at the edge the wind will blow from: run toward that side, against the wind, with room behind you. Standing on the ice of a triggered trap reduces the push."),
+        [1288845]=T("箭一落地全团一起挪开，坦克先走，之后起风和躲射击时别退进陷阱。有的团让副坦提前踩一个，留冰面抗风。", "Move off as a group when the arrows land, tank first, and never back into a trap during the wind or Multi-Shot. Some raids have the off-tank trigger one on purpose to leave ice for the wind."),
+        [1288961]=T("全团贴近首领站，他一转身就向两侧横移出锥形，引导结束再回位。站太远来不及出。", "Stand close to the boss, sidestep out of the cone the moment he turns, and return when the channel ends. From far away you cannot get out in time."),
+        [1287976]=T("治疗把中的人立刻抬满，盯到流血结束。带流血的人躲多重射击不能失误。", "Healers top the targets at once and watch them until the bleed ends. Players with the bleed must not get clipped by Multi-Shot."),
+        [1288908]=T("一中就嘲讽换坦，等减益消失再接回。接手的坦克同样让首领背对人群。", "Taunt as soon as it lands and take the boss back only after the debuff expires. The tank taking over also keeps him faced away from the raid."),
+        [1294269]=T("首领始终背对人群，近战站背后。坦克留减伤，治疗这段时间盯坦。", "Keep him faced away from the raid with melee behind him. Tanks keep a defensive ready and healers focus the tank."),
+        [1294273]=T("跟着刺穿护甲换坦，层数自然断掉。治疗补上持续伤害，坦克带点冰霜抗性更稳。", "Swapping on Pierce Armor lets the stacks drop. Healers cover the ticking damage, and some Frost resistance helps the tanks."),
+    }
+    encounters[3344].advice = {
+        [1258747]=T("带着它走到指定祛病区再喊解，别在人群和行进路线上解。地块绕着走，祛病职业看到人到位就解。", "Carry it to the assigned cleanse area, then call for the cleanse. Never cleanse in the group or on the travel path. Walk around patches. Cleansers act as soon as the player is in position."),
+        [1258277]=T("开怪就要有治疗盯住坦克。吐息之后坦克交减伤，治疗提前抬满，层数一高立刻换坦。", "Have a healer on the tank from the first second of the pull. After a breath the tank uses a defensive and healers top them off early. Swap as soon as stacks build."),
+        [1258572]=T("首领始终背对人群，只让当前坦克吃。坦克 1 到 2 层就嘲讽交换，等 30 秒减疗掉了再接回来。", "Keep the boss faced away so only the current tank is hit. Tanks taunt at 1 to 2 stacks and take the boss back once the 30-second debuff has dropped."),
+        [1258973]=T("近战、远程各自抱团，朝约定方向一起小步挪，把蘑菇甩在身后。别散开，别回头，最后一批炸完再回位。", "Melee and ranged each stay stacked and shuffle together in the agreed direction, leaving the mushrooms behind. Don't scatter or double back, and return only after the last ones explode."),
+        [1315458]=T("脚下出蘑菇立刻撤离 5 码以上，等炸完消失再回位。多个蘑菇同时引爆只计一次伤害。", "Step at least 5 yards off any mushroom until it explodes and vanishes. Multiple mushrooms detonating at once only deal a single hit."),
+        [1258753]=T("别踩地块，别反复感染。坦克层数高了吐息会更疼，备一个第三坦克轮换。", "Stay off the patches and avoid getting infected again. Tanks with high stacks take much bigger breaths, so keep a third tank ready to rotate in."),
+    }
+    encounters[3345].advice = {
+        [1263086]=T("读条的 2 秒里先把残血的人抬起来，之后全程刷团血。瘴气马上去洗，水洼马上出来，残血自己交减伤。", "Use the 2-second cast to top up anyone low, then keep raid healing rolling. Don't stack other damage on top: wash Miasma at once, step out of pools, and use a personal defensive when low."),
+        [1298627]=T("马上就近下水，路上别贴人，洗掉就回来。全团平时站在离水不远的位置，下水的路留空。", "Go straight to the nearest water without passing close to others, then come back. Everyone stands a short run from the water and keeps the routes to it open."),
+        [1263129]=T("每咬一口就嘲讽换坦，别让流血续在同一个人身上。被咬的坦克流血期间治疗盯紧。", "Taunt after every bite so the bleed is never refreshed on the same tank. Healers stay on the bitten tank while the bleed runs."),
+        [1263726]=T("分散站，读条时看准落点走开。水洼别放在下水路线和坦克位上，踩到马上出来。", "Stay spread and walk out of the landing spots during the cast. Keep pools away from the water routes and the tank spot, and step out at once if you are in one."),
+        [1287664]=T("爆发留给卡斯里斯现身时，少打一轮是一轮。后面几轮加拉里斯死得更快也更疼，团队减伤往后留。", "Save cooldowns for the Kathris window to cut the number of rounds. Later rounds of Gharalis die faster but hit harder, so hold raid defensives for them."),
+        [1328846]=T("下水仅用于洗掉恶臭瘴气，洗完立刻上岸。沸腾尖啸读条或水面沸腾时暂缓下水。", "Enter the water only to wash off Reeking Miasma and climb right back out. Hold off during Boiling Scream casts or while the water is boiling."),
+        [1287735]=T("她快到 40% 时先把团血抬满，身上的瘴气洗掉，别带着持续伤害进昏迷。", "As she nears 40%, top the raid off and wash off any Miasma so nobody enters the stun with damage ticking on them."),
+    }
+    encounters[3346].advice = {
+        [1269546]=T("固定打断顺序加替补，每一发都断。断完的人报冷却，下一个人提前切好目标等读条。", "Run a fixed kick order with backups and stop every cast. Call your cooldown after kicking; the next player is already on target, waiting for the cast."),
+        [1270427]=T("破碎之魂一出先群晕，再集火，一个都别放过。漏一个就很伤，一次漏几个直接团灭。", "Stun the Fragmented Souls as they spawn, then focus them down and let none through. One leak already hurts badly; several at once is a wipe."),
+        [1269555]=T("立刻跑到远离首领的指定落点，彼此隔开 5 码，但别散太开，方便群晕群杀。昏迷结束马上走出脚下的暗影喷发。", "Run to the assigned drop area far from Kathris and settle 5 yards apart, still close enough for the souls to be stunned and cleaved together. Walk out of the Shadow Vent under you once the stun ends."),
+        [1289435]=T("能解诅咒的职业全部动手，按小队分工，12 秒内全部解掉。解诅咒优先于输出。", "Everyone who can remove curses helps, split by group, and clears all of them within 12 seconds. Decursing comes before damage."),
+        [1269404]=T("下一发读条时易伤还在身上，就让另一个坦克嘲讽接。治疗在读条时把坦克和血少的人抬满。", "If the debuff is still on you when the next bolt is being cast, the other tank taunts. Healers top up the tank and anyone low during the cast."),
+        [1269872]=T("躲不掉，治疗硬抬。别让它和漏掉的尖啸、没解的受折磨的心智叠在一起。越往后越疼，团队减伤留给后面。", "It cannot be avoided, so heal through it. Never let it overlap a missed Shriek or an uncleansed Tortured Mind. It hits harder after each intermission, so hold raid cooldowns for late in the fight."),
+        [1270498]=T("快到血线时坦克先把她拉到场地边，她传送后全团已经离得远。引导期间所有人离开她脚下，全力处理破碎之魂。", "Just before each threshold the tank drags her to the edge, so the raid is already far away when she teleports. Nobody stands on her during the channel; everyone deals with the Fragmented Souls."),
+    }
+    encounters[3347].advice = {
+        [1280634]=T("每次都要断：指定主打断加补断，战士坦克拉她最省事。她的回春术是魔法效果，可以驱散掉。", "Interrupt every cast: an assigned interrupter plus a backup, most easily a Warrior tank on her. Her Rejuvenation is a Magic effect and can be dispelled off the council."),
+        [1289129]=T("中了立刻走出去。大团站在他 40 码外，飓风就只会落在他那一组。他的坦克和治疗随时准备挪位。", "Walk out at once. Keep the main raid more than 40 yards from him so it can only land on his own group; his tank and healers stay ready to move."),
+        [1281765]=T("他的坦克接住树人（圣骑士奉献最方便），他那组用冰霜新星、陷阱控住并 AOE 杀掉，别让树人冲到治疗身上。", "His tank picks the Treants up (a Paladin's Consecration is easiest) while his group holds them with Frost Nova and traps and AoEs them down. Do not let them reach the healers."),
+        [1289128]=T("立刻停手换目标：有树人打树人，没有就打另一名议员。血量共用，打谁都算。", "Stop and switch at once: kill Treants if any are up, otherwise hit another council member. Health is shared, so damage anywhere counts."),
+        [1289144]=T("把贝林拉到柱子后挡住怒吼。每次重殴前血量抬满，减伤轮着开。退熊后他昏迷 10 秒并易伤。", "Tank Baelin behind a pillar to block the roar. Be near full health for each Maul and rotate defensives. After bear form he is stunned for 10 sec and takes extra damage."),
+        [1289238]=T("指定猎人第一时间宁神射击解掉。没解掉时坦克开减伤，治疗加大。", "An assigned Hunter removes it at once with Tranquilizing Shot. If it stays up, the tank uses a defensive and healers step up."),
+        [1280468]=T("治疗驱散魔法，坦克马上带她走出水洼（池内奥术易伤 25%），再接 3 秒读条的星涌术。", "Healers dispel it and the tank moves her out of the pool at once (25% more Arcane damage taken inside) before the next 3 sec Starsurge cast."),
+    }
+    encounters[3348].advice = {
+        [1270998]=T("全团集中站，荆棘落在一起方便 AOE。一出就转火，把人全救出来再回首领。被缠的人打自己那根，远处的由指定远程负责。", "Stack as a raid so the brambles land together for AoE. Switch at once and free everyone before going back to the boss. Rooted players attack their own bramble; assigned ranged cover outliers."),
+        [1331365]=T("唯有击杀荆棘才能打断读条。治疗全程保住被缠者血线，直到成功解救。", "Only killing the bramble stops the cast. Healers keep rooted players topped until they are freed."),
+        [1315237]=T("首领拉到一侧背对人群，只让当前坦克吃。一两层就换坦，最迟 2 层，层数消了再接。", "Tank him to one side facing away so only the active tank is hit. Swap at 1 or 2 stacks, never later, and take him back when your stacks have dropped."),
+        [1270262]=T("指定 1 到 2 名远程单独站在最远处接，其他人集中站、别靠近他们。不设专人时就两三人一组，组间留空。", "Assign 1 or 2 ranged to stand alone at the far edge and take it while everyone else stacks away from them. Without assigned players, stand in groups of two or three with gaps between."),
+        [1270257]=T("持续团刷，别让团血长期偏低。自然抗性图腾和野性守护保持常驻。", "Keep raid healing rolling so the raid never sits low. Keep Nature Resistance Totem and Aspect of the Wild up."),
+        [1270643]=T("趁这 30 秒放开泄蓝并抬满团血。通常整场战斗仅触发一次，别指望第二轮回蓝。", "Spend mana freely during these 30 seconds to stabilize the raid. It usually occurs only once per fight, so do not bank on a second refill."),
+        [1270648]=T("爆发技能和饰品都留给这 10 秒。这时如果有人被缠，先救人。", "Save cooldowns and trinkets for these 10 sec. If players are rooted at that moment, free them first."),
+    }
+    encounters[3349].advice = {
+        [1269047]=T("被盯的人带它穿过首领，让近战顺劈。远程看到灵就转火，赶在它追上人前打掉。", "The fixated player kites it through the boss for cleave while ranged hit it the moment it spawns. It must die before it arrives. Never run it into the raid."),
+        [1269624]=T("中毒就报位置，留在治疗范围内。能解毒的人尽量赶在下一跳前解掉，来不及就先补血或开自保。", "Call for a cure and stay in range. Try to cleanse before the next tick. Cover the target with a heal or a personal defensive if a cure will be late."),
+        [1269045]=T("提前补好自然抗性，错开团体治疗技能。有人中恶毒时，留意两种伤害接连落下的那几秒。", "Keep Nature Resistance Totem and Aspect of the Wild up. Healers rotate raid cooldowns and hold mana for Wild Form."),
+        [1269632]=T("读条时靠拢，让坟墓落在一处。近战用群攻破网，远程别漏了还在追人的荒野之灵。", "Stack as a raid in Spider Form so the tombs stand together and AoE them down. Be even faster when a Wild Spirit is out."),
+        [1269904]=T("让坦克单独站一侧，其余人绕到另一侧。萨满可以给坦克组放根基图腾。", "The tank stands apart from the raid and nobody hugs the tank. Shamans drop Grounding Totem in the tank's group to absorb it."),
+        [1269048]=T("脚下出池立刻走，坦克带首领往干净的地面挪。", "Leave the pool at once. Tanks move the boss onto clear floor."),
+        [1269603]=T("一中就换坦，流血结束再接回。治疗继续补换下来的坦克。", "Swap as soon as it lands and take the boss back when the bleed ends. Healers keep healing the tank who swapped out."),
+        [1269868]=T("蜥蜴形态提前散开。看清冲锋落点，趁读条的 3 秒撤出 15 码，砸完再回去。", "Spread in Thunder Lizard Form. Wherever he lands, everyone nearby gets 15 yards away within the 3 sec cast; melee return once the spot is safe."),
+    }
+    encounters[1084].advice = {
+        [17086]=T("专人盯她悬停的位置并报火线，读条结束前离开那条线往两侧站。空中阶段别站场地正中。", "One caller tracks where she hovers and calls the lane; be out of it to the sides before the cast ends. Do not stand in the middle of the room during the air phase."),
+        [18392]=T("全团保持 8 码以上分散站位，被点的人别往人堆里走，治疗及时补上。空中阶段别当仇恨第一。", "Stay spread more than 8 yards apart; the target keeps away from others and gets healed quickly. Avoid being top threat during the air phase."),
+        [1298427]=T("副坦一人一只分开拉到远离团队的位置，面朝外。近战按标记逐只击杀，冲击新星一读条就跑出 12 码。守卫可以缴械。", "One off-tank per guard, held apart, away from the raid and faced out. Melee kill them one at a time by marker and run 12 yards out when Blast Nova starts. They can be disarmed."),
+        [22686]=T("主坦提前准备防恐惧结界、战栗图腾或狂暴之怒。其他人在咆哮前就站到龙身两侧，避开裂缝，恐惧一结束先看龙头。", "Prepare fear protection on the tank. Take the flank between cracks before Roar and check which way she faces as fear ends."),
+        [15847]=T("任何时候都不站她身后，近战站身侧。全程远离两侧洞口。", "Never stand behind her; melee attack from her flank. Stay away from both cave mouths all fight."),
+        [18435]=T("主坦背靠墙，副坦保持第二仇恨，龙头转向队伍就接回。火息术可能在恐惧期间开始读条，提前站到龙身侧面。", "The main tank braces against a wall, with a backup second on threat. Stay on the flank before a fear. The next breath can start while you are still feared."),
+        [17646]=T("每侧一名坦克在洞口拢住雏龙，等仇恨稳了再用范围伤害清掉。每侧配一名治疗。", "One tank at each cave mouth gathers them; wait for threat, then clear with area damage. Assign a healer to each side."),
+    }
+end
 encounters[486] = encounters[3588]
 encounters[487] = encounters[3587]
 encounters[488] = encounters[3589]

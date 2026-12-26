@@ -239,7 +239,7 @@ export function useLootTooltip(meta: (item: PreviewItem) => ReactNode, scope?: u
           ))}
         </div>
       </div>,
-      document.body,
+      open.button.closest('dialog') ?? document.body,
     )
   // In a character panel a click selects a slot. The item card yields to
   // its acquisition details, until the mouse leaves and returns.

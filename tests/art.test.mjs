@@ -15,6 +15,14 @@ test('构建只使用完整版美术，职业与已知消耗品都有实图', ()
   for (const id of Object.keys(supplies)) assert.ok(urls['spell/' + spells[id]], id)
 })
 
+test('黑暗符文和恶魔符文按物品图标区分，不能共用技能图标', () => {
+  const { spells, fallback } = JSON.parse(readFileSync('art/manifest.json'))
+  // The two spell effects share a texture. Dark Rune (item 20520) has its own inventory art.
+  assert.equal(spells[27869], 'spell_shadow_sealofkings')
+  assert.equal(fallback[27869], 'item')
+  assert.equal(spells[16666], 'inv_misc_rune_04') // Demonic Rune (item 12662)
+})
+
 test('插件版本与许可证匹配，团本肖像与完整原图集一致', () => {
   const pkg = JSON.parse(readFileSync('package.json'))
   const addon = 'addon/ForeverLens/'

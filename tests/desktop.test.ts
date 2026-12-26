@@ -242,8 +242,11 @@ test('首次安装写入中断可原地重试，旧版及缺少声明的安装�
   assert.throws(() => kit.install(logs, bundle), /安装未完成/)
   assert.equal(fs.existsSync(target), false)
   assert.equal(kit.install(logs, bundle).state, 'current')
-  for (const name of ['NOTICE', 'Loot.lua'])
-    assert.deepEqual(readFileSync(path.join(target, name)), readFileSync(path.join(bundle, name)))
+  assert.deepEqual(readFileSync(path.join(target, 'NOTICE')), readFileSync(path.join(bundle, 'NOTICE')))
+  assert.deepEqual(
+    readFileSync(path.join(path.dirname(target), 'ForeverLens_Journal', 'Loot.lua')),
+    readFileSync(path.join(path.dirname(bundle), 'ForeverLens_Journal', 'Loot.lua')),
+  )
   fs.unlinkSync(path.join(target, 'NOTICE'))
   assert.deepEqual(kit.status(logs, bundle), { state: 'different', version: testVersion, file: 'NOTICE' })
   const toc = path.join(target, 'ForeverLens.toc')

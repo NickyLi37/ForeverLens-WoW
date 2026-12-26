@@ -127,7 +127,7 @@ body:has(dialog[open]){overflow:hidden}
 <div class="panel">
 <h2>插件安装文件</h2>
 <a class="action primary" id="package" href="@@ZIP@@" download>@@ZIP@@</a>
-<small>只上传这一份 ZIP。包含单体插件、完整美术和许可说明。解压后只有一个 ForeverLens 文件夹。</small>
+<small>只上传这一份 ZIP。包含主插件 ForeverLens 与两个按需加载子插件（ForeverLens_Journal、ForeverLens_BiS），默认全部启用。</small>
 <div class="line"><h3>SHA-256</h3><button id="copyHash">复制校验值</button></div><code id="hash">@@HASH@@</code>
 <div class="brand"><img src="ForeverLens-512.png" alt="项目图标"><div><h2>项目图标</h2><a download href="ForeverLens-512.png">512 px PNG</a><a download href="ForeverLens-400.png">400 px PNG</a></div></div>
 </div>
@@ -162,9 +162,9 @@ const platforms=[
 const headings=[
   ['Project name','Summary','Description','Changelog','Preview caption','Reviewer note'],
   ['插件名','一句话简介','详细介绍','版本更新','预览图注','中文审核备注','问题反馈模板'],
-  ['外掛名稱','簡介','功能說明']
+  ['插件名稱','簡介','功能說明']
 ]
-const twCaptions=['外掛名稱','簡介','功能說明']
+const twCaptions=['插件名稱','簡介','功能說明']
 const captions=['名称','摘要','介绍','版本更新','预览图注','审核说明','反馈模板']
 let platform=0,lang=0,scene=0,timer
 function active(nav,index){

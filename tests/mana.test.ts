@@ -6,6 +6,7 @@ import { briefData } from '../src/brief.ts'
 import { combineFiles } from '../src/feed.ts'
 import { preferences } from '../src/locale.ts'
 import { manaName, manaRanking, manaReport, manaTable, manaTransfer } from '../src/mana.ts'
+import { manaMarkers, manaSeries } from '../src/manaCurve.ts'
 import type { Actor, Fight, LogEvent } from '../src/model.ts'
 import { withoutNames } from '../src/nameless.ts'
 import { parseLog } from '../src/parser.ts'
@@ -183,6 +184,21 @@ const manaSnapshot = (t: number, power: number | string, resource: number | stri
   effect(t, 2061, [who, '0000000000000000', 1000, 2000, 0, 0, 0, 0, 0, 0, resource, power,
     cap, 0, 1, 2, 0, 0, 60].join(','), a, a, 'CAST_SUCCESS')
 
+test('同毫秒回蓝附带其他人的蓝量时，保留受益人之前的采样并在下一段扣除实得', () => {
+  const otherSnap = [mage, '0000000000000000', 1000, 2000, 0, 0, 0, 0, 0, 0, 0, 1900,
+    5000, 0, 1, 2, 0, 0, 60]
+  const gain = effect(12, 20353, [...otherSnap, 59, 0, 0, 5000].join(','), b, a)
+  const f = fight(manaSnapshot(11, 1000), manaSnapshot(12, 1030), gain, manaSnapshot(13, 1089))
+  assert.equal(f.mana?.[0].afterSnap, true)
+  const row = manaReport(f).members[0]
+  assert.equal(row.observed?.unattributed, 30)
+  const markers = manaMarkers(manaSeries(f, row.actor), row, 20353, false)
+  assert.equal(markers.find(m => m.gain)?.sample, undefined)
+  const updated = fight(manaSnapshot(11, 1000), manaSnapshot(12, 1030), gain, manaSnapshot(12, 1089))
+  assert.equal(updated.mana?.[0].afterSnap, undefined)
+  assert.equal(manaReport(updated).members[0].observed?.unattributed, 30)
+})
+
 test('按相邻采样扣除实际回蓝，施法抵消的部分不影响后续采样，溢出不抵扣', () => {
   const f = fight(aura(11, 29166), aura(12, 23684), manaSnapshot(13, 1000),
     effect(14, 17531, '1800,40,0,5000'), effect(14, 17531, '1800,40,0,5000'),
@@ -192,7 +208,8 @@ test('按相邻采样扣除实际回蓝，施法抵消的部分不影响后续�
     aura(27, 23684, true), aura(31, 29166, true), manaSnapshot(33, 3300))
   const report = manaReport(f), row = report.members[0]
   assert.deepEqual([row.amount, row.waste], [1918, 240])
-  assert.deepEqual(row.observed, { rise: 2300, unattributed: 682, seconds: 20 })
+  // The final 300 mana are a net change over an unsampled 17 seconds.
+  assert.deepEqual(row.observed, { rise: 2300, unattributed: 682, seconds: 20, acrossGaps: 300 })
   assert.equal(row.buffs.length, 2)
   for (const buff of row.buffs)
     assert.deepEqual(buff.observed, { rise: 2000, unattributed: 382, seconds: 3 })

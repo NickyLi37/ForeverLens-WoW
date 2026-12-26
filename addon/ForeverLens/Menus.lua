@@ -201,6 +201,7 @@ local wide = 340
 local function row(box, n, label)
     local y = 6+(n-1)*30
     local b = K.button(box, 4, y, wide-8, 30, "", nil, nil, "plain")
+    K.elide(b.caption)
     b.caption:SetJustifyH("LEFT")
     b.caption:SetText(label)
     return b, y
@@ -326,6 +327,10 @@ function settings.create(root)
     K.put(box.more, box, 2*wide-10-box.more:GetWidth(), 346)
     return box
 end
+function settings.opened()
+    -- Reopening settings on a legacy client must not consume its write quota.
+    if C_ChatInfo and C_ChatInfo.IsLoggingCombat then F.syncLog(false,false,true) end
+end
 function settings.render(box, locked)
     local logging = F.logging()
     local tone = logging and F.advanced() and "green" or ((logging or F.suppressed or logging == nil) and "gold" or "muted")
@@ -338,6 +343,7 @@ function settings.render(box, locked)
     room(box.log, resume and box.resumeAt or wide-12-span)
     for key, b in pairs(box.switches) do
         local scope = key == "autoRaid" or key == "autoParty"
+        local sub = F.subAddons and F.subAddons[key]
         if key == "advanced" or scope then
             local active = (scope and F.db.auto) or (not scope and not locked)
             K.flip(b, scope and F.db[key] or (not scope and F.advancedOn()))
@@ -345,6 +351,17 @@ function settings.render(box, locked)
             K.can(b.row, active)
             -- Switched off, the row would only cover its own switch.
             b.row:EnableMouse(active)
+        elseif sub then
+            local installed = F.moduleInstalled(key) == true
+            K.flip(b, installed and F.db[key] and true or false)
+            K.can(b, installed)
+            K.can(b.row, installed)
+            b.row:EnableMouse(installed)
+            local tip = not installed and string.format(
+                T("子插件 %s 已在角色选择界面禁用，启用后可恢复此模块。",
+                  "Sub-addon %s is disabled in the AddOns list. Enable it to use this module."),
+                sub) or nil
+            b.tip, b.row.tip = tip, tip
         else K.flip(b, F.db[key] and true or false) end
     end
     box.glance.caption:SetText(glanceNames[F.db.glance])
@@ -365,7 +382,10 @@ function desktop.create(root)
     F.copy.desktop(box)
     return box
 end
+function desktop.opened()
+    F.syncLog(false,false,true)
+end
 function desktop.render(box)
     box.state:SetText(F.logLabel())
-    box.auto:SetText(F.hasAuto() and box.autoText or T("副本自动记录已关闭","Auto logging off"))
+    box.auto:SetText(F.db.auto and F.db.autoRaid and F.db.autoParty and box.autoText or F.logScope())
 end

@@ -206,6 +206,7 @@ SlashCmdList.FOREVERLENS = function(msg)
         if F.demo then
             if cmd=="mana me" or cmd=="mana team" then F.pages.mana.demoSelf=cmd=="mana me" end
         elseif cmd=="mana team" then mana.auto=false
+        elseif cmd~="mana me" and mana.noMana() then mana.auto=false
         elseif cmd=="mana me" or mana.latest then mana.auto=true
         elseif not F.locked() then mana.auto=mana.available() end
         F.open("mana")
@@ -247,12 +248,12 @@ SlashCmdList.FOREVERLENS = function(msg)
         F.db.auto = cmd == "log on"
         F.syncLog(F.db.auto)
         if F.db.auto then F.checkInstance() end
-        F.say((F.db.auto and T("副本自动记录已开启","Auto logging on") or T("副本自动记录已关闭","Auto logging off")) .. " · " .. F.logLabel())
+        F.say(F.logScope() .. " · " .. F.logLabel())
         F.draw()
     elseif cmd == "status" then
         F.syncLog(false,false,true)
         if not F.locked() then F.refresh() end
-        F.say("v" .. F.version .. " · " .. F.logLabel() .. " · " .. F.iconStatus() .. " · " ..
+        F.say("v" .. F.version .. " · " .. F.logScope() .. " · " .. F.logLabel() .. " · " .. F.iconStatus() .. " · " ..
             (F.locked() and T("脱战后更新","Updates after combat") or F.hint or
                 string.format(T("%d 个分段","Segments: %d"), #F.history-(F.unlinked and 1 or 0))))
         if not F.locked() and F.unlinked and not F.hint then
@@ -263,7 +264,7 @@ SlashCmdList.FOREVERLENS = function(msg)
         end
     else
         F.say(T("/fl 开关面板   /fl home 全部场次   /fl settings 设置   /fl demo 示例","/fl Toggle panel   /fl home All fights   /fl settings Settings   /fl demo Sample"))
-        F.say("/fl enemies   /fl mana   /fl bis   /fl talents")
+        F.say(T("/fl enemies 怪物承伤   /fl mana 回蓝   /fl bis 配装   /fl talents 天赋","/fl enemies Enemies   /fl mana Mana   /fl bis BiS   /fl talents Talents"))
         F.say(T("/fl loot [装备或首领]   /fl guide [首领]","/fl loot [item or boss]   /fl guide [boss]"))
         F.say(T("/fl status 日志状态   /fl log on|off 自动记录   /fl logs 日志文件","/fl status Log status   /fl log on|off Auto logging   /fl logs Log files"))
         F.say(T("/fl theme 配色   /fl icon 小地图按钮   /fl reset 重置窗口","/fl theme Light or dark   /fl icon Minimap icon   /fl reset Reset window"))

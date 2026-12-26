@@ -11,11 +11,22 @@ import sys
 locale.setlocale(locale.LC_CTYPE, 'C')
 
 HERE = Path(__file__).resolve().parent
-ADDON = HERE.parent.parent / 'addon' / 'ForeverLens'
+ADDONS_ROOT = HERE.parent.parent / 'addon'
+ADDON = ADDONS_ROOT / 'ForeverLens'
 toc = (ADDON / 'ForeverLens.toc').read_text(encoding='utf-8').splitlines()
 assert '## Interface: 16001, 16002' in toc
 modules = [line for line in toc if line.endswith('.lua')]
 assert set(modules) == {p.name for p in ADDON.glob('*.lua')}
+SUB_ADDONS = {}
+for sub_name in ('ForeverLens_Journal', 'ForeverLens_BiS'):
+    sub_dir = ADDONS_ROOT / sub_name
+    sub_toc = (sub_dir / f'{sub_name}.toc').read_text(encoding='utf-8').splitlines()
+    assert '## Interface: 16001, 16002' in sub_toc, sub_name
+    assert '## Dependencies: ForeverLens' in sub_toc, sub_name
+    assert '## LoadOnDemand: 1' in sub_toc, sub_name
+    sub_mods = [line for line in sub_toc if line.endswith('.lua')]
+    assert set(sub_mods) == {p.name for p in sub_dir.glob('*.lua')}, sub_name
+    SUB_ADDONS[sub_name] = (sub_dir, sub_mods)
 tga = (ADDON / 'Mark.tga').read_bytes()
 assert len(tga) == 18 + 128 * 128 * 4 and tga[2] == 2 and tga[16] == 32
 atlas = (ADDON / 'RaidFaces.tga').read_bytes()
@@ -28,6 +39,14 @@ def launch(runtime=Lua51, project=18, locale='zhCN'):
     g.WOW_PROJECT_ID, g.LOCALE = project, locale
     g.F = lua.table()
     lua.execute((HERE / 'mock.lua').read_text(encoding='utf-8'))
+    def load_sub(name):
+        sub_dir, sub_mods = SUB_ADDONS[name]
+        ns = lua.table()
+        for mod in sub_mods:
+            body = (sub_dir / mod).read_text(encoding='utf-8')
+            fn = lua.compile(body, name='@' + name + '/' + mod)
+            fn(name, ns)
+    g.SubAddonLoader = load_sub
     for module in modules:
         body = (ADDON / module).read_text(encoding='utf-8')
         fn = lua.compile(body, name='@'+module)
@@ -47,6 +66,9 @@ def localized(runtime):
         g = lua.globals()
         assert g.F.locale == code, code
         assert g.F.metric.DamageDone.label == damage, (code, g.F.metric.DamageDone.label)
+        assert not g.C_AddOns.IsAddOnLoaded('ForeverLens_Journal'), code
+        assert not g.C_AddOns.IsAddOnLoaded('ForeverLens_BiS'), code
+        assert g.C_AddOns.LoadAddOn('ForeverLens_Journal'), code
         assert g.F.encounters[3349].name, code
         assert g.F.encounters[3312] is None and g.F.loot[3312] is None
         # Loot outside the encounters. A creature is named only where a name was verified.

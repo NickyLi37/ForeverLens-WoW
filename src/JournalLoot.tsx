@@ -305,7 +305,7 @@ export function JournalPanels({
   const tabs = (['guide', 'loot'] as const).filter((key) => modules[key])
   return (
     <>
-      <div
+      {tabs.length > 1 && <div
         className="journal-tabs"
         role="tablist"
         aria-label={en ? 'Encounter details' : '首领详情'}
@@ -356,14 +356,15 @@ export function JournalPanels({
             )}
           </button>
         ))}
-      </div>
+      </div>}
       {tabs.map((key) => (
         <div
           key={key}
           className="journal-pane"
-          role="tabpanel"
+          role={tabs.length > 1 ? 'tabpanel' : 'region'}
           id={base + key + '-panel'}
-          aria-labelledby={base + key}
+          aria-labelledby={tabs.length > 1 ? base + key : undefined}
+          aria-label={tabs.length > 1 ? undefined : key === 'guide' ? (en ? 'Guide' : '攻略') : (en ? 'Loot' : '掉落')}
           hidden={tab !== key}
           tabIndex={0}
         >
@@ -371,16 +372,19 @@ export function JournalPanels({
             (key === 'guide' ? (
               children
             ) : (
-              <Drops
-                key={encounter + currentLocale()}
-                en={en}
-                encounter={encounter}
-                items={items}
-                matched={matched}
-                places={places}
-                showAll={showAll}
-                refresh={refresh}
-              />
+              <>
+                <Drops
+                  key={encounter + currentLocale()}
+                  en={en}
+                  encounter={encounter}
+                  items={items}
+                  matched={matched}
+                  places={places}
+                  showAll={showAll}
+                  refresh={refresh}
+                />
+                {!modules.guide && children}
+              </>
             ))}
         </div>
       ))}

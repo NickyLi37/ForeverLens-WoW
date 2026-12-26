@@ -1,3 +1,4 @@
+import { useModules } from './Modules.tsx'
 import { useNavStrip } from './NavStrip.tsx'
 import { ActiveEffects } from './Auras.tsx'
 import { useState, useRef, useMemo, useLayoutEffect, useEffect } from 'react'
@@ -35,6 +36,7 @@ import {
   X,
 } from 'lucide-react'
 import { guideFor } from './guidebook.ts'
+import { monsterTargets } from './summary.ts'
 import { identifyBoss } from './catalog.ts'
 import {
   color,
@@ -66,6 +68,7 @@ import {
   worldSymbols,
   flags,
   unitsAt,
+  spawnStatus,
   type Bounds,
   type Overlay,
 } from './scene.ts'
@@ -187,6 +190,15 @@ export function Battle({
           ? 'Dungeon map'
           : '游戏副本地图'
   const following = r.actors.get(camera)
+  const spawn = useMemo(() => {
+    const unit = initialCamera && r.actors.get(initialCamera)
+    if (!unit || unit.kind !== 'enemy') return
+    const label = monsterTargets(f, r, true).groups.find(g => g.key === unit.id)?.name
+    return { id: unit.id, label: label ?? r.name(unit.id) }
+  }, [initialCamera, f, r])
+  const spawnLabel = spawn && camera === spawn.id ? spawn.label : undefined
+  const snapshot = following?.samples[atOrBefore(following.samples, t)]
+  const status = following?.kind === 'enemy' ? spawnStatus(snapshot, defeated(life, following, t), t) : 'visible'
   const bounds = useMemo(
     () =>
       fixed ??
@@ -194,8 +206,8 @@ export function Battle({
         ? floorFrame(level)
         : camera === 'all'
           ? whole
-          : automatic(t, following)),
-    [fixed, camera, whole, automatic, t, following, level],
+          : automatic(t, status === 'visible' ? following : undefined)),
+    [fixed, camera, whole, automatic, t, following, status, level],
   )
   const flagList = flags(f, t)
   const [hover, hoverAt] = useState<{ id: string; x: number; y: number } | null>(null)
@@ -206,7 +218,7 @@ export function Battle({
   const bosses = useMemo(() => f.actors.filter((a) => a.kind === 'boss'), [f])
   const [trails, trail] = useState(true),
     [namePreference, name] = useState<boolean>(),
-    [adds, add] = useState(f.result === 'pack')
+    [adds, add] = useState(f.result === 'pack' || !!spawn)
   const names = namePreference ?? (precise || r.team.length <= 12)
   // Spread check: 0 is off, otherwise the distance in yards players should keep.
   const [spread, setSpread] = useState(0)
@@ -231,6 +243,7 @@ export function Battle({
   const [hoverText, describeHover] = useState('')
   const reset = (camera = 'auto') => {
     lock(null)
+    if (spawn?.id === camera) add(true)
     track(camera)
     setZoom(1)
     move({ x: 0, y: 0 })
@@ -258,6 +271,7 @@ export function Battle({
   }, [zoom, pan, !!bounds])
   const [resize, refresh] = useState(0)
   const [canvasSize, sizeCanvas] = useState({ w: 0, h: 0 })
+  const avoidBoxes = useRef<[number, number, number, number][]>([])
   useLayoutEffect(() => {
     const ro = new ResizeObserver(() => {
       const el = canvas.current
@@ -271,6 +285,23 @@ export function Battle({
       document.removeEventListener('fullscreenchange', onfull)
     }
   }, [])
+  useLayoutEffect(() => {
+    const el = canvas.current
+    if (!el || !(tool || rulers.length || rings.length || (precise && names))) {
+      avoidBoxes.current = []
+      return
+    }
+    const host = el.getBoundingClientRect()
+    avoidBoxes.current = Array.from(
+      stage.current?.querySelectorAll(
+        '.replayTray,.replayCue,.floorBar,.replayMeter,.replayBosses,.zoom',
+      ) ?? [],
+      (node): [number, number, number, number] => {
+        const b = node.getBoundingClientRect()
+        return [b.left - host.left, b.top - host.top, b.right - host.left, b.bottom - host.top]
+      },
+    )
+  }, [canvasSize, full, tool, rulers.length, rings.length, bosses.length, !!level, precise, names])
   useLayoutEffect(() => {
     const art = (a: Actor) => {
       if (a.kind !== 'player' && (a.kind !== 'boss' || bosses.length > 1)) return
@@ -287,17 +318,7 @@ export function Battle({
     // Labels drawn on the canvas keep clear of the panels that float above it.
     let measure: Overlay | undefined
     if (tool || rulers.length || rings.length || (precise && names)) {
-      const host = canvas.current!.getBoundingClientRect()
-      const avoid = Array.from(
-        stage.current?.querySelectorAll(
-          '.replayTray,.replayCue,.floorBar,.replayMeter,.replayBosses,.zoom',
-        ) ?? [],
-        (el): [number, number, number, number] => {
-          const b = el.getBoundingClientRect()
-          return [b.left - host.left, b.top - host.top, b.right - host.left, b.bottom - host.top]
-        },
-      )
-      measure = { tool, rulers, rings, pending, aim, radius, avoid }
+      measure = { tool, rulers, rings, pending, aim, radius, avoid: avoidBoxes.current }
     }
     marks.current = draw(canvas.current!, {
       t,
@@ -306,6 +327,7 @@ export function Battle({
       names,
       trails,
       focus: focus || hover?.id || following?.id || '',
+      spawn: spawnLabel ? spawn : undefined,
       art,
       theme,
       life,
@@ -347,6 +369,7 @@ export function Battle({
     layer,
     precise,
     following,
+    spawn,
     hover,
     marksVisible,
     spread,
@@ -359,9 +382,18 @@ export function Battle({
   ])
   const hit = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const box = e.currentTarget.getBoundingClientRect()
-    return marks.current.find(
-      (m) => Math.hypot(m.x - e.clientX + box.left, m.y - e.clientY + box.top) < m.radius + 5,
-    )
+    const px = e.clientX - box.left
+    const py = e.clientY - box.top
+    for (let i = marks.current.length - 1; i >= 0; i--) {
+      const m = marks.current[i]
+      if (Math.hypot(m.x - px, m.y - py) < m.radius + 5) return m
+    }
+    for (let i = marks.current.length - 1; i >= 0; i--) {
+      const m = marks.current[i]
+      const lb = m.labelBox
+      if (lb && px >= lb[0] && px <= lb[2] && py >= lb[1] && py <= lb[3]) return m
+    }
+    return undefined
   }
   const choose = (next: Overlay['tool']) => {
     setTool(next === tool ? '' : next)
@@ -427,10 +459,11 @@ export function Battle({
   const next = events[atOrBefore(events, t + 0.0005) + 1]
   const cue = last ?? next
   const cueIcon = cue && spellIcon(cue.spellId, cue.spell)
+  const { guide } = useModules()
   // When the cue is one of the guide's key abilities, show what the raid should do about it.
   const advice = useMemo(
-    () => (f.result === 'pack' ? undefined : guideFor(identifyBoss(f)?.encounter ?? f.encounter)),
-    [f],
+    () => (guide && f.result !== 'pack' ? guideFor(identifyBoss(f)?.encounter ?? f.encounter) : undefined),
+    [guide, f],
   )
   const cueSpell =
     cue && (cue.kind === 'interrupt' || cue.kind === 'dispel' ? cue.extraId : cue.spellId)
@@ -463,9 +496,10 @@ export function Battle({
           : english
             ? 'Click two points; an end on a unit follows it'
             : '点两处量距离，点到单位会跟随'
-  const snapshot = following?.samples[atOrBefore(following.samples, t)]
   const currentMarks = flagList.map((m) => worldSymbols[m.icon] ?? '').join(' ')
-  const hpLabel = snapshot
+  const hpLabel = status === 'dead' ? (english ? 'Dead' : '已死亡')
+    : status === 'expired' ? (english ? 'Position expired' : '坐标过期')
+    : snapshot
     ? Math.round((snapshot.hp / Math.max(1, snapshot.max)) * 100) + '%'
     : '等待坐标'
   const point = hover && hoverText ? hover : null
@@ -569,6 +603,7 @@ export function Battle({
                 )}
                 <option value="auto">跟随团队</option>
                 <option value="all">全场视野</option>
+                {spawn && <option value={spawn.id}>{spawn.label}</option>}
                 {level && <option value="floor">{english ? 'Entire floor' : '完整地图'}</option>}
                 {!!bosses.length && (
                   <optgroup label="跟随首领">
@@ -617,7 +652,10 @@ export function Battle({
               aria-label="显示小怪"
               aria-pressed={adds}
               title="显示小怪"
-              onClick={() => add(!adds)}
+              onClick={() => {
+                if (adds && spawnLabel) reset()
+                add(!adds)
+              }}
             >
               <Swords className="compact-tool" />
               小怪
@@ -977,7 +1015,7 @@ export function Battle({
                   detail(following.id)
                 }}
               >
-                {r.name(following.id)}　{hpLabel}
+                {spawnLabel ?? r.name(following.id)}　{hpLabel}
               </button>
             )}
           </div>
@@ -1057,24 +1095,14 @@ export function Battle({
                 aria-pressed={precise}
                 title={
                   english
-                    ? 'Show exact sampled dots without offsetting crowded icons'
-                    : '显示精确采样落点，人群密集时不自动错开图标'
+                    ? 'Show exact sampled positions without offsetting crowded icons'
+                    : '显示真实站位，人群密集时不自动错开图标'
                 }
                 onClick={() => setPrecise(!precise)}
               >
                 <MapPin size={14} />
-                {english ? 'Exact dots' : '精确落点'}
+                {english ? 'Exact positions' : '真实站位'}
               </button>
-              {precise && (
-                <button
-                  className="dot-names"
-                  aria-pressed={names}
-                  title={english ? 'Names at exact positions' : '精确落点显示姓名'}
-                  onClick={() => name(!names)}
-                >
-                  <Type size={14} />{english ? 'Names' : '姓名'}
-                </button>
-              )}
             </div>
             {level && (
               <small>

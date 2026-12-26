@@ -29,7 +29,10 @@ test('不为只有标记的毫秒重置弹出战报，保留有攻击的短战�
     '02.0008 ' + start, '02.0018 ' + hit, '02.0048 ' + reset,
     '03.0008 ' + start, '03.0048 ' + kill,
   ]
-  const { fights, warnings } = parse(rows)
+  const { fights, warnings, emptyResets } = parse(rows)
+  assert.deepEqual(emptyResets, [{
+    started: '2026-12-01T08:00:01.000', encounter: 9001, name: '对手', duration: 0.006,
+  }])
   assert.deepEqual(fights.map((f) => f.result), ['wipe', 'kill'])
   assert.equal(fights[0].events.length, 1)
   assert.ok(warnings.some((x) => x.includes('瞬间重置')))

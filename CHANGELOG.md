@@ -1,5 +1,27 @@
 # Changelog · 更新记录
 
+## 1.5.1 · 2026-12-26 · Local playtest / 本地测试版
+
+- **WCL-style Cast & Event Timeline + Healing-Gap Diagnosis**: Inspect horizontal cast bars (`start → finish/cancel`) for any player or boss under **Battle overview → Cast timeline**, or switch to **Healing gaps** to view synchronized per-healer swimlanes alongside tank HP drops and jump straight into 2D replay at any gap. Event search now includes mana gains and cancelled casts.
+- **Native LoadOnDemand sub-addons**: Boss guides & loot (`ForeverLens_Journal`) and 3D BiS & talents (`ForeverLens_BiS`) now ship as native WoW `LoadOnDemand` sub-addons—enabled by default, loaded lazily when opened, and truly disableable from WoW's AddOns screen for players who only want reports and auto combat logging.
+- **Daily Summary upgrades**: Toggle between **Kills only** and **All pulls (including wipes)**, inspect pre-pull Flask/Elixir/Food coverage alongside combat consumables, align Healing totals with single-fight Overview (including shields), sort ascending/descending on any column, search members, export CSV, and deduplicate overlapping deaths cleanly.
+- **Mana, Replay & UI polish**: Expanded MP5 gear/enchant/oil/Mage Armor/Green Dragon/Mana Tide/Mana Spring/Water Shield/Life Tap/Alchemist's Stone coverage, folded multi-item MP5 summaries in My mana, crisp non-overlapping **True positions** replay labels with click hit-testing, fixed `<dialog>` LootTooltip stacking and multi-monitor Quick Review positioning, and tightened zh-TW and multi-locale terminology.
+- Inspect mana samples, consumables, overflow and the lowest mana percentage. Jump to the preceding two seconds and return to the selected point. A missing recorder no longer selects a teammate automatically.
+- Split enemies by spawn, sort by first hit and follow the selected enemy. The camera returns to the team after death or loss of position.
+- Daily Summary explains inferred kills and shared totals. Review short resets and include or undo an attempt. The parser also checks delayed priest deaths against lethal hits.
+- The addon reports actual combat logging status, handles hidden loot, empty pulls and non-mana characters, and retains match counts after adjustment. Dark Rune and Demonic Rune now use distinct item icons.
+
+### 中文说明
+
+- **施法时间线与断疗排查**：在「战斗总览 → 施法时间线」新增类似 WCL 的横向读条泳道，支持单角色/首领施法明细（含读条配对、取消/打断标记与点击跳回放），并支持「断疗排查」模式将所有治疗的泳道与坦克掉血/阵亡同步对齐；事件检索同步纳入回蓝明细与施法取消记录。
+- **WoW 原生按需加载子插件**：将约 5.4 MB 的攻略/掉落数据（`ForeverLens_Journal`）与 BiS/天赋数据（`ForeverLens_BiS`）拆为原生 `LoadOnDemand` 子插件，默认全部启用、打开时才加载；只想用战报与自动日志的玩家可在角色选择界面彻底勾选禁用。
+- **今日总结全面增强**：支持切换「仅击杀 / 全部场次（含灭团）」，补齐开怪前合剂/药剂/食物覆盖率与护盾吸收（与单场总览口径统一），新增成员搜索、全列升降序排序、CSV 导出、职业图标、更紧凑的消耗品折叠布局与重叠阵亡去重。
+- **回蓝、回放与细节打磨**：补齐附魔/法力油/法师护甲/绿龙链甲/法力之潮/水之护盾/生命分流/炼金石等回蓝来源与多件五回装备合并汇总；优化站位回放「真实站位」标签防重叠与点击命中；修复模态框内装备浮层层级、多屏速览位置记忆及繁中/多语种术语一致性。
+- 法力曲线可点选采样、消耗品、溢出和最低蓝量占比，支持提前两秒回放。返回保留选中点。找不到记录者的蓝量时，可手动切换到团队。
+- 怪物承伤可按首次受击排序，逐只跟随同名小怪。目标死亡或坐标过期时，镜头回到团队。
+- 今日总结列出推断击杀和重叠扣除明细，疑似重置可以计入或撤销。牧师延迟死亡按致命一击核对归属。
+- 插件同步显示日志实际开关，修复隐藏掉落时的报错，处理空战斗和无蓝角色，保留校正后的匹配次数。黑暗符文与恶魔符文使用各自的物品图标。
+
 ## 1.5.0 · 2026-12-26 · Playtest / 测试版
 
 - Open **Settings** to hide guides, loot, BiS fitting or talents. The desktop viewer also offers a logs and replay preset. The addon has separate raid and dungeon logging switches. It skips battlegrounds and arenas, leaving manual logs alone.

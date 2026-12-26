@@ -1,7 +1,7 @@
 -- Loot and guides share one page: the same instance header and boss list,
 -- with a pane on the right that depends on which tab opened it.
-local _, F = ...
-if not F.active then return end
+local F = ForeverLensCore
+if not F or not F.active then return end
 local T, K, ui = F.T, F.kit, F.ui
 local page, book = {}, {query="", offset=0, matches={}}
 F.pages.loot, F.pages.guide = page, page
@@ -117,7 +117,7 @@ local function findItems(key)
         goods = {}
         for id, data in pairs(F.items or {}) do
             local own = F.locale == "zhCN" and data[3] or F.locale == "zhTW" and data[5] or data[6]
-            goods[id] = bare(own or F.provisional[id]) .. "\n" .. bare(data[4])
+            goods[id] = bare(own or (F.provisional and F.provisional[id])) .. "\n" .. bare(data[4])
         end
     end
     local hits, id = nil, tonumber(key)
@@ -255,7 +255,9 @@ local function listen()
     if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", linked) end
 end
 -- Coming from a report, start on the boss that was just fought.
-function F.browse(view, boss, zone)
+local impl = {}
+F.journalImpl = impl
+function impl.browse(view, boss, zone)
     if not F.db[view] then F.open("settings"); return end
     F.closeMenu()
     local fresh = boss or zone
@@ -278,13 +280,13 @@ function F.browse(view, boss, zone)
     book.reveal = true
     F.draw()
 end
-function F.openJournal(view, boss, zone)
+function impl.openJournal(view, boss, zone)
     F.build()
     ui.root:Show()
     F.hideGlance()
-    F.browse(view, boss, zone)
+    impl.browse(view, boss, zone)
 end
-function F.openGuide(query, directory)
+function impl.openGuide(query, directory)
     local key = F.nameKey(query or ""):gsub("^#", "")
     local boss
     if key ~= "" then
@@ -294,11 +296,12 @@ function F.openGuide(query, directory)
             F.say(T("未找到首领，请从副本目录选择。","Unknown boss. Choose from the instance list."))
         end
     elseif not directory then boss = F.bossFor(F.current) end
-    F.openJournal("guide", boss)
+    impl.openJournal("guide", boss)
 end
 
 -- "/fl loot" with a boss opens that boss. Anything else goes to the search box.
-function F.openLoot(query)
+function impl.openLoot(query)
+    if not F.db.loot then F.open("settings"); return end
     query = query or ""
     local id = tonumber(query:match("|hitem:(%d+)") or "")
     -- A link gives the number of an item listed here and the name of any other: that number could be a boss's.
@@ -306,7 +309,7 @@ function F.openLoot(query)
     local key = F.nameKey(query):gsub("^#", "")
     local boss = not id and (F.encounters[tonumber(key)] or F.named[key]) or nil
     if boss and not boss.guide then boss = nil end
-    F.openJournal("loot", boss)
+    impl.openJournal("loot", boss)
     if not boss and key ~= "" then ask(query) end
 end
 

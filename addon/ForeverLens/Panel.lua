@@ -163,14 +163,15 @@ end
 local logWidth
 local function modules(line, y, first, second)
     local a, b = ui.nav[first], ui.nav[second]
-    a:SetShown(F.db[first])
-    b:SetShown(F.db[second])
-    line:SetShown(F.db[first] or F.db[second])
-    if not F.db[first] and not F.db[second] then return y end
+    local showA, showB = F.moduleEnabled(first), F.moduleEnabled(second)
+    a:SetShown(showA)
+    b:SetShown(showB)
+    line:SetShown(showA or showB)
+    if not showA and not showB then return y end
     K.put(line,ui.root,12,y)
     y=y+13
-    if F.db[first] then K.put(a,ui.root,9,y); y=y+37 end
-    if F.db[second] then K.put(b,ui.root,9,y); y=y+37 end
+    if showA then K.put(a,ui.root,9,y); y=y+37 end
+    if showB then K.put(b,ui.root,9,y); y=y+37 end
     return y+9
 end
 local function render()
@@ -181,7 +182,7 @@ local function render()
     local y = modules(ui.booksLine,148,"guide","loot")
     modules(ui.buildsLine,y,"best","talents")
     local current = ui.view == "best" and F.bestMode() or ui.view
-    if F.db[current] == false then
+    if not F.moduleEnabled(current) or not F.pages[ui.view] then
         ui.view, current = "report", "report"
         F.loadReport()
     end
@@ -258,7 +259,9 @@ function F.open(tab)
     local shown = ui.root:IsShown()
     closeMenu()
     if tab == "lab" or tab == "mana" then ui.view = tab
-    elseif tab == "best" then ui.view = "best"
+    elseif tab == "best" then
+        if not F.loadModule("best") then return end
+        ui.view = "best"
     elseif menu == "picker" or not menu or not shown then
         -- Settings and the log guide open over whatever page is showing.
         if ui.view ~= "report" or not shown then F.loadReport() end
