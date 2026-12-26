@@ -48,7 +48,7 @@ Close WoW and click **Update addon** in **Logs & shortcuts** (or update via Curs
 
 ## In-Game Addon
 
-**Local 1.4.2 playtest** · The download links above still point to 1.3.2. With the local build, type `/fl icon on` to show the minimap launcher and `/fl enemies` to see enemy damage taken after combat. On desktop, **Enemies** can separate repeated spawns and show each attacker's abilities.
+**Local 1.4.3 playtest** · The download links above still point to 1.3.2. With the local build, type `/fl icon on` to show the minimap launcher and `/fl enemies` to see enemy damage taken after combat. On desktop, **Enemies** can separate repeated spawns and show each attacker's abilities.
 
 **My mana** records your own identifiable mana sources without a log file or desktop app. Click **My mana** after a boss fight or type `/fl mana`. When the client exposes mana, the addon adds up rises and shows which uses coincided with a change. Rises can include passive regen and miss gains offset by spending. When mana is restricted, check times, counts and buff uptime. Hover for potential amounts. The last 40 attempts stay available until reload or logout.
 

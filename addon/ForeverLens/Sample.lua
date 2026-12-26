@@ -156,8 +156,8 @@ function F.sample()
             {id=17531,count=2,times={"00:37","02:42"},net=2160,matched=2,low=2700,high=4500},
             {id=27869,count=1,times={"01:23"},net=1050,matched=1,low=900,high=1500},
             {id=450554,count=4,times={"00:19","00:50","01:13","02:12"},net=600,matched=3,low=800,high=800},
-            {id=29166,count=1,first="01:37",seconds=20,during=2890,low=3000,high=3750},
-            {id=23684,count=1,first="00:58",seconds=15,during=472,low=0,high=281},
+            {id=29166,count=1,first="01:17",seconds=20,during=2890,duringOther=1840,low=3000,high=3750},
+            {id=23684,count=1,first="01:00",seconds=15,during=472,duringOther=272,low=0,high=281},
         }},
     }
     F.review(s)

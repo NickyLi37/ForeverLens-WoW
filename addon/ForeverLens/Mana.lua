@@ -183,7 +183,7 @@ local function personalView(parent)
         v.sources[i]=b
         b.tipSide="ANCHOR_LEFT"
         b.name=K.elide(K.text(b,10,1,184,29,"",13))
-        b.window=K.elide(K.text(b,10,19,184,16,"",11,"muted"))
+        b.window=K.elide(K.text(b,10,19,520,16,"",11,"muted"))
         b.count=K.text(b,196,1,58,29,"",12,"secondary","RIGHT")
         b.time=K.text(b,256,1,76,29,"",12,"secondary","RIGHT")
         b.net=K.text(b,334,1,90,29,"",12,"power","RIGHT")
@@ -269,13 +269,23 @@ local function drawPersonal(parent,locked)
             local label=M.label(s,fight)
             local potential=s.low and (s.low==s.high and F.whole(s.low) or F.whole(s.low).."–"..F.whole(s.high)) or "—"
             K.say(b.name,label,s.count==0 and not s.seconds and "muted" or "text")
-            b.name:SetHeight(s.during and 18 or 29)
+            for _,field in ipairs({b.name,b.count,b.time,b.net,b.value}) do
+                field:SetHeight(s.during and 18 or 29)
+            end
             b.window:SetShown(s.during~=nil)
-            if s.during then b.window:SetText(T("期间回升（全部）","Rises (all)").."  "..F.whole(s.during)) end
+            local during
+            if s.during then
+                during=T("期间回升（全部）","Rises (all)").."  "..F.whole(s.during)
+                if s.duringOther then
+                    during=during.."    ·    "..T("未归因","Unattributed").."  "..F.whole(s.duringOther)
+                end
+                b.window:SetText(during)
+            end
             b.count:SetText(s.count>0 and ((s.inferred and "≈" or "")..s.count) or "—")
             b.time:SetText(s.seconds and ((s.expected and "≈" or "")..string.format("%.1fs",s.seconds)) or "—")
             local basis=evidence(s)
-            K.say(b.net,measured and (s.net and F.whole(s.net) or "—") or basis,measured and "power" or "secondary")
+            local amount=s.net and ((s.inferredNet and "≈" or "")..F.whole(s.net)) or "—"
+            K.say(b.net,measured and amount or basis,measured and "power" or "secondary")
             local fraction=s.matched and s.matched.."/"..s.count
             local value
             if not measured then value=s.times and s.times[1] or s.first
@@ -291,8 +301,11 @@ local function drawPersonal(parent,locked)
                 b.tip=b.tip.."\n"..T("首次记录","First seen").."  "..s.first
             end
             if fraction then b.tip=b.tip.."\n"..matches.."  "..fraction end
-            if s.during then
+            if during then
                 b.tip=b.tip.."\n"..T("增益期间回升（含其他来源）","Rises during buff (all sources)").."  "..F.whole(s.during)
+                if s.duringOther then
+                    b.tip=b.tip.."\n"..T("已扣除匹配的回升，剩余部分仍含自然回复。","Matched rises are excluded from the remainder, which includes passive regen.")
+                end
             end
             if s.low then b.tip=b.tip.."\n"..T("理论回蓝","Potential").."  "..potential end
             if s.count==0 and not s.seconds then

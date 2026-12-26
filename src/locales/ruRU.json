@@ -395,5 +395,6 @@
   "No mana changes observed. Actual gains are unknown.": "Изменений маны не видно. Фактический прирост неизвестен.",
   "≈ adds the estimated cost of a simultaneous cast. This adjustment is excluded from total rises.": "≈ учитывает примерные затраты на одновременное заклинание. Поправка не входит в сумму прироста.",
   "≈ means estimated. For logged gains, enable automatic post-boss mana in the desktop app.": "≈ означает оценку. Чтобы видеть данные журнала, включите автоматический показ маны после босса в приложении.",
-  "Rises (all)": "Рост (все)"
+  "Rises (all)": "Рост (все)",
+  "Matched rises are excluded from the remainder, which includes passive regen.": "Прирост от известных источников вычтен. В остаток входит и пассивное восполнение маны."
 }

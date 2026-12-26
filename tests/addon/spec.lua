@@ -8173,7 +8173,93 @@ advance(18);m.buffs[29166]=nil;fire("UNIT_AURA","player")
 advance(1);m.power=3080;fire("UNIT_MANA","player")
 advance(1);finish("Warden",1);advance(1)
 assert(manaRow(29166).during==1800 and manaRow(29166).first=="00:03" and not manaRow(29166).net)
+assert(manaRow(29166).duringOther==300)
 assert(F.personalMana.latest.rise==1880 and F.personalMana.latest.other==380)
+SlashCmdList.FOREVERLENS("mana")
+local v=F.pages.mana.frame.mine
+assert(v.sources[2].window.text:find("未归因  300",1,true))
+
+-- CASE Personal mana accepts separate cost and item updates in either order only with a matching paid cast
+local m=manaSurface()
+m.allowPower=true
+setup()
+C_Spell.GetSpellPowerCost=function()
+    return {{type=0,cost=350,minCost=350,costPerSec=0,costPercent=0,requiredAuraID=0}}
+end
+for _,mode in ipairs({"early","late","wrong","missing","twice","stale"}) do
+    m.power=1200
+    start("Warden");advance(1)
+    if mode~="missing" then fire("UNIT_SPELLCAST_SENT","player","target","cost",2061) end
+    advance(.8);manaCast(2061,"cost")
+    local function debit()
+        m.power=m.power-(mode=="wrong" and 340 or 350)
+        fire("UNIT_POWER_FREQUENT","player","MANA")
+    end
+    if mode=="early" then debit() end
+    advance(.12);manaCast(17531,"potion")
+    m.power=m.power+1740;fire("UNIT_POWER_UPDATE","player","MANA")
+    if mode=="stale" then advance(.14) end
+    if mode~="early" then debit() end
+    if mode=="twice" then debit() end
+    advance(1);finish("Warden",1);advance(1)
+    local s=manaRow(17531)
+    assert(not s.charge and F.personalMana.latest.rise==1740,mode)
+    if mode=="early" or mode=="late" then
+        assert(s.net==1740 and F.personalMana.latest.other==0,mode)
+    else assert(not s.net and F.personalMana.latest.other==1740,mode) end
+end
+
+-- CASE Personal mana uses a single item loss and new cooldown only for an inferred uncapped isolated rise
+local m=manaSurface()
+m.allowPower=true
+setup()
+for _,mode in ipairs({"clean","cap","low","double","spend","conflict","late","cast"}) do
+    m.power=mode=="cap" and 3200 or 1200
+    m.items={[13444]=2,[13443]=2};m.cooldowns={}
+    start("Warden");advance(1)
+    m.items[13444]=1;m.cooldowns[13444]=Clock
+    if mode=="conflict" then m.items[13443]=1;m.cooldowns[13443]=Clock end
+    if mode=="spend" then manaCast(2061,"cost") end
+    if mode=="late" then advance(.4) end
+    m.power=m.power+(mode=="low" and 1300 or 1800);fire("UNIT_POWER_UPDATE","player","MANA")
+    if mode=="double" then m.power=m.power+36;fire("UNIT_MANA","player") end
+    advance(.05);fire("BAG_UPDATE_DELAYED")
+    if mode=="cast" then manaCast(17531,"a") end
+    advance(1);finish("Warden",0);advance(1)
+    local s=manaRow(17531)
+    if mode=="conflict" then assert(not s and F.personalMana.latest.partial)
+    elseif mode=="clean" or mode=="cast" then
+        assert(s.count==1 and s.matched==1 and s.net==1800 and F.personalMana.latest.other==0,mode)
+        assert((s.inferredNet==true)==(mode=="clean"))
+        SlashCmdList.FOREVERLENS("mana")
+        assert(F.pages.mana.frame.mine.sources[1].net.text==(mode=="clean" and "≈1800" or "1800"))
+    else assert(s.count==1 and s.inferred and not s.net,mode) end
+end
+
+-- CASE Personal mana subtracts matched rises inside overlapping buffs once and never estimates a hidden amount
+local m=manaSurface()
+m.allowPower=true;m.allowBuffs=true
+setup()
+for _,secret in ipairs({false,true}) do
+    m.power=1200;m.buffs={}
+    start("Warden");advance(1)
+    m.buffs[23684]={spellId=23684,expirationTime=Clock+15,duration=15}
+    m.buffs[29166]={spellId=29166,expirationTime=Clock+20,duration=20}
+    fire("UNIT_AURA","player")
+    advance(1);manaCast(17531);m.power=3000;fire("UNIT_POWER_FREQUENT","player","MANA")
+    advance(2);m.power=3275;fire("UNIT_MANA","player")
+    advance(1);m.allowPower=not secret;fire("UNIT_MANA","player")
+    advance(20);m.buffs={};fire("UNIT_AURA","player")
+    advance(1);finish("Warden",1);advance(1)
+    for _,id in ipairs({23684,29166}) do
+        local s=manaRow(id)
+        if secret then assert(not s.during and not s.duringOther)
+        else assert(s.during==2075 and s.duringOther==275 and not s.net) end
+    end
+    local p=F.personalMana.latest
+    if secret then assert(p.hidden and not p.rise and not p.other)
+    else assert(p.rise==2075 and p.other==275 and manaRow(17531).net==1800) end
+end
 
 -- CASE Personal mana isolates import, demo, consecutive attempts and unpaired endings
 local m=manaSurface()

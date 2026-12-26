@@ -395,5 +395,6 @@
   "No mana changes observed. Actual gains are unknown.": "No se observaron cambios de maná. Se desconoce la ganancia real.",
   "≈ adds the estimated cost of a simultaneous cast. This adjustment is excluded from total rises.": "≈ suma el coste estimado de un hechizo simultáneo. El ajuste no se incluye en el total.",
   "≈ means estimated. For logged gains, enable automatic post-boss mana in the desktop app.": "≈ indica una estimación. Activa la vista automática de maná tras cada jefe en la aplicación de escritorio para ver el registro.",
-  "Rises (all)": "Subida (todo)"
+  "Rises (all)": "Subida (todo)",
+  "Matched rises are excluded from the remainder, which includes passive regen.": "Se han restado los aumentos identificados. El resto incluye regeneración pasiva."
 }

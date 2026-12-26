@@ -233,25 +233,40 @@ local function spending(p,now,id,guid)
     p.spending[#p.spending+1]={at=now,cost=cost,life=p.life}
 end
 local function netRise(p,u)
-    if p.hidden or u.bag or not u.low then return end
+    if p.hidden or not u.low then return end
     for _,other in ipairs(p.uses) do
-        if other~=u and math.abs(u.at-other.at)<=.4 then return end
+        if other~=u and other.life==u.life and math.abs(u.at-other.at)<=.4 then return end
     end
-    local found,charge
+    local found,charge,debit,castAt
     for _,change in ipairs(p.changes) do
         if change.life==u.life and math.abs(change.at-u.at)<=.20 then
-            if found or change.delta<=0 or change.delta>u.high then return end
-            found=change
+            if change.delta<0 then
+                if debit then return end
+                debit=change
+            else
+                if found or change.matched or change.delta>u.high then return end
+                found=change
+            end
         end
     end
     if not found then return end
     for _,cast in ipairs(p.spending) do
         if cast.life==u.life and math.abs(cast.at-u.at)<=.4 then
             if charge or not cast.cost or math.abs(found.at-cast.at)>.20 then return end
-            charge=cast.cost
+            charge,castAt=cast.cost,cast.at
         end
     end
-    if charge then
+    -- The cooldown start plus a single item loss gives a fallback timestamp
+    -- when a public cast is missing. Accept only an isolated, uncapped,
+    -- in-range rise. Its association with the item remains inferred.
+    if u.bag and (charge or debit or found.cap or found.delta<u.low) then return end
+    if debit then
+        -- Two distinct updates: a known cast has already paid its full
+        -- cost. The positive update needs no correction, in either order.
+        if charge ~= -debit.delta or math.abs(debit.at-castAt)>.20 or
+            (found.delta<u.low and not found.cap) then return end
+        charge=nil
+    elseif charge then
         -- A cost might be settled on a later update. Only show a separate
         -- estimate if the raw rise cannot explain the use, the gap can be
         -- accounted for and neither a cap nor another debit confounds it.
@@ -260,6 +275,7 @@ local function netRise(p,u)
             if math.abs(change.at-found.at)<=.4 and change.delta<0 then return end
         end
     elseif found.delta<u.low and not found.cap then return end
+    found.matched=true
     return found.delta,charge
 end
 -- If two stacks fell on a shared cooldown, trust only a confirmed cast.
@@ -287,6 +303,7 @@ local function matchChanges(p)
             else s.unknown=true end
             local rise,charge=netRise(p,u)
             if rise then
+                if u.bag then s.inferredNet=true end
                 s.net=(s.net or 0)+rise
                 s.matched=(s.matched or 0)+1
                 if charge then s.charge=(s.charge or 0)+charge end
@@ -343,7 +360,11 @@ local function windows(p)
                 -- These rises can include other effects. Never add an
                 -- uptime window to the source rows or to the total again.
                 for _,c in ipairs(p.changes) do
-                    if c.from>=a and c.at<b then s.during=(s.during or 0)+math.max(0,c.delta) end
+                    if c.from>=a and c.at<b then
+                        local rise=math.max(0,c.delta)
+                        s.during=(s.during or 0)+rise
+                        s.duringOther=(s.duringOther or 0)+(c.matched and 0 or rise)
+                    end
                 end
             end
             if w.id==15604 then

@@ -1,5 +1,15 @@
 # Changelog · 更新记录
 
+## 1.4.3 · 2026-12-26 · Local playtest / 本地测试版
+
+- **My mana** distinguishes a separate, confirmed spell cost from an item gain. If a cast is unavailable, matching a single item loss, a new cooldown and an isolated uncapped rise is marked ≈.
+- **Mana gains** shows observed rises throughout the fight and during buffs. Unattributed rises exclude gains already matched in the same interval. This remainder can include passive regeneration and does not count toward the ranking.
+
+### 中文说明
+
+- **我的回蓝**能分辨两次上报的施法扣蓝和物品回蓝。仅凭消耗品数量、冷却和一次独立回升匹配时，用 ≈ 标出推算的来源。
+- **回蓝排行**在战后小窗、个人明细和 CSV 分列全场及增益期间的蓝条回升。未归因量逐段扣除同期已知回复，仍可能包含自然回复，不计入实得排行。
+
 ## 1.4.2 · 2026-12-26 · Local playtest / 本地测试版
 
 - **My mana** adds up observed rises when the client exposes mana. It matches isolated changes to uses, shows how many uses matched and keeps the rest unattributed. Potential amounts now live in tooltips. The addon still records times and counts when mana is restricted.

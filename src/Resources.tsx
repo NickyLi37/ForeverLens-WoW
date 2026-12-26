@@ -148,6 +148,7 @@ function ManaCopy({ f, r, report, demo, hidden }: {
   const en = language()
   const [state, update] = useState<'ready' | 'copied' | 'manual'>('ready')
   const payload = manaTransfer(f, r, report, demo)
+  const canImport = report.members.some((row) => row.sources.length || row.buffs.length)
   async function copy() {
     if (!payload) return
     try {
@@ -162,12 +163,12 @@ function ManaCopy({ f, r, report, demo, hidden }: {
       <button onClick={() => downloadCsv('ForeverLens-Mana-' + f.started.replace(/[^0-9]/g, '') + '.csv', manaTable(r, report))}>
         <Download />CSV
       </button>
-      <button className="rs-primary" disabled={!payload} onClick={copy}>
+      {canImport && <button className="rs-primary" disabled={!payload} onClick={copy}>
         {state === 'copied' ? <Check /> : <Copy />}{en ? 'Copy to addon' : '复制到插件'}
-      </button>
+      </button>}
     </div>
     <span role="status">
-      {!payload
+      {!canImport ? en ? 'Mana snapshots only' : '仅有蓝量快照' : !payload
         ? en ? 'Too large for the addon. Use CSV for this fight.' : '本场超出插件容量，可导出 CSV。'
         : state === 'copied'
           ? en ? 'Copied. Paste in /fl mana team after combat.' : '已复制。脱战后打开 /fl mana team 粘贴。'
@@ -211,7 +212,9 @@ function BuffDetail({ buff, actor, r, seek }: { buff: RegenWindow; actor: Actor;
       <span title={label + ' · #' + buff.id}><ChevronRight /><AbilityIcon id={buff.id} name={buff.name} kind="buff" /><span>{label}</span></span>
       <span>{buff.triggers || '—'}</span>
       <span>{buff.incomplete && '≈'}{buff.seconds.toFixed(1)} s</span>
-      <b>{buff.observed ? fmt(buff.observed.rise) : '—'}</b>
+      <b>{buff.observed ? fmt(buff.observed.rise) : '—'}
+        {buff.observed && <small>{en ? 'Unattributed ' : '未归因 '}{fmt(buff.observed.unattributed)}</small>}
+      </b>
     </summary>
     {buff.spans.map((span, i) =>
       <div className="rs-window" key={i}>
@@ -221,8 +224,8 @@ function BuffDetail({ buff, actor, r, seek }: { buff: RegenWindow; actor: Actor;
         {(span.missingStart || span.missingEnd) && <span>{en ? 'Partial window' : '起止不全'}</span>}
       </div>)}
     {buff.observed && <p className="rs-note">{en
-      ? `Samples cover ${buff.observed.seconds.toFixed(1)}s. Positive changes include all sources and can miss gains offset by spending.`
-      : `可比较的采样覆盖 ${buff.observed.seconds.toFixed(1)} 秒。只累计蓝量上涨，含其他来源，同时耗蓝可能抵消回升。`}</p>}
+      ? `Samples cover ${buff.observed.seconds.toFixed(1)}s. Logged gains account for up to ${fmt(buff.observed.rise - buff.observed.unattributed)} of the observed rises. The rest can include passive regen.`
+      : `采样覆盖 ${buff.observed.seconds.toFixed(1)} 秒。已扣除与日志回蓝重叠的 ${fmt(buff.observed.rise - buff.observed.unattributed)} 点。未归因部分仍含自然回复。`}</p>}
     {buff.estimate && <p className="rs-note">{en
       ? 'Additional Spirit regen before overflow, estimated from starting Spirit and casting vs. idle time'
       : '按开战精神和施法状态估算的额外回蓝，未扣溢出'} · ≈{buff.estimate.map(fmt).join('–')}</p>}
@@ -279,9 +282,14 @@ export function ManaPanel({ f, r, seek, demo, hidden, initial, back }: ReportPro
           <div className="rs-title">
             <h3><Person r={r} actor={row.actor} /></h3>
             {row.actor.id === f.recorder && <span>{en ? 'Recorder' : '记录者'}</span>}
-            <span>{en ? 'All sources' : '全部来源'} <b>{row.sources.length ? fmt(row.amount) : '—'}</b></span>
+            <span>{en ? 'Logged gains' : '日志实得'} <b>{row.sources.length ? fmt(row.amount) : '—'}</b></span>
             <span>{en ? 'Overflow' : '溢出'} <b>{row.sources.length ? fmt(row.waste) : '—'}</b></span>
           </div>
+          {row.observed && <div className="rs-facts rs-observed">
+            <span>{en ? 'Total observed rises' : '蓝条累计回升'} <b>{fmt(row.observed.rise)}</b></span>
+            <span>{en ? 'Unattributed' : '其中未归因'} <b>{fmt(row.observed.unattributed)}</b></span>
+            <span>{en ? 'Sampled' : '采样覆盖'} {row.observed.seconds.toFixed(1)} s</span>
+          </div>}
           {!!row.sources.length && <>
             <div className="rs-grid rs-labels">
               <span>{en ? 'Mana source' : '回蓝来源'}</span><span>{en ? 'Gains' : '次数'}</span>
@@ -296,9 +304,12 @@ export function ManaPanel({ f, r, seek, demo, hidden, initial, back }: ReportPro
             </div>
             {row.buffs.map((b) => <BuffDetail key={b.id} buff={b} actor={row.actor} r={r} seek={seek} />)}
             <p className="rs-note">{en
-              ? 'Rises compare mana snapshots during the buff and include other sources. A dash means insufficient data. Expand for timing and Spirit estimates.'
-              : '期间回升来自增益内的蓝量快照，含其他来源。横线表示数据不足。展开查看时间和精神回蓝估算。'}</p>
+              ? 'Buff windows can include other gains. A dash means insufficient data. Expand for timing and Spirit estimates.'
+              : '增益期间可能同时有其他回复。横线表示数据不足。展开查看时间和精神回蓝估算。'}</p>
           </>}
+          {row.observed && <p className="rs-note">{en
+            ? 'Unattributed rises exclude logged gains in each sample interval. They can include passive regen and miss gains offset by spending. Keep them separate from logged gains.'
+            : '未归因量逐段扣除了同期日志回蓝，仍含自然回复，同时耗蓝会抵消部分回升。蓝条回升和日志实得不能相加。'}</p>}
         </section>
       </div>
       <p className="rs-note">{en

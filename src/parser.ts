@@ -261,7 +261,11 @@ function decode(f: string[], time: number, owners: Map<string, string>): Row | u
       row.snapId = id
       row.snap = { x, y, hp, max, facing }
       if (isPlayer(id)) {
-        if (+f[i + 12] > 0 && Number.isFinite(+f[i + 11]))
+        // An empty resource or current value must not synthesize a zero
+        // mana sample followed by a large apparent gain.
+        if (/^\d+$/.test(f[i + 10]) && /^\d+(?:\.\d+)?$/.test(f[i + 11]) &&
+            /^\d+(?:\.\d+)?$/.test(f[i + 12]) && +f[i + 12] > 0 &&
+            Number.isFinite(+f[i + 12]) && Number.isFinite(+f[i + 11]))
           Object.assign(row.snap, { resource: +f[i + 10], power: +f[i + 11], cap: +f[i + 12] })
         if (+f[i + 18] > 0) row.snap.level = +f[i + 18]
       }

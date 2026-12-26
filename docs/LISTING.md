@@ -1,6 +1,6 @@
-# ForeverLens 无限战纪 1.4.2 上架文案
+# ForeverLens 无限战纪 1.4.3 上架文案
 
-以下文案对应插件包 `ForeverLens-Addon-1.4.2.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
+以下文案对应插件包 `ForeverLens-Addon-1.4.3.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
 
 ## English
 
@@ -44,9 +44,9 @@ Type /fl demo outside combat to explore with built-in sample data.
 
 ### Changelog
 
-1.4.2 (Major update from 1.0.0)
+1.4.3 (Major update from 1.0.0)
 
-Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.4.2.zip, already tagged for patch 1.60.2 (Interface 16002). Replace your old ForeverLens folder and keep your WTF settings intact.
+Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.4.3.zip, already tagged for patch 1.60.2 (Interface 16002). Replace your old ForeverLens folder and keep your WTF settings intact.
 
 New since 1.0.0
 - Redesigned UI and reports: cleaner sidebar navigation, lead-with-what-mattered overview, compact single-table view for 5-man groups, missed key interrupt flags, detailed pre-death hit/heal bars, and fight results that survive /reload.
@@ -57,7 +57,8 @@ New since 1.0.0
 - One-click guide sharing (/fl guide): copy a short briefing or send one clean line to party, raid, or instance chat.
 - Smarter logging & fixes: built-in Advanced Combat Logging switch, 5-minute grace window after leaving an instance, preserved names after teammates leave group, and proper boss matching when the client prefixes boss names.
 
-Latest in 1.4.2
+Latest in 1.4.3
+- Check how much mana rose during a visible buff and how much remains after excluding matched sources. An inferred item match is marked ≈.
 - Check your own mana sources after a boss without leaving the game. The addon keeps up to 40 attempts until you reload or log out. Hidden procs cannot be counted reliably.
 
 In 1.4.0
@@ -115,9 +116,9 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 
 ### 版本更新
 
-1.4.2（从 1.0.0 跨版本大更新）
+1.4.3（从 1.0.0 跨版本大更新）
 
-从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.4.2.zip，并提前标注兼容下个补丁 1.60.2（16002）。退游戏后替换原 ForeverLens 文件夹即可，WTF 设置完全保留。
+从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.4.3.zip，并提前标注兼容下个补丁 1.60.2（16002）。退游戏后替换原 ForeverLens 文件夹即可，WTF 设置完全保留。
 
 相比 1.0.0 的核心升级
 - 全新战报与界面：重做侧栏与概览页，优先提示本场最关键减员，五人本自动合并为单表；新增关键读条漏断标示、阵亡前每击血条变化，首领胜负跨 /reload 保留，且队友退组后不再丢名字。
@@ -128,7 +129,8 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 - 攻略一键发队（/fl guide）：开打前可复制简明攻略，或一键发到小队、团队、副本频道。
 - 日志与识别改进：内置高级战斗日志开关，出本 5 分钟后再停不切段，修复客户端首领名前缀导致的胜负匹配问题。
 
-1.4.2 最新打磨
+1.4.3 最新打磨
+- 蓝量可读时，查看增益期间的回升和扣除已匹配来源后的未归因量。推算的物品来源标有 ≈。
 - 不用切出游戏就能看自己每场首领战的回蓝来源。本次登录保留最近 40 场，重载或退出后清除。客户端隐藏的触发无法准确统计。
 
 1.4.0 更新

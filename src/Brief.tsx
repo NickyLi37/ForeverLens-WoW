@@ -86,6 +86,11 @@ function ManaReview({ b, t, details, replay }: {
         <div>{t('日志实得', 'Logged gains')} <strong>{recorded && gains ? manaValue(gains.amount) : '—'}</strong></div>
         <div>{t('溢出', 'Overflow')} <b>{recorded && gains ? manaValue(gains.waste) : '—'}</b></div>
       </div>
+      {row?.observed && <div className="mana-observed"
+        title={t('可比较的采样覆盖 ', 'Time covered by mana samples ') + row.observed.seconds.toFixed(1) + 's'}>
+        <span>{t('蓝条累计回升 ', 'Total rises ')}<b>{manaValue(row.observed.rise)}</b></span>
+        <span>{t('其中未归因 ', 'Unattributed ')}<b>{manaValue(row.observed.unattributed)}</b></span>
+      </div>}
       {!mana.tracked ? <p>{t('旧战报没有回蓝明细，请重新载入原始日志。', 'Reload the original log for mana details.')}</p>
         : !recorded && <p>{t('未记录到直接回蓝，无法确认实得。', 'No explicit mana gains were logged.')}</p>}
       {(all ? mana.rows.length > 0 : recorded) && <div className="mana-table">
@@ -115,12 +120,13 @@ function ManaReview({ b, t, details, replay }: {
           <span>{t(s.name, s.name)}</span>
           <small title={s.observed && t('蓝量快照覆盖 ', 'Time covered by mana samples ') + s.observed.seconds.toFixed(1) + 's'}>
             {s.incomplete && t('记录不全 · ', 'Partial · ')}{s.seconds.toFixed(1)}s
-            {s.observed && ' · ' + t('期间回升 ', 'Rises ') + manaValue(s.observed.rise)}</small>
+            {s.observed && ' · ' + t('期间回升 ', 'Rises ') + manaValue(s.observed.rise)
+              + ' · ' + t('未归因 ', 'Unattributed ') + manaValue(s.observed.unattributed)}</small>
         </div>)}
       </div>}
-      {mana.tracked && <p className="mana-note">{row?.buffs.some((s) => s.observed) ? t(
-        '实得仅含日志回蓝。期间回升含其他来源，不计入实得。',
-        'Only logged gains count. Rises during buffs include other sources and are separate.',
+      {mana.tracked && <p className="mana-note">{row?.observed ? t(
+        '未归因量已逐段扣除同期日志回蓝，仍含自然回复。蓝条回升不计入实得。',
+        'Unattributed rises exclude logged gains per interval and may include passive regen. Rises are separate from logged gains.',
       ) : t(
         '实得只加总日志明确记录的回蓝，不含溢出、自然回复和增益估算。',
         'Only logged mana gains count. Overflow, passive regen and buff estimates are excluded.',

@@ -548,6 +548,11 @@ export function exampleBattle() {
           150 + Math.cos(a) * dist + 4 * Math.sin(at / 7),
           -80 + Math.sin(a) * dist + 3 * Math.cos(at / 6),
         ]
+        // The mana report also displays rises without a named source.
+        // Keep the warrior's rage and the rogue's energy out of that list.
+        const resource = spec[i % 10] === 1491 ? 1 : spec[i % 10] === 1488 ? 3 : 0
+        const maxPower = resource ? 100 : 3200
+        const power = Math.round((1800 + Math.cos(j / 7 + i) * 1100) * maxPower / 3200)
         return (
           ',' +
           unit.split(',')[0] +
@@ -557,9 +562,8 @@ export function exampleBattle() {
           health +
           ',' +
           cap +
-          ',400,0,1200,0,0,0,0,' +
-          Math.round(1800 + Math.cos(j / 7 + i) * 1100) +
-          ',3200,0,' +
+          ',400,0,1200,0,0,0,' +
+          resource + ',' + power + ',' + maxPower + ',0,' +
           x.toFixed(2) +
           ',' +
           y.toFixed(2) +

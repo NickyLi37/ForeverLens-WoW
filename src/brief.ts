@@ -47,7 +47,7 @@ export function briefData(
     recorder: r.team.findIndex((a) => a.id === f.recorder),
     rows: gains.members.map((row) => ({
       member: r.team.indexOf(row.actor),
-      amount: row.amount, waste: row.waste,
+      amount: row.amount, waste: row.waste, observed: row.observed,
       sources: row.sources.map((s) => ({
         id: s.id, name: manaName(s, row.actor), count: s.events.length,
         amount: s.amount, waste: s.waste, at: s.events[0].t,

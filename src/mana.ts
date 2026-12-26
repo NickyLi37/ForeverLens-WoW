@@ -14,6 +14,12 @@ export type ManaSource = {
   waste: number
   events: ManaGain[]
 }
+/** Comparable snapshots, independent of logged gains and Spirit models. */
+export type ManaObservation = {
+  rise: number
+  unattributed: number
+  seconds: number
+}
 export type RegenWindow = {
   id: number
   name: string
@@ -22,7 +28,7 @@ export type RegenWindow = {
   incomplete: boolean
   triggers: number
   /** Positive changes between comparable snapshots inside the buff, all sources. */
-  observed?: { rise: number; seconds: number }
+  observed?: ManaObservation
   /** Modelled additional Spirit regeneration before caps, never part of the ranking. */
   estimate?: [number, number]
 }
@@ -32,6 +38,7 @@ export type ManaMember = {
   waste: number
   sources: ManaSource[]
   buffs: RegenWindow[]
+  observed?: ManaObservation
 }
 export type ManaReport = {
   members: ManaMember[]
@@ -114,28 +121,44 @@ function estimate(actor: Actor, buff: RegenWindow, other: Span[]): [number, numb
   const extra = (spiritRate(spirit + 150) - spiritRate(spirit)) * seconds
   return [Math.round(casting * extra), Math.round(extra)]
 }
-function windowRises(actor: Actor, buff: RegenWindow, deaths: number[]) {
-  if (buff.incomplete || actor.samples.length < 2) return
-  const { samples } = actor
-  let index = 0, stop = -1, death = 0, rise = 0, seconds = 0
-  // Both endpoints have to be inside a known interval. Never interpolate
-  // across pull boundaries, a death, a form switch, or a change in capacity.
+function measureRises(row: ManaMember, duration: number, deaths: number[], gains: ManaGain[]) {
+  const { samples } = row.actor
+  if (samples.length < 2) return
+  const windows = row.buffs.filter((b) => !b.incomplete).map((buff) => ({ buff, next: 0, stop: -1 }))
+  let death = 0, gain = 0
+  // The parser keeps the last snapshot at each timestamp. Each accepted
+  // gain can explain a rise in exactly one (previous, current] interval.
+  // A debit can mask a gain. Only deduct up to the rise in that same
+  // interval, never carry the difference over to a later tick.
   for (let i = 1; i < samples.length; i++) {
     const a = samples[i - 1], b = samples[i]
-    while (index < buff.spans.length && buff.spans[index].first <= a.t)
-      stop = Math.max(stop, buff.spans[index++].last)
-    if (b.t >= stop || a.t >= b.t) continue
+    if (a.t < 0 || b.t > duration || !(a.t < b.t)) continue
     while (death < deaths.length && deaths[death] < a.t) death++
-    if (deaths[death] <= b.t || a.hp <= 0 || b.hp <= 0 ||
-        a.resource !== 0 || b.resource !== 0 || !a.cap || a.cap !== b.cap ||
-        a.power === undefined || b.power === undefined || a.power < 0 || b.power < 0 ||
+    if (deaths[death] <= b.t || !(a.hp > 0 && b.hp > 0) ||
+        a.resource !== 0 || b.resource !== 0 || !a.cap || !Number.isFinite(a.cap) || a.cap !== b.cap ||
+        a.power == null || b.power == null || !(a.power >= 0 && b.power >= 0) ||
         a.power > a.cap || b.power > a.cap) continue
-    rise += Math.max(0, b.power - a.power)
-    seconds += b.t - a.t
+    while (gain < gains.length && gains[gain].t <= a.t) gain++
+    let logged = 0
+    while (gain < gains.length && gains[gain].t <= b.t) logged += gains[gain++].amount
+    const rise = Math.max(0, b.power - a.power)
+    const other = Math.max(0, rise - logged)
+    const add = (target: ManaMember | RegenWindow) => {
+      const seen = target.observed ??= { rise: 0, unattributed: 0, seconds: 0 }
+      seen.rise += rise
+      seen.unattributed += other
+      seen.seconds += b.t - a.t
+    }
+    add(row)
+    for (const w of windows) {
+      const spans = w.buff.spans
+      while (w.next < spans.length && spans[w.next].first <= a.t)
+        w.stop = Math.max(w.stop, spans[w.next++].last)
+      if (b.t < w.stop) add(w.buff)
+    }
   }
-  if (seconds > 0) return { rise, seconds }
 }
-function regenWindows(f: Fight, team: Map<string, ManaMember>) {
+function regenWindows(f: Fight, team: Map<string, ManaMember>, gains: Map<string, ManaGain[]>) {
   const observed = new Map<string, Span[]>()
   for (const span of spansFor(f)) {
     const { dst, spellId } = span.begin
@@ -145,8 +168,8 @@ function regenWindows(f: Fight, team: Map<string, ManaMember>) {
     observed.set(dst, list)
   }
   const deaths = new Map<string, number[]>()
-  if (observed.size) for (const event of f.events) {
-    if (event.kind !== 'death' || !observed.has(event.dst)) continue
+  for (const event of f.events) {
+    if (event.kind !== 'death' || !team.has(event.dst)) continue
     const times = deaths.get(event.dst) ?? []
     times.push(event.t)
     deaths.set(event.dst, times)
@@ -172,11 +195,11 @@ function regenWindows(f: Fight, team: Map<string, ManaMember>) {
     for (const b of groups.values()) {
       b.spans.sort((a, c) => a.first - c.first)
       b.seconds = covered(b.spans)
-      b.observed = windowRises(row.actor, b, deaths.get(who) ?? [])
       if (!row.sources.some((s) => s.id === b.id)) b.estimate = estimate(row.actor, b, spans)
       row.buffs.push(b)
     }
   }
+  for (const [who, row] of team) measureRises(row, f.duration, deaths.get(who) ?? [], gains.get(who) ?? [])
 }
 const byAmount = (a: { amount: number; waste: number }, b: { amount: number; waste: number }) =>
   b.amount - a.amount || b.waste - a.waste
@@ -193,11 +216,13 @@ export function manaReport(f: Fight): ManaReport {
   const team = new Map<string, ManaMember>()
   const sources = new Map<number, ManaSource>()
   const personal = new Map<string, Map<number, ManaSource>>()
+  const gains = new Map<string, ManaGain[]>()
   const items = new Set<string>()
   let amount = 0, waste = 0
   for (const actor of f.actors) if (actor.kind === 'player') {
     team.set(actor.id, { actor, amount: 0, waste: 0, sources: [], buffs: [] })
     personal.set(actor.id, new Map())
+    gains.set(actor.id, [])
   }
   for (const event of f.mana ?? []) {
     const row = team.get(event.dst)
@@ -217,10 +242,11 @@ export function manaReport(f: Fight): ManaReport {
     row.waste += event.waste
     collect(sources, event)
     collect(personal.get(event.dst)!, event)
+    gains.get(event.dst)!.push(event)
   }
   for (const [id, row] of team) row.sources = [...personal.get(id)!.values()].sort(byAmount)
-  if (f.mana) regenWindows(f, team)
-  const members = [...team.values()].filter((m) => m.sources.length || m.buffs.length).sort(byAmount)
+  if (f.mana) regenWindows(f, team, gains)
+  const members = [...team.values()].filter((m) => m.sources.length || m.buffs.length || m.observed?.rise).sort(byAmount)
   return { members, sources: [...sources.values()].sort(byAmount), amount, waste, tracked: !!f.mana }
 }
 
@@ -232,18 +258,21 @@ export function manaRanking(report: ManaReport, spell = 0) {
   }).sort(byAmount)
 }
 
-/** One line per member and source. A blank is different from a measured zero. */
+/** Snapshot summaries have their own columns. Never put them in Gained. */
 export function manaTable(r: Roster, report: ManaReport) {
   const header = language()
-    ? ['Player', 'Spell ID', 'Source', 'Gains', 'Gained', 'Overflow', 'Buff starts', 'Uptime (s)', 'Incomplete', 'Estimated min', 'Estimated max']
-    : ['成员', '技能 ID', '来源', '回蓝次数', '实际回蓝', '溢出', '增益次数', '持续秒数', '记录不全', '估算下限', '估算上限'].map((s) => t(s))
+    ? ['Player', 'Spell ID', 'Source', 'Gains', 'Gained', 'Overflow', 'Buff starts', 'Uptime (s)', 'Incomplete', 'Estimated min', 'Estimated max', 'Sampled (s)', 'Mana rises', 'Unattributed rises']
+    : ['成员', '技能 ID', '来源', '回蓝次数', '实际回蓝', '溢出', '增益次数', '持续秒数', '记录不全', '估算下限', '估算上限', '采样秒数', '蓝条回升', '其中未归因'].map((s) => t(s))
   const rows: (string | number | undefined)[][] = [header]
-  for (const { actor, sources, buffs } of report.members) {
+  const samples = (o?: ManaObservation) => o ? [+o.seconds.toFixed(3), o.rise, +o.unattributed.toFixed(4)] : ['', '', '']
+  for (const { actor, sources, buffs, observed } of report.members) {
     const who = r.name(actor.id)
     for (const s of sources)
-      rows.push([who, s.id, manaName(s, actor), s.events.length, s.amount, s.waste, '', '', '', '', ''])
+      rows.push([who, s.id, manaName(s, actor), s.events.length, s.amount, s.waste, '', '', '', '', '', ...samples()])
     for (const b of buffs)
-      rows.push([who, b.id, manaName(b), '', '', '', b.triggers, +b.seconds.toFixed(1), +b.incomplete, b.estimate?.[0], b.estimate?.[1]])
+      rows.push([who, b.id, manaName(b), '', '', '', b.triggers, +b.seconds.toFixed(1), +b.incomplete, b.estimate?.[0], b.estimate?.[1], ...samples(b.observed)])
+    if (observed)
+      rows.push([who, '', language() ? 'Whole fight' : t('整场战斗'), '', '', '', '', '', '', '', '', ...samples(observed)])
   }
   return rows
 }
@@ -253,11 +282,13 @@ export function manaTable(r: Roster, report: ManaReport) {
 const field = (s: string) => [...s.replace(/[;,|\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim()]
   .slice(0, 60).join('') || '—'
 export function manaTransfer(f: Fight, r: Roster, report: ManaReport, demo = false) {
-  if (!report.tracked || !report.members.length || report.members.length > 40) return
+  // FLM1 represents only logged sources and buff windows.
+  const members = report.members.filter((row) => row.sources.length || row.buffs.length)
+  if (!report.tracked || !members.length || members.length > 40) return
   const output = [
-    ['FLM1', field(t(fightName(f))), f.started.slice(11, 19), Math.round(f.duration), demo ? 1 : 0, report.members.length].join(','),
+    ['FLM1', field(t(fightName(f))), f.started.slice(11, 19), Math.round(f.duration), demo ? 1 : 0, members.length].join(','),
   ]
-  for (const { actor, sources, buffs } of report.members) {
+  for (const { actor, sources, buffs } of members) {
     if (sources.length + buffs.length > 80) return
     output.push(['P', field(r.name(actor.id)), actor.spec ?? 0, sources.length + buffs.length].join(','))
     for (const source of sources)

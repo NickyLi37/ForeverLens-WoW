@@ -143,7 +143,7 @@ test('激活、蓝龙只单列观察窗口与精神估算，期间喝药不归�
   assert.equal(report.sources.length, 1)
   const table = manaTable(roster(f, true), report)
   assert.equal(table.length, 4)
-  assert.deepEqual(table[2].slice(3), ['', '', '', 1, 20, 0, 3000, 3375])
+  assert.deepEqual(table[2].slice(3), ['', '', '', 1, 20, 0, 3000, 3375, '', '', ''])
   assert.ok(!JSON.stringify(table).includes('Heal-Sun'))
 })
 
@@ -159,16 +159,70 @@ test('增益窗口只累计同种资源、同上限且存活的相邻快照回�
   ]
   f.events.push({ t: 11, src: '', dst: who, kind: 'death', spell: '' })
   const report = manaReport(f)
-  assert.deepEqual(report.members[0].buffs[0].observed, { rise: 1843, seconds: 3 })
+  assert.deepEqual(report.members[0].buffs[0].observed, { rise: 1843, unattributed: 113, seconds: 3 })
   assert.equal(report.amount, 1730)
   const quick = briefData(f, [f], false, false, true, false).mana
-  assert.deepEqual(quick.rows[0].buffs[0].observed, { rise: 1843, seconds: 3 })
+  assert.deepEqual(quick.rows[0].buffs[0].observed, { rise: 1843, unattributed: 113, seconds: 3 })
   assert.equal(quick.amount, 1730)
   actor.samples = [snap(1, 3000), snap(2, 2000)]
-  assert.deepEqual(manaReport(f).members[0].buffs[0].observed, { rise: 0, seconds: 1 })
+  assert.deepEqual(manaReport(f).members[0].buffs[0].observed, { rise: 0, unattributed: 0, seconds: 1 })
   const partial = fight(aura(11, 29166))
   priest(partial).samples = actor.samples
   assert.equal(manaReport(partial).members[0].buffs[0].observed, undefined)
+})
+
+const manaSnapshot = (t: number, power: number | string, resource: number | string = 0, cap = 5000) =>
+  effect(t, 2061, [who, '0000000000000000', 1000, 2000, 0, 0, 0, 0, 0, 0, resource, power,
+    cap, 0, 1, 2, 0, 0, 60].join(','), a, a, 'CAST_SUCCESS')
+
+test('按相邻采样扣除实际回蓝，施法抵消的部分不影响后续采样，溢出不抵扣', () => {
+  const f = fight(aura(11, 29166), aura(12, 23684), manaSnapshot(13, 1000),
+    effect(14, 17531, '1800,40,0,5000'), effect(14, 17531, '1800,40,0,5000'),
+    manaSnapshot(14, 2400), manaSnapshot(14, 2500), manaSnapshot(15, 2800),
+    effect(15.5, 20353, '59,0,0,5000', b), effect(15.5, 20353, '59,0,0,5000', b),
+    effect(16, 450554, '0,200,0,5000'), manaSnapshot(16, 3000),
+    aura(27, 23684, true), aura(31, 29166, true), manaSnapshot(33, 3300))
+  const report = manaReport(f), row = report.members[0]
+  assert.deepEqual([row.amount, row.waste], [1918, 240])
+  assert.deepEqual(row.observed, { rise: 2300, unattributed: 682, seconds: 20 })
+  assert.equal(row.buffs.length, 2)
+  for (const buff of row.buffs)
+    assert.deepEqual(buff.observed, { rise: 2000, unattributed: 382, seconds: 3 })
+  const quick = briefData(f, [f], false, false, true, false)
+  assert.deepEqual(quick.mana.rows[0].observed, row.observed)
+  const csv = manaTable(roster(f, true), report)
+  assert.ok(csv.every((line) => line.length === csv[0].length))
+  assert.deepEqual(csv.at(-1)?.slice(11), [20, 2300, 682])
+  assert.deepEqual(csv.at(-2)?.slice(11), [3, 2000, 382])
+  assert.equal(csv.slice(1).reduce((n, line) => n + Number(line[4]), 0), row.amount)
+  assert.doesNotMatch(manaTransfer(f, roster(f, true), report)!, /2300|,682,|,382,/)
+})
+
+test('仅有蓝条回升也能查看记录者，不进入实得或旧版导入格式', () => {
+  const f = fight(manaSnapshot(11, 0), manaSnapshot(12, 305))
+  const report = manaReport(f)
+  assert.equal(report.amount, 0)
+  assert.equal(report.sources.length, 0)
+  assert.deepEqual(report.members[0].observed, { rise: 305, unattributed: 305, seconds: 1 })
+  assert.equal(manaTransfer(f, roster(f, true), report), undefined)
+  const mixed = fight(manaSnapshot(11, 0), manaSnapshot(12, 305), effect(14, 20353, '59,0,0,5000', b, b))
+  const other = manaReport(mixed)
+  assert.deepEqual(other.members.map((x) => x.actor.id), [mage, who])
+  const old = manaTransfer(mixed, roster(mixed, true), other)!
+  assert.match(old, /,0,1;P,/)
+  assert.doesNotMatch(old, /305/)
+  assert.equal(manaReport({ ...f, mana: undefined }).members.length, 0)
+})
+
+test('空蓝量字段、变形、上限变化和死亡不算回升，区间外与前一时刻的回蓝不冲抵', () => {
+  const f = fight(manaSnapshot(11, 900), manaSnapshot(12, ''), manaSnapshot(13, 2000, ''),
+    manaSnapshot(14, 3000), manaSnapshot(15, 100, 3), manaSnapshot(16, 4500),
+    manaSnapshot(17, 4700, 0, 6000), manaSnapshot(18, 1500),
+    effect(19, 20353, '59,0,0,5000'), manaSnapshot(19, 2000), manaSnapshot(20, 2030))
+  f.events.push({ t: 8.5, kind: 'death', src: '', dst: who, spell: '' })
+  const report = manaReport(f)
+  assert.deepEqual(report.members[0].observed, { rise: 30, unattributed: 30, seconds: 1 })
+  assert.equal(report.amount, 59)
 })
 
 test('缺少属性、起止不全、增益重叠和已有直接回蓝时不重复估算', () => {

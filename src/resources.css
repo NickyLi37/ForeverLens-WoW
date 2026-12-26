@@ -161,6 +161,8 @@
 .rs-ticks { max-height: 300px; overflow: auto; scrollbar-width: thin }
 .rs-buff .rs-grid, .rs-grid.rs-buff { grid-template-columns: minmax(0,1fr) minmax(50px,10%) minmax(72px,14%) minmax(112px,21%) }
 .rs-buff .rs-grid b, .rs-grid.rs-buff { color: var(--gold) }
+.rs-buff .rs-grid b small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; margin-top: 2px }
+.rs-observed { border-bottom: 1px solid var(--hair) }
 .rs-window { padding: var(--space-2) var(--space-8) }
 .rs-report .rs-note { padding: var(--space-6) 0; color: var(--muted); line-height: 1.6; font-size: 13px }
 .rs-card .rs-note { padding-inline: var(--space-8) }
