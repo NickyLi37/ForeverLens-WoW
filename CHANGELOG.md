@@ -1,5 +1,19 @@
 # Changelog · 更新记录
 
+## 1.5.0 · 2026-12-26 · Playtest / 测试版
+
+- Open **Settings** to hide guides, loot, BiS fitting or talents. The desktop viewer also offers a logs and replay preset. The addon has separate raid and dungeon logging switches. It skips battlegrounds and arenas, leaving manual logs alone.
+- Open **My mana** from a boss report, or **Supplies & mana → Mana gains** in the fight viewer. Item and ability icons accompany logged gains, buff windows and gear with passive mana regeneration.
+- **Daily Summary** totals damage, damage to bosses, effective healing and consumables across successful pulls. Shared events in overlapping encounters count once. Empty instant resets no longer create wipes.
+- **Movement Replay** draws names in precision mode and uses connecting lines to keep crowded points at their recorded coordinates.
+
+### 中文说明
+
+- 插件和桌面端都能隐藏攻略、掉落、BiS 试穿和天赋。桌面端增加「专注日志与复盘」。团本和五人本可分别开启自动记录，战场和竞技场不自动记录，手动日志保持原状。
+- 插件战报可直接查看「我的回蓝」。桌面端在「补给与回蓝 → 回蓝排行」按图标查看来源、增益和开战装备的每 5 秒回蓝属性。
+- 「今日总结」只汇总击杀场次的伤害、首领本体承伤、有效治疗和消耗品，支持按成员和物品查看。重叠事件只计一次，空白瞬间重置不计灭团。
+- 「精确落点」可显示姓名和引线，密集站位也保留原始坐标。
+
 ## 1.4.3 · 2026-12-26 · Local playtest / 本地测试版
 
 - **My mana** distinguishes a separate, confirmed spell cost from an item gain. If a cast is unavailable, matching a single item loss, a new cooldown and an isolated uncapped rise is marked ≈.

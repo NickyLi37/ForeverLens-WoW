@@ -22,6 +22,19 @@ function parse(rows: string[]) {
   return parseLog('\uFEFF' + log, 'fixture.txt')
 }
 
+test('不为只有标记的毫秒重置弹出战报，保留有攻击的短战斗和真实击杀', () => {
+  const reset = 'ENCOUNTER_END,9001,"对手",1,5,0,1'
+  const rows = [
+    '01.0008 ' + start, '01.0068 ' + reset,
+    '02.0008 ' + start, '02.0018 ' + hit, '02.0048 ' + reset,
+    '03.0008 ' + start, '03.0048 ' + kill,
+  ]
+  const { fights, warnings } = parse(rows)
+  assert.deepEqual(fights.map((f) => f.result), ['wipe', 'kill'])
+  assert.equal(fights[0].events.length, 1)
+  assert.ok(warnings.some((x) => x.includes('瞬间重置')))
+})
+
 test('最后一击与死亡可晚于击杀标记，计入终点，结束后无关事件不计', () => {
   const { fights, warnings } = parse([
     '01.0008 ' + start,
@@ -300,6 +313,19 @@ test('日志时间往回跳超过几秒时只提示一次，几毫秒的错位�
   assert.deepEqual(at('10.0008 ' + hit, '09.0008 ' + hit), [
     '日志的时间中途往回跳过，那前后的战斗时长可能不准。',
   ])
+})
+
+test('换区补写光环保留原时间和合剂证据，随后战斗真的回跳仍要提示', () => {
+  const aura = 'SPELL_AURA_APPLIED,' + member + ',' + member + ',17627,"合剂",1,BUFF'
+  const rows = ['31.0008 ZONE_CHANGE,2,"副本",1', '11.0008 ' + aura,
+    '15.0008 ' + aura.replace('17627', '2457')]
+  const normal = parse([...rows, '35.0008 ' + start, '36.0008 ' + hit, '45.0008 ' + kill])
+  assert.deepEqual(normal.warnings, [])
+  const flask = normal.fights[0].actors.find((a) => a.id === 'Player-1')?.flaskAtPull
+  assert.equal(flask?.spell, 17627)
+  assert.equal(flask?.seen, -24)
+  const rewind = parse([...rows, '16.0008 ' + start, '17.0008 ' + hit, '26.0008 ' + kill])
+  assert.ok(rewind.warnings.some((w) => w.includes('往回跳')))
 })
 
 test('近战优先使用落地数值，只有出手事件的日志仍可统计', () => {

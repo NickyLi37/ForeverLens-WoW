@@ -1,13 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Copy, Download, Droplets, Play, Target } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Copy, Download, Droplets, Gem, Play, Sword, Target } from 'lucide-react'
 import { AbilityIcon } from './Ability.tsx'
 import { EnemyPortrait } from './EnemyPortrait.tsx'
 import { abilityName } from './abilityNames.ts'
 import { barColor, clock, fmt, nameColor, type Roster } from './analysis.ts'
-import { classIcon } from './art.ts'
+import { classIcon, gameIcon } from './art.ts'
 import { downloadCsv } from './csv.ts'
 import { currentLocale, language } from './locale.ts'
-import { manaName, manaRanking, manaReport, manaTable, manaTransfer, type ManaReport, type ManaSource, type RegenWindow } from './mana.ts'
+import { manaGearName, manaIcon, manaName, manaRanking, manaReport, manaTable, manaTransfer, type ManaReport, type ManaSource, type RegenWindow } from './mana.ts'
 import type { Actor, Fight } from './model.ts'
 import { monsterTargets, teamProfile, type DamageTarget } from './summary.ts'
 import type { Seek } from './watch.ts'
@@ -41,6 +41,11 @@ function TimeLink({ time, seek, follow, children }: {
     title={language() ? 'Replay from two seconds earlier' : '从此前两秒开始回放'}>
     <Play />{children}{clock(time, true)}
   </button>
+}
+
+function SourceIcon({ entry }: { entry: ManaSource | RegenWindow }) {
+  const src = manaIcon(entry.id, entry.name)
+  return src ? <img className="fl-ability" src={src} alt="" draggable={false} /> : <Droplets />
 }
 
 function hitsByPlayer(f: Fight, target: DamageTarget) {
@@ -191,7 +196,7 @@ function ManaDetail({ entry, actor, r, seek, highlight }: {
     onToggle={(ev) => expand(ev.currentTarget.open)}>
     <summary className="rs-grid">
       <span title={label + ' · #' + entry.id}>
-        <ChevronRight /><AbilityIcon id={entry.id} name={entry.name} /><span>{label}</span>
+        <ChevronRight /><SourceIcon entry={entry} /><span>{label}</span>
       </span>
       <span>{fmt(entry.events.length)}</span><b>{fmt(entry.amount)}</b><span>{fmt(entry.waste)}</span>
     </summary>
@@ -209,7 +214,7 @@ function BuffDetail({ buff, actor, r, seek }: { buff: RegenWindow; actor: Actor;
   const label = manaName(buff)
   return <details className="rs-expand rs-buff">
     <summary className="rs-grid">
-      <span title={label + ' · #' + buff.id}><ChevronRight /><AbilityIcon id={buff.id} name={buff.name} kind="buff" /><span>{label}</span></span>
+      <span title={label + ' · #' + buff.id}><ChevronRight /><SourceIcon entry={buff} /><span>{label}</span></span>
       <span>{buff.triggers || '—'}</span>
       <span>{buff.incomplete && '≈'}{buff.seconds.toFixed(1)} s</span>
       <b>{buff.observed ? fmt(buff.observed.rise) : '—'}
@@ -307,6 +312,15 @@ export function ManaPanel({ f, r, seek, demo, hidden, initial, back }: ReportPro
               ? 'Buff windows can include other gains. A dash means insufficient data. Expand for timing and Spirit estimates.'
               : '增益期间可能同时有其他回复。横线表示数据不足。展开查看时间和精神回蓝估算。'}</p>
           </>}
+          {!!row.gear.length && <div className="rs-gear">
+            <h4>{en ? 'Opening gear · mana per 5 sec' : '开战装备 · 每 5 秒回蓝'}</h4>
+            {row.gear.map((g) => <div key={g.slot} title={'#' + g.id}>
+              {gameIcon(g.icon) ? <img alt="" src={gameIcon(g.icon)} /> : g.slot >= 15 ? <Sword /> : <Gem />}
+              <span>{manaGearName(g, en)}</span><b>+{g.mp5}</b>
+            </div>)}
+            <p className="rs-note">{en ? 'Item stats only. The log does not separate actual passive gains by item.'
+              : '这里只列装备属性。日志没有逐件记录被动回蓝的实得值，不计入排行。'}</p>
+          </div>}
           {row.observed && <p className="rs-note">{en
             ? 'Unattributed rises exclude logged gains in each sample interval. They can include passive regen and miss gains offset by spending. Keep them separate from logged gains.'
             : '未归因量逐段扣除了同期日志回蓝，仍含自然回复，同时耗蓝会抵消部分回升。蓝条回升和日志实得不能相加。'}</p>}

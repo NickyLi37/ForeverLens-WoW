@@ -77,6 +77,9 @@ local function settle(item, p)
     list[#list+1] = record
     while #list > room do table.remove(list, 1) end
     F.results[item.id] = record
+    -- One-way reference only. SavedVariables never retain personal history.
+    p.record = record
+    if p.personal then p.personal.record = record end
 end
 local function recall(item)
     for _, record in ipairs(F.db.fights) do

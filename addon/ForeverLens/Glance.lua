@@ -156,7 +156,7 @@ function F.drawGlance()
     for _, part in ipairs({c.modes, c.figure, c.rule, c.tiles[1], c.tiles[2], c.tiles[3], c.tiles[4]}) do part:SetShown(ready) end
     c.waiting:SetShown(not ready)
     -- Loot matters after a kill. Otherwise one button takes the whole foot.
-    local loot = ready and s.result == "kill" and boss ~= nil and boss.guide ~= nil
+    local loot = F.db.loot and ready and s.result == "kill" and boss ~= nil and boss.guide ~= nil
     c.loot:SetShown(loot)
     c.half:SetShown(loot)
     K.resize(c.open, (loot and W/2 or W)-2, 25)

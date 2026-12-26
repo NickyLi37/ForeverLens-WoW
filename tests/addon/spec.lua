@@ -5436,13 +5436,13 @@ assert(not F.db.light and set.version.text:find("v"..F.version,1,true) and set.v
 -- A row that only names a control leaves the pointer to it. A row that does what its control does keeps it.
 local taking,resting=0,0
 for _,obj in ipairs(UIObjects) do
-    if obj.parent==set and obj.kind=="Button" and obj.w==332 then
+    if (obj.parent==set or obj.parent and obj.parent.parent==set) and obj.kind=="Button" and obj.w==332 then
         assert(not obj.tip)
         if obj.mouseEnabled==false then resting=resting+1; assert(not obj.enabled and not obj.scripts.OnClick)
         else taking=taking+1; assert(obj.enabled and obj.scripts.OnClick) end
     end
 end
-assert(resting==5 and taking==6 and set.log.mouseEnabled==false)
+assert(resting==5 and taking==12 and set.log.mouseEnabled==false)
 -- A click outside the popover closes it and draws again, so the gear lets go of its accent.
 local accent=ui.config.glyph.vertex[1]
 click(set.catcher)
@@ -8380,3 +8380,97 @@ local f=F.personalMana.latest
 assert(f.hidden and #f.rows==2 and f.rows[1].id==17531 and not f.rows[2].low)
 assert(F.personalMana.label(f.rows[1],f)=="特效法力药水")
 assert(not manaRow(29166) and not manaRow(23684) and not manaRow(25894))
+
+-- CASE Logging scopes migrate independently, never include PvP, and preserve manual stops
+Zone,InstanceID="party",289
+ForeverLensDB={autoParty=false}
+setup();F.open("settings")
+local b=F.ui.settings.switches
+assert(F.db.auto and b.autoRaid.on and not b.autoParty.on and b.button.on and not Logging)
+click(b.autoParty);assert(Logging and F.ownLog)
+click(b.autoParty);assert(not Logging and not F.ownLog)
+Zone,InstanceID="raid",3052;fire("ZONE_CHANGED_NEW_AREA")
+assert(Logging)
+LoggingCombat(false);advance(46)
+assert(F.suppressed)
+click(b.autoParty);assert(not Logging and F.suppressed)
+click(b.autoRaid);assert(not Logging and not F.suppressed)
+click(b.autoRaid);assert(Logging)
+Zone="pvp"
+function IsInInstance() return true,"raid" end
+fire("ZONE_CHANGED_NEW_AREA");advance(46)
+assert(not Logging and F.logLabel()=="PvP 不自动记录")
+Zone="arena";fire("ZONE_CHANGED_NEW_AREA");advance(46)
+assert(not Logging and #LogWrites==6)
+LoggingCombat(true);advance(46);click(b.auto);click(b.auto)
+assert(Logging and not F.ownLog and #LogWrites==7)
+
+-- CASE Leaving a raid and disabling only raids cancels that log's five-minute grace
+Zone,InstanceID="raid",3052
+setup();F.open("settings")
+local b=F.ui.settings.switches
+Zone="none";fire("ZONE_CHANGED_NEW_AREA")
+click(b.autoParty);click(b.autoParty)
+assert(F.ownLog and Logging and #LogWrites==1)
+click(b.autoRaid)
+assert(not Logging and not F.ownLog and #LogWrites==2 and b.autoParty.on)
+Zone="party";fire("ZONE_CHANGED_NEW_AREA")
+assert(Logging and #LogWrites==3)
+Zone="raid"
+function IsInInstance() return true,"pvp" end
+fire("ZONE_CHANGED_NEW_AREA");advance(301)
+assert(not Logging and #LogWrites==4 and F.logLabel()=="PvP 不自动记录")
+
+-- CASE Optional modules reflow and can all be hidden while keeping a way back
+setup();F.openGuide("",true)
+local u=F.ui
+click(u.config)
+local switches=u.settings.switches
+click(switches.guide)
+assert(u.view=="report" and u.menu=="settings" and not u.nav.guide.shown and u.nav.loot.y==161)
+click(switches.loot);click(switches.best);click(switches.talents)
+assert(not u.booksLine.shown and not u.buildsLine.shown and not u.nav.talents.shown)
+assert(not F.sections.Start.frame.guide.shown and u.nav.report.shown and u.nav.settings.shown)
+for _,name in ipairs({"guide","loot","bis","talents"}) do
+    SlashCmdList.FOREVERLENS(name)
+    assert(u.menu=="settings" and u.view=="report")
+end
+click(switches.talents);click(u.config);click(u.nav.talents)
+assert(u.view=="best" and F.bestMode()=="talents" and u.nav.talents.y==161)
+click(u.config);click(switches.talents)
+assert(u.view=="report" and u.menu=="settings")
+
+-- CASE Battle report opens only its linked mana record and shows item icons
+local m=manaSurface()
+C_Item.GetItemIconByID=function(id) if id==13444 then return 9922 end end
+setup(); F.db.glance="off"
+for i=1,2 do
+    start("Hydra");advance(1);manaCast(i==1 and 17531 or 27869)
+    advance(20);session(100+i,"Hydra",21,20);finish("Hydra",i-1);advance(5)
+end
+F.open("Overview")
+local u=F.ui
+assert(not u.nav.mana and u.report.mana.shown and F.current.id==102)
+click(u.report.older)
+assert(F.current.id==101 and u.report.mana.caption.text=="我的回蓝")
+click(u.report.mana)
+local p=F.pages.mana.frame
+assert(u.view=="mana" and u.nav.report.line.shown and p.mine.selected==F.personalMana.fights[2])
+assert(p.mine.sources[1].icon.tex.iconID==9922 and not F.db.fights[1].personal)
+click(p.back);assert(u.view=="report" and F.current.id==101)
+click(u.report.newer);click(u.report.mana)
+assert(p.mine.selected==F.personalMana.fights[1] and p.mine.sources[1].icon.tex.iconID==12000+27869)
+
+-- CASE Passive weapon and trinket stats describe opening gear without inventing gains
+local m=manaSurface()
+m.gear[16]=11932
+m.gear[13]=19288
+C_Item.GetItemNameByID=function(id) if id==11932 then return "智慧手杖" end end
+C_Item.GetItemIconByID=function(id) return id==19288 and 2001 or id==11932 and 2002 end
+setup();start("Hydra");advance(30);finish("Hydra",1);advance(1)
+SlashCmdList.FOREVERLENS("mana")
+local rows=F.pages.mana.frame.mine.sources
+assert(rows[1].name.text=="蓝龙光环" and rows[1].icon.tex.iconID==2001)
+assert(rows[2].name.text=="智慧手杖" and rows[2].icon.tex.iconID==2002)
+assert(rows[2].window.text:find("每 5 秒恢复 6 点法力") and rows[2].net.text=="已装备")
+assert(not F.personalMana.latest.rise and not F.personalMana.latest.rows[2].net)

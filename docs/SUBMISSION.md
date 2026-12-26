@@ -1,4 +1,4 @@
-# ForeverLens 无限战纪 1.4.3 上架工作单
+# ForeverLens 无限战纪 1.5.0 上架工作单
 
 整理日期：2026-12-24，目标版本《魔兽世界：无限》1.60.1（Camelot / Interface 16001、16002）。先对照[上架文案](LISTING.md)、[国内平台流程](CHINA.md)和[语言支持](LOCALIZATION.md)。
 
@@ -7,7 +7,7 @@
 | 文件 | 用途 |
 | --- | --- |
 | `Start.html` | 浏览器打开就能按平台复制文案、核对 SHA-256、放大查看预览图（掉落页支持悬停看装备属性） |
-| `ForeverLens-Addon-1.4.3.zip` | 各平台都传这一份，解压直接得到 `ForeverLens/ForeverLens.toc` |
+| `ForeverLens-Addon-1.5.0.zip` | 各平台都传这一份，解压直接得到 `ForeverLens/ForeverLens.toc` |
 | `ForeverLens-400.png` / `ForeverLens-512.png` | 方形项目图标：CurseForge 用 400×400，新手盒子用 512×512 |
 | `Preview-*.png` | 简中、繁中、英文各 10 张离线渲染预览图（含 BiS 和天赋）；如平台要求游戏实拍，进游戏用 `/fl demo` 和 `/fl guide 3349` 截即可 |
 | `LISTING.md` | 中英文及繁体全套上架文案、更新说明、图注与审核备注 |
@@ -17,7 +17,7 @@
 ## 通用填写项
 
 - **项目名称**：CurseForge 填 `ForeverLens - Combat Log & Raid Review`，新手盒子填 `ForeverLens 无限战纪 - 战斗日志复盘工具`。
-- **版本信息**：版本号 `1.4.3`，显示名可用 `ForeverLens 1.4.3 - WoW Forever`，只选 **WoW Forever 1.60.1**，不要勾选正式服或怀旧服。
+- **版本信息**：版本号 `1.5.0`，显示名可用 `ForeverLens 1.5.0 - WoW Forever`，只选 **WoW Forever 1.60.1**，不要勾选正式服或怀旧服。
 - **源码与反馈**：原创代码采用 MIT。如果平台有专门的源码和反馈字段，填[代码仓库](https://github.com/NickyLi37/ForeverLens-WoW)和[问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues)；商店介绍正文里不贴外部 `.exe` 下载地址。
 - **范围**：插件平台只发游戏内插件。桌面端和离线网页在 GitHub 发布（见[使用指南](ADDON.md)）。
 
@@ -26,11 +26,11 @@
 1. 登录[作者中心新建项目](https://authors.curseforge.com/#/projects/create/choose-game)，先确认没重名项目，选择 `World of Warcraft → Addons`（参考[官方提交流程](https://support.curseforge.com/support/solutions/articles/9000197241-creating-and-submitting-a-project)）。
 2. 项目名填 `ForeverLens - Combat Log & Raid Review`，主分类选 `Combat`，附加分类可选团本/副本相关。图标用 `ForeverLens-400.png`（参考[图标与项目页指南](https://support.curseforge.com/support/solutions/articles/9000199552-project-submission-guide-and-tips)），文案先填英文 Summary 与 Description。
 3. 开源协议选 MIT，保留包内的 `LICENSE` 和 `NOTICE`。如审核后台询问 AI 参与情况，如实说明代码、翻译、图标初稿和部分背景延展使用了 AI 辅助（参考[审核政策](https://support.curseforge.com/support/solutions/articles/9000197279-moderation-policies)）。
-4. 到项目的 `Files` 页上传 `ForeverLens-Addon-1.4.3.zip`，显示名填 `ForeverLens 1.4.3 - WoW Forever`，游戏版本**只勾选 Forever 1.60.1**（参考[Forever 支持公告](https://blog.curseforge.com/wow-forever-migrate-addons-beta-to-live/)与[在架示例](https://www.curseforge.com/wow/addons/forevercore/files/all)）。无必装依赖，LibStub / LibDataBroker / LibDBIcon 均为可选。
+4. 到项目的 `Files` 页上传 `ForeverLens-Addon-1.5.0.zip`，显示名填 `ForeverLens 1.5.0 - WoW Forever`，游戏版本**只勾选 Forever 1.60.1**（参考[Forever 支持公告](https://blog.curseforge.com/wow-forever-migrate-addons-beta-to-live/)与[在架示例](https://www.curseforge.com/wow/addons/forevercore/files/all)）。无必装依赖，LibStub / LibDataBroker / LibDBIcon 均为可选。
 5. 填英文更新说明。注意按[官方说明](https://support.curseforge.com/support/solutions/articles/9000197241-creating-and-submitting-a-project)，项目至少要有一个 `Release` 类型文件才会同步到 CurseForge 客户端；想先小范围测可先发 Beta，测完改发 Release。
 6. 过审后从 CurseForge 客户端切 Forever 分支安装实测一遍，确认路径、语言和设置都正常。
 
-说明：`ForeverLens-Addon-1.4.3.zip` 已按 [WoW 文件处理器规则](https://support.curseforge.com/support/solutions/articles/9000210425-curseforge-file-processor-errors-per-game)与[文件安全规范](https://support.curseforge.com/support/solutions/articles/9000305672-code-and-file-safety-policy)打好单层根目录，Lua 可读，无嵌套压缩包和外部链接。
+说明：`ForeverLens-Addon-1.5.0.zip` 已按 [WoW 文件处理器规则](https://support.curseforge.com/support/solutions/articles/9000210425-curseforge-file-processor-errors-per-game)与[文件安全规范](https://support.curseforge.com/support/solutions/articles/9000305672-code-and-file-safety-policy)打好单层根目录，Lua 可读，无嵌套压缩包和外部链接。
 
 ## 国内平台
 
@@ -39,7 +39,7 @@
 ## 发布前自检清单
 
 - [ ] 核对作者账号、项目名、版本号和 MIT 许可；确认符合[暴雪插件政策](https://us.forums.blizzard.com/en/wow/t/ui-add-on-development-policy/24534)、[国服插件公告](https://wow.blizzard.cn/news/20260924/43790_1314928.html)和[无限团本治理总则](https://wow.blizzard.cn/news/20261208/43836_1322233.html)。
-- [ ] 将 `ForeverLens-Addon-1.4.3.zip` 解压到 `_forever_/Interface/AddOns/`，确认只有一层 ForeverLens 文件夹。进游戏核对版本，试 `/fl demo`、`/fl guide 3349`、`/fl bis`、`/fl talents`、`/fl loot` 和 `/fl logs`。检查两种待机动作、头像切换、天赋悬停、复制攻略、速览卡和日志开关。
+- [ ] 将 `ForeverLens-Addon-1.5.0.zip` 解压到 `_forever_/Interface/AddOns/`，确认只有一层 ForeverLens 文件夹。进游戏核对版本，试 `/fl demo`、`/fl guide 3349`、`/fl bis`、`/fl talents`、`/fl loot` 和 `/fl logs`。检查两种待机动作、头像切换、天赋悬停、复制攻略、速览卡和日志开关。
 - [ ] 确认新角色的小地图按钮可见，老角色能用 `/fl icon on` 找回。脱战后在 `/fl enemies` 对照游戏统计核对首领、小怪与伤害来源。
 - [ ] 关闭桌面端，用有法力的角色打一场首领。检查速览卡的「我的回蓝」和 `/fl mana` 能否直接看见本次使用的药水、符文。连续两次尝试应分列，未确认的触发应为横线。
 - [ ] 蓝量可读时检查累计回升与未归因，受限时检查时间、次数和悬停提示。在桌面端打开实时监控、置顶和自动回蓝，击杀与团灭后分别核对日志实得、溢出、成员切换和游戏键盘焦点。检查窗口化与全屏。
@@ -57,4 +57,4 @@
 
 ## 本地重新打包材料
 
-在有 Node 22.18+、Python 3.11+、lupa 2.x 和浏览器的环境下执行 `npm ci && npm run submission:kit` 即可生成 `release/ForeverLens-1.4.3-submission/`（全语言布局与材料页检查用 `npm run submission:kit -- --all-locales` 和 `npm run test:submission`）。更多资料见[掉落说明](LOOT.md)和[开源检查清单](OPENSOURCE.md)。
+在有 Node 22.18+、Python 3.11+、lupa 2.x 和浏览器的环境下执行 `npm ci && npm run submission:kit` 即可生成 `release/ForeverLens-1.5.0-submission/`（全语言布局与材料页检查用 `npm run submission:kit -- --all-locales` 和 `npm run test:submission`）。更多资料见[掉落说明](LOOT.md)和[开源检查清单](OPENSOURCE.md)。

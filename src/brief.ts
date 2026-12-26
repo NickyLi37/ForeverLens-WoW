@@ -1,12 +1,12 @@
 import type { Fight, Metric } from './model.ts'
 import { clock, color, fightName, roster, summarize } from './analysis.ts'
-import { raidName, classIcon, spellIcon, bossIcon } from './art.ts'
+import { raidName, classIcon, spellIcon, bossIcon, gameIcon } from './art.ts'
 import { reviewFight, adviceText, skillName } from './reviewRules.ts'
 import { englishTerm } from './locale.ts'
 import { zoneArtKey } from './catalog.ts'
 import { progressOf, progressText } from './progress.ts'
 import { contribution, groupsFor, teamProfile } from './summary.ts'
-import { manaName, manaReport } from './mana.ts'
+import { manaGearName, manaIcon, manaName, manaReport } from './mana.ts'
 
 export function briefData(
   f: Fight,
@@ -42,12 +42,27 @@ export function briefData(
   // The small window gets only member indices and source aggregates.
   // Never substitute the top healer for an unidentified recorder.
   const gains = manaReport(f)
+  // Send each local picture once. Negative keys refer to equipment.
+  const icons: Record<number, string> = {}
+  let bytes = 0
+  const picture = (id: number, url: string) => {
+    if (!url || icons[id] || bytes + url.length > 400000) return
+    icons[id] = url
+    bytes += url.length
+  }
+  for (const s of gains.sources) picture(s.id, manaIcon(s.id, s.name))
+  for (const row of gains.members) {
+    for (const s of row.buffs) picture(s.id, manaIcon(s.id, s.name))
+    for (const g of row.gear) picture(-g.id, gameIcon(g.icon))
+  }
   const mana = {
+    icons,
     tracked: gains.tracked, amount: gains.amount, waste: gains.waste,
     recorder: r.team.findIndex((a) => a.id === f.recorder),
     rows: gains.members.map((row) => ({
       member: r.team.indexOf(row.actor),
       amount: row.amount, waste: row.waste, observed: row.observed,
+      gear: row.gear.map((g) => ({ id: g.id, name: manaGearName(g, en), mp5: g.mp5, slot: g.slot })),
       sources: row.sources.map((s) => ({
         id: s.id, name: manaName(s, row.actor), count: s.events.length,
         amount: s.amount, waste: s.waste, at: s.events[0].t,

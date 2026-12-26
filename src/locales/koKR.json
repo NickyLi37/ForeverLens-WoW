@@ -396,5 +396,16 @@
   "≈ adds the estimated cost of a simultaneous cast. This adjustment is excluded from total rises.": "≈는 동시에 시전한 주문의 예상 소모량을 더한 값입니다. 보정값은 총 증가량에서 제외됩니다.",
   "≈ means estimated. For logged gains, enable automatic post-boss mana in the desktop app.": "≈는 추정값입니다. 로그에 기록된 회복량을 보려면 데스크톱 앱에서 우두머리 전투 후 마나 자동 표시를 켜세요.",
   "Rises (all)": "전체 증가량",
-  "Matched rises are excluded from the remainder, which includes passive regen.": "출처가 확인된 증가량을 뺀 나머지에는 자연 회복량도 포함됩니다."
+  "Matched rises are excluded from the remainder, which includes passive regen.": "출처가 확인된 증가량을 뺀 나머지에는 자연 회복량도 포함됩니다.",
+  "PvP logging off": "PvP 기록 꺼짐",
+  "Back to battle overview": "전투 개요로 돌아가기",
+  "Raids": "공격대",
+  "BiS gear and dressing room": "BiS 장비 및 미리보기",
+  "No auto logging in battlegrounds or arenas": "전장과 투기장에서는 자동 기록 안 함",
+  "Visible modules": "표시할 모듈",
+  "General": "일반",
+  "Appearance": "모양",
+  "Battle overview  /  Mana": "전투 개요  /  마나",
+  "Mana history": "마나 기록",
+  "Gear stat · %d mana per 5 sec, actual gains not separable": "장비 능력치 · 5초당 마나 %d, 실제 회복량 구분 불가"
 }

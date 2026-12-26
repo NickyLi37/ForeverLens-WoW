@@ -212,6 +212,7 @@ function addonMessage(
 }
 const keys = shortcutChoices()
 export function DesktopControls({
+  moduleSettings,
   host,
   close,
   en,
@@ -223,6 +224,7 @@ export function DesktopControls({
   en: boolean
   hidden: boolean
   children: ReactNode
+  moduleSettings: ReactNode
 }) {
   const { info, options: o } = host
   const t = (cn: string, us: string) => (en ? us : cn)
@@ -303,13 +305,27 @@ export function DesktopControls({
       title={
         <>
           <Settings2 />
-          {t('日志与快捷键', 'Logs & shortcuts')}
+          {t('设置', 'Settings')}
         </>
       }
       close={close}
     >
+      <div className="ctrl-jumps" role="group" aria-label={t('跳转到设置项', 'Jump to settings')}>
+        {[
+          ['log-options', t('日志与插件', 'Logs & addon')],
+          ['module-options', t('显示模块', 'Visible modules')],
+          ['key-options', t('快捷键', 'Shortcuts')],
+          ['window-options', t('窗口行为', 'Window behavior')],
+        ].map(([id, label]) => (
+          <button key={id} aria-controls={id} onClick={() => {
+            const area = document.getElementById(id)
+            area?.focus({ preventScroll: true })
+            area?.scrollIntoView({ block: 'start' })
+          }}>{label}</button>
+        ))}
+      </div>
       <div className="desktop-body">
-        <section>
+        <section id="log-options" tabIndex={-1}>
           <div className="ctrl-heading">
             <FolderOpen />
             {t('无限服战斗日志', 'WoW Forever combat logs')}
@@ -470,7 +486,8 @@ export function DesktopControls({
             </button>
           </div>
         </section>
-        <section>
+        {moduleSettings}
+        <section id="key-options" tabIndex={-1}>
           <div className="ctrl-heading">
             <Keyboard />
             {t('全局快捷键', 'Global shortcuts')}
@@ -478,7 +495,7 @@ export function DesktopControls({
           {keyControl('briefKey', t('显示 / 隐藏战后速览', 'Toggle quick review'), o.briefOK)}
           {keyControl('mainKey', t('显示 / 隐藏主窗口', 'Toggle main window'), o.mainOK)}
         </section>
-        <section>
+        <section id="window-options" tabIndex={-1}>
           <div className="ctrl-heading">
             <AppWindow />
             {t('窗口行为', 'Window behavior')}

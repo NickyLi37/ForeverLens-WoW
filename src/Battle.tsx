@@ -205,8 +205,9 @@ export function Battle({
   const theme = raidTheme(f)
   const bosses = useMemo(() => f.actors.filter((a) => a.kind === 'boss'), [f])
   const [trails, trail] = useState(true),
-    [names, name] = useState(r.team.length <= 12),
+    [namePreference, name] = useState<boolean>(),
     [adds, add] = useState(f.result === 'pack')
+  const names = namePreference ?? (precise || r.team.length <= 12)
   // Spread check: 0 is off, otherwise the distance in yards players should keep.
   const [spread, setSpread] = useState(0)
   const [crowded, setCrowded] = useState(0)
@@ -285,7 +286,7 @@ export function Battle({
     }
     // Labels drawn on the canvas keep clear of the panels that float above it.
     let measure: Overlay | undefined
-    if (tool || rulers.length || rings.length) {
+    if (tool || rulers.length || rings.length || (precise && names)) {
       const host = canvas.current!.getBoundingClientRect()
       const avoid = Array.from(
         stage.current?.querySelectorAll(
@@ -1064,6 +1065,16 @@ export function Battle({
                 <MapPin size={14} />
                 {english ? 'Exact dots' : '精确落点'}
               </button>
+              {precise && (
+                <button
+                  className="dot-names"
+                  aria-pressed={names}
+                  title={english ? 'Names at exact positions' : '精确落点显示姓名'}
+                  onClick={() => name(!names)}
+                >
+                  <Type size={14} />{english ? 'Names' : '姓名'}
+                </button>
+              )}
             </div>
             {level && (
               <small>

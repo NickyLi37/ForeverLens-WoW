@@ -187,6 +187,37 @@ type Marker = Point & {
   inside?: string
 }
 type Box = [number, number, number, number]
+/** Find the closest gap in successive rows of text, without moving the dot.
+ * Only needed when every ordinary name placement is occupied. */
+export function exactLabel(x: number, y: number, half: number, w: number, h: number, blocked: Box[]) {
+  if (x < 0 || x > w || y < 0 || y > h || 2 * half + 4 > w) return
+  const byLeft = [...blocked].sort((a, b) => a[0] - b[0])
+  let best: Point | undefined
+  let distance = Infinity
+  for (let offset = 0; offset < h && offset < distance; offset += 18) {
+    for (const row of offset ? [y - offset, y + offset] : [y]) {
+      if (row < 10 || row > h - 10) continue
+      let left = 2
+      const gap = (right: number) => {
+        if (right - left < 2 * half) return
+        const cx = Math.max(left + half, Math.min(x, right - half))
+        const d = Math.hypot(cx - x, offset)
+        if (d < distance) {
+          best = { x: cx, y: row }
+          distance = d
+        }
+      }
+      for (const [l, top, right, bottom] of byLeft) {
+        if (row - 8 >= bottom || row + 8 <= top || right < left) continue
+        gap(Math.min(w - 2, l - 1))
+        left = Math.max(left, right + 1)
+        if (left >= w) break
+      }
+      gap(w - 2)
+    }
+  }
+  return best
+}
 /** Rulers and range rings laid over the map. Lengths come from recorded positions. */
 export type Overlay = {
   tool: '' | 'measure' | 'ring'
@@ -650,6 +681,7 @@ export function draw(c: HTMLCanvasElement, view: View) {
     [w - 70, 50, w, 135],
   ]
   if (layer && w > 540) panels.push([0, h - (w > 760 ? 210 : 183), w > 760 ? 168 : 122, h])
+  if (overlay?.avoid) panels.push(...overlay.avoid)
   blocked.push(...panels)
   for (const m of markers) {
     const { a, s, x, y, anchor, radius: rad, dead, stale } = m
@@ -707,66 +739,64 @@ export function draw(c: HTMLCanvasElement, view: View) {
         line({ x: x - rad, y: y - rad }, { x: x + rad, y: y + rad })
         line({ x: x + rad, y: y - rad }, { x: x - rad, y: y + rad })
       }
-      if (active || boss) text(r.name(a.id), x, y - rad - 6, tone)
-      ctx.restore()
-      continue
-    }
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate(-s.facing)
-    ctx.beginPath()
-    ctx.moveTo(0, -rad - (boss ? 13 : 9))
-    ctx.lineTo(-5, -rad - 2)
-    ctx.lineTo(5, -rad - 2)
-    ctx.closePath()
-    ctx.fillStyle = tone
-    if (!dead && !small) ctx.fill()
-    ctx.restore()
-    arc(x, y, rad + 2)
-    ctx.shadowBlur = boss ? 20 : 10
-    ctx.shadowColor = tone + '92'
-    ctx.fillStyle = '#091018'
-    ctx.fill()
-    ctx.shadowBlur = 0
-    arc(x, y, rad)
-    ctx.strokeStyle = '#333e4b'
-    ctx.lineWidth = 2.5
-    ctx.stroke()
-    arc(x, y, rad, hp)
-    ctx.strokeStyle = tone
-    ctx.stroke()
-    arc(x, y, rad - 3)
-    ctx.fillStyle = tone
-    ctx.fill()
-    const img = view.art(a)
-    if (!dead && badge(a)) {
-      arc(x, y, rad - 3)
-      ctx.fillStyle = '#241924'
-      ctx.fill()
-      text(String(badge(a)), x, y + 6, tone, '700 19px Georgia,serif')
-    } else if (!dead && img && img.complete && img.naturalWidth > 0) {
-      ctx.save()
-      arc(x, y, rad - 2)
-      ctx.clip()
-      ctx.drawImage(img, x - rad + 1, y - rad + 1, rad * 2 - 2, rad * 2 - 2)
-      ctx.restore()
     } else {
       ctx.save()
-      const size = (rad - 3) * 1.58
-      ctx.translate(x - size / 2, y - size / 2)
-      ctx.scale(size / 24, size / 24)
-      ctx.fillStyle = boss ? '#4b1010' : '#101820'
-      const d = glyph(a)
-      if (!glyphPaths.has(d)) glyphPaths.set(d, new Path2D(d))
-      if (dead) {
-        ctx.strokeStyle = '#292b33'
-        ctx.lineWidth = 3
-        line({ x: 4, y: 4 }, { x: 20, y: 20 })
-        line({ x: 20, y: 4 }, { x: 4, y: 20 })
-      } else if (!small) ctx.fill(glyphPaths.get(d)!, 'evenodd')
+      ctx.translate(x, y)
+      ctx.rotate(-s.facing)
+      ctx.beginPath()
+      ctx.moveTo(0, -rad - (boss ? 13 : 9))
+      ctx.lineTo(-5, -rad - 2)
+      ctx.lineTo(5, -rad - 2)
+      ctx.closePath()
+      ctx.fillStyle = tone
+      if (!dead && !small) ctx.fill()
       ctx.restore()
+      arc(x, y, rad + 2)
+      ctx.shadowBlur = boss ? 20 : 10
+      ctx.shadowColor = tone + '92'
+      ctx.fillStyle = '#091018'
+      ctx.fill()
+      ctx.shadowBlur = 0
+      arc(x, y, rad)
+      ctx.strokeStyle = '#333e4b'
+      ctx.lineWidth = 2.5
+      ctx.stroke()
+      arc(x, y, rad, hp)
+      ctx.strokeStyle = tone
+      ctx.stroke()
+      arc(x, y, rad - 3)
+      ctx.fillStyle = tone
+      ctx.fill()
+      const img = view.art(a)
+      if (!dead && badge(a)) {
+        arc(x, y, rad - 3)
+        ctx.fillStyle = '#241924'
+        ctx.fill()
+        text(String(badge(a)), x, y + 6, tone, '700 19px Georgia,serif')
+      } else if (!dead && img && img.complete && img.naturalWidth > 0) {
+        ctx.save()
+        arc(x, y, rad - 2)
+        ctx.clip()
+        ctx.drawImage(img, x - rad + 1, y - rad + 1, rad * 2 - 2, rad * 2 - 2)
+        ctx.restore()
+      } else {
+        ctx.save()
+        const size = (rad - 3) * 1.58
+        ctx.translate(x - size / 2, y - size / 2)
+        ctx.scale(size / 24, size / 24)
+        ctx.fillStyle = boss ? '#4b1010' : '#101820'
+        const d = glyph(a)
+        if (!glyphPaths.has(d)) glyphPaths.set(d, new Path2D(d))
+        if (dead) {
+          ctx.strokeStyle = '#292b33'
+          ctx.lineWidth = 3
+          line({ x: 4, y: 4 }, { x: 20, y: 20 })
+          line({ x: 20, y: 4 }, { x: 4, y: 20 })
+        } else if (!small) ctx.fill(glyphPaths.get(d)!, 'evenodd')
+        ctx.restore()
+      }
     }
-    if (active || (boss && !dead && !stale) || targets.has(a.id) || (names && !small)) {
+    if (active || (boss && (exact || (!dead && !stale))) || targets.has(a.id) || (names && !small)) {
       const title =
         r.name(a.id) +
         (boss || active ? '  ' + Math.round(hp * 100) + '%' : '') +
@@ -786,6 +816,24 @@ export function draw(c: HTMLCanvasElement, view: View) {
         [-side, -rad - 7],
       ]
       if (!boss) positions.reverse()
+      const ink = active ? '#fff' : tone === '#0070dd' || tone === '#0070de' ? '#61afff' : tone
+      const label = (tx: number, ty: number) => {
+        if (view.precision) {
+          const end = { x: Math.max(tx - half, Math.min(tx + half, x)), y: ty }
+          const d = Math.hypot(end.x - x, ty - y)
+          if (d > rad) {
+            ctx.save()
+            ctx.strokeStyle = ink
+            ctx.globalAlpha *= 0.55
+            ctx.lineWidth = 1
+            line({ x: x + rad * (end.x - x) / d, y: y + rad * (ty - y) / d }, end)
+            ctx.restore()
+          }
+        }
+        blocked.push([tx - half, ty - 8, tx + half, ty + 8])
+        text(title, tx, ty + 4, ink, font)
+      }
+      let labeled = false
       for (let i = 0; i < positions.length; i++) {
         const tx = x + positions[i][0],
           ty = y + positions[i][1]
@@ -794,18 +842,16 @@ export function draw(c: HTMLCanvasElement, view: View) {
           blocked.some(
             ([l, u, r, b]) => tx + half > l && tx - half < r && ty + 8 > u && ty - 8 < b,
           ) &&
-          !((active || boss) && i === positions.length - 1)
+          !(!view.precision && (active || boss) && i === positions.length - 1)
         )
           continue
-        blocked.push([tx - half, ty - 8, tx + half, ty + 8])
-        text(
-          title,
-          tx,
-          ty + 4,
-          active ? '#fff' : tone === '#0070dd' || tone === '#0070de' ? '#61afff' : tone,
-          font,
-        )
+        label(tx, ty)
+        labeled = true
         break
+      }
+      if (!labeled && view.precision && !small) {
+        const spot = exactLabel(x, y, half, w, h, blocked)
+        if (spot) label(spot.x, spot.y)
       }
     }
     ctx.restore()
@@ -919,7 +965,6 @@ export function draw(c: HTMLCanvasElement, view: View) {
       float(yd(overlay.radius, en), aim)
     }
     // Labels keep off the panels above the canvas first, then off badges and names when they can.
-    if (overlay.avoid) panels.push(...overlay.avoid)
     // A label stays where it settled last frame while that place is still free, so it does not hop.
     const last = settled.get(c) ?? new Map<string, number>()
     settled.set(c, last)

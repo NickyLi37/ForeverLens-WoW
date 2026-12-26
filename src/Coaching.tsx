@@ -1,3 +1,4 @@
+import { useModules } from './Modules.tsx'
 import { useNavStrip } from './NavStrip.tsx'
 import { t as localize } from './locale.ts'
 import { memberMatches } from './playerNames.ts'
@@ -205,7 +206,7 @@ export function CardSource({
   journal?: OpenCard
 }) {
   const card = adviceCard(issue, f)
-  if (!card) return null
+  if (!useModules().guide || !card) return null
   const label = (
     <>
       <BookOpenText />

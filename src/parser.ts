@@ -515,6 +515,10 @@ function record(p: Pull, row: Row) {
     p.fatalHits.set(row.dst, times)
   }
   const event = { t, ...row.event }
+  // Keep the raw instant for a killing blow after ENCOUNTER_END. Its
+  // replay time is clipped here but another open pull sees the same hit.
+  if (p.end != null && row.time > p.end && event.kind === 'damage')
+    event.loggedAt = (row.time - p.start) / 1000
   p.fight.events.push(event)
   if (row.absorbed && !isPlayer(row.dst)) p.absorbed.set(event, row.absorbed)
   if (row.swing || row.landed) {
@@ -845,6 +849,8 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     since = 0,
     offset = NaN,
     invalid = 0,
+    afterZone = false,
+    emptyReset = false,
     overlap = false,
     rewound = false
 
@@ -992,14 +998,22 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     const steady = time + ((offset - hours) * 3600000 || 0)
     if (prior && steady - prior <= NIGHT_GAP) time = steady
     else offset = hours
-    last = time
+    // After zoning, a batch of older auras can arrive behind the zone
+    // marker. Keep their original times for flask evidence, without moving
+    // the recording clock or treating a loading screen as a log break.
+    // Only the contiguous out-of-combat batch qualifies. A rewound pull,
+    // a new log header or any other event takes the normal path.
+    const lateAura = afterZone && time < prior && prior - time < 5 * 60000 &&
+      line.startsWith('SPELL_AURA_', m[0].length)
+    afterZone = lateAura
+    last = lateAura ? prior : time
     since ||= time
     // Do not bridge a recording interruption even if the new header is lost.
-    if (prior && (time - prior >= 15 * 60000 || time < prior - 1000)) {
+    if (prior && !lateAura && (time - prior >= 15 * 60000 || time < prior - 1000)) {
       flasks.clear()
       prepared.length = 0
     }
-    if (time < prior - 5000) rewound = true
+    if (!lateAura && time < prior - 5000) rewound = true
     while (pending.length && time > pending[0].end! + TAIL) {
       const p = pending.shift()!
       close(p, p.end!)
@@ -1115,6 +1129,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       mapId = +f[1] || 0
       zone = f[2] || '未知区域'
       difficulty = level || (same ? difficulty : 0)
+      afterZone = !open.size && !pending.length && !pack
       return
     }
     if (type === 'MAP_CHANGE') return
@@ -1166,6 +1181,14 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       resume()
       p.fight.result = f[5] === '1' ? 'kill' : f[5] === '0' ? 'wipe' : 'partial'
       open.delete(+f[1])
+      // Some resets emit only START, the roster and END (reported length
+      // 1ms). Do not issue a post-fight notification for a phantom wipe.
+      // Keep short pulls with any activity, and never discard a kill.
+      if (p.fight.result === 'wipe' && f[6] === '1' && time >= p.start && time - p.start <= 50 &&
+          !p.fight.events.length && !p.fight.mana?.length && !p.fight.restores?.length && !p.hits) {
+        emptyReset = true
+        return
+      }
       pending.push(p)
       onEnd?.(p.fight.id)
       return
@@ -1286,8 +1309,9 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       }
     if (rewound) result.warnings.push(logProblems.clock)
     if (invalid) result.warnings.push('跳过格式异常的行数 ' + invalid)
+    if (emptyReset) result.warnings.push('已跳过没有战斗事件的瞬间重置')
     if (result.version !== 22) result.warnings.push('未识别到 v22 日志头，请核对统计口径')
-    if (overlap) result.warnings.push('存在时间重叠的首领战，分别保留各自时段，数据请勿相加')
+    if (overlap) result.warnings.push('首领战时段有重叠，单场请勿相加。今日总结合并计算重叠事件。')
     if (result.fights.some((f) => f.result === 'partial'))
       result.warnings.push('部分战斗缺少结束标记，已保留可用片段')
     return result

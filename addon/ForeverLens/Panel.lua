@@ -77,7 +77,7 @@ function F.watching()
     return ui.root and ui.root:IsShown() and ui.view == "report" or false
 end
 function K.resumable()
-    return F.suppressed and F.db.auto and F.logging() == false and not F.locked() and F.zone()
+    return F.suppressed and F.logging() == false and not F.locked() and F.autoFor(select(2,F.zone()))
 end
 
 local function create()
@@ -127,13 +127,12 @@ local function create()
     end
     entry("picker", 65, "list", T("战斗列表","Fight list"), function() F.open("picker") end)
     entry("report", 102, 26, T("战斗总览","Battle overview"), function() F.show("report") end, T("战报","Report"))
-    entry("mana", 139, "mana", T("回蓝排行","Mana gains"), function() F.show("mana") end)
-    K.line(panel, 12, 185, rail-24, false, "hair", "ARTWORK")
-    entry("guide", 198, "library", T("首领攻略","Boss guides"), function() F.browse("guide") end, T("攻略","Guides"))
-    entry("loot", 235, "crate", T("掉落图鉴","Loot journal"), function() F.browse("loot") end, T("掉落","Loot"))
-    K.line(panel, 12, 281, rail-24, false, "hair", "ARTWORK")
-    entry("best", 294, 27, T("BiS 配装","BiS gear"), function() F.bestMode("best") end, T("毕业推荐","Best in slot"))
-    entry("talents", 331, "talents", T("推荐天赋","Talent builds"), function() F.bestMode("talents") end)
+    ui.booksLine = K.line(panel, 12, 148, rail-24, false, "hair", "ARTWORK")
+    entry("guide", 161, "library", T("首领攻略","Boss guides"), function() F.browse("guide") end, T("攻略","Guides"))
+    entry("loot", 198, "crate", T("掉落图鉴","Loot journal"), function() F.browse("loot") end, T("掉落","Loot"))
+    ui.buildsLine = K.line(panel, 12, 244, rail-24, false, "hair", "ARTWORK")
+    entry("best", 257, 27, T("BiS 配装","BiS gear"), function() F.bestMode("best") end, T("毕业推荐","Best in slot"))
+    entry("talents", 294, "talents", T("推荐天赋","Talent builds"), function() F.bestMode("talents") end)
     K.line(panel, 12, 381, rail-24, false, "hair", "ARTWORK")
     ui.recent = K.button(panel, 9, 398, rail-18, 48, "", function() F.show("report") end, nil, "soft")
     ui.portrait = K.icon(ui.recent, 8, 9, 30)
@@ -162,12 +161,32 @@ local function create()
 end
 
 local logWidth
+local function modules(line, y, first, second)
+    local a, b = ui.nav[first], ui.nav[second]
+    a:SetShown(F.db[first])
+    b:SetShown(F.db[second])
+    line:SetShown(F.db[first] or F.db[second])
+    if not F.db[first] and not F.db[second] then return y end
+    K.put(line,ui.root,12,y)
+    y=y+13
+    if F.db[first] then K.put(a,ui.root,9,y); y=y+37 end
+    if F.db[second] then K.put(b,ui.root,9,y); y=y+37 end
+    return y+9
+end
 local function render()
     if not ui.root or not ui.root:IsShown() then return end
     K.retheme()
     local locked = F.locked()
     -- Loot and guides are real even while the sample report is open.
-    local demo = F.demo and ui.view == "report"
+    local y = modules(ui.booksLine,148,"guide","loot")
+    modules(ui.buildsLine,y,"best","talents")
+    local current = ui.view == "best" and F.bestMode() or ui.view
+    if F.db[current] == false then
+        ui.view, current = "report", "report"
+        F.loadReport()
+    end
+    if current == "mana" then current = "report" end
+    local demo = F.demo and current == "report"
     K.say(ui.lock, demo and T("示例数据","Sample data") or (locked and T("战斗中","In combat") or ""),
         locked and not demo and "red" or "gold")
     local advanced = F.logging() and F.advanced()
@@ -189,10 +208,9 @@ local function render()
     K.brand(ui.brand)
     K.reglyph(ui.theme.glyph, F.db.light and "moon" or "sun")
     ui.theme.tip = F.db.light and T("深色","Dark") or T("浅色","Light")
-    local current = ui.view == "best" and F.bestMode() or ui.view
     local section = ui.nav[current]
     K.reglyph(ui.pageIcon, section and section.icon or "settings")
-    ui.pageTitle:SetText(section and section.title or F.title)
+    ui.pageTitle:SetText(ui.view == "mana" and T("战斗总览  /  回蓝","Battle overview  /  Mana") or (section and section.title or F.title))
     for name, b in pairs(ui.nav) do
         local on = name == current or ui.menu == name
         b.line:SetShown(on)

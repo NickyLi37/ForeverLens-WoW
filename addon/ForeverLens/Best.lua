@@ -19,10 +19,12 @@ local function chooseClass(index, spec)
 end
 function F.bestMode(mode)
     if not mode then return state.mode end
+    if not F.db[mode] then F.open("settings"); return end
     state.mode = mode
     F.show("best")
 end
 function F.showBest(mode)
+    if not F.db[mode == "talents" and "talents" or "best"] then F.open("settings"); return end
     state.mode = mode == "talents" and "talents" or "best"
     F.open("best")
 end
@@ -732,7 +734,7 @@ function page.render(p, locked)
         end
         fillRow(p, p.rows[i], i, id, owned, locked)
     end
-    p.jump:SetShown(p.drop and true or false)
+    p.jump:SetShown(F.db.loot and p.drop and true or false)
     p.path:SetWidth(p.drop and 668 or 792)
     K.say(p.header, compare and worn or set.name, "secondary")
     p.progress:SetText(compare and count .. " / " .. total or "BiS")

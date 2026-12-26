@@ -548,7 +548,7 @@ async function verifyNight() {
               const range = document.createRange()
               range.selectNodeContents(walker.currentNode)
               const panel = walker.currentNode.parentElement
-                .closest('.nt-head, .nt-totals, .nt-bosses, .nt-causes')
+                .closest('.nt-head, .nt-totals, .nt-kills, .nt-bosses, .nt-causes')
                 .getBoundingClientRect()
               for (const { left, right, top, bottom, width } of range.getClientRects()) {
                 if (!width) continue

@@ -1,3 +1,4 @@
+import { useModules } from './Modules.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { useNavStrip } from './NavStrip.tsx'
 import {
@@ -15,6 +16,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ScanLine,
+  Settings2,
   ShieldAlert,
 } from 'lucide-react'
 import { Recent } from './Home.tsx'
@@ -84,6 +86,7 @@ export function WorkspaceRail({
   library,
   help,
   archive,
+  settings,
   current,
   recent,
   pick,
@@ -98,10 +101,12 @@ export function WorkspaceRail({
   library: () => void
   help: () => void
   archive: () => void
+  settings: () => void
   current?: Fight
   recent: Fight[]
   pick: (fight: Fight) => void
 } & ReturnType<typeof useWorkspace>) {
+  const modules = useModules()
   const home = en ? 'Home' : '主页'
   const title = en ? 'ForeverLens · Home' : '无限战纪 · 返回主页'
   const expanded = layout === 'wide'
@@ -164,6 +169,10 @@ export function WorkspaceRail({
       >
         <Download />
         <span>{below ? (en ? 'Save' : '另存') : '另存个人复盘'}</span>
+      </button>
+      <button className="rail-settings" title={en ? 'Settings' : '设置'}
+        aria-label={en ? 'Settings' : '设置'} aria-haspopup="dialog" onClick={action(settings)}>
+        <Settings2 /><span>{en ? 'Settings' : '设置'}</span>
       </button>
       <button
         title="使用帮助"
@@ -244,7 +253,10 @@ export function WorkspaceRail({
       <div className="rail-content" id="rail-content">
         {!small && primary}
         <nav {...nav} className="rail-entries" aria-label={en ? 'Report navigation' : '战报导航'}>
-          {entries.map(([page, label, Icon], i) => (
+          {entries.map(([page, label, Icon], i) => {
+            if (page === 'journal' && !modules.guide && !modules.loot) return null
+            if ((page === 'best' || page === 'talents') && !modules[page]) return null
+            return (
             <button
               key={page}
               data-page={page}
@@ -258,7 +270,8 @@ export function WorkspaceRail({
               <Icon />
               <span>{layout === 'top' || below ? short[i] : label}</span>
             </button>
-          ))}
+            )
+          })}
         </nav>
         {expanded && (
           <Recent fights={recent} en={en} current={current} pick={pick} library={library} />

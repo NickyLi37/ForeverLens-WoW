@@ -25,6 +25,8 @@ import {
   Clock3,
   Radio,
   Droplets,
+  Gem,
+  Sword,
 } from 'lucide-react'
 import type { QuickData } from './brief.ts'
 import type { ViewTarget, RaidSection } from './feed.ts'
@@ -65,6 +67,9 @@ function ManaReview({ b, t, details, replay }: {
   const recorded = all ? mana.rows.some((x) => x.sources.length) : !!row?.sources.length
   const who = (i: number) => (i === mana.recorder ? t('记录者 · ', 'Recorder · ') : '') + team[i].name
   const options = new Set([mana.recorder, ...mana.rows.map((x) => x.member)])
+  const icon = (id: number, slot?: number) => mana.icons[id]
+    ? <img src={mana.icons[id]} alt="" />
+    : slot == null ? <Droplets /> : slot >= 15 ? <Sword /> : <Gem />
   useEffect(() => { document.querySelector('main')?.scrollTo(0, 0) }, [selected])
   return (
     <main className="quick-mana">
@@ -109,7 +114,7 @@ function ManaReview({ b, t, details, replay }: {
         )) : row?.sources.map((s) => (
           <button key={s.id} title={t(s.name, s.name) + ' · ' + t('回放首次回蓝 ', 'Replay first gain ') + clock(s.at)}
             onClick={() => replay(selected, s.at)}>
-            <span>{t(s.name, s.name)}</span>
+            <span className="mana-source">{icon(s.id)}{t(s.name, s.name)}</span>
             <span>{s.count}</span><b>{manaValue(s.amount)}</b><span>{manaValue(s.waste)}</span>
           </button>
         ))}
@@ -117,11 +122,17 @@ function ManaReview({ b, t, details, replay }: {
       {!!row?.buffs.length && <div className="mana-buffs">
         <h3>{t('增益覆盖', 'Buff uptime')}</h3>
         {row.buffs.map((s) => <div key={s.id}>
-          <span>{t(s.name, s.name)}</span>
+          <span className="mana-source">{icon(s.id)}{t(s.name, s.name)}</span>
           <small title={s.observed && t('蓝量快照覆盖 ', 'Time covered by mana samples ') + s.observed.seconds.toFixed(1) + 's'}>
             {s.incomplete && t('记录不全 · ', 'Partial · ')}{s.seconds.toFixed(1)}s
             {s.observed && ' · ' + t('期间回升 ', 'Rises ') + manaValue(s.observed.rise)
               + ' · ' + t('未归因 ', 'Unattributed ') + manaValue(s.observed.unattributed)}</small>
+        </div>)}
+      </div>}
+      {!!row?.gear.length && <div className="mana-buffs">
+        <h3>{t('装备属性 · 每 5 秒回蓝（不计入实得）', 'MP5 on gear · excluded from gains')}</h3>
+        {row.gear.map((g) => <div key={g.slot}>
+          <span className="mana-source">{icon(-g.id, g.slot)}{t(g.name, g.name)}</span><b>+{g.mp5}</b>
         </div>)}
       </div>}
       {mana.tracked && <p className="mana-note">{row?.observed ? t(
@@ -322,12 +333,10 @@ function App() {
               <ShieldAlert />
               {wipe ? t('团灭经过', 'Wipe summary') : t('机制回顾', 'Mechanics')}
             </button>
-            <button aria-pressed={tab === 'team'} onClick={() => setTab('team')}>
+            <button aria-pressed={tab !== 'cause'} onClick={() => setTab('team')}>
               <ChartNoAxesColumn />
               {t('团队统计', 'Team stats')} <small>{b.team.length}</small>
-            </button>
-            <button data-tab="mana" aria-pressed={tab === 'mana'} onClick={() => setTab('mana')}>
-              <Droplets />{t('回蓝', 'Mana')}
+              {tab === 'mana' && t(' / 回蓝', ' / Mana')}
             </button>
           </nav>
           {tab === 'mana' ? (
@@ -425,6 +434,9 @@ function App() {
                 ))}
               </div>
               <div className="utilities">
+                <button data-tab="mana" onClick={() => setTab('mana')}>
+                  <Droplets />{t('回蓝', 'Mana')}
+                </button>
                 {(
                   [
                     ['interrupt', t('打断', 'Interrupts'), b.tools.interrupt],

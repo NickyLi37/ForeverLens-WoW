@@ -256,6 +256,7 @@ local function listen()
 end
 -- Coming from a report, start on the boss that was just fought.
 function F.browse(view, boss, zone)
+    if not F.db[view] then F.open("settings"); return end
     F.closeMenu()
     local fresh = boss or zone
     if boss and (boss.guide or boss.stock) then book.boss, book.zone = boss, boss.zone

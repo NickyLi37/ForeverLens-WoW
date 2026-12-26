@@ -1,3 +1,4 @@
+import { useModules } from './Modules.tsx'
 import { useNavStrip } from './NavStrip.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -100,7 +101,7 @@ export function GuideStrip({ f, journal }: { f: Fight; journal: (zone?: string) 
   const [open, show] = useState(false)
   const entry = f.result === 'pack' ? undefined : identifyBoss(f)
   const a = f.result === 'pack' ? undefined : guideFor(entry?.encounter ?? f.encounter)
-  if (!a) return null
+  if (!useModules().guide || !a) return null
   const alerts = a.alerts || []
   const opening = alerts[0]?.[+en] || a.dps[+en]
   return (

@@ -1,3 +1,4 @@
+import { useModules } from './Modules.tsx'
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react'
 import { BookOpenText, ChevronRight, Package, PackageOpen } from 'lucide-react'
 import { groupItems, isShared, rateNote, recipeRate, type LootGroup, type LootItem } from './loot.ts'
@@ -300,7 +301,8 @@ export function JournalPanels({
   children,
 }: Props) {
   const base = useId()
-  const tabs = ['guide', 'loot'] as const
+  const modules = useModules()
+  const tabs = (['guide', 'loot'] as const).filter((key) => modules[key])
   return (
     <>
       <div
@@ -319,7 +321,7 @@ export function JournalPanels({
                     ? 'loot'
                     : 'guide'
                   : undefined
-          if (next) {
+          if (next && modules[next]) {
             e.preventDefault()
             change(next)
             document.getElementById(base + next)?.focus({ preventScroll: true })

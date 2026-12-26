@@ -7,7 +7,7 @@ import { best, bestClasses, bestItems, bestLabel, bestSlots, readyStance, routeF
 import { provisionalLootName } from './lootCache.ts'
 import { equipmentPreview } from './gearPreview.ts'
 import { item } from './loadout.ts'
-import { wornFacts } from './lootDetails.ts'
+import { gearFacts, wornFacts } from './lootDetails.ts'
 import itemData from './gear/items.json' with { type: 'json' }
 import trees from './gear/talents.json' with { type: 'json' }
 import tips from './gear/talentTips.json' with { type: 'json' }
@@ -77,6 +77,15 @@ export function bestLua() {
 export function itemTipsLua() {
   const lines = [...header]
   const all = [...new Set([...lootData.items.map((r) => r[0]), ...ids])].sort((a, b) => a - b)
+  // The same unconditional MP5 stat as the desktop. No proc text or
+  // conditional effects, and no parsing localized tooltips in combat.
+  lines.push('F.manaGear = {')
+  const worn = new Set([...all, ...itemData.items.map((rec) => Number(rec[0]))])
+  for (const id of [...worn].sort((a, b) => a - b)) {
+    const mp5 = gearFacts(id)?.stats?.[43]
+    if (mp5 && mp5 > 0) lines.push('    [' + id + ']=' + mp5 + ',')
+  }
+  lines.push('}')
   for (const locale of languages) {
     const text = new Map<string, number>()
     const rows = []

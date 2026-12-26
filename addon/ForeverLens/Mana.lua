@@ -182,13 +182,14 @@ local function personalView(parent)
         local b=K.button(d,2,34+(i-1)*38,542,37,"",function() end,nil,"plain")
         v.sources[i]=b
         b.tipSide="ANCHOR_LEFT"
-        b.name=K.elide(K.text(b,10,1,184,29,"",13))
-        b.window=K.elide(K.text(b,10,19,520,16,"",11,"muted"))
+        b.icon=K.icon(b,7,6,24)
+        b.name=K.elide(K.text(b,38,1,156,29,"",13))
+        b.window=K.elide(K.text(b,38,19,494,16,"",11,"muted"))
         b.count=K.text(b,196,1,58,29,"",12,"secondary","RIGHT")
         b.time=K.text(b,256,1,76,29,"",12,"secondary","RIGHT")
         b.net=K.text(b,334,1,90,29,"",12,"power","RIGHT")
         b.value=K.elide(K.text(b,428,1,108,29,"",12,"secondary","RIGHT"))
-        b.bar=K.block(b,10,31,1,2,"power","ARTWORK")
+        b.bar=K.block(b,38,31,1,2,"power","ARTWORK")
     end
     K.wheel(d,function(delta)
         if not v.selected then return end
@@ -222,7 +223,12 @@ local function drawPersonal(parent,locked)
         v.history,v.first,v.top=history,history[1],0
         if F.demo then v.sample=nil;fight=history[1] end
     end
-    if v.selected~=fight then v.selected,v.skip=fight,0 end
+    if v.selected~=fight then
+        v.selected,v.skip=fight,0
+        for i,row in ipairs(history) do
+            if row==fight and (i<=v.top or i>v.top+mySize) then v.top=K.clamp(i-1,mySize,#history) end
+        end
+    end
     parent.title:SetText(fight and (fight.name.."  ·  "..(fight.clock or "—").."  ·  "..F.time(fight.duration)) or T("我的回蓝","My mana"))
     local measured=fight and fight.rise~=nil
     local caption=F.demo and T("示例数据","Sample data") or locked and T("脱战后更新","Updates after combat")
@@ -267,12 +273,13 @@ local function drawPersonal(parent,locked)
         b:SetShown(s~=nil)
         if s then
             local label=M.label(s,fight)
+            b.icon:File(M.icon(s.id,s.mp5))
             local potential=s.low and (s.low==s.high and F.whole(s.low) or F.whole(s.low).."–"..F.whole(s.high)) or "—"
             K.say(b.name,label,s.count==0 and not s.seconds and "muted" or "text")
             for _,field in ipairs({b.name,b.count,b.time,b.net,b.value}) do
-                field:SetHeight(s.during and 18 or 29)
+                field:SetHeight((s.during or s.mp5) and 18 or 29)
             end
-            b.window:SetShown(s.during~=nil)
+            b.window:SetShown(s.during~=nil or s.mp5~=nil)
             local during
             if s.during then
                 during=T("期间回升（全部）","Rises (all)").."  "..F.whole(s.during)
@@ -293,7 +300,7 @@ local function drawPersonal(parent,locked)
             elseif s.charge then value="≈"..F.whole(s.net+s.charge) end
             K.say(b.value,value or "—",s.charge and "gold" or "secondary")
             b.bar:SetShown(s.net~=nil)
-            if s.net then b.bar:SetWidth(math.max(1,180*s.net/fight.rise)) end
+            if s.net then b.bar:SetWidth(math.max(1,154*s.net/fight.rise)) end
             b.tip=label.."  #"..s.id.."  ·  "..basis
             if s.times then
                 b.tip=b.tip.."\n"..table.concat(s.times,"  ·  ")..(s.count>#s.times and "  …" or "")
@@ -308,7 +315,11 @@ local function drawPersonal(parent,locked)
                 end
             end
             if s.low then b.tip=b.tip.."\n"..T("理论回蓝","Potential").."  "..potential end
-            if s.count==0 and not s.seconds then
+            if s.mp5 then
+                local info=string.format(T("装备属性 · 每 5 秒恢复 %d 点法力，实得无法拆分","Gear stat · %d mana per 5 sec, actual gains not separable"),s.mp5)
+                b.window:SetText(info)
+                b.tip=b.tip.."\n"..info
+            elseif s.count==0 and not s.seconds then
                 b.tip=b.tip.."\n"..T("已装备，未观察到触发。","Equipped. No proc observed.")
             elseif s.seconds then
                 b.tip=b.tip.."\n"..T("按增益覆盖估算，≈ 时长来自施法记录。","Based on buff uptime. ≈ duration comes from a cast.")
@@ -330,12 +341,13 @@ function page.create(parent)
     local v = K.frame("Frame", parent, 0, 0, K.width, K.stage)
     rank(v)
     v.banner = K.panel(v, 0, 0, 820, 69, "panel", "line")
-    v.modes=K.segment(v.banner,12,7,25,{T("我的回蓝","My mana"),T("团队导入","Team import")},function(i)
+    v.back=K.iconButton(v.banner,9,7,25,"prev",function() F.show("report") end,T("返回战斗总览","Back to battle overview"))
+    v.modes=K.segment(v.banner,42,7,25,{T("我的回蓝","My mana"),T("团队导入","Team import")},function(i)
         if F.demo then page.demoSelf=i==1 else M.auto=i==1 end
         if i==1 then clearInput(v); v.error=nil end
         F.draw()
     end)
-    local start=v.modes.width+26
+    local start=v.modes.width+56
     v.caption = K.elide(K.text(v.banner, start, 8, 804-start, 23, "", 12, "secondary"))
     v.title = K.elide(K.text(v.banner, 14, 36, 490, 25, "", 16))
     v.all = K.button(v.banner, 510, 36, 128, 24, T("全部","All"), function() rank(v); F.draw() end, nil, "control")
@@ -376,12 +388,13 @@ function page.create(parent)
     d.rows = {}
     for i=1,rightSize do
         local b = K.button(d, 8, 55+(i-1)*28, 422, 28, "", filter, nil, "plain")
-        b.name = K.elide(K.text(b, 4, 0, 202, 27, "", 12))
+        b.icon = K.icon(b, 3, 4, 20)
+        b.name = K.elide(K.text(b, 29, 0, 177, 27, "", 12))
         b.count = K.text(b, 207, 0, 57, 27, "", 12, "muted", "RIGHT")
         b.amount = K.text(b, 266, 0, 76, 27, "", 12, "power", "RIGHT")
         b.waste = K.text(b, 344, 0, 76, 27, "", 12, "muted", "RIGHT")
         b.note = K.elide(K.text(b, 266, 0, 154, 27, "", 12, "gold", "RIGHT"))
-        b.bar = K.block(b, 4, 23, 1, 2, "power", "ARTWORK")
+        b.bar = K.block(b, 29, 23, 1, 2, "power", "ARTWORK")
         b.tipSide = "ANCHOR_LEFT"
         d.rows[i] = b
     end
@@ -422,6 +435,7 @@ local function paint(d, data, row, offset, source)
         b.entry = e
         b:SetShown(e~=nil)
         if e then
+            b.icon:File(M.icon(e.id))
             K.say(b.name, e.name, e.amount and source and e.id==source.id and "accent" or "text")
             b.count:SetText(e.seconds and e.incomplete and e.count==0 and "—" or e.count)
             b.note:SetShown(e.seconds~=nil)
@@ -432,7 +446,7 @@ local function paint(d, data, row, offset, source)
             if e.amount then
                 b.amount:SetText(F.whole(e.amount))
                 b.waste:SetText(F.whole(e.waste))
-                if e.amount>0 then b.bar:SetWidth(math.max(1,198*e.amount/row.amount)) end
+                if e.amount>0 then b.bar:SetWidth(math.max(1,174*e.amount/row.amount)) end
                 b.tip = b.tip .. "\n" .. T("获得","Gained") .. "  " .. e.amount .. "   " .. T("溢出","Overflow") .. "  " .. e.waste
             else
                 local text = (e.incomplete and "≈" or "") .. string.format("%.1fs",e.seconds)

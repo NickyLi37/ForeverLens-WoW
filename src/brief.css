@@ -210,8 +210,23 @@ nav button {
   color: var(--muted);
   font-weight: 600;
 }
-nav [data-tab="mana"] {
-  flex: .76;
+.utilities [data-tab="mana"] { color: var(--power); }
+.mana-source {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.mana-source :is(img, svg) {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  border-radius: var(--radius-sm);
+}
+.mana-source svg { color: var(--power); }
+@media (max-width: 440px) {
+  .utilities button { gap: 3px; }
+  .utilities .lucide-arrow-up-right { display: none; }
 }
 @media (max-width: 457px) {
   nav button {
@@ -278,7 +293,7 @@ nav [data-tab="mana"] {
   margin: -3px 1px 9px;
 }
 .mana-observed b { color: var(--text); font-weight: 500 }
-.mana-buffs > div > span { flex-shrink: 0 }
+.mana-buffs > div > span { overflow-wrap: anywhere; }
 .mana-buffs small { text-align: right }
 .mana-table {
   display: grid;

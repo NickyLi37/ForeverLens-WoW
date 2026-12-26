@@ -99,7 +99,7 @@ const iconFor = {
   supplies: FlaskConical,
   loadout: Shirt,
 }
-// Tabs appear in this order, the same one the in-game addon uses.
+// Supplies and mana share one report entry. Keep both deep links for the quick window.
 const tabs: Record<Section, string> = {
   damage: '伤害输出',
   heal: '治疗',
@@ -900,9 +900,9 @@ export const RaidHome = memo(
             role="group"
             aria-label={language() ? 'Report sections' : '战报栏目'}
           >
-            {(Object.keys(tabs) as Section[]).map((key) => {
+            {(Object.keys(tabs) as Section[]).filter((key) => key !== 'mana').map((key) => {
               const I = iconFor[key],
-                active = key === tab
+                active = key === tab || (key === 'supplies' && tab === 'mana')
               return (
                 <button
                   key={key}
@@ -911,8 +911,8 @@ export const RaidHome = memo(
                   onClick={() => open(key)}
                 >
                   <I />
-                  {language() && key === 'supplies'
-                    ? 'Supplies'
+                  {key === 'supplies'
+                    ? (language() ? 'Supplies & mana' : '补给与回蓝')
                     : language() && key === 'loadout'
                       ? 'Gear'
                       : tabs[key]}
@@ -925,6 +925,16 @@ export const RaidHome = memo(
               )
             })}
           </div>
+          {(supply || tab === 'mana') && (
+            <div className="resource-switch" role="group" aria-label={language() ? 'Supplies and mana' : '补给与回蓝'}>
+              <button aria-pressed={supply} className="supplies" onClick={() => open('supplies')}>
+                <FlaskConical size={16} />{language() ? 'Consumables' : '消耗品'}
+              </button>
+              <button aria-pressed={tab === 'mana'} className="mana" onClick={() => open('mana')}>
+                <Droplets size={16} />{language() ? 'Mana gains' : '回蓝排行'}
+              </button>
+            </div>
+          )}
           {f.encounter === SONYA && !actor && !kind && !utility && (
             <SonyaDesk f={f} r={r} all={props.all} pick={props.pick} seek={seek} hold={setSonyaOpen} />
           )}

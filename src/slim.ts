@@ -7,6 +7,7 @@ import { item, talentBuild, talentLayout } from './loadout.ts'
 import { extraIcon } from './loot.ts'
 import { lootData, lootRow } from './lootData.ts'
 import { mapOptions } from './maps.ts'
+import { manaPicture } from './mana.ts'
 import type { Fight } from './model.ts'
 
 /** Keys of the pictures that the pages about these fights show. */
@@ -21,6 +22,8 @@ export function picturesOf(fights: Fight[]) {
     if (known.get(key) === name) return
     known.set(key, name)
     keep.add(spellPicture(id, name))
+    const source = id && manaPicture(id)
+    if (source) keep.add(source)
   }
   function portrait(foe: Subject) {
     if (foe.encounter) keep.add('boss/' + foe.encounter)

@@ -1,6 +1,6 @@
 /* With the encounter list present, tabs may have much less room than the window. */
 .app .record-tabs button.enemies svg { color: var(--damage-stroke) }
-.app .record-tabs button.mana svg { color: var(--power) }
+
 @container (max-width: 1280px) {
   .app .record-tabs button { padding-inline: var(--space-2); gap: var(--space-2); font-size: 13px }
   .app .record-tabs button small { display: none }
@@ -12,10 +12,13 @@
   .app .record-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) }
   .app .record-tabs button { font-size: 12px; min-height: 38px; gap: var(--space-1); padding-inline: var(--space-1) }
   .app .record-tabs button.aura { grid-column: auto }
-  .app .record-tabs button.loadout { grid-column: span 2 }
+  .app .record-tabs button:is(.supplies, .loadout) { grid-column: span 2 }
 }
 @container (max-width: 495px) {
-  .app .record-tabs button.loadout { grid-column: span 2 }
+  .app .record-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .app .record-tabs button { white-space: normal; min-height: 34px; padding-inline: var(--space-1); }
+  .app .record-tabs button.aura { grid-column: auto }
+  .app .record-tabs button:is(.supplies, .loadout) { grid-column: span 2 }
 }
 .rs-report {
   --rs-tone: var(--damage-stroke);
@@ -202,3 +205,41 @@
   .rs-title h3 { width: 100% }
   .rs-grid b { overflow-wrap: anywhere }
 }
+
+.resource-switch {
+  display: inline-flex;
+  margin-block: var(--space-4) var(--space-6);
+  padding: var(--space-2);
+  gap: var(--space-2);
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+}
+.resource-switch button {
+  display: inline-flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 32px;
+  padding-inline: var(--space-6);
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--radius-md);
+}
+.resource-switch button:hover { color: var(--accent); }
+.resource-switch button[aria-pressed='true'] { color: var(--accent); background: var(--panel); }
+.resource-switch button.mana[aria-pressed='true'] { color: var(--power); }
+.rs-gear {
+  border-top: 1px solid var(--hair);
+  padding: var(--space-6);
+}
+.rs-gear h4 { font-size: 13px; color: var(--secondary); margin-bottom: var(--space-2); }
+.rs-gear > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+  font-size: 13px;
+}
+.rs-gear :is(img, svg) { height: 22px; width: 22px; border-radius: var(--radius-sm); color: var(--power); }
+.rs-gear b { margin-left: auto; color: var(--power); }
+.rs-gear .rs-note { padding: var(--space-2) 0 0; }

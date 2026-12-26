@@ -61,6 +61,33 @@ try {
   assert.equal(await page.locator('.home-raid').count(), 3)
   assert.equal(await page.locator('.home-dungeon').count(), 6)
   assert.equal(await at('.brand-home').getAttribute('aria-current'), 'page')
+  await click('.rail-settings')
+  await click('.ctrl-jumps [aria-controls=module-options]')
+  await at('#module-options:focus').waitFor()
+  await at('[data-module=best]').waitFor()
+  assert.equal(await page.locator('[data-module]:checked').count(), 5)
+  await click('.module-presets button')
+  await click('.dialogHead button')
+  assert.equal(await page.locator('nav [data-page=journal], nav [data-page=best], nav [data-page=talents]').count(), 0)
+  assert.equal(await page.locator('.home-boss-track [data-state=untried]').count(), 0)
+  assert.equal(await page.locator('nav [data-page=battle]').count(), 1)
+  await click('.rail-settings')
+  await click('[data-module=guide]')
+  await click('.dialogHead button')
+  await nav('首领图鉴')
+  await at('.journal-tabs [data-view=guide]').waitFor()
+  assert.equal(await page.locator('.journal-tabs [data-view=loot], .journal-extra').count(), 0)
+  await click('.rail-settings')
+  await click('[data-module=loot]')
+  await click('[data-module=guide]')
+  await click('.dialogHead button')
+  await at('.journal-tabs [data-view=loot][aria-selected=true]').waitFor()
+  assert.equal(await page.locator('.journal-tabs [data-view=guide]').count(), 0)
+  await click('.rail-settings')
+  await click('.module-presets button:last-child')
+  await click('.dialogHead button')
+  await click('.brand-home')
+  console.log('PASS module settings, focus mode, independent journal tabs and restore')
   assert.deepEqual(
     await page.locator('.home-start button').allInnerTexts(),
     ['选择日志文件夹', '先看演示'],
@@ -143,8 +170,11 @@ try {
   await at('.rs-enemies .rs-rank[aria-pressed=true]').waitFor()
   await click('.rs-details summary')
   await at('.rs-details details[open] .rs-log').waitFor()
-  await click('.record-tabs .mana')
+  await click('.record-tabs .supplies')
+  await click('.resource-switch .mana')
   assert.ok((await page.locator('.rs-mana .rs-rank').count()) > 1)
+  assert.equal(await page.locator('.record-tabs .mana').count(), 0)
+  assert.ok((await page.locator('.rs-mana summary img.fl-ability').count()) > 2)
   assert.match(await at('.rs-details').innerText(), /坚贞 4 件/)
   assert.match(await at('.rs-details').innerText(), /蓝龙光环/)
   assert.match(await at('.rs-observed').innerText(), /蓝条累计回升.*2,614/s)
@@ -505,7 +535,8 @@ try {
       assert.equal(await page.locator('textarea').count(), 0)
     }
     await nav('战斗总览')
-    await click('.record-tabs .mana')
+    await click('.record-tabs .supplies')
+    await click('.resource-switch .mana')
     await click('[title="隐藏角色姓名"]')
     await click('.rs-primary')
     await at('.rs-copy [role="status"]:has-text("已复制")').waitFor()
@@ -533,6 +564,29 @@ try {
   }
   // Only the page fills its hidden window here. The window itself stays as it is.
   await nav('站位回放')
+  await click('[title="隐藏角色姓名"]')
+  // Assert the canvas actually drew player labels. A pressed toggle alone missed
+  // a fast path that used to draw only dots and the boss in precision mode.
+  await at('.stage canvas').evaluate((canvas) => {
+    const ctx = canvas.getContext('2d')
+    const fillText = ctx.fillText
+    const names = new Set()
+    ctx.fillText = function (text, ...args) {
+      if (canvas.dataset.positionMode === 'anchor' && /^队员 \d+/.test(text)) {
+        names.add(text)
+        canvas.dataset.testLabels = String(names.size)
+      }
+      return fillText.call(this, text, ...args)
+    }
+  })
+  await click('.floorTools button:has-text("精确落点")')
+  await at('.dot-names[aria-pressed=true]').waitFor()
+  await page.waitForFunction(() => Number(document.querySelector('.stage canvas')?.dataset.testLabels) > 1)
+  await click('.dot-names')
+  await at('button[aria-label="角色名称"][aria-pressed=false]').waitFor()
+  await click('.dot-names')
+  await click('.floorTools button:has-text("精确落点")')
+  await click('[title="恢复姓名"]')
   await at('.replay button[title="全屏回放"]').click()
   await at('.replay:fullscreen button[title="退出全屏"]').click()
   await at('.replay:not(:fullscreen) button[title="全屏回放"]').waitFor()

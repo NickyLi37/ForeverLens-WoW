@@ -48,7 +48,9 @@ Close WoW and click **Update addon** in **Logs & shortcuts** (or update via Curs
 
 ## In-Game Addon
 
-**Local 1.4.3 playtest** · The download links above still point to 1.3.2. With the local build, type `/fl icon on` to show the minimap launcher and `/fl enemies` to see enemy damage taken after combat. On desktop, **Enemies** can separate repeated spawns and show each attacker's abilities.
+**1.5.0 playtest** · The download links above still point to 1.3.2. The minimap button defaults to on. Use `/fl icon on` to restore it and `/fl enemies` to see enemy damage taken after combat. On desktop, **Enemies** can separate repeated spawns and show each attacker's abilities.
+
+In `/fl settings`, choose automatic logging for raids and dungeons independently. Both default to on. The addon skips battlegrounds and arenas, stops only its own recording on entry, and leaves the game’s Advanced Combat Logging setting alone. Guides, loot, BiS and talents can be hidden individually.
 
 **My mana** records your own identifiable mana sources without a log file or desktop app. Click **My mana** after a boss fight or type `/fl mana`. When the client exposes mana, the addon adds up rises and shows which uses coincided with a change. Rises can include passive regen and miss gains offset by spending. When mana is restricted, check times, counts and buff uptime. Hover for potential amounts. The last 40 attempts stay available until reload or logout.
 
@@ -87,13 +89,19 @@ Type `/fl demo` outside combat to explore the interface with built-in sample dat
 
 ## Desktop App & Offline Viewer
 
+**Settings → Visible modules** lets you hide guides, loot, BiS fitting, talent builds or the review assistant. **Focus on logs and replay** hides the first four. The viewer and addon save separate preferences.
+
 ### 1. Daily Summary
+
+**Successful pulls** totals damage, damage to bosses, effective healing and consumables. Pick a total for the player ranking or item breakdown. Trash pulls and wipes are excluded, inferred kills are flagged, and overlapping events count once.
 
 **Daily summary** pulls together every log from a session—even runs that go past midnight—showing bosses cleared, total time split across bosses, trash, and downtime, per-pull progress bars, and the five deadliest spells. Click any pull bar to jump straight into that fight, or copy a name-free summary for guild chat.
 
 ![Daily summary with bosses, pulls, time and causes of death](docs/screenshots/night-en.png)
 
 ### 2. Fight Overview, Player Breakdown & Movement Replay
+
+Open **Supplies & mana → Mana gains** for sources, times and overflow by player. Gear stats and observed rises during Innervate and Blue Dragon stay separate from logged gains. **Exact dots** shows player names or anonymous labels by default, with connecting lines at crowded positions.
 
 Pick any pull to inspect the raid DPS curve, death clusters, effective damage (including damage into enemy shields), and player breakdowns with target switches, item level, talents, enchants, and set bonuses. Wipes show the lowest boss HP reached (or remaining council bosses) and highlight your closest pull. Characters use WoW Forever’s `First-Last` format and are searchable by either half. Click anywhere on the curve or cast timeline to open 2D movement replay—clicking a death marker starts 6 seconds early and follows that player, while clustered deaths merge into a numbered marker.
 
@@ -159,7 +167,7 @@ Under **Analysis**, switch between Breakdown, Events (`Ctrl+K` / `⌘K`), and Co
 
 ## Privacy & Local Data
 
-- **Local by default**: The desktop app only reads combat log text files and never touches the WoW client process. The addon pauses data collection in combat and only reads post-combat stats exposed by the client. Built for team review—no player scoring or recruitment filters.
+- **Local by default**: The desktop app only reads combat log text files and never touches the WoW client process. The addon reads the meter and death recap after combat. During boss pulls it tracks your available mana readings and trigger times locally. Built for team review—no player scoring or recruitment filters.
 - **Saves & exports**: Local saves keep raw names and events; Settings lists each saved log with date, fight count, and size so you can remove one or clear all. Exported HTML reports strip names, realms, character IDs, log filenames, and dates unless you opt into **With names**. **Slim** (default) bundles only the art needed for those fights; **Full** embeds the whole journal. Saves and exports are **unencrypted**, and hiding player names only masks on-screen labels and CSV columns—check with your group before sharing files.
 - **Optional AI assistant**: Built-in lookup is completely offline. If you connect your own Chat Completions endpoint on desktop, you inspect and confirm the exact payload before each request. API keys stay in memory unless you opt into Windows account encryption or the macOS login keychain. See [SECURITY.md](SECURITY.md).
 - **Bug reports**: Reproduce issues with the built-in demo or [synthetic fixtures](tests/fixture.ts). Don’t attach raw combat logs, personal HTML reports, API keys, or unredacted teammate info to public issues.

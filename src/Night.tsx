@@ -6,12 +6,16 @@ import {
   ChevronRight,
   ClipboardCopy,
   Clock3,
+  Swords,
+  HeartPulse,
+  FlaskConical,
   Target,
   X,
 } from 'lucide-react'
 import { AbilityIcon } from './Ability.tsx'
 import { abilityName } from './abilityNames.ts'
-import { clock, fightLength } from './analysis.ts'
+import { supplyName } from './supplyReport.ts'
+import { clock, fightLength, fmt, nameColor, playerNames } from './analysis.ts'
 import { InstanceArt } from './InstanceBook.tsx'
 import { currentLocale } from './locale.ts'
 import { useNavStrip } from './NavStrip.tsx'
@@ -312,7 +316,79 @@ function BossLine({ row, en, open }: { row: NightBoss; en: boolean; open: Open }
   )
 }
 
+function Items({ items, en }: { items: Map<number, number>; en: boolean }) {
+  return <ul className="nt-items">{[...items].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([id, n]) => {
+    const label = supplyName(id, en)
+    return <li key={id} title={label}>
+      <AbilityIcon id={id} name={label} size={20} /><span>{label}</span><b>×{n}</b>
+    </li>
+  })}</ul>
+}
+
+function Kills({ night, hidden, en }: { night: Night; hidden: boolean; en: boolean }) {
+  const { kills: stats } = night
+  const [detail, select] = useState<'boss' | 'damage' | 'heal' | 'uses'>()
+  if (!stats.count) return null
+  const columns = [
+    ['damage', en ? 'Damage in kills' : '击杀战总伤害', Swords],
+    ['boss', en ? 'To bosses only' : '其中对首领本体', Target],
+    ['heal', en ? 'Effective healing' : '有效治疗', HeartPulse],
+    ['uses', en ? 'Consumables used' : '消耗品使用次数', FlaskConical],
+  ] as const
+  const names = playerNames(stats.members.map((m) => m.actor), hidden)
+  const rows = detail ? [...stats.members].sort((a, b) => b[detail] - a[detail]) : []
+  const top = detail && rows[0]?.[detail]
+  return <section className="nt-kills" aria-labelledby="nt-kill-heading">
+    <div className="nt-zone">
+      <h2 id="nt-kill-heading">{en ? 'Successful pulls' : '击杀统计'}<span>
+        {en ? count(stats.count, 'kill', true) : stats.count + ' 场'}
+        {!!stats.inferred && (en ? ' · ' + stats.inferred + ' inferred' : ' · 含 ' + stats.inferred + ' 场推定')}
+      </span></h2>
+      <button className="nt-more" aria-expanded={!!detail} onClick={() => select(detail ? undefined : 'damage')}>
+        {detail ? en ? 'Collapse' : '收起明细' : en ? 'View members' : '查看成员'}
+        <ChevronRight size={15} />
+      </button>
+    </div>
+    <div className="nt-measures">
+      {columns.map(([key, label, Icon]) => <button key={key} aria-pressed={detail === key}
+        onClick={() => select(detail === key ? undefined : key)}>
+        <span><Icon size={16} />{label}</span>
+        <b>{fmt(stats[key])}</b>
+      </button>)}
+    </div>
+    {detail && <div className="nt-detail">
+      {detail === 'uses' && <Items items={stats.items} en={en} />}
+      <div className="nt-scroll">
+        <table>
+          <thead><tr>
+            <th scope="col">{en ? 'Member' : '成员'}</th>
+            <th scope="col">{en ? 'Kills' : '场次'}</th>
+            {columns.map(([key, label]) => <th key={key} scope="col" aria-sort={key === detail ? 'descending' : undefined}>
+              <button onClick={() => select(key)}>{label}{key === detail && ' ↓'}</button>
+            </th>)}
+          </tr></thead>
+          <tbody>{rows.map((m) => <tr key={m.actor.id}>
+            <th scope="row"><span className="nt-person" style={{ color: nameColor(m.actor) }}>{names.get(m.actor.id)}</span>
+              {detail === 'uses' && m.uses > 0 && <Items items={m.items} en={en} />}
+            </th>
+            <td>{m.fights}</td>
+            {columns.map(([key]) => <td key={key} className={key === detail ? 'nt-ranked' : ''}>
+              {key === detail && !!top && <i aria-hidden="true" style={{ width: (100 * m[key]) / top + '%' }} />}
+              {fmt(m[key])}
+            </td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </div>}
+    <p>{en ? 'Kills only. Excludes trash pulls and wipes. Consumables exclude pre-pull uses and equipment.'
+      : '只统计击杀场次，排除独立小怪战和未击杀场次。消耗品不含战前使用和装备主动效果。'}
+      {stats.overlap && (en ? ' Overlapping events counted once.' : '重叠场次的相同事件只计一次。')}
+    </p>
+  </section>
+}
+
 export function NightPage({
+  hidden,
   books,
   demo,
   en,
@@ -320,6 +396,7 @@ export function NightPage({
   choose,
   open,
 }: {
+  hidden: boolean
   books: Book[]
   demo: boolean
   en: boolean
@@ -349,6 +426,7 @@ export function NightPage({
         newer={turn(-1)}
       />
       <Totals night={night} en={en} />
+      <Kills key={night.from} night={night} hidden={hidden} en={en} />
       <div className="nt-body">
         <section className="nt-bosses" aria-label={en ? 'Bosses' : '首领'}>
           {night.zones.map(({ zone, wins, total, bosses }) => (

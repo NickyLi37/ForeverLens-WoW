@@ -1,3 +1,4 @@
+import { ModuleControls, VisibleModules, useModulePreferences } from './Modules.tsx'
 import { useNavStrip } from './NavStrip.tsx'
 import { addEncounterNames, hostError, setFightLocale } from './locale.ts'
 import { catalog } from './catalog.ts'
@@ -173,6 +174,11 @@ function App({
   start,
 }: AppProps) {
   const rail = useWorkspace()
+  const { modules, save } = useModulePreferences()
+  const journalVisible = modules.guide || modules.loot
+  function visible(p: Page) {
+    return p === 'journal' ? journalVisible : p === 'best' || p === 'talents' ? modules[p] : true
+  }
   const [lang, setLang] = useState(selectedLanguage)
   const [locale, setLocale] = useState(currentLocale)
   const en = locale === 'en'
@@ -272,6 +278,7 @@ function App({
     if (play && !matchMedia('(prefers-reduced-motion: reduce)').matches) run(true)
   }
   function navigate(p: Page, zone?: string, encounter?: number, card?: number, drop?: number) {
+    if (!visible(p)) p = f ? 'summary' : 'home'
     if (page === 'home') homeScroll.current = p === 'home' ? 0 : window.scrollY
     if (p === 'home' && !['home', 'night', 'journal', 'best', 'talents'].includes(page)) previousPage.current = page
     if (p === 'journal' && page !== 'journal') journalOrigin.current = page
@@ -316,12 +323,23 @@ function App({
     notify = useRef(0)
   const pulls = useMemo(() => fold(books), [books])
   const all = pulls.fights
-  const directory = useMemo(() => homeData(all), [all])
+  const f = pulls.find(id) ?? all[0]
+  const directory = useMemo(() => {
+    const data = homeData(all)
+    return journalVisible ? data : { ...data,
+      raids: data.raids.filter((z) => z.chosen),
+      dungeons: data.dungeons.filter((z) => z.chosen),
+    }
+  }, [all, journalVisible])
+  useEffect(() => {
+    if (!visible(page)) browse(f ? 'summary' : 'home')
+    if (!visible(journalOrigin.current)) journalOrigin.current = 'home'
+    if (!modules.assistant && modal === 'assistant') open(null)
+  }, [modules, page, modal, f])
   const landing = page === 'home' ? directory : null
   // The search on these pages looks for instances and bosses instead of events.
   const acrossFights = page === 'home' || page === 'night'
   const analysisNav = useNavStrip<HTMLDivElement>(page + en)
-  const f = pulls.find(id) ?? all[0]
   function showSupplies(who?: string) {
     if (!f) return
     requestMember({ pull: f.id, section: 'supplies', who })
@@ -820,7 +838,8 @@ function App({
     show('death')
   }
   return (
-    <OpenBest.Provider value={(actor, profile) => {
+    <VisibleModules.Provider value={modules}>
+    <OpenBest.Provider value={!modules.best ? undefined : (actor, profile) => {
       selectBest({ profile, actor, horde: bestChoice.horde })
       navigate('best')
     }}>
@@ -863,6 +882,7 @@ function App({
                 : navigate(id)
           }
           library={() => show('library')}
+          settings={() => show('control')}
           archive={() => show('archive')}
           help={() => show('help')}
           pick={(fight) => pick(fight.id)}
@@ -913,7 +933,7 @@ function App({
             </button>
           )}
           <div className="grow" />
-          {!acrossFights && page !== 'best' && page !== 'talents' && (
+          {modules.assistant && !acrossFights && page !== 'best' && page !== 'talents' && (
             <button
               className="lensAi"
               title="复盘助手"
@@ -1006,8 +1026,13 @@ function App({
           }}
         />
       )}
+      {modal === 'control' && !desktop.host && (
+        <Modal title={en ? 'Settings' : '设置'} close={close}>
+          <div className="desktop-body"><ModuleControls en={en} save={save} /></div>
+        </Modal>
+      )}
       {modal === 'control' && desktop.host && (
-        <DesktopControls host={desktop.host} en={en} close={close} hidden={hidden}>
+        <DesktopControls moduleSettings={<ModuleControls en={en} save={save} />} host={desktop.host} en={en} close={close} hidden={hidden}>
           <SavedLogs logs={logs} remove={removeSaved} hidden={hidden} en={en} />
         </DesktopControls>
       )}
@@ -1063,6 +1088,7 @@ function App({
       ) : page === 'night' ? (
         <main className="wrap" tabIndex={-1}>
           <NightPage
+            hidden={hidden}
             books={books}
             demo={example}
             en={en}
@@ -1249,7 +1275,7 @@ function App({
                 seek={fromOverview}
                 query={query}
                 setQuery={refine}
-                ask={() => show('assistant')}
+                ask={modules.assistant ? () => show('assistant') : undefined}
               />
             </KeepReport>
           )}
@@ -1578,6 +1604,7 @@ function App({
       </div>
     </div>
     </OpenBest.Provider>
+    </VisibleModules.Provider>
   )
 }
 addEncounterNames(catalog)

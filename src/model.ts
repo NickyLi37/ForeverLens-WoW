@@ -79,7 +79,7 @@ export type LogEvent = {
   crit?: boolean
   extra?: string
   extraId?: number
-  // The client can emit UNIT_DIED well after a priest's fatal hit.
+  // Original log time of a delayed UNIT_DIED or a killing blow clipped at the end marker.
   loggedAt?: number
   // For effective team totals, record the credited player's id in each applicable field.
   damage?: string

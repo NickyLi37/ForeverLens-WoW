@@ -9,6 +9,7 @@ import { manaName, manaRanking, manaReport, manaTable, manaTransfer } from '../s
 import type { Actor, Fight, LogEvent } from '../src/model.ts'
 import { withoutNames } from '../src/nameless.ts'
 import { parseLog } from '../src/parser.ts'
+import { picturesOf } from '../src/slim.ts'
 import { damageTargets, monsterTargets, reportLocation, teamProfile } from '../src/summary.ts'
 
 const a = 'Player-1-00AA,"Heal-Sun-Mock-CN",0x511,0'
@@ -40,6 +41,13 @@ function combat(...records: string[]) {
 }
 const fight = (...records: string[]) => combat(...records).fights[0]
 const gain = effect(12, 17531, '1730.0000,80.0000,0,3200')
+
+test('slim reports keep inventory icons for regen auras and direct mana gains even without a gear snapshot', () => {
+  const f = fight(effect(12, 23684, 'BUFF', a, a, 'AURA_APPLIED'), effect(13, 18385, '456,0,0,3200'))
+  const icons = picturesOf([f])
+  assert.ok(icons.has('spell/inv_misc_ticket_tarot_bluedragon_01'))
+  assert.ok(icons.has('spell/inv_chest_cloth_38'))
+})
 const wisdom = effect(15, 25894, '20,2,0,3200', b, a, 'PERIODIC_ENERGIZE')
 
 test('回蓝只归受益人，直接与周期事件分列，溢出不再扣减，首尾边界不串场', () => {
@@ -309,4 +317,26 @@ test('同种怪按首次命中编号，玩家不进怪物榜，宠物算主人�
   assert.equal(single.groups.find((g) => g.key === second.id)?.name, 'Mirror #2')
   const profile = teamProfile(f, r, 'damage', list.groups[0])
   assert.deepEqual([profile.total, profile.rows[0].pet, profile.rows[0].shield], [420, 300, 20])
+})
+
+test('装备每五秒回蓝和主动效果分列，既不按时间虚增，也不混入团队导入值', () => {
+  const f = parseLog([
+    line(0, 'ENCOUNTER_START,9010,"Boss",1,5'),
+    line(1, 'SPELL_CAST_SUCCESS,' + a + ',' + a + ',17531,"Restore Mana",1'),
+    line(50, 'ENCOUNTER_END,9010,"Boss",1,5,1'),
+  ].join('\n'), 'gear.txt').fights[0]
+  const actor = f.actors.find((x) => x.id === who)!
+  actor.gear = Array.from({ length: 19 }, (_, i) => ({ id: i === 15 ? 11932 : 0, ilvl: 60 }))
+  f.mana = [{ t: 1, src: who, dst: who, spellId: 17531, spell: 'Restore Mana', amount: 1321, waste: 200 }]
+  const report = manaReport(f)
+  assert.equal(report.amount, 1321)
+  const [member] = report.members
+  assert.equal(member.gear[0].mp5, 6)
+  assert.equal(member.sources.length, 1)
+  assert.equal(member.sources[0].amount, 1321)
+  assert.doesNotMatch(manaTransfer(f, roster(f, true), report)!, /11932/)
+  const quick = briefData(f, [f], false, false, true, false)
+  assert.equal(quick.mana.rows[0].gear[0].mp5, 6)
+  assert.equal(quick.mana.rows[0].gear[0].slot, 15)
+  assert.doesNotMatch(JSON.stringify(quick.mana), /Player-|Heal-Sun/)
 })

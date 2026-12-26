@@ -1,6 +1,6 @@
-# ForeverLens 无限战纪 1.4.3 上架文案
+# ForeverLens 无限战纪 1.5.0 上架文案
 
-以下文案对应插件包 `ForeverLens-Addon-1.4.3.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
+以下文案对应插件包 `ForeverLens-Addon-1.5.0.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
 
 ## English
 
@@ -31,7 +31,7 @@ Before you pull
 - Boss guides (/fl guide): pull alerts and role notes for Tank, Damage, and Healer. Copy a one-line briefing or click once to send it to party or raid chat.
 
 In the background
-- Starts combat logging when you enter a dungeon or raid and stops 5 minutes after you leave, so corpse runs do not split your log. Advanced Combat Logging can be toggled right in settings.
+- Choose automatic logging separately for raids and dungeons. Both default to on. The addon waits five minutes after ordinary exits and skips battlegrounds and arenas. Advanced Combat Logging changes only when you toggle it.
 - Saves results from your last 40 boss fights per character without storing player names.
 
 Good to know
@@ -44,9 +44,9 @@ Type /fl demo outside combat to explore with built-in sample data.
 
 ### Changelog
 
-1.4.3 (Major update from 1.0.0)
+1.5.0 (Major update from 1.0.0)
 
-Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.4.3.zip, already tagged for patch 1.60.2 (Interface 16002). Replace your old ForeverLens folder and keep your WTF settings intact.
+Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.5.0.zip, already tagged for patch 1.60.2 (Interface 16002). Replace your old ForeverLens folder and keep your WTF settings intact.
 
 New since 1.0.0
 - Redesigned UI and reports: cleaner sidebar navigation, lead-with-what-mattered overview, compact single-table view for 5-man groups, missed key interrupt flags, detailed pre-death hit/heal bars, and fight results that survive /reload.
@@ -57,7 +57,9 @@ New since 1.0.0
 - One-click guide sharing (/fl guide): copy a short briefing or send one clean line to party, raid, or instance chat.
 - Smarter logging & fixes: built-in Advanced Combat Logging switch, 5-minute grace window after leaving an instance, preserved names after teammates leave group, and proper boss matching when the client prefixes boss names.
 
-Latest in 1.4.3
+Latest in 1.5.0
+- Open My mana from the fight report to see source icons and passive gear stats. Hide guides, loot, BiS fitting or talent builds in settings.
+- Control raid and dungeon logging separately. Entering a battleground or arena stops only a log the addon started.
 - Check how much mana rose during a visible buff and how much remains after excluding matched sources. An inferred item match is marked ≈.
 - Check your own mana sources after a boss without leaving the game. The addon keeps up to 40 attempts until you reload or log out. Hidden procs cannot be counted reliably.
 
@@ -103,7 +105,7 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 - 首领攻略（/fl guide）：开打前提醒加坦克、输出、治疗分职责要点；简明攻略支持复制，也能点一下直接发到小队或团队。
 
 平时自动运行
-- 进团本或五人本自动开战斗日志，出本 5 分钟后自动停止（跑尸不切段），不会误关其他插件开的日志；高级战斗日志可在设置里一键开关。
+- 团本和五人本可分别选择是否自动记录，默认都开。普通出本后保留 5 分钟。战场、竞技场不自动记录，不会误关玩家或其他插件开的日志。
 - 按角色保存最近 40 场首领战结果，不存任何角色姓名。
 
 其他特性
@@ -116,9 +118,9 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 
 ### 版本更新
 
-1.4.3（从 1.0.0 跨版本大更新）
+1.5.0（从 1.0.0 跨版本大更新）
 
-从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.4.3.zip，并提前标注兼容下个补丁 1.60.2（16002）。退游戏后替换原 ForeverLens 文件夹即可，WTF 设置完全保留。
+从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.5.0.zip，并提前标注兼容下个补丁 1.60.2（16002）。退游戏后替换原 ForeverLens 文件夹即可，WTF 设置完全保留。
 
 相比 1.0.0 的核心升级
 - 全新战报与界面：重做侧栏与概览页，优先提示本场最关键减员，五人本自动合并为单表；新增关键读条漏断标示、阵亡前每击血条变化，首领胜负跨 /reload 保留，且队友退组后不再丢名字。
@@ -129,7 +131,9 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 - 攻略一键发队（/fl guide）：开打前可复制简明攻略，或一键发到小队、团队、副本频道。
 - 日志与识别改进：内置高级战斗日志开关，出本 5 分钟后再停不切段，修复客户端首领名前缀导致的胜负匹配问题。
 
-1.4.3 最新打磨
+1.5.0 最新打磨
+- 单场战报直接打开「我的回蓝」，显示来源图标和装备五秒回蓝属性。攻略、掉落、BiS 试穿、推荐天赋可分别隐藏。
+- 团本和五人本可独立自动记录，进入战场或竞技场只停插件自己开启的日志。
 - 蓝量可读时，查看增益期间的回升和扣除已匹配来源后的未归因量。推算的物品来源标有 ≈。
 - 不用切出游戏就能看自己每场首领战的回蓝来源。本次登录保留最近 40 场，重载或退出后清除。客户端隐藏的触发无法准确统计。
 
@@ -168,7 +172,8 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 - 推薦天賦（/fl talents）：並排顯示三棵完整天賦樹的 PvE 與 PvP 51 點配置，滑鼠移上可看各級效果與前置條件，按箭頭可逐步檢視配點順序。
 - 掉落圖鑑（/fl loot）：收錄 267 場首領與 29 個副本的小怪、稀有和寶箱掉落（共 2,038 件物品），附每次擊殺的估算掉落機率；支援名稱搜尋、Shift 點擊查詢與傳送物品連結。
 - 首領攻略（/fl guide）：開打前重點加坦克、傷害輸出、治療分職責說明，簡明攻略可複製或按一下傳送至隊伍／團隊頻道。
-- 自動記錄：進入團隊副本或地城自動開啟戰鬥日誌，離開 5 分鐘後停止（跑屍不中斷），進階戰鬥日誌可在設定裡直接切換。
+- 團隊副本與地城可分別設定自動記錄，預設都開啟。戰場與競技場不自動記錄。可分別隱藏攻略、掉落、BiS 試穿與天賦。
+- 在戰報中開啟「我的回藍」查看來源圖示、可讀的法力變化與裝備屬性。
 - 3D 頭像與大圖預覽：戰鬥列表與圖鑑預設顯示 3D 模型，點攻略或掉落頁的首領頭像可放大旋轉縮放（右鍵重設），偏好靜態圖示可隨時切回 2D。支援深淺主題、70%–135% 縮放與隱藏隊員姓名。
 
 不需前置外掛，不連線，不替玩家評分。脫戰後輸入 /fl demo 即可先看範例戰報。

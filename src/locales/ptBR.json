@@ -396,5 +396,16 @@
   "≈ adds the estimated cost of a simultaneous cast. This adjustment is excluded from total rises.": "≈ soma o custo estimado de um feitiço simultâneo. O ajuste não entra no total.",
   "≈ means estimated. For logged gains, enable automatic post-boss mana in the desktop app.": "≈ indica estimativa. Para ver os ganhos do registro, ative a exibição automática de mana após cada chefe no aplicativo.",
   "Rises (all)": "Aumento (total)",
-  "Matched rises are excluded from the remainder, which includes passive regen.": "Os aumentos identificados foram descontados. O restante inclui regeneração passiva."
+  "Matched rises are excluded from the remainder, which includes passive regen.": "Os aumentos identificados foram descontados. O restante inclui regeneração passiva.",
+  "PvP logging off": "Registro JxJ inativo",
+  "Back to battle overview": "Voltar ao resumo",
+  "Raids": "Raides",
+  "BiS gear and dressing room": "Itens BiS e provador",
+  "No auto logging in battlegrounds or arenas": "Sem registro automático em campos de batalha e arenas",
+  "Visible modules": "Módulos visíveis",
+  "General": "Geral",
+  "Appearance": "Aparência",
+  "Battle overview  /  Mana": "Resumo  /  Mana",
+  "Mana history": "Histórico de mana",
+  "Gear stat · %d mana per 5 sec, actual gains not separable": "Equipamento · %d de mana a cada 5 s, ganho real desconhecido"
 }

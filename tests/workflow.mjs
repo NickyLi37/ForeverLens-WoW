@@ -671,6 +671,8 @@ try {
     assert.equal(await el('.quick-mana .mana-amounts b', pocket).innerText(), i ? '204' : '200')
     assert.match(await el('.mana-picker option:checked', pocket).innerText(), /记录者.*同名-测试甲/)
     assert.equal(await pocket.locator('.mana-table button').count(), 2)
+    assert.equal(await pocket.locator('.mana-table .mana-source img').count(), 2)
+    assert.equal(await pocket.locator('nav [data-tab=mana]').count(), 0)
     assert.equal(await el('.mana-table button:last-child b', pocket).innerText(), '0')
     await ss(i ? 'mana-kill' : 'mana-wipe', pocket)
     await click('.mana-picker button', pocket)

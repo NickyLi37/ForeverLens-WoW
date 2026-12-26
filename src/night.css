@@ -521,3 +521,144 @@
     width: 15px;
   }
 }
+
+/* Kill windows and credited player totals. Keep the encounter list close
+   when collapsed and the column labels visible in a forty-player raid. */
+.nt-kills {
+  margin-top: var(--space-8);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+.nt-more, .nt-measures span, .nt-items li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.nt-more {
+  color: var(--accent);
+  font-size: 13px;
+}
+.nt-more[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.nt-measures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+.nt-measures button {
+  display: block;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  color: var(--text);
+}
+.nt-measures button:hover {
+  background: var(--surface);
+}
+.nt-measures button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.nt-measures span {
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.nt-measures svg { color: var(--red); }
+.nt-measures button:nth-child(2) svg { color: var(--gold); }
+.nt-measures button:nth-child(3) svg { color: var(--green); }
+.nt-measures button:nth-child(4) svg { color: var(--power); }
+.nt-measures b {
+  display: block;
+  margin-top: var(--space-2);
+  font: 650 clamp(17px, 2vw, 23px)/1.25 var(--numeric);
+  font-variant-numeric: tabular-nums;
+}
+.nt-kills > p {
+  margin: 0;
+  padding: 0 var(--space-9) var(--space-6);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.nt-detail {
+  margin: 0 var(--space-9) var(--space-6);
+}
+.nt-scroll {
+  max-height: min(45vh, 430px);
+  overflow: auto;
+  border-block: 1px solid var(--hair);
+}
+.nt-scroll table {
+  width: 100%;
+  min-width: 670px;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.nt-scroll :is(th, td) {
+  padding: var(--space-4) var(--space-5);
+  text-align: right;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.nt-scroll th:first-child { text-align: left; }
+.nt-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--muted);
+  background: var(--surface);
+  font-size: 12px;
+}
+.nt-scroll thead button { color: inherit; }
+.nt-scroll thead :is([aria-sort], button:hover) { color: var(--accent); }
+.nt-scroll tbody tr + tr { border-top: 1px solid var(--hair); }
+.nt-scroll tbody tr:hover { background: var(--surface); }
+.nt-scroll .nt-ranked {
+  position: relative;
+  font-weight: 650;
+  isolation: isolate;
+}
+.nt-ranked i {
+  position: absolute;
+  z-index: -1;
+  inset: 4px auto 4px 0;
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+}
+.nt .nt-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin-bottom: var(--space-6);
+  color: var(--secondary);
+  font-size: 12px;
+}
+.nt-items li { min-width: 0; }
+.nt-items li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nt-items b { color: var(--text); }
+.nt-scroll .nt-items {
+  margin: var(--space-2) 0 0;
+  max-width: 270px;
+}
+@media (max-width: 760px) {
+  .nt-measures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nt-kills .nt-zone, .nt-kills .nt-zone h2 { flex-wrap: wrap; gap: var(--space-3); }
+  .nt-kills .nt-zone h2 span { margin-left: 0; }
+}
+@media (max-width: 425px) {
+  .nt-measures button { padding: var(--space-3); }
+  .nt-measures span { font-size: 12px; }
+  .nt-detail { margin-inline: var(--space-4); }
+  .nt-kills > p { padding-inline: var(--space-5); }
+}

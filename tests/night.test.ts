@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { abilityName } from '../src/abilityNames.ts'
 import type { Locale } from '../src/locale.ts'
 import type { Actor, Fight } from '../src/model.ts'
-import { apportion, duration, nightReport, nights, nightText, type Night } from '../src/night.ts'
+import { apportion, duration, killStats, nightReport, nights, nightText, type Night } from '../src/night.ts'
 import { parseLog } from '../src/parser.ts'
 import { laterLog, nightLog, raidLog } from './fixture.ts'
 
@@ -360,7 +360,7 @@ test('多次击杀都写出来，击杀后又开的写次数和其中的最低�
   const [boss] = later.zones[2].bosses
   assert.deepEqual([boss.state, boss.kills, boss.since], ['kill', [2], boss.pulls.slice(2)])
   assert.equal(boss.best, boss.pulls[3])
-  const line = (night: Night, locale: Locale) => nightText(night, locale).split('\n')[2]
+  const line = (night: Night, locale: Locale) => nightText(night, locale).split('\n')[3]
   assert.match(line(later, 'zh-CN'), /、阿梅斯拉克斯（第 2 次，之后又开 2 次，最低 5\.0%）$/)
   assert.match(line(later, 'en'), /; Amethrax \(pull 2, then 2 more, lowest 5\.0%\)$/)
 
@@ -400,6 +400,7 @@ test('文字版只有几行，三种语言都不出现队员姓名', () => {
     [
       '1 月 5 日 周一 · 奥妮克希亚的巢穴 1/1',
       '开怪 2 次，9 分钟（首领战 60%，脱战 40%）',
+      '击杀场次 1 场 · 伤害 20400（首领本体 20400）· 有效治疗 0 · 消耗品 0 次',
       '击杀：奥妮克希亚（第 2 次）',
       '死因：火球术 8',
     ].join('\n'),
@@ -409,6 +410,7 @@ test('文字版只有几行，三种语言都不出现队员姓名', () => {
     [
       "Mon, Jan 5 · Onyxia's Lair 1/1",
       '2 pulls, 9m (boss fights 60%, out of combat 40%)',
+      'Kills only (1) · Damage 20400 (bosses 20400) · Effective healing 0 · Consumables 0',
       'Killed: Onyxia (pull 2)',
       'Causes of death: Fireball 8',
     ].join('\n'),
@@ -423,7 +425,7 @@ test('文字版只有几行，三种语言都不出现队员姓名', () => {
   assert.equal(new Set(names.map((a) => a.name)).size, 10)
   for (const locale of ['zh-CN', 'zh-TW', 'en'] as const) {
     const text = nightText(long, locale)
-    assert.ok(text.split('\n').length <= 6)
+    assert.ok(text.split('\n').length <= 7)
     for (const { name } of names)
       for (const part of [name, ...name.split('-')]) assert.ok(!text.includes(part), part)
   }
@@ -438,4 +440,37 @@ test('全程和页面上的起止时间对得上，时长按小时和分钟写',
     ['<1 分钟', '1 分钟', '1 小时', '3 小时 12 分钟'],
   )
   assert.deepEqual([0, 60, 192].map((n) => duration(n, true)), ['<1m', '1h', '3h 12m'])
+})
+
+test('击杀汇总合并重叠首领战，保留同毫秒的真实连击，归给宠物主人', () => {
+  const actor: Actor = { id: 'Player-a', kind: 'player', name: '甲', samples: [],
+    prep: [{ spell: 17531, t: -2 }] }
+  const actors: Actor[] = [actor, {id: 'boss', kind: 'boss', name: '首领', samples: []}]
+  const hit = { kind: 'damage' as const, src: 'pet', dst: 'boss', spell: '攻击', amount: 9, damage: actor.id }
+  const heal = { kind: 'heal' as const, src: actor.id, dst: actor.id, spell: '治疗', amount: 15, heal: actor.id }
+  const use = { kind: 'cast' as const, src: actor.id, dst: actor.id, spellId: 17531, spell: '恢复法力' }
+  const a = pull('01T23:59:58.000', 6, {
+    actors, result: 'kill', restores: [{ who: actor.id, spell: 17531, t: 5.03, amount: 1200, waste: 100, power: 0 }],
+    events: [
+      { ...hit, t: 1, dst: 'add' }, { ...hit, t: 4 }, { ...hit, t: 4 },
+      { ...heal, t: 4 }, { ...use, t: 5 }, { ...use, t: 5.5, spellId: 18385 },
+      { ...hit, t: 6, loggedAt: 6.01 },
+    ],
+  })
+  const b = pull('02T00:00:01.000', 8, {
+    actors, result: 'kill', inferred: true, restores: [],
+    events: [{ ...hit, t: 1 }, { ...hit, t: 1 }, { ...heal, t: 1 }, { ...use, t: 2 },
+      { ...hit, t: 3.01 }, { ...heal, t: 5 }, { ...hit, t: 10 }],
+  })
+  const other = (result: Fight['result']) => ({ ...b, result, started: shift(b, 15000) })
+  const stats = killStats([other('pack'), other('wipe'), b, other('partial'), a])
+  assert.equal(stats.count, 2)
+  assert.equal(stats.inferred, 1)
+  assert.equal(stats.overlap, true)
+  assert.deepEqual([stats.damage, stats.boss, stats.heal, stats.uses], [36, 27, 30, 1])
+  assert.deepEqual([...stats.items], [[17531, 1]])
+  assert.equal(stats.members.length, 1)
+  const [me] = stats.members
+  assert.deepEqual([me.damage, me.boss, me.heal, me.uses, me.fights], [36, 27, 30, 1, 2])
+  assert.equal(killStats([other('wipe')]).members.length, 0)
 })

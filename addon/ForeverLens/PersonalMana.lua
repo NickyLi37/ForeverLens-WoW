@@ -38,10 +38,39 @@ local labels = {
     [25894]=T("强效智慧祝福","Greater Blessing of Wisdom"), [19854]=T("智慧祝福","Blessing of Wisdom"),
 }
 function M.label(row, fight)
+    if row.mp5 then return F.text(call(C_Item and C_Item.GetItemNameByID,row.id)) or ("#"..row.id) end
     if row.id==450554 and fight.set then return T("刹那洞见 · 坚贞 4 件","Sudden Insight · Virtuous 4pc") end
     local itemID = gearUses[row.id] or items[row.id] and items[row.id][1]
     local item = itemID and F.text(call(C_Item and C_Item.GetItemNameByID,itemID))
     return item or labels[row.id] or F.spell(row.id)
+end
+function M.icon(id, gear)
+    local item = gear and id or gearUses[id] or items[id] and items[id][1] or id == 23684 and 19288
+    local file = item and num(call(C_Item and C_Item.GetItemIconByID, item))
+    if file and file > 0 then return file end
+    if gear then return 134400 end
+    -- The energize effect borrows Judgement's artwork. Show Life Tap's cast.
+    local _, texture = F.spell(id == 31818 and 1454 or id)
+    return texture
+end
+function M.forReport(s)
+    if not s then return end
+    if s.demo then return s.personal and s.personal[1] end
+    local record = s.id and F.results[s.id]
+    for _,fight in ipairs(M.fights) do
+        if (record and fight.record == record) or (s.retry and fight == s.retry.personal) then
+            return fight
+        end
+    end
+end
+function M.openReport()
+    if not F.locked() then M.settle() end
+    if F.demo then F.pages.mana.demoSelf=true
+    else
+        M.selected=M.forReport(F.current) or M.latest
+        M.auto=true
+    end
+    F.show("mana")
 end
 
 local function permitted(which,...)
@@ -92,14 +121,16 @@ function M.prepare()
     end
 end
 local function equipped()
-    local count, dragon = 0,false
-    for _,slot in ipairs({1,3,5,6,7,8,9,10,13,14}) do
+    local count, dragon, passives = 0,false,{}
+    for slot=1,18 do
         local id = num(call(GetInventoryItemID,"player",slot))
         -- The three variations of set 1675 share the bonus.
         if id and id>=226945 and id<=226968 and slot<13 then count=count+1 end
         if slot>=13 and id==19288 then dragon=true end
+        local mp5 = id and F.manaGear[id]
+        if mp5 then passives[#passives+1]={id=id,slot=slot,count=0,mp5=mp5} end
     end
-    return count>=4,dragon
+    return count>=4,dragon,passives
 end
 
 local function source(p,id)
@@ -415,7 +446,12 @@ local function publish(p)
         if s.low then s.low,s.high=math.floor(s.low+.5),math.floor(s.high+.5) end
         report.rows[#report.rows+1]=s
     end
+    for _,item in ipairs(p.passives) do report.rows[#report.rows+1]=item end
     table.sort(report.rows,function(a,b)
+        if a.mp5 or b.mp5 then
+            if a.mp5 and b.mp5 then return a.slot<b.slot end
+            return not a.mp5
+        end
         if a.net~=b.net then return (a.net or -1)>(b.net or -1) end
         if a.high~=b.high then return (a.high or -1)>(b.high or -1) end
         if a.count~=b.count then return a.count>b.count end
@@ -426,7 +462,10 @@ local function publish(p)
     M.latest, M.selected = report,report
     -- Remember the exact end event for the glance card, never match by
     -- translated name, clock, meter order or a later combat session.
-    if p.outcome then p.outcome.personal=report end
+    if p.outcome then
+        p.outcome.personal=report
+        report.record=p.outcome.record
+    end
     M.auto=true
 end
 
@@ -453,7 +492,7 @@ function M.begin(encounter)
     local p={start=now, encounter=encounter.encounter, name=encounter.name, clock=F.text(call(date,"%H:%M:%S")),
         life=1, rise=0, matched=0, pre={}, preIndex=0, spending={},
         max=maximum(), bags={}, losses={}, uses={}, last={}, seen={}, seenCount=0, sources={}, changes={}, windows={}, open={}}
-    p.set,p.dragon=equipped()
+    p.set,p.dragon,p.passives=equipped()
     p.spirit=spirit()
     if not p.spirit and baseline and now-baseline.time<=120 then p.spirit=baseline.value end
     baseline=nil

@@ -92,6 +92,28 @@
   background: var(--wash);
   color: var(--muted);
 }
+.ctrl-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-9);
+  border-bottom: 1px solid var(--line);
+}
+.ctrl-jumps button {
+  padding: var(--space-3) var(--space-5);
+  color: var(--secondary);
+  font-size: 13px;
+  border-radius: var(--radius-md);
+}
+.ctrl-jumps button:hover, .ctrl-jumps button:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.desktop-body section:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
 .desktop-body {
   overflow-y: auto;
   padding: 0 var(--space-11) var(--space-9);
@@ -342,3 +364,33 @@
 @media (prefers-reduced-motion: reduce) {
   .desktop-body input[role='switch']:after { transition: none }
 }
+.module-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+  gap: var(--space-4);
+  margin-block: var(--space-6);
+}
+.module-list label, .module-presets {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.module-list label {
+  flex-wrap: nowrap;
+  cursor: pointer;
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--hair);
+}
+.module-list label:hover { background: var(--surface); }
+.module-list svg { color: var(--muted); }
+.module-list span { flex: 1; }
+.module-presets button {
+  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-6);
+  font-size: 13px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.module-presets button:hover { background: var(--pick); }

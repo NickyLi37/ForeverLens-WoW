@@ -1,3 +1,4 @@
+import { useModules } from './Modules.tsx'
 import { EnemyPortrait, JournalPortrait, PortraitSetting } from './EnemyPortrait.tsx'
 import { Strategy } from './Strategy.tsx'
 import { JournalPanels, ZonePanel, type JournalTab } from './JournalLoot.tsx'
@@ -19,7 +20,7 @@ import { traditional } from './traditional.ts'
 import { guideTerms, type Role } from './guidebook.ts'
 import { mapForEncounter } from './maps.ts'
 import { Modal } from './Details.tsx'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   LibraryBig,
   Castle,
@@ -121,8 +122,8 @@ const zoneTitles = index((z) => {
 })
 let zoneItems = index((z) => zoneLootTerms(z.zone))
 
-function searchJournal(query: string, recorded?: Map<number, Fight[]>) {
-  if (indexedNames !== nameRevision()) {
+function searchJournal(query: string, guide: boolean, drops: boolean, recorded?: Map<number, Fight[]>) {
+  if (drops && indexedNames !== nameRevision()) {
     indexedNames = nameRevision()
     loot = index((b) => lootTerms(b.encounter))
     zoneItems = index((z) => zoneLootTerms(z.zone))
@@ -134,7 +135,7 @@ function searchJournal(query: string, recorded?: Map<number, Fight[]>) {
   const tokens = phrase.split(/\s+/).map(clean).filter(Boolean)
   const number = /^\d+$/.test(phrase) ? Number(phrase) : undefined
   const candidates = recorded ? catalog.filter((b) => recorded.has(b.encounter)) : catalog
-  const instances = recorded ? [] : extras
+  const instances = recorded || !drops ? [] : extras
   let results = candidates
   let groups = instances
   // Where items match, and what has exactly the searched name.
@@ -162,16 +163,16 @@ function searchJournal(query: string, recorded?: Map<number, Fight[]>) {
     // occur in item names, unless an item or a creature has exactly this name.
     // An "item:" query can always override the title match.
     const title = !itemOnly && named(titles, zoneTitles)
-    if ((!title && named(loot, zoneItems)) || !results.length) {
+    if ((drops && !title && named(loot, zoneItems)) || !results.length) {
       // All words must match the same item, not unrelated rows of a loot table.
       for (const b of candidates)
-        if (matches(loot(b)) && bossLoot(b.encounter).some(hit)) matched.add(b.encounter)
+        if (drops && matches(loot(b)) && bossLoot(b.encounter).some(hit)) matched.add(b.encounter)
       for (const z of instances)
         if (matches(zoneItems(z)) && groupItems(zoneLoot(z.zone)).some(hit)) matched.add(z.zone)
       if (matched.size) {
         results = candidates.filter((b) => matched.has(b.encounter) || results.includes(b))
         groups = instances.filter((z) => matched.has(z.zone) || groups.includes(z))
-      } else if (!itemOnly && number === undefined && !hiddenJournalName(phrase)) {
+      } else if (guide && !itemOnly && number === undefined && !hiddenJournalName(phrase)) {
         // 法力怨靈 is also part of another boss's spell 召喚法力怨靈.
         results = candidates.filter((b) =>
           tokens.every((token) => titles(b).includes(token) || guides(b).includes(token)),
@@ -200,7 +201,7 @@ const realm = (b: Entry) =>
 
 const dropCount = (n: number, en: boolean) =>
   en ? n + (n === 1 ? ' drop' : ' drops') : n + ' 件掉落'
-function bossSummary(attempts: number, drops: number, en: boolean) {
+function bossSummary(attempts: number, drops: number | undefined, en: boolean) {
   const history = en
     ? attempts
       ? attempts + (attempts === 1 ? ' pull' : ' pulls')
@@ -208,6 +209,7 @@ function bossSummary(attempts: number, drops: number, en: boolean) {
     : attempts
       ? attempts + ' 次尝试'
       : '暂无记录'
+  if (drops == null) return history
   return history + ' · ' + (drops ? dropCount(drops, en) : en ? 'Loot unverified' : '掉落待核实')
 }
 
@@ -224,11 +226,13 @@ export function Journal({
   initialCard,
   initialItem,
 }: Props) {
+  const { guide, loot: drops } = useModules()
   const [role, selectRole] = useState<Role>()
   const first = current && identifyBoss(current)
   const [zone, select] = useState(initialZone || first?.zone || zones[0]?.zone)
-  const [filter, search] = useState(initialItem ? 'item:' + initialItem : '')
+  const [filter, search] = useState(drops && initialItem ? 'item:' + initialItem : '')
   const field = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (!drops && /^(item|物品)\s*[:：]/i.test(filter)) search('') }, [drops])
   const [preferred, prefer] = useState<JournalTab>(initialItem ? 'loot' : 'guide')
   const [manual, override] = useState<JournalTab>()
   const locale = currentLocale()
@@ -254,8 +258,8 @@ export function Journal({
     return map
   }, [all])
   const { shown, matched, hit, leads, suggest, count } = useMemo(
-    () => searchJournal(filter, mine ? fights : undefined),
-    [filter, mine, fights, names],
+    () => searchJournal(filter, guide, drops, mine ? fights : undefined),
+    [filter, mine, fights, names, guide, drops],
   )
   // What has exactly the searched name opens first, until something else is picked.
   const lead =
@@ -276,7 +280,7 @@ export function Journal({
     () => (here && onExtra ? zoneLoot(here.zone) : []),
     [here, onExtra, locale, names],
   )
-  const tab = manual ?? (detail && matched.has(detail.encounter) ? 'loot' : suggest) ?? preferred
+  const tab = !guide ? 'loot' : !drops ? 'guide' : manual ?? (detail && matched.has(detail.encounter) ? 'loot' : suggest) ?? preferred
   const navigation = [filter, mine, locale, here?.zone].join('/')
   const zoneNav = useNavStrip<HTMLElement>(navigation, true)
   const entry = detail?.encounter ?? here?.zone
@@ -339,13 +343,17 @@ export function Journal({
           <input
             ref={field}
             aria-label={
-              en ? 'Find instances, bosses, mechanics or loot' : '查找副本、首领、机制或掉落'
+              !drops ? (en ? 'Find instances, bosses or mechanics' : '查找副本、首领或机制')
+                : !guide ? (en ? 'Find instances, bosses or loot' : '查找副本、首领或掉落')
+                : en ? 'Find instances, bosses, mechanics or loot' : '查找副本、首领、机制或掉落'
             }
             aria-keyshortcuts="Control+k Meta+k"
             placeholder={
-              en ? 'Instance, boss, mechanic, item or ID' : '副本、首领、机制、物品或编号'
+              !drops ? (en ? 'Instance, boss, mechanic or ID' : '副本、首领、机制或编号')
+                : !guide ? (en ? 'Instance, boss, item or ID' : '副本、首领、物品或编号')
+                : en ? 'Instance, boss, mechanic, item or ID' : '副本、首领、机制、物品或编号'
             }
-            title={en ? 'Use item: to search only loot' : '在物品名前加「物品：」可只查掉落'}
+            title={!drops ? undefined : en ? 'Use item: to search only loot' : '在物品名前加「物品：」可只查掉落'}
             value={filter}
             onChange={(e) => changeFilter(e.target.value)}
             onKeyDown={(e) => {
@@ -438,7 +446,7 @@ export function Journal({
               >
                 {here.filtered.map((b) => {
                   const count = fights.get(b.encounter)?.length || 0
-                  const summary = bossSummary(count, lootCount(b.encounter), en)
+                  const summary = bossSummary(count, drops ? lootCount(b.encounter) : undefined, en)
                   return (
                     <button
                       className={'journal-pick journal-boss' + (!count && b.raid ? ' untried' : '')}

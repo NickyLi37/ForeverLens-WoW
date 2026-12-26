@@ -84,7 +84,7 @@ export function Finder({
   query,
   setQuery,
   ask,
-}: Replay & { query: Query; setQuery: (p: Query) => void; ask: () => void }) {
+}: Replay & { query: Query; setQuery: (p: Query) => void; ask?: () => void }) {
   const [page, turn] = useState(0),
     [by, order] = useState('time'),
     [picked, pick] = useState<LogEvent>()
@@ -167,10 +167,10 @@ export function Finder({
             <RotateCcw />
             清空条件
           </button>
-          <button className="lensAi" onClick={ask}>
+          {ask && <button className="lensAi" onClick={ask}>
             <Sparkles />
             问助手
-          </button>
+          </button>}
         </div>
         <div className="qchips">
           {query.credit && (

@@ -634,6 +634,8 @@
   "跳过格式异常的行数": "Malformed lines skipped",
   "未识别到 v22 日志头，请核对统计口径": "No v22 header. Check the data.",
   "存在时间重叠的首领战，分别保留各自时段，数据请勿相加": "Boss pulls overlap. Durations should not be added.",
+  "首领战时段有重叠，单场请勿相加。今日总结合并计算重叠事件。": "Boss pulls overlap. Use the daily kill totals to avoid counting events twice.",
+  "已跳过没有战斗事件的瞬间重置": "Skipped instant resets with no combat events",
   "部分战斗缺少结束标记，已保留可用片段": "Some pulls have no end. Available sections were kept.",
   "码": "yd",
   "秒前采样": "s since sample",

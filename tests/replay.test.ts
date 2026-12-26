@@ -6,6 +6,7 @@ import {
   clip,
   deathTimeline,
   defeated,
+  exactLabel,
   flags,
   frame,
   makeCamera,
@@ -503,4 +504,20 @@ test('画布像素与地图坐标可以互相换算，测距标签只取线段�
     { x: 5, y: 5 },
     { x: 5, y: 5 },
   ])
+})
+
+test('精确落点为四十个重叠点找姓名空位，避开界面、圆点和其他姓名', () => {
+  const blocked: [number, number, number, number][] = [
+    [0, 0, 720, 54], [0, 368, 720, 414], [350, 196, 370, 216], [580, 0, 720, 98],
+  ]
+  for (let i = 0; i < 40; i++) {
+    const spot = exactLabel(360, 206, 32, 720, 414, blocked)
+    assert.ok(spot)
+    const { x, y } = spot
+    assert.ok(x >= 32 && x <= 688 && y >= 62 && y <= 360)
+    assert.ok(blocked.every(([l, u, r, b]) => x - 32 >= r || x + 32 <= l || y - 8 >= b || y + 8 <= u))
+    blocked.push([x - 32, y - 8, x + 32, y + 8])
+  }
+  assert.equal(exactLabel(-20, 80, 32, 720, 414, blocked), undefined)
+  assert.equal(exactLabel(80, 80, 81, 160, 414, []), undefined)
 })

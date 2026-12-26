@@ -184,11 +184,17 @@ end
 local settings = {}
 F.menus.settings = settings
 local switches = {
-    {"auto", T("副本自动记录","Auto logging")},
-    {"advanced", T("高级战斗日志","Advanced combat logging")},
-    {"notify", T("聊天提示","Chat notices")},
-    {"hideNames", T("隐藏成员名","Hide names")},
-    {"button", T("小地图按钮","Minimap icon")},
+    {"auto", T("副本自动记录","Auto logging"), 2},
+    {"autoRaid", T("团队副本","Raids"), 3},
+    {"autoParty", T("五人副本","Dungeons"), 4},
+    {"advanced", T("高级战斗日志","Advanced combat logging"), 5},
+    {"guide", T("首领攻略","Boss guides"), 8},
+    {"loot", T("掉落图鉴","Loot journal"), 9},
+    {"best", T("BiS 配装与试穿","BiS gear and dressing room"), 10},
+    {"talents", T("推荐天赋","Talent builds"), 11},
+    {"notify", T("聊天提示","Chat notices"), 2, true},
+    {"hideNames", T("隐藏成员名","Hide names"), 3, true},
+    {"button", T("小地图按钮","Minimap icon"), 4, true},
 }
 local glanceNames = {boss=T("首领战后弹出","After boss fights"), wipe=T("仅未击杀时弹出","After wipes only"), off=T("不弹出","Off")}
 local wide = 340
@@ -210,7 +216,15 @@ local function room(line, left)
     K.put(line.caption, line, 8, 0, left-20, 30)
 end
 function settings.create(root)
-    local box = K.popover(root, K.width-wide-8, 32, wide, 372, F.closeMenu)
+    local box = K.popover(root, K.width-2*wide-8, 32, 2*wide, 372, F.closeMenu)
+    local right = K.frame("Frame", box, wide, 0, wide, 340)
+    K.line(box, wide, 8, 324, true)
+    K.line(box, 12, 186, wide-24)
+    K.line(right, 12, 156, wide-24)
+    K.text(box, 12, 156, wide-24, 30, T("战场和竞技场不自动记录","No auto logging in battlegrounds or arenas"), 12, "muted")
+    K.text(box, 12, 186, wide-24, 30, T("显示模块","Visible modules"), 13, "accent")
+    K.text(right, 12, 6, wide-24, 30, T("常规","General"), 13, "accent")
+    K.text(right, 12, 156, wide-24, 30, T("外观","Appearance"), 13, "accent")
     ui.settings = box
     box.switches = {}
     local line, y = row(box, 1, T("战斗日志","Combat log"))
@@ -226,23 +240,32 @@ function settings.create(root)
         F.checkInstance()
         F.draw()
     end))
-    for i, def in ipairs(switches) do
+    for _, def in ipairs(switches) do
         local key = def[1]
         local flip = function()
             -- The client's own setting, not one of ours.
             if key == "advanced" then F.setAdvanced(not F.advancedOn()); return end
             F.db[key] = not F.db[key]
             if key == "auto" then F.syncLog(F.db.auto); F.checkInstance() end
+            if key == "autoRaid" or key == "autoParty" then
+                local inside, kind = F.zone()
+                -- Changing the other instance type must not undo a manual stop.
+                if not inside or (kind == "raid") == (key == "autoRaid") then
+                    F.syncLog(inside)
+                    F.checkInstance()
+                end
+            end
             if key == "button" then F.db.iconHinted=true; F.minimap() end
             F.draw()
         end
-        line, y = row(box, i+1, def[2])
+        local parent = def[4] and right or box
+        line, y = row(parent, def[3], def[2])
         line:SetScript("OnClick", flip)
         room(line, wide-42)
-        box.switches[key] = K.switch(box, wide-42, y+7, flip)
+        box.switches[key] = K.switch(parent, wide-42, y+7, flip)
         box.switches[key].row = line
     end
-    line, y = row(box, 7, T("战后速览卡","Glance card"))
+    line, y = row(right, 5, T("战后速览卡","Glance card"))
     w = 0
     for _, name in pairs(glanceNames) do w = math.max(w, K.measure(name, 12)+16) end
     local function cycle()
@@ -252,10 +275,10 @@ function settings.create(root)
         F.draw()
     end
     -- No arrow: a click takes the next value, no list opens.
-    box.glance = K.button(box, wide-8-w, y+4, w, 22, "", cycle, nil, "control")
+    box.glance = K.button(right, wide-8-w, y+4, w, 22, "", cycle, nil, "control")
     line:SetScript("OnClick", cycle)
     room(line, wide-8-w)
-    line, y = row(box, 8, T("窗口缩放","Scale"))
+    line, y = row(right, 7, T("窗口缩放","Scale"))
     still(line)
     room(line, wide-104)
     local function resize(by)
@@ -263,44 +286,44 @@ function settings.create(root)
         F.position()
         F.draw()
     end
-    box.larger = K.button(box, wide-30, y+4, 22, 22, "", function() resize(.05) end, nil, "control")
+    box.larger = K.button(right, wide-30, y+4, 22, 22, "", function() resize(.05) end, nil, "control")
     K.block(box.larger, 7, 10, 8, 2, "secondary", "ARTWORK")
     K.block(box.larger, 10, 7, 2, 8, "secondary", "ARTWORK")
-    box.zoom = K.text(box, wide-80, y, 48, 30, "", 12, "accent", "CENTER")
-    box.smaller = K.button(box, wide-104, y+4, 22, 22, "", function() resize(-.05) end, nil, "control")
+    box.zoom = K.text(right, wide-80, y, 48, 30, "", 12, "accent", "CENTER")
+    box.smaller = K.button(right, wide-104, y+4, 22, 22, "", function() resize(-.05) end, nil, "control")
     K.block(box.smaller, 7, 10, 8, 2, "secondary", "ARTWORK")
-    line, y = row(box, 9, T("配色","Theme"))
+    line, y = row(right, 8, T("配色","Theme"))
     still(line)
-    box.theme = K.segment(box, 0, y+4, 22, {T("深色","Dark"), T("浅色","Light")}, function(i)
+    box.theme = K.segment(right, 0, y+4, 22, {T("深色","Dark"), T("浅色","Light")}, function(i)
         local light = i == 2
         if F.db.light == light then return end
         F.db.light = light
         F.draw()
     end, 14)
-    K.put(box.theme, box, wide-8-box.theme.width, y+4)
+    K.put(box.theme, right, wide-8-box.theme.width, y+4)
     room(line, wide-8-box.theme.width)
-    line, y = row(box, 10, T("首领和小怪头像","Enemy portraits"))
+    line, y = row(right, 9, T("首领和小怪头像","Enemy portraits"))
     still(line)
-    box.faces = K.segment(box, 0, y+4, 22, {"3D", "2D"}, function(i)
+    box.faces = K.segment(right, 0, y+4, 22, {"3D", "2D"}, function(i)
         F.db.iconsOnly = i == 2
         F.draw()
     end, 24)
-    K.put(box.faces, box, wide-8-box.faces.width, y+4)
+    K.put(box.faces, right, wide-8-box.faces.width, y+4)
     room(line, wide-8-box.faces.width)
-    line, y = row(box, 11, T("窗口位置","Window position"))
+    line, y = row(right, 10, T("窗口位置","Window position"))
     still(line)
     local reset = T("重置位置与缩放","Reset position and scale")
     w = K.measure(reset, 12)+16
-    box.reset = K.button(box, wide-8-w, y+4, w, 22, reset, function()
+    box.reset = K.button(right, wide-8-w, y+4, w, 22, reset, function()
         F.position(true)
         F.draw()
     end, nil, "control")
     room(line, wide-8-w)
-    K.line(box, 1, 340, wide-2)
+    K.line(box, 1, 340, 2*wide-2)
     local version = "v" .. F.version .. "  ·  /fl  /flens"
     box.version = K.text(box, 12, 341, K.measure(version, 12)+2, 30, version, 12, "faint")
     box.more = K.link(box, 0, 346, 20, F.copy.tool, function() F.open("desktop") end)
-    K.put(box.more, box, wide-10-box.more:GetWidth(), 346)
+    K.put(box.more, box, 2*wide-10-box.more:GetWidth(), 346)
     return box
 end
 function settings.render(box, locked)
@@ -314,12 +337,14 @@ function settings.render(box, locked)
     K.say(box.state, label, tone)
     room(box.log, resume and box.resumeAt or wide-12-span)
     for key, b in pairs(box.switches) do
-        if key == "advanced" then
-            K.flip(b, F.advancedOn())
-            K.can(b, not locked)
-            K.can(b.row, not locked)
+        local scope = key == "autoRaid" or key == "autoParty"
+        if key == "advanced" or scope then
+            local active = (scope and F.db.auto) or (not scope and not locked)
+            K.flip(b, scope and F.db[key] or (not scope and F.advancedOn()))
+            K.can(b, active)
+            K.can(b.row, active)
             -- Switched off, the row would only cover its own switch.
-            b.row:EnableMouse(not locked)
+            b.row:EnableMouse(active)
         else K.flip(b, F.db[key] and true or false) end
     end
     box.glance.caption:SetText(glanceNames[F.db.glance])
@@ -342,5 +367,5 @@ function desktop.create(root)
 end
 function desktop.render(box)
     box.state:SetText(F.logLabel())
-    box.auto:SetText(F.db.auto and box.autoText or T("副本自动记录已关闭","Auto logging off"))
+    box.auto:SetText(F.hasAuto() and box.autoText or T("副本自动记录已关闭","Auto logging off"))
 end

@@ -1,8 +1,10 @@
 import { abilityName } from './abilityNames.ts'
 import { fightName, type Roster } from './analysis.ts'
+import { picture, spellIcon, spellPicture } from './art.ts'
 import { spansFor } from './auras.ts'
 import { covered, type Span } from './insights.ts'
-import { gearReport } from './loadout.ts'
+import { gearReport, item, itemName } from './loadout.ts'
+import { gearFacts } from './lootDetails.ts'
 import { currentLocale, language, t } from './locale.ts'
 import type { Actor, Fight, ManaGain } from './model.ts'
 import { supplyInfo, supplyName } from './supplyCatalog.ts'
@@ -38,6 +40,7 @@ export type ManaMember = {
   waste: number
   sources: ManaSource[]
   buffs: RegenWindow[]
+  gear: { id: number; slot: number; mp5: number; icon: string }[]
   observed?: ManaObservation
 }
 export type ManaReport = {
@@ -59,6 +62,8 @@ const terms = new Map<number, [string, string, string?]>([
   [23684, ['蓝龙光环', 'Aura of the Blue Dragon']],
   [29166, ['激活', 'Innervate', '啟動']],
   [12051, ['唤醒', 'Evocation']],
+  [15604, ['复苏之风', 'Second Wind']],
+  [18385, ['大法师之袍', 'Robe of the Archmage']],
   [25894, ['强效智慧祝福', 'Greater Blessing of Wisdom']],
   [19854, ['智慧祝福', 'Blessing of Wisdom']],
   [10494, ['法力之泉', 'Mana Spring']],
@@ -84,6 +89,37 @@ export function manaName(source: Pick<ManaSource, 'id' | 'name'>, actor?: Actor)
   const info = supplyInfo(id)
   if (info && ['mana', 'rune', 'gem', 'both'].includes(info[0])) return t(supplyName(id, en))
   return label
+}
+
+// Use the inventory art for identifiable items. Life Tap's energize event
+// shares a texture with Judgement, so prefer the familiar cast artwork.
+const sourceItems = new Map([[18385, 14152], [15604, 11819], [23684, 19288]])
+export function manaPicture(id: number) {
+  if (id === 31818) return spellPicture(1454)
+  const gear = sourceItems.get(id)
+  const key = gear && item(gear)?.icon
+  return key ? 'spell/' + key : ''
+}
+export function manaIcon(id: number, name: string) {
+  const key = manaPicture(id)
+  return (key && picture(key)) || spellIcon(id, name)
+}
+
+/** Only the unconditional MP5 stat on gear at pull time. Conditional
+ * procs, Spirit and elapsed time cannot establish an amount received. */
+export function manaGear(actor: Actor): ManaMember['gear'] {
+  return (actor.gear ?? []).flatMap(({ id }, slot) => {
+    const mp5 = id && gearFacts(id)?.stats?.[43]
+    return mp5 && mp5 > 0 ? [{ id, slot, mp5, icon: item(id)?.icon ?? '' }] : []
+  })
+}
+
+export function manaGearName({ id, slot }: ManaMember['gear'][number], en: boolean) {
+  const type = slot === 12 || slot === 13 ? (en ? 'Trinket' : t('饰品'))
+    : slot === 15 ? (en ? 'Main hand' : t('主手'))
+    : slot === 16 ? (en ? 'Off hand' : t('副手'))
+    : slot === 17 ? (en ? 'Ranged' : t('远程')) : ''
+  return (type && type + ' · ') + itemName(id, en)
 }
 
 // Verified Forever Spirit curve. Show a range for casting vs idle time, not
@@ -220,7 +256,7 @@ export function manaReport(f: Fight): ManaReport {
   const items = new Set<string>()
   let amount = 0, waste = 0
   for (const actor of f.actors) if (actor.kind === 'player') {
-    team.set(actor.id, { actor, amount: 0, waste: 0, sources: [], buffs: [] })
+    team.set(actor.id, { actor, amount: 0, waste: 0, sources: [], buffs: [], gear: f.mana ? manaGear(actor) : [] })
     personal.set(actor.id, new Map())
     gains.set(actor.id, [])
   }
@@ -246,7 +282,7 @@ export function manaReport(f: Fight): ManaReport {
   }
   for (const [id, row] of team) row.sources = [...personal.get(id)!.values()].sort(byAmount)
   if (f.mana) regenWindows(f, team, gains)
-  const members = [...team.values()].filter((m) => m.sources.length || m.buffs.length || m.observed?.rise).sort(byAmount)
+  const members = [...team.values()].filter((m) => m.sources.length || m.buffs.length || m.observed?.rise || m.gear.length).sort(byAmount)
   return { members, sources: [...sources.values()].sort(byAmount), amount, waste, tracked: !!f.mana }
 }
 

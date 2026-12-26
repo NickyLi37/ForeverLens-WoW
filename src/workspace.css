@@ -175,6 +175,16 @@ nav.rail-entries,
   width: 16px;
   height: 16px;
 }
+[data-layout='wide'] .rail-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+[data-layout='wide'] .rail-options button:first-child { grid-column: 1 / -1; }
+[data-layout='wide'] .rail-options button:not(:first-child) {
+  gap: 7px;
+  padding-inline: 8px;
+  justify-content: center;
+}
 
 /* One recent-fight list moves between the sidebar and the home canvas. */
 .workspace-rail .home-heading {

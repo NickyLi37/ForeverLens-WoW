@@ -396,5 +396,16 @@
   "≈ adds the estimated cost of a simultaneous cast. This adjustment is excluded from total rises.": "≈ ajoute le coût estimé d’un sort simultané. Cet ajustement est exclu du total.",
   "≈ means estimated. For logged gains, enable automatic post-boss mana in the desktop app.": "≈ indique une estimation. Activez le suivi automatique du mana après chaque boss dans l’application pour voir les gains du journal.",
   "Rises (all)": "Hausses (total)",
-  "Matched rises are excluded from the remainder, which includes passive regen.": "Les hausses attribuées ont été déduites. Le reste inclut la régénération passive."
+  "Matched rises are excluded from the remainder, which includes passive regen.": "Les hausses attribuées ont été déduites. Le reste inclut la régénération passive.",
+  "PvP logging off": "JcJ non enregistré",
+  "Back to battle overview": "Retour au bilan",
+  "Raids": "Raids",
+  "BiS gear and dressing room": "Équipement BiS et cabine",
+  "No auto logging in battlegrounds or arenas": "Pas de journal auto en champ de bataille ou en arène",
+  "Visible modules": "Modules visibles",
+  "General": "Général",
+  "Appearance": "Apparence",
+  "Battle overview  /  Mana": "Bilan  /  Mana",
+  "Mana history": "Historique de mana",
+  "Gear stat · %d mana per 5 sec, actual gains not separable": "Équipement · %d mana toutes les 5 s, gain réel indéterminé"
 }

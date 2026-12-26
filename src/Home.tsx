@@ -1,3 +1,4 @@
+import { useModules } from './Modules.tsx'
 import { EnemyPortrait } from './EnemyPortrait.tsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -83,10 +84,12 @@ const action = (z: HomeZone, en: boolean) =>
 type TileProps = { z: HomeZone; en: boolean; pick: Open; journal: Browse }
 
 function RaidTrack({ z, en, pick, journal }: TileProps) {
+  const { guide, loot } = useModules()
+  const showJournal = guide || loot
   const [cursor, setCursor] = useState(0)
   const [preview, inspect] = useState<number>()
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
-  const slots = z.slots || []
+  const slots = (z.slots || []).filter((s) => showJournal || s.chosen)
   const active = preview == null ? undefined : slots[preview]
   const text = (slot: (typeof slots)[number]) =>
     slot.chosen
@@ -400,6 +403,7 @@ export function HomePage(props: HomeProps) {
     filter,
     filtered,
   } = props
+  const { guide, loot } = useModules()
   const played = data.dungeons.filter((z) => z.chosen)
   const list = filtered ? played : data.dungeons
   const display = expanded ? list : list.slice(0, 6)
@@ -423,7 +427,7 @@ export function HomePage(props: HomeProps) {
       {props.notice}
       {props.start || <CurrentFight {...props} />}
       {props.logs}
-      <section className="home-raids" aria-labelledby="raids-head">
+      {data.raids.length > 0 && <section className="home-raids" aria-labelledby="raids-head">
         <div className="home-heading">
           <h2 id="raids-head">
             <Swords />
@@ -437,16 +441,16 @@ export function HomePage(props: HomeProps) {
             <ZoneTile key={z.zone} z={z} en={en} pick={pick} journal={journal} />
           ))}
         </div>
-      </section>
+      </section>}
       <div className={props.showRecent ? 'home-lower' : 'home-lower full'}>
-        <section className="home-dungeons" aria-labelledby="dungeon-head">
+        {data.dungeons.length > 0 && <section className="home-dungeons" aria-labelledby="dungeon-head">
           <div className="home-heading">
             <h2 id="dungeon-head" ref={dungeonHeader}>
               <Castle />
               {en ? 'Dungeons' : '五人地下城'}
             </h2>
             <span className="grow" />
-            {(played.length > 0 || filtered) && (
+            {(guide || loot) && (played.length > 0 || filtered) && (
               <button
                 className="home-link home-filter"
                 aria-pressed={filtered}
@@ -491,7 +495,7 @@ export function HomePage(props: HomeProps) {
               {en ? 'Show less' : '收起地下城'}
             </button>
           )}
-        </section>
+        </section>}
         {props.showRecent && (
           <Recent fights={data.recent} current={current} en={en} pick={pick} library={library} />
         )}
@@ -520,15 +524,16 @@ export function HomeSearch({
   const [text, update] = useState('')
   const [index, select] = useState(0)
   const field = useRef<HTMLInputElement>(null)
+  const { guide, loot } = useModules()
   const hits = useMemo<HomeHit[]>(
     () =>
       text.trim()
-        ? homeSearch(data, text)
+        ? homeSearch(data, text).filter((hit) => guide || loot || hit.chosen)
         : [...data.raids, ...data.dungeons.slice(0, 3)].map((zone) => ({
             zone,
             chosen: zone.chosen,
           })),
-    [text, data],
+    [text, data, guide, loot],
   )
   const at = Math.max(0, Math.min(hits.length - 1, index))
   function open(hit: HomeHit) {

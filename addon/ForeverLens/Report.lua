@@ -242,6 +242,10 @@ function page.create(stage)
     w = K.measure(leave, 12)+20
     p.leave = K.button(p, K.width-12-w, 11, w, 22, leave, function() F.leaveDemo() end, nil, "field")
     p.demo = K.width-12-w
+    local mana = T("回蓝记录","Mana history")
+    p.mana = K.button(p, 0, 11, K.measure(mana,12)+36, 22, mana, F.personalMana.openReport, nil, "control")
+    p.mana.glyph = K.glyph(p.mana, "mana", 7, 4, 14, "power")
+    K.put(p.mana.caption,p.mana,23,0,p.mana:GetWidth()-29,22)
     p.tabs = {}
     x = 12
     local tabsWidth = 0
@@ -296,7 +300,11 @@ function page.render(p, locked)
         p.edge = edge
         K.put(p.reload, p, edge, 11)
     end
-    local room = edge-64
+    local linked = F.personalMana.forReport(s)
+    p.mana:SetShown(s~=nil)
+    p.mana.caption:SetText(linked and T("我的回蓝","My mana") or T("回蓝记录","Mana history"))
+    K.put(p.mana,p,edge-8-p.mana:GetWidth(),11)
+    local room = edge-72-p.mana:GetWidth()
     p.name:SetShown(s ~= nil)
     p.sub:SetShown(s ~= nil)
     local gaps = ready and not s.demo and K.gaps(s) or nil
@@ -414,11 +422,13 @@ function start.create(parent)
     v.browse = action(v, T("全部场次","All fights"), F.findSegments, true)
     v.reload = action(v, T("刷新统计","Refresh"), reload)
     v.try = action(v, T("看示例战报","See a sample report"), F.showDemo, true)
+    v.mana = action(v, T("回蓝记录","Mana history"), F.personalMana.openReport)
     v.guide = action(v, T("首领攻略","Boss guides"), function() F.openGuide("", true) end)
     v.lead = K.text(v, 24, 256, 460, 20, T("状态","Status"), 13, "secondary")
     v.checks = {
         check(v, 1, F.text(_G.DAMAGE_METER_LABEL) or T("伤害统计","Damage meter")),
         check(v, 2, T("副本自动记录","Auto logging"), function()
+            if not F.db.autoParty and not F.db.autoRaid then F.open("settings"); return end
             if not F.db.auto then F.db.auto = true end
             F.syncLog(true)
             F.checkInstance()
@@ -454,10 +464,11 @@ function start.render(v, s, locked)
     v.segment:SetShown(candidate and true or false)
     v.reload:SetShown((unavailable or s) and not locked and true or false)
     v.try:SetShown(not F.demo and not s and not locked)
-    v.guide:SetShown(not s or locked)
+    v.mana:SetShown(not s)
+    v.guide:SetShown(F.db.guide and (not s or locked))
     for _, b in ipairs({v.browse, v.segment}) do K.can(b, not locked) end
     local x = 24
-    for _, b in ipairs({v.segment, v.browse, v.reload, v.try, v.guide}) do
+    for _, b in ipairs({v.segment, v.browse, v.reload, v.try, v.mana, v.guide}) do
         if b:IsShown() then
             K.put(b, v, x, 166)
             x = x+b:GetWidth()+8
@@ -469,8 +480,8 @@ function start.render(v, s, locked)
     K.fade(v.shade, "panel", 1, 0)
     local logging = F.logging()
     paintCheck(v.checks[1], not unavailable, unavailable and T("不可用","Unavailable") or T("已开启","On"))
-    paintCheck(v.checks[2], F.db.auto and not K.resumable() and true or false,
-        not F.db.auto and T("未开启","Off") or K.resumable() and T("已暂停记录","Log paused")
+    paintCheck(v.checks[2], F.hasAuto() and not K.resumable() and true or false,
+        not F.hasAuto() and T("未开启","Off") or K.resumable() and T("已暂停记录","Log paused")
         or logging and T("记录中","Recording") or T("已开启","On"))
     -- The client's setting, and whether our own running log has it too. The button
     -- cannot change a log the player started, so that one does not count.

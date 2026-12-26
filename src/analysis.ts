@@ -104,9 +104,7 @@ export function glyph(a: Actor) {
 }
 export const sourceless = (e: LogEvent) =>
   !e.src && (e.kind === 'damage' || e.kind === 'miss' || e.kind === 'debuff')
-export function roster(f: Fight, hidden: boolean) {
-  const actors = new Map(f.actors.map((a) => [a.id, a]))
-  const team = f.actors.filter((a) => a.kind === 'player')
+export function playerNames(team: Actor[], hidden: boolean) {
   const names = new Map<string, string>()
   const groups = new Map<string, string[]>()
   team.forEach((a, i) => {
@@ -121,6 +119,12 @@ export function roster(f: Fight, hidden: boolean) {
   })
   for (const [label, ids] of groups)
     ids.forEach((id, i) => names.set(id, ids.length === 1 ? label : label + ' #' + (i + 1)))
+  return names
+}
+export function roster(f: Fight, hidden: boolean) {
+  const actors = new Map(f.actors.map((a) => [a.id, a]))
+  const team = f.actors.filter((a) => a.kind === 'player')
+  const names = playerNames(team, hidden)
   for (const a of f.actors) {
     if (a.kind === 'player') continue
     if (a.id.startsWith('Player-')) {

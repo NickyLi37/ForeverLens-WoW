@@ -1,3 +1,4 @@
+import { useModules } from './Modules.tsx'
 import { useMemo } from 'react'
 import { ArrowRight, Check, ChevronDown, Crown, List, Package, Search, ShieldOff, UserRound, X } from 'lucide-react'
 import { classes } from './analysis.ts'
@@ -226,10 +227,11 @@ export function Best({ en, choice, change, journal }: {
 }
 
 function Source({ route, en, journal }: { route: Route; en: boolean; journal: (route: Route) => void }) {
+  const { loot } = useModules()
   const via = <><span className="best-method" data-kind={route.kind}>{sourceLabel(route.kind, currentLocale())}</span>
     <span data-raw="1">{route.title}{route.detail && <small>{route.detail}</small>}</span></>
   return <>
-    {route.drop
+    {loot && route.drop
       ? <button type="button" className="best-from" data-drop={route.drop} onClick={() => journal(route)}>
           {via}<ArrowRight aria-hidden />
         </button>

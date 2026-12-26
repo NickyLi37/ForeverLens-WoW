@@ -3,7 +3,7 @@ local addon, F = ...
 if WOW_PROJECT_ID ~= (WOW_PROJECT_CAMELOT or 18) then return end
 F.active = true
 F.addon = addon
-F.version = "1.4.3"
+F.version = "1.5.0"
 local T = F.T
 F.title = T("无限战纪", "ForeverLens")
 F.art = "Interface\\AddOns\\ForeverLens\\"
@@ -105,8 +105,9 @@ end
 
 function F.setup(db)
     local d = type(db) == "table" and db or {}
-    for _, key in ipairs({"auto", "notify", "hideNames", "button", "light", "iconsOnly"}) do
-        if type(d[key]) ~= "boolean" then d[key] = key == "auto" or key == "notify" or key == "button" end
+    for key, default in pairs({auto=true, autoRaid=true, autoParty=true, notify=true, button=true,
+        guide=true, loot=true, best=true, talents=true, hideNames=false, light=false, iconsOnly=false}) do
+        if type(d[key]) ~= "boolean" then d[key] = default end
     end
     -- 0.13 replaced "open the review after a wipe" with the glance card after every boss.
     d.popup = nil
@@ -133,7 +134,7 @@ end
 -- answers without one, and knows whether the running file has positions.
 -- UI redraws, tooltips and click handlers only read this cache.
 local lastCheck, generation, waiting, tries = -100, 0, false, 0
-local cached, rich, format, pending, requested, location, left
+local cached, rich, format, pending, requested, location, left, logScope
 function F.logging() return cached end
 -- /combatlog and other addons use the same switch. Whoever uses it after us owns the log.
 local switching = false
@@ -201,19 +202,30 @@ function F.setAdvanced(on)
     end
     if F.draw then F.draw() end
 end
+local function versus(kind) return kind == "pvp" or kind == "arena" end
+function F.autoFor(kind)
+    return F.db.auto and ((kind == "party" and F.db.autoParty) or (kind == "raid" and F.db.autoRaid))
+end
+function F.hasAuto()
+    return F.db.auto and (F.db.autoRaid or F.db.autoParty)
+end
 function F.zone()
     local ok, _, kind, _, _, _, _, _, map = pcall(GetInstanceInfo)
     kind, map = ok and F.text(kind), ok and F.number(map)
+    -- During a port the APIs sometimes disagree in either direction.
+    -- A battleground/arena indication from either one always wins.
+    if versus(kind) then return false, kind, map end
     -- The two APIs can settle on different frames during login/portals.
     -- Never mistake missing info for an exit, or a PvP map for a dungeon.
     if IsInInstance then
         local read, inside, area = pcall(IsInInstance)
         if read then
             inside, area = F.plain(inside), F.text(area)
+            if versus(area) then return false, area end
             if inside and (area=="party" or area=="raid") then
                 return true, area, area==kind and map or nil
             end
-            if inside and (area=="pvp" or area=="arena" or area=="scenario") then
+            if inside and area=="scenario" then
                 return false, area, area==kind and map or nil
             end
             if inside==false and not kind and area=="none" then return false, area end
@@ -228,9 +240,11 @@ end
 -- runs on for five minutes and only then stops. A battleground is no corpse
 -- run: strangers fight there, and our log stops at the door.
 local patience, armed = 300, nil
-local function versus(kind) return kind == "pvp" or kind == "arena" end
 local function away(kind)
-    if not F.db.auto or not left or versus(kind) then return false end
+    if not F.hasAuto() or not left or versus(kind) then return false end
+    -- Turning off the last instance's switch cancels its corpse-run grace
+    -- period, even when the other PvE instance type is still enabled.
+    if logScope and not F.autoFor(logScope) then return false end
     local rest = patience-(GetTime()-left)
     if rest <= 0 then return false end
     if armed ~= left then
@@ -262,6 +276,7 @@ function F.syncLog(force, background, statusOnly)
         if not F.locked() then retry() end
         return
     end
+    local enabled = inside and F.autoFor(kind)
     local key = inside and (kind .. "/" .. (map or 0)) or versus(kind) and kind or "outside"
     if inside then left = nil end
     if inside and location and location:match("^"..kind.."/") then
@@ -281,7 +296,7 @@ function F.syncLog(force, background, statusOnly)
     if moved or force then
         if moved and not inside then left = GetTime() end
         location, generation, waiting, tries = key, generation+1, false, 0
-        F.suppressed, F.warned, requested = nil, nil, (moved and inside) or nil
+        F.suppressed, F.warned, requested = nil, nil, (moved and enabled) or nil
         pending = true
     end
     if force then requested = true end
@@ -290,12 +305,12 @@ function F.syncLog(force, background, statusOnly)
         return
     end
     if waiting and background then return end
-    if background and not pending and (not inside or not F.db.auto or GetTime() - lastCheck < 20) then return end
+    if background and not pending and (not enabled or GetTime() - lastCheck < 20) then return end
     pending = nil
     local logging = probe()
     if logging == nil then retry(); return end
     if not logging then
-        if not moved and (F.ownLog or F.wasLogging) and not requested and inside and F.db.auto then
+        if not moved and (F.ownLog or F.wasLogging) and not requested and enabled then
             if not F.suppressed and F.db.notify then
                 F.say(T("副本内的日志已停止。输入 /fl log on 恢复。","Logging stopped in this instance. Use /fl log on to resume."))
             end
@@ -305,7 +320,7 @@ function F.syncLog(force, background, statusOnly)
     end
     F.wasLogging = logging
     if not statusOnly then
-        if not F.db.auto or not inside then
+        if not enabled then
             if F.ownLog and logging and not away(kind) then
                 local stopped = probe(false)
                 if stopped ~= false then retry(); return end
@@ -321,6 +336,7 @@ function F.syncLog(force, background, statusOnly)
             end
         end
     end
+    if enabled and F.ownLog then logScope = kind end
     if not statusOnly then generation, waiting, requested, tries = generation+1, false, nil, 0 end
 end
 
@@ -331,7 +347,7 @@ local checking, settling = false, false
 local function verify()
     F.syncLog(false,true)
     if F.draw then F.draw() end
-    if checking or not F.db or not F.db.auto or not F.zone() then return end
+    if checking or not F.db or not F.autoFor(select(2, F.zone())) then return end
     checking = true
     C_Timer.After(45,function()
         checking = false
@@ -354,8 +370,9 @@ function F.logLabel()
         if F.advanced() then return T("记录中","Recording") end
         return T("记录中 · 无站位", "Recording, no positions")
     end
-    local inside = F.zone()
-    if F.db.auto and F.suppressed and inside then return T("已暂停记录", "Log paused") end
-    if F.db.auto and inside==false then return T("等待进本", "Waiting for instance") end
+    local inside, kind = F.zone()
+    if versus(kind) then return T("PvP 不自动记录", "PvP logging off") end
+    if inside and F.autoFor(kind) and F.suppressed then return T("已暂停记录", "Log paused") end
+    if F.hasAuto() and inside==false then return T("等待进本", "Waiting for instance") end
     return T("未在记录", "Not recording")
 end

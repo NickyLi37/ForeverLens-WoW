@@ -396,5 +396,16 @@
   "≈ adds the estimated cost of a simultaneous cast. This adjustment is excluded from total rises.": "≈ addiert die geschätzten Kosten eines gleichzeitigen Zaubers. Die Korrektur zählt nicht zur Summe.",
   "≈ means estimated. For logged gains, enable automatic post-boss mana in the desktop app.": "≈ bedeutet geschätzt. Aktiviere in der Desktop-App die automatische Manaanzeige nach Bosskämpfen für Werte aus dem Log.",
   "Rises (all)": "Anstieg (alle)",
-  "Matched rises are excluded from the remainder, which includes passive regen.": "Der Rest enthält keine zugeordneten Anstiege, aber auch passive Regeneration."
+  "Matched rises are excluded from the remainder, which includes passive regen.": "Der Rest enthält keine zugeordneten Anstiege, aber auch passive Regeneration.",
+  "PvP logging off": "PvP-Log aus",
+  "Back to battle overview": "Zurück zum Kampfbericht",
+  "Raids": "Schlachtzüge",
+  "BiS gear and dressing room": "BiS-Ausrüstung und Anprobe",
+  "No auto logging in battlegrounds or arenas": "Keine Auto-Logs auf Schlachtfeldern und in Arenen",
+  "Visible modules": "Sichtbare Module",
+  "General": "Allgemein",
+  "Appearance": "Darstellung",
+  "Battle overview  /  Mana": "Kampfbericht  /  Mana",
+  "Mana history": "Manaverlauf",
+  "Gear stat · %d mana per 5 sec, actual gains not separable": "Ausrüstung · %d Mana alle 5 Sek., tatsächlicher Anteil unbekannt"
 }

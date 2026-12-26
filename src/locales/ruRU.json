@@ -396,5 +396,16 @@
   "≈ adds the estimated cost of a simultaneous cast. This adjustment is excluded from total rises.": "≈ учитывает примерные затраты на одновременное заклинание. Поправка не входит в сумму прироста.",
   "≈ means estimated. For logged gains, enable automatic post-boss mana in the desktop app.": "≈ означает оценку. Чтобы видеть данные журнала, включите автоматический показ маны после босса в приложении.",
   "Rises (all)": "Рост (все)",
-  "Matched rises are excluded from the remainder, which includes passive regen.": "Прирост от известных источников вычтен. В остаток входит и пассивное восполнение маны."
+  "Matched rises are excluded from the remainder, which includes passive regen.": "Прирост от известных источников вычтен. В остаток входит и пассивное восполнение маны.",
+  "PvP logging off": "PvP без записи",
+  "Back to battle overview": "К обзору боя",
+  "Raids": "Рейды",
+  "BiS gear and dressing room": "BiS и примерка",
+  "No auto logging in battlegrounds or arenas": "Без автозаписи на полях боя и аренах",
+  "Visible modules": "Видимые модули",
+  "General": "Общие",
+  "Appearance": "Оформление",
+  "Battle overview  /  Mana": "Обзор боя  /  Мана",
+  "Mana history": "История маны",
+  "Gear stat · %d mana per 5 sec, actual gains not separable": "Экипировка · %d ед. маны за 5 сек., точный вклад неизвестен"
 }
