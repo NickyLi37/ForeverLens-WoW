@@ -580,8 +580,12 @@
 }
 /* Spread check read-out. */
 .replayMeter em {
+  display: block;
   font-style: normal;
   color: var(--green);
+}
+.replayMeter em:is(.partial, .insufficient) {
+  color: var(--gold);
 }
 .replayMeter em.crowded {
   color: var(--red);

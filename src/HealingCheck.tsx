@@ -127,7 +127,13 @@ export function HealingCheck({
   const care = useMemo(() => readCare(f, casts), [f, casts])
   const { gaps, lowest } = useMemo(() => healingGaps(care, rule), [care, rule])
   const deaths = useMemo(() => deathRows(care, rule, gaps), [care, rule, gaps])
-  const focus = focusOf(choice, gaps, deaths, lowest)
+  // The longest gap often comes after most of the raid has died. Follow the
+  // order of deaths without changing the evidence or the full death list.
+  const fatal = useMemo(() => gaps.filter((g) => g.end === 'death').sort((a, b) => a.to - b.to), [gaps])
+  const [only, limit] = useState(false)
+  const filtered = only && care.health && fatal.length > 0
+  const rows = filtered ? fatal : gaps
+  const focus = focusOf(choice, rows, deaths, lowest)
   const { gap, death, low } = focus
   const who = gap?.who ?? death?.who ?? low?.who
   const page = { f, r, casts, seek, care, rule }
@@ -165,7 +171,13 @@ export function HealingCheck({
       <div className={'hc' + (clear ? ' is-clear' : '')}>
         <div className="hc-side">
           <Gaps
-            {...{ r, care, rule, gaps, low: lowest }}
+            {...{ r, care, rule, gaps: rows, low: lowest, filtered }}
+            total={gaps.length}
+            fatal={fatal.length}
+            toggle={() => {
+              limit(!filtered)
+              if (!filtered) choose({ gap: fatal[0] })
+            }}
             on={gap}
             choose={(g) => choose({ gap: g })}
             act={clear && low && <ReplayButton at={low.t} who={low.who} seek={seek} />}
@@ -256,6 +268,10 @@ function Gaps({
   care,
   rule,
   gaps,
+  total,
+  fatal,
+  filtered,
+  toggle,
   low,
   on,
   choose,
@@ -265,6 +281,10 @@ function Gaps({
   care: Care
   rule: GapRule
   gaps: HealingGap[]
+  total: number
+  fatal: number
+  filtered: boolean
+  toggle: () => void
   low?: LowPoint
   on?: HealingGap
   choose: (gap: HealingGap) => void
@@ -272,7 +292,6 @@ function Gaps({
 }) {
   const en = language()
   const [how, explain] = useState(false)
-  const fatal = gaps.filter((g) => g.end === 'death').length
   const title = en ? 'Healing gaps' : '断疗'
   return (
     <div className={'ct-card' + (gaps.length > GAPS ? ' is-long' : '')}>
@@ -281,13 +300,22 @@ function Gaps({
         <h3>{title}</h3>
         <small>
           {care.health || !gaps.length
-            ? gaps.length + (en ? '' : ' 段')
+            ? (filtered ? fatal + ' / ' : '') + total + (en ? '' : ' 段')
             : en ? 'By damage taken' : '按承伤列出'}
         </small>
         <span className="ct-push" />
         {care.health ? (
           fatal > 0 && (
-            <small className="is-red">{en ? fatal + ' ended in death' : fatal + ' 段以阵亡结束'}</small>
+            <button
+              type="button"
+              className="hc-fatal"
+              aria-pressed={filtered}
+              title={en ? 'Only gaps ending in death, earliest death first' : '只看以阵亡结束的时段，按阵亡时间从早到晚排列'}
+              onClick={toggle}
+            >
+              {filtered ? <Check /> : <Skull />}
+              {en ? 'Ended in death · ' + fatal : '以阵亡结束 · ' + fatal}
+            </button>
           )
         ) : (
           <button type="button" className="ct-more" aria-expanded={how} onClick={() => explain(!how)}>
@@ -317,7 +345,7 @@ function Gaps({
         </div>
       )}
       {gaps.length ? (
-        <Rows label={title} rows={gaps} on={on} choose={choose} most={GAPS} height={36}>
+        <Rows key={String(filtered)} label={title} rows={gaps} on={on} choose={choose} most={GAPS} height={36}>
           <table className={'ct-table hc-gaps' + (care.health ? '' : ' is-blind')}>
             <thead>
               <tr>

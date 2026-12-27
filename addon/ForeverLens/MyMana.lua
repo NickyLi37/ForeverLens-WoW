@@ -114,7 +114,7 @@ local function strip(card, y, tall, live)
     t.deaths = {}
     for i = 1, 3 do
         t.deaths[i] = {line=K.line(t, 0, lane-5, tall+9, true, "red", "ARTWORK"),
-            skull=K.glyph(t, K.metricGlyph.Deaths, 0, 1, 12, "red"), label=K.text(t, 0, 0, 10, 15, "", 12, "red")}
+            skull=K.glyph(t, K.metricGlyph.Deaths, 0, 1, 12, "red"), label=K.text(t, 0, 0, 10, 17, "", 12, "red")}
     end
     t.ticks, t.marks = {}, {}
     for i = 1, 80 do t.ticks[i] = K.line(t, 0, foot-5, 10, true, "faint", "OVERLAY") end
@@ -233,7 +233,7 @@ local function paintStrip(t, fight, by)
         if a then K.put(d.line, t, a, lane-5) end
         if named then
             K.put(d.skull, t, start, 1)
-            K.put(d.label, t, start+16, 0, w, 15)
+            K.put(d.label, t, start+16, 0, w, 17)
             d.label:SetText(text)
         end
     end

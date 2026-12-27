@@ -196,6 +196,24 @@ type Marker = Point & {
   labelBox?: Box
 }
 type Box = [number, number, number, number]
+const recentPlayer = (m: Pick<Marker, 'a' | 'dead' | 'stale'>) =>
+  m.a.kind === 'player' && !m.dead && !m.stale
+
+/** A recorded pair can be too close even with missing samples. Ruling out
+ * every such pair requires a recent position for every living member. */
+export function spreadReading(
+  markers: Pick<Marker, 'a' | 'dead' | 'stale' | 'close'>[],
+  team: Actor[],
+  life: ReturnType<typeof deathTimeline>,
+  t: number,
+) {
+  const recent = markers.filter(recentPlayer)
+  if (recent.length < 2) return 'insufficient'
+  const close = recent.filter((m) => m.close).length
+  if (close) return close
+  return recent.length === team.filter((a) => !defeated(life, a, t)).length ? 'clear' : 'partial'
+}
+
 /** Find the closest gap in successive rows of text, without moving the dot.
  * Only needed when every ordinary name placement is occupied. */
 export function exactLabel(x: number, y: number, half: number, w: number, h: number, blocked: Box[]) {
@@ -476,7 +494,7 @@ export function draw(c: HTMLCanvasElement, view: View) {
   if (view.spread) {
     // Each ring has half the chosen distance as radius, so two rings overlap exactly when
     // their owners stand closer than that distance. Recorded positions, never the nudged badges.
-    const alive = markers.filter((m) => m.a.kind === 'player' && !m.dead && !m.stale)
+    const alive = markers.filter(recentPlayer)
     for (const m of alive)
       m.close = alive.some(
         (o) => o !== m && Math.hypot(o.s.x - m.s.x, o.s.y - m.s.y) < view.spread!,

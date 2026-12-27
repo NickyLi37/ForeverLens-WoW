@@ -152,7 +152,7 @@ local function create()
         b.rim, b.bed = K.round(b, 0, 0, 44, 44, "line"), K.round(b, 1, 1, 42, 42, "surface", "BORDER")
         b.line = K.block(b, -4, 9, 2, 26, "accent", "ARTWORK")
         b.glyph = K.glyph(b, icon, 13, 5, 18)
-        K.put(b.caption, b, -3, 25, 50, 15)
+        K.put(b.caption, b, -3, 24, 50, 17)
         K.font(b.caption, K.dense and 12 or 11)
         K.elide(b.caption)
         ui.nav[name] = b

@@ -13,6 +13,7 @@ import {
   project,
   projection,
   spawnStatus,
+  spreadReading,
   tooltip,
   unitsAt,
 } from '../src/scene.ts'
@@ -490,6 +491,23 @@ test('交给测距工具的单位与回放显示的一致：小怪看开关，�
   const gone = late.find((u) => u.a === last)!
   assert.equal(gone.stale, !gone.dead)
   assert.equal(late.find((u) => u.a === boss)!.stale, false)
+})
+test('散开检查只在存活成员坐标齐全时显示无人过近，缺样仍保留已知的过近证据', () => {
+  const f = demo()
+  const life = deathTimeline(f)
+  const team = roster(f, true).team.slice(0, 3)
+  const units = team.map((a) => ({ a, stale: false, dead: false, close: false }))
+  const read = () => spreadReading(units, team, life, 5)
+  assert.equal(read(), 'clear')
+  units[2].stale = true
+  assert.equal(read(), 'partial')
+  units[0].close = units[1].close = true
+  assert.equal(read(), 2)
+  units[0].stale = true
+  assert.equal(read(), 'insufficient')
+  units[1].stale = true
+  assert.equal(read(), 'insufficient')
+  assert.equal(spreadReading([], team, life, 0), 'insufficient')
 })
 test('画布像素与地图坐标可以互相换算，测距标签只取线段在画面内的部分', () => {
   const bounds = { x: 10, y: -20, w: 120, h: 80 }

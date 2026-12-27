@@ -815,6 +815,13 @@ export function nightText(night: Night, locale: Locale, scope: Scope = 'kills') 
       else if (wins > 1)
         notes.push(say('第 ' + kills.join('、') + ' 次', 'pulls ' + and.format(kills.map(String))))
       else if (kills[0] > 1) notes.push(say('第 ' + kills[0] + ' 次', 'pull ' + kills[0]))
+      // The kill list often travels on its own, without the totals that explain an absent end.
+      const inferred = kills.filter((n) => b.pulls[n - 1].fight.inferred)
+      if (inferred.length)
+        notes.push(inferred.length === wins
+          ? say('推定', 'inferred')
+          : say('第 ' + inferred.join('、') + ' 次推定',
+            'inferred on ' + (inferred.length === 1 ? 'pull ' : 'pulls ') + and.format(inferred.map(String))))
       if (wins && rest) notes.push(say('之后又开 ' + rest + ' 次', 'then ' + rest + ' more'))
       if (best) notes.push(say(reachText(best.reach!, false), reachText(best.reach!, true)))
       if (!wins && first) {

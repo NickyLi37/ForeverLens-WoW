@@ -399,12 +399,16 @@ test('多次击杀都写出来，击杀后又开的写次数和其中的最低�
   // Raids of a second and a third group, or a dungeon again and again.
   const row = (results: string) => {
     const fights = [...results].map((result, i) =>
-      pull(`07T2${i}:00:00.000`, 60, { result: result === 'k' ? 'kill' : 'wipe' }),
+      pull(`07T2${i}:00:00.000`, 60, {
+        result: result === 'w' ? 'wipe' : 'kill', inferred: result === 'i' ? true : undefined,
+      }),
     )
     const night = nightReport(nights([{ file: wipe.file, fights, recordings: [] }])[0])
     return [line(night, 'zh-CN'), line(night, 'en')].map((s) => s.replace(/，?(, )?(最低|lowest) [\d.]+%/, ''))
   }
   assert.deepEqual(row('k'), ['击杀：模拟首领', 'Killed: 模拟首领'])
+  assert.deepEqual(row('i'), ['击杀：模拟首领（推定）', 'Killed: 模拟首领 (inferred)'])
+  assert.deepEqual(row('ki'), ['击杀：模拟首领（2 次，第 2 次推定）', 'Killed: 模拟首领 (2 times, inferred on pull 2)'])
   assert.deepEqual(row('kkk'), ['击杀：模拟首领（3 次）', 'Killed: 模拟首领 (3 times)'])
   assert.deepEqual(row('wkk'), ['击杀：模拟首领（第 2、3 次）', 'Killed: 模拟首领 (pulls 2 and 3)'])
   assert.deepEqual(row('kww'), ['击杀：模拟首领（之后又开 2 次）', 'Killed: 模拟首领 (then 2 more)'])

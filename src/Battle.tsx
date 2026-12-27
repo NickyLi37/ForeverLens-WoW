@@ -70,6 +70,7 @@ import {
   flags,
   unitsAt,
   spawnStatus,
+  spreadReading,
   type Bounds,
   type Overlay,
 } from './scene.ts'
@@ -223,7 +224,8 @@ export function Battle({
   const names = namePreference ?? (precise || r.team.length <= 12)
   // Spread check: 0 is off, otherwise the distance in yards players should keep.
   const [spread, setSpread] = useState(0)
-  const [crowded, setCrowded] = useState(0)
+  const [spacing, setSpacing] = useState<ReturnType<typeof spreadReading>>('insufficient')
+  const [lastOnly, setLastOnly] = useState(false)
   // Map instruments. A ruler end or ring centre placed on a unit follows it, others stay on
   // the map. They outlive the tool being switched off and go when the pull changes.
   const [tool, setTool] = useState<Overlay['tool']>('')
@@ -350,8 +352,10 @@ export function Battle({
         m.y < canvas.current!.clientHeight + m.radius,
     )
     setCount(visible.length)
-    active(visible.filter((m) => m.a.kind === 'player' && !m.stale && !m.dead).length)
-    setCrowded(spread ? marks.current.filter((m) => m.close).length : 0)
+    const living = visible.filter((m) => m.a.kind === 'player' && !m.dead)
+    active(living.filter((m) => !m.stale).length)
+    setLastOnly(living.length > 0 && living.every((m) => m.stale))
+    if (spread) setSpacing(spreadReading(marks.current, r.team, life, t))
     const selected = hover && marks.current.find((m) => m.a.id === hover.id)
     describeHover(selected ? tooltip(selected, t, r, marks.current) : '')
   }, [
@@ -972,12 +976,16 @@ export function Battle({
               {sampled} / {r.team.length} 人
             </span>{' '}
             · 近期采样
-            {samples.count < 3 && <strong>坐标稀少</strong>}
+            {lastOnly ? (
+              <strong>{english ? 'Last known positions · over 5 s old' : '超过 5 秒没有新坐标，显示上次位置'}</strong>
+            ) : samples.count < 3 && <strong>坐标稀少</strong>}
             {!!spread && (
-              <em className={crowded ? 'crowded' : ''}>
-                {english
-                  ? ' · ' + spread + ' yd spread: ' + (crowded ? crowded + ' too close' : 'clear')
-                  : ' · 散开 ' + spread + ' 码：' + (crowded ? crowded + ' 人过近' : '无人过近')}
+              <em className={typeof spacing === 'number' ? 'crowded' : spacing}>
+                {english ? spread + ' yd spread · ' : '散开 ' + spread + ' 码 · '}
+                {spacing === 'insufficient' ? (english ? 'Too few positions' : '采样不足，无法判断')
+                  : spacing === 'partial' ? (english ? 'No close pair in partial data' : '采样不全，已采样成员未见过近')
+                  : spacing === 'clear' ? (english ? 'Clear' : '无人过近')
+                  : spacing + (english ? ' too close' : ' 人过近')}
               </em>
             )}
             {bosses.length > 1 && (

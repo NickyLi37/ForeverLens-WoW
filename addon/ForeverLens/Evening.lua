@@ -452,7 +452,7 @@ end
 
 function page.create(parent)
     local v = K.frame("Frame", parent, 0, 0, K.width, K.stage)
-    v.summary = K.flow(v, 0, 0, K.width, 22, 14, 0)
+    v.summary = K.flow(v, 0, 0, K.width, 24, 14, 0)
     v.filter = K.segment(v, 0, 0, 22, modes, function(i)
         if state.mode == i and not state.native then return end
         page.hide()
