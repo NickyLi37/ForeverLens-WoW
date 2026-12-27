@@ -51,7 +51,7 @@ function Items({ items, en, few }: { items: Map<number, number>; en: boolean; fe
 export const guessNote = (en: boolean) =>
   en
     ? 'Some encounters have no unit of their name. The enemies with the most health count as the bosses there'
-    : '有的战斗没有同名的单位，按生命上限最高的敌人计算'
+    : '部分战斗缺少与首领同名的单位，按血量上限最高的敌方目标计算'
 
 type Order = { by: 'name' | 'fights' | 'total' | 'average'; up: boolean }
 const ranking: Order = { by: 'total', up: false }
@@ -213,7 +213,7 @@ export function NightMembers({
           )}
           {prep.items.size > 0 && (
             <div>
-              <h3>{en ? 'Active at the pull, players × pulls' : '开战时带着，按人次'}</h3>
+              <h3>{en ? 'Active at the pull, players × pulls' : '开战时已生效（按人次）'}</h3>
               <Items items={prep.items} en={en} />
             </div>
           )}
@@ -249,7 +249,7 @@ export function NightMembers({
                     style={member ? { color: nameColor(m.actor) } : undefined}
                     title={member
                       ? nameOf(m)
-                      : en ? 'The log does not name the owners of these pets' : '日志没有写明这些宠物的主人'}
+                      : en ? 'The log does not name the owners of these pets' : '日志未记录这些宠物的主人'}
                   >
                     {member ? icon && <img src={icon} alt="" /> : <PawPrint />}
                     <span data-raw="name">{nameOf(m)}</span>

@@ -469,7 +469,7 @@ function Timeline({
                 : member && !line.cancels
                   ? en
                     ? 'A log names the cancelled casts of its recorder only.'
-                    : '取消的施法只有记录者本人的会写进日志'
+                    : '游戏日志只记录日志记录者本人取消的施法'
                   : ''}
             </Legend>
           </div>

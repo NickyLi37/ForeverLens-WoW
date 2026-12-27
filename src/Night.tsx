@@ -518,13 +518,13 @@ function Rules({ scope, en }: { scope: Scope; en: boolean }) {
   }, [shown])
   const rules = [
     scope === 'kills'
-      ? en ? 'Kills only, no trash and no failed pulls.' : '只算击杀的首领战，不含小怪和未击杀的场次。'
-      : en ? 'Every boss pull, no trash and no excluded resets.' : '算全部首领战，不含小怪和已排除的重置。',
+      ? en ? 'Kills only, no trash and no failed pulls.' : '仅统计已击杀的首领战，不含小怪和未击杀场次。'
+      : en ? 'Every boss pull, no trash and no excluded resets.' : '统计全部首领战，不含小怪和已排除的重置。',
     en ? 'Healing includes shields, as in the overview of a fight.' : '治疗含护盾吸收，与单场总览一致。',
-    en ? 'Consumables used in combat, without gear effects.' : '消耗品只算战斗中用掉的，不含装备主动效果。',
+    en ? 'Consumables used in combat, without gear effects.' : '消耗品仅统计战中消耗，不含装备主动效果。',
     en
       ? 'Prep covers only pulls with a snapshot of the member.'
-      : '战前覆盖只算有开战快照的人次。',
+      : '战前覆盖仅统计有开战快照的人次。',
   ]
   return (
     <div className="nt-rules" ref={box} onKeyDown={(e) => e.key === 'Escape' && show(false)}>

@@ -69,7 +69,7 @@ test('掉落页只写百分比，查不到的留空', () => {
   const grebmar = bossLoot(229, 'zh-CN')
   const recipes = grebmar.filter(isShared)
   assert.equal(recipes.length, 20)
-  assert.deepEqual(new Set(recipes.map((item) => item.rate)), new Set(['0.8%']))
+  assert.deepEqual(new Set(recipes.map((item) => item.rate)), new Set(['0.9%']))
   assert.match(recipeRate(229), /^1\d%$/)
   // A boss's own plan keeps its own figure and stays out of the shared ones.
   const own = bossLoot(3062, 'en').find((item) => item.id === 249520)
@@ -102,13 +102,15 @@ test('没有可靠记录的首领和物品留空，同场的两名首领各掷�
   const nythus = bossLoot(3348, 'en').filter((item) => equipment(item.id))
   assert.deepEqual(nythus.filter((item) => !item.rate).map((item) => item.id), [266151])
   assert.ok(Math.abs(sum(nythus.map((item) => chance(odds.bosses[3348], item.id, true) ?? 0)) - 200) < 1)
-  assert.deepEqual([447, 450, 600].map((boss) => recipeRate(boss)), ['17%', '30%', '30%'])
+  assert.deepEqual([447, 450, 600].map((boss) => recipeRate(boss)), ['17%', '32%', '32%'])
 })
 
 test('通灵学院、共享配方和低样本场次不冒充必掉', () => {
-  assert.match(rateNote(2808, false), /估算.*21.*65/)
-  assert.match(rateNote(229, true), /Small sample/)
-  for (const id of [2799, 3676]) assert.ok(bossLoot(id).every((r) => !r.rate))
+  assert.match(rateNote(2808, false), /估算.*22.*97/)
+  assert.match(rateNote(241, true), /Small sample/)
+  assert.doesNotMatch(rateNote(3491, false), /凭证/)
+  assert.match(rateNote(3343, false), /凭证/)
+  for (const id of [2794, 3504, 3758, 3760]) assert.ok(bossLoot(id).every((r) => !r.rate))
   assert.notEqual(bossLoot(2810).find((x) => x.id === 273125).rate, '100%')
   for (const id of [450, 600]) {
     const rows = bossLoot(id).filter(isShared)

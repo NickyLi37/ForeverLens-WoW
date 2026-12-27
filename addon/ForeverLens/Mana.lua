@@ -117,7 +117,7 @@ local wrong = {
     other=T("这不是回蓝数据。请在桌面端点「复制到插件」。","This is not mana data. Press Copy to addon on desktop."),
     cut=T("数据不完整，请重新复制整段。","The data is cut off. Copy all of it again."),
     text=T("数据里有无法显示的字符，请重新复制。","The data has unreadable characters. Copy it again."),
-    damaged=T("数据有改动，请重新复制。","The data has been changed. Copy it again."),
+    damaged=T("数据校验不通过，请重新复制。","The data has been changed. Copy it again."),
 }
 -- The list can follow a single source. The other side always has everything the member got.
 local function rank(v, source)
@@ -316,7 +316,7 @@ local function paintEntry(b, e, chosen)
         b.tip = b.tip .. "\n" .. T("理论回蓝","Potential") .. "  ≈" .. range
     end
     b.note:SetText(text)
-    if e.incomplete then b.tip = b.tip .. "\n" .. T("日志里缺开始或结束，时长只算有记录的部分。","The log lacks its start or end. Only the logged part counts.") end
+    if e.incomplete then b.tip = b.tip .. "\n" .. T("日志缺开始或结束，时长仅统计有记录的部分。","The log lacks its start or end. Only the logged part counts.") end
 end
 function team.render(v, locked)
     local data

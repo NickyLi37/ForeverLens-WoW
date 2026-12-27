@@ -142,7 +142,13 @@ function pane.render(p, boss, locked)
         method = string.format(T("估算掉率  ·  掷骰 %d 场  ·  拾取 %d 次","Estimates  ·  %d group rolls  ·  %d loots"), odds.rolls, odds.opened)
         if odds.rolls + odds.opened < 15 then method = method .. T("  ·  样本较少","  ·  Small sample") end
     elseif odds and odds.gear then
-        method = T("每次击杀的估算掉率  ·  凭证按至少掉一件计算","Estimates per kill  ·  Chance of at least one token")
+        local hasToken = false
+        for _, tag in pairs(origin or {}) do
+            if tag == "token" then hasToken = true; break end
+        end
+        method = hasToken
+            and T("每次击杀的估算掉率  ·  凭证按至少掉一件计算","Estimates per kill  ·  Chance of at least one token")
+            or T("每次击杀的估算掉率","Estimates per kill")
     end
     p.method:SetText(method)
     local found = ui.book.theirs and ui.book.theirs[boss] or ui.book.items

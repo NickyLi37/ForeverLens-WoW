@@ -50,7 +50,7 @@ const hazards: Record<number, Rule> = {
     min: 2,
     span: 3.1,
     advice: [
-      '暴风雪一出就离开近战圈。先查是否被冰霜新星定住，再看解控和治疗能否接上。',
+      '暴风雪一出立刻离近战位；如果走不掉，先查是不是中了冰霜新星被定住，及时解控保血。',
       'Step out of melee when Blizzard starts. Check for Frost Nova roots before reviewing root breaks and healing.',
     ],
   },
@@ -60,7 +60,7 @@ const hazards: Record<number, Rule> = {
     label: 'Dust Field',
     min: 2,
     advice: [
-      '灰尘力场期间非坦克退出近战范围，脉冲结束再靠近。坦克检查击退路径与治疗视野。',
+      '灰尘力场期间非坦退开近战位，结束再回；坦克注意背墙防击退，别卡掉治疗视野。',
       'Non-tanks can step out of melee until Dust Field ends. Tanks should check knockback direction and healer line of sight.',
     ],
   },
@@ -82,7 +82,7 @@ const kickTips: Record<number, Rule> = {
     fight: 477,
     label: 'Pyroblast',
     advice: [
-      '为炎爆术留好打断；若主断超出距离或被控，立刻喊补断接手。',
+      '打断留给炎爆术，主断距离不够或被控时立刻喊补断接手。',
       'Reserve an interrupt for Pyroblast; call for a backup if the primary kicker is out of range or controlled.',
     ],
   },
@@ -90,7 +90,7 @@ const kickTips: Record<number, Rule> = {
     fight: 3410,
     label: 'Frostbolt Volley',
     advice: [
-      '寒冰箭雨安排两人轮断；近战被冻或躲暴风雪时，由远程补断。',
+      '连发寒冰箭安排两人轮断，近战被冻或躲暴风雪时由远程补断。',
       'Rotate two interrupts on Frostbolt Volley; have ranged cover whenever melee are frozen or dodging Blizzard.',
     ],
   },
@@ -98,7 +98,7 @@ const kickTips: Record<number, Rule> = {
     fight: 476,
     label: 'Holy Light',
     advice: [
-      '为圣光术留好打断并安排补位，核对当时距离与其他打断任务。',
+      '打断留给圣光术并排好补断，注意距离别漏断。',
       'Save an interrupt for Holy Light with a backup assigned, checking range and competing kicks.',
     ],
   },
@@ -118,7 +118,7 @@ const blasts: Record<number, Rule> = {
 // him where to walk; anyone else only has to keep out of the patches.
 const brand = [1290793, 1290792]
 const fireNote: Pair = [
-  '邪能火焰会在地上留 40 秒。绕着走，踩到马上出来。',
+  '邪能火焰会在地上留 40 秒，绕着走，踩到马上出来。',
   'Fel Fire stays on the ground for 40 seconds. Walk around the patches and step out at once if you are in one.',
 ]
 const tables = {
@@ -137,7 +137,7 @@ export const deathNotes: Record<number, { fight: number; text: Pair }> = {
   1293002: {
     fight: 3490,
     text: [
-      '检查暗影渐深与其他伤害的重叠时间，提前安排持续治疗和个人减伤，在下一轮伤害前恢复血量。',
+      '暗影渐深叠其他伤害最容易减员，提前铺好持续治疗、残血开自保，赶在下一轮前抬稳团血。',
       'Check what overlapped with Deepening Shadows and plan sustained healing plus defensives before the next wave.',
     ],
   },
@@ -145,7 +145,7 @@ export const deathNotes: Record<number, { fight: number; text: Pair }> = {
   1289435: {
     fight: 3346,
     text: [
-      '受折磨的心智施加瞬间就会造成伤害，请先核对点名前血量与团减覆盖，瞬间阵亡不能据此断定漏驱。',
+      '受折磨的心智上身瞬间就会出伤，先看点名前血量和减伤覆盖，刚点就倒不能据此断定漏驱。',
       'Tortured Mind deals damage immediately on application—check pre-hit health and raid mitigation first; an instant death does not establish a missed decurse.',
     ],
   },
@@ -356,28 +356,28 @@ const spire: Record<number, { spell: number | RegExp; tip: [string, string] }> =
   269: {
     spell: /^(顺劈斩|順劈斬|Cleave)$/i,
     tip: [
-      '检查指挥官沃恩朝向。坦克让首领背对队伍，近战转到侧后方，换位时避免穿过正面。',
+      '指挥官沃恩的顺劈只给坦克吃：固定背对队伍，近战站侧后，挪位别穿正面。',
       'Face Voone away from the group. Melee should stay behind or on the flanks and avoid crossing the front during a turn.',
     ],
   },
   270: {
     spell: 16104,
     tip: [
-      '烟网蛛后的结晶是正面锥形控制。由坦克固定朝向，近战移至背后，确保治疗与坦克不在同一方向。',
+      '烟网蛛后结晶是正面锥形控，坦克拉背对队伍，近战站背后，治疗别站坦克同侧。',
       'Crystallize stuns in front of Mother Smolderweb. Face her away from the group, keep melee behind her and healers clear of the tank’s side.',
     ],
   },
   3063: {
     spell: /^(旋风斩|旋風斬|Whirlwind)$/i,
     tip: [
-      '雷德开始旋风斩时，非坦克先退开。等旋风结束再近身，避免穿过首领正面。',
+      '雷德旋风斩时非坦先退开，转完再进近战，走位别穿正面。',
       'Step away from Rend during Whirlwind unless assigned to tank. Return after it ends without crossing his front.',
     ],
   },
   3068: {
     spell: 16785,
     tip: [
-      '比斯巨兽的火焰突变会伤害并击退附近队员。坦克背靠墙，远程与治疗保持安全距离，近战退开时留意避开其他小怪。',
+      '比斯巨兽火焰突变带击退，坦克背墙拉，远程治疗站远，近战退开别引旁怪。',
       'Flamebreak damages and knocks back nearby players. Tank with your back to a wall, keep ranged and healers at safe distance, and leave melee a clear escape.',
     ],
   },

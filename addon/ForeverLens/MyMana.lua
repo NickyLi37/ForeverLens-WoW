@@ -561,7 +561,7 @@ local function details(s, label, when)
         return table.concat(lines, "\n")
     end
     if not when then
-        add(T("已装备","Equipped") .. " · " .. T("没有看到触发","No proc seen"))
+        add(T("已装备","Equipped") .. " · " .. T("未见触发","No proc seen"))
         return table.concat(lines, "\n")
     end
     add(s.times and times(s.times) or table.concat(when, " · "))
@@ -577,8 +577,8 @@ local function details(s, label, when)
     if s.during then add(T("期间回升包含这段时间里的所有来源。","Rises include every source while the buff was up.")) end
     if s.times and not s.low then add(T("数值无法单独读出，算在「未归因」里。","The amount cannot be read on its own. It counts as Unattributed.")) end
     if s.inferred then add(T("没有读到施法，按背包数量和冷却推断。","No cast was read. Inferred from the bag count and the cooldown.")) end
-    if s.expected then add(T("≈ 时长按技能推算，没有读到增益。","≈ Length taken from the spell. The buff was not read.")) end
-    if s.guess then add(T("施法时没有给出目标，也可能给了别人。","The cast named no target. It may have gone to somebody else.")) end
+    if s.expected then add(T("≈ 时长按技能默认持续推算，未直接读到增益。","≈ Length taken from the spell. The buff was not read.")) end
+    if s.guess then add(T("施法记录未注明目标，也可能给了别人。","The cast named no target. It may have gone to somebody else.")) end
     return table.concat(lines, "\n")
 end
 local function paintRow(b, s, fight, measured, ruled)
@@ -648,7 +648,7 @@ local function paintRow(b, s, fight, measured, ruled)
     if s.items then text = string.format(T("共 %d 件 · 每 5 秒恢复 %d 点法力","%d items · %d mana per 5 s"), #s.items, s.mp5)
     elseif s.mp5 then text = string.format(T("每 5 秒恢复 %d 点法力","%d mana per 5 s"), s.mp5)
     elseif when then text = fitted(when, room)
-    else text = T("没有看到触发","No proc seen") end
+    else text = T("未见触发","No proc seen") end
     local taken = math.min(room, K.measure(text, 12)+2)
     K.put(b.time, b, 285, 0, taken, rowTall)
     K.say(b.time, text, when and "secondary" or "muted")

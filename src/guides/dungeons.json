@@ -169,7 +169,7 @@
   "2798": {
     "tank": ["开第三个邮箱前先清街。马龙带着随从出现，把他拉离被控的怪，给恐惧留出空地。", "Clear the streets before opening the third mailbox. Malown brings friends and Fear. Separate Malown from controlled adds. Leave space behind you."],
     "dps": ["先杀没控住的随从，记得打断恐惧。", "Kill loose attendants first and stop Fear."],
-    "heal": ["被上语言诅咒就喊解，避免关键治疗读不出。", "Ask for a decurse if Tongues slows your heals."],
+    "heal": ["被上语言诅咒就喊解，别让关键治疗读太慢。", "Ask for a decurse if Tongues slows your heals."],
     "focus": [
       ["反手一击", "Backhand"],
       ["虚弱诅咒", "Curse of Weakness"],
@@ -304,7 +304,7 @@
     "sources": ["w-lower-blackrock-spire", "set2"]
   },
   "3062": {
-    "tank": ["把首领带离远程，确保治疗看得见。", "Assign three clickers and a focus target among the guards. Move Emberseer away from ranged but stay in sight of heals."],
+    "tank": ["把首领拉离远程，别卡掉治疗视野。", "Assign three clickers and a focus target among the guards. Move Emberseer away from ranged but stay in sight of heals."],
     "dps": ["三人一起点祭坛，先集火守卫。守卫一倒，远程拉开距离，近战留路躲火焰新星。", "Three players channel at the altar. Kill the guards, then spread. Leave melee a way out of Fire Nova."],
     "heal": ["坦克的火焰易伤能驱就驱，新星后补近战。", "Remove Flame Buffet when possible. Cover melee after the nova."],
     "focus": [
@@ -577,7 +577,7 @@
     "sources": ["m-shapers-terrace", "w-shapers-terrace"]
   },
   "3505": {
-    "tank": ["黄色控制台交 15 个黄水晶。把霹雳拉在台边，让近战和远程分开，避免闪电链连跳。", "Use 15 yellow crystals at the panel. Keep Chain Lightning away from the healer. Hold Bolt by the panel, away from ranged."],
+    "tank": ["黄色控制台交 15 个黄水晶。把霹雳拉在台边，近战、远程拉开站，防闪电链连跳。", "Use 15 yellow crystals at the panel. Keep Chain Lightning away from the healer. Hold Bolt by the panel, away from ranged."],
     "dps": ["远程站出近战圈，近战别挤在坦克一侧。", "Ranged stay out of melee. Melee keep off the tank’s side."],
     "heal": ["雷霆一击后先稳血，再解减速。", "Stabilize the party after Thunderclap, then clear the slow."],
     "focus": [
@@ -1202,7 +1202,7 @@
   },
   "3415": {
     "tank": ["把屋里的小怪拉出来分批清掉，再单接质问者。正面朝外，中了撕裂开减伤。", "Face away and cover Rend with a defensive."],
-    "dps": ["打断吸取生命，漏断就尝试驱掉。", "Stop Drain Life or dispel it if it lands."],
+    "dps": ["打断吸取生命，漏断就进攻驱散或硬压。", "Stop Drain Life or dispel it if it lands."],
     "heal": ["撕裂期间持续补坦，队友身上的痛能解就解。", "Keep healing Rend and clear Pain from allies."],
     "focus": [
       ["吸取生命", "Drain Life"],
@@ -1519,7 +1519,7 @@
     "sources": ["d3449", "w-kroldok-stronghold", "m-kroldok-stronghold"]
   },
   "3451": {
-    "tank": ["稳住三只，莫格之怒期间分开用保命技能。", "Hold all three. Stagger defensives through Mugg’s Fury."],
+    "tank": ["拉稳三只，莫格之怒期间错开交减伤。", "Hold all three. Stagger defensives through Mugg’s Fury."],
     "dps": ["先集中打掉两名百夫长。远程分开站，莫格跳过来时往空处让，别挤到治疗身边。", "Focus marked centurions. Stay away from edges when spread."],
     "heal": ["跳砸后救落点的人，换武器时优先保坦。", "Cover the landing, then watch the tank on weapon changes."],
     "focus": [
@@ -1634,7 +1634,7 @@
     "sources": ["d3478", "w-the-drowned-city", "m-the-drowned-city"]
   },
   "3511": {
-    "tank": ["先清水下祭品再接战。找好头顶的换气口，没有水下呼吸就提前上浮，别等气用尽。", "Kill all offerings underwater. Without water breathing, surface directly above before air runs low. Pick up after the last offering. Stay near the air pocket."],
+    "tank": ["先清水下祭品再开怪。记好头顶换气口，没水下呼吸就提前上浮，别憋到掉血。", "Kill all offerings underwater. Without water breathing, surface directly above before air runs low. Pick up after the last offering. Stay near the air pocket."],
     "dps": ["氧气快没了就先上浮，别贪读条。", "Surface early instead of finishing one more cast."],
     "heal": ["注意队友上下游动时的治疗距离。", "Check range as players swim up and down."],
     "focus": [

@@ -688,7 +688,7 @@ function Standings({
                   !member
                     ? en
                       ? 'The log does not name the owners of these pets'
-                      : '日志没有写明这些宠物的主人'
+                      : '日志未记录这些宠物的主人'
                     : name +
                       ' · ' +
                       (klass || '未知职业') +

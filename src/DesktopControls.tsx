@@ -97,7 +97,7 @@ export function LiveBar({
             tone === 'caution'
               ? t('未开启高级战斗日志', 'Advanced Combat Logging is off')
               : tone === 'held'
-                ? t('游戏分批写日志，剩下的一写到就更新。', 'The game writes its log in batches. The rest shows as soon as it is there.')
+                ? t('游戏分批写日志，写完这一批后会自动更新。', 'The game writes its log in batches. The rest shows as soon as it is there.')
                 : t('打开设置', 'Open settings')
           }
           onClick={open}
@@ -238,7 +238,7 @@ function addonMessage(
           )
         : addon.version === addon.expectedVersion
           ? t(
-              '这是较早的 v' + addon.version + '，可以换成新的一份，含攻略和配装两个子插件。',
+              '这是较早的 v' + addon.version + '，可更新为新版（含攻略与配装两个子插件）。',
               'This is an earlier build of v' + addon.version + '. The new one comes with its two sub-addons, for guides and for gear.',
             )
           : t(
@@ -650,7 +650,7 @@ export function DesktopControls({
             'manaPop',
             t('首领战后自动弹出速览', 'Show quick review after each boss fight'),
             t(
-              '监控日志时，击杀和团灭后都弹出，没有回蓝记录的战斗除外。不抢占游戏焦点。',
+              '监控日志时，击杀和团灭后都会弹出（无回蓝记录的战斗除外），不抢游戏焦点。',
               'While watching logs, after kills and wipes alike, unless the fight has no mana data. Leaves the game in focus.',
             ),
           )}

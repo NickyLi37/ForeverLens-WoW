@@ -158,9 +158,14 @@ export function rateNote(encounter: number, en: boolean) {
     ? 'Estimates · Conflicting or incomplete samples. Uncertain rates are omitted.'
     : '估算掉率 · 部分物品的样本不足或分布不一致，暂不标注几率。'
   if (!boss || (!boss.gear && !boss.recipe && !Object.values(boss.items ?? {}).some(Boolean))) return ''
-  if (boss.rolls === undefined) return en
-    ? 'Estimated per kill · Tokens show the chance of at least one.'
-    : '每次击杀的估算掉率 · 凭证按至少掉一件计算'
+  if (boss.rolls === undefined) {
+    const hasToken = Object.values(lootData.sources[key(encounter)] ?? {}).includes('token')
+    return hasToken
+      ? (en
+          ? 'Estimated per kill · Tokens show the chance of at least one.'
+          : '每次击杀的估算掉率 · 凭证按至少掉一件计算')
+      : (en ? 'Estimated per kill' : '每次击杀的估算掉率')
+  }
   const { rolls, opened = 0 } = boss
   const small = rolls + opened < 15
   return en

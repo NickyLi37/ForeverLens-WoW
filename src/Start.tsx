@@ -127,7 +127,7 @@ export function StartBanner({
       return {
         title: t('首领战记录中', 'A boss fight is being recorded'),
         note: t(
-          '游戏还没写完这一场，剩下的一写到就显示',
+          '游戏还没写完这一场，落盘后会自动显示',
           'The game has not written the rest of it yet. It shows as soon as it is there',
         ),
       }

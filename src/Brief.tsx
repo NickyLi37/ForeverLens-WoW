@@ -360,7 +360,7 @@ function Team({ b, t, label, go, metric, choose, query, filter }: Tab & {
           ))}
           {/* Part of the total above. */}
           {!query.trim() && !!b.others?.values[metric] && (
-            <p title={t('日志没有写明这些宠物的主人', 'The log does not name the owners of these pets')}>
+            <p title={t('日志未记录这些宠物的主人', 'The log does not name the owners of these pets')}>
               <i className="rank" />
               <span className="who">
                 <PawPrint />
@@ -650,7 +650,7 @@ function App() {
       {host?.watch === 'held' && (
         <p role="status">
           <Radio />
-          {t('游戏还没写完最新一场，写到后自动显示。', 'Waiting for the rest of the latest pull.')}
+          {t('游戏还没写完最新一场日志，落盘后会自动显示。', 'Waiting for the rest of the latest pull.')}
         </p>
       )}
     </>

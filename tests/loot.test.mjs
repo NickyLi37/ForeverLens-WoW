@@ -121,7 +121,7 @@ test('详情校验拒绝混入旧构建、无效套装、缺漏效果、数值�
 
 test('图鉴、客户端版本、来源表和打包的 Lua 数据完全一致', () => {
   assert.deepEqual(validateLoot(), {
-    items: 2038, icons: 843, links: 3744, encounters: 267, groups: 29, grouped: 398, recipes: 341,
+    items: 2038, icons: 843, links: 3745, encounters: 267, groups: 29, grouped: 397, recipes: 341,
   })
   assert.equal(readFileSync('addon/ForeverLens_Journal/Loot.lua', 'utf8'), lootLua())
   assert.deepEqual(catalog.filter((b) => !lootCount(b.encounter)).map((b) => b.encounter), [])
@@ -189,7 +189,7 @@ test('小怪、稀有与宝箱按副本成组，没有可靠译名的来源只�
   // Five rares without a Traditional Chinese name make one list.
   assert.equal(zoneLoot('黑喉要塞', 'zh-CN').length, 6)
   assert.deepEqual(rows('黑喉要塞', 'zh-TW'), [['rare', undefined, 10], ['trash', undefined, 11]])
-  assert.deepEqual(rows('深穴', 'en'), [['trash', undefined, 32], ['unconfirmed', undefined, 3]])
+  assert.deepEqual(rows('深穴', 'en'), [['trash', undefined, 32], ['unconfirmed', undefined, 2]])
   assert.deepEqual(rows('怒焰裂谷', 'en'), [])
   // The last one is a normal creature with a drop of its own.
   assert.deepEqual(rows('影牙城堡', 'zh-CN'), [['rare', '死亡之誓', 2], ['elite', '地狱战马', 2],
@@ -277,7 +277,7 @@ test('掉落来源区分任务升级、首领宝箱、随从、贡品、套装�
   assert.equal(source(3644, 270180), 'alliance')
   for (const id of [227, 548, 3583])
     assert.equal(bossLoot(id, 'en').filter((v) => v.source === 'recipe').length, 20)
-  for (const id of [278989, 278685, 278915]) assert.ok(ids(3488).includes(id))
+  for (const id of [278989, 278685, 278915, 278948]) assert.ok(ids(3488).includes(id))
   assert.ok(ids(3490).includes(278987) && ids(3348).includes(278452) && ids(244).includes(11746))
   for (const id of [16673, 16696, 16713, 16680, 16716]) assert.ok(ids(272).includes(id))
   assert.equal(source(233, 11755), 'companion')

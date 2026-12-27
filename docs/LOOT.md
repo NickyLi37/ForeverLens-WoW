@@ -19,11 +19,11 @@
 
 ## 范围与缺口
 
-基础资料来自无限正式服 `1.60.1.71542`，12 月 24 日按 `1.60.1.71619` 补核名称、热修和掉落估算。全表核对于 2026 年 12 月 20 日，之后增删的条目、小怪和稀有的掉落以及耐久度核对于 12 月 23 日。图鉴展示的 267 场遭遇均已关联掉落，含全部 23 位团本首领和 244 场地下城遭遇。共 2,038 种物品、3,744 条首领与物品的对应关系、843 个不同的物品图标。另有 29 个副本列出小怪、稀有与宝箱的掉落，共 398 条，包括 48 个有名字的精英和稀有怪、1 个宝箱、28 个副本的小怪，以及深穴 3 件待确认首领的装备。其中 18 个精英和稀有怪还掉首领的共享配方，共 341 条。多位首领可掉落同一物品，多个物品也会使用同一图标。基础物品等级和实际获得的版本可能不同，最新变化以客户端为准。
+基础资料来自无限正式服 `1.60.1.71542`，12 月 24 日按 `1.60.1.71619` 补核名称、热修和掉落估算，12 月 27 日刷新地下城掉率样本并确认翁布里诺斯的 `278948`。全表核对于 2026 年 12 月 20 日，之后增删的条目、小怪和稀有的掉落以及耐久度核对于 12 月 23 日。图鉴展示的 267 场遭遇均已关联掉落，含全部 23 位团本首领和 244 场地下城遭遇。共 2,038 种物品、3,745 条首领与物品的对应关系、843 个不同的物品图标。另有 29 个副本列出小怪、稀有与宝箱的掉落，共 397 条，包括 48 个有名字的精英和稀有怪、1 个宝箱、28 个副本的小怪，以及深穴 2 件待确认首领的装备。其中 18 个精英和稀有怪还掉首领的共享配方，共 341 条。多位首领可掉落同一物品，多个物品也会使用同一图标。基础物品等级和实际获得的版本可能不同，最新变化以客户端为准。
 
 - `npm run loot:audit` 会拦下只由商人出售的 33 张图纸和 1 条腰带，以及 31 种已知的世界掉落，最后列出还没有出处的团本史诗装备。制造、任务奖励、PvP 和用凭证兑换的装备不算在内。这份名单只作提示，目前是空的，也不查配方。
 - 深穴的小怪掉 28 种史诗配方，即 `279295` 至 `279322`，海加尔峰的小怪掉其中 15 种。`18257`、`18259`、`18260` 和 `18291` 只在 Zockify 或 AllTheThings 的名单里，没有拾取记录，没有收。
-- 翁布里诺斯的 `278989`、索尼娅的 `278987` 和尼苏斯的 `278452` 各有两到三个来源。翁布里诺斯的 `278685` 和 `278915` 只有 [WoWSims 的一次提交](https://github.com/wowsims/forever/commit/ab47d17759bcdf67e1763aa9857cbb4a1c2668cf)写明首领。[Forever Changes](https://foreverchanges.pro/item/278915/pauldrons-of-shattered-summits) 把两件都列为首领未知，[WoWTBC](https://wowtbc.gg/warcraftforever/loot-tables/raids/barrow-deeps/) 的 `278915` 也是。`278948`、`278972`、`278974` 见于 WoWTBC 的深穴掉落表，其中 `278948` 和 `278974` 在 Forever Changes 也有，都没有写首领。
+- 翁布里诺斯的 `278989`、索尼娅的 `278987` 和尼苏斯的 `278452` 各有两到三个来源。翁布里诺斯的 `278685` 和 `278915` 只有 [WoWSims 的一次提交](https://github.com/wowsims/forever/commit/ab47d17759bcdf67e1763aa9857cbb4a1c2668cf)写明首领；`278948` 于 12 月 23 日经 [WoWSims 提交](https://github.com/wowsims/forever/commit/ae9b19a) 与 Forever Changes 确认归属翁布里诺斯。[Forever Changes](https://foreverchanges.pro/item/278915/pauldrons-of-shattered-summits) 仍把 `278685`、`278915` 列为首领未知，[WoWTBC](https://wowtbc.gg/warcraftforever/loot-tables/raids/barrow-deeps/) 的 `278915` 也是。`278972`、`278974` 见于 WoWTBC 的深穴掉落表，其中 `278974` 在 Forever Changes 也有，都还没有确认首领。
 - `278408` 在多份名单里归荆棘议会，AllTheThings 归尼苏斯，还没有公开的拾取记录。它的物品等级 72 与尼苏斯的其他护甲一致，荆棘议会的都是 70，所以列在尼苏斯。
 - 荒野之王的坐骑 `280603` 有[一次公开的拾取](https://wowforever.be/news/the-wild-king-drops-the-gray-druid-moose/)，[Zockify](https://www.zockify.com/forever/raids/hyjal-summit/) 和 AllTheThings 也记在他名下。它原名 Gray Druid Moose Mount，热修后改为 Mossmane Groverunner。现已核实简中客户端名「苔鬃林行者」。
 - 奥妮克希亚有 7 次公开的击杀记录，每次都有一本职业技能书，其中两次是 `17413`。这些书也从 8 至 18 种别的怪物身上掉，按世界掉落处理，不列在她下面。
@@ -40,12 +40,12 @@
 
 两端显示的是每次击杀的估算值，不代表个人拿到物品的概率。样本数分列为队伍掷骰和开尸体记录，同一具尸体可能被多人打开。没有可靠数字的留空，空白不等于零，例如任务物品、坐骑、贡品、小怪掉落和荒野之王的掉落。
 
-- **样本和方法**。239 个地下城遭遇有 1,460 份队伍掷骰记录、5,357 次开尸体记录。后者在有对照的掉落池中可见约 88.8% 的物品。按每组的平均件数及相对权重估计单件几率。排除两个开箱场次及三具尸体的场次后，1,450 份掷骰记录有 1,696 件，按模型为 1,696.1 件。这是样本内的总量检查，不能证明单件权重准确。
+- **样本和方法**。242 个地下城遭遇有 1,516 份队伍掷骰记录、7,787 次开尸体记录。后者在有对照的掉落池中可见约 87.5% 的物品。按每组的平均件数及相对权重估计单件几率。排除两个开箱场次及三具尸体的场次后，1,506 份掷骰记录有 1,775 件，按模型为 1,774.8 件。这是样本内的总量检查，不能证明单件权重准确。
 - **通灵学院**。六场遭遇有共享装备池。`2803`、`2806`、`2808` 和 `2812` 单独估计职业装备和共享池的份额，按掷骰数及修正后的开尸体数平滑。`2807` 的 `16722` 证据不足，暂不写掉率。
 - **其他例外**。保留随从的独立掉落、多个独立池及五件装备的特别权重。`429` 第二组和 `3479` 主组的记录与等概率假设差异较大，`243`、`2791` 的宝箱记录不完整，只隐藏对应组的估计。没有记录的地下城首领也不套用通用值。[计算脚本](../scripts/odds.mjs)输出其余偏差供复核。
 - **团本**：193 场不重复的完整击杀，件数没有例外。深穴的首领掉 1 件，翁布里诺斯掉 3 件，海加尔峰掉 2 件，奥妮克希亚掉 2 件加 4 个兑换凭证。追踪者静风和鬼影缠身的卡斯里斯掉 1 件加 2 个兑换凭证，萨亚德的折磨和索尼娅·暗影之谷掉 1 件加 1 个。每名首领有一件物品等级 75 的史诗，约五十次击杀出一次。翁布里诺斯只有一篇首杀报道，索尼娅来自玩家描述，荆棘议会按海加尔峰的其他首领推算。兑换凭证写的是至少掉一个的几率。尼苏斯的 `266151` 开启传说法杖的任务，几率还没有人公布，留空。
-- **配方**。同级首领共享的 17 至 20 种配方，每次约 16.6% 掉其中一种。大检察官怀特迈恩和乌克兹·沙顶各有另一名首领同场，两次独立机会合起来约 30%。若单次出任一配方几率为 p，候选有 n 种，单种至少掉一次的几率按 `1 − (1 − p/n)²` 计算。建造图纸约 6%，地下城额外史诗约 1.3%。首领自己的配方按计数，次数太少时留空。
-- **记录**：地下城计数整理自 [EG Link](https://github.com/JIVESCORP/eg-link-output-wowf/tree/ae3e0bd6a490924fc550dc2e6e4ec3224945d630)（Data from [Efficient Games](https://efficient.games)，CC BY 4.0）和 [Forever Drop Tables](https://github.com/valcheffnet/DropTables/tree/6bcdb9ee5e08966b6d01d5e56e301269486f411f)（贡献者，CC BY-SA 4.0，含 [Everloot](https://everloot.app) 的数据）。测试服的击杀不计。整理后的 [odds-counts.json](../scripts/odds-counts.json)、[odds.json](../src/gear/odds.json)、插件的 `Odds.lua` 及 `BestData.lua` 中的估算值按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 授权。其中 4 件少见的装备还计入 [Forever-guiden](https://guide.wow4ever.se)（CC BY 4.0）的 38 次击杀。分组和团本件数另用 [forever-db](https://github.com/foreverfraddons/forever-db)、PatchVault、[Forever Changes](https://foreverchanges.pro/)、LootTracker Forever 和 EverlookDB 核对过，没有收录它们的数字。
+- **配方**。同级首领共享的 17 至 20 种配方，每次约 17.2% 掉其中一种。大检察官怀特迈恩和乌克兹·沙顶各有另一名首领同场，两次独立机会合起来约 32%。若单次出任一配方几率为 p，候选有 n 种，单种至少掉一次的几率按 `1 − (1 − p/n)²` 计算。建造图纸约 6%，地下城额外史诗约 1.4%。首领自己的配方按计数，次数太少时留空。
+- **记录**：地下城计数整理自 [EG Link](https://github.com/JIVESCORP/eg-link-output-wowf/tree/90987a8)（Data from [Efficient Games](https://efficient.games)，CC BY 4.0）和 [Forever Drop Tables](https://github.com/valcheffnet/DropTables/tree/13f6f0a)（贡献者，CC BY-SA 4.0，含 [Everloot](https://everloot.app) 的数据，截至 2026 年 12 月 27 日）。测试服的击杀不计。整理后的 [odds-counts.json](../scripts/odds-counts.json)、[odds.json](../src/gear/odds.json)、插件的 `Odds.lua` 及 `BestData.lua` 中的估算值按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 授权。其中 4 件少见的装备还计入 [Forever-guiden](https://guide.wow4ever.se)（CC BY 4.0）的 38 次击杀。分组和团本件数另用 [forever-db](https://github.com/foreverfraddons/forever-db)、PatchVault、[Forever Changes](https://foreverchanges.pro/)、LootTracker Forever 和 EverlookDB 核对过，没有收录它们的数字。
 - **更新**：克隆上面两个仓库，依次运行 `node scripts/odds-counts.mjs <eg-link-output-wowf> <DropTables>`、`node scripts/odds.mjs` 和 `node addon-catalog.mjs --write`。
 
 Wowhead 的条款不允许程序读取和改编它的数据，这里没有使用它的掉率。
