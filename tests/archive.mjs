@@ -647,7 +647,9 @@ try {
   await writeFile(path.join(game, 'Wow.exe'), 'TEST (non-executable)')
   await writeFile(path.join(game, 'Logs', first), raidLog(20))
   await start(path.join(temp, 'first', 'profile'))
-  await at('.demo-mark, .home-page:has-text("演示")').waitFor()
+  // New settings speak the language of the system.
+  await at('.lang-btn').selectOption('zh-CN')
+  await at('.home-page:has-text("演示")').waitFor()
   await app.evaluate(({ dialog }, dir) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
   }, game)
