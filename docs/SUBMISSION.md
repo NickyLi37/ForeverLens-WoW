@@ -1,8 +1,6 @@
 # ForeverLens 无限战纪 1.5.1 上架工作单
 
-> 1.5.1 仍是测试版，本页在正式发布后使用。
-
-整理日期：2026-12-27，目标版本《魔兽世界：无限》1.60.1（Camelot / Interface 16001、16002）。先对照[上架文案](LISTING.md)、[国内平台流程](CHINA.md)和[语言支持](LOCALIZATION.md)。
+整理日期：2026-12-28，目标版本《魔兽世界：无限》1.60.1（Camelot / Interface 16001、16002）。先对照[上架文案](LISTING.md)、[国内平台流程](CHINA.md)和[语言支持](LOCALIZATION.md)。
 
 ## 提交包文件说明
 

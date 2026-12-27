@@ -1,8 +1,6 @@
 # ForeverLens 无限战纪 1.5.1 上架文案
 
-> 1.5.1 仍是测试版，文案在正式发布后使用。
-
-以下文案对应插件包 `ForeverLens-Addon-1.5.1.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
+以下文案对应正式发布包 `ForeverLens-Addon-1.5.1.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
 
 ## English
 
@@ -65,6 +63,7 @@ Latest in 1.5.1
 - First steps: an introduction on the first opening, a start page that says what is still missing before a pull, and the way to the optional desktop app (two addresses to copy, nothing opens by itself).
 - The report leads with the deaths after a wipe and with the rankings after a kill. The fight list became a page with every attempt of the evening. My mana is a tab of the report with a curve where mana can be read.
 - One line of advice against the ability that killed your group, ready to send to the group with one click. It never names a player.
+- Audited and refreshed all 23 raid boss guides, pull alerts, one-line briefings, and dungeon guides; confirmed Destructive Bindings on Umbrinoth and updated dungeon drop-rate samples across 242 bosses.
 - Mana totals copied from the desktop app carry no names unless you keep them.
 - Native LoadOnDemand sub-addons: guides & loot (ForeverLens_Journal) and 3D BiS & talents (ForeverLens_BiS) ship enabled by default and load after the window was first opened, never in combat. Untick them in WoW's AddOns list to keep only reports, personal mana, and automatic combat logging.
 - Open My mana from the fight report to see source icons, Alchemist's Stone support, folded MP5 opening-gear summary, and broader mana source tracking (Mana Tide, Mana Spring, Water Shield, Life Tap, Night Dragon's Breath, Lily Root).

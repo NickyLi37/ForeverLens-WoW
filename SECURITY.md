@@ -1,6 +1,6 @@
 # Security & Privacy · 安全与隐私
 
-The supported release line is the [latest release](https://github.com/NickyLi37/ForeverLens-WoW/releases/latest) for WoW Forever, currently 1.3.x. The 1.5.x playtest is fixed on its own branch. We distribute a Windows x64 installer and an offline viewer. Apple silicon builds are local and unnotarized. The desktop app can read a newer version number from the installed addon’s TOC offline. This hint cannot authorize a download or installation.
+The supported release line is the [latest release](https://github.com/NickyLi37/ForeverLens-WoW/releases/latest) for WoW Forever, currently 1.5.x. We distribute a Windows x64 installer and an offline viewer. Apple silicon builds are local and unnotarized. The desktop app can read a newer version number from the installed addon’s TOC offline. This hint cannot authorize a download or installation.
 
 ## Reporting a vulnerability privately
 

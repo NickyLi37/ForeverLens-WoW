@@ -1,6 +1,6 @@
 # Changelog · 更新记录
 
-## 1.5.1 · 2026-12-27 · Local playtest / 本地测试版
+## 1.5.1 · 2026-12-28 · Redesigned addon, cast timelines, mana replay, desktop updates & guide audit / 新版插件、施法断疗、回蓝分析、桌面端更新与攻略掉率校对
 
 **In-game addon**
 
