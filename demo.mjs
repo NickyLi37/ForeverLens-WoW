@@ -479,6 +479,52 @@ function sonyaPull(kill) {
     },
   }
 }
+// Rank 25894 restores 36 mana every five seconds. A round covers two seconds, so the ticks
+// alternate between even and odd offsets. Every now and then the bar has no room for all of it.
+const blessed = [1, 2, 4, 5, 7, 9, 14, 15]
+const blessing = (i, j) =>
+  j % 5 === 0 || j % 5 === 2
+    ? { at: 2000 * j + 941 + (j % 5 === 2 ? 1000 : 0), gain: (j + i * 3) % 11 ? 36 : 24 }
+    : undefined
+const fullMana = 3200
+// How much mana a player has, as [second, level] with straight lines in between. Two levels at one
+// second are a step: the snapshots have to contain the gains that the script logs, and the bar is
+// full wherever one of them overflows.
+const manaCourses = {
+  4: [
+    [0, 3200], [4.946, 3050], [4.946, 3200], [8.3, 2100], [14.3, 2900], [16.946, 2500], [16.946, 2700],
+    [20.936, 1530], [20.936, 3200], [31, 2300], [38.946, 2420], [38.946, 2620], [45, 2740], [50, 2280],
+    [65.941, 3176], [65.941, 3200], [90.3, 640], [96, 800], [130.941, 3176], [130.941, 3200],
+    [150, 1800], [175.941, 3176], [175.941, 3200], [194, 1500],
+  ],
+  5: [
+    [0, 3200], [8, 2650], [15.941, 3176], [15.941, 3200], [24.936, 1900], [24.936, 3020], [50, 2100],
+    [62, 1900], [80.941, 3176], [80.941, 3200], [110, 2300], [125.941, 3176], [125.941, 3200],
+    [160, 1900], [190.941, 3176], [190.941, 3200], [194, 3100],
+  ],
+}
+/** Everybody else spends at a steady pace and has recovered in time for the next overflow. */
+function manaCourse(i) {
+  if (manaCourses[i]) return manaCourses[i]
+  const full = [0]
+  if (blessed.includes(i))
+    for (let j = 0; j < 100; j++) if (blessing(i, j)?.gain === 24) full.push(blessing(i, j).at / 1000)
+  const pace = 20 + ((i * 7) % 5) * 4
+  const course = full.flatMap((from, k) => {
+    const to = full[k + 1]
+    if (to === undefined) return [[from, fullMana]]
+    const middle = (from + to) / 2
+    return [[from, fullMana], [middle, fullMana - (middle - from) * pace], [to, fullMana - 24]]
+  })
+  return [...course, [full.at(-1) + (fullMana - 300) / pace, 300]]
+}
+function manaAt(i, seconds) {
+  const course = (manaCourses[i] ??= manaCourse(i))
+  const k = course.findLastIndex(([t]) => t <= seconds)
+  const [from, level] = course[k]
+  const [to, next] = course[k + 1] ?? [Infinity, level]
+  return Math.round(level + ((next - level) * (seconds - from)) / (to - from))
+}
 export function exampleBattle() {
   const lines = []
   let start = Date.UTC(2026, 0, 3, 19, 0, 0)
@@ -537,7 +583,7 @@ export function exampleBattle() {
       for (const [k, foe] of foes.entries())
         foe.hp = foe.max = Math.round(foe.max * (pull ? pull.health[k] : kill ? 1 : 2))
       const away = Array(n).fill(0)
-      function snap(unit, j, health, cap, i = -1, spot) {
+      function snap(unit, j, health, cap, i = -1, spot, time = 2000 * j) {
         const at = (pull?.since(i, 2 * j) ?? 2 * j) / 2
         const a = (i * Math.PI * 2) / n + Math.cos(at / 5) * 0.23,
           dist =
@@ -551,8 +597,10 @@ export function exampleBattle() {
         // The mana report also displays rises without a named source.
         // Keep the warrior's rage and the rogue's energy out of that list.
         const resource = spec[i % 10] === 1491 ? 1 : spec[i % 10] === 1488 ? 3 : 0
-        const maxPower = resource ? 100 : 3200
-        const power = Math.round((1800 + Math.cos(j / 7 + i) * 1100) * maxPower / 3200)
+        const maxPower = resource ? 100 : fullMana
+        const power = resource || i < 0
+          ? Math.round((1800 + Math.cos(j / 7 + i) * 1100) * maxPower / 3200)
+          : manaAt(i, time / 1000)
         return (
           ',' +
           unit.split(',')[0] +
@@ -597,7 +645,6 @@ export function exampleBattle() {
               i % 3 ? 17628 : 0,
               i % 2 === 0 ? 17538 : 0,
               i % 5 !== 2 ? (i % 2 ? 1249520 : 1248420) : 0,
-              i % 4 === 0 ? 22888 : 0,
               1243969,
               i === 0 ? 1251940 : 0,
             ]
@@ -623,7 +670,8 @@ export function exampleBattle() {
           const key = who + ',' + dst + ',' + id + ',"' + title + '",0x1'
           const crit = (j * 3 + i) % 7 === 0 ? '1' : 'nil'
           const melee = [3, 6].includes(i % 10) && j % 4 === 0
-          if (!melee) add(t + 18 * i, 'SPELL_CAST_SUCCESS,' + key + snap(who, j, hp[i], 3500, i))
+          if (!melee)
+            add(t + 18 * i, 'SPELL_CAST_SUCCESS,' + key + snap(who, j, hp[i], 3500, i, undefined, t + 18 * i))
           if (heal) {
             const extra = Math.max(0, hp[target] + v - 3500)
             hp[target] += v - extra
@@ -631,7 +679,7 @@ export function exampleBattle() {
               t + 18 * i + 1,
               'SPELL_HEAL,' +
                 key +
-                snap(dst, j, hp[target], 3500, target) +
+                snap(dst, j, hp[target], 3500, target, undefined, t + 18 * i + 1) +
                 ',' +
                 v +
                 ',' +
@@ -686,16 +734,11 @@ export function exampleBattle() {
             add(t + 736, 'SPELL_HEAL,' + source + ',1390,1390,' + (1390 - amount) + ',0,nil')
           } else add(t + 736, 'SPELL_AURA_APPLIED,' + source + ',BUFF')
         }
-        // Rank 25894 restores 36 mana every five seconds. Each iteration
-        // covers two seconds, so alternate between even and odd offsets.
-        if (j % 5 === 0 || j % 5 === 2) {
-          const tick = t + 741 + (j % 5 === 2 ? 1000 : 0)
-          for (const i of [1, 2, 4, 5, 7, 9, 14, 15]) {
-            if (i >= n || !alive(i, j)) continue
-            const gain = (j + i * 3) % 11 ? 36 : 24
-            add(tick, 'SPELL_PERIODIC_ENERGIZE,' + players[2] + ',' + players[i] +
-              ',25894,"强效智慧祝福",2,' + gain + ',' + (36 - gain) + ',0,3200')
-          }
+        for (const i of blessed) {
+          const tick = blessing(i, j)
+          if (!tick || i >= n || !alive(i, j)) continue
+          add(tick.at, 'SPELL_PERIODIC_ENERGIZE,' + players[2] + ',' + players[i] +
+            ',25894,"强效智慧祝福",2,' + tick.gain + ',' + (36 - tick.gain) + ',0,3200')
         }
         if (alive(4, j) && (j === 2 || j === 8 || j === 19))
           add(t + 746, 'SPELL_ENERGIZE,' + players[4] + ',' + players[4] +
@@ -824,7 +867,7 @@ export function exampleBattle() {
           t + 1420,
           'SPELL_DAMAGE,' +
             key +
-            snap(p, j, hp[idx], 3500, idx) +
+            snap(p, j, hp[idx], 3500, idx, undefined, t + 1420) +
             ',' +
             amount +
             ',' +

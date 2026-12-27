@@ -101,6 +101,14 @@ try {
   // With a folder set there is no demo, not even while there is nothing to read.
   await wait('.home-start:has-text("启动一次游戏后会出现日志文件夹")')
   assert.equal(await main.locator('.home-meta, .home-recent-row').count(), 0)
+  // Without a fight the journal still leads back to the page it was opened from.
+  await click('nav [data-page=talents]')
+  await click('nav [data-page=journal]')
+  assert.equal(await el('.workspace-back').innerText(), '返回推荐天赋')
+  await click('.workspace-back')
+  await wait('.app[data-view=talents]')
+  await click('.brand-home')
+  await wait('.home-start')
   const options = await main.evaluate(async () => {
     const { options } = await window.lens.desktopSettings({ directory: 'ignored' })
     return options
@@ -138,27 +146,24 @@ try {
     assert.deepEqual(text.split(/\r?\n/).filter((line) => line.endsWith('.lua')), files.map((s) => s + '.lua'))
     for (const file of files) assert.ok((await readFile(path.join(dir, file + '.lua'))).length, file)
   }
+  // A folder and a file that are gone come back, and the files beside them stay as they are.
   const missingModule = path.join(path.dirname(target), 'ForeverLens_BiS')
-  const savedModule = path.join(temp, 'held-module')
-  await rename(missingModule, savedModule)
-  await click('.addon-check')
-  await wait('[data-addon=different] p:has-text("ForeverLens_BiS/ForeverLens_BiS.toc")')
-  assert.equal(await main.locator('.addon-install').count(), 0)
-  await rename(savedModule, missingModule)
   const notice = path.join(target, 'NOTICE')
   assert.ok((await readFile(notice, 'utf8')).trim())
-  // The previous bundle had no NOTICE. Exercise the preserve-and-recheck
-  // path without making any changes outside the synthetic client.
-  const savedNotice = path.join(temp, 'old-notice')
-  await rename(notice, savedNotice)
+  await rename(missingModule, path.join(temp, 'held-module'))
+  await rename(notice, path.join(temp, 'held-notice'))
+  const { mtimeMs } = await stat(path.join(target, 'Core.lua'))
   await click('.addon-check')
-  await wait('[data-addon=different]')
-  await wait('.addon-controls p:has-text("NOTICE")')
-  await rename(savedNotice, notice)
+  await wait('[data-addon=incomplete] p:has-text("ForeverLens_BiS")')
   await assert.rejects(
     main.evaluate(() => window.lens.addonAction('install')),
     /Existing addon preserved/,
   )
+  await click('.addon-install:text-is("修复")')
+  await wait('[data-addon=current]')
+  for (const [manifest, text] of moduleTocs) assert.equal(await readFile(manifest, 'utf8'), text)
+  assert.ok((await readFile(notice, 'utf8')).trim())
+  assert.equal((await stat(path.join(target, 'Core.lua'))).mtimeMs, mtimeMs)
   await assert.rejects(
     main.evaluate(() => window.lens.addonAction('..')),
     /folder unavailable/,
@@ -191,7 +196,8 @@ try {
   await ss('addon-confirm')
   await click('.addon-install')
   await wait('[data-addon=current] b:has-text("已更新")')
-  assert.match(await el('.addon-controls p').innerText(), /Interface[\\/]ForeverLens-0\.9\.9/)
+  const replaced = ['ForeverLens', ...Object.keys(modules)].map((name) => name + '-0.9.9')
+  for (const name of replaced) await wait(`.old-addons:has-text("${name}")`)
   await ss('addon-updated')
   assert.equal(await readFile(tocFile, 'utf8'), toc)
   const moved = path.join(game, 'Interface', 'ForeverLens-0.9.9')
@@ -204,7 +210,24 @@ try {
   }
   await click('.addon-check')
   await wait('[data-addon=current] b:has-text("已安装")')
-  console.log('PASS newer addon left alone, older one updated after a confirmation, old folder kept')
+  // The old folders stay until a click moves them to the bin, and nothing else goes there. This
+  // stands in for the bin of the computer.
+  await app.evaluate(({ shell }) => {
+    const { rm } = process.getBuiltinModule('node:fs/promises')
+    shell.binned = []
+    shell.trashItem = async (folder) => {
+      shell.binned.push(folder)
+      await rm(folder, { recursive: true })
+    }
+  })
+  await click('.old-addons button')
+  await el('.old-addons').waitFor({ state: 'detached' })
+  assert.deepEqual(
+    (await app.evaluate(({ shell }) => shell.binned)).sort(),
+    replaced.map((name) => path.join(game, 'Interface', name)).sort(),
+  )
+  await wait('[data-addon=current]')
+  console.log('PASS newer addon left alone, older one updated after a confirmation, old folders binned by hand')
   await app.evaluate(({ shell }) => {
     shell.opened = []
     shell.openExternal = async (url) => void shell.opened.push(url)
@@ -293,15 +316,14 @@ try {
   await wait('.rv-overview')
   pocket = await nextPanel
   observe(pocket)
-  await wait('.cause', pocket)
-  await wait('.loss button', pocket)
+  await wait('.cause .verdict', pocket)
   // No rule and no guide card cover this boss, so there is no advice to give.
-  assert.equal(await pocket.locator('.tip').count(), 0)
-  assert.match(await el('.loss button', pocket).innerText(), /队员20-测试甲/)
+  assert.equal(await pocket.locator('.verdict-head p').count(), 0)
+  assert.equal(await el('.verdict .line .name', pocket).innerText(), '队员20-测试甲')
   assert.match(await el('h1', pocket).innerText(), /模拟首领/)
   assert.equal(await el('.raid-reach').innerText(), '最低 14.6%')
-  assert.equal(await el('.subline b', pocket).innerText(), '14.6%')
-  assert.equal(await el('.chooseFight b').innerText(), '1')
+  assert.equal(await el('.progress b', pocket).innerText(), '14.6%')
+  assert.equal((await el('.pullPicker').innerText()).split('\n')[0], '第 1 / 1 次尝试')
   assert.equal(await pocket.evaluate(() => typeof window.lens), 'undefined')
   assert.equal(await main.evaluate(() => typeof window.pocket), 'undefined')
   // Only the main page has copy buttons, so only the main page may write.
@@ -313,17 +335,27 @@ try {
   )
   await ss('wipe-mini', pocket)
   await ss('wipe-desktop')
-  console.log('PASS end marker → new wipe, review and isolated quick window')
-  await click('nav button:nth-child(2)', pocket)
+  // From a death to the casts of the healers around it.
+  await click('.verdict .gaps', pocket)
+  await wait('.record-tabs .casts[aria-selected=true]')
+  await wait('.hc-hit:has-text("裂地 3,200")')
+  console.log('PASS end marker → new wipe, review, isolated quick window and healing gaps from it')
+  await click('nav [data-tab=team]', pocket)
   await wait('.players', pocket)
   assert.equal(await pocket.locator('.players>button').count(), 20)
   await el('.quick-search', pocket).fill('队员17')
   assert.equal(await pocket.locator('.players>button').count(), 1)
-  assert.equal(await el('.players > button span', pocket).innerText(), '队员17-测试甲')
+  assert.equal(await el('.players .name', pocket).innerText(), '队员17-测试甲')
   await el('.quick-search', pocket).fill('测试乙')
   assert.equal(await pocket.locator('.players>button').count(), 1)
-  assert.equal(await el('.players > button span', pocket).innerText(), '同名-测试乙')
+  assert.equal(await el('.players .name', pocket).innerText(), '同名-测试乙')
   await el('.quick-search', pocket).fill('')
+  // Places for what somebody did, none for what they took.
+  const places = async () => (await pocket.locator('.players>button .rank').allInnerTexts()).filter(Boolean)
+  assert.equal((await places())[0], '1')
+  await click('.totals button:nth-child(3)', pocket)
+  assert.deepEqual(await places(), [])
+  await click('.totals button:nth-child(1)', pocket)
   // Only an allowlisted summary section on the active pull reaches the main
   // window. Check the rejected requests together with the next valid delivery.
   await main.evaluate(() => {
@@ -356,7 +388,7 @@ try {
     return brief.id
   })
   await click('[data-section=supplies]', pocket)
-  await wait('.record-tabs .supplies[aria-pressed=true]')
+  await wait('.record-tabs .supplies[aria-selected=true]')
   await wait('.su-person')
   const links = await main.evaluate(() => {
     window.stopBriefLinks()
@@ -370,14 +402,14 @@ try {
   await wait('.fl-effect-list button')
   await click('.totals button:nth-child(2)', pocket)
   await ss('brief-stats', pocket)
-  const leader = await el('.players>button span', pocket).innerText()
+  const leader = await el('.players .name', pocket).innerText()
   await click('.players>button', pocket)
   await wait('.pr-report')
-  await wait('.pr-top .pr-tabs [aria-pressed=true]:has-text("有效治疗")')
+  await wait('.pr-measures [aria-pressed=true]:has-text("有效治疗")')
   assert.equal(await el('.pr-selector b').innerText(), leader)
   for (const name of ['interrupt', 'dispel', 'death']) {
     await click('[data-section=' + name + ']', pocket)
-    await wait('.record-tabs .' + name + '[aria-pressed=true]')
+    await wait('.record-tabs .' + name + '[aria-selected=true]')
     await wait('.pr-logrow')
   }
   console.log('PASS quick window → healer details, interrupts, dispels and deaths')
@@ -391,8 +423,8 @@ try {
     ),
     false,
   )
-  await click('nav button:nth-child(1)', pocket)
-  await click('.loss button', pocket)
+  await click('nav [data-tab=cause]', pocket)
+  await click('.verdict .watch', pocket)
   // The replay runs from six seconds before the death, as it does from every other page.
   await wait('.transport [title="暂停 (空格)"]')
   const from = (time) =>
@@ -407,7 +439,7 @@ try {
     const { title } = document.querySelector('.transport time')
     return title > '00:02.200' && title < '00:11'
   })
-  await click('.loss button', pocket)
+  await click('.verdict .watch', pocket)
   await from('00:11.350')
   await click('.transport .play')
   await wait('.transport [title="播放 (空格)"]')
@@ -421,8 +453,11 @@ try {
   assert.equal(await el('.transport time').getAttribute('title'), paused)
   await click('.latest-pull')
   await wait('.raid-result.kill')
+  // The new pull opens on the tab that was last in use.
+  await wait('.record-tabs .death[aria-selected=true]')
+  await click('.record-tabs .damage')
   await wait('.raid-member')
-  assert.equal(await el('.chooseFight b').innerText(), '2')
+  await wait('.pullPicker:has-text("第 2 / 2 次尝试")')
   console.log('PASS stats, pin, replay from before a death, preserving replay on a new kill')
   await click('.desktop-config')
   await click('[data-option=enabled]')
@@ -445,38 +480,43 @@ try {
   await click('.desktop-config')
   assert.equal(await el('.log-path strong').innerText(), folder)
   await click('.dialogHead button')
-  assert.equal((await el('.quick-pull span',pocket).innerText()).trim(), '2/2')
+  assert.equal(await el('.quick-pull span', pocket).innerText(), '第 2 / 2 次嘗試')
   await el('.lang-btn').selectOption('en')
   await click('.theme-btn')
   await wait('.live-state:has-text("Paused")')
   await click('.open-brief')
-  await wait('html[lang=en][data-theme=light] .team', pocket)
-  await wait('.quick-pull span:text-is("2/2")', pocket)
+  await wait('html[lang=en][data-theme=light] .cause', pocket)
+  await wait('.quick-pull span:text-is("Pull 2 / 2")', pocket)
+  // Whoever pages from pull to pull compares one thing, and keeps the tab and the ranking.
+  await click('nav [data-tab=team]', pocket)
+  await click('.totals button:nth-child(2)', pocket)
   await ss('light-stats', pocket)
   await click('.quick-pull button:first-child', pocket)
-  await wait('.quick-pull span:text-is("1/2")', pocket)
-  await wait('.cause', pocket)
+  await wait('.quick-pull span:text-is("Pull 1 / 2")', pocket)
+  await wait('.team .totals button:nth-child(2)[aria-pressed=true]', pocket)
   assert.equal(await el('.raid-result.kill').count(), 1)
   await click('.quick-pull button:last-child', pocket)
-  await wait('.quick-pull span:text-is("2/2")', pocket)
-  await wait('.team', pocket)
+  await wait('.quick-pull span:text-is("Pull 2 / 2")', pocket)
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
       .find((w) => w.webContents.getURL().endsWith('Brief.html'))
       .setContentSize(380, 410),
   )
   await pocket.waitForFunction(() => innerWidth <= 390 && innerHeight <= 420)
-  await ss('compact-stats', pocket)
-  const overflow = await pocket.evaluate(() =>
-    [
-      ...document.querySelectorAll(
-        'header, .lead, .subline, .utilities, .totals, .players, .players>button, .roster-filter, nav, footer',
-      ),
-    ]
-      .filter((e) => e.scrollWidth > e.clientWidth + 2)
-      .map((e) => e.className),
-  )
-  assert.deepEqual(overflow, [])
+  for (const tab of ['cause', 'team', 'mana']) {
+    await click('nav [data-tab=' + tab + ']', pocket)
+    await ss('compact-' + tab, pocket)
+    const overflow = await pocket.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          'header, nav, nav button, main, .line, .totals, .jumps, .roster-filter, .players, .players > *, table, footer',
+        ),
+      ]
+        .filter((e) => e.scrollWidth > e.clientWidth + 1)
+        .map((e) => e.className || e.tagName),
+    )
+    assert.deepEqual(overflow, [])
+  }
   console.log(
     'PASS independent pull selection, player search, aura jump and compact English layout',
   )
@@ -518,7 +558,7 @@ try {
   await settling
   await main.waitForTimeout(400)
   assert.equal(await main.locator('.raid-result.kill').count(), 1)
-  assert.equal(await el('.chooseFight b').innerText(), '2')
+  await wait('.pullPicker:has-text("Pull 2 / 2")')
   await wait('.live-state:has-text("Live")')
   await click('.brand-home')
   // Trash that is over meanwhile leaves the reader's place in the replay alone.
@@ -544,12 +584,12 @@ try {
   await click('.brand-home')
   await click('.home-resume')
   await wait('.raid-result.kill')
-  await wait('.chooseFight b:text-is("2")')
+  await wait('.pullPicker:has-text("Pull 2 / 2")')
   await click('.desktop-config')
   await click('.rescan')
   await click('.dialogHead button')
   await wait('.live-state:has-text("Live")')
-  assert.equal(await el('.chooseFight b').innerText(), '2')
+  await wait('.pullPicker:has-text("Pull 2 / 2")')
   assert.equal(await readFile(file, 'utf8'), toWrite + end + rest + trash)
   console.log('PASS pause, persisted preferences, rescan without duplicates and no HTTP')
   // A newer log without a boss fight takes over. After a restart only that one is read.
@@ -623,9 +663,14 @@ try {
   await click('.home-resume')
   await writeFile(path.join(folder, 'WoWCombatLog-010326_235945.txt'), plain)
   await wait('.live-state.caution')
-  await wait('.chooseFight b:text-is("4")')
+  // Another evening: four pulls to choose from, and each evening counts from one.
+  await main.locator('.pullPicker optgroup option').nth(3).waitFor({ state: 'attached' })
+  assert.equal(await main.locator('.pullPicker optgroup').count(), 2)
+  assert.equal((await el('.pullPicker').innerText()).split('\n')[0], 'Pull 2 / 2')
   await click('nav [data-page=battle]')
   await wait('.waiting:has-text("Turn on Advanced Combat Logging")')
+  // Trails, names, adds and spread have nothing to show.
+  assert.equal(await main.locator('.stagehead .tools button:disabled').count(), 4)
   await ss('no-positions')
   assert.deepEqual(errors, [])
   console.log('PASS warning and reason for a log without positions')
@@ -634,7 +679,7 @@ try {
   const watched = path.join(folder, 'WoWCombatLog-010526_000056.txt')
   await writeFile(watched, exampleBattle() + '\r\n')
   await click('.latest-pull')
-  await wait('.when:has-text("19:47:34")')
+  await wait('.when time[title$="19:47:34"]')
   await click('nav button:has-text("机制复盘")')
   await click('.co-nav button:nth-child(2)')
   await click('.co-event-main')
@@ -670,10 +715,8 @@ try {
   // A new pull must select the recorder even when somebody else gained more.
   // Use the same synthetic players, never the user's real logs or settings.
   await click('.desktop-config')
-  await click('[data-option=autoPop]')
-  await desktop(({ options }) => !options.autoPop)
   await click('[data-option=manaPop]')
-  await desktop(({ options }) => options.manaPop)
+  await desktop(({ options }) => options.manaPop && options.autoPop)
   const followsSpaces = () => app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('Brief.html')).isVisibleOnAllWorkspaces())
   if (mac) assert.equal(await followsSpaces(), false)
@@ -694,24 +737,53 @@ try {
       unit + ',' + unit + ',' + id + ',"测试回蓝",1,' + fields + ',0,6000'
     data.push(gain(recorder, 17531, i ? '1836,4' : '1500,0'), gain(recorder, 450554, '0,200'),
       gain(friend, 17531, '2200,0'), end)
+    // The wipe finds both switches on, the kill only the one for mana. Either way the first
+    // thing to see is how the pull went.
+    if (i) {
+      await main.evaluate(() => window.lens.desktopSettings({ autoPop: false }))
+      await desktop(({ options }) => !options.autoPop)
+    }
+    await click('nav [data-tab=team]', pocket)
     await appendFile(watched, data.join('\r\n') + '\r\n')
-    await wait(i ? '.lead .kill' : '.lead .wipe', pocket)
-    await wait('.quick-mana .mana-amounts strong:text-is("' + (i ? '1,836' : '1,500') + '")', pocket)
-    assert.equal(await el('.quick-mana .mana-amounts b', pocket).innerText(), i ? '204' : '200')
+    await wait('nav [data-tab=cause][aria-pressed=true]', pocket)
+    assert.equal(await pocket.locator(i ? 'header .kill' : 'header .wipe').count(), 1)
+    await click('nav [data-tab=mana]', pocket)
+    const [gained, waste] = await pocket.locator('.figures dd').allInnerTexts()
+    assert.deepEqual([gained, waste], i ? ['1,836', '204'] : ['1,500', '200'])
     assert.match(await el('.mana-picker option:checked', pocket).innerText(), /记录者.*同名-测试甲/)
-    assert.equal(await pocket.locator('.mana-table button').count(), 2)
-    assert.equal(await pocket.locator('.mana-table .mana-source img').count(), 2)
-    assert.equal(await pocket.locator('nav [data-tab=mana][aria-pressed=true]').count(), 1)
-    assert.equal(await el('.mana-table button:last-child b', pocket).innerText(), '0')
+    assert.equal(await pocket.locator('.quick-mana tbody button').count(), 2)
+    assert.equal(await pocket.locator('.quick-mana tbody img').count(), 2)
+    assert.equal(await pocket.locator('.quick-mana tbody tr:last-child b').innerText(), '0')
     await ss(i ? 'mana-kill' : 'mana-wipe', pocket)
-    await click('.mana-picker button', pocket)
-    await wait('.mana-table button:first-of-type:has-text("同名-测试乙")', pocket)
-    if (!i) await click('nav button:nth-child(2)', pocket)
+    await el('.mana-picker select', pocket).selectOption('-1')
+    await wait('.quick-mana tbody tr:first-child:has-text("同名-测试乙")', pocket)
   }
-  await click('.mana-picker button', pocket)
+  await click('.quick-mana tbody tr:has-text("记录者") button', pocket)
   await click('[data-section=mana]', pocket)
-  await wait('.rs-mana .rs-details h3:has-text("同名-测试甲")')
-  assert.match(await el('.rs-mana .rs-title').innerText(), /1,836/)
+  await wait('.mana-member h3:has-text("同名-测试甲")')
+  assert.match(await el('.mana-member > header').innerText(), /1,836/)
+  // The last one of the list is in view when he is the one asked for.
+  await el('.mana-picker select', pocket).selectOption({ label: '队员20-测试甲' })
+  await click('[data-section=mana]', pocket)
+  await wait('.mana-member h3:has-text("队员20-测试甲")')
+  assert.ok(
+    await el('.mana-scroll').evaluate((list) => {
+      const [row, box] = [list.querySelector('[data-on]'), list].map((e) => e.getBoundingClientRect())
+      return list.scrollTop > 0 && row.top >= box.top && row.bottom <= box.bottom
+    }),
+  )
+  // A recorder without mana of his own has nothing to look at. The team stands in for him.
+  const brief = await pocket.evaluate(async () => (await window.pocket.command({ type: 'ready' })).brief)
+  const { recorder: mine, rows } = brief.mana
+  const other = brief.id + '-other'
+  await main.evaluate((data) => window.lens.brief({ data, notify: false }), {
+    ...brief,
+    id: other,
+    fights: [{ ...brief.fights[0], id: other }],
+    mana: { ...brief.mana, rows: rows.filter((x) => x.member !== mine) },
+  })
+  await wait('.mana-picker .name:text-is("团队排行")', pocket)
+  assert.equal(await pocket.locator('.quick-mana tbody tr').count(), rows.length - 1)
   if (mac) {
     await main.evaluate(() => window.lens.desktopSettings({ manaPop: false }))
     assert.equal(await followsSpaces(), true)

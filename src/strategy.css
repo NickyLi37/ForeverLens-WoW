@@ -298,7 +298,6 @@
   }
 } /* Alerts, mechanic cards, phases and setup. */
 .strat,
-.gs,
 .journal-pulls {
   --st-warn: light-dark(#a04a05, #ffb454);
   --st-blue: light-dark(#17599d, #82c4ff);
@@ -605,124 +604,77 @@
 }
 .journal-pulls .journal-actions {
   margin-top: var(--space-5);
-} /* Alerts strip on the overview page. One line until opened. */
-.gs {
-  border-bottom: 1px solid var(--hair);
-  background: color-mix(in srgb, var(--st-warn) 6%, transparent);
-}
-.gs-head {
+} /* The alerts of a boss beside the ranking. */
+.guide-card header {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  width: 100%;
   min-height: 40px;
-  padding: var(--space-3) var(--space-10);
-  text-align: left;
-  font-size: 13px;
-  color: var(--text);
+  padding: 0 var(--space-4) 0 var(--space-8);
 }
-.gs-head:hover {
-  background: color-mix(in srgb, var(--st-warn) 7%, transparent);
-}
-.gs-head svg {
-  width: 16px;
-  height: 16px;
+.guide-card header > svg {
   flex: none;
-  color: var(--st-warn);
-}
-.gs-head > svg:last-child {
+  width: 15px;
+  height: 15px;
   color: var(--muted);
-  transition: rotate 0.16s ease;
 }
-.gs-open .gs-head > svg:last-child {
-  rotate: 180deg;
+.guide-card h2 {
+  font-size: var(--type-13);
+  font-weight: var(--strong);
 }
-.gs-head b {
-  flex: none;
-  font-weight: 650;
-  color: var(--st-warn);
-}
-.gs-head span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.gs-open .gs-head span {
-  white-space: normal;
-  line-height: 1.6;
-}
-.gs-head small {
-  flex: none;
-  color: var(--muted);
-  font-size: 12px;
-}
-.gs-body {
-  padding: 0 var(--space-10) var(--space-6) 44px;
-}
-.gs-body ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: gs;
-  display: grid;
-  gap: var(--space-2);
-}
-.gs-body li {
-  counter-increment: gs;
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: baseline;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--text);
-}
-.gs-body li::before {
-  content: counter(gs);
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--radius-sm);
-  font-size: 11px;
-  font-weight: 700;
-  background: var(--st-warn);
-  color: light-dark(#fff, #1b1407);
-}
-.gs-more {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-  font-size: 12.5px;
-  font-weight: 600;
+.guide-card.of-alerts :is(header > svg, h2) {
   color: var(--gold);
 }
-.gs-more:hover {
-  text-decoration: underline;
+.guide-card button {
+  height: 24px;
+  color: var(--muted);
+  border-radius: var(--radius-sm);
 }
-.gs-more svg {
-  width: 14px;
-  height: 14px;
+.guide-card button:hover {
+  background: var(--surface);
 }
-@media (max-height: 800px) {
-  .gs-head {
-    min-height: 36px;
-    padding-block: var(--space-2);
-  }
+.guide-card button svg {
+  width: 13px;
+  height: 13px;
 }
-@media (max-width: 720px) {
-  .gs-head {
-    padding-inline: var(--space-6);
-  }
-  .gs-body {
-    padding: 0 var(--space-6) var(--space-6) var(--space-6);
-  }
+.guide-card .to-journal {
+  gap: var(--space-2);
+  margin-left: auto;
+  padding: 0 var(--space-4);
+  font-size: var(--type-12);
+  color: var(--accent);
 }
-@media (prefers-reduced-motion: reduce) {
-  .gs-head > svg:last-child {
-    transition: none;
-  }
+.guide-card .fold {
+  width: 24px;
+}
+.guide-card :is(ol, ul) {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0;
+  padding: var(--space-1) var(--space-8) var(--space-8);
+  list-style: none;
+  counter-reset: note;
+  font-size: var(--type-13);
+  line-height: 19px;
+  color: var(--secondary);
+}
+.guide-card ol li {
+  counter-increment: note;
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  gap: var(--space-5);
+}
+.guide-card ol li::before {
+  content: counter(note);
+  font-size: var(--type-11);
+  color: var(--faint);
+}
+.guide-card ul li {
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr);
+  gap: var(--space-5);
+}
+.guide-card li b {
+  font-weight: var(--strong);
+  color: var(--text);
 }

@@ -6,8 +6,10 @@ import path from 'node:path'
 import os from 'node:os'
 import { parseLog } from '../src/parser.ts'
 import { raidLog } from './fixture.ts'
-import { findEvents, csvCell } from '../src/finder.ts'
+import { findEvents, csvCell, eventTable } from '../src/finder.ts'
 import { roster } from '../src/analysis.ts'
+import { csvName } from '../src/csv.ts'
+import { preferences, setFightLocale } from '../src/locale.ts'
 import { evidence, tips } from '../src/evidence.ts'
 const require = createRequire(import.meta.url)
 const { assistant, endpoint } = require('../desktop/assistant.cjs')
@@ -32,6 +34,26 @@ test('无限专属：拒绝其他客户端的日志头', () =>
     () => parseLog(raidLog().replace('PROJECT_ID,18', 'PROJECT_ID,1'), 'other.txt'),
     /无限/,
   ))
+test('导出的文件和界面用同一种语言，事件表里的近战和死亡也不例外', (t) => {
+  t.after(() => {
+    preferences('zh-CN', false)
+    setFightLocale()
+  })
+  setFightLocale(fight)
+  const hit = { t: 1, src: '', dst: '', spell: '近战攻击', amount: 5 }
+  const list = [
+    { ...hit, kind: 'damage' as const, extra: '即死' },
+    { ...hit, kind: 'death' as const, spell: '死亡' },
+  ]
+  const words = () => eventTable(list, r).slice(1).map((row) => [row[1], row[4], row[6]])
+  assert.deepEqual(words()[0], ['伤害', '近战攻击', '即死'])
+  preferences('en', false)
+  assert.deepEqual(eventTable(list, r).flat().filter((x) => /[\u4e00-\u9fff]/.test(String(x))), [])
+  preferences('zh-TW', false)
+  assert.deepEqual(words()[0], ['傷害', '近戰攻擊', '即死'])
+  assert.deepEqual(['施法时间线', '消耗品', '回蓝'].map((what) => csvName(what, fight, false).split('-')[1]),
+    ['施法時間軸', '消耗品', '回藍'])
+})
 test('同名角色的来源、目标、时间和技能 ID 可以组合', () => {
   const who = r.team[1].id
   const found = findEvents(fight, r, {
@@ -248,7 +270,9 @@ test('首次安装写入中断可原地重试，旧版及缺少声明的安装�
     readFileSync(path.join(path.dirname(bundle), 'ForeverLens_Journal', 'Loot.lua')),
   )
   fs.unlinkSync(path.join(target, 'NOTICE'))
-  assert.deepEqual(kit.status(logs, bundle), { state: 'different', version: testVersion, file: 'NOTICE' })
+  assert.deepEqual(kit.status(logs, bundle), {
+    state: 'incomplete', version: testVersion, gaps: ['ForeverLens/NOTICE'],
+  })
   const toc = path.join(target, 'ForeverLens.toc')
   fs.writeFileSync(toc, '## Version: 0.8.0\nCore.lua\n')
   assert.deepEqual(kit.status(logs, bundle), {

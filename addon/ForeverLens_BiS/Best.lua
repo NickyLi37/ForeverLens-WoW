@@ -151,6 +151,7 @@ end
 local myCharacter = T("我的角色","My character")
 local artOnly = T("职业立绘","Class art")
 local rotateTip = T("拖动旋转，滚轮缩放，右键复位","Drag to rotate, scroll to zoom, right-click to reset")
+local rotateHint = T("拖动旋转 · 滚轮缩放","Drag to rotate · Scroll to zoom")
 local function position(p)
     if F.locked() or not p.ready then return end
     local m = p.model
@@ -336,9 +337,16 @@ local function dress(p, locked, c, set)
     p.badge:SetShown(not live)
     p.badge:Unit(c)
     p.center:SetShown(not live)
-    p.center:SetText(className(c) .. "  ·  " .. set.name)
     p.place:SetShown(not live)
-    p.place:SetText(locked and T("战斗中","In combat") or p.loading and T("加载外观中","Loading appearance") or artOnly)
+    local place = locked and T("战斗中","In combat") or p.loading and T("加载外观中","Loading appearance") or artOnly
+    local wide = K.measure(place, 11)+2
+    K.put(p.place, p.hero, 294-wide, 279, wide, 37)
+    p.place:SetText(place)
+    -- The branch is marked above the picture as well, so it goes first when the two do not fit.
+    local who, reach = className(c), 247-wide
+    local both = who .. "  ·  " .. set.name
+    K.put(p.center, p.hero, 41, 279, reach, 37)
+    p.center:SetText(K.measure(both, 12) <= reach and both or who)
     p.prev:SetShown(live)
     p.next:SetShown(live)
     local animate = live and p.model.SetAnimation ~= nil
@@ -356,8 +364,8 @@ end
 
 local function createHero(p)
     -- The narrow page header uses the same hand-framed crop as desktop.
-    p.banner = K.block(p, 156, 1-K.top, 360, 45)
-    p.shade = K.block(p, 488, 1-K.top, 28, 45, nil, "BORDER")
+    p.banner = K.block(p, 156, 1-K.top, 360, 55)
+    p.shade = K.block(p, 488, 1-K.top, 28, 55, nil, "BORDER")
     K.fade(p.shade, "ground", 0, 1)
     local h = K.card(p, 258, 46, 304, 317)
     p.hero = h
@@ -380,7 +388,7 @@ local function createHero(p)
     p.bar = K.block(p.dock, 9, 36, 66, 3, "green", "ARTWORK")
     p.badge = K.icon(h, 10, 286, 24)
     p.center = K.elide(K.text(h, 41, 279, 168, 37, "", 12, "text"))
-    p.place = K.elide(K.text(h, 211, 279, 83, 37, "", 11, "muted", "RIGHT"))
+    p.place = K.text(h, 211, 279, 83, 37, "", 11, "muted", "RIGHT")
     p.prev = K.iconButton(h, 7, 284, 27, "prev", function() turn(p,-1) end, rotateTip)
     p.next = K.iconButton(h, 270, 284, 27, "next", function() turn(p,1) end, rotateTip)
     p.poses = {}
@@ -393,7 +401,7 @@ local function createHero(p)
         K.elide(b.caption)
         p.poses[i] = b
     end
-    p.hint = K.button(h, 37, 284, 230, 27, rotateTip, nil, rotateTip, "plain")
+    p.hint = K.button(h, 37, 284, 230, 27, rotateHint, nil, rotateTip, "plain")
     K.elide(p.hint.caption)
     K.font(p.hint.caption, 11)
     K.ink(p.hint.caption, "muted")
@@ -428,8 +436,8 @@ local function createGrid(p, inspect, load)
     end
     local foot = K.card(p, 0, 419, K.width, 70)
     p.footer = foot
-    p.name = K.elide(K.text(foot, 14, 5, 441, 20, "", 14))
-    p.pointsLabel = K.elide(K.text(foot, 460, 5, 222, 20, "", 12, "muted", "RIGHT"))
+    p.name = K.elide(K.text(foot, 14, 5, 403, 20, "", 14))
+    p.pointsLabel = K.elide(K.text(foot, 422, 5, 260, 20, "", 12, "muted", "RIGHT"))
     p.path = K.elide(K.text(foot, 14, 26, 668, 38, "", 12, "secondary", "LEFT", true))
     p.jump = K.button(foot, 698, 19, 108, 32, T("查看掉落","View loot"), function()
         if p.drop then F.openLoot("#" .. p.drop) end
@@ -751,7 +759,7 @@ function page.render(p, locked)
     local text = spent or nil
     if p.failed then text = tryLater
     elseif p.pending then text = T("加载外观中","Loading appearance")
-    elseif p.outfit then text = p.partial and T("部分装备无法预览","Some items unavailable") or rotateTip
+    elseif p.outfit then text = p.partial and T("部分装备无法预览","Some items unavailable") or rotateHint
     elseif not text and p.active then text = "#" .. p.active end
     K.say(p.pointsLabel, text or set.name, p.failed and "gold" or "muted")
 end

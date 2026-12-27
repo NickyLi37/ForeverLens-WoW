@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { catalog, identifyBoss, zoneArtKey } from '../src/catalog.ts'
 import { homeData, homeSearch } from '../src/homeData.ts'
-import { bossNames, zoneNames, clients } from '../src/clientNames.ts'
+import { bossNames, zoneNames, clients, taiwan } from '../src/clientNames.ts'
 import { abilityName, abilityMatch } from '../src/abilityNames.ts'
 import { matchesSupply } from '../src/supplies.ts'
 import { suppliesTable, supplyName } from '../src/supplyReport.ts'
@@ -13,7 +13,10 @@ import { traditional } from '../src/traditional.ts'
 import { parseLog } from '../src/parser.ts'
 import { raidLog } from './fixture.ts'
 import { guideLua } from '../src/addonGuides.ts'
+import { stamped } from '../src/addonBest.ts'
+import pkg from '../package.json' with { type: 'json' }
 import { guides, guideDate } from '../src/guidebook.ts'
+import { raidBriefs } from '../src/raidBriefs.ts'
 import { tips } from '../src/evidence.ts'
 
 test('语言偏好按系统候选顺序选择，脚本优先于地区，允许手动覆盖和回退', () => {
@@ -41,7 +44,7 @@ test('繁中转换只处理展示文字，玩家名、原始记录与编号保�
     assert.equal(t(player.name), player.name)
     assert.equal(t('小猎人-风之谷 阵亡'), '小猎人-风之谷 陣亡')
     assert.equal(t('小猎人 · 伤害'), '小猎人 · 傷害')
-    assert.equal(t('日志与快捷键'), '紀錄與快速鍵')
+    assert.equal(t('快捷键'), '快速鍵')
     assert.equal(t('海加尔峰'), '海加爾山之巔')
     assert.equal(t('深穴'), '地深獸穴')
     assert.equal(t('德利纳尔·歌木'), '德萊納‧歌木')
@@ -51,6 +54,8 @@ test('繁中转换只处理展示文字，玩家名、原始记录与编号保�
     assert.equal(traditional('储存、删除、程序坞、庞大的缰绳'), '儲存、刪除、程式塢、龐大的韁繩')
     assert.equal(traditional('周期伤害，防御技能'), '週期傷害，防禦技能')
     assert.equal(traditional('重启游戏'), '重啟遊戲')
+    // An interrupt is a 中斷 there, so a cast that ends for another reason needs a word of its own.
+    assert.equal(traditional('被打断，取消或中断'), '被中斷，取消或中止')
     assert.match(tips(f, {}, '精煉藥劑'), /合剂|精煉藥劑/)
     assert.equal(JSON.stringify(f), before)
   } finally {
@@ -61,6 +66,36 @@ test('繁中转换只处理展示文字，玩家名、原始记录与编号保�
 
 test('繁中攻略没有漏转的字，也不把敌人刷新写成重新整理页面', () => {
   assert.doesNotMatch(traditional(JSON.stringify(guides)), /准|重新整理/)
+})
+
+test('繁中攻略里单独提到的首领，用的是繁中客户端的名字', () => {
+  const said = traditional(JSON.stringify([guides, raidBriefs]))
+  for (const [id, part] of [[3342, '阿萊洛'], [3340, '席兒維絲翠'], [3340, '暴風怨靈'], [3322, '骨鼻'], [3411, '維多']]) {
+    assert.ok(taiwan.bosses[id].includes(part), part)
+    assert.ok(said.includes(part), part)
+  }
+  assert.doesNotMatch(said, /阿拉羅|希爾維斯翠絲|風暴怨靈|白骨之吻|維克多/)
+})
+
+test('繁中界面没有半简半繁的字，「記錄」作动词、「紀錄」作名词', async () => {
+  // Characters of Traditional Chinese, from the table every browser and Node has.
+  const big5 = new TextDecoder('big5'), known = new Set()
+  for (let a = 0xa4; a <= 0xf9; a++) for (let b = 0x40; b <= 0xfe; b++) known.add(big5.decode(Uint8Array.of(a, b)))
+  const files = (await readdir('src', { recursive: true })).filter((file) => /\.tsx?$/.test(file))
+  const texts = (await phrases()).map(([cn]) => cn)
+  for (const file of files) {
+    const source = (await readFile('src/' + file, 'utf8')).replace(/^\s*\/\/.*$/gm, '')
+    texts.push(...source.match(/[^\s'"`<>{}]*[\u3400-\u9fff][^'"`<>{}\n]*/g) || [])
+  }
+  assert.ok(texts.length > 3000)
+  // A range in a regular expression is not a text.
+  for (const text of new Set(texts.filter((text) => !text.includes('\u3400')))) {
+    const shown = traditional(text)
+    const left = shown.match(/[\u3400-\u9fff]/g)?.filter((c) => !known.has(c)) || []
+    // These exist in both scripts, but not in these words.
+    left.push(...shown.match(/荐|[計策規]划|模塊|[未只再]紀錄|紀錄到|紀錄者|自動紀錄|記錄檔紀錄/g) || [])
+    assert.deepEqual(left, [], shown)
+  }
 })
 
 test('简繁英合剂名称与口语别名可互查，CSV 仍以同一 ID、时间和玩家原名为准', () => {
@@ -128,7 +163,8 @@ test('插件各语种覆盖有效界面字串和客户端目录，生成结果�
   const lua = await localeLua()
   assert.equal(lua, await readFile('addon/ForeverLens/Locales.lua','utf8'))
   const guide = await readFile('addon/ForeverLens_Journal/Guides.lua','utf8')
-  assert.equal(guide, guideLua(catalog.map((c) => c.encounter), guides, guideDate) + (await tacticsLua()))
+  assert.equal(guide, stamped('ForeverLens_Journal', pkg.addonVersion,
+    guideLua(catalog.map((c) => c.encounter), guides, guideDate) + (await tacticsLua())))
 })
 
 test('复盘助手拒绝请求时，英文界面不夹中文', async () => {
@@ -142,4 +178,21 @@ test('复盘助手拒绝请求时，英文界面不夹中文', async () => {
   } finally {
     preferences('zh-CN', false)
   }
+})
+
+test('发到聊天的应对建议在每种语言里都放得进客户端的一行（255 字节）', async () => {
+  const said = (await phrases()).filter(([, , file]) => file === 'Review.lua')
+  // The cards of the guide answer in Chinese and English only.
+  const cards = Object.values(guides).flatMap((g) => (g.mechanics || []).filter((m) => m.ids?.length).map((m) => m.how))
+  assert.ok(said.length > 40 && cards.length > 40)
+  const spoken = { zhCN: [...said, ...cards].map(([cn]) => cn), enUS: [...said, ...cards].map(([, en]) => en) }
+  for (const [, code, block] of (await localeLua()).matchAll(/^if code == "(\w+)" then\n {4}words = \{\n([\s\S]*?)\n {4}\}/gm)) {
+    const words = new Map(
+      [...block.matchAll(/^ +\[(".*?")\] = (".*"),$/gm)].map(([, key, value]) => [JSON.parse(key), JSON.parse(value)]),
+    )
+    spoken[code] = code === 'zhTW' ? spoken.zhCN.map((line) => words.get(line) ?? line) : said.map(([, en]) => words.get(en) ?? en)
+  }
+  assert.equal(Object.keys(spoken).length, 10)
+  for (const [code, lines] of Object.entries(spoken))
+    assert.deepEqual(lines.filter((line) => Buffer.byteLength(line) > 255), [], code)
 })

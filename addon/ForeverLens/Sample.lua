@@ -7,6 +7,8 @@ function F.sample()
     local s = {
         name = T("月蚀女祭司", "Priestess of the Eclipse"), demo = true, result = "wipe",
         encounter = 3341, size = 20, duration = 104, stats = {}, people = 20, alias = {},
+        -- The third pull of an evening nobody had. The one before began to fall at 00:52.
+        clock = "20:30", pull = {count=3, tonight=true, fell="01:17", before="00:52"},
     }
     local party = {
         {T("流光", "Starlit"), "MAGE"}, {T("橡木", "Oak"), "WARRIOR"},
@@ -25,10 +27,12 @@ function F.sample()
     local function skill(spell, name, icon, amount)
         return {spell=spell, name=name, icon=icon, amount=amount}
     end
-    -- Rows are listed in rank order, as the meter returns them.
-    local function row(key, i, amount, skills, time)
-        local data = s.stats[key]
+    -- Rows are listed in rank order, as the meter returns them. A row is as large as its spells.
+    local function row(key, i, skills, time)
+        local data, amount = s.stats[key], 0
         local who = party[i]
+        for _, e in ipairs(skills) do amount = amount + e.amount end
+        if key == "Deaths" then amount = 1 end
         local r = {
             mine = i == 1, name = who[1], person = who[1], class = who[2], amount = amount,
             entries = skills, rate = F.metric[key].rate and amount / s.duration or nil, time = time,
@@ -48,7 +52,7 @@ function F.sample()
     local function renew(n) return skill(139,T("恢复","Renew"),135953,n) end
     local function touch(n) return skill(5185,T("治疗之触","Healing Touch"),136041,n) end
     local function shield(n) return skill(17,T("真言术：盾","Power Word: Shield"),135940,n) end
-    -- The client supplies the icon for these three.
+    -- The client supplies the icon for these.
     local function cast(id, name, n)
         local _, icon = F.spell(id)
         return skill(id, name, icon, n)
@@ -56,57 +60,85 @@ function F.sample()
     local function bolt(n) return cast(686, T("暗影箭","Shadow Bolt"), n) end
     local function lightning(n) return cast(403, T("闪电箭","Lightning Bolt"), n) end
     local function wrath(n) return cast(5176, T("愤怒","Wrath"), n) end
-    row("DamageDone",1,84380,{fireball(42050), frostbolt(32330), blast(10000)})
-    row("DamageDone",16,79960,{frostbolt(61960), blast(18000)})
-    row("DamageDone",3,68410,{melee(43210), strike(25200)})
-    row("DamageDone",15,66120,{melee(38120), strike(28000)})
-    row("DamageDone",12,61540,{bolt(61540)})
-    row("DamageDone",17,57730,{shot(57730)})
-    row("DamageDone",14,52980,{lightning(52980)})
-    row("DamageDone",4,48360,{shot(48360)})
-    row("DamageDone",7,46870,{bolt(46870)})
-    row("DamageDone",19,44290,{fireball(44290)})
-    row("DamageDone",20,41750,{shot(41750)})
-    row("DamageDone",18,39410,{wrath(39410)})
-    row("DamageDone",13,37260,{melee(37260)})
-    row("DamageDone",8,34820,{lightning(34820)})
-    row("DamageDone",2,30770,{melee(30770)})
-    row("DamageDone",9,27480,{melee(27480)})
-    row("HealingDone",5,57330,{flash(39330), renew(18000)})
-    row("HealingDone",6,48190,{touch(48190)})
-    row("HealingDone",10,44760,{flash(30760), renew(14000)})
-    row("HealingDone",11,39850,{touch(39850)})
-    row("Absorbs",5,9420,{shield(9420)})
-    row("Absorbs",10,7180,{shield(7180)})
-    row("Interrupts",3,3,{skill(1766,T("脚踢","Kick"),132219,3)})
-    row("Interrupts",15,2,{skill(1766,T("脚踢","Kick"),132219,2)})
-    row("Dispels",5,6,{skill(527,T("驱散魔法","Dispel Magic"),135894,6)})
-    row("Dispels",10,4,{skill(527,T("驱散魔法","Dispel Magic"),135894,4)})
-    row("DamageTaken",2,54860,{melee(44730), star(10130)})
-    row("DamageTaken",9,41320,{melee(33900), star(7420)})
-    row("AvoidableDamageTaken",2,10130,{star(10130)})
-    -- Health in a recap is the health at the moment of the hit, as the game reports it.
-    local depths = {{7400, 3350, 2.2}, {6900, 2980, 2.6}, {7100, 5160, 3.1}}
-    for i, who in ipairs({1,3,4}) do
-        local n, top, held, gap = 9400-i*235, unpack(depths[i])
-        local function mark(m) return cast(1271351, T("月光印记","Lunar Mark"), m) end
-        row("DamageTaken",who,n+420,{star(n), mark(420)})
-        row("AvoidableDamageTaken",who,n,{star(n)})
-        local fatal = star(held+375)
-        local prior = star(n-held-375)
-        local first = mark(420)
-        fatal.hit, fatal.delta, fatal.hp, fatal.fatal, fatal.lethal, fatal.over = true, 0, held, true, true, 375
-        prior.hit, prior.delta, prior.hp = true, gap, top-420
-        first.hit, first.delta, first.hp = true, gap+1.9, top
-        for _, e in ipairs({fatal, prior, first}) do e.share, e.by = e.hp/top, s.name end
-        local d = row("Deaths",who,1,{fatal,prior,first},76+i*1.7)
-        d.lastHit, d.top = fatal, top
+    local function smite(n) return cast(585, T("惩击","Smite"), n) end
+    local function mark(n) return cast(1271351, T("月光印记","Lunar Mark"), n) end
+    row("DamageDone",1,{fireball(42050), frostbolt(32330), blast(10000)})
+    row("DamageDone",16,{frostbolt(61960), blast(18000)})
+    row("DamageDone",3,{melee(43210), strike(25200)})
+    row("DamageDone",15,{melee(38120), strike(28000)})
+    row("DamageDone",12,{bolt(61540)})
+    row("DamageDone",17,{shot(57730)})
+    row("DamageDone",14,{lightning(52980)})
+    row("DamageDone",4,{shot(48360)})
+    row("DamageDone",7,{bolt(46870)})
+    row("DamageDone",19,{fireball(44290)})
+    row("DamageDone",20,{shot(41750)})
+    row("DamageDone",18,{wrath(39410)})
+    row("DamageDone",13,{melee(37260)})
+    row("DamageDone",8,{lightning(34820)})
+    row("DamageDone",2,{melee(30770)})
+    row("DamageDone",9,{melee(27480)})
+    row("DamageDone",5,{smite(9870)})
+    row("DamageDone",10,{smite(8420)})
+    row("DamageDone",6,{wrath(7960)})
+    row("DamageDone",11,{wrath(6310)})
+    row("HealingDone",5,{flash(39330), renew(18000)})
+    row("HealingDone",6,{touch(48190)})
+    row("HealingDone",10,{flash(30760), renew(14000)})
+    row("HealingDone",11,{touch(39850)})
+    row("Absorbs",5,{shield(9420)})
+    row("Absorbs",10,{shield(7180)})
+    row("Interrupts",3,{skill(1766,T("脚踢","Kick"),132219,3)})
+    row("Interrupts",15,{skill(1766,T("脚踢","Kick"),132219,2)})
+    row("Dispels",5,{skill(527,T("驱散魔法","Dispel Magic"),135894,6)})
+    row("Dispels",10,{skill(527,T("驱散魔法","Dispel Magic"),135894,4)})
+    -- Starfall is what could be avoided: two hits on each of the first three who fell and one on
+    -- every other member it killed. Four more were hit and died to something else, or not at all.
+    local avoided = {
+        {2,10130}, {1,9165}, {3,8930}, {4,8695}, {9,7420}, {15,6240}, {13,5880}, {7,5260}, {5,5120},
+        {17,5010}, {12,4980}, {6,4880}, {14,4730}, {8,4620}, {16,4410}, {10,4350}, {11,4190}, {19,3890},
+    }
+    local starred = {}
+    for _, hit in ipairs(avoided) do
+        starred[hit[1]] = hit[2]
+        row("AvoidableDamageTaken",hit[1],{star(hit[2])})
     end
-    row("AvoidableDamageTaken",9,7420,{star(7420)})
-    for _, hit in ipairs({{15,6240},{13,5880},{16,3120}}) do
-        row("DamageTaken",hit[1],hit[2],{star(hit[2])})
-        row("AvoidableDamageTaken",hit[1],hit[2],{star(hit[2])})
+    -- One tick of the mark reached all but the two tanks and one rogue.
+    local swings, spared = {[2]=44730, [9]=33900, [13]=6160}, {[2]=true, [9]=true, [15]=true}
+    for _, i in ipairs({2,9,13,1,3,4,15,7,5,17,12,6,14,8,16,10,11,19,18,20}) do
+        local skills = {}
+        if swings[i] then skills[1] = melee(swings[i]) end
+        if starred[i] then skills[#skills+1] = star(starred[i]) end
+        if not spared[i] then skills[#skills+1] = mark(420) end
+        row("DamageTaken",i,skills)
     end
+    -- What a recap lists, the last hit first: the seconds before the end, the hit and the health
+    -- it met. The tanks and one warrior fell to melee as the healers went down.
+    local function fall(i, time, top, hits)
+        for n, e in ipairs(hits) do
+            local hit = e[2]
+            hit.hit, hit.delta, hit.hp, hit.share, hit.by, hit.melee = true, e[1], e[3], e[3]/top, s.name, hit.spell == 6603
+            hits[n] = hit
+        end
+        local last = hits[1]
+        last.fatal, last.lethal, last.over = true, true, last.amount-last.hp
+        local d = row("Deaths",i,hits,time)
+        d.lastHit, d.top = last, top
+    end
+    for i, d in ipairs({{1, 7400, 3350, 2.2}, {3, 6900, 2980, 2.6}, {4, 7100, 5160, 3.1}}) do
+        local who, top, held, gap = unpack(d)
+        fall(who, 76+i*1.7, top, {{0, star(held+375), held}, {gap, star(starred[who]-held-375), top-420}, {gap+1.9, mark(420), top}})
+    end
+    local function tail(i, time, share)
+        local hit = starred[i]
+        fall(i, time, math.floor(hit*100/share+.5), {{0, star(hit), hit}, {2+i%4*.7, mark(420), hit+420}})
+    end
+    tail(12,86,61); tail(16,87,52); tail(5,88,58); tail(19,89,44); tail(7,90,66)
+    tail(14,91,49); tail(10,93,51); tail(17,94,57); tail(8,96,47); tail(6,97,55)
+    fall(13,99,13364,{{0, melee(2940), 2940}, {1.9, melee(3220), 6160}, {3.1, mark(420), 6580}, {4.4, star(5880), 12460}})
+    tail(11,100,46)
+    fall(9,102,17421,{{0, melee(3310), 3310}, {1.6, melee(5940), 7830}, {3.2, melee(5480), 11900}})
+    fall(2,104,23250,{{0, melee(3720), 3720}, {1.5, melee(6120), 8940}, {3, melee(5860), 13600}})
     -- Split the demo's existing damage, so totals agree across both tabs.
     local targets = {known=true, total=s.stats.DamageDone.total, rows={}}
     s.stats.EnemyDamageTaken = targets
@@ -137,28 +169,17 @@ function F.sample()
         "P,"..party[1][1]..",1482,1", potion..",1860,0,1",
         "P,"..party[11][1]..",1484,1", wisdom..",756,0,21", "END",
     }, ";"))
-    -- Keep the public trace, restricted trace and logged gains distinct.
+    -- What the first member recorded in the same fight. The client hid the bar, so there is no curve.
     s.personal = {
-        {name=s.name, clock="20:30:00", result="wipe", duration=s.duration, set=true, hidden=true, rows={
-            {id=29166,count=1,first="00:29",seconds=20,low=3000,high=3750},
-            {id=17531,count=1,times={"00:54"},low=1350,high=2250},
-            {id=27869,count=1,times={"01:12"},low=900,high=1500,inferred=true},
-            {id=25894,count=0,seconds=104,low=720,high=756},
-            {id=450554,count=3,times={"00:13","00:28","01:02"},low=600,high=600},
-            {id=23684,count=1,first="00:06",seconds=15,low=0,high=281},
-        }},
-        {name=s.name, clock="20:23:18", result="wipe", duration=80, hidden=true, rows={
-            {id=17531,count=1,times={"00:28"},low=1350,high=2250},
-            {id=25894,count=0,seconds=80,low=576,high=576},
-            {id=23684,count=0},
-        }},
-        {name=s.name, clock="20:18:34", result="wipe", duration=178, rise=7480, other=3670, set=true, rows={
-            {id=17531,count=2,times={"00:37","02:42"},net=2160,matched=2,low=2700,high=4500},
-            {id=27869,count=1,times={"01:23"},net=1050,matched=1,low=900,high=1500},
-            {id=450554,count=4,times={"00:19","00:50","01:13","02:12"},net=600,matched=3,low=800,high=800},
-            {id=29166,count=1,first="01:17",seconds=20,during=2890,duringOther=1840,low=3000,high=3750},
-            {id=23684,count=1,first="01:00",seconds=15,during=472,duringOther=272,low=0,high=281},
-        }},
+        name=s.name, clock="20:30", result="wipe", duration=s.duration, set=true, hidden=true, deaths={77}, fallen=true, rows={
+            {id=29166,count=1,seconds=20,spans={{from=29,length=20}},low=3000,high=3750},
+            {id=17531,count=1,times={54},low=1350,high=2250},
+            {id=27869,count=1,times={72},low=900,high=1500,inferred=1},
+            {id=450554,count=3,times={13,28,62},low=600,high=600},
+            {id=25894,count=0,seconds=77,steady=true,spans={{from=0,length=77}},low=540,high=576},
+            {id=23684,count=1,seconds=15,spans={{from=6,length=15}},low=0,high=281},
+            {id=18327,slot=0,count=0,mp5=12,items={{id=18327,slot=6,mp5=6},{id=18371,slot=13,mp5=6}}},
+        },
     }
     F.review(s)
     return s

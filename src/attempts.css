@@ -1,17 +1,14 @@
 .at-panel {
   --at-a: var(--gold);
-  --at-b: light-dark(#1b5697, #82b9f5);
+  --at-b: var(--power);
   --at-rule: 1px solid var(--line);
   margin-top: var(--space-8);
   margin-bottom: var(--space-8);
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
-.at-panel h2 {
-  font-size: 15px;
-}
 .at-panel small {
-  font-size: 12px;
+  font-size: var(--type-12);
   color: var(--muted);
   line-height: 1.55;
 }
@@ -33,7 +30,7 @@
   padding: var(--space-7) var(--space-9);
   flex-wrap: wrap;
   border-bottom: var(--at-rule);
-  font-size: 12px;
+  font-size: var(--type-12);
   color: var(--muted);
 }
 .at-head h2 {
@@ -42,7 +39,7 @@
 .at-head select {
   max-width: 355px;
   min-width: 190px;
-  font-size: 12px;
+  font-size: var(--type-12);
 }
 .at-head .at-switch {
   margin-left: auto;
@@ -51,21 +48,21 @@
   gap: var(--space-1);
   padding: var(--space-1);
   border-radius: var(--radius-sm);
-  background: light-dark(#eff6fe, #10141b);
+  background: var(--ground);
   overflow-x: auto;
 }
 .at-switch button {
   height: 28px;
-  font-size: 12px;
+  font-size: var(--type-12);
   padding: 0 var(--space-5);
   border-radius: var(--radius-xs);
   color: var(--secondary);
 }
 .at-switch button:hover {
-  background: light-dark(#191d220d, #ffffff0d);
+  background: var(--wash);
 }
 .at-switch button[aria-pressed='true'] {
-  background: light-dark(#6f3f001a, #eeba711a);
+  background: color-mix(in srgb, var(--at-a) 10%, transparent);
   color: var(--at-a);
 }
 .at-pick {
@@ -91,7 +88,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .at-match {
-  background: light-dark(#eff6fe77, #10141b77);
+  background: var(--wash);
   border-bottom: var(--at-rule);
 }
 .at-intro {
@@ -99,10 +96,10 @@
   gap: var(--space-6);
   flex-wrap: wrap;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--type-12);
 }
 .at-intro > strong {
-  font-size: 13px;
+  font-size: var(--type-13);
   color: var(--text);
 }
 .at-intro > span {
@@ -120,13 +117,12 @@
   width: 23px;
   height: 23px;
   color: var(--at-a);
-  font-size: 13px;
-  background: light-dark(#6a3c001a, #f1bf721a);
-  font-weight: 600;
+  font-size: var(--type-13);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-weight: var(--strong);
   flex-shrink: 0;
 }
 .at-flag.at-B {
-  background: light-dark(#1b56971a, #82b9f51a);
   color: var(--at-b);
 }
 .at-content {
@@ -156,7 +152,7 @@
   background: var(--wash);
   color: var(--secondary);
   padding: 10px var(--space-9);
-  font-size: 13px;
+  font-size: var(--type-13);
   line-height: 1.6;
   border-bottom: var(--at-rule);
 }
@@ -171,8 +167,8 @@
   padding: var(--space-6) 0;
 }
 .at-search {
-  border: 1px solid light-dark(#c0c7d2, #343b46);
-  background: light-dark(#edf3fd, #11161e);
+  border: 1px solid var(--line);
+  background: var(--ground);
   color: var(--muted);
   height: 32px;
   gap: var(--space-2);
@@ -189,7 +185,7 @@
   min-width: 0;
   outline: none;
   width: 100%;
-  font-size: 12px;
+  font-size: var(--type-12);
   color: var(--text);
 }
 .at-metric,
@@ -202,7 +198,7 @@
   padding: 0 var(--space-3);
   border-bottom: 1px solid var(--hair);
   text-align: right;
-  font-size: 13px;
+  font-size: var(--type-13);
   color: var(--secondary);
 }
 .at-metric > span:first-child,
@@ -218,7 +214,7 @@
 .at-metric .at-aNum,
 .at-skill strong {
   color: var(--at-a);
-  font-weight: 500;
+  font-weight: var(--strong);
 }
 .at-metric .at-bNum,
 .at-skill > span:nth-child(3) strong {
@@ -234,17 +230,17 @@
   right: 0;
   height: 2px;
   background: currentColor;
-  border-radius: 1px;
+  border-radius: var(--radius-xs);
   opacity: 0.68;
 }
 .at-metric b,
 .at-skill b {
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--type-13);
 }
 .at-metric:hover,
 .at-skill:hover {
-  background: light-dark(#191d2203, #ffffff03);
+  background: var(--wash);
 }
 .at-skill {
   min-height: 51px;
@@ -252,8 +248,8 @@
 .at-legend {
   color: var(--muted);
   min-height: 31px;
-  font-size: 12px;
-  background: light-dark(#eff6fe77, #10141b77);
+  font-size: var(--type-12);
+  background: var(--wash);
 }
 .at-legend > span:nth-child(2) {
   color: var(--at-a);
@@ -272,7 +268,7 @@
   color: var(--secondary);
   padding: 26px var(--space-10);
   text-align: center;
-  font-size: 13px;
+  font-size: var(--type-13);
   line-height: 2;
 }
 .at-quiet svg {
@@ -283,7 +279,7 @@
   flex-wrap: wrap;
   padding: var(--space-6) var(--space-9);
   border-top: var(--at-rule);
-  font-size: 12px;
+  font-size: var(--type-12);
   color: var(--muted);
 }
 .at-foot span {
@@ -297,11 +293,11 @@
 .at-death > div,
 .at-death-head {
   gap: var(--space-4);
-  font-size: 12px;
+  font-size: var(--type-12);
 }
 .at-death-head {
   height: 34px;
-  font-size: 13px;
+  font-size: var(--type-13);
   color: var(--secondary);
 }
 .at-death {
@@ -368,14 +364,14 @@
   .at-metric,
   .at-skill {
     gap: var(--space-2);
-    font-size: 11px;
+    font-size: var(--type-11);
     padding-inline: 0;
     grid-template-columns: minmax(0, 1fr) 22% 22% 17%;
   }
   .at-metric b,
   .at-skill b,
   .at-skill small {
-    font-size: 11px;
+    font-size: var(--type-11);
   }
   .at-block {
     padding-inline: var(--space-5);
@@ -394,7 +390,7 @@
 
 .at-hp {
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--type-12);
   padding-bottom: var(--space-6);
   font-variant-numeric: tabular-nums;
 }
@@ -411,12 +407,12 @@
   flex-wrap: wrap;
   border-top: var(--at-rule);
   padding: 12px 0 18px;
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .at-hp-key time {
   margin-inline-start: auto;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--type-14);
 }
 .at-hp-key svg {
   color: var(--red);
@@ -480,7 +476,7 @@
 }
 .at-reading b,
 .at-reading strong {
-  font-size: 15px;
+  font-size: var(--type-16);
 }
 .at-reading > div span {
   color: var(--secondary);
@@ -495,7 +491,7 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: var(--type-12);
   color: var(--secondary);
 }
 .at-reading > button:hover {
@@ -508,7 +504,7 @@
   margin-top: 6px;
   padding-top: 8px;
   color: inherit;
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .at-rewind svg {
   width: 14px;
@@ -526,7 +522,7 @@
     gap: 8px;
   }
   .at-hp-ticks {
-    font-size: 10px;
+    font-size: var(--type-10);
   }
   .at-hp-pair {
     gap: 6px;

@@ -5,6 +5,7 @@ import { actorSubject, creatureFallback, encounterSubject, fightSubject, subject
 import { hasPortrait, portraitView, type PortraitControls } from './portraits.ts'
 import { t } from './locale.ts'
 import type { Actor, Fight } from './model.ts'
+import { dialogChanged } from './useHistory.ts'
 
 const key = 'foreverlens.enemyPortraits'
 function preference() {
@@ -58,7 +59,11 @@ function BossViewer({ encounter, title, en, close }: {
     const el = dialog.current!
     el.showModal()
     canvas.current?.focus({ preventScroll: true })
-    return () => el.close()
+    dialogChanged()
+    return () => {
+      el.close()
+      dialogChanged()
+    }
   }, [])
   useEffect(() => {
     if (canvas.current && hasPortrait(display))
@@ -66,7 +71,7 @@ function BossViewer({ encounter, title, en, close }: {
   }, [display])
   return (
     <dialog className="foe-dialog" ref={dialog} aria-label={title}
-      onClose={(e) => { if (!e.currentTarget.open) close() }}
+      onCancel={(e) => { e.preventDefault(); close() }}
       onClick={(e) => { if (e.target === e.currentTarget) close() }}>
       <section>
         <header>

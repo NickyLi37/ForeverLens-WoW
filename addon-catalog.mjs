@@ -6,9 +6,10 @@ import { traditional } from './src/traditional.ts'
 import { catalog, encounterEntry, raidZones, zoneArtKey } from './src/catalog.ts'
 import { guideDate, guides } from './src/guidebook.ts'
 import { localeLua, tacticsLua } from './scripts/addon-locales.mjs'
-import { bestLua, bisItemTipsLua, journalItemTipsLua, manaGearLua, talentsLua, wornLua } from './src/addonBest.ts'
+import { bestLua, bisItemTipsLua, journalItemTipsLua, manaGearLua, stamped, talentsLua, wornLua } from './src/addonBest.ts'
 import { guideLua } from './src/addonGuides.ts'
 import { lootLua } from './scripts/loot.mjs'
+import pkg from './package.json' with { type: 'json' }
 
 const art = JSON.parse(await readFile('art/banners/index.json', 'utf8'))
 const q = JSON.stringify
@@ -30,7 +31,7 @@ const out = [
   '    name = F.bossLabels[id] or name',
   '    local boss = {zone=z, encounter=id, npc=npc, name=name, face=face, portrait=portrait}',
   '    encounters[id] = boss',
-  '    if face then z.bosses[#z.bosses+1] = boss end',
+  '    z.bosses[#z.bosses+1] = boss',
   '    for _, text in ipairs({name, ...}) do',
   '        local token = F.nameKey(text)',
   '        if named[token] == nil then named[token]=boss',
@@ -68,16 +69,15 @@ for (const row of catalog) {
 // Deaths and avoidable damage link to a short spell response even for
 // players who have never opened (or have disabled) the full journal.
 out.push('if F.zh or F.locale == "enUS" then')
+// A card names every spell of its mechanic, and the recap can report any of them.
+out.push('    local function answer(id, how, ...)',
+  '        local b = encounters[id]',
+  '        b.advice = b.advice or {}',
+  '        for _, spell in ipairs({...}) do b.advice[spell] = b.advice[spell] or how end',
+  '    end')
 for (const { encounter } of catalog) {
-  const tips = new Map()
-  for (const { ids, how } of guides[encounter]?.mechanics ?? []) {
-    const id = ids?.[0]
-    if (id && !tips.has(id)) tips.set(id, label(...how))
-  }
-  if (!tips.size) continue
-  out.push('    encounters[' + encounter + '].advice = {')
-  for (const [id, tip] of tips) out.push('        [' + id + ']=' + tip + ',')
-  out.push('    }')
+  for (const { ids, how } of guides[encounter]?.mechanics ?? [])
+    if (ids?.length) out.push('    answer(' + [encounter, label(...how), ...ids].join(', ') + ')')
 }
 out.push('end')
 for (let id = 1; id <= Math.max(...catalog.map((b) => b.encounter)); id++) {
@@ -134,8 +134,8 @@ await tracked('addon/ForeverLens/Catalog.lua', out.join('\n') + '\n')
 
 // The panel paints with the desktop's colours. tokens.css stays the only place they are written.
 const tokens = await readFile('src/tokens.css', 'utf8')
-const inks = ['ground', 'panel', 'surface', 'hair', 'line', 'text', 'secondary', 'muted', 'faint']
-  .concat(['accent', 'on-accent', 'gold', 'green', 'red', 'power', 'pick', 'rare', 'epic', 'legend'])
+const inks = ['ground', 'rail', 'panel', 'surface', 'hair', 'line', 'text', 'secondary', 'muted', 'faint']
+  .concat(['accent', 'on-accent', 'gold', 'green', 'red', 'power', 'teal', 'pick', 'rare', 'epic', 'legend'])
 const hex = (value, name) => {
   const digits = value.length === 4 ? value.replace(/[0-9a-f]/g, '$&$&') : value
   if (!/^#[0-9a-f]{6}$/.test(digits)) throw Error('Use an opaque colour for --' + name)
@@ -149,10 +149,19 @@ for (const name of inks) {
   shades.light.push(key + '=' + q(hex(found[1], name)))
   shades.dark.push(key + '=' + q(hex(found[2], name)))
 }
-// On white, the game's class colours are too pale to read. The dark theme uses RAID_CLASS_COLORS.
-const classInk = {
-  DRUID: '813503', HUNTER: '2d5412', MAGE: '06506c', PALADIN: '792254', PRIEST: '39465c',
-  ROGUE: '654704', SHAMAN: '054487', WARLOCK: '493690', WARRIOR: '63381c',
+// On white the game's class colours are too pale to read, and all darkened alike they cannot be told
+// apart. A name needs 4.5:1 and a bar only 3:1, so each has colours of its own. The dark theme takes
+// the client's RAID_CLASS_COLORS, except for two names that are too dark for text.
+const classColours = {
+  classLight: {
+    DRUID: 'a83e00', HUNTER: '2a5f0c', MAGE: '006b7e', PALADIN: 'a82a68', PRIEST: '4a4f58',
+    ROGUE: '6f6100', SHAMAN: '0757c8', WARLOCK: '6327b0', WARRIOR: '54341b',
+  },
+  barLight: {
+    DRUID: 'e06500', HUNTER: '4f9a1a', MAGE: '0a9ab8', PALADIN: 'dc4f92', PRIEST: '6b7079',
+    ROGUE: 'a08600', SHAMAN: '0f62e0', WARLOCK: '8547d8', WARRIOR: '7b4b28',
+  },
+  classDark: { SHAMAN: '4b9cf5', WARLOCK: '8f90f0' },
 }
 await tracked(
   'addon/ForeverLens/Theme.lua',
@@ -163,7 +172,8 @@ await tracked(
     'F.palette = {',
     '    dark = {' + shades.dark.join(', ') + '},',
     '    light = {' + shades.light.join(', ') + '},',
-    '    classLight = {' + Object.entries(classInk).map(([k, v]) => k + '=' + q(v)).join(', ') + '},',
+    ...Object.entries(classColours).map(([name, set]) =>
+      '    ' + name + ' = {' + Object.entries(set).map(([k, v]) => k + '=' + q(v)).join(', ') + '},'),
     '}',
   ].join('\n') + '\n',
 )
@@ -193,17 +203,17 @@ await writeFile('addon/ForeverLens/ManaGear.lua', manaGearLua())
 // ForeverLens_Journal (LoadOnDemand): boss guides, loot catalogue and stat tips.
 await writeFile(
   'addon/ForeverLens_Journal/Guides.lua',
-  guideLua(
+  stamped('ForeverLens_Journal', pkg.addonVersion, guideLua(
     catalog.map((b) => b.encounter),
     guides,
     guideDate,
-  ) + (await tacticsLua()),
+  ) + (await tacticsLua())),
 )
 await writeFile('addon/ForeverLens_Journal/Loot.lua', lootLua())
 await writeFile('addon/ForeverLens_Journal/JournalTips.lua', journalItemTipsLua())
 
 // ForeverLens_BiS (LoadOnDemand): BiS sets, 3D dressing room, talents and worn gear lookup.
-await writeFile('addon/ForeverLens_BiS/BestData.lua', bestLua())
+await writeFile('addon/ForeverLens_BiS/BestData.lua', stamped('ForeverLens_BiS', pkg.addonVersion, bestLua()))
 await writeFile('addon/ForeverLens_BiS/BiSTips.lua', bisItemTipsLua())
 await writeFile('addon/ForeverLens_BiS/TalentData.lua', talentsLua())
 await writeFile('addon/ForeverLens_BiS/GearCN.lua', wornLua('zh-CN'))

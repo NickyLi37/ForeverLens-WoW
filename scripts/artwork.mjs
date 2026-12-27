@@ -28,8 +28,15 @@ export function verifyEmbeddedArt(html) {
 export const artFile =
   /^art\/(?:boss\/\d+\.webp|(?:class|boss|zones|raids)\/\d+(?:-upper)?\.(?:jpg|png)|heroes\/[a-z]+\.png|specs\/[a-z]+-[a-z-]+\.jpg|spell\/[a-z0-9_-]+\.(?:webp|jpg|png)|(?:banners(?:\/wide)?|maps)\/\d+(?:-upper|-en)?\.webp|raid-faces\.tga)$/
 
+/** The picture of a design board. It is no game asset and has no place in the manifest. */
+export const boardFile = /^design\/shots\/[a-z]\d-[a-z-]+\.webp$/
+
 export function checkImage(name, data) {
-  assert.ok(artFile.test(name) || /^art\/(?:fitting\/plate-\d{2}|portraits\/tile-\d+)\.webp$/.test(name), name)
+  assert.ok(
+    artFile.test(name) || boardFile.test(name) ||
+      /^art\/(?:fitting\/plate-\d{2}|portraits\/tile-\d+)\.webp$/.test(name),
+    name,
+  )
   if (name.endsWith('.tga')) {
     assert.equal(data.length, 18 + 512 * 256 * 4, name)
     assert.equal(data.subarray(0, 18).toString('hex'), '000002000000000000000000000200012028', name)

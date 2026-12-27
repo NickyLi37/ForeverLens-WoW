@@ -1,7 +1,7 @@
 import { atOrBefore, mechanicEvent, roster, summarize } from './analysis.ts'
 import { deathPacket } from './playerStats.ts'
 import { bossHealth, damageTargets } from './summary.ts'
-import type { Fight, Sample } from './model.ts'
+import { shielder, type Fight, type Sample } from './model.ts'
 
 export function isAttempt(f: Fight) {
   return f.result !== 'pack' && Number.isFinite(f.duration) && f.duration > 0 && f.events.length > 0
@@ -102,10 +102,13 @@ export function duplicate(a: Fight, b: Fight, ahead?: number) {
   if (!units.size || !b.actors.length) return away === 0
   return b.actors.some((x) => units.has(x.id))
 }
+/** The seconds a failed pull has to last before it is a yardstick for another one. */
+const shortest = 15
+const tooShort = (f: Fight) => f.result !== 'kill' && f.duration < shortest
 // A short failed pull can be real. Leave the original record untouched
 // and keep any positive combat evidence, even a fatality with no damage roll.
 export function suspectedReset(f: Fight) {
-  return f.result === 'wipe' && f.duration >= 0 && f.duration < 15 && f.events.length > 0 &&
+  return f.result === 'wipe' && f.duration >= 0 && f.duration < shortest && f.events.length > 0 &&
     !f.events.some((e) => e.t >= 0 && e.t <= f.duration && (e.kind === 'death' || e.kind === 'resurrect' ||
       e.kind === 'interrupt' || e.kind === 'dispel' || e.kind === 'absorb' ||
       (e.kind === 'damage' && ((e.amount ?? 0) > 0 || e.extra === '即死'))))
@@ -251,15 +254,41 @@ export function foldPulls(logs: Log[], ruled?: (record: Fight) => boolean) {
     // evidence without changing the combat-event count. Keep explicit rulings.
     return a > b * 1.1 || (a === b && x.every((f) => f.mana) && y.some((f) => !f.mana))
   }
-  for (const group of new Set(groups.values())) {
-    const lists = logs
-      .map((log) => group.filter((f) => f.file === log.file))
-      .filter((list) => list.length)
-    const best =
-      lists.find((list) => ruled && list.some(ruled)) ??
-      lists.reduce((x, y) => (fuller(y, x) ? y : x))
-    for (const f of group)
-      if (!best.includes(f)) kept.set(f.id, best.find((k) => same(k, f)) ?? best[0])
+  const byLog = (list: Fight[]) =>
+    logs.map((log) => list.filter((f) => f.file === log.file)).filter((part) => part.length)
+  const speaker = (lists: Fight[][]) =>
+    lists.find((list) => ruled && list.some(ruled)) ??
+    lists.reduce((x, y) => (fuller(y, x) ? y : x))
+  // Bosses that are fought at the same time share their events, and no two clocks agree to the
+  // millisecond. Taken from two logs, such pulls would count a blow twice.
+  const bouts = new Map([...groups.values()].map((group) => [group, [group]]))
+  for (const log of logs.length > 1 ? logs : []) {
+    let open: Fight[][] = [],
+      until = -Infinity
+    const pulls = log.fights.filter((f) => f.result !== 'pack')
+    for (const f of pulls.sort((a, b) => moment(a) - moment(b))) {
+      const group = groups.get(f) ?? [f]
+      const bout = bouts.get(group) ?? [group]
+      if (moment(f) >= until) open = bout
+      else if (bout !== open) open.push(...bout)
+      for (const part of bout) bouts.set(part, open)
+      until = Math.max(until, moment(f) + f.duration * 1000)
+    }
+  }
+  for (const bout of new Set(bouts.values())) {
+    const records = bout.flat()
+    // One log speaks for all of them where it holds them all and every record ruled on.
+    const able = byLog(records).filter(
+      (list) =>
+        bout.every((group) => group.some((f) => list.includes(f))) &&
+        records.every((f) => !ruled?.(f) || list.includes(f)),
+    )
+    const chosen = able.length ? speaker(able) : undefined
+    for (const group of bout) {
+      const best = chosen ? group.filter((f) => chosen.includes(f)) : speaker(byLog(group))
+      for (const f of group)
+        if (!best.includes(f)) kept.set(f.id, best.find((k) => same(k, f)) ?? best[0])
+    }
   }
   const time = (file: string, at: string) => {
     const clock = clocks.get(file)
@@ -302,7 +331,7 @@ export function candidates(f: Fight, all: Fight[]) {
   }
   const list = group.filter(isAttempt).sort((a, b) => b.started.localeCompare(a.started))
   const priority = (t: Fight) =>
-    Number(suspectedReset(t)) * 8 +
+    Number(tooShort(t)) * 8 +
     Number(t.result === 'partial') * 4 +
     Number(t.difficulty !== f.difficulty) * 2 +
     Number(t.size !== f.size)
@@ -314,16 +343,36 @@ export function candidates(f: Fight, all: Fight[]) {
 }
 
 /**
- * The last attempt on the same boss before this one, without pulls that were reset at once.
+ * The last attempt on the same boss before this one that lasted long enough to compare.
  * An unfinished recording or another difficulty only counts when there is nothing else.
  */
 export function previousAttempt(f: Fight, all: Fight[]) {
-  if (!isAttempt(f) || suspectedReset(f)) return
+  if (!isAttempt(f) || tooShort(f)) return
   const unlike = (g: Fight) =>
     Number(g.result === 'partial') * 2 + Number(g.difficulty !== f.difficulty)
   return candidates(f, all)
-    .list.filter((g) => g.started < f.started && !suspectedReset(g))
+    .list.filter((g) => g.started < f.started && !tooShort(g))
     .sort((a, b) => unlike(a) - unlike(b))[0]
+}
+
+/** Official hotfixes that changed what a boss does. `before` is the last day without it. Only
+ * changes whose day is documented belong here, see docs/REVIEW.md. */
+const hotfixes: { encounter: number; before: string; text: [string, string] }[] = [
+  {
+    encounter: 3345,
+    before: '2026-12-16',
+    text: [
+      '12 月 17 日热修后恶臭瘴气每 2 秒跳一次，此前是 1.5 秒',
+      'Since the hotfix of 16 December, Reeking Miasma ticks every 2 s instead of every 1.5 s',
+    ],
+  },
+]
+/** What a hotfix changed on this boss between the two pulls. */
+export function hotfixBetween(a: Fight, b: Fight) {
+  const days = [a, b].map((f) => f.started.slice(0, 10)).sort()
+  return hotfixes.find(
+    (h) => h.encounter === a.encounter && days[0] <= h.before && days[1] > h.before,
+  )?.text
 }
 
 export type AttemptTab = 'taken' | 'mechanics' | 'casts' | 'targets'
@@ -389,8 +438,8 @@ export function snapshot(f: Fight, to: number, hidden: boolean) {
     if (team(e.src)) {
       if (e.kind === 'interrupt') interrupts++
       if (e.kind === 'dispel') dispels++
-      if (e.kind === 'absorb' && team(e.dst)) absorbs += e.amount || 0
     }
+    if (shielder(r.actors, e)) absorbs += e.amount || 0
     if (mechanicEvent(f, r, e)) {
       remember('mechanics', 1)
       mechanics++
@@ -412,6 +461,7 @@ export function snapshot(f: Fight, to: number, hidden: boolean) {
   }
   return {
     f,
+    r,
     to,
     skills,
     deaths,

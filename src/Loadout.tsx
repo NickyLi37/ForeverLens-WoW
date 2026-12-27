@@ -16,8 +16,9 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import type { Actor, Fight } from './model.ts'
-import { classes, fightName, nameColor, type Roster } from './analysis.ts'
+import { classes, exportRoster, fightName, nameColor, type Roster } from './analysis.ts'
 import { classIcon, gameIcon } from './art.ts'
+import { KeepNames, useKeepNames } from './KeepNames.tsx'
 import { currentLocale, language, t } from './locale.ts'
 import { bestFor } from './best.ts'
 import { equipmentPreview, talentPreview } from './gearPreview.ts'
@@ -467,14 +468,17 @@ export function LoadoutPanel({
   f,
   r,
   initial,
+  hidden = false,
   back,
 }: {
   f: Fight
   r: Roster
   initial?: string
+  hidden?: boolean
   back?: () => void
 }) {
   const en = language()
+  const names = useKeepNames(hidden)
   const all = useMemo(() => r.team.map(memberLoadout), [r])
   const [sort, sortBy] = useState<Sort>('level')
   const rows = useMemo(() => {
@@ -515,7 +519,7 @@ export function LoadoutPanel({
   const at = rows.indexOf(current)
   const step = (d: number) => choose(rows[(at + d + rows.length) % rows.length].actor.id)
   function summaryText() {
-    const team = teamText(rows, r.name, (spec) => klass(spec, en), en)
+    const team = teamText(rows, exportRoster(f, r, names.keep).name, (spec) => klass(spec, en), en)
     return t(fightName(f)) + '\n' + (en ? team : t(team))
   }
   function closeSummary() {
@@ -568,15 +572,12 @@ export function LoadoutPanel({
         <small>
           {en ? 'Opening snapshot' : '开战快照'} {withGear.length} / {all.length}
         </small>
+        <KeepNames {...names} en={en} />
         <button
           className="lo-copy"
           ref={copyButton}
           onClick={copy}
-          title={
-            en
-              ? 'Copy one line per member for chat, names as displayed'
-              : '复制成每人一行的文字，姓名与界面一致'
-          }
+          title={en ? 'Copy one line per member' : '复制成每人一行的文字'}
         >
           {copied ? <Check /> : <Copy />}
           {copied ? (en ? 'Copied' : '已复制') : en ? 'Copy summary' : '复制团队配置'}

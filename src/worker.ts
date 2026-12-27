@@ -26,7 +26,7 @@ self.onmessage = async ({ data }: MessageEvent<File>) => {
     partial += decoder.decode()
     if (partial.trim()) parser.push(partial)
     const result = parser.finish()
-    const problem = importProblem(result, parser.progress().last > 0)
+    const problem = importProblem(data.name, result, parser.progress().last > 0)
     if (problem) throw new LogError(problem)
     self.postMessage({ result })
   } catch (error) {

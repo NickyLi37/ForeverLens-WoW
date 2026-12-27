@@ -51,6 +51,15 @@ export type ItemUse = {
   end?: number
 }
 export type MemberSupplies = { actor: Actor; buffs: SupplyBuff[]; uses: ItemUse[] }
+const teamKinds = ['flask', 'elixir', 'food', 'world', 'team'] as const
+/** Nobody keeps a world buff in a recorded raid. There the kind shows only when a member has one. */
+export const kindsOf = (f: Fight, rows: MemberSupplies[]) =>
+  teamKinds.filter(
+    (kind) =>
+      kind !== 'world' ||
+      f.size <= 5 ||
+      rows.some((row) => row.buffs.some((b) => b.kind === kind)),
+  )
 export const boostKinds: SupplyKind[] = [
   'flask',
   'elixir',

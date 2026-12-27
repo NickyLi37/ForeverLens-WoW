@@ -1,28 +1,25 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Copy, Download, Droplets, Gem, Play, Sword, Target } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Copy, Download, Play, Target } from 'lucide-react'
 import { AbilityIcon } from './Ability.tsx'
 import { EnemyPortrait } from './EnemyPortrait.tsx'
-import { ManaCurve } from './ManaCurve.tsx'
 import { abilityName } from './abilityNames.ts'
-import { barColor, clock, fmt, nameColor, type Roster } from './analysis.ts'
-import { classIcon, gameIcon } from './art.ts'
-import { downloadCsv } from './csv.ts'
-import { currentLocale, language } from './locale.ts'
-import { manaGearName, manaIcon, manaName, manaRanking, manaReport, manaTable, manaTransfer, type ManaReport, type ManaSource, type RegenWindow } from './mana.ts'
+import { barColor, clock, exportRoster, fmt, summarize, type Roster } from './analysis.ts'
+import { csvName, downloadCsv } from './csv.ts'
+import { KeepNames, useKeepNames } from './KeepNames.tsx'
+import { language } from './locale.ts'
+import { manaRanking, manaReport, manaTable, manaTransfer, type ManaReport } from './mana.ts'
+import { ManaTeam, SourceFilter } from './ManaTeam.tsx'
+import { manaTerms } from './manaTerms.ts'
+import { MemberMana } from './MemberMana.tsx'
 import type { Actor, Fight } from './model.ts'
+import { Person } from './Person.tsx'
+import { ResourceSwitch } from './ResourceSwitch.tsx'
 import { monsterTargets, teamProfile, type DamageTarget } from './summary.ts'
 import type { Seek } from './watch.ts'
 
 type ReportProps = { f: Fight; r: Roster; seek: Seek }
 const percent = (n: number, total: number) => total ? (100 * n / total).toFixed(1) + '%' : '—'
 
-function Person({ r, actor }: { r: Roster; actor: Actor }) {
-  const src = classIcon(actor.spec)
-  const label = r.name(actor.id)
-  return <span className="rs-person" style={{ color: nameColor(actor) }} data-raw="name" title={label}>
-    {src && <img src={src} alt="" />}<span data-raw="name">{label}</span>
-  </span>
-}
 function Rank({ index, amount, total, active, choose, color, children, note }: {
   index?: number; amount?: number; total: number; active: boolean; choose: () => void
   color?: string; children: ReactNode; note?: ReactNode
@@ -42,11 +39,6 @@ function TimeLink({ time, seek, follow, children }: {
     title={language() ? 'Replay from two seconds earlier' : '从此前两秒开始回放'}>
     <Play />{children}{clock(time, true)}
   </button>
-}
-
-function SourceIcon({ entry }: { entry: ManaSource | RegenWindow }) {
-  const src = manaIcon(entry.id, entry.name)
-  return src ? <img className="fl-ability" src={src} alt="" draggable={false} /> : <Droplets />
 }
 
 function hitsByPlayer(f: Fight, target: DamageTarget) {
@@ -160,207 +152,111 @@ export function EnemyReport({ f, r, seek, focus }: ReportProps & { focus: (key: 
   </div>
 }
 
-function ManaCopy({ f, r, report, demo, hidden }: {
-  f: Fight; r: Roster; report: ManaReport; demo: boolean; hidden: boolean
-}) {
-  const en = language()
-  const [state, update] = useState<'ready' | 'copied' | 'manual'>('ready')
-  const payload = manaTransfer(f, r, report, demo)
-  const canImport = report.members.some((row) => row.sources.length || row.buffs.length)
+// The choice outlives a change of the fight.
+let healersOnly = false
+
+function useManaCopy(f: Fight, r: Roster, report: ManaReport, demo: boolean, hidden: boolean) {
+  const names = useKeepNames(hidden)
+  const who = useMemo(() => exportRoster(f, r, names.keep), [f, r, names.keep])
+  const payload = manaTransfer(f, who, report, demo)
+  // Whatever changes the text also ends what is said about the last copy.
+  const [last, remember] = useState<{ payload: string; failed: boolean }>()
+  const state = !payload || last?.payload !== payload ? '' : last.failed ? 'manual' : 'copied'
   async function copy() {
     if (!payload) return
     try {
       await navigator.clipboard.writeText(payload)
-      update('copied')
-      setTimeout(() => update((cur) => (cur === 'copied' ? 'ready' : cur)), 2200)
+      remember({ payload, failed: false })
     } catch {
-      update('manual')
+      remember({ payload, failed: true })
     }
   }
-  return <div className="rs-copy">
-    <div>
-      <button onClick={() => downloadCsv('ForeverLens-Mana-' + f.started.replace(/[^0-9]/g, '') + '.csv', manaTable(r, report))}>
-        <Download />CSV
-      </button>
-      {canImport && <button className="rs-primary" disabled={!payload} onClick={copy}>
-        {state === 'copied' ? <Check /> : <Copy />}
-        {state === 'copied'
-          ? en ? 'Copied' : '已复制'
-          : en ? 'Copy to addon' : '复制到插件'}
-      </button>}
-    </div>
-    <span role="status">
-      {!canImport ? en ? 'Mana snapshots only' : '仅有蓝量快照' : !payload
-        ? en ? 'Too large for the addon. Use CSV for this fight.' : '本场超出插件容量，可导出 CSV。'
-        : state === 'copied'
-          ? en ? 'Copied. Paste in /fl mana team after combat.' : '已复制。脱战后打开 /fl mana team 粘贴。'
-          : state === 'manual'
-            ? en ? 'Select and copy the text below, then paste in /fl mana team.' : '请复制下方文字，脱战后到 /fl mana team 粘贴。'
-            : hidden ? en ? 'Whole fight · names hidden' : '复制整场战斗 · 已隐藏姓名'
-              : en ? 'Whole fight · includes player names' : '复制整场战斗 · 含角色名'}
-    </span>
-    {payload && state === 'manual' && <textarea readOnly aria-label={en ? 'Mana data for addon' : '插件回蓝数据'}
-      value={payload} onFocus={(e) => e.currentTarget.select()} onClick={(e) => e.currentTarget.select()} />}
-  </div>
+  return { names, who, payload, state, copy } as const
 }
 
-function ManaDetail({ entry, actor, r, seek, highlight }: {
-  entry: ManaSource; actor: Actor; r: Roster; seek: Seek; highlight: boolean
-}) {
-  const [expanded, expand] = useState(false)
-  const label = manaName(entry, actor)
-  return <details className={'rs-expand' + (highlight ? ' rs-highlight' : '')}
-    onToggle={(ev) => expand(ev.currentTarget.open)}>
-    <summary className="rs-grid">
-      <span title={label + ' · #' + entry.id}>
-        <ChevronRight /><SourceIcon entry={entry} /><span>{label}</span>
-      </span>
-      <span>{fmt(entry.events.length)}</span><b>{fmt(entry.amount)}</b><span>{fmt(entry.waste)}</span>
-    </summary>
-    {expanded && <div className="rs-ticks">
-      {entry.events.map((e, i) => <div className="rs-grid rs-log" key={i}>
-        <TimeLink time={e.t} seek={seek} follow={actor} />
-        <span data-raw="name" title={r.name(e.src)}>{r.name(e.src)}</span>
-        <b>{fmt(e.amount)}</b><span>{fmt(e.waste)}</span>
-      </div>)}
-    </div>}
-  </details>
-}
-function BuffDetail({ buff, actor, r, seek }: { buff: RegenWindow; actor: Actor; r: Roster; seek: Seek }) {
-  const en = language()
-  const label = manaName(buff)
-  return <details className="rs-expand rs-buff">
-    <summary className="rs-grid">
-      <span title={label + ' · #' + buff.id}><ChevronRight /><SourceIcon entry={buff} /><span>{label}</span></span>
-      <span>{buff.triggers || '—'}</span>
-      <span>{buff.incomplete && '≈'}{buff.seconds.toFixed(1)} s</span>
-      <b>{buff.observed ? fmt(buff.observed.rise) : '—'}
-        {buff.observed && <small>{en ? 'Passive/other ' : '自然及其他 '}{fmt(buff.observed.unattributed)}</small>}
-      </b>
-    </summary>
-    {buff.spans.map((span, i) =>
-      <div className="rs-window" key={i}>
-        <TimeLink time={span.first} seek={seek} follow={actor} />
-        <span>– {clock(span.last, true)}</span>
-        <span data-raw="name">{r.name(span.begin.src)}</span>
-        {(span.missingStart || span.missingEnd) && <span>{en ? 'Partial window' : '起止不全'}</span>}
-      </div>)}
-    {buff.observed && <p className="rs-note">{en
-      ? `Samples cover ${buff.observed.seconds.toFixed(1)}s. Logged gains account for up to ${fmt(buff.observed.rise - buff.observed.unattributed)} of the observed rises. The rest can include passive regen.`
-      : `采样覆盖 ${buff.observed.seconds.toFixed(1)} 秒。已扣除与日志回蓝重叠的 ${fmt(buff.observed.rise - buff.observed.unattributed)} 点。未归因部分仍含自然回复。`}</p>}
-    {buff.estimate && <p className="rs-note">{en
-      ? 'Additional Spirit regen before overflow, estimated from starting Spirit and casting vs. idle time'
-      : '按开战精神和施法状态估算的额外回蓝，未扣溢出'} · ≈{buff.estimate.map(fmt).join('–')}</p>}
-  </details>
-}
-
-export function ManaPanel({ f, r, seek, demo, hidden, initial, back }: ReportProps & {
-  demo: boolean; hidden: boolean; initial?: string; back?: () => void
+/** 补给与回蓝 · 回蓝: who gained how much from what, then one member in time. */
+export function ManaPanel({ f, r, seek, demo, hidden, initial, open, back }: ReportProps & {
+  demo: boolean; hidden: boolean; initial?: string
+  open: (page: 'supplies' | 'mana') => void; back?: () => void
 }) {
   const en = language()
   const report = useMemo(() => manaReport(f), [f])
   const [who, choose] = useState(initial || f.recorder)
   const [spell, filter] = useState(0)
+  const [healing, heal] = useState(healersOnly)
+  const { names, who: written, payload, state, copy } = useManaCopy(f, r, report, demo, hidden)
   const ranks = useMemo(() => manaRanking(report, spell), [report, spell])
-  const chosen = who ? r.actors.get(who) : undefined
-  const row = chosen ? report.members.find(m => m.actor.id === chosen.id) : ranks[0]?.member
-  const outside = !!spell && !!row && !row.sources.some(s => s.id === spell)
+  // Whoever healed more than he hit, as in a report without names.
+  const healers = useMemo(() => {
+    const { rows } = summarize(f)
+    return ranks.filter(({ member }) => {
+      const row = rows.get(member.actor.id)
+      return !!row && row.heal > row.damage
+    })
+  }, [f, ranks])
+  const mixed = healers.length > 0 && healers.length < ranks.length
+  const listed = healing && mixed ? healers : ranks
   const total = report.sources.find((s) => s.id === spell) ?? report
-  return <div className="rs-report rs-mana">
-    <div className="rs-head">
-      {back && <button onClick={back}><ArrowLeft />{en ? 'Back to player' : '返回成员'}</button>}
-      <h2><Droplets />{en ? 'Mana gains' : '回蓝排行'}</h2>
-      {!!report.sources.length && <div className="rs-mana-total">
-        <strong>{fmt(total.amount)}</strong>
-        <span>{en ? 'Overflow' : '溢出'} {fmt(total.waste)}</span>
+  // Only a member asked for by name is shown without a row of his own.
+  const without = who && who === initial && !report.members.some((m) => m.actor.id === who)
+    ? r.actors.get(who) : undefined
+  const row = without ? undefined : (listed.find((m) => m.member.actor.id === who) ?? listed[0])?.member
+  const transferable = report.members.some((m) => m.sources.length || m.buffs.length)
+  const note = !!report.members.length && !report.sources.length
+    ? en ? 'No explicit mana gains were logged' : '未记录到直接回蓝事件'
+    : transferable && !payload && (en ? 'Too large for the addon. Use the CSV.' : '本场超出插件容量，可导出 CSV')
+  return <div className="mana-page">
+    <div className="resource-bar">
+      {back && <button className="resource-back" onClick={back}><ArrowLeft />{en ? 'Back to player' : '返回成员'}</button>}
+      <ResourceSwitch page="mana" open={open} />
+      {!!report.sources.length && <p>
+        {manaTerms.gained[+en]} <strong>{fmt(total.amount)}</strong>
+        <span>{manaTerms.waste[+en]} <b>{fmt(total.waste)}</b></span>
+      </p>}
+      {!!report.members.length && <div className="resource-export">
+        <KeepNames {...names} en={en} />
+        <button onClick={() => downloadCsv(csvName(en ? 'Mana' : '回蓝', f, names.keep), manaTable(written, report))}>
+          <Download />CSV
+        </button>
+        {transferable && <button className="primary" disabled={!payload} onClick={copy}>
+          <Copy />{en ? 'Copy to addon' : '复制到插件'}
+        </button>}
       </div>}
-      {!!report.sources.length && <select aria-label={en ? 'Rank by mana source' : '按回蓝来源排行'}
-        value={spell} onChange={(e) => filter(+e.target.value)}>
-        <option value={0}>{en ? 'All sources' : '全部回蓝来源'}</option>
-        {report.sources.map((s) => <option key={s.id} value={s.id}>
-          {manaName(s)} · {fmt(s.amount)}
-        </option>)}
-      </select>}
-      {!!report.members.length && <ManaCopy key={currentLocale()} {...{ f, r, demo, hidden, report }} />}
     </div>
+    {(!!report.sources.length || note || state) && <div className="resource-bar">
+      {!!report.sources.length && <SourceFilter report={report} spell={spell} choose={filter} />}
+      <p role="status">
+        {note || (!!state && <>
+          {state === 'copied' && <Check />}
+          <span>
+            {state === 'manual'
+              ? en ? 'Copy the text below' : '请复制下方文字'
+              : names.keep
+                ? en ? 'Copied with names' : '已复制，含姓名'
+                : en ? 'Copied without names' : '已复制，不含姓名'}
+            {en ? ' · After combat, paste it in ' : ' · 脱战后在游戏里输入 '}
+            <b>/fl mana team</b>
+            {!en && ' 粘贴'}
+          </span>
+        </>)}
+      </p>
+      {state === 'manual' && <textarea readOnly aria-label={en ? 'Mana data for the addon' : '插件回蓝数据'}
+        value={payload} onFocus={(e) => e.currentTarget.select()} onClick={(e) => e.currentTarget.select()} />}
+    </div>}
     {!report.tracked ? <p className="rs-empty">{en
-      ? 'This older report has no mana details. Reimport the original combat log.'
-      : '旧战报未保存回蓝明细，请重新导入原始战斗日志。'}</p> : !row && chosen ? <section className="rs-card rs-details">
-        <div className="rs-title"><h3><Person r={r} actor={chosen} /></h3>
-          {chosen.id === f.recorder && <span>{en ? 'Recorder' : '记录者'}</span>}
-          {!!ranks.length && <button onClick={() => choose(undefined)}>{en ? 'View team' : '查看团队'}</button>}
-        </div>
-        <p className="rs-note">{en ? 'No mana gains were recorded for this player.' :
-          chosen.id === f.recorder ? '本场未记录到你的回蓝。' : '本场未记录到这名成员的回蓝。'}</p>
-      </section> : !row ? <p className="rs-empty">{en
-      ? 'No mana gains or relevant buffs were recorded in this fight.'
-      : '本场未记录到回蓝事件或相关增益。'}</p> : <>
-      <div className="rs-columns">
-        <section className="rs-card">
-          <div className="rs-labels rs-left"><span>{en ? 'Recipient' : '获得法力的成员'}</span><span>{en ? 'Gained' : '实际回蓝'}</span><span>{en ? 'Overflow' : '溢出'}</span></div>
-          <div className="rs-rows">
-            {ranks.map(({ member, amount, waste }, i) => {
-              const measured = !!member.sources.length
-              return <Rank key={member.actor.id} index={measured ? i + 1 : undefined}
-                amount={measured ? amount : undefined} total={ranks[0].amount} color={barColor(member.actor)}
-                active={row === member} choose={() => choose(member.actor.id)} note={measured ? fmt(waste) : '—'}>
-                <Person r={r} actor={member.actor} />
-              </Rank>
-            })}
-          </div>
-        </section>
-        <section className="rs-card rs-details" key={row.actor.id}>
-          <div className="rs-title">
-            <h3><Person r={r} actor={row.actor} /></h3>
-            {row.actor.id === f.recorder && <span>{en ? 'Recorder' : '记录者'}</span>}
-            {outside && <span>{en ? 'No gains from this source · showing all sources' : '未获得该来源的回蓝，以下为全场明细'}</span>}
-            <span>{en ? 'Logged gains' : '有效回蓝'} <b>{row.sources.length ? fmt(row.amount) : '—'}</b></span>
-            <span>{en ? 'Overflow' : '溢出'} <b>{row.sources.length ? fmt(row.waste) : '—'}</b></span>
-          </div>
-          {row.observed && <div className="rs-facts rs-observed">
-            <span>{en ? 'Total observed rises' : '法力回升总计'} <b>{fmt(row.observed.rise)}</b></span>
-            <span>{en ? 'Passive & other' : '自然回蓝及其他'} <b>{fmt(row.observed.unattributed)}</b></span>
-            <span>{en ? 'Sampled' : '采样覆盖'} {row.observed.seconds.toFixed(1)} s</span>
-          </div>}
-          <ManaCurve f={f} row={row} spell={outside ? 0 : spell} seek={seek} />
-          {!!row.sources.length && <>
-            <div className="rs-grid rs-labels">
-              <span>{en ? 'Mana source' : '回蓝来源'}</span><span>{en ? 'Gains' : '次数'}</span>
-              <span>{en ? 'Gained' : '实际回蓝'}</span><span>{en ? 'Overflow' : '溢出'}</span>
-            </div>
-            {row.sources.map((s) => <ManaDetail key={s.id} entry={s} actor={row.actor} r={r} seek={seek} highlight={spell === s.id} />)}
-          </>}
-          {!!row.buffs.length && <>
-            <div className="rs-grid rs-labels rs-buff">
-              <span>{en ? 'Buffs · excluded' : '增益 · 不计入排行'}</span><span>{en ? 'Starts' : '次数'}</span>
-              <span>{en ? 'Uptime' : '持续'}</span><span>{en ? 'Rises' : '期间回升'}</span>
-            </div>
-            {row.buffs.map((b) => <BuffDetail key={b.id} buff={b} actor={row.actor} r={r} seek={seek} />)}
-            <p className="rs-note">{en
-              ? 'Buff windows can include other gains. A dash means insufficient data. Expand for timing and Spirit estimates.'
-              : '增益期间可能同时有其他回复。横线表示数据不足。展开查看时间和精神回蓝估算。'}</p>
-          </>}
-          {!!row.gear.length && <div className="rs-gear">
-            <h4>
-              {en
-                ? `Opening gear · +${row.gear.reduce((n, g) => n + g.mp5, 0)} MP5`
-                : `开战装备 · 共 +${row.gear.reduce((n, g) => n + g.mp5, 0)} 每 5 秒回蓝`}
-            </h4>
-            {row.gear.map((g) => <div key={g.slot} title={'#' + g.id}>
-              {gameIcon(g.icon) ? <img alt="" src={gameIcon(g.icon)} /> : g.slot >= 15 ? <Sword /> : <Gem />}
-              <span>{manaGearName(g, en)}</span><b>+{g.mp5}</b>
-            </div>)}
-            <p className="rs-note">{en ? 'Item, enchant and oil stats only. The log does not separate passive regen by item.'
-              : '含装备、附魔与法力之油属性。日志未逐件拆分被动回蓝，不计入有效回蓝排行。'}</p>
-          </div>}
-          {row.observed && <p className="rs-note">{en
-            ? 'Passive & other excludes logged gains in each sample interval. It can include passive regen and misses gains offset by spending. Keep it separate from logged gains.'
-            : '「自然回蓝及其他」已逐段扣除同期日志回蓝，仍含精神/装备回蓝，耗蓝也会抵消部分回升；法力回升总计与有效回蓝不能相加。'}</p>}
-        </section>
-      </div>
-      <p className="rs-note">{en
-        ? 'Only recorded mana gains count. Passive regeneration and overflow are excluded. Expand a source to replay each gain.'
-        : '按日志记录的实际回蓝排序，不含自然回复和溢出。展开来源可逐次查看，点击时间跳转回放。'}</p>
-    </>}
+      ? 'Import the original log again for mana details.'
+      : '旧战报没有回蓝明细，请重新导入原始日志。'}</p>
+    : !row && !without ? <p className="rs-empty">{en
+      ? 'No mana gains, buffs or samples in this fight.'
+      : '本场没有回蓝记录、相关增益或蓝量采样。'}</p>
+    : <div className="mana-columns">
+      {!!listed.length && <ManaTeam {...{ r, report, spell, selected: row, choose }} rows={listed}
+        healers={mixed ? healing : undefined} heal={(on) => heal((healersOnly = on))} />}
+      {row ? <MemberMana key={row.actor.id} {...{ f, r, row, spell, seek }} />
+      : <section className="mana-card mana-member">
+        <header><h3><Person r={r} actor={without!} /></h3></header>
+        <p className="mana-none">{en ? 'No mana was recorded for this player.' : '本场没有这名成员的蓝量记录。'}</p>
+      </section>}
+    </div>}
   </div>
 }

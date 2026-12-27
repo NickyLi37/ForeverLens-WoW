@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { guideFor } from '../src/guidebook.ts'
+import { roster } from '../src/analysis.ts'
+import { guideFor, guides } from '../src/guidebook.ts'
 import { preferences } from '../src/locale.ts'
 import {
   adviceCard,
@@ -8,11 +9,12 @@ import {
   adviceSources,
   adviceText,
   cardFor,
+  meleeNote,
   ruleCard,
   type Cause,
   type Finding,
 } from '../src/reviewRules.ts'
-import type { EventKind, Fight, LogEvent } from '../src/model.ts'
+import type { Actor, EventKind, Fight, LogEvent } from '../src/model.ts'
 
 const log = (t: number, kind: EventKind, spellId: number, spell = 'Test ' + spellId): LogEvent => ({
   t,
@@ -196,8 +198,75 @@ test('致命一击按同一张卡给建议，只有两条判读说明保留在�
   ])
   assert.equal(adviceCard(stale, fight(3339)), undefined)
   const melee = killedBy(0, '近战攻击')
-  assert.match(adviceFor(melee, fight(3339), false), /换坦/)
+  assert.equal(adviceFor(melee, fight(3339), false), '')
   assert.equal(adviceCard(melee, fight(3339)), undefined)
+})
+
+test('图鉴里有技能卡的致命一击，每一个都引用那张卡的应对', () => {
+  let cards = 0
+  for (const [encounter, guide] of Object.entries(guides))
+    for (const m of guide.mechanics ?? [])
+      for (const spell of m.ids ?? []) {
+        // Two notes on how to read the death, and the fire for whoever is not branded.
+        if ([1293002, 1289435, 1313148].includes(spell)) continue
+        const issue = killedBy(spell)
+        const where = m.name[1] + ' #' + spell + ' @' + encounter
+        assert.equal(adviceFor(issue, fight(+encounter), false), m.how[0], where)
+        assert.equal(adviceFor(issue, fight(+encounter), true), m.how[1], where)
+        assert.deepEqual(adviceCard(issue, fight(+encounter))?.name, m.name, where)
+        cards++
+      }
+  assert.ok(cards > 200, cards + ' cards')
+})
+
+test('死于近战写明首领从何时起攻击他、此前攻击谁、身上还有几层换坦减益', () => {
+  const actor = (id: string, name: string, kind: Actor['kind']): Actor => ({
+    id, name, kind, samples: [],
+  })
+  const swing = (t: number, dst: string, kind: EventKind = 'damage'): LogEvent => ({
+    ...log(t, kind, 0, '近战攻击'), dst, spellId: undefined,
+  })
+  const bite = (t: number, dst: string, extra?: string): LogEvent => ({
+    ...log(t, 'debuff', 1263129, '恶毒之咬'), dst, extra, aura: 'debuff', amount: undefined,
+  })
+  const died = (t: number, dst: string): LogEvent => ({ ...log(t, 'death', 0, '死亡'), dst })
+  const line = (events: LogEvent[], en = false) => {
+    const f = {
+      ...fight(3345),
+      actors: [
+        actor('boss', '加拉里斯', 'boss'), actor('a', '甲', 'player'), actor('b', '乙', 'player'),
+      ],
+      events,
+    }
+    const issue = finding('death', events.at(-1)!, events.filter((e) => e.dst === 'a').slice(-3, -1))
+    return meleeNote(issue, f, roster(f, false), en)
+  }
+  // The tanks traded. A dodge counts as well as a hit, and the stacks are those at the last hit.
+  const traded = [
+    swing(5, 'b'), bite(20, 'a'), swing(30.2, 'a', 'miss'), swing(33, 'a'),
+    bite(40, 'a', '2 层'), swing(41, 'a'), died(41.3, 'a'),
+  ]
+  assert.equal(line(traded), '加拉里斯 00:30 起攻击 甲，此前攻击 乙。阵亡时身上还有「恶毒之咬」2 层。')
+  assert.equal(
+    line(traded, true),
+    '加拉里斯 had been on 甲 since 00:30, on 乙 before that. 甲 still carried Vicious Bite ×2.',
+  )
+  // The other tank fell first.
+  const fell = [swing(5, 'b'), swing(50, 'b'), died(50.4, 'b'), swing(52, 'a'), died(52.1, 'a')]
+  assert.equal(line(fell), '乙 00:50 阵亡后，加拉里斯 00:52 起攻击 甲。')
+  assert.equal(line(fell, true), '加拉里斯 turned to 甲 at 00:52, after 乙 died at 00:50.')
+  // Whoever died after the trade has nothing to do with it. A bite that is over is not named.
+  assert.equal(
+    line([
+      swing(5, 'b'), bite(6, 'a'), { ...bite(26, 'a'), kind: 'remove' }, swing(30, 'a'),
+      died(35, 'b'), swing(60, 'a'), died(60.2, 'a'),
+    ]),
+    '加拉里斯 00:30 起攻击 甲，此前攻击 乙。',
+  )
+  assert.equal(line([swing(3, 'a'), swing(5, 'a'), died(5.1, 'a')]), '加拉里斯 00:03 起攻击 甲。')
+  // Any other last hit has its own card or nothing to say.
+  assert.equal(line([swing(3, 'a'), { ...log(5, 'damage', 1263086), dst: 'a' }, died(5.1, 'a')]), '')
+  assert.equal(line([swing(3, 'a'), died(9, 'a')]), '')
 })
 
 test('别名指向同一机制的技能卡；没有卡的遭遇保留本地建议且不显示出处', () => {

@@ -55,6 +55,14 @@ local labels = {
     [12051]=T("唤醒","Evocation"), [20353]=T("智慧审判","Judgement of Wisdom"),
     [25894]=T("强效智慧祝福","Greater Blessing of Wisdom"), [19854]=T("智慧祝福","Blessing of Wisdom"),
 }
+-- One word for a whole kind, where the name of the item has no room. Also returns true for such a
+-- word: it is ours and stays whole, while a name of the game may be cut.
+local kinds = {potion=T("药水","Potion"), rune=T("符文","Rune"), gem=T("法力宝石","Mana gem"), plant=T("草药","Herb")}
+function M.short(row)
+    local item = items[row.id]
+    if item then return kinds[item[4] or "potion"], true end
+    return labels[row.id] or M.label(row, {})
+end
 function M.label(row, fight)
     if row.items then return T("开战装备 · 每 5 秒回蓝","Opening gear · MP5") end
     if row.mp5 then return F.text(call(C_Item and C_Item.GetItemNameByID,row.id)) or ("#"..row.id) end
@@ -74,7 +82,7 @@ function M.icon(id, gear)
 end
 function M.forReport(s)
     if not s then return end
-    if s.demo then return s.personal and s.personal[1] end
+    if s.demo then return s.personal end
     local record = s.id and F.results[s.id]
     for _,fight in ipairs(M.fights) do
         if (s.personal and fight == s.personal) or (record and fight.record == record) or (s.retry and fight == s.retry.personal) then
@@ -82,14 +90,15 @@ function M.forReport(s)
         end
     end
 end
-function M.openReport()
+-- Every way to the mana page. "me" and "team" ask for one half of it. Without a wish the last one
+-- stays, unless the class has no mana. M.auto is true for the player's own half, which records by
+-- itself, and false for the import. While it is nil the page decides by class. A button that calls
+-- this passes itself, which is no wish.
+function M.openReport(half)
     if not F.locked() then M.settle() end
-    if F.demo then F.pages.mana.demoSelf=true
-    else
-        M.selected=M.forReport(F.current) or M.latest
-        M.auto=M.selected~=nil or M.available()
-    end
-    F.show("mana")
+    if half=="team" then M.auto=false elseif half=="me" then M.auto=true
+    elseif M.noMana() then M.auto=nil end
+    F.open("mana")
 end
 
 local function permitted(which,...)
@@ -173,7 +182,23 @@ local function source(p,id)
     end
     return s
 end
+-- A gap in the record: a maximum that changed, items that went at once, or a full table.
+local function gap(p,why,at)
+    p.gaps = p.gaps or {}
+    local last=p.gaps[#p.gaps]
+    -- Two events of one moment are one gap.
+    if last and last.why==why and at-p.start-last.at<1 then return end
+    p.gaps[#p.gaps+1] = {why=why,at=at-p.start}
+end
+-- Past a limit nothing more is taken, so one time says what is missing. What was read stays.
+local function full(p,at)
+    if p.full then return end
+    p.full = at
+    p.level[#p.level+1] = {at=at}
+    gap(p,"full",at)
+end
 local function use(p,id,at,bag)
+    if p.full then return end
     local item,last=items[id],p.last[id]
     -- A cast and a bag notification can arrive in either order. For
     -- consumables the true cooldown is much longer than this window.
@@ -182,17 +207,17 @@ local function use(p,id,at,bag)
         return
     end
     if id==31818 and last and math.abs(at-last.at)<.5 then return end
-    if #p.uses>=512 then p.partial=true;return end
+    if #p.uses>=512 then full(p,at);return end
     local low, high = procs[id],procs[id]
-    if item then
-        low,high=item[2],item[3]
-        if p.stone and not item[4] and high then high=math.ceil(high*1.4) end
-    end
+    if item then low,high=item[2],item[3] end
     if id==18385 then low,high=375,625 end -- Robe of the Archmage
     if id==1312702 then
         local n=maximum()
-        if n and n>0 then low,high=math.floor(n*.2),math.ceil(n*.2) end
+        if n and n>0 then low,high=n/5,n/5 end
     end
+    -- The Alchemist's Stone adds a fifth to potions, says its own text. Runes, plants and gems are none.
+    if low and item and not item[4] and p.stone then low,high=low*6/5,high*6/5 end
+    if low then low,high=math.floor(low),math.ceil(high) end
     local hit={id=id,at=at,life=p.life,bag=bag,low=low,high=high}
     p.uses[#p.uses+1],p.last[id]=hit,hit
 end
@@ -229,21 +254,26 @@ end
 -- Mana events report a resource, not a delta. Read only an ordinary,
 -- public value. One restricted sample invalidates the whole trace.
 local function hidePower(p)
-    p.hidden,p.lastPower,p.changes,p.spending,p.pre=true,nil,{},{},nil
+    p.hidden,p.lastPower,p.held,p.changes,p.level,p.spending,p.pre=true,nil,nil,{},{},{},nil
 end
 local function changeCap(p,now,cap)
     -- A stat buff or a resurrection can change max and current mana in
     -- either event order. Keep the rest of the fight, never the transition.
-    p.max,p.lastPower,p.pre,p.partial,p.hold=cap,nil,{},true,now+.20
+    p.max,p.lastPower,p.pre,p.hold=cap,nil,{},math.max(p.hold or 0,now+.20)
+    gap(p,"max",now)
     for i=#p.changes,1,-1 do
         local c=p.changes[i]
         if c.at<now-.20 or c.life~=p.life then break end
         if c.delta>0 then p.rise=p.rise-c.delta end
         p.changes[i]=nil
     end
+    for i=#p.level,1,-1 do
+        if p.level[i].at<now-.20 then break end
+        p.level[i]=nil
+    end
 end
 local function power(p,now)
-    if p.hidden or p.dead then return end
+    if p.hidden or p.dead or p.full then return end
     local current
     if permitted("ShouldUnitPowerBeSecret","player",0) then current=num(call(UnitPower,"player",0)) end
     local cap=maximum()
@@ -254,13 +284,34 @@ local function power(p,now)
         if transition then p.lastPower=nil else hidePower(p) end
         return
     end
-    if not transition and p.lastPower and current~=p.lastPower then
-        if #p.changes>=4096 then p.partial=true;hidePower(p);return end
-        local delta=current-p.lastPower
-        p.changes[#p.changes+1]={from=p.lastAt,at=now,delta=delta,cap=current==p.max,life=p.life}
-        if delta>0 then p.rise=p.rise+delta end
+    local share = current/cap
+    if transition then p.held={at=now,share=share}
+    else
+        -- Of a transition only its last reading belongs to the curve.
+        if p.held then p.level[#p.level+1],p.held=p.held,nil end
+        if not p.lastPower then p.level[#p.level+1]={at=now,share=share}
+        elseif current~=p.lastPower then
+            local delta,last=current-p.lastPower,p.changes[#p.changes]
+            -- A client that reports every point of regeneration would fill the table.
+            -- Such steps share an entry for half a second, too small for any source here.
+            if delta>0 and delta<=cap*.002 and last and last.delta>0 and last.life==p.life
+                and now-last.from<=.5 and last.delta+delta<=cap*.005 then
+                last.at,last.delta,last.share,last.cap=now,last.delta+delta,share,current==cap
+            elseif #p.changes>=4096 then full(p,now);return
+            else
+                local c={from=p.lastAt,at=now,delta=delta,cap=current==cap,life=p.life,share=share}
+                p.changes[#p.changes+1],p.level[#p.level+1]=c,c
+            end
+            if delta>0 then p.rise=p.rise+delta end
+        end
     end
     p.lastPower,p.lastAt=current,now
+end
+-- What a resurrection gives back is no gain. The client may report it a moment after the player is up.
+local function revive(p,now)
+    p.gone,p.dead=p.gone+now-p.dead,nil
+    p.hold=now+.5
+    power(p,now)
 end
 
 -- Only a fixed, public price read BEFORE this very cast is a candidate
@@ -280,14 +331,14 @@ local function fixedCost(id)
         and num(F.read(entry,"costPercent"))==0 and num(F.read(entry,"requiredAuraID"))==0 then return n end
 end
 local function prepareCast(p,now,id,guid)
-    if p.hidden or p.dead or not guid or not id or items[id] or gearUses[id] or procs[id] or lifeTaps[id] or unmeasured[id] then return end
+    if p.hidden or p.dead or p.full or not guid or not id or items[id] or gearUses[id] or procs[id] or lifeTaps[id] or unmeasured[id] then return end
     -- Keep a few overlapping requests (queue, instant casts). The success
     -- event, never a sent/failed spell by itself, establishes the timestamp.
     p.preIndex=p.preIndex%8+1
     p.pre[p.preIndex]={at=now,id=id,guid=guid,cost=fixedCost(id)}
 end
 local function spending(p,now,id,guid)
-    if p.hidden or p.dead or items[id] or gearUses[id] or procs[id] or lifeTaps[id] or unmeasured[id] or id==23684 or id==29166 or id==12051 then return end
+    if p.hidden or p.dead or p.full or items[id] or gearUses[id] or procs[id] or lifeTaps[id] or unmeasured[id] or id==23684 or id==29166 or id==12051 then return end
     local cost
     if guid then
         for i=1,8 do
@@ -300,55 +351,68 @@ local function spending(p,now,id,guid)
         end
     end
     if cost==0 then return end
-    if #p.spending>=2048 then p.partial=true;hidePower(p);return end
+    if #p.spending>=2048 then full(p,now);return end
     -- Unknown or variable cost still prevents clean attribution.
     p.spending[#p.spending+1]={at=now,cost=cost,life=p.life}
 end
+-- The rise that belongs to a use, and the price of a cast that was settled in the same update.
+-- Without one the third value says why: another gain, a cast, or nothing was read.
 local function netRise(p,u)
-    if p.hidden or not u.low then return end
     for _,other in ipairs(p.uses) do
-        if other~=u and other.life==u.life and math.abs(u.at-other.at)<=.4 then return end
+        if other~=u and other.life==u.life and math.abs(u.at-other.at)<=.4 then return nil,nil,"gain" end
     end
-    local found,charge,debit,castAt
+    local found,fits,charge,debit,castAt
+    local total=0
     for _,change in ipairs(p.changes) do
         if change.life==u.life and math.abs(change.at-u.at)<=.20 then
             if change.delta<0 then
-                if debit then return end
+                if debit then return nil,nil,"cast" end
                 debit=change
             else
-                if found or change.matched or change.delta>u.high then return end
-                found=change
+                -- The rise inside the range of the source, else the largest.
+                local inside=change.delta>=u.low and change.delta<=u.high
+                if not found or inside and not fits or inside==fits and change.delta>found.delta then
+                    found,fits=change,inside
+                end
+                total=total+change.delta
             end
         end
     end
-    if not found then return end
+    if not found then return nil,nil,"none" end
+    -- A tick of regeneration next to the rise proves nothing. A second gain of any size does,
+    -- and a use that only the bags tell of has to stand alone.
+    local rest=total-found.delta
+    if found.matched or found.delta>u.high or rest>math.max(u.low*.1,p.max*.01) or u.bag and rest>0 then
+        return nil,nil,"gain"
+    end
     for _,cast in ipairs(p.spending) do
         if cast.life==u.life and math.abs(cast.at-u.at)<=.4 then
-            if charge or not cast.cost or math.abs(found.at-cast.at)>.20 then return end
+            if charge or not cast.cost or math.abs(found.at-cast.at)>.20 then return nil,nil,"cast" end
             charge,castAt=cast.cost,cast.at
         end
     end
     -- The cooldown start plus a single item loss gives a fallback timestamp
     -- when a public cast is missing. Accept only an isolated, uncapped,
     -- in-range rise. Its association with the item remains inferred.
-    if u.bag and (charge or debit or found.cap or found.delta<u.low) then return end
+    if u.bag and (charge or debit) then return nil,nil,"cast" end
+    if u.bag and (found.cap or not fits) then return nil,nil,"none" end
     if debit then
         -- Two distinct updates: a known cast has already paid its full
         -- cost. The positive update needs no correction, in either order.
         if charge ~= -debit.delta or math.abs(debit.at-castAt)>.20 or
-            (found.delta<u.low and not found.cap) then return end
+            (found.delta<u.low and not found.cap) then return nil,nil,"cast" end
         charge=nil
     elseif charge then
         -- A cost might be settled on a later update. Only show a separate
         -- estimate if the raw rise cannot explain the use, the gap can be
         -- accounted for and neither a cap nor another debit confounds it.
-        if found.cap or found.delta>=u.low or found.delta+charge<u.low or found.delta+charge>u.high then return end
+        if found.cap or found.delta>=u.low or found.delta+charge<u.low or found.delta+charge>u.high then return nil,nil,"cast" end
         for _,change in ipairs(p.changes) do
-            if change.life==u.life and math.abs(change.at-found.at)<=.4 and change.delta<0 then return end
+            if change.life==u.life and math.abs(change.at-found.at)<=.4 and change.delta<0 then return nil,nil,"cast" end
         end
-    elseif found.delta<u.low and not found.cap then return end
+    elseif found.delta<u.low and not found.cap then return nil,nil,"none" end
     found.matched=true
-    return found.delta,charge
+    return found,charge
 end
 -- If two stacks fell on a shared cooldown, trust only a confirmed cast.
 local function ambiguous(p,u)
@@ -361,25 +425,30 @@ local function ambiguous(p,u)
 end
 local function matchChanges(p)
     for _,u in ipairs(p.uses) do
-        if ambiguous(p,u) then p.partial=true
+        if ambiguous(p,u) then gap(p,"twin",u.at)
         else
             local s=source(p,u.id)
             s.count=s.count+1
-            if s.count<=8 then
-                s.times=s.times or {}
-                s.times[s.count]=F.time(u.at-p.start)
-            end
-            if u.bag then s.inferred=true end
+            s.times=s.times or {}
+            s.times[s.count]=u.at-p.start
+            if u.bag then s.inferred=(s.inferred or 0)+1 end
             if u.low then
                 s.low,s.high=(s.low or 0)+u.low,(s.high or 0)+u.high
             else s.unknown=true end
-            local rise,charge=netRise(p,u)
-            if rise then
-                if u.bag then s.inferredNet=true end
-                s.net=(s.net or 0)+rise
-                s.matched=(s.matched or 0)+1
-                if charge then s.charge=(s.charge or 0)+charge end
-                p.matched=p.matched+rise
+            -- "matched" is a number only where a rise could be told to be this source's.
+            if u.low and not p.hidden then
+                local rise,charge,why=netRise(p,u)
+                s.matched=(s.matched or 0)+(rise and 1 or 0)
+                if rise then
+                    if u.bag then s.inferredNet=true end
+                    if rise.cap then s.capped=(s.capped or 0)+1 end
+                    if charge then s.charge=(s.charge or 0)+charge end
+                    s.net=(s.net or 0)+rise.delta
+                    p.matched=p.matched+rise.delta
+                else
+                    s.missed=s.missed or {}
+                    s.missed[#s.missed+1]={at=u.at-p.start,why=why}
+                end
             end
         end
     end
@@ -390,7 +459,7 @@ local function close(p,id,t)
     if w then w.stop=math.min(w.stop,t);p.open[id]=nil end
 end
 local function window(p,id,first,last,seen)
-    if last<=p.start or p.stop and first>=p.stop then return end
+    if p.full or last<=p.start or p.stop and first>=p.stop then return end
     if first<=p.start and (id==23684 or id==1299796) then p.spirit=nil end
     -- A surviving aura can become readable again after combat. Do not
     -- reopen a window that was already closed at death or a channel stop.
@@ -400,19 +469,30 @@ local function window(p,id,first,last,seen)
         if seen then old.first,old.stop,old.seen=first,last,true end
         return
     end
-    if #p.windows>=200 then p.partial=true;return end
+    if #p.windows>=200 then full(p,math.max(first,p.start));return end
     close(p,id,first)
     local w={id=id,first=first,stop=last,seen=seen}
     p.open[id]=w
     p.windows[#p.windows+1]=w
+    return w
 end
 local function readBuffs(p,now)
     if not C_UnitAuras then return end
     for id in pairs(buffs) do
         local first, last=aura(id)
+        local w=p.open[id]
         if first and first<=now+.1 and last>now then
             window(p,id,first,last,true)
-        elseif first==false and p.open[id] and p.open[id].seen then close(p,id,now) end
+        elseif first==false and w then
+            if w.seen then close(p,id,now)
+            elseif w.guess and now>=w.first+.5 and now<w.stop then
+                -- The cast named no target. A readable aura that is not there went to somebody else.
+                p.open[id]=nil
+                for i,other in ipairs(p.windows) do
+                    if other==w then table.remove(p.windows,i);break end
+                end
+            end
+        end
     end
 end
 local function spiritRate(n) return math.min(n/4,6.25+n/8) end
@@ -423,11 +503,10 @@ local function windows(p)
         if w.id~=1299796 and b>a then
             local s, seconds=source(p,w.id),b-a
             s.seconds=(s.seconds or 0)+seconds
-            if w.first>=p.start-.05 then
-                s.count=s.count+1
-                s.first=s.first or F.time(math.max(0,w.first-p.start))
-            end
-            if not w.seen then s.expected=true
+            s.spans=s.spans or {}
+            s.spans[#s.spans+1]={from=a-p.start,length=seconds}
+            if w.first>=p.start-.05 then s.count=s.count+1 end
+            if not w.seen then s.expected,s.guess=true,s.guess or w.guess
             elseif not p.hidden then
                 -- These rises can include other effects. Never add an
                 -- uptime window to the source rows or to the total again.
@@ -458,8 +537,11 @@ local function windows(p)
             end
         end
     end
+    local alive=p.stop-p.start-p.gone-(p.dead and p.stop-p.dead or 0)
     for id,s in pairs(p.sources) do
-        if s.overlap then s.low,s.high=nil,nil
+        -- What was up nearly all the time saw every rise of the fight. That is no figure of its own.
+        if s.seconds and s.seconds>=alive*.8 then s.steady,s.during,s.duringOther=true,nil,nil end
+        if s.overlap or s.guess then s.low,s.high=nil,nil
         elseif s.seconds and p.spirit and (id==29166 or id==23684) then
             local normal=spiritRate(p.spirit)
             if id==29166 then
@@ -471,16 +553,57 @@ local function windows(p)
     end
 end
 
+-- The curve and its three figures: how low the bar went and when, where it stood at the end,
+-- and for how long it was below a fifth. A reading holds until the next one.
+local function trace(p,report)
+    local level,low=p.level,nil
+    if p.held then level[#level+1]=p.held end
+    report.under=0
+    for i,r in ipairs(level) do
+        if r.share then
+            if not low or r.share<low.share then low=r end
+            if r.share<.2 then report.under=report.under+(level[i+1] and level[i+1].at or p.stop)-r.at end
+            if not p.full then report.last=r.share end
+        end
+    end
+    if not low then return end
+    report.low,report.lowAt=low.share,low.at-p.start
+    -- The page draws level runs. A new one begins with each step of the clock and with a rise
+    -- worth seeing. The lowest reading always has its own. Readings that come in pairs need two
+    -- runs a step, so the step grows until the page has room for all of them.
+    local step=math.max(report.duration,1)/130
+    repeat
+        local runs,jumps,kept,late={},0,nil,nil
+        local function keep(r)
+            kept=r
+            runs[#runs+1]={at=r.at-p.start,share=r.share}
+        end
+        for _,r in ipairs(level) do
+            if late and (r.at-late.at>=step or not r.share) then keep(late) end
+            late=nil
+            local jump=kept and kept.share and r.share and r.share-kept.share>=.03 and jumps<40
+            if not kept or not kept.share or not r.share or r==low or jump or r.at-kept.at>=step then
+                if jump then jumps=jumps+1 end
+                keep(r)
+            else late=r end
+        end
+        if late then keep(late) end
+        report.level,step=runs,step*1.25
+    until #runs<=180 or step>report.duration
+end
+
 local function publish(p)
     matchChanges(p)
     windows(p)
     -- Show an equipped source without claiming any unobserved procs.
     if p.set then source(p,450554) end
     if p.dragon then source(p,23684) end
-    local report={name=p.name, encounter=p.encounter, clock=p.clock, result=p.result,
-        duration=p.stop-p.start, rows={}, set=p.set, hidden=p.hidden, partial=p.partial}
-    if not p.hidden and #p.changes>0 then
-        report.rise,report.other=p.rise,p.rise-p.matched
+    local report={name=p.name, encounter=p.encounter, clock=p.clock, result=p.result, duration=p.stop-p.start,
+        rows={}, set=p.set, hidden=p.hidden, gaps=p.gaps, deaths=p.deaths, fallen=p.dead~=nil}
+    if p.gaps then table.sort(p.gaps,function(a,b) return a.at<b.at end) end
+    if not p.hidden then
+        trace(p,report)
+        if #p.changes>0 or report.low and not p.gaps then report.rise,report.other=p.rise,p.rise-p.matched end
     end
     for _,s in pairs(p.sources) do
         if s.unknown then s.low,s.high=nil,nil end
@@ -506,14 +629,15 @@ local function publish(p)
     end)
     table.insert(M.fights,1,report)
     M.fights[41]=nil
-    M.latest, M.selected = report,report
+    M.latest=report
     -- Remember the exact end event for the glance card, never match by
     -- translated name, clock, meter order or a later combat session.
     if p.outcome then
         p.outcome.personal=report
         report.record=p.outcome.record
     end
-    M.auto=true
+    -- A new record is what the page is opened for next.
+    M.auto=nil
 end
 
 local watched={"UNIT_SPELLCAST_SENT","UNIT_SPELLCAST_SUCCEEDED","UNIT_SPELLCAST_CHANNEL_STOP",
@@ -536,9 +660,10 @@ function M.begin(encounter)
     if pending then publish(pending);pending=nil end
     if not encounter or not encounter.encounter or not M.available() then return end
     local now=encounter.started
-    local p={start=now, encounter=encounter.encounter, name=encounter.name, clock=F.text(call(date,"%H:%M:%S")),
-        life=1, rise=0, matched=0, pre={}, preIndex=0, spending={},
+    local p={start=now, encounter=encounter.encounter, name=encounter.name, clock=F.text(call(date,"%H:%M")),
+        life=1, gone=0, rise=0, matched=0, pre={}, preIndex=0, spending={}, level={}, deaths={},
         max=maximum(), bags={}, losses={}, uses={}, last={}, seen={}, seenCount=0, sources={}, changes={}, windows={}, open={}}
+    if call(UnitIsDeadOrGhost,"player")==true then p.dead=now end
     p.set,p.dragon,p.stone,p.passives=equipped()
     p.spirit=spirit()
     if not p.spirit and baseline and now-baseline.time<=120 then p.spirit=baseline.value end
@@ -558,10 +683,10 @@ function M.finish(outcome)
     p.stop,p.result,p.outcome=outcome.finished,outcome.result,outcome
     power(p,p.stop)
     bags(p,p.stop)
-    -- The client can send a start/end pair on the same frame. A real
+    -- An empty reset looks like a pull that ended at once. A real
     -- segment, a cast, an item, a power change or a death keeps a short
     -- attempt. Existing gear and pre-pull buffs alone are not activity.
-    if outcome.result=="wipe" and outcome.duration<=.05 and not outcome.segment
+    if outcome.result=="wipe" and outcome.duration<=F.instant and not outcome.segment
         and not p.acted and not p.death and #p.uses==0 and #p.changes==0 then
         return false
     end
@@ -591,15 +716,17 @@ events:SetScript("OnEvent",function(_,event,unit,a,b,c)
     if event=="BAG_UPDATE_DELAYED" then bags(p,now);return end
     if event=="BAG_UPDATE_COOLDOWN" then cooldowns(p,now);return end
     if event=="PLAYER_DEAD" then
+        if p.dead then return end
         for id in pairs(p.open) do close(p,id,now) end
-        p.innervates,p.death,p.dead,p.lastPower=nil,now,true,nil
+        if p.held then p.level[#p.level+1]=p.held end
+        -- An entry without a share ends the curve until the next reading.
+        p.level[#p.level+1]={at=now}
+        p.deaths[#p.deaths+1]=now-p.start
+        p.innervates,p.death,p.dead,p.lastPower,p.held=nil,now,now,nil,nil
         p.pre,p.life={},p.life+1
         return
     elseif event=="PLAYER_ALIVE" or event=="PLAYER_UNGHOST" then
-        if p.dead and call(UnitIsDeadOrGhost,"player")==false then
-            p.dead=nil
-            power(p,now)
-        end
+        if p.dead and call(UnitIsDeadOrGhost,"player")==false then revive(p,now) end
         return
     end
     if plain(unit)~="player" then return end
@@ -622,7 +749,7 @@ events:SetScript("OnEvent",function(_,event,unit,a,b,c)
                 or target == F.text(call(GetUnitName,"player",true))) then
                 p.innervates = p.innervates or {}
                 p.innervateIndex = (p.innervateIndex or 0) % 4 + 1
-                p.innervates[p.innervateIndex] = {guid=guid, at=now}
+                p.innervates[p.innervateIndex] = {guid=guid, at=now, guess=target==nil}
             end
         end
     elseif event=="UNIT_SPELLCAST_CHANNEL_STOP" then
@@ -636,7 +763,7 @@ events:SetScript("OnEvent",function(_,event,unit,a,b,c)
         if guid then
             local key=guid..":"..id
             if p.seen[key] then return end
-            if p.seenCount>=768 then p.partial=true;return end
+            if p.seenCount>=768 then full(p,now);return end
             p.seen[key],p.seenCount=true,p.seenCount+1
         end
         if lifeTaps[id] then use(p,31818,now)
@@ -647,7 +774,8 @@ events:SetScript("OnEvent",function(_,event,unit,a,b,c)
                 for i=1,4 do
                     local sent = p.innervates[i]
                     if sent and sent.guid==guid and now-sent.at<=3 then
-                        window(p,id,now,now+20)
+                        local w=window(p,id,now,now+20)
+                        if w then w.guess=sent.guess end
                         p.innervates[i]=nil
                         break
                     end

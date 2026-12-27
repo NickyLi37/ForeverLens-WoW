@@ -111,6 +111,32 @@ test('阵亡标记在后续存活采样时解除，兼容未记录施法的自�
   assert.equal(defeated(deaths, a, 6), true)
   assert.equal(defeated(deaths, a, 0.9), false)
 })
+test('救赎之魂期间的满血不算复活：到日志的第二次标记为止，没有标记时最多 15.5 秒', () => {
+  const f = demo(),
+    a = f.actors[0]
+  const downs = (death: { loggedAt?: number }, cast?: number) => {
+    f.events = [
+      { src: '', dst: a.id, kind: 'death', t: 10, spell: '死亡', ...death },
+      ...(cast ? [{ src: '', dst: a.id, kind: 'resurrect' as const, t: cast, spell: '复活' }] : []),
+    ]
+    return deathTimeline(f).get(a.id)
+  }
+  a.samples = [sample(9, 0, 0), sample(12, 0, 0, 100), sample(24, 0, 0, 100), sample(40, 0, 0, 30)]
+  a.spec = 1487
+  assert.deepEqual(downs({ loggedAt: 25 }), [{ t: 10, back: 40 }])
+  assert.deepEqual(downs({}), [{ t: 10, back: 40 }])
+  // Cancelled early, or no spirit at all: the log says so.
+  assert.deepEqual(downs({ loggedAt: 13 }), [{ t: 10, back: 24 }])
+  assert.deepEqual(downs({}, 11), [{ t: 10, back: 12 }])
+  assert.equal(defeated(deathTimeline(f), a, 11.9), true)
+  assert.equal(defeated(deathTimeline(f), a, 12), false)
+  // Nobody else gets up as a spirit.
+  a.spec = 1482
+  assert.deepEqual(downs({}), [{ t: 10, back: 12 }])
+  // Without a single sample the cast is all there is.
+  a.samples = []
+  assert.deepEqual([downs({}, 30), downs({})], [[{ t: 10, back: 30 }], [{ t: 10, back: Infinity }]])
+})
 test('回放阵亡从 6 秒前播放并跟随队员，没有坐标的队员和首领不锁定镜头', () => {
   const f = demo(),
     member = f.actors.find((a) => a.kind === 'player')!,

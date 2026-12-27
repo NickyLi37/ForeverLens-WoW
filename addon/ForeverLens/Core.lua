@@ -60,8 +60,12 @@ function F.call(fn, ...)
     if ok then return plain(value) end
     return nil
 end
+function F.gold(text) return "|cfff4c47a" .. text .. "|r" end
+-- What opens the window. Another addon can take /fl away, but not /flens. See F.checkSlash.
+F.slash = "/fl"
+function F.typed(text) return (text:gsub("/fl%f[%W]", F.slash)) end
 function F.say(text)
-    print("|cfff4c47a" .. F.title .. "|r  " .. text)
+    print(F.gold(F.title) .. "  " .. F.typed(text))
 end
 function F.time(seconds)
     if not seconds then return "—" end
@@ -69,15 +73,18 @@ function F.time(seconds)
 end
 function F.fmt(n)
     if not n then return "—" end
-    if n >= 1000000 then return string.format("%.2fM", n / 1000000) end
+    -- 999,950 would be written as 1000.0k.
+    if n >= 999950 then return string.format("%.2fM", n / 1000000) end
     if n >= 10000 then return string.format("%.1fk", n / 1000) end
     -- One decimal below 100. Above it a decimal only makes the column ragged.
     if n > 0 and n < 99.95 and n ~= math.floor(n) then return string.format("%.1f", n) end
-    return tostring(math.floor(n + 0.5))
+    return F.whole(n)
 end
 -- Casts and deaths are counted, never abbreviated and never fractional.
 function F.whole(n)
-    return tostring(math.floor(n + 0.5))
+    local text, count = tostring(math.floor(n + 0.5)), nil
+    repeat text, count = text:gsub("^(%d+)(%d%d%d)", "%1,%2") until count == 0
+    return text
 end
 -- Item tooltip summaries live in LoadOnDemand sub-addons when enabled.
 function F.itemSummary(id)
@@ -103,45 +110,16 @@ local subImpl = {
     ForeverLens_Journal = "journalImpl",
     ForeverLens_BiS = "bisImpl",
 }
+local subTitle = {
+    ForeverLens_Journal = T("首领攻略与掉落图鉴", "Guides & Loot"),
+    ForeverLens_BiS = T("BiS 配装与推荐天赋", "BiS Gear & Talents"),
+}
 F.subAddons = subAddons
-function F.moduleInstalled(key)
-    local name = subAddons[key]
-    if not name then return true end
-    if F[subImpl[name]] then return true end
-    local player = F.text(F.call(UnitName, "player"))
-    if C_AddOns then
-        if C_AddOns.IsAddOnLoaded and F.call(C_AddOns.IsAddOnLoaded, name) then return true end
-        if C_AddOns.DoesAddOnExist and F.call(C_AddOns.DoesAddOnExist, name) == false then return false end
-        if C_AddOns.GetAddOnEnableState then
-            local state = F.number(F.call(C_AddOns.GetAddOnEnableState, name, player))
-            if state ~= nil then return state > 0 end
-        end
-    end
-    if IsAddOnLoaded and F.call(IsAddOnLoaded, name) then return true end
-    if GetAddOnEnableState then
-        local state = F.number(F.call(GetAddOnEnableState, player, name))
-        if state ~= nil then return state > 0 end
-    end
-    local info = C_AddOns and C_AddOns.GetAddOnInfo or GetAddOnInfo
-    if info then
-        local ok, _, _, _, loadable, reason = pcall(info, name)
-        if ok then
-            if F.plain(loadable) == true then return true end
-            reason = F.text(reason)
-            if reason == "DISABLED" or reason == "MISSING" then return false end
-        end
-    end
-    -- An unknown state is not an explicit disable. A direct command
-    -- can still ask the client to load it when no state API is available.
-    return nil
-end
-function F.moduleEnabled(key)
-    if not subAddons[key] then return true end
-    return (F.db and F.db[key] ~= false) and F.moduleInstalled(key) or false
-end
+-- The first file of each writes in here which version it was made for.
+F.built = {}
 -- A partial install can register its entry points even if a data or
 -- pane file is missing. Never switch the current view into a broken page.
-local function moduleReady(name)
+local function complete(name)
     local impl = F[subImpl[name]]
     if not impl then return false end
     if name == "ForeverLens_Journal" then
@@ -155,27 +133,109 @@ local function moduleReady(name)
     end
     return true
 end
-function F.loadModule(key)
+-- What its files left behind, or nil while none of them ran.
+local function loadedState(name)
+    local built = F.built[name]
+    if built and built ~= F.version then return "outdated" end
+    if built and complete(name) then return "ready" end
+    if built or F[subImpl[name]] or F.call(C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded, name) then
+        return "incomplete"
+    end
+end
+-- What the client's AddOns list says about it, or nil when no call answers.
+local function listedState(name)
+    local api = C_AddOns or {}
+    if F.call(api.DoesAddOnExist, name) == false then return "missing" end
+    local ok, _, _, _, loadable, reason = pcall(api.GetAddOnInfo or GetAddOnInfo, name)
+    reason = ok and F.text(reason)
+    if reason == "MISSING" then return "missing" elseif reason == "DISABLED" then return "disabled" end
+    if ok and plain(loadable) == true or reason == "DEMAND_LOADED" then return "ready" end
+    local player = F.text(F.call(UnitName, "player"))
+    local enabled = F.number(F.call(api.GetAddOnEnableState, name, player))
+        or F.number(F.call(GetAddOnEnableState, player, name))
+    if enabled then return enabled > 0 and "ready" or "disabled" end
+end
+-- "ready", "missing" (no folder), "disabled" (not ticked), "outdated" (another version),
+-- "incomplete" (files are missing) or nil when the client does not tell.
+function F.moduleState(key)
+    local name = subAddons[key]
+    if not name then return "ready" end
+    return loadedState(name) or listedState(name)
+end
+-- An unknown state is not an explicit disable. A click can still ask the client to load it.
+function F.moduleInstalled(key)
+    local state = F.moduleState(key)
+    if state then return state ~= "missing" and state ~= "disabled" end
+end
+function F.moduleEnabled(key)
+    return F.db ~= nil and F.db[key] ~= false and F.moduleInstalled(key) ~= false
+end
+-- The name of a sub-addon in the client's AddOns list, where the player has to find it.
+function F.moduleTitle(key)
+    local name = subAddons[key]
+    local title = F.call(C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata, name, "Title")
+    title = type(title) == "string" and F.text((title:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+    return title or subTitle[name]
+end
+-- A folder is only named where it has to be found on the disk.
+local function refusal(key, state, reason)
+    local title, folder = F.moduleTitle(key), subAddons[key]
+    if state == "missing" then
+        return string.format(T("没有安装「%s」（%s）。请把压缩包里的三个文件夹都放进 AddOns，再重启游戏。",
+            "%s (%s) is not installed. Put all three folders of the download into AddOns, then restart the game."), title, folder)
+    elseif state == "incomplete" then
+        return string.format(T("「%s」（%s）缺少文件。请重新安装三个文件夹，再重启游戏。",
+            "%s (%s) has missing files. Install all three folders again, then restart the game."), title, folder)
+    elseif state == "outdated" then
+        return string.format(T("「%s」是 %s 版，主插件是 %s 版。请把三个文件夹一起更新，再重启游戏。",
+            "%s is version %s, the main addon is version %s. Update all three folders together, then restart the game."),
+            title, F.built[folder], F.version)
+    elseif state == "disabled" then
+        return string.format(T("「%s」未启用。请在插件列表中勾选，再重载界面。",
+            "%s is not enabled. Tick it in the AddOns list, then reload the UI."), title)
+    elseif F.locked() then
+        return string.format(T("战斗中不能加载「%s」，脱战后再打开。", "%s cannot load in combat. Open it after the fight."), title)
+    end
+    -- The client has a sentence of its own for most reasons.
+    local why = reason and F.text(_G["ADDON_" .. reason])
+    return string.format(T("无法加载「%s」。", "Could not load %s."), title) .. (why and " " .. why or "")
+end
+function F.moduleNote(key) return refusal(key, F.moduleState(key)) end
+local wanted, loading = {}, false
+function F.loadModule(key, quietly)
     local name = subAddons[key]
     if not name then return true end
-    if moduleReady(name) then return true end
-    local installed = F.moduleInstalled(key)
-    local load = C_AddOns and C_AddOns.LoadAddOn or LoadAddOn
-    local loaded, reason
-    if installed ~= false and type(load) == "function" then
-        local ok, r1, r2 = pcall(load, name)
-        if ok then loaded, reason = F.plain(r1), F.text(r2) end
+    local state, reason = loadedState(name), nil
+    if not state then
+        state = listedState(name)
+        if state ~= "missing" and state ~= "disabled" then
+            -- Some clients return nothing here. What the files left behind tells more than the answer.
+            local ok, _, why = pcall(C_AddOns and C_AddOns.LoadAddOn or LoadAddOn, name)
+            reason = ok and F.text(why)
+            state = loadedState(name) or (reason == "MISSING" or reason == "DISABLED") and reason:lower() or nil
+        end
     end
-    if loaded and moduleReady(name) then return true end
-    if installed == false or reason == "DISABLED" or reason == "MISSING" then
-        F.say(string.format(
-            T("未启用子插件 %s。请在角色选择界面或插件列表中勾选启用后重载界面。",
-              "Sub-addon %s is not enabled. Enable it in the AddOns list and reload the UI."),
-            name))
-    else
-        F.say(string.format(T("无法加载子插件 %s。", "Could not load sub-addon %s."), name))
-    end
+    if state == "ready" then return true end
+    if not state and F.locked() then wanted[name] = key end
+    if not quietly then F.say(refusal(key, state, reason)) end
     return false
+end
+-- A fight can refuse a load, and parsing a book of guides takes a moment. What is likely to be
+-- opened is loaded before the fight, one folder at a time. Without keys the rest is loaded.
+function F.preload(...)
+    for _, key in ipairs({...}) do
+        if F.moduleEnabled(key) and not loadedState(subAddons[key]) then wanted[subAddons[key]] = key end
+    end
+    if loading or not next(wanted) then return end
+    loading = true
+    C_Timer.After(1, function()
+        loading = false
+        local name, key = next(wanted)
+        if not name or F.locked() then return end
+        wanted[name] = nil
+        F.loadModule(key, true)
+        F.preload()
+    end)
 end
 function F.browse(view, boss, zone)
     if not F.db[view] then F.open("settings"); return end
@@ -187,10 +247,10 @@ function F.openJournal(view, boss, zone)
     if not F.loadModule(view) then return end
     return F.journalImpl.openJournal(view, boss, zone)
 end
-function F.openGuide(query, directory)
+function F.openGuide(query)
     if not F.db.guide then F.open("settings"); return end
     if not F.loadModule("guide") then return end
-    return F.journalImpl.openGuide(query, directory)
+    return F.journalImpl.openGuide(query)
 end
 function F.openLoot(query)
     if not F.db.loot then F.open("settings"); return end
@@ -237,10 +297,25 @@ function F.locked()
     return false
 end
 
-function F.setup(db)
+local switches = {auto=true, autoRaid=true, autoParty=true, notify=true, button=true,
+    guide=true, loot=true, best=true, talents=true, hideNames=false, light=false, iconsOnly=false}
+-- F.account holds what the characters of an account share: "seen", whether the introduction was
+-- shown, the choices a new character begins with, "log" while a log of ours runs on without this
+-- addon, and "slash" once it was said that /fl is taken. No fight and no name goes in there.
+function F.setup(db, account)
+    local a, known = {}, type(account) == "table" and account or {}
+    -- Whoever used it before 1.5.1, which began to keep the pulls, knows the addon.
+    a.seen = known.seen == true or type(db) == "table" and db.pulls == nil or nil
+    a.settings = type(known.settings) == "table" and known.settings or nil
+    a.log = type(known.log) == "table" and known.log or nil
+    a.slash = known.slash == true or nil
+    F.account = a
     local d = type(db) == "table" and db or {}
-    for key, default in pairs({auto=true, autoRaid=true, autoParty=true, notify=true, button=true,
-        guide=true, loot=true, best=true, talents=true, hideNames=false, light=false, iconsOnly=false}) do
+    if type(db) ~= "table" and a.settings then
+        for key in pairs(switches) do d[key] = a.settings[key] end
+        d.glance, d.scale = a.settings.glance, a.settings.scale
+    end
+    for key, default in pairs(switches) do
         if type(d[key]) ~= "boolean" then d[key] = default end
     end
     -- 0.13 replaced "open the review after a wipe" with the glance card after every boss.
@@ -256,12 +331,39 @@ function F.setup(db)
         if type(f) == "table" and type(f.id) == "number" and type(f.name) == "string"
             and (f.result == "kill" or f.result == "wipe") and type(f.encounter) == "number" then
             fights[#fights+1] = {id=f.id, name=f.name, result=f.result, encounter=f.encounter, length=F.number(f.length),
-                size=F.number(f.size), at=type(f.at) == "string" and f.at or nil, when=F.number(f.when)}
+                size=F.number(f.size), at=type(f.at) == "string" and f.at or nil, when=F.number(f.when), pull=F.number(f.pull)}
         end
     end
     d.fights = fights
+    d.pulls = F.pulls.load(d.pulls)
     F.db = d
     return d
+end
+-- Which of two addons gets a command they share is up to the client, so ours counts as taken.
+-- Commands move to the hash once one was typed. Others may register theirs as late as at login.
+function F.checkSlash(tell)
+    local hash = type(hash_SlashCmdList) == "table" and hash_SlashCmdList["/FL"]
+    local taken = hash and hash ~= SlashCmdList.FOREVERLENS
+    for key in pairs(SlashCmdList) do
+        local i = 1
+        while not taken and key ~= "FOREVERLENS" and _G["SLASH_" .. key .. i] do
+            taken = tostring(_G["SLASH_" .. key .. i]):lower() == "/fl"
+            i = i+1
+        end
+    end
+    F.slash = "/fl"
+    if taken and tell and F.db.notify and not F.account.slash then
+        F.account.slash = true
+        F.say(T("另一个插件也在用 /fl。本插件请用 /flens 打开。","Another addon uses /fl as well. Open this one with /flens."))
+    end
+    if taken then F.slash = "/flens" end
+end
+-- The choices of the character that logs out last are the ones the next new character gets.
+function F.remember()
+    if not F.db then return end
+    local kept = {glance=F.db.glance, scale=F.db.scale}
+    for key in pairs(switches) do kept[key] = F.db[key] end
+    F.account.settings = kept
 end
 
 -- LoggingCombat shares a quota with /combatlog and other addons. C_ChatInfo
@@ -271,7 +373,7 @@ local lastCheck, generation, waiting, tries = -100, 0, false, 0
 local cached, rich, format, pending, requested, location, left, logScope
 function F.logging() return cached end
 -- /combatlog and other addons use the same switch. Whoever uses it after us owns the log.
-local switching, external, queued = false, false, false
+local switching, external, queued, others = false, false, false, false
 -- Coalesce manual switches and recheck after the client has applied them.
 -- Never call the logging API from its own secure hook or while locked.
 local function queueRead()
@@ -287,41 +389,53 @@ end
 if type(hooksecurefunc) == "function" and type(LoggingCombat) == "function" then
     hooksecurefunc("LoggingCombat", function(...)
         if not switching and select("#", ...) > 0 then
-            F.ownLog, external = nil, true
+            F.ownLog, external, others = nil, true, true
             queueRead()
         end
     end)
 end
+-- The client tells of every switch, also of one that did not come past this hook.
+function F.logSwitched()
+    if switching or not F.db then return end
+    external = true
+    if not F.locked() then queueRead() end
+end
+local function running()
+    if not (C_ChatInfo and C_ChatInfo.IsLoggingCombat) then return end
+    local ok, on, full = pcall(C_ChatInfo.IsLoggingCombat)
+    if ok then return plain(on), plain(full) end
+end
 local function probe(...)
     lastCheck, rich = GetTime(), nil
     local result, advanced
-    if C_ChatInfo and C_ChatInfo.IsLoggingCombat and select("#", ...) == 0 then
-        local ok, on, full = pcall(C_ChatInfo.IsLoggingCombat)
-        if ok then result, advanced = plain(on), plain(full) end
-    end
+    if select("#", ...) == 0 then result, advanced = running() end
     -- A nil argument *disables* logging. Preserve zero arguments for a query.
     if type(result) ~= "boolean" then
         switching = true
         result = F.call(LoggingCombat, ...)
         switching = false
+        -- A refused switch gets no answer. Whether the log runs can still be read.
+        if type(result) ~= "boolean" then result, advanced = running() end
     end
     if type(result) == "boolean" then cached = result else cached = nil end
     external = false
     if cached and type(advanced) == "boolean" then rich = advanced end
     return cached
 end
-local function retry()
+-- Asks again soon and then once in a while, until the client has done it. Our log would run on
+-- for the whole evening if we gave up on a stop, and a raid would go unrecorded without its start.
+local function retry(wish)
     if waiting then return end
-    if tries >= 3 or not LoggingCombat then
-        if not F.warned then
-            F.warned = true
-            F.say(T("未能确认日志状态，请稍后输入 /fl status 检查。","Unable to confirm logging status. Try /fl status in a moment."))
-        end
-        return
+    if (tries == 3 or not LoggingCombat) and not F.warned and (cached == nil or wish ~= nil) then
+        F.warned = true
+        F.say(cached == nil and T("未能确认日志状态，请稍后输入 /fl status 检查。","Unable to confirm logging status. Try /fl status in a moment.")
+            or wish and T("战斗日志没能开启，正在重试。","The combat log did not start. Trying again.")
+            or T("战斗日志没能停止，正在重试。","The combat log did not stop. Trying again."))
     end
+    if not LoggingCombat then return end
     waiting, tries = true, tries + 1
     local token = generation
-    C_Timer.After(11,function()
+    C_Timer.After(tries <= 3 and 11 or 45,function()
         if generation ~= token then return end
         waiting, pending = false, true
         F.syncLog(false,true)
@@ -415,11 +529,31 @@ local function away(kind)
     return true
 end
 -- The client may go on recording for the next character. Never leave our log behind.
--- A reload in combat cannot switch it: the reloaded addon takes the log over instead.
+-- Without a countdown this is a reload or a lost connection, in the instance or on the way back to
+-- it, and the log goes on. Only a rest area lets a player log out at once.
 -- Whoever logs out is not in combat, though the others may still be fighting a boss.
 -- After a reload in that fight nobody has asked yet whether the log runs.
 function F.endLog()
-    if (left or F.leaving) and F.ownLog and cached ~= false and (F.leaving or not F.locked()) and probe(false) == false then F.ownLog = nil end
+    local stays = not F.leaving and (not left or F.call(IsResting) == false)
+    if F.ownLog and cached ~= false and not stays and (F.leaving or not F.locked()) and probe(false) == false then
+        F.ownLog = nil
+    end
+    F.account.log = F.ownLog and cached ~= false
+        and {at=F.number(F.call(time)), away=left and GetTime()-left or nil, scope=logScope} or nil
+end
+-- Whoever is next on this account answers for a log of ours that still runs. After a login that
+-- only counts for an hour: the client keeps the log for as long as it is open.
+function F.adoptLog(fresh, reloading)
+    local old = F.account.log
+    F.account.log = nil
+    if not old or F.ownLog or others or cached == false then return end
+    local now, at = F.number(F.call(time)), F.number(old.at)
+    local gone = now and at and now >= at and now-at or nil
+    if not reloading and not (fresh and gone and gone < 3600) then return end
+    F.ownLog, logScope = true, F.text(old.scope)
+    -- The five minutes outside go on where they were.
+    if F.number(old.away) then left = GetTime()-old.away-(gone or 0) end
+    F.syncLog(false)
 end
 -- Only stop a recording we started. A player's manual stop is respected
 -- until re-entry. Two consecutive zone notifications share a single probe.
@@ -460,7 +594,7 @@ function F.syncLog(force, background, statusOnly)
         end
     end
     if moved or force then
-        if moved and not inside then left = GetTime() end
+        if moved and not inside then left = left or GetTime() end
         location, generation, waiting, tries = key, generation+1, false, 0
         F.suppressed, F.warned, requested = nil, nil, (moved and enabled) or nil
         pending = true
@@ -492,12 +626,12 @@ function F.syncLog(force, background, statusOnly)
         if not enabled then
             if F.ownLog and logging and not away(kind) then
                 local stopped = probe(false)
-                if stopped ~= false then retry(); return end
+                if stopped ~= false then retry(false); return end
                 F.ownLog, F.wasLogging = nil, nil
             end
         elseif not logging and (requested or not F.suppressed) then
             local started = probe(true)
-            if not started then retry(); return end
+            if not started then retry(true); return end
             F.ownLog, F.wasLogging, format = true, true, F.advancedOn()
             if F.db.notify then
                 F.say(F.advanced() and T("战斗日志已开启", "Combat log started")
@@ -537,8 +671,9 @@ function F.logLabel()
     local logging = F.logging()
     if logging == nil then return T("状态未知", "Status unknown") end
     if logging then
-        if F.advanced() then return T("记录中","Recording") end
-        return T("记录中 · 无站位", "Recording, no positions")
+        if not F.advanced() then return T("记录中 · 无站位", "Recording, no positions") end
+        if not F.ownLog then return T("记录中 · 手动", "Recording, manual") end
+        return T("记录中","Recording")
     end
     local inside, kind = F.zone()
     if versus(kind) then return T("PvP 不自动记录", "PvP logging off") end

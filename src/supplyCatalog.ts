@@ -71,6 +71,11 @@ export function canUseItem(id: number | undefined) {
     label && !['world', 'team', 'passive', 'xp', 'food', 'meal', 'scroll'].includes(label[0]),
   )
 }
+// Filed under other kinds, yet used for their mana: roots, drinks and one robe.
+const alsoMana = new Set([15701, 18385, 18832, 19199, 29236, 1295688])
+/** What a player uses himself to get mana back. */
+export const isManaItem = (id: number) =>
+  ['mana', 'both', 'gem', 'rune'].includes(supplyInfo(id)?.[0] ?? '') || alsoMana.has(id)
 export function supplyName(id: number, en: boolean) {
   return supplyInfo(id)?.[en ? 2 : 1] || '#' + id
 }

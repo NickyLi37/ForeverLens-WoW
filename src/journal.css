@@ -978,8 +978,7 @@
 }
 .foe-view > canvas[data-ready] { opacity: 1; }
 .foe-view:has(> canvas[data-ready]) > img { visibility: hidden; }
-.journal-boss.untried:not([aria-pressed='true']) .foe-view,
-.boss-pick.state-untried .foe-view { filter: saturate(.68); }
+.journal-boss.untried:not([aria-pressed='true']) .foe-view { filter: saturate(.68); }
 .journal-pick > .foe-view:has(canvas[data-mode='3d']) img {
   width: clamp(44px, 3.7vw, 56px);
   height: clamp(44px, 3.7vw, 56px);
@@ -1048,6 +1047,5 @@ dialog.foe-dialog {
   outline-offset: -3px;
 }
 .foe-stage canvas:active { cursor: grabbing; }
-.boss-medal .foe-view { width: 100%; height: 100%; }
 .journal-faces { flex: none; }
 @media (max-width: 1100px) { .journal-top { flex-wrap: wrap; gap: var(--space-6); } }

@@ -680,8 +680,7 @@ nav.rail-entries,
   outline-offset: -4px;
 }
 .app button.gold:focus-visible,
-.app .review-cta:focus-visible,
-.app .banner-actions:not(.of-wipe) .replay-cta:focus-visible,
+.app .replay-cta:focus-visible,
 .app .replay .play:focus-visible {
   outline-color: var(--on-accent);
   outline-offset: -4px;

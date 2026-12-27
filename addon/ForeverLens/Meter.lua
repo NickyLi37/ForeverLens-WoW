@@ -177,7 +177,7 @@ local function bareName(name) return name and name:match("^[^%-]+") or name end
 -- In the enemy view Blizzard can return one unit per detail, several
 -- spells for that unit, or only spell totals. Don't count both totals.
 local function contributors(s, row, raw)
-    local members, byName, grouped, skills, bySkill = {}, {}, {}, {}, {}
+    local members, shorts, byName, grouped, skills, bySkill = {}, {}, {}, {}, {}, {}
     -- A short roster name is usable only if the details contain one
     -- possible realm. Check all rows before assigning the first hit.
     local realms = {}
@@ -190,14 +190,16 @@ local function contributors(s, row, raw)
             elseif realms[short] ~= name then realms[short] = false end
         end
     end
+    -- Whoever shares a short name with a member of another realm keeps the exact one.
+    local function claim(names, name, member)
+        if names[name] == nil then names[name] = member else names[name] = false end
+    end
     for _, member in ipairs(s.stats.DamageDone.rows) do
         local name = member.name
         if name then
             local short = bareName(name)
-            if members[name] == nil then members[name] = member else members[name] = false end
-            if short ~= name then
-                if members[short] == nil then members[short] = member else members[short] = false end
-            end
+            claim(members, name, member)
+            if short ~= name then claim(shorts, short, member) end
         end
     end
     for i, spell in list(raw, 500, row) do
@@ -212,10 +214,12 @@ local function contributors(s, row, raw)
         if name and value and value > 0 and (pet or (read(unit,"isMob")~=true and name~=row.name)) then
             local class = str(read(unit, "unitClassFilename"))
             local short = bareName(name)
-            local member = not pet and members[name] or nil
-            if not member and not pet and realms[short] == name and members[short] and members[short].name == short then
-                member = members[short]
-            end
+            local member = nil
+            if pet then -- The client names its owner nowhere.
+            elseif members[name] ~= nil then member = members[name]
+            elseif short == name then member = shorts[name]
+            elseif realms[short] == name then member = members[short] end
+            member = member or nil
             local key = (pet and "pet:" or "unit:") .. (member and member.person or ((class or "") .. ":" .. name))
             local e = byName[key]
             if not e then
@@ -271,9 +275,11 @@ local function spells(snap, key, row)
             local melee = id == 0 and (key == "DamageDone" or key == "DamageTaken")
             local name, icon = F.spell(id, nil, melee)
             -- A pet's spell names the pet, a hit taken names the attacker.
-            local by = str(read(e, "creatureName")) or str(read(read(e, "combatSpellDetails"), "unitName"))
+            local unit = read(e, "combatSpellDetails")
+            local by = str(read(e, "creatureName")) or str(read(unit, "unitName"))
             result[#result+1] = {
                 spell = id, name = name, icon = icon, amount = amount, by = by,
+                player = str(read(unit, "unitClassFilename")) and read(unit, "isPet") ~= true and read(unit, "isMob") ~= true or nil,
                 rate = num(read(e, "amountPerSecond")),
                 avoidable = read(e, "isAvoidable") == true, deadly = read(e, "isDeadly") == true,
             }
@@ -295,6 +301,50 @@ function F.details(snap, key, row)
     if F.locked() or snap.demo or not (snap.id or snap.currentType) or snap.expired then return {} end
     row.entries = spells(snap, key, row)
     return row.entries
+end
+
+-- What the client forgets with the segment is read with the fight: what hit each member that
+-- could have been avoided, and who dealt damage to the largest targets of a boss fight. A later
+-- read of the same fight asks only for the rows that have changed.
+local function readAhead(s, kept)
+    for key, most in pairs({AvoidableDamageTaken=250, EnemyDamageTaken=(s.boss or s.result) and 3 or 0}) do
+        local known = {}
+        for _, row in ipairs(kept and kept.stats[key] and kept.stats[key].rows or {}) do
+            if row.person and row.entries then known[row.person] = row end
+        end
+        for i, row in ipairs(s.stats[key].rows) do
+            local prior = row.person and known[row.person]
+            if i > most then break end
+            if prior and prior.amount == row.amount and #prior.entries > 0 then
+                row.entries, row.byUnit = prior.entries, prior.byUnit
+                row.conflictingSpells, row.spellSubtotal = prior.conflictingSpells, prior.spellSubtotal
+            else F.details(s, key, row) end
+        end
+    end
+end
+-- Avoidable damage by ability: how much it dealt and to how many. One mechanic can have several
+-- spells under one name. What no spell accounts for is the last line, without a number of members.
+function F.hazards(s)
+    local list, seen, rest = {}, {}, 0
+    for _, row in ipairs(s.stats.AvoidableDamageTaken.rows) do
+        local left = row.amount
+        for _, e in ipairs(not row.conflictingSpells and F.details(s, "AvoidableDamageTaken", row) or {}) do
+            local c = seen[e.name]
+            if not c then
+                c = {name=e.name, icon=e.icon, spell=e.spell, amount=0, people=0}
+                seen[e.name], list[#list+1] = c, c
+            end
+            if c.last ~= row then c.people, c.last = c.people+1, row end
+            c.amount, left = c.amount+e.amount, left-e.amount
+        end
+        rest = rest+math.max(0, left)
+    end
+    table.sort(list, function(a, b)
+        if a.amount == b.amount then return a.name < b.name end
+        return a.amount > b.amount
+    end)
+    if rest > 0 and #list > 0 then list[#list+1] = {name=T("其他","Other"), amount=rest} end
+    return list
 end
 
 -- A recap may add a last name or the realm to a name that the meter gives without.
@@ -381,7 +431,8 @@ local function rank(snap,meta)
     -- Use a single positive session duration across all fallback rates. A
     -- late metric may be the first one that exposes durationSeconds.
     if meta.rate then
-        data.byAmount=true
+        -- A list without anybody on it says nothing against its rate.
+        data.byAmount=#data.rows>0
         for _,row in ipairs(data.rows) do
             if not row.rate or row.rate==0 then
                 row.rate=snap.duration and row.amount/snap.duration or nil
@@ -545,7 +596,7 @@ function F.snapshot(info)
     local s = {
         id = info.id, name = info.name, boss = info.boss, result = info.result, encounter = info.encounter, currentType=info.currentType,
         duration = info.duration and info.duration>0 and info.duration or nil,
-        size = info.size, stats = {}, alias = {}, member = {}, people = 0,
+        size = info.size, pull = info.pull, stats = {}, alias = {}, member = {}, people = 0,
     }
     for _, meta in ipairs(F.metrics) do readMetric(s, meta) end
     for _, meta in ipairs(F.metrics) do rank(s,meta) end
@@ -557,7 +608,7 @@ function F.snapshot(info)
     -- the client still corrects it for a few seconds after the end.
     if lost or kept and kept.named > s.named and s.hidden > kept.hidden
         and s.stats.DamageDone.total <= kept.stats.DamageDone.total then
-        kept.result, kept.encounter, kept.size = info.result, info.encounter, info.size
+        kept.result, kept.encounter, kept.size, kept.pull = info.result, info.encounter, info.size, info.pull
         kept.dirty, kept.expired = nil, nil
         s = kept
     end
@@ -569,6 +620,7 @@ function F.snapshot(info)
             s.stats.DamageDone.total == kept.stats.DamageDone.total and s.name == kept.name then
             s.stats.EnemyDamageTaken = prior
         end
+        readAhead(s, kept)
     end
     if not F.bossFor(s) then
         s.enemyIcon = info.enemyIcon or s.enemyIcon
@@ -578,6 +630,7 @@ function F.snapshot(info)
     end
     if info.id then F.kept[info.id] = s end
     F.review(s)
+    F.pulls.note(s)
     -- The client answers only while it keeps the segment. The spell list that
     -- can prove a key cast is read with it, not when somebody opens the report.
     F.alarms(s)
@@ -592,8 +645,9 @@ function F.actor(s, e)
     if unit:find("^Creature%-") or unit:find("^Vehicle%-") then return e.by end
     local row = s.member and (s.member[unit] or s.member[bare(e.by)])
     if row then return F.displayName(s, row) end
-    -- Anyone else in a recap is a player from outside, and so may be a healer without an ID.
-    return not e.from and not e.heal and e.by or nil
+    -- Anyone else in a recap is a player from outside, and so may be a healer without an ID. In the
+    -- list of a member's spells the class tells.
+    return not e.from and not e.heal and not e.player and e.by or nil
 end
 function F.spellLabel(s, e)
     if e.contributor then return F.displayName(s, e) end

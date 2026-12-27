@@ -2,7 +2,9 @@
 local _, F = ...
 if not F.active then return end
 F.palette = {
-    dark = {ground="141418", panel="202126", surface="2b2b33", hair="303039", line="403e48", text="f7f5f0", secondary="d6d0df", muted="b5b0bf", faint="9a95a8", accent="b99af4", onAccent="201b29", gold="efc079", green="56d4aa", red="fe8985", power="82c4ff", pick="312a45", rare="4d9fff", epic="c084fc", legend="ff9d3c"},
-    light = {ground="f7f5f0", panel="ffffff", surface="f1eef4", hair="ece8ed", line="dbd7df", text="202124", secondary="3d3944", muted="625d69", faint="716c79", accent="7030c8", onAccent="ffffff", gold="834809", green="006a50", red="aa302c", power="17599d", pick="e4d9f4", rare="0b5cc0", epic="7e22ce", legend="b45309"},
-    classLight = {DRUID="813503", HUNTER="2d5412", MAGE="06506c", PALADIN="792254", PRIEST="39465c", ROGUE="654704", SHAMAN="054487", WARLOCK="493690", WARRIOR="63381c"},
+    dark = {ground="141418", rail="1a1a20", panel="202126", surface="2b2b33", hair="303039", line="403e48", text="f7f5f0", secondary="d6d0df", muted="b5b0bf", faint="9a95a8", accent="b99af4", onAccent="201b29", gold="efc079", green="56d4aa", red="fe8985", power="82c4ff", teal="71d6de", pick="312a45", rare="4d9fff", epic="c084fc", legend="ff9d3c"},
+    light = {ground="f7f5f0", rail="f0edf0", panel="ffffff", surface="f1eef4", hair="ece8ed", line="dbd7df", text="202124", secondary="3d3944", muted="625d69", faint="716c79", accent="7030c8", onAccent="ffffff", gold="834809", green="006a50", red="aa302c", power="17599d", teal="07666e", pick="e4d9f4", rare="0b5cc0", epic="7e22ce", legend="b45309"},
+    classLight = {DRUID="a83e00", HUNTER="2a5f0c", MAGE="006b7e", PALADIN="a82a68", PRIEST="4a4f58", ROGUE="6f6100", SHAMAN="0757c8", WARLOCK="6327b0", WARRIOR="54341b"},
+    barLight = {DRUID="e06500", HUNTER="4f9a1a", MAGE="0a9ab8", PALADIN="dc4f92", PRIEST="6b7079", ROGUE="a08600", SHAMAN="0f62e0", WARLOCK="8547d8", WARRIOR="7b4b28"},
+    classDark = {SHAMAN="4b9cf5", WARLOCK="8f90f0"},
 }

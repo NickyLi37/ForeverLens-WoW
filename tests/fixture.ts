@@ -272,7 +272,8 @@ function scribe(now: number) {
       hit(raiders[(t / 6) % 10].row, mob, '116,"寒冰箭"', 400, t * 1000)
     now += seconds * 1000
   }
-  function pull([id, name, units, , seconds, left, spells]: Pull, spawn: number) {
+  /** `early` is when one of the last two raiders falls, long before the others. */
+  function pull([id, name, units, , seconds, left, spells]: Pull, spawn: number, early?: number) {
     record(`ENCOUNTER_START,${id},"${name}",9,10,${map}`)
     raiders.forEach(({ id }, i) => {
       const stats = [0, 120, 95, 152, 101, 82, ...Array(16).fill(0), 1650, specs[i % specs.length]]
@@ -292,11 +293,12 @@ function scribe(now: number) {
     for (const { guid, row } of bosses)
       hit(raiders[0].row, row, '116,"寒冰箭"', 400, seconds * 1000 - 500, state(guid, max * left / 100, max))
     // A wipe takes eight of ten, a kill one of them.
-    const falls = spells.length ? (left ? 8 : 1) : 0
-    for (let i = 0; i < falls; i++) {
+    const falls = Array.from({ length: spells.length ? (left ? 8 : 1) : 0 }, (_, i) => seconds - 14 + i)
+    if (early != null) falls.push(early)
+    falls.forEach((second, i) => {
       const [spell, label] = spells[i % spells.length]
       const { id, row } = raiders[9 - i]
-      const after = (seconds - 14 + i) * 1000
+      const after = second * 1000
       const empty = unit(nobody, '', '0x80000000')
       const at = state(id, 0, 3200)
       if (spell) hit(bosses[0].row, row, `${spell},"${label}"`, 3200, after, at)
@@ -306,15 +308,24 @@ function scribe(now: number) {
           after,
         )
       record(`UNIT_DIED,${empty},${row},0`, after + 40)
-    }
+    })
     now += seconds * 1000
     record(`ENCOUNTER_END,${id},"${name}",9,10,${Number(!left)},${seconds * 1000}`)
+  }
+  // Somebody hit the boss by mistake. Three seconds later it was back in its place.
+  function reset([id, name, [[npc, label]]]: Pull, spawn: number) {
+    record(`ENCOUNTER_START,${id},"${name}",9,10,${map}`)
+    const boss = unit(creature(npc, spawn), label, '0x10a48')
+    record(`SPELL_MISSED,${raiders[0].row},${boss},116,"寒冰箭",0x20,RESIST,nil,ST`, 500)
+    now += 3000
+    record(`ENCOUNTER_END,${id},"${name}",9,10,0,3000`)
   }
   return {
     start,
     enter,
     trash,
     pull,
+    reset,
     wait: (seconds: number) => (now += seconds * 1000),
     until: (time: number) => (now = time),
     text: () => lines.sort((a, b) => a.slice(0, 23).localeCompare(b.slice(0, 23))).join('\r\n'),
@@ -365,5 +376,25 @@ export function laterLog() {
     log.wait(180)
     log.pull([3484, '阿梅斯拉克斯', amethrax, 3052, 260 - left, left, spells], 4 + i)
   }
+  return log.text()
+}
+
+/** A short evening whose first pull was reset at once. */
+export function resetLog() {
+  const log = scribe(Date.UTC(2026, 0, 12, 20, 0))
+  log.start()
+  log.enter(3052, '深穴')
+  log.reset(nightPulls[2], 1)
+  log.wait(240)
+  log.pull(nightPulls[1], 2)
+  return log.text()
+}
+
+/** One failed pull and nothing else. One raider falls a minute before the others. */
+export function loneLog() {
+  const log = scribe(Date.UTC(2026, 0, 14, 20, 0))
+  log.start()
+  log.enter(3052, '深穴')
+  log.pull(nightPulls[2], 1, 22)
   return log.text()
 }

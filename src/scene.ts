@@ -1,4 +1,4 @@
-import type { Actor, Fight, Sample } from './model.ts'
+import { holyPriest, spiritTime, type Actor, type Fight, type Sample } from './model.ts'
 import { atOrBefore, color, fmt, glyph, metrics, statZero, type Roster } from './analysis.ts'
 import { fieldBase, type FloorLayer } from './terrain.ts'
 import { screenRect } from './maps.ts'
@@ -135,30 +135,37 @@ export function makeCamera(f: Fight) {
     return current
   }
 }
+/** A death: the killing blow, and when the unit stood again. `Infinity` if it never did. */
+export type Down = { t: number; back: number }
+/** The deaths of every unit, for all pages alike.
+ *
+ * SPELL_RESURRECT records a cast, not the instant a player accepts it. Positive HP in a later
+ * sample also handles self-resurrections without casts, so the cast only counts in a log without
+ * samples. A priest acts on as a spirit with full health. That is no life: it ends with the second
+ * mark of the log, or after its longest time where the log has none. */
 export function deathTimeline(f: Fight) {
-  const timeline = new Map<string, number[]>()
+  const timeline = new Map<string, Down[]>()
+  const units = new Map(f.actors.map((a) => [a.id, a]))
+  const raised = f.events.filter((e) => e.kind === 'resurrect')
   for (const e of f.events) {
     if (e.kind !== 'death') continue
-    const events = timeline.get(e.dst) ?? []
-    events.push(e.t)
-    timeline.set(e.dst, events)
+    const { samples = [], spec } = units.get(e.dst) ?? {}
+    const cast = raised.find((x) => x.dst === e.dst && x.t > e.t)?.t ?? Infinity
+    let back = cast
+    if (samples.length) {
+      const spirit = spec === holyPriest ? Math.min(e.t + spiritTime / 1000, cast) : e.t
+      let i = atOrBefore(samples, Math.max(e.t, e.loggedAt ?? spirit)) + 1
+      while (i < samples.length && samples[i].hp <= 0) i++
+      back = samples[i]?.t ?? Infinity
+    }
+    const known = timeline.get(e.dst)
+    if (known) known.push({ t: e.t, back })
+    else timeline.set(e.dst, [{ t: e.t, back }])
   }
   return timeline
 }
-// SPELL_RESURRECT records a cast, not the instant a player accepts it.
-// Positive HP in a later sample also handles self-resurrections without casts.
-export function defeated(timeline: ReturnType<typeof deathTimeline>, a: Actor, t: number) {
-  const times = timeline.get(a.id)
-  if (!times) return false
-  const dead = times
-    .slice()
-    .reverse()
-    .find((v) => v <= t)
-  if (dead === undefined) return false
-  for (let i = atOrBefore(a.samples, t); i >= 0 && a.samples[i].t > dead; i--)
-    if (a.samples[i].hp > 0) return false
-  return true
-}
+export const defeated = (timeline: ReturnType<typeof deathTimeline>, a: Actor, t: number) =>
+  !!timeline.get(a.id)?.some((d) => d.t <= t && t < d.back)
 export const worldSymbols = ['■', '▲', '◆', '✕', '★', '●', '☾', '☠']
 const worldColors = [
   '#73b1ff',

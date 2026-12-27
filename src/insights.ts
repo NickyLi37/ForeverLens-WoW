@@ -476,7 +476,7 @@ export function analyze(f: Fight, r: Roster, q: InsightQuery, periods?: Span[]) 
   const normalize = (text: string) =>
     text
       .toLowerCase()
-      .replace(/(队员)\s+(\d+)/g, '$1$2')
+      .replace(/(队员|隊員)\s+(\d+)/g, '$1$2')
       .replace(/\s+#(\d+)/g, '#$1')
   const terms = normalize(q.text).trim().split(/\s+/).filter(Boolean)
   const matches = eventTextMatcher(r, terms)

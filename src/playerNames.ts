@@ -9,6 +9,10 @@ export function characterName(raw: string) {
   return given && family ? given + '-' + family : given || raw
 }
 
+/** Players and pets: whoever has a name of his own, which hiding names takes away. */
+const hasOwnName = (a: Actor) =>
+  a.kind === 'player' || a.kind === 'pet' || !!a.owner || a.id.startsWith('Player-')
+
 // Include the spelling players type in chat as well as the log spelling.
 // Derive search terms from the visible label so a hidden roster stays hidden.
 export function memberMatches(label: string, query: string) {
@@ -18,6 +22,17 @@ export function memberMatches(label: string, query: string) {
   if (!value.includes('-')) return false
   const compact = needle.replace(/[-·・\s]/g, '')
   return !!compact && value.replace('-', '').includes(compact)
+}
+
+/** Whether a search finds a player or a pet by what the page calls him now. */
+export function namesSomebody(r: Roster, text: string) {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean)
+  return [...r.actors.values()].filter(hasOwnName).some((a) => {
+    const label = r.name(a.id).toLowerCase().replace(/ #\d+$/, '')
+    // A spell number contains the numbers of hidden members by chance.
+    const parts = r.hidden ? [] : label.split('-').filter(Boolean)
+    return words.some((w) => memberMatches(label, w) || parts.some((part) => w.includes(part)))
+  })
 }
 
 // Resolve alternate spellings once per search, not once per combat event.
@@ -57,13 +72,12 @@ export function maskMentions(
     aliases.set(key, aliases.has(key) && aliases.get(key) !== id ? null : id)
   }
   for (const a of actors) {
-    const player = a.kind === 'player' || a.id.startsWith('Player-')
-    if (!player && a.kind !== 'pet' && !a.owner) continue
+    if (!hasOwnName(a)) continue
     add(a.name, a.id)
     add(display(a.id), a.id)
     const [given, family] = a.name.split('-', 2)
     add(given, a.id)
-    if (player && given && family) {
+    if (given && family && (a.kind === 'player' || a.id.startsWith('Player-'))) {
       add(family, a.id)
       for (const separator of ['-', '·', '・', ' ', '']) add(given + separator + family, a.id)
     }

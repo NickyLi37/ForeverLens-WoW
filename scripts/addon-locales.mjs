@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { catalog, clientCatalog, hiddenFromJournal } from '../src/catalog.ts'
 import { traditional } from '../src/traditional.ts'
 import { guides, roles } from '../src/guidebook.ts'
+import { raidBriefs } from '../src/raidBriefs.ts'
 import names from '../src/locales/encounters.json' with { type: 'json' }
 import spells from '../src/locales/spells.json' with { type: 'json' }
 
@@ -51,7 +52,7 @@ function clientNames(mechanics) {
 function validate(locale, key, value) {
   const shape = (s) => [
     s.match(/^\s*/)[0], s.match(/\s*$/)[0], s.split('\n').length,
-    ...(s.match(/\/(?:fl(?: (?:review|demo|settings|guide|home|raids|loot|enemies|mana(?: (?:me|team|me\|team))?|bis|talents|icon(?: (?:on|off|on\|off))?|theme|logs|desktop|status|reset|log (?:on|off|on\|off)))?|combatlog)\b|%[.\d]*[dsf]|\|/g) || []),
+    ...(s.match(/\/(?:fl(?:ens)?(?: (?:review|demo|settings|guide|home|loot|enemies|mana(?: (?:me|team))?|bis|talents|icon(?: (?:on|off))?|theme|logs|status|reset|help|log (?:on|off)))?|combatlog)\b|%[.\d]*[dsf]|\|/g) || []),
   ]
   if (typeof value !== 'string' || !value || /[\0-\x09\x0b-\x1f]/.test(value) || q(shape(key)) !== q(shape(value)))
     throw Error(locale + ' invalid label for ' + q(key) + ' → ' + q(value))
@@ -104,7 +105,8 @@ export async function localeLua() {
       }
       for (const { encounter } of catalog) {
         const g = guides[encounter], here = clientNames(g.mechanics || [])
-        for (const [cn] of [...roles.map((k) => g[k]), ...(g.alerts || [])])
+        const notes = [raidBriefs[encounter], g.prep].filter(Boolean)
+        for (const [cn] of [...roles.map((k) => g[k]), ...(g.alerts || []), ...notes])
           words.set(cn, here(cn))
         for (const m of g.mechanics || [])
           if (m.ids?.length) for (const [cn] of [m.name, m.what, m.how]) words.set(cn, here(cn))

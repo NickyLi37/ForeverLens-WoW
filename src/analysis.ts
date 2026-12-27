@@ -3,8 +3,10 @@ import { identifyBoss } from './catalog.ts'
 import { abilityName, isMelee } from './abilityNames.ts'
 import { actorInk } from './palette.ts'
 import { characterName } from './playerNames.ts'
+import { memberNumbers } from './memberCodes.ts'
 import { guideFor } from './guidebook.ts'
 import type { Fight, LogEvent, Actor, Metric, EventKind } from './model.ts'
+import { strays } from './model.ts'
 
 export const numeric = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 })
 export const fmt = (v: number) => numeric.format(v)
@@ -110,16 +112,17 @@ export const sourceless = (e: LogEvent) =>
 export function playerNames(team: Actor[], hidden: boolean) {
   const names = new Map<string, string>()
   const groups = new Map<string, string[]>()
-  team.forEach((a, i) => {
-    if (hidden) {
-      names.set(a.id, (language() ? 'Player ' : '队员 ') + pad(i + 1))
-      return
-    }
+  if (hidden) {
+    for (const [id, n] of memberNumbers(team.map((a) => a.id)))
+      names.set(id, language() ? 'Player ' + pad(n) : t('队员 ' + pad(n)))
+    return names
+  }
+  for (const a of team) {
     const label = characterName(a.name)
     const ids = groups.get(label)
     if (ids) ids.push(a.id)
     else groups.set(label, [a.id])
-  })
+  }
   for (const [label, ids] of groups)
     ids.forEach((id, i) => names.set(id, ids.length === 1 ? label : label + ' #' + (i + 1)))
   return names
@@ -133,8 +136,9 @@ export function roster(f: Fight, hidden: boolean) {
     if (a.id.startsWith('Player-')) {
       const other = language() ? 'Other player' : '其他玩家'
       names.set(a.id, hidden ? other : characterName(a.name))
-    } else if (hidden && (a.kind === 'pet' || a.owner)) {
-      names.set(a.id, language() ? 'Pet' : '召唤物')
+    } else if (a.id === strays) names.set(a.id, t(a.name))
+    else if (hidden && (a.kind === 'pet' || a.owner)) {
+      names.set(a.id, language() ? 'Pet' : t('召唤物'))
     } else names.set(a.id, localName(a.name))
   }
   const name = (id: string) => names.get(id) || '—'
@@ -147,9 +151,11 @@ export function roster(f: Fight, hidden: boolean) {
   const tools = f.events.filter(
     (e) => e.kind === 'dispel' || e.kind === 'interrupt' || e.kind === 'resurrect',
   )
-  return { team, actors, name, origin, deaths, spells, tools, isBoss }
+  return { team, actors, name, origin, deaths, spells, tools, isBoss, hidden }
 }
 export type Roster = ReturnType<typeof roster>
+/** What leaves the app says 「队员 07」 unless the choice beside the button says otherwise. */
+export const exportRoster = (f: Fight, r: Roster, keep: boolean) => (keep ? r : roster(f, true))
 // Shadow Word: Death hurts its caster a second later and names no source.
 // The same goes for any other spell the victim has just cast himself.
 function backlash(f: Fight, e: LogEvent) {
@@ -216,6 +222,11 @@ export function describe(e: LogEvent, r: Roster) {
     .filter(Boolean)
     .join(' ')
 }
+/** Whether the page 回蓝 has something to show about this member. */
+export const usesMana = (f: Fight, a: Actor) =>
+  !!f.mana?.some((gain) => gain.dst === a.id) ||
+  a.samples.some((s) => s.resource === 0 && !!s.cap)
+
 export const atOrBefore = <T extends { t: number }>(points: T[], t: number) => {
   let lo = -1,
     hi = points.length

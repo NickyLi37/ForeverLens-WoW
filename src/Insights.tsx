@@ -2,6 +2,7 @@ import { useNavStrip } from './NavStrip.tsx'
 import { abilityName } from './abilityNames.ts'
 import { AbilityIcon } from './Ability.tsx'
 import { classIcon } from './art.ts'
+import { useForgetName } from './KeepNames.tsx'
 import { language } from './locale.ts'
 import { useMemo, useState, useRef, type CSSProperties, type PointerEvent } from 'react'
 import {
@@ -16,6 +17,7 @@ import {
   Search,
   Clock3,
   ArrowRight,
+  ArrowUpRight,
   RotateCcw,
   Play,
   ScrollText,
@@ -39,6 +41,7 @@ import {
   shieldNote,
   noSource,
   sourceless,
+  usesMana,
   type Roster,
 } from './analysis.ts'
 import { metricInk } from './palette.ts'
@@ -63,6 +66,7 @@ import {
   type Line,
   type Totals,
 } from './insights.ts'
+import { stepTo } from './stepTo.ts'
 
 type Jump = {
   src?: string
@@ -81,16 +85,17 @@ export type InsightProps = {
   seek: (t: number) => void
   inspect: (query: Jump) => void
   supplies: (who?: string) => void
+  mana: (who: string) => void
 }
 type Change = (patch: Partial<InsightQuery>) => void
 const modes: Record<InsightMode, [string, LucideIcon, string]> = {
   damage: ['伤害输出', Swords, '#efbc73'],
-  taken: ['承受伤害', Shield, '#85b7ff'],
   heal: ['治疗与吸收', HeartPulse, '#65d6ad'],
+  taken: ['承受伤害', Shield, '#85b7ff'],
   casts: ['技能施放', Zap, '#9bb7ff'],
+  utility: ['打断与驱散', Ban, '#81d7d7'],
   aura: ['增益与减益', Sparkles, '#c4a3ff'],
   mechanic: ['机制命中', Crosshair, '#ff9a7a'],
-  utility: ['打断与驱散', Ban, '#81d7d7'],
   life: ['生命与资源', Activity, '#ff8b91'],
 }
 const groups: Record<Group, string> = { spell: '按技能', src: '按来源', dst: '按目标' }
@@ -317,15 +322,14 @@ type ChartProps = {
   f: Fight
   change: Change
   seek: InsightProps['seek']
+  mana: InsightProps['mana']
   member?: Breakdown
 }
-function Trend({ lines, q, f, change, seek, member }: ChartProps) {
+function Trend({ lines, q, f, change, seek, member, mana }: ChartProps) {
   const dur = Math.max(0.001, f.duration)
   const { points, peak, step } = useMemo(() => buckets(lines, q, dur), [lines, q, dur])
-  const samples = useMemo(
-    () => f.actors.find((a) => a.id === member?.identity)?.samples || [],
-    [f, member?.identity],
-  )
+  const actor = member && f.actors.find((a) => a.id === member.identity)
+  const samples = useMemo(() => actor?.samples || [], [actor])
   const plot = useMemo(() => resourcePlot(samples, dur), [samples, dur])
   const [hover, look] = useState<number | null>(null)
   const [drag, pull] = useState<number | null>(null)
@@ -363,6 +367,16 @@ function Trend({ lines, q, f, change, seek, member }: ChartProps) {
             <span style={{ color: 'var(--is-accent)' }}>生命</span>
             {plot.power && (
               <span style={{ color: 'var(--power)' }}>{plot.powerIds} · 日志原值</span>
+            )}
+            {actor && usesMana(f, actor) && (
+              <button
+                className="is-textbutton"
+                title={language() ? 'Mana sources and curve' : '查看该成员的回蓝来源与蓝量曲线'}
+                onClick={() => mana(actor.id)}
+              >
+                {language() ? 'Mana' : '回蓝'}
+                <ArrowUpRight />
+              </button>
             )}
           </>
         ) : (
@@ -816,11 +830,11 @@ function Details({ row, r, seek, inspect, supplies, q, change }: Callbacks & { r
         </small>
         {pages > 1 && (
           <div>
-            <button disabled={!page} title="上一页" onClick={() => setPage(page - 1)}>
+            <button title="上一页" {...stepTo(page > 0 && (() => setPage(page - 1)))}>
               <ChevronLeft />
             </button>
             {page + 1} / {pages}
-            <button disabled={page + 1 >= pages} title="下一页" onClick={() => setPage(page + 1)}>
+            <button title="下一页" {...stepTo(page + 1 < pages && (() => setPage(page + 1)))}>
               <ChevronRight />
             </button>
           </div>
@@ -889,8 +903,9 @@ function Details({ row, r, seek, inspect, supplies, q, change }: Callbacks & { r
   )
 }
 
-function Report({ f, r, t, seek, inspect, supplies }: InsightProps) {
+function Report({ f, r, t, seek, inspect, supplies, mana }: InsightProps) {
   const [q, set] = useState(() => defaults(f))
+  useForgetName(r, q.text, () => set({ ...q, text: '' }))
   const [selected, select] = useState<string | null>(null)
   function change(patch: Partial<InsightQuery>) {
     set({ ...q, ...patch })
@@ -1022,6 +1037,7 @@ function Report({ f, r, t, seek, inspect, supplies }: InsightProps) {
             seek={seek}
             change={change}
             member={life ? row : undefined}
+            mana={mana}
           />
         </div>
       </section>

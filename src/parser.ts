@@ -1,4 +1,5 @@
 import type { Actor, EventKind, Fight, LogEvent, ManaGain, Parsed, Sample } from './model.ts'
+import { autoShots, holyPriest, spiritTime, strays } from './model.ts'
 import { LogError, logProblems } from './logProblems.ts'
 import {
   canUseItem,
@@ -55,8 +56,10 @@ const aliases = new Map([
 // Confirmed v22 NPC IDs. The encounter label may be a group name or a title.
 // Keep lookalike summons (for example the priestess's mirror images) separate.
 const encounterUnits = new Map<number, number[]>([
+  [243, [9034, 9035, 9036, 9037, 9038, 9039, 9040]], // 黑铁七贤
   [450, [3976, 3977]], // 莫格莱尼与怀特迈恩
   [478, [10812, 10813]], // 巴纳扎尔 / 大十字军战士达索汉
+  [548, [6906, 6907, 6908]], // 失踪的矮人: Baelog, Eric "The Swift", Olaf
   [1084, [10184]], // 奥妮克希亚
   [3063, [10429, 10339]], // 雷德·黑手与盖斯
   [3760, [16101, 16102]], // 亚雷恩和索托斯
@@ -101,7 +104,6 @@ const PACK_GAP = 10000
 // A boss may leave the fight for a while, and the game may write late.
 const REST = 180000
 const TAIL = 100
-const PRIEST_DELAY = 15500 // ms from the lethal hit, never from the encounter end
 // Ground effects and missiles of a dead boss still land for a moment. After that it is up again.
 const AFTERMATH = 3000
 const acts = new Set<EventKind>(['cast', 'start', 'damage', 'miss'])
@@ -501,6 +503,8 @@ type Pull = {
   byId: Map<string, Actor>
   roster: Set<string>
   hostileUnits: Set<string>
+  /** Pets and guardians of the group, and whether the client marks them as its own player's. */
+  pets: Map<string, boolean>
   fatalHits: Map<string, number[]>
   /** Only a UNIT_DIED with this GUID may be added after the normal boss tail. */
   awaitingDeaths?: Map<string, number>
@@ -529,6 +533,8 @@ function actor(p: Pull, id: string, name: string, flags: number) {
   // A hostile add spawned by a debuff may carry a player's owner GUID.
   // Keep pets/guardians distinct from hostile NPCs (e.g. 破碎之魂).
   if (isNpc(id) && hostile(flags) && !inGroup(flags) && !(flags & 0x3000)) p.hostileUnits.add(id)
+  if (!player && inGroup(flags) && !hostile(flags) && flags & 0x3000)
+    p.pets.set(id, Boolean(flags & 0x1))
   let a = p.byId.get(id)
   const known = a?.name
   if (!a) {
@@ -616,7 +622,9 @@ function record(p: Pull, row: Row) {
   }
   if (!row.event) return
   if (row.event.kind === 'start' && row.src) {
-    p.openCasts.set(row.src, { spellId: row.event.spellId, spell: row.event.spell, t })
+    // An auto shot has a bar of its own, which leaves the aimed shot beside it open.
+    if (!autoShots.has(row.event.spellId ?? 0))
+      p.openCasts.set(row.src, { spellId: row.event.spellId, spell: row.event.spell, t })
   } else if (row.event.kind === 'cast' && row.src) {
     // An unrelated instant ability can succeed while a cast is still pending.
     const active = p.openCasts.get(row.src)
@@ -749,49 +757,48 @@ function isBoss(f: Fight, name: string, id: string) {
   return f.name === name || aliases.get(f.encounter) === name
 }
 
-// Some encounters have no unit of their name. Then the enemy with the most health stands for the boss.
-function largestEnemy(units: Iterable<Actor>) {
-  let largest: Actor | undefined
-  let max = 0
-  for (const a of units) {
-    if (a.kind !== 'enemy') continue
-    for (const s of a.samples)
-      if (s.max > max) {
-        largest = a
-        max = s.max
-      }
-  }
-  return largest
+// Some encounters have no unit of their name. Then the enemies with the most health stand for its
+// bosses. The members of a council are about equally strong, and what they summon is far weaker.
+function strongest(units: Iterable<Actor>) {
+  const health = new Map<Actor, number>()
+  for (const a of units)
+    if (a.kind === 'enemy') health.set(a, a.samples.reduce((max, s) => Math.max(max, s.max), 0))
+  const most = Math.max(0, ...health.values())
+  return [...health].flatMap(([a, max]) => (max > 0 && max * 2 >= most ? [a] : []))
 }
 
 /** Whether a hit or a death just after a kill belongs to the boss. */
 function isSlain(p: Pull, name: string, id: string) {
   if (isBoss(p.fight, name, id)) return true
   for (const a of p.byId.values()) if (isBoss(p.fight, a.name, a.id)) return false
-  return largestEnemy(p.byId.values())?.id === id
+  return strongest(p.byId.values()).some((a) => a.id === id)
 }
 
 // A priest can have one marker at the fatal hit and another as the spirit
 // ends, or only the latter. Correct only when the hit is explicit in the log.
 // Do not infer a death from missing samples or from inactivity alone.
 function reconcileDeaths(p: Pull, specs?: Map<string, number>) {
-  const lastDeath = new Map<string, number>()
+  const lastDeath = new Map<string, LogEvent>()
   const f = p.fight
   f.events = f.events.filter((e) => {
     if (e.kind === 'resurrect') lastDeath.delete(e.dst)
-    if (e.kind !== 'death' || (p.byId.get(e.dst)?.spec ?? specs?.get(e.dst)) !== 1487) return true
-    const prior = lastDeath.get(e.dst)
+    if (e.kind !== 'death' || (p.byId.get(e.dst)?.spec ?? specs?.get(e.dst)) !== holyPriest) return true
+    const marked = lastDeath.get(e.dst)
+    const prior = marked?.t
     const lastHit = p.fatalHits
       .get(e.dst)
-      ?.filter((t) => t <= e.t && Math.round((e.t - t) * 1000) <= PRIEST_DELAY)
+      ?.filter((t) => t <= e.t && Math.round((e.t - t) * 1000) <= spiritTime)
       .at(-1)
-    if (prior != null && Math.round((e.t - prior) * 1000) <= PRIEST_DELAY && (lastHit == null || lastHit <= prior)) return false
+    if (prior != null && Math.round((e.t - prior) * 1000) <= spiritTime && (lastHit == null || lastHit <= prior)) {
+      marked!.loggedAt = e.t
+      return false
+    }
     if (lastHit != null && e.t - lastHit > 0.2 && (prior == null || lastHit > prior)) {
       e.loggedAt = e.t
       e.t = lastHit
       e.extra = '按归零或即死事件定位'
     }
-    lastDeath.set(e.dst, e.t)
+    lastDeath.set(e.dst, e)
     return true
   })
   f.events.sort((a, b) => a.t - b.t)
@@ -801,10 +808,10 @@ function reconcileDeaths(p: Pull, specs?: Map<string, number>) {
 // last unresolved fatal hit. A resurrection or an earlier death settles it.
 function waitForPriest(p: Pull, end: number, specs?: Map<string, number>) {
   for (const [id, times] of p.fatalHits) {
-    if ((p.byId.get(id)?.spec ?? specs?.get(id)) !== 1487) continue
+    if ((p.byId.get(id)?.spec ?? specs?.get(id)) !== holyPriest) continue
     const t = times.at(-1)!
     const age = end - p.start - Math.round(t * 1000)
-    if (age < 0 || age > PRIEST_DELAY) continue
+    if (age < 0 || age > spiritTime) continue
     if (p.fight.events.some((e) => e.dst === id && e.t >= t &&
       (e.kind === 'death' || e.kind === 'resurrect'))) continue
     ;(p.awaitingDeaths ??= new Map()).set(id, t)
@@ -880,6 +887,8 @@ function complete(
   if (f.markers)
     f.markers = f.markers.filter((m) => m.t <= f.duration && (m.end == null || m.end > m.t))
   const units = p.byId
+  const mine =
+    p.recorder && (!p.roster.size || p.roster.has(p.recorder)) ? p.recorder : undefined
   // Without an end marker the pull goes on recording. Who was met only after it is not part of it.
   const met = f.encounter && !p.end ? new Set(f.events.flatMap((e) => [e.src, e.dst])) : undefined
   for (const a of units.values()) {
@@ -893,7 +902,9 @@ function complete(
         if (prep) a.prep = prep
       }
     } else {
-      const owner = ownerOf(a.id, owners)
+      const own = p.pets.get(a.id)
+      const owner =
+        ownerOf(a.id, owners) ?? (own === undefined ? undefined : own && mine ? mine : strays)
       if (owner && !p.hostileUnits.has(a.id)) {
         a.owner = owner
         a.kind = 'pet'
@@ -903,7 +914,9 @@ function complete(
     if (met && !isPlayer(a.id) && !a.samples.length && !met.has(a.id)) continue
     f.actors.push(a)
   }
-  if (p.recorder && units.get(p.recorder)?.kind === 'player') f.recorder = p.recorder
+  if (f.actors.some((a) => a.owner === strays))
+    f.actors.push({ id: strays, name: '未归属宠物', kind: 'pet', samples: [] })
+  if (mine && units.get(mine)?.kind === 'player') f.recorder = mine
   const bosses = f.actors.filter((a) => a.kind === 'boss')
   if (bosses.length > 1) {
     // After a reset the old GUID can still emit aura removals. Do not put this
@@ -918,14 +931,15 @@ function complete(
       for (const a of bosses) if (!a.samples.length && !active.has(a.id)) a.kind = 'other'
     }
   }
-  if (!pack && !bosses.length) {
-    const largest = largestEnemy(f.actors)
-    if (largest) largest.kind = 'boss'
-  }
+  if (!pack && !bosses.length)
+    for (const a of strongest(f.actors)) {
+      a.kind = 'boss'
+      f.guessed = true
+    }
   const team = (a?: Actor) =>
     a?.kind === 'player'
       ? a.id
-      : a?.owner && units.get(a.owner)?.kind === 'player'
+      : a?.owner === strays || (a?.owner && units.get(a.owner)?.kind === 'player')
         ? a.owner
         : undefined
   const enemies = new Map<Actor, number>()
@@ -1032,6 +1046,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       byId: new Map(),
       roster: new Set(),
       hostileUnits: new Set(),
+      pets: new Map(),
       fatalHits: new Map(),
       openCasts: new Map(),
       lastHit: time,
@@ -1163,7 +1178,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       const p = pending[i]
       if (p.awaitingDeaths) {
         for (const [id, t] of p.awaitingDeaths)
-          if (time < p.end! - 1000 || time - p.start - Math.round(t * 1000) > PRIEST_DELAY)
+          if (time < p.end! - 1000 || time - p.start - Math.round(t * 1000) > spiritTime)
             p.awaitingDeaths.delete(id)
       }
       if (time > p.end! + TAIL && !p.awaitingDeaths?.size) {
@@ -1504,6 +1519,8 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     if (result.emptyResets?.length) result.warnings.push('已跳过没有战斗事件的瞬间重置')
     if (result.version !== 22) result.warnings.push('未识别到 v22 日志头，请核对统计口径')
     if (overlap) result.warnings.push('首领战时段有重叠，单场请勿相加。今日总结会自动去重。')
+    if (result.fights.some((f) => f.actors.some((a) => a.id === strays)))
+      result.warnings.push('部分宠物没有写明主人，伤害计入「未归属宠物」。开启高级战斗日志后可归到主人')
     if (result.fights.some((f) => f.result === 'partial'))
       result.warnings.push('部分战斗缺少结束标记，已保留可用片段')
     return result

@@ -1,9 +1,9 @@
--- Automatic personal records and optional imported team data stay separate.
--- Neither report goes into SavedVariables or depends on the native meter.
+-- The mana page of a fight: my own record, and beside it the team's figures pasted from the companion
+-- app. The two stay apart. Neither goes into SavedVariables or depends on the native meter.
 local _, F = ...
 if not F.active then return end
 local T, K = F.T, F.kit
-local page = {}
+local page = {title=T("回蓝","Mana"), desk=true}
 F.pages.mana = page
 local classes = {[1482]="MAGE",[1484]="DRUID",[1485]="HUNTER",[1486]="PALADIN",[1487]="PRIEST",
     [1488]="ROGUE",[1489]="SHAMAN",[1490]="WARLOCK",[1491]="WARRIOR"}
@@ -41,13 +41,25 @@ local function entry(c)
     return e
 end
 
+-- Lua 5.1 knows no UTF-8. A byte that begins no character would print as a box or cut the next one.
+local shapes = {"[\194-\223][\128-\191]", "\224[\160-\191][\128-\191]", "[\225-\236\238\239][\128-\191][\128-\191]",
+    "\237[\128-\159][\128-\191]", "\240[\144-\191][\128-\191][\128-\191]",
+    "[\241-\243][\128-\191][\128-\191][\128-\191]", "\244[\128-\143][\128-\191][\128-\191]"}
+local function legible(text)
+    if text:find("[|%z\1-\31\127]") then return false end
+    for _,shape in ipairs(shapes) do text = text:gsub(shape," ") end
+    return not text:find("[\128-\255]")
+end
 -- FLM1 is delimited text. Reject markup, malformed counts and partial
 -- pastes before changing a visible report. Never evaluate clipboard text.
+-- Returns the report, or nil and what is wrong with the paste.
 function F.parseMana(text)
     text = F.plain(text)
-    if type(text)~="string" or #text>32000 or text:find("[|%c]") then return end
-    text = text:match("^ *(.-) *$")
-    if text=="" then return end
+    if type(text)~="string" then return nil,"other" end
+    text = text:match("^[ \r\n\t]*(.-)[ \r\n\t]*$")
+    if text:sub(1,5)~="FLM1," then return nil,"other" end
+    if #text>32000 or text:sub(-4)~=";END" then return nil,"cut" end
+    if not legible(text) then return nil,"text" end
     local nextRecord = (text..";"):gmatch("([^;]*);")
     local function fields()
         local line = nextRecord()
@@ -60,34 +72,34 @@ function F.parseMana(text)
         return parts
     end
     local h = fields()
-    if not h or #h~=6 or h[1]~="FLM1" or not valid(h[2]) or
-        not h[3]:match("^[0-2]%d:[0-5]%d:[0-5]%d$") or h[3]:sub(1,2)>"23" then return end
+    if not h or #h~=6 or not valid(h[2]) or
+        not h[3]:match("^[0-2]%d:[0-5]%d:[0-5]%d$") or h[3]:sub(1,2)>"23" then return nil,"damaged" end
     local duration, count = integer(h[4], 86400), integer(h[6], 40)
-    if not duration or not count or count==0 or not integer(h[5], 1) then return end
-    local data = {name=h[2], clock=h[3], duration=duration, demo=h[5]=="1", rows={}, alias={}, total=0}
+    if not duration or not count or count==0 or not integer(h[5], 1) then return nil,"damaged" end
+    local data = {name=h[2], clock=h[3]:sub(1,5), duration=duration, demo=h[5]=="1", rows={}, alias={}}
     for i=1,count do
         local c = fields()
-        if not c or #c~=4 or c[1]~="P" or not valid(c[2]) then return end
+        if not c or #c~=4 or c[1]~="P" or not valid(c[2]) then return nil,"damaged" end
         local spec, n = integer(c[3], 99999), integer(c[4], 80)
-        if not spec or not n or n==0 then return end
+        if not spec or not n or n==0 then return nil,"damaged" end
         local row = {person=i, name=c[2], class=classes[spec], entries={}, amount=0, waste=0, sources={}}
         data.alias[i] = i
         for j=1,n do
             local values = fields()
             local e = values and entry(values)
-            if not e then return end
+            -- The export rounds the length of the fight down. No buff was up for longer.
+            if not e or e.seconds and e.seconds>duration+1 then return nil,"damaged" end
             row.entries[j] = e
             if e.amount then
-                if row.sources[e.id] then return end
+                if row.sources[e.id] then return nil,"damaged" end
                 row.sources[e.id] = e
                 row.amount, row.waste = row.amount+e.amount, row.waste+e.waste
                 row.measured = true
             end
         end
         data.rows[i] = row
-        data.total = data.total + row.amount
     end
-    if nextRecord()~="END" or nextRecord() then return end
+    if nextRecord()~="END" or nextRecord() then return nil,"damaged" end
     table.sort(data.rows, function(a,b)
         if a.amount~=b.amount then return a.amount>b.amount end
         if a.waste~=b.waste then return a.waste>b.waste end
@@ -96,21 +108,30 @@ function F.parseMana(text)
     return data
 end
 
-local leftSize, rightSize = 11, 10
--- The left table can rank the party by a single effect. The detail always
--- shows all sources for the selected player, even when the filter changes.
+-- The team as the companion app exported it. Two lists share their lines: at the left who gained
+-- how much, at the right where one member got it from. The first line of each is the sum.
+local M, mine = F.personalMana, F.myMana
+local tall, shown, split = 26, 12, 392
+local desk = K.desk-30
+local wrong = {
+    other=T("这不是回蓝数据。请在桌面端点「复制到插件」。","This is not mana data. Press Copy to addon on desktop."),
+    cut=T("数据不完整，请重新复制整段。","The data is cut off. Copy all of it again."),
+    text=T("数据里有无法显示的字符，请重新复制。","The data has unreadable characters. Copy it again."),
+    damaged=T("数据有改动，请重新复制。","The data has been changed. Copy it again."),
+}
+-- The list can follow a single source. The other side always has everything the member got.
 local function rank(v, source)
-    v.filter, v.ranks, v.total = source, {}, 0
-    v.selected, v.offset, v.detailOffset = 1, 0, 0
+    v.filter, v.ranks, v.total, v.waste, v.measured = source, {}, 0, 0, false
+    v.selected, v.offset, v.skip = 1, 0, 0
     if not v.data then return end
-    if not source then v.ranks, v.total = v.data.rows, v.data.total; return end
     for _,row in ipairs(v.data.rows) do
-        local e = row.sources[source.id]
-        if e then
+        local part = source and row.sources[source.id] or not source and row
+        if part then
             v.ranks[#v.ranks+1] = row
-            v.total = v.total + e.amount
+            v.total, v.waste, v.measured = v.total+part.amount, v.waste+part.waste, v.measured or row.measured
         end
     end
+    if not source then return end
     table.sort(v.ranks, function(a,b)
         local x, y = a.sources[source.id], b.sources[source.id]
         if x.amount~=y.amount then return x.amount>y.amount end
@@ -118,11 +139,16 @@ local function rank(v, source)
         return a.person<b.person
     end)
 end
-local function filter(b)
-    local v = page.frame
-    if not b.entry or not b.entry.amount then return end
-    if v.filter and v.filter.id==b.entry.id then rank(v) else rank(v,b.entry) end
-    F.draw()
+-- What is in the box. A pasted report has the members' names in it, so it stays out of sight while
+-- they are hidden.
+local function cover(v)
+    local filled = v.input:GetText() ~= ""
+    local veiled = filled and F.db.hideNames
+    if filled then v.error = nil end
+    v.input:SetAlpha(veiled and 0 or 1)
+    v.prompt:SetShown(not filled or veiled)
+    K.say(v.prompt, veiled and T("已粘贴，点「导入回蓝」","Pasted. Press Import mana") or v.error and wrong[v.error]
+        or T("在此粘贴回蓝数据","Paste mana data here"), veiled and "text" or v.error and "red" or "faint")
 end
 local function clearInput(v)
     v.input:SetText("")
@@ -130,411 +156,266 @@ local function clearInput(v)
 end
 local function submit(v)
     if F.locked() or F.demo then return end
-    local result = F.parseMana(v.input:GetText())
+    if v.input:GetText()=="" then v.input:SetFocus(); return end
+    local result, why = F.parseMana(v.input:GetText())
     clearInput(v)
-    v.error = not result
+    v.error = why
     if result then v.imported = result end
     F.draw()
 end
-local function selectRow(b)
-    local v = page.frame
-    v.selected, v.detailOffset = b.index, 0
-    F.draw()
+local function heads(v, x, labels)
+    local out = {}
+    for i,c in ipairs(labels) do out[i] = K.text(v, x+c[1], 6, c[2], tall, c[3], 12, "muted", c[4] or "RIGHT") end
+    return out
 end
--- Boss history and personal estimates are a separate view. A manual team
--- import never overwrites a boss pull and no estimate enters a team sum.
-local M = F.personalMana
-local mySize, sourceSize = 8,8
-local function personalView(parent)
-    local v=K.frame("Frame",parent,0,78,820,410)
-    v.list=K.panel(v,0,0,259,338,"panel","line")
-    v.detail=K.panel(v,270,0,550,338,"panel","line")
-    v.fights,v.sources={},{}
-    v.top,v.skip=0,0
-    v.heading=K.text(v.list,12,4,235,24,T("首领战","Boss fights"),12,"secondary")
-    K.line(v.list,1,32,257)
-    v.scroll=K.thumb(v.list,254,34,300)
-    for i=1,mySize do
-        local b=K.button(v.list,2,34+(i-1)*38,250,37,"",function(b)
-            if not b.fight then return end
-            if F.demo then v.sample=b.fight else M.selected=b.fight end
-            F.draw()
-        end,nil,"plain")
-        v.fights[i]=b
-        b.band=K.block(b,0,0,250,37,"accent","BACKGROUND",.14)
-        b.line=K.block(b,0,0,3,37,"accent","ARTWORK")
-        b.name=K.elide(K.text(b,10,1,181,18,"",13))
-        b.when=K.text(b,10,19,161,16,"",11,"muted")
-        b.result=K.elide(K.text(b,174,19,69,16,"",11,"muted","RIGHT"))
-        b.duration=K.text(b,194,1,49,18,"",11,"secondary","RIGHT")
-    end
-    K.wheel(v.list,function(delta)
-        v.top=K.clamp(v.top+delta*2,mySize,#v.history)
-        F.draw()
-    end)
-    local d=v.detail
-    K.text(d,12,4,183,24,T("回蓝来源","Mana source"),12,"secondary")
-    K.text(d,198,4,58,24,T("次数","Count"),12,"secondary","RIGHT")
-    K.text(d,258,4,76,24,T("持续","Uptime"),12,"secondary","RIGHT")
-    v.column=K.text(d,336,4,90,24,"",12,"secondary","RIGHT")
-    v.last=K.text(d,430,4,108,24,"",12,"secondary","RIGHT")
-    K.line(d,1,32,548)
-    v.track=K.thumb(d,545,34,300)
-    for i=1,sourceSize do
-        local b=K.button(d,2,34+(i-1)*38,542,37,"",function() end,nil,"plain")
-        v.sources[i]=b
-        b.tipSide="ANCHOR_LEFT"
-        b.icon=K.icon(b,7,6,24)
-        b.name=K.elide(K.text(b,38,1,156,29,"",13))
-        b.window=K.elide(K.text(b,38,19,494,16,"",11,"muted"))
-        b.count=K.text(b,196,1,58,29,"",12,"secondary","RIGHT")
-        b.time=K.text(b,256,1,76,29,"",12,"secondary","RIGHT")
-        b.net=K.text(b,334,1,90,29,"",12,"power","RIGHT")
-        b.value=K.elide(K.text(b,428,1,108,29,"",12,"secondary","RIGHT"))
-        b.bar=K.block(b,38,31,1,2,"power","ARTWORK")
-    end
-    K.wheel(d,function(delta)
-        if not v.selected then return end
-        v.skip=K.clamp(v.skip+delta*2,sourceSize,#v.selected.rows)
-        F.draw()
-    end)
-    v.empty=K.text(d,30,98,490,126,
-        T("未观察到可辨认的回蓝来源。部分被动触发和他人施加的增益可能不可见。","No identifiable gains. Some procs and buffs from others may be hidden."),
-        14,"secondary","CENTER",true)
-    v.intro=K.text(v,70,78,680,174,"",15,"secondary","CENTER",true)
-    v.note=K.text(v,0,342,820,30,"",12,"secondary","LEFT",true)
-    v.status=K.text(v,0,373,820,34,"",12,"muted","LEFT",true)
-    return v
-end
-local function evidence(s)
-    if s.count==0 and not s.seconds then return T("已装备","Equipped") end
-    if s.inferred then return T("物品消耗","Item used") end
-    if s.seconds and not s.expected then return T("增益","Buff") end
-    if s.id==450554 or s.id==20353 or s.id==23684 then return T("触发","Proc") end
-    return T("施法","Cast")
-end
-local function drawPersonal(parent,locked)
-    local v=parent.mine
-    local history=M.fights
-    if F.demo then history=F.current and F.current.personal or {} end
-    local fight
-    if F.demo then fight=v.sample or history[1] else fight=M.selected or history[1] end
-    if v.history~=history or v.first~=history[1] then
-        v.history,v.first,v.top=history,history[1],0
-        if F.demo then v.sample=nil;fight=history[1] end
-    end
-    if v.selected~=fight then
-        v.selected,v.skip=fight,0
-        for i,row in ipairs(history) do
-            if row==fight and (i<=v.top or i>v.top+mySize) then v.top=K.clamp(i-1,mySize,#history) end
-        end
-    end
-    parent.title:SetText(fight and (fight.name.."  ·  "..(fight.clock or "—").."  ·  "..F.time(fight.duration)) or T("我的回蓝","My mana"))
-    local noMana=not fight and not F.demo and M.noMana()
-    local measured=fight and fight.rise~=nil
-    local caption=F.demo and T("示例数据","Sample data") or locked and T("脱战后更新","Updates after combat")
-        or noMana and ""
-        or (not measured and T("自动记录 · 本次登录","Automatic · this session")) or ""
-    if measured then
-        if fight.partial and caption=="" then caption=T("记录不完整","Partial record") end
-        caption=(caption~="" and (caption.."  ·  ") or "")..T("蓝条累计回升","Total observed rises").."  "..F.whole(fight.rise)
-            .."    ·    "..T("未归因","Unattributed").."  "..F.whole(fight.other)
-    end
-    K.say(parent.caption,caption,measured and "power" or "secondary")
-    v.list:SetShown(fight~=nil)
-    v.detail:SetShown(fight~=nil)
-    v.intro:SetShown(not fight)
-    v.note:SetShown(fight~=nil)
-    v.status:SetShown(fight~=nil)
-    if not fight then
-        v.intro:SetText(noMana
-            and T("当前职业不使用法力。切换到「团队导入」可查看队伍回蓝。","This class does not use mana. Switch to Team import to inspect your group.")
-            or T("下一场首领战会自动记录个人回蓝。脱战后点速览卡的「我的回蓝」，或输入 /fl mana。无须开启战斗日志。","Personal tracking starts at the next boss pull. After combat, open My mana on the summary card or use /fl mana. No log file is required."))
-        return
-    end
-    v.heading:SetText(T("首领战","Boss fights").."  ·  "..#history)
-    for i,b in ipairs(v.fights) do
-        local f=history[v.top+i]
-        b.fight=f
-        b:SetShown(f~=nil)
-        if f then
-            b.band:SetShown(f==fight)
-            b.line:SetShown(f==fight)
-            b.name:SetText(f.name)
-            b.when:SetText(f.clock or "—")
-            b.duration:SetText(F.time(f.duration))
-            K.say(b.result,F.outcome(f))
-            b.tip=f.name.."  ·  "..(f.clock or "—")
-        end
-    end
-    K.slide(v.scroll,v.top,mySize,#history)
-    local rows=fight.rows
-    local corrected=false
-    for _,row in ipairs(rows) do if row.charge then corrected=true;break end end
-    local matches=T("匹配次数","Matched")
-    v.column:SetText(measured and T("同期净增","Net rise") or T("记录依据","Evidence"))
-    v.last:SetText(measured and matches or T("首次记录","First seen"))
-    v.empty:SetShown(#rows==0)
-    for i,b in ipairs(v.sources) do
-        local s=rows[v.skip+i]
-        b:SetShown(s~=nil)
-        if s then
-            local label=M.label(s,fight)
-            b.icon:File(M.icon(s.id,s.mp5))
-            local potential=s.low and (s.low==s.high and F.whole(s.low) or F.whole(s.low).."–"..F.whole(s.high)) or "—"
-            K.say(b.name,label,s.count==0 and not s.seconds and "muted" or "text")
-            local detail=s.during or s.mp5 or s.charge
-            for _,field in ipairs({b.name,b.count,b.time,b.net,b.value}) do
-                field:SetHeight(detail and 18 or 29)
-            end
-            b.window:SetShown(detail~=nil)
-            local during
-            if s.during then
-                during=T("期间回升（全部）","Rises (all)").."  "..F.whole(s.during)
-                if s.duringOther then
-                    during=during.."    ·    "..T("未归因","Unattributed").."  "..F.whole(s.duringOther)
-                end
-                b.window:SetText(during)
-            end
-            b.count:SetText(s.count>0 and ((s.inferred and "≈" or "")..s.count) or "—")
-            b.time:SetText(s.seconds and ((s.expected and "≈" or "")..string.format("%.1fs",s.seconds)) or "—")
-            local basis=evidence(s)
-            local amount=s.net and ((s.inferredNet and "≈" or "")..F.whole(s.net)) or "—"
-            K.say(b.net,measured and amount or basis,measured and "power" or "secondary")
-            local fraction=measured and s.times and (s.matched or 0).."/"..s.count
-            local value=measured and fraction or not measured and (s.times and s.times[1] or s.first)
-            K.say(b.value,value or "—","secondary")
-            b.bar:SetShown(s.net~=nil and not detail)
-            if s.net then b.bar:SetWidth(math.max(1,154*s.net/fight.rise)) end
-            b.tip=label.."  #"..s.id.."  ·  "..basis
-            if s.times then
-                b.tip=b.tip.."\n"..table.concat(s.times,"  ·  ")..(s.count>#s.times and "  …" or "")
-            elseif s.first then
-                b.tip=b.tip.."\n"..T("首次记录","First seen").."  "..s.first
-            end
-            if fraction then b.tip=b.tip.."\n"..matches.."  "..fraction end
-            if s.charge then
-                local adjusted=T("耗蓝校正","Adjusted").."  ≈"..F.whole(s.net+s.charge)
-                K.say(b.window,adjusted,"gold")
-                b.tip=b.tip.."\n"..adjusted
-            else K.ink(b.window,"muted") end
-            if during then
-                b.tip=b.tip.."\n"..T("增益期间回升（含其他来源）","Rises during buff (all sources)").."  "..F.whole(s.during)
-                if s.duringOther then
-                    b.tip=b.tip.."\n"..T("已扣除匹配的回升，剩余部分仍含自然回复。","Matched rises are excluded from the remainder, which includes passive regen.")
-                end
-            end
-            if s.low then b.tip=b.tip.."\n"..T("理论回蓝","Potential").."  "..potential end
-            if s.items then
-                local info=string.format(T("共 %d 件 · 合计每 5 秒恢复 %d 点法力，实得无法拆分","%d items · %d mana per 5 sec total, actual gains not separable"),#s.items,s.mp5)
-                b.window:SetText(info)
-                local lines={label.."  ·  "..basis, info}
-                for _,item in ipairs(s.items) do
-                    local itemName=F.text(F.call(C_Item and C_Item.GetItemNameByID,item.id)) or ("#"..item.id)
-                    lines[#lines+1]=itemName.."  +"..item.mp5.."/5s"
-                end
-                b.tip=table.concat(lines,"\n")
-            elseif s.mp5 then
-                local info=string.format(T("装备属性 · 每 5 秒恢复 %d 点法力，实得无法拆分","Gear stat · %d mana per 5 sec, actual gains not separable"),s.mp5)
-                b.window:SetText(info)
-                b.tip=b.tip.."\n"..info
-            elseif s.count==0 and not s.seconds then
-                b.tip=b.tip.."\n"..T("已装备，未观察到触发。","Equipped. No proc observed.")
-            elseif s.seconds then
-                b.tip=b.tip.."\n"..T("按增益覆盖估算，≈ 时长来自施法记录。","Based on buff uptime. ≈ duration comes from a cast.")
-            end
-        end
-    end
-    K.slide(v.track,v.skip,sourceSize,#rows)
-    v.note:SetText(measured
-        and T("累计回升含自然回复，同时耗蓝可能使结果偏低。同期净增只列匹配到的变化，可能包含其他回复。","Rises include passive regen and can miss gains masked by spending. Matched rises may include other effects.")
-        or fight.hidden and T("蓝量受限，无法核实实得。部分触发可能不可见，横线不代表零。","Mana is restricted. Actual gains and some procs are unavailable. A dash does not mean zero.")
-        or T("未观察到蓝量变化，无法核实实得。","No mana changes observed. Actual gains are unknown."))
-    local status=corrected
-        and T("≈ 校正值加回了同期施法的预计耗蓝。仅供参考，不计入累计回升。","≈ adds the estimated cost of a simultaneous cast. This adjustment is excluded from total rises.")
-        or T("≈ 表示推算。装备只列每 5 秒回蓝属性，实际回蓝与溢出请核对本场战斗日志。","≈ marks estimates. Gear shows MP5 only. Check the fight log for actual gains and overflow.")
-    v.status:SetText((fight.partial and T("记录不完整","Partial record").."  ·  " or "")..status)
-end
-
-function page.create(parent)
-    local v = K.frame("Frame", parent, 0, 0, K.width, K.stage)
-    rank(v)
-    v.banner = K.panel(v, 0, 0, 820, 69, "panel", "line")
-    v.back=K.iconButton(v.banner,9,7,25,"prev",function() F.show("report") end,T("返回战斗总览","Back to battle overview"))
-    v.modes=K.segment(v.banner,42,7,25,{T("我的回蓝","My mana"),T("团队导入","Team import")},function(i)
-        if F.demo then page.demoSelf=i==1 else M.auto=i==1 end
-        if i==1 then clearInput(v); v.error=nil end
-        F.draw()
-    end)
-    local start=v.modes.width+56
-    v.caption = K.elide(K.text(v.banner, start, 8, 804-start, 23, "", 12, "secondary"))
-    v.title = K.elide(K.text(v.banner, 14, 36, 490, 25, "", 16))
-    v.all = K.button(v.banner, 510, 36, 128, 24, T("全部","All"), function() rank(v); F.draw() end, nil, "control")
-    v.clear = K.button(v.banner, 648, 36, 158, 24, "", function()
-        if F.demo then F.leaveDemo(); F.open("Overview"); return end
-        v.imported, v.error = nil, nil
-        clearInput(v)
-        F.draw()
-    end, nil, "control")
-    v.empty = K.text(v, 80, 142, 660, 98,
-        T("打开桌面端或离线网页，选中一场战斗。在「回蓝排行」点「复制到插件」，再粘贴到下方。数据只保留到重载或退出。","Open a fight on desktop or offline. In Mana gains, choose Copy to addon, then paste below. Data clears on reload or logout."),
-        14, "secondary", "CENTER", true)
-    local board = K.frame("Frame", v, 0, 78, 820, 344)
+local team = {}
+function team.create(parent)
+    local v = K.frame("Frame", parent, 0, 30, K.width, desk)
+    local board = K.frame("Frame", v, 0, 0, K.width, desk)
     v.board = board
-    K.text(board, 48, 0, 124, 20, T("成员","Member"), 12, "muted")
-    K.text(board, 218, 0, 70, 20, T("获得","Gained"), 12, "muted", "RIGHT")
-    K.text(board, 290, 0, 68, 20, T("溢出","Overflow"), 12, "muted", "RIGHT")
-    K.line(board, 0, 21, 362)
-    board.rows = {}
-    for i=1,leftSize do
-        board.rows[i] = K.memberRow(board, 0, 23+(i-1)*29, 358, 29, {{218,70},{290,68,"muted"}}, selectRow)
+    heads(board, 0, {{16, 110, T("成员","Member"), "LEFT"}, {130, 150, T("有效回蓝","Effective mana")}, {286, 74, T("溢出","Overflow")}})
+    K.line(board, 0, 32, 376)
+    local sum = K.button(board, 0, 32, 376, tall, "", function() rank(v); F.draw() end, nil, "plain")
+    v.sum = sum
+    sum.icon = K.icon(sum, 16, 4, 18)
+    sum.name = K.elide(K.text(sum, 16, 0, 180, tall, "", 12, "secondary"))
+    sum.cross = K.glyph(sum, "close", 0, 8, 10, "muted")
+    sum.amount = K.text(sum, 200, 0, 80, tall, "", 12, "text", "RIGHT")
+    sum.waste = K.text(sum, 286, 0, 74, tall, "", 12, "muted", "RIGHT")
+    K.line(board, 0, 58, 376, false, "line")
+    v.rows = {}
+    for i=1,shown do
+        local b = K.memberRow(board, 0, 58+(i-1)*tall, 376, tall, {{200,80},{286,74,"muted"}}, function(b)
+            v.selected, v.skip = b.index, 0
+            F.draw()
+        end)
+        b.icon:Resize(18, 16, 4)
+        v.rows[i] = b
     end
-    board.thumb = K.thumb(board, 362, 23, 319)
+    v.thumb = K.thumb(board, 380, 60, shown*tall-4)
     K.wheel(board, function(delta)
         if not v.data then return end
-        v.offset = K.clamp(v.offset+delta*3, leftSize, #v.ranks)
+        v.offset = K.clamp(v.offset+delta*3, shown, #v.ranks)
         F.draw()
     end)
-    local d = K.panel(board, 378, 0, 442, 344, "panel", "line")
-    board.detail = d
-    d.name = K.elide(K.text(d, 12, 6, 260, 21, "", 15))
-    d.total = K.text(d, 272, 6, 156, 21, "", 15, "power", "RIGHT")
-    K.text(d, 12, 31, 190, 18, T("回蓝来源","Mana source"), 12, "muted")
-    K.text(d, 206, 31, 66, 18, T("次数","Count"), 12, "muted", "RIGHT")
-    K.text(d, 274, 31, 76, 18, T("获得","Gained"), 12, "muted", "RIGHT")
-    K.text(d, 352, 31, 76, 18, T("溢出","Overflow"), 12, "muted", "RIGHT")
-    K.line(d, 8, 51, 426)
+    K.line(board, split, 8, 58+shown*tall-8, true)
+
+    local x, wide = split+16, K.width-split-16
+    local d = K.frame("Frame", board, x, 0, wide, 58+shown*tall)
+    v.detail = d
+    d.name = K.elide(K.text(d, 16, 6, 150, tall, "", 14))
+    heads(d, 0, {{172, 52, T("次数","Count")}, {226, 94, T("有效回蓝","Effective mana")}, {322, 74, T("溢出","Overflow")}})
+    K.line(d, 0, 32, wide)
+    K.text(d, 16, 32, 150, tall, T("合计","Total"), 12, "secondary")
+    d.amount = K.text(d, 226, 32, 94, tall, "", 12, "text", "RIGHT")
+    d.waste = K.text(d, 322, 32, 74, tall, "", 12, "muted", "RIGHT")
+    K.line(d, 0, 58, wide, false, "line")
     d.rows = {}
-    for i=1,rightSize do
-        local b = K.button(d, 8, 55+(i-1)*28, 422, 28, "", filter, nil, "plain")
-        b.icon = K.icon(b, 3, 4, 20)
-        b.name = K.elide(K.text(b, 29, 0, 177, 27, "", 12))
-        b.count = K.text(b, 207, 0, 57, 27, "", 12, "muted", "RIGHT")
-        b.amount = K.text(b, 266, 0, 76, 27, "", 12, "power", "RIGHT")
-        b.waste = K.text(b, 344, 0, 76, 27, "", 12, "muted", "RIGHT")
-        b.note = K.elide(K.text(b, 266, 0, 154, 27, "", 12, "gold", "RIGHT"))
-        b.bar = K.block(b, 29, 23, 1, 2, "power", "ARTWORK")
-        b.tipSide = "ANCHOR_LEFT"
+    for i=1,shown do
+        local b = K.button(d, 0, 58+(i-1)*tall, wide, tall, "", function(b)
+            local e = b.entry
+            if not e or not e.amount then return end
+            rank(v, not (v.filter and v.filter.id==e.id) and e or nil)
+            F.draw()
+        end, nil, "plain")
+        b.chosen = K.block(b, 0, 0, wide, tall, "pick")
+        b.icon = K.icon(b, 16, 4, 18)
+        b.name = K.elide(K.text(b, 42, 0, 132, tall, "", 12))
+        b.title = K.text(b, 16, 0, wide-32, tall, T("增益 · 不计入有效回蓝","Buffs · not part of effective mana"), 12, "muted")
+        b.count = K.text(b, 178, 0, 46, tall, "", 12, "secondary", "RIGHT")
+        b.amount = K.text(b, 226, 0, 94, tall, "", 12, "power", "RIGHT")
+        b.waste = K.text(b, 322, 0, 74, tall, "", 12, "muted", "RIGHT")
+        b.note = K.elide(K.text(b, 232, 0, 164, tall, "", 12, "gold", "RIGHT"))
+        b.rule = K.line(b, 0, tall-1, wide)
+        b.tipSide = "ANCHOR_CURSOR"
         d.rows[i] = b
     end
-    d.thumb = K.thumb(d, 435, 55, 280)
+    d.thumb = K.thumb(d, wide-4, 60, shown*tall-4)
     K.wheel(d, function(delta)
         if not v.data then return end
-        local row = v.ranks[v.selected]
-        v.detailOffset = K.clamp(v.detailOffset+delta*2, rightSize, #row.entries)
+        v.skip = K.clamp(v.skip+delta, shown, #v.lines)
         F.draw()
     end)
-    v.note = K.elide(K.text(v, 0, 426, 820, 23, "", 12, "muted"))
-    local box = K.panel(v, 0, 454, 640, 30, "panel", "line")
-    v.box = box
-    v.prompt = K.text(box, 10, 0, 620, 30, T("在此粘贴回蓝数据","Paste mana data here"), 12, "faint")
-    local input = K.frame("EditBox", box, 10, 0, 620, 30)
+
+    -- Nothing imported yet: where the text comes from, and the box right below.
+    v.drop = K.glyph(v, "mana", K.width/2-14, 104, 28, "faint")
+    v.guide = K.text(v, 70, 144, K.width-140, 44,
+        T("在桌面端或离线网页打开一场战斗，进入「补给与回蓝 · 回蓝」，点「复制到插件」，再粘贴到这里。","Open a fight on desktop or offline, go to Supplies & mana · Mana, press Copy to addon, then paste here."),
+        14, "secondary", "CENTER", true)
+    v.later = K.text(v, 0, 0, 400, 30, T("脱战后可以导入","Import after combat"), 12, "muted")
+    v.box = K.button(v, 0, desk-30, 400, 30, "", function() v.input:SetFocus() end, nil, "field")
+    v.prompt = K.elide(v.box.caption)
+    v.prompt:SetJustifyH("LEFT")
+    local input = K.frame("EditBox", v.box, 12, 0, 376, 30)
     v.input = input
     input:SetAutoFocus(false)
     input:SetMaxLetters(32001)
     if input.SetMaxBytes then input:SetMaxBytes(32001) end
     K.font(input, 12)
     K.ink(input, "text")
-    input:SetScript("OnTextChanged", function(self) v.prompt:SetShown(self:GetText()=="") end)
+    input:SetScript("OnTextChanged", function() cover(v) end)
     input:SetScript("OnEscapePressed", function() clearInput(v) end)
     input:SetScript("OnEnterPressed", function() submit(v) end)
-    v.load = K.primary(K.button(v, 650, 454, 170, 30, T("导入回蓝","Import mana"), function() submit(v) end))
+    local load, clear = T("导入回蓝","Import mana"), T("清除数据","Clear data")
+    v.load = K.primary(K.button(v, 0, desk-30, K.measure(load, 12)+28, 30, load, function() submit(v) end))
+    v.clear = K.button(v, 0, desk-30, K.measure(clear, 12)+28, 30, clear, function()
+        v.imported, v.error = nil, nil
+        clearInput(v)
+        F.draw()
+    end, nil, "control")
+    rank(v)
     return v
 end
-function page.hide(v)
-    clearInput(v)
-    v.error = nil
+-- The way in stands in the middle of an empty page, and at the foot of the lists.
+local function placeBox(v, x, y, right)
+    local at = right-(v.clear:IsShown() and v.clear:GetWidth()+8 or 0)-v.load:GetWidth()
+    local w = at-8-x
+    K.put(v.box, v, x, y)
+    K.resize(v.box, w, 30)
+    K.put(v.prompt, v.box, 12, 0, w-24, 30)
+    v.input:SetSize(w-24, 30)
+    K.put(v.load, v, at, y)
+    K.put(v.clear, v, right-v.clear:GetWidth(), y)
+    K.put(v.later, v, x, y, right-x, 30)
 end
-local function paint(d, data, row, offset, source)
-    d.name:SetText(F.displayName(data,row))
-    d.total:SetText(row.measured and F.whole(row.amount) or "—")
-    for i,b in ipairs(d.rows) do
-        local e = row.entries[offset+i]
-        b.entry = e
-        b:SetShown(e~=nil)
-        if e then
-            b.icon:File(M.icon(e.id))
-            K.say(b.name, e.name, e.amount and source and e.id==source.id and "accent" or "text")
-            b.count:SetText(e.seconds and e.incomplete and e.count==0 and "—" or e.count)
-            b.note:SetShown(e.seconds~=nil)
-            b.amount:SetShown(e.amount~=nil)
-            b.waste:SetShown(e.amount~=nil)
-            b.bar:SetShown(e.amount and e.amount>0 or false)
-            b.tip = e.name .. "  #" .. e.id
-            if e.amount then
-                b.amount:SetText(F.whole(e.amount))
-                b.waste:SetText(F.whole(e.waste))
-                if e.amount>0 then b.bar:SetWidth(math.max(1,174*e.amount/row.amount)) end
-                b.tip = b.tip .. "\n" .. T("获得","Gained") .. "  " .. e.amount .. "   " .. T("溢出","Overflow") .. "  " .. e.waste
-            else
-                local text = (e.incomplete and "≈" or "") .. string.format("%.1fs",e.seconds)
-                if e.low then text = text .. "  ·  ≈" .. e.low .. "–" .. e.high end
-                b.note:SetText(text)
-                b.tip = b.tip .. "\n" .. text .. "\n" .. T("金色为增益时长和精神回蓝估算，不计入排行。","Gold shows buff uptime and estimated Spirit gains, excluded from totals.")
-            end
-        end
+-- What came from a source first, then the buffs. The log has no figure for those.
+local function entries(row)
+    local list, buffs = {}, {}
+    for _,e in ipairs(row.entries) do
+        local part = e.amount and list or buffs
+        part[#part+1] = e
     end
-    K.slide(d.thumb, offset, rightSize, #row.entries)
+    if #buffs>0 then list[#list+1] = {} end
+    for _,e in ipairs(buffs) do list[#list+1] = e end
+    return list
 end
-function page.render(v, locked)
-    if not F.demo and M.auto==nil then
-        M.auto = not M.noMana() and (M.latest~=nil or (not locked and M.available()) or true)
-        if not locked then M.auto = M.available() end
-    end
-    local mine=M.auto
-    if F.demo then mine=page.demoSelf==true end
-    K.choose(v.modes,mine and 1 or 2)
-    if mine and not v.mine then v.mine=personalView(v) end
-    if v.mine then v.mine:SetShown(mine==true) end
-    if mine then
-        for _,part in ipairs({v.empty,v.board,v.clear,v.all,v.box,v.load,v.note}) do part:Hide() end
-        if F.demo then
-            v.clear.caption:SetText(T("退出示例","Close sample"))
-            v.clear:Show()
-        end
-        if locked then clearInput(v) end
-        drawPersonal(v,locked)
+local function paintEntry(b, e, chosen)
+    local gained = e.amount~=nil
+    b.entry = e
+    b.chosen:SetShown(chosen)
+    b.title:SetShown(not e.id)
+    b.icon:SetShown(e.id~=nil)
+    for _,part in ipairs({b.name, b.count}) do part:SetShown(e.id~=nil) end
+    for _,part in ipairs({b.amount, b.waste}) do part:SetShown(gained) end
+    b.note:SetShown(e.seconds~=nil)
+    if not e.id then b.tip = nil; return end
+    b.icon:File(M.icon(e.id))
+    b.name:SetText(e.name)
+    b.count:SetText(e.incomplete and e.count==0 and "—" or tostring(e.count))
+    b.tip = e.name .. "  #" .. e.id
+    if gained then
+        b.amount:SetText(F.whole(e.amount))
+        b.waste:SetText(F.whole(e.waste))
+        b.tip = b.tip .. "\n" .. (chosen and T("点击看全部来源","Click to show all sources") or T("点击只看这一项","Click to show only this source"))
         return
     end
-    v.note:Show()
-    local data = v.imported
-    if F.demo then data = F.current and F.current.mana end
+    local text = string.format(T("%s 秒","%s s"), (e.incomplete and "≈" or "") .. math.floor(e.seconds+.5))
+    if e.low then
+        local range = e.low==e.high and F.whole(e.low) or F.whole(e.low) .. "–" .. F.whole(e.high)
+        text = text .. " · ≈" .. range
+        b.tip = b.tip .. "\n" .. T("理论回蓝","Potential") .. "  ≈" .. range
+    end
+    b.note:SetText(text)
+    if e.incomplete then b.tip = b.tip .. "\n" .. T("日志里缺开始或结束，时长只算有记录的部分。","The log lacks its start or end. Only the logged part counts.") end
+end
+function team.render(v, locked)
+    local data
+    if F.demo then data = F.current and F.current.mana else data = v.imported end
     if data~=v.data then v.data = data; rank(v) end
-    v.empty:SetShown(not data)
+    local open = not locked and not F.demo
     v.board:SetShown(data~=nil)
-    v.clear:SetShown(data~=nil)
-    v.all:SetShown(v.filter~=nil)
-    v.clear.caption:SetText(F.demo and T("退出示例","Close sample") or T("清除数据","Clear data"))
-    v.box:SetShown(not locked and not F.demo)
-    v.load:SetShown(not locked and not F.demo)
+    v.drop:SetShown(not data)
+    v.guide:SetShown(not data)
+    v.box:SetShown(open)
+    v.load:SetShown(open)
+    v.clear:SetShown(open and data~=nil)
+    v.later:SetShown(locked and not F.demo)
+    v.later:SetJustifyH(data and "LEFT" or "CENTER")
     if locked then clearInput(v) end
-    local note = T("点来源看单项排行。金色为增益时长和精神回蓝估算，不计入排行。","Click a source to rank by it. Gold shows buff uptime and estimated Spirit gains, excluded from totals.")
-    if locked then note = T("脱战后更新","Updates after combat")
-    elseif v.error then note = T("格式不正确，请重新复制完整数据。","Invalid data. Copy the full report again.")
-    elseif not data then note = T("只导入一场战斗。","One fight per import.") end
-    K.say(v.note, note, v.error and "red" or "muted")
-    if not data then
-        v.title:SetText(T("回蓝排行","Mana gains"))
-        v.caption:SetText(T("整队回蓝和溢出需从日志导入。","Import a log for team gains and overflow."))
-        return
-    end
-    v.title:SetText(data.name.."  ·  "..data.clock.."  ·  "..F.time(data.duration))
-    v.caption:SetText((data.demo and T("示例数据","Sample data") or T("日志导入","Imported log")) ..
-        "  ·  " .. (v.filter and v.filter.name or T("总量","Total")) .. "  " .. F.whole(v.total))
-    for i,b in ipairs(v.board.rows) do
+    if data then placeBox(v, 0, desk-30, K.width) else placeBox(v, 130, 204, K.width-130) end
+    cover(v)
+    if not data then return end
+
+    local source, sum = v.filter, v.sum
+    sum.icon:SetShown(source~=nil)
+    sum.cross:SetShown(source~=nil)
+    if source then sum.icon:File(M.icon(source.id)) end
+    local name = source and source.name or T("团队合计","Team total")
+    local x = source and 42 or 16
+    local w = math.min(K.measure(name, 12)+2, 194-x-(source and 18 or 0))
+    K.put(sum.name, sum, x, 0, w, tall)
+    sum.name:SetText(name)
+    K.put(sum.cross, sum, x+w+6, 8)
+    sum.tip = source and T("点击看全部来源","Click to show all sources") or nil
+    sum:SetEnabled(source~=nil)
+    sum.amount:SetText(v.measured and F.whole(v.total) or "—")
+    sum.waste:SetText(v.measured and F.whole(v.waste) or "—")
+    local function part(row) return source and row.sources[source.id] or row end
+    for i,b in ipairs(v.rows) do
         local index = i+v.offset
         local row = v.ranks[index]
         b:SetShown(row~=nil)
         b.index = index
         if row then
-            local source = v.filter and row.sources[v.filter.id] or row
-            local top = v.filter and v.ranks[1].sources[v.filter.id] or v.ranks[1]
-            K.paintMember(b, data, row, row.measured and index, source.amount, top.amount, index==v.selected)
-            b.cells[1]:SetText(row.measured and F.whole(source.amount) or "—")
-            b.cells[2]:SetText(row.measured and F.whole(source.waste) or "—")
-            b.tip = F.displayName(data,row)
+            K.paintMember(b, data, row, nil, part(row).amount, part(v.ranks[1]).amount, index==v.selected)
+            b.cells[1]:SetText(row.measured and F.whole(part(row).amount) or "—")
+            b.cells[2]:SetText(row.measured and F.whole(part(row).waste) or "—")
+            b.tip = F.displayName(data, row)
         end
     end
-    K.slide(v.board.thumb, v.offset, leftSize, #v.ranks)
-    paint(v.board.detail, data, v.ranks[v.selected], v.detailOffset, v.filter)
+    K.slide(v.thumb, v.offset, shown, #v.ranks)
+
+    local d, row = v.detail, v.ranks[v.selected]
+    v.lines = entries(row)
+    v.skip = K.clamp(v.skip, shown, #v.lines)
+    d.name:SetText(F.displayName(data, row))
+    d.amount:SetText(row.measured and F.whole(row.amount) or "—")
+    d.waste:SetText(row.measured and F.whole(row.waste) or "—")
+    for i,b in ipairs(d.rows) do
+        local e = v.lines[v.skip+i]
+        b:SetShown(e~=nil)
+        if e then paintEntry(b, e, source~=nil and e.amount~=nil and e.id==source.id) end
+        b.rule:SetShown(i<shown and v.lines[v.skip+i+1]~=nil)
+    end
+    K.slide(d.thumb, v.skip, shown, #v.lines)
+    return data.name .. "  ·  " .. data.clock .. "  ·  " .. F.time(data.duration), "secondary"
+end
+
+function page.create(parent)
+    local v = K.frame("Frame", parent, 0, 0, K.width, K.desk)
+    -- Halfway between the tabs and the cards.
+    v.modes = K.segment(v, 0, -3, 26, {T("我的回蓝","My mana"),T("团队导入","Team import")}, function(i)
+        M.auto = i==1
+        F.draw()
+    end)
+    v.aside = K.button(v, 0, -3, 10, 26, "", nil, nil, "plain")
+    v.aside.hover = nil
+    K.elide(v.aside.caption):SetJustifyH("RIGHT")
+    return v
+end
+local function leave(v)
+    if not v.team then return end
+    clearInput(v.team)
+    v.team.error = nil
+end
+page.hide = leave
+function page.render(v, locked)
+    -- Unless the player chose a half: a class without mana has nothing in the first one.
+    local other = M.auto==false
+    if M.auto==nil then other = not F.demo and M.noMana() end
+    K.choose(v.modes, other and 2 or 1)
+    if not other then leave(v) end
+    if other and not v.team then v.team = team.create(v) end
+    if not other and not v.mine then v.mine = mine.create(v) end
+    if v.team then v.team:SetShown(other) end
+    if v.mine then v.mine:SetShown(not other) end
+    local text, tone, tip
+    if other then text, tone = team.render(v.team, locked) else text, tone, tip = mine.render(v.mine, locked) end
+    text = text or ""
+    local room = K.width-v.modes.width-16
+    local w = math.min(K.measure(text, 12)+2, room)
+    K.put(v.aside, v, K.width-w, -3, w, 26)
+    K.put(v.aside.caption, v.aside, 0, 0, w, 26)
+    K.say(v.aside.caption, text, tone)
+    v.aside.tip = tip or w==room and text or nil
 end

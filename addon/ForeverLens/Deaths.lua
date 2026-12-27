@@ -1,12 +1,15 @@
--- Deaths: when they happened, who fell, and the last hits on the selected
--- member from the game's own death recap. Unconfirmed records stay labelled.
+-- Deaths: the fight as a line, who fell in which order, and the last seconds of the chosen member
+-- from the game's own death recap. A record that waits for confirmation stays labelled.
 local _, F = ...
 if not F.active then return end
-local T, K, ui, fmt = F.T, F.kit, F.ui, F.fmt
+local T, K, ui = F.T, F.kit, F.ui
 local deaths = {}
 F.sections.Deaths = deaths
-local visible, eventRows, marks, causes = 8, 7, 40, 3
-local top = 58
+local visible, eventRows, pitch, causes = 12, 11, 27, 3
+-- The card of the chosen member, and in it the track of the last seconds: a column for the scale,
+-- the plot, and room behind the fall for the name of the last hit.
+local side, wide, height, inner = 400, 420, 386, 396
+local seconds, gut, live, dead, lane, high = 6, 38, 218, 140, 20, 84
 
 local function choose(b)
     if not b.row then return end
@@ -14,72 +17,162 @@ local function choose(b)
     K.remember(b.row)
     F.draw()
 end
--- One strip of the member's full health: what was left, what this hit took,
--- and under it what healing had put back since the hit before.
-local function health(parent, x, y, w, h)
-    local g = {parent=parent, x=x, y=y, w=w, h=h}
-    g.base = K.block(parent, x, y, w, h, "surface", "BORDER")
-    g.left = K.block(parent, x, y, 1, h, "muted", "ARTWORK")
-    g.lost = K.block(parent, x, y, 1, h, "red", "ARTWORK")
-    g.back = K.block(parent, x, y+h+1, 1, 2, "green", "ARTWORK")
+
+-- The health of the last seconds in steps: the level between two events, what a hit took and what
+-- had come back before the next one. Only blocks, so nothing depends on a mask.
+local function track(d, x, y)
+    local g = K.frame("Frame", d, x, y, inner, lane+high+24)
+    K.block(g, gut+live+2, lane, dead-2, high, "red", "BACKGROUND", .06)
+    for part = 0, 2 do
+        local at = lane+high*part/2
+        K.line(g, gut, at, inner-gut, false, part == 2 and "line" or "hair")
+        if part < 2 then K.text(g, 0, at-8, gut-6, 16, part == 0 and "100%" or "50%", 11, "faint", "RIGHT") end
+    end
+    for s = 0, seconds, 2 do
+        local at = gut+live*(1-s/seconds)
+        K.line(g, at, lane+high, 4, true, "line")
+        local label = s == 0 and T("阵亡","Died") or string.format(s == seconds and T("阵亡前 %d 秒","%d s before") or T("%d 秒","%d s"), s)
+        local w = K.measure(label, 12)+2
+        K.text(g, s == seconds and 0 or at-w/2, lane+high+6, w, 18, label, 12, s == 0 and "red" or "faint")
+    end
+    g.steps = {}
+    for i = 1, 12 do
+        g.steps[i] = {bed=K.block(g, 0, 0, 1, 1, "muted", "BACKGROUND", .09), level=K.block(g, 0, 0, 1, 2, "muted", "ARTWORK"),
+            back=K.block(g, 0, 0, 3, 1, "green", "ARTWORK"), drop=K.block(g, 0, 0, 3, 1, "red", "OVERLAY")}
+    end
+    g.wire = K.block(g, 0, 0, 1, 1, "red", "ARTWORK", .55)
+    g.most = K.flow(g, 0, 0, 100, 18, 2, 1)
+    g.last = K.flow(g, gut+live+8, lane+high-23, dead-10, 18, 2, 1)
     return g
 end
-local function paintHealth(g, full, before, after, prior)
-    local on = full and full > 0 and before and true or false
-    g.base:SetShown(on)
-    g.left:SetShown(on and after > 0)
-    g.lost:SetShown(on and before > after)
-    local healed = on and prior and before > prior or false
-    g.back:SetShown(healed)
-    if not on then return end
-    local function at(n) return g.w*math.max(0, math.min(1, n/full)) end
-    K.put(g.left, g.parent, g.x, g.y, math.max(1, at(after)), g.h)
-    K.fill(g.left, "muted", .5)
-    K.put(g.lost, g.parent, g.x+at(after), g.y, math.max(1, at(before)-at(after)), g.h)
-    if healed then K.put(g.back, g.parent, g.x+at(prior), g.y+g.h+1, math.max(1, at(before)-at(prior)), 2) end
+local function named(e) return {{{icon=e.icon}, {e.name, "secondary", gap=4, cut=true}, {F.whole(e.amount), "text", gap=5}}} end
+-- Returns whether the health of any moment is known.
+local function paintTrack(g, row)
+    local list, after = row.entries, F.healthAfter
+    local function across(e) return gut+math.floor(live*(1-e.delta/seconds)+.5) end
+    local function level(hp) return lane+math.floor(high*(1-math.min(1, hp/row.top))+.5) end
+    local function near(e) return e and e.delta and e.delta <= seconds end
+    local bottom, some, most, last = lane+high, false, nil, nil
+    for i, step in ipairs(g.steps) do
+        local e, prior = list[i], list[i+1]
+        -- Where the health is not known the line breaks.
+        local drawn = near(e) and e.hp ~= nil
+        local before = drawn and near(prior) and after(prior) or nil
+        for _, part in pairs(step) do part:Hide() end
+        if near(e) and e.hit and e.amount then
+            if e.fatal then last = e elseif not most or e.amount > most.amount then most = e end
+        end
+        if drawn then
+            some = true
+            local x, from, to = across(e), level(e.hp), e.fatal and bottom or level(after(e))
+            step.drop:Show()
+            K.fill(step.drop, e.heal and "green" or "red")
+            K.put(step.drop, g, x-1, math.max(lane, math.min(from, to)-1), 3, math.abs(to-from)+2)
+            if before then
+                local left, stood = across(prior)+2, level(before)
+                -- Health that came back, or went without an event of its own, stands beside the hit.
+                local moved = from ~= stood
+                local right = x-1-(moved and 3 or 0)
+                if right > left then
+                    step.level:Show()
+                    K.put(step.level, g, left, stood-1, right-left, 2)
+                end
+                step.bed:Show()
+                K.put(step.bed, g, left-3, stood+1, math.max(1, x+2-left), bottom-stood-1)
+                if moved then
+                    step.back:Show()
+                    K.fill(step.back, from < stood and "green" or "red", from < stood and 1 or .45)
+                    K.put(step.back, g, x-4, math.max(lane, math.min(from, stood)-1), 3, math.abs(from-stood)+2)
+                end
+            end
+        end
+    end
+    g.wire:SetShown(most ~= nil and most.hp ~= nil)
+    if most then
+        g.most.x = across(most)+5
+        g.most:Set(named(most), inner-g.most.x)
+        if most.hp then K.put(g.wire, g, across(most), lane-5, 1, math.max(1, level(most.hp)-lane+4)) end
+    else g.most:Set({}) end
+    g.last:Set(last and named(last) or {})
+    return some
+end
+
+-- The columns of the events, from the right edge inwards. The name takes what they leave.
+local heads = {{T("受击前生命","HP before"), 67}, {T("期间治疗","Healed"), 63}, {T("数值","Amount"), 52}}
+local function card(v)
+    local d = K.card(v, side, 56, wide, height, "panel", "hair")
+    d.who = K.flow(d, 12, 12, inner, 24, 4, 1)
+    d.full = K.flow(d, 12, 12, inner, 24, 2, 0, "RIGHT")
+    d.missing = K.text(d, 12, 48, inner, 24, "", 12, "muted")
+    d.track = track(d, 12, 44)
+    d.table = K.frame("Frame", d, 12, 176, inner, 24)
+    K.line(d.table, 0, 24, inner, false, "line")
+    local first, x, spots = T("阵亡前","Before"), inner, {}
+    d.heads = {}
+    for i, h in ipairs(heads) do
+        local w = math.max(h[2], K.measure(h[1], 12)+12)
+        d.heads[i] = K.text(d.table, x-w, 0, w, 24, h[1], 12, "muted", "RIGHT")
+        spots[i] = {x-w, w}
+        x = x-w
+    end
+    local lead = math.max(50, K.measure(first, 12)+8)
+    K.text(d.table, 0, 0, lead, 24, first, 12, "muted")
+    K.text(d.table, lead, 0, x-lead, 24, T("承受","Event"), 12, "muted")
+    d.rows = {}
+    for i = 1, eventRows do
+        local b = K.button(d, 12, 0, inner, pitch-1, "", nil, nil, "plain")
+        b.when = K.text(b, 0, 0, lead, pitch-1, "", 12, "secondary")
+        b.what = K.flow(b, lead, 0, x-lead, pitch-1, 2, 1)
+        b.share = K.text(b, spots[1][1], 0, spots[1][2], pitch-1, "", 12, "text", "RIGHT")
+        b.back = K.text(b, spots[2][1], 0, spots[2][2], pitch-1, "", 12, "green", "RIGHT")
+        b.amount = K.text(b, x, 0, 10, pitch-1, "", 12, "text", "RIGHT")
+        b.edge = x+spots[3][2]
+        b.rule = K.line(b, 0, pitch-1, inner)
+        b.tipSide = "ANCHOR_LEFT"
+        d.rows[i] = b
+    end
+    d.thumb = K.thumb(d, wide-9, 201, pitch)
+    d.answer = K.answer(d, 12, inner)
+    K.wheel(d, function(delta)
+        local target = K.clamp(ui.offsetR+delta*2, d.visible or eventRows, d.total or 0)
+        if target == ui.offsetR then return end
+        ui.offsetR = target
+        F.draw()
+    end)
+    return d
 end
 function deaths.create(parent)
-    local v = K.frame("Frame", parent, 0, 0, 796, K.bodyTall)
-    local line = K.panel(v, 0, 0, 796, 48, "panel")
-    v.line = line
-    line.title = K.text(line, 12, 3, 420, 18, "", 13)
-    line.cluster = K.text(line, 440, 3, 344, 18, "", 13, "red", "RIGHT")
-    line.band = K.block(line, 12, 24, 10, 18, "red", "BORDER", .18)
-    K.block(line, 52, 32, 692, 2, "line", "ARTWORK")
-    line.from = K.text(line, 12, 24, 40, 18, "00:00", 12, "faint")
-    line.to = K.text(line, 744, 24, 40, 18, "", 12, "faint", "RIGHT")
-    line.marks = {}
-    for i = 1, marks do line.marks[i] = K.block(line, 12, 26, 3, 14, "red", "OVERLAY") end
-    K.text(v, 8, top, 50, 18, T("时间","Time"), 12, "faint")
-    K.text(v, 68, top, 108, 18, T("成员","Member"), 12, "faint")
-    K.text(v, 180, top, 104, 18, T("最后一击","Last hit"), 12, "faint")
-    K.text(v, 286, top, 90, 18, T("受击前生命","HP before"), 12, "faint", "RIGHT")
-    K.line(v, 0, top+19, 380)
-    v.rows = {}
-    for i = 1, visible do
-        local b = K.button(v, 0, top+21+(i-1)*26, 376, 26, "", choose, nil, "plain")
-        b.chosen = K.block(b, 0, 0, 376, 26, "pick")
+    local v = K.frame("Frame", parent, 0, 0, K.width, K.desk)
+    v.strip = K.told(v, K.width)
+    v.strip:SetHeight(42)
+    v.strip.plate:Place(0, 0, K.width, 42)
+    v.divide = K.block(v.strip, 0, 10, 1, 22, "red", "ARTWORK", .3)
+    v.lane = K.lane(v.strip, 40, 9, 300, 2)
+    local before = T("受击前生命","HP before")
+    local span = K.measure(before, 12)+4
+    local clock = T("时间","Time")
+    local first = K.measure(clock, 12)+2
+    local member = math.max(55, 12+first+6)
+    v.heads = {K.text(v, 12, 56, first, 22, clock, 12, "faint"), K.text(v, member, 56, 168-member, 22, T("成员","Member"), 12, "faint"),
+        K.text(v, 174, 56, 189-span, 22, T("最后一击","Last hit"), 12, "faint"), K.text(v, 371-span, 56, span, 22, before, 12, "faint", "RIGHT")}
+    v.roll = K.roll(v, 0, 379, 26, visible, {time=10, unit=53, name=76, hit=172, share=323}, choose)
+    for _, b in ipairs(v.roll.rows) do
+        b.chosen = K.block(b, 0, 0, 375, 26, "pick", "BORDER")
         b.cap = K.block(b, 0, 0, 2, 26, "accent", "ARTWORK")
-        b.time = K.text(b, 8, 0, 36, 26, "", 12, "red")
-        b.icon = K.icon(b, 45, 4, 18)
-        b.name = K.elide(K.text(b, 69, 0, 106, 26, "", 13))
-        b.cause = K.elide(K.text(b, 180, 0, 102, 26, "", 12, "secondary"))
-        b.share = K.text(b, 284, 0, 36, 26, "", 12, "text", "RIGHT")
-        b.gauge = health(b, 326, 9, 46, 7)
-        v.rows[i] = b
+        b.track = K.block(b, 329, 11, 40, 4, "text", "ARTWORK", .08)
+        b.gauge = K.block(b, 329, 11, 1, 4, "red", "OVERLAY")
     end
-    v.thumb = K.thumb(v, 377, top+21, visible*26)
-    v.empty = K.text(v, 8, top+26, 360, 24, "", 12, "muted")
-    -- What did the killing, most deaths first.
-    v.why = K.text(v, 8, 276, 370, 18, T("死因","Killed by"), 13)
-    v.rule = K.line(v, 0, 295, 380)
+    v.thumb = K.thumb(v, 385, 78, 322)
+    v.rule = K.line(v, 0, 411, 388)
+    -- What did the killing, most deaths first. Who fell to it is in the tooltip.
+    local label = T("死因","Killed by")
+    v.first = 12+K.measure(label, 12)+8
+    v.why = K.text(v, 12, 414, v.first-14, 26, label, 12, "faint")
     v.causes = {}
     for i = 1, causes do
-        local b = K.button(v, 0, 297+(i-1)*25, 380, 25, "", nil, nil, "plain")
-        b.icon = K.icon(b, 8, 3, 18)
-        b.name = K.elide(K.text(b, 34, 0, 146, 25, "", 13))
-        b.who = K.elide(K.text(b, 184, 0, 146, 25, "", 12, "muted", "RIGHT"))
-        b.count = K.text(b, 336, 0, 36, 25, "", 13, "red", "RIGHT")
+        local b = K.button(v, 0, 414, 100, 26, "", nil, nil, "plain")
+        b.line = K.flow(b, 4, 0, 200, 26, 2, 1)
+        b.dot = K.text(v, 0, 414, 6, 26, "·", 12, "faint")
         v.causes[i] = b
     end
     K.wheel(v, function(delta)
@@ -88,161 +181,71 @@ function deaths.create(parent)
         ui.offset = target
         F.draw()
     end)
-    local d = K.panel(v, 392, top, 404, K.bodyTall-top, "panel")
-    v.detail = d
-    d.icon = K.icon(d, 12, 9, 30)
-    d.name = K.elide(K.text(d, 50, 6, 344, 19, "", 15))
-    d.sub = K.elide(K.text(d, 50, 25, 344, 16, "", 12, "secondary"))
-    K.text(d, 12, 46, 65, 18, T("倒地前","Before"), 12, "faint")
-    K.text(d, 78, 46, 92, 18, T("承受","Event"), 12, "faint")
-    K.text(d, 176, 46, 58, 18, T("数值","Amount"), 12, "faint", "RIGHT")
-    K.text(d, 240, 46, 152, 18, T("受击前生命","HP before"), 12, "faint", "RIGHT")
-    K.line(d, 0, 65, 404)
-    d.rows = {}
-    for i = 1, eventRows do
-        local b = K.button(d, 4, 67+(i-1)*26, 392, 26, "", nil, nil, "plain")
-        b.fatal = K.block(b, 0, 0, 392, 26, "red", "BACKGROUND", .12)
-        b.when = K.text(b, 8, 0, 42, 26, "", 12, "muted")
-        b.icon = K.icon(b, 51, 4, 18)
-        b.name = K.elide(K.text(b, 75, 0, 98, 26, "", 12))
-        b.amount = K.text(b, 174, 0, 56, 26, "", 12, "text", "RIGHT")
-        b.hp = K.text(b, 234, 0, 40, 26, "", 12, "muted", "RIGHT")
-        b.gauge = health(b, 280, 8, 108, 8)
-        b.tipSide = "ANCHOR_LEFT"
-        d.rows[i] = b
-    end
-    d.thumb = K.thumb(d, 398, 67, eventRows*26)
-    -- What the two colours mean. It follows the last event, and the advice follows it.
-    local lost, back = T("本次伤害","This hit"), T("期间治疗","Healed since")
-    local x = 26+K.measure(lost, 12)
-    local key = K.frame("Frame", d, 12, 0, 380, 18)
-    d.key = key
-    K.block(key, 0, 5, 8, 8, "red")
-    K.text(key, 12, 0, K.measure(lost, 12)+4, 18, lost, 12, "faint")
-    K.block(key, x, 5, 8, 8, "green")
-    K.text(key, x+12, 0, K.measure(back, 12)+4, 18, back, 12, "faint")
-    d.missing = K.text(d, 12, 72, 380, 24, "", 12, "muted")
-    d.card = K.panel(d, 12, 0, 380, 55, "surface")
-    d.bar = K.block(d.card, 0, 0, 3, 55, "accent", "ARTWORK")
-    d.advice = K.text(d.card, 14, 8, 356, 40, "", 13, "text", "LEFT", true)
-    K.wheel(d, function(delta)
-        local target = K.clamp(ui.offsetR+delta*2, d.visible or eventRows, d.total or 0)
-        if target == ui.offsetR then return end
-        ui.offsetR = target
-        F.draw()
-    end)
+    v.detail = card(v)
     return v
 end
--- Health right after a hit. The recap gives health at the moment of the hit;
--- the part that went over is not health.
-local function after(e)
-    if not e or not e.hp then return end
-    if e.heal then return e.hp+(e.amount or 0) end
-    return e.fatal and 0 or math.max(0, e.hp-(e.amount or 0)+math.max(0, e.over or 0))
+
+local function paintEvent(b, s, row, list, n, last)
+    local e, back = list[n], F.regained(list, n)
+    local by = F.actor(s, e)
+    b.rule:SetShown(not last)
+    K.say(b.when, e.delta and string.format(T("%.1f 秒","%.1f s"), e.delta) or "—", e.fatal and "red" or "secondary")
+    -- "Melee" alone does not say who hit.
+    local parts = {{icon=e.icon, size=16}, {e.melee and by and e.name .. " · " .. by or e.name, "text", cut=true}}
+    if (e.over or 0) > 0 then parts[3] = {string.format(T("过量 %s","Overkill %s"), F.whole(e.over)), "faint", gap=8, drop=1} end
+    local amount = e.amount and (e.heal and "+" or "") .. F.whole(e.amount) or ""
+    local span = K.measure(amount, 12)+2
+    b.what:Set({parts}, b.edge-span-6-b.what.x)
+    K.put(b.amount, b, b.edge-span, 0, span, pitch-1)
+    K.say(b.amount, amount, e.heal and "green" or e.hit and "text" or "muted")
+    b.back:SetText(back and "+" .. F.whole(back) or "")
+    b.share:SetText(e.share and K.percent(e.share) or e.hp and F.whole(e.hp) or "")
+    b.tip = e.name .. (e.spell and "  #" .. e.spell or "") .. (by and "\n" .. by or "")
+    if e.amount then b.tip = b.tip .. "\n" .. (e.heal and "+" or "") .. F.whole(e.amount) end
+    if (e.over or 0) > 0 then b.tip = b.tip .. "  ·  " .. string.format(T("过量 %s","Overkill %s"), F.whole(e.over)) end
+    if e.hp then b.tip = b.tip .. "\n" .. T("受击前生命","HP before") .. "  " .. F.whole(e.hp) .. (row.top and " / " .. F.whole(row.top) or "") end
 end
-local function percent(share) return string.format("%d%%", math.floor(100*share+.5)) end
 local function detail(d, s, row)
-    d:SetShown(row ~= nil)
-    if not row then return end
-    d.icon:Unit(row)
-    d.name:SetText(F.displayName(s, row))
-    K.say(d.sub, F.time(row.time) .. (not row.unconfirmed and T(" 阵亡"," · Died")
-        or row.class == "HUNTER" and T(" 待核实 · 可能是假死"," Unconfirmed · Possibly Feign Death")
-        or T(" 待核实"," Unconfirmed")), row.unconfirmed and "gold" or "secondary")
-    local list = row.entries or {}
-    d.total = #list
-    d.missing:SetText(#list > 0 and "" or (F.locked() and T("脱战后更新","Updates after combat") or T("无明细","No details")))
-    -- Only what answers this very hit. Without that, the space stays empty. A
-    -- long answer is shown whole and takes the place of the last events.
-    local advice = not row.unconfirmed and F.advice(s, row.lastHit and row.lastHit.spell) or nil
-    local tall = advice and K.fit(d.advice, advice, 356, 13) or 0
-    local shown = eventRows-math.max(0, math.ceil((tall-40)/26))
-    local y = 67+shown*26+6
-    d.visible = shown
-    d.key:SetShown(#list > 0 and row.top ~= nil)
-    K.put(d.key, d, 12, y)
-    d.card:SetShown(advice ~= nil)
-    if advice then
-        K.put(d.advice, d.card, 14, 8, 356, tall)
-        K.put(d.card, d, 12, y+24)
-        K.resize(d.card, 380, 16+tall)
-        d.bar:SetHeight(16+tall)
-    end
+    local name, open = F.displayName(s, row), row.unconfirmed
+    local parts = {{unit=row, size=22}, {name, nil, 16, class=row, gap=8, cut=true}}
+    if row.mine and not F.db.hideNames then parts[3] = {F.me, "gold", gap=6} end
+    parts[#parts+1] = {F.time(row.time) .. (open and T(" 待核实"," Unconfirmed") or T(" 阵亡"," · Died")), open and "gold" or "red", gap=8}
+    if open and row.class == "HUNTER" then parts[#parts+1] = {"· " .. T("可能是假死","maybe Feign Death"), "gold", gap=5, drop=1} end
+    local full = row.top and {{{T("生命上限","Max health"), "faint"}, {F.whole(row.top), "secondary"}}} or {}
+    -- Who it was and how certain the death is come first.
+    if K.span({parts})+K.span(full)+12 > inner then full = {} end
+    d.who:Set({parts}, inner-d.full:Set(full)-12)
+    local list, text, own = row.entries or {}, F.lesson(s, row)
+    local bottom = d.answer:Set(s, text, own, height-12)
+    d.missing:SetText(#list > 0 and "" or F.locked() and T("脱战后更新","Updates after combat") or T("无明细","No details"))
+    -- Without the health there is nothing to draw. Then the events have the room of the track.
+    local scaled = row.top ~= nil and paintTrack(d.track, row)
+    d.track:SetShown(scaled)
+    local y = scaled and 176 or 44
+    d.table:SetShown(#list > 0)
+    -- What came back is told by the health as well.
+    local health = false
+    for _, e in ipairs(list) do health = health or e.hp ~= nil end
+    d.heads[1]:SetShown(health)
+    d.heads[2]:SetShown(health)
+    K.put(d.table, d, 12, y)
+    local shown = math.min(eventRows, math.floor((bottom-y-24)/pitch))
+    d.visible, d.total = shown, #list
     ui.offsetR = K.clamp(ui.offsetR, shown, #list)
     for i, b in ipairs(d.rows) do
-        local e = i <= shown and list[ui.offsetR+i] or nil
+        local n = ui.offsetR+i
+        local e = i <= shown and list[n] or nil
         b:SetShown(e ~= nil)
         if e then
-            b.fatal:SetShown(e.fatal or false)
-            b.when:SetText(e.delta and (e.delta < .05 and "0.0s" or string.format("-%.1fs", e.delta)) or "—")
-            b.icon:File(e.icon)
-            -- "Melee" alone does not say who hit.
-            local by = F.actor(s, e)
-            b.name:SetText(e.melee and by and (e.name .. " · " .. by) or e.name)
-            local sign = e.amount and (e.heal and "+" or (e.hit and "-" or "")) or ""
-            K.say(b.amount, e.amount and sign .. fmt(e.amount) or "", e.heal and "green" or (e.hit and "red" or "muted"))
-            K.say(b.hp, e.share and percent(e.share) or (e.hp and fmt(e.hp) or ""), e.fatal and "text" or "muted")
-            local last = after(list[ui.offsetR+i+1])
-            if e.heal then paintHealth(b.gauge, row.top, e.hp, e.hp or 0)
-            else paintHealth(b.gauge, row.top, e.hp, after(e), last) end
-            b.tip = e.name .. (e.spell and "  #" .. e.spell or "") .. (by and "\n" .. by or "")
-            if e.amount then b.tip = b.tip .. "\n" .. sign .. e.amount end
-            if e.over and e.over > 0 then b.tip = b.tip .. T("  ·  过量伤害 ","  ·  Overkill ") .. e.over end
-            if e.hp then b.tip = b.tip .. "\n" .. T("受击前生命","HP before") .. "  " .. e.hp .. (row.top and " / " .. row.top or "") end
+            K.put(b, d, 12, y+25+(i-1)*pitch)
+            paintEvent(b, s, row, list, n, i == shown or n == #list)
         end
     end
-    d.thumb.h = shown*26
-    d.thumb.track:SetHeight(shown*26)
+    d.thumb.y, d.thumb.h = y+25, shown*pitch
     K.slide(d.thumb, ui.offsetR, shown, #list)
 end
-function deaths.render(v, s, locked)
-    local data, r = s.stats.Deaths, s.review
-    local rows = data.rows
-    K.restore(rows)
-    K.reveal(visible, #rows)
-    local line, span = v.line, s.duration and s.duration > 0 and s.duration
-    line.title:SetText(not data.known and F.metric.Deaths.label .. "  ·  " .. T("无数据","No data")
-        or T("阵亡","Deaths") .. "  " .. K.fallen(data) .. (data.pending and ("  ·  " .. data.pending .. T(" 待核实"," unconfirmed")) or ""))
-    line.cluster:SetText(#r.group > 0 and (F.time(r.group[1].time) .. "   " .. #r.group .. T(" 人在 8 秒内阵亡"," deaths in 8s")) or "")
-    line.to:SetText(span and F.time(span) or "")
-    local function at(t) return 52+692*math.max(0, math.min(1, t/span)) end
-    local banded = span and #r.group > 0 or false
-    line.band:SetShown(banded)
-    if banded then
-        local from = at(r.group[1].time)
-        K.put(line.band, line, from-3, 24, math.max(8, at(r.group[#r.group].time)-from+6), 18)
-    end
-    for i, mark in ipairs(line.marks) do
-        local row = rows[i]
-        local shown = span and row and row.time and row.time >= 0 and row.time <= span or false
-        mark:SetShown(shown)
-        if shown then
-            local chosen = i == ui.selected
-            K.put(mark, line, at(row.time)-1, chosen and 23 or 26, 3, chosen and 20 or 14)
-            K.fill(mark, chosen and "text" or (row.unconfirmed and "gold" or "red"))
-        end
-    end
-    for i, b in ipairs(v.rows) do
-        local n = ui.offset+i
-        local row = rows[n]
-        b.row, b.index = row, n
-        b:SetShown(row ~= nil)
-        if row then
-            b.chosen:SetShown(n == ui.selected)
-            b.cap:SetShown(n == ui.selected)
-            K.say(b.time, F.time(row.time), row.unconfirmed and "gold" or "red")
-            b.icon:Unit(row)
-            local name = F.displayName(s, row)
-            b.name:SetText(name)
-            local last = row.lastHit
-            K.say(b.cause, row.unconfirmed and T("待核实","Unconfirmed") or (last and last.name or "—"),
-                row.unconfirmed and "gold" or "secondary")
-            b.share:SetText(last and last.share and percent(last.share) or "")
-            paintHealth(b.gauge, row.top, last and last.hp, after(last))
-            b.tip = name .. "\n" .. F.time(row.time) .. (last and "\n" .. F.spellLabel(s, last) or "")
-        end
-    end
-    K.slide(v.thumb, ui.offset, visible, #rows)
+-- Counts only. Fourteen names do not fit beside a spell, and they are in the list above.
+local function why(v, s, rows)
     local tally, order = {}, {}
     for _, row in ipairs(rows) do
         local e = not row.unconfirmed and row.lastHit
@@ -257,22 +260,58 @@ function deaths.render(v, s, locked)
         return #a.names > #b.names
     end)
     v.why:SetShown(#order > 0)
-    local y = top+21+math.min(visible, #rows)*26+12
-    K.put(v.why, v, 8, y)
-    K.put(v.rule, v, 0, y+19)
     v.rule:SetShown(#order > 0)
+    local x = v.first
     for i, b in ipairs(v.causes) do
-        local c = order[i]
-        b:SetShown(c ~= nil)
+        local c, w = order[i], 0
         if c then
-            K.put(b, v, 0, y+21+(i-1)*25)
-            b.icon:File(c.hit.icon)
-            b.name:SetText(c.hit.name)
-            b.who:SetText(table.concat(c.names, T("、",", ")))
-            b.count:SetText("×" .. #c.names)
-            b.tip = c.hit.name .. "\n" .. table.concat(c.names, T("、",", "))
+            local groups = {{{icon=c.hit.icon, size=16}, {c.hit.name, "text", cut=i == 1}, {tostring(#c.names), "red"}}}
+            w = b.line:Set(groups, 380-x)+8
+            -- The first cause is cut to the room there is. A later one that does not fit is left out.
+            if i > 1 and x+w > 388 then c = nil end
         end
+        b:SetShown(c ~= nil)
+        b.dot:SetShown(c ~= nil and i > 1)
+        if c then
+            K.put(b.dot, v, x-5, 414)
+            K.put(b, v, x, 414)
+            K.resize(b, w, 26)
+            b.tip = c.hit.name .. "\n" .. table.concat(c.names, T("、",", "))
+            x = x+w+6
+        else order = {} end
     end
-    v.empty:SetText(#rows > 0 and "" or data.known and not data.partial and T("无人阵亡","No deaths") or K.nothing(data))
-    detail(v.detail, s, rows[ui.selected])
+end
+function deaths.render(v, s)
+    local rows, told = s.stats.Deaths.rows, F.verdict(s)
+    K.restore(rows)
+    K.reveal(visible, #rows)
+    local strip, groups = v.strip, K.sentence(s, told)
+    strip:Tone(told)
+    -- The line of the fight takes what the sentence leaves, and at least a third of the strip.
+    local used = strip.line:Set(groups, 480)
+    v.lane:Place(40+used+25, K.width-40-used-25-12)
+    local drawn = v.lane:Set(s, ui.selected)
+    v.divide:SetShown(drawn)
+    K.put(v.divide, strip, 40+used+12, 10)
+    K.fill(v.divide, told.tone, .3)
+    -- A column that is empty from top to bottom has no name either.
+    local hits, shares = false, false
+    for _, row in ipairs(rows) do
+        local hit = not row.unconfirmed and row.lastHit
+        hits, shares = hits or hit and true or false, shares or hit and hit.share and true or false
+    end
+    for i, shown in ipairs({#rows > 0, #rows > 0, hits, shares}) do v.heads[i]:SetShown(shown) end
+    v.roll:Set(s, 78, ui.offset, visible, function(b, row, n)
+        local share, here = not row.unconfirmed and row.lastHit and row.lastHit.share, n == ui.selected
+        b.chosen:SetShown(here)
+        b.cap:SetShown(here)
+        b.track:SetShown(share and true or false)
+        b.gauge:SetShown(share and share > 0 or false)
+        if share then b.gauge:SetWidth(math.max(1, 40*share)) end
+    end)
+    K.slide(v.thumb, ui.offset, visible, #rows)
+    why(v, s, rows)
+    local row = rows[ui.selected]
+    v.detail:SetShown(row ~= nil)
+    if row then detail(v.detail, s, row) end
 end

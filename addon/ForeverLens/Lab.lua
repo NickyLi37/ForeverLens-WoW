@@ -4,12 +4,12 @@
 local _, F = ...
 if not F.active then return end
 local K, ui = F.kit, F.ui
-local page = {}
-F.pages.lab = page
 -- A bench for the person testing a build, not a feature: Chinese or English only.
 local function L(zh, en) return F.locale == "zhCN" and zh or en end
+local page = {title=L("测试页", "Bench"), subtitle=function() return "v" .. F.version .. "  ·  " .. F.locale end}
+F.pages.lab = page
 
-local sizes = {12, 13, 15, 17, 24}
+local sizes = {11, 12, 14, 16, 19, 26}
 local ruler, names = "无限战纪 ForeverLens 0123456789", "Thrall 萨尔 薩爾 스랄 Тралл"
 local function has(fn) return type(fn) == "function" end
 local function figure(label, method)
@@ -87,18 +87,13 @@ local bars = {
 function page.create(stage)
     local p = K.frame("Frame", stage, 0, 0, K.width, K.stage)
     ui.lab = p
-    K.text(p, 12, 8, 500, 20, L("测试页 · v", "Bench · v") .. F.version .. " · " .. F.locale, 13)
-    p.back = K.link(p, 0, 8, 20, L("回到战报", "Back to the report"), function() F.show("report") end)
-    K.put(p.back, p, K.width-12-p.back:GetWidth(), 8)
-    K.line(p, 0, 34, K.width)
-
-    K.text(p, 12, 40, 110, 16, L("字体", "Fonts"), 12, "secondary")
+    K.text(p, 12, 6, 110, 16, L("字体", "Fonts"), 12, "secondary")
     for i, name in ipairs({L("字号", "Size"), L("一行", "1 line"), L("四行", "4 lines"), L("宽", "Width")}) do
-        K.text(p, 134+(i-1)*46, 40, 44, 16, name, 12, "faint", "RIGHT")
+        K.text(p, 134+(i-1)*46, 6, 44, 16, name, 12, "faint", "RIGHT")
     end
     p.faces, p.probe = {}, K.text(p, 0, 0, 300, 40, "", 12)
     p.probe:Hide()
-    local y = 58
+    local y = 24
     for i, size in ipairs(sizes) do
         local tall = math.max(20, size+8)
         local row = {sample=K.text(p, 12, y, 118, tall, "战报 Ab", size), cells={}}
@@ -108,7 +103,7 @@ function page.create(stage)
         y = y+tall
     end
     p.names = {}
-    for i, size in ipairs({12, 17}) do
+    for i, size in ipairs({12, 16}) do
         p.names[i] = K.text(p, 12, y+4, 380, size+8, names, size)
         y = y+size+10
     end
@@ -150,18 +145,18 @@ function page.create(stage)
     K.text(p, 12, 418, 380, 16, L("死亡摘要里的原名", "Raw names in the death recap"), 12, "secondary")
     p.recap = K.elide(K.text(p, 12, 435, 380, 48, "", 12, "muted", "LEFT", true))
 
-    K.line(p, 404, 35, K.stage-35, true)
-    K.text(p, 416, 40, 392, 16, L("客户端接口", "Calls this client offers"), 12, "secondary")
+    K.line(p, 404, 0, K.stage, true)
+    K.text(p, 416, 6, 392, 16, L("客户端接口", "Calls this client offers"), 12, "secondary")
     p.rows = {}
     for i = 1, 13 do
-        y = 58+(i-1)*18
+        y = 24+(i-1)*18
         p.rows[i] = {name=K.elide(K.text(p, 416, y, 220, 18, "", 12)), state=K.text(p, 638, y, 170, 18, "", 12, "muted", "RIGHT")}
     end
-    K.line(p, 416, 298, 392)
-    p.listNote = K.text(p, 416, 302, 392, 16, "", 12, "secondary")
+    K.line(p, 416, 264, 392)
+    p.listNote = K.text(p, 416, 270, 392, 16, "", 12, "secondary")
     p.list = {}
-    for i = 1, 6 do
-        y = 320+(i-1)*17
+    for i = 1, 8 do
+        y = 290+(i-1)*17
         p.list[i] = {id=K.text(p, 416, y, 36, 17, "", 12, "faint"), name=K.elide(K.text(p, 456, y, 280, 17, "", 12)),
             length=K.text(p, 740, y, 68, 17, "", 12, "muted", "RIGHT")}
     end

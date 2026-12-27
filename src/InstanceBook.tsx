@@ -1,26 +1,18 @@
 import { EnemyPortrait } from './EnemyPortrait.tsx'
 import { useModules } from './Modules.tsx'
+import { useNavStrip } from './NavStrip.tsx'
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Check, ChevronDown, ChevronRight, Ellipsis, X } from 'lucide-react'
+import { resultName } from './analysis.ts'
 import {
-  Castle,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  CircleDashed,
-  CircleX,
-  FileQuestion,
-  ListFilter,
-  UsersRound,
-} from 'lucide-react'
-import { fightLength } from './analysis.ts'
-import {
+  encounterIcon,
   raidName,
   zoneFocus,
   zoneIcon,
   zoneTheme,
   wideScene,
 } from './art.ts'
-import { englishTerm, language } from './locale.ts'
+import { englishTerm, language, t } from './locale.ts'
 import { chooseDefault, instanceDirectory, type BossRow } from './summary.ts'
 import type { Fight } from './model.ts'
 
@@ -59,19 +51,13 @@ type Props = {
   f: Fight
   all: Fight[]
   pick: (id: string) => void
-  library: () => void
   journal: (zone: string) => void
-  demo: boolean
 }
 
 function status({ state, pulls }: Pick<BossRow, 'state' | 'pulls'>, en: boolean) {
-  const inferred = state === 'kill' && !pulls.some((f) => f.result === 'kill' && !f.inferred)
-  return {
-    untried: en ? 'No log' : '暂无记录',
-    partial: en ? 'Incomplete log' : '日志不完整',
-    wipe: en ? 'Not killed' : '未击杀',
-    kill: inferred ? (en ? 'Defeated (inferred)' : '已击杀（推定）') : en ? 'Defeated' : '已击杀',
-  }[state]
+  if (state === 'untried') return en ? 'No log' : '暂无记录'
+  const certain = pulls.some((f) => f.result === state && !f.inferred)
+  return t(resultName({ result: state, inferred: certain ? undefined : true }))
 }
 
 function bossName(row: BossRow, en: boolean) {
@@ -79,64 +65,44 @@ function bossName(row: BossRow, en: boolean) {
   return en ? englishTerm(row.pulls[0].name) : row.pulls[0].name
 }
 
-function attemptCount(n: number, en: boolean) {
-  return en ? n + (n === 1 ? ' pull' : ' pulls') : n + ' 次尝试'
-}
+const marks = { kill: Check, wipe: X, partial: Ellipsis }
 
+/** A portrait, the result under it as a bar and on it as a mark. Without a record it is an outline. */
 function BossItem({ row, f, pick }: { row: BossRow; f: Fight; pick: Props['pick'] }) {
   const en = language()
   const { pulls, boss, state } = row
   const active = pulls.includes(f)
   const suggested = pulls.length ? chooseDefault(pulls) : undefined
-  const visible = active ? f : suggested
-  const name = bossName(row, en)
-  const Icon = { untried: CircleDashed, partial: FileQuestion, wipe: CircleX, kill: Check }[state]
-  const optional = boss?.encounter === 3488
-  const desc = status(row, en)
-  const count = attemptCount(pulls.length, en)
-  const current = active && state === 'kill' && (f.result === 'wipe' || f.result === 'partial')
-  const detail = current
-    ? f.result === 'wipe'
-      ? en
-        ? 'Wipe'
-        : '本次未击杀'
-      : en
-        ? 'Incomplete'
-        : '本次日志不完整'
-    : visible && state === 'kill'
-      ? fightLength(visible.duration)
-      : desc
+  const Mark = state === 'untried' ? undefined : marks[state]
+  // At this size the painted icon shows who it is. A model would not.
+  const icon = boss && encounterIcon(boss.encounter)
   const title = [
-    name,
-    optional ? (en ? 'Hidden boss' : '隐藏首领') : '',
-    desc,
-    pulls.length ? count : '',
-    current ? detail : '',
-    visible ? fightLength(visible.duration) : '',
+    t(bossName(row, en)),
+    boss?.encounter === 3488 && (en ? 'Hidden boss' : '隐藏首领'),
+    status(row, en),
+    pulls.length > 0 &&
+      (en ? pulls.length + (pulls.length === 1 ? ' pull' : ' pulls') : '开怪 ' + pulls.length + ' 次'),
   ]
     .filter(Boolean)
     .join(' · ')
   return (
     <button
       aria-current={active ? 'true' : undefined}
-      className={'boss-pick state-' + state + (active ? ' current' : '')}
-      data-encounter={boss?.encounter || visible?.encounter}
+      className={'boss-pick state-' + state}
+      data-encounter={boss?.encounter || suggested?.encounter}
       title={title}
       aria-label={title}
       disabled={!suggested}
       onClick={suggested ? () => pick(suggested.id) : undefined}
     >
-      <EnemyPortrait className="boss-image" encounter={boss?.encounter} fight={visible} />
       <span>
-        <strong>
-          {name}
-          {optional && <em>{en ? 'Hidden' : '隐藏'}</em>}
-        </strong>
-        <small className={current ? 'current-' + f.result : undefined}>
-          {visible ? detail + ' · ' + count : desc}
-        </small>
+        {icon ? (
+          <img className="boss-image" src={icon} alt="" draggable={false} />
+        ) : (
+          <EnemyPortrait className="boss-image" fight={active ? f : suggested} />
+        )}
       </span>
-      <Icon aria-hidden className="boss-state" />
+      {Mark && <Mark aria-hidden className="boss-state" />}
     </button>
   )
 }
@@ -151,7 +117,7 @@ function ZoneCard({
   onChoose: () => void
 }) {
   const en = language()
-  const label = en ? englishTerm(z.zone) : z.zone
+  const label = en ? englishTerm(z.zone) : t(z.zone)
   const summary = !z.chosen
     ? status({ state: 'untried', pulls: [] }, en)
     : z.rows.length
@@ -183,7 +149,11 @@ function ZoneCard({
   )
 }
 
-export function BossList({ f, all, pick, library, journal, demo }: Props) {
+/**
+ * The bosses of this raid beside the name of the fight: another one is a click away from every tab,
+ * and the progress is in view. The name of the raid opens the others.
+ */
+export function BossStrip({ f, all, pick, journal }: Props) {
   const en = language()
   const { guide, loot } = useModules()
   const hasJournal = guide || loot
@@ -192,35 +162,20 @@ export function BossList({ f, all, pick, library, journal, demo }: Props) {
     [all, hasJournal],
   )
   const name = raidName(f)
-  const active = zones.find((z) => z.zone === name)!
+  const { wins, rows, other } = zones.find((z) => z.zone === name)!
   const [show, open] = useState(false)
-  const rail = useRef<HTMLDivElement>(null)
+  const strip = useNavStrip<HTMLDivElement>(f.id + en)
   const trigger = useRef<HTMLButtonElement>(null)
   const popover = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const box = rail.current
-    const item = box?.querySelector<HTMLElement>('[aria-current="true"]')
-    if (!box || !item) return
-    const reveal = () => {
-      const frame = box.getBoundingClientRect(),
-        selected = item.getBoundingClientRect()
-      if (selected.bottom > frame.bottom || selected.top < frame.top)
-        box.scrollTop += selected.top - frame.top - (frame.height - selected.height) / 2
-      if (selected.right > frame.right || selected.left < frame.left)
-        box.scrollLeft += selected.left - frame.left - (frame.width - selected.width) / 2
-    }
-    reveal()
-    const observer = new ResizeObserver(reveal)
-    observer.observe(box)
-    return () => observer.disconnect()
-  }, [f.id, en])
   useLayoutEffect(() => {
     if (!show) return
     const menu = popover.current
     if (!menu) return
     const fit = () => {
-      const top = trigger.current?.getBoundingClientRect().bottom || 0
-      menu.style.maxHeight = Math.max(135, Math.min(642, window.innerHeight - top - 16)) + 'px'
+      const { left, bottom } = trigger.current!.getBoundingClientRect()
+      menu.style.maxHeight = Math.max(135, Math.min(642, window.innerHeight - bottom - 16)) + 'px'
+      // The label stands anywhere in the bar. The list keeps inside the window.
+      menu.style.left = Math.min(0, window.innerWidth - 16 - left - menu.offsetWidth) + 'px'
     }
     fit()
     const current = menu.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
@@ -262,13 +217,10 @@ export function BossList({ f, all, pick, library, journal, demo }: Props) {
     if (y < box.scrollTop) box.scrollTop = y
     else if (y + h > box.scrollTop + box.clientHeight) box.scrollTop = y + h - box.clientHeight
   }
-  const { wins, rows, tried, raid, other } = active
   const key = (row: BossRow) => row.boss?.encounter || row.pulls[0].id
+  const bosses = [...rows, ...other]
   return (
-    <aside
-      className={'boss-book' + (rows.length > 10 ? ' long-list' : '')}
-      aria-label={en ? 'Instance progress' : '副本进度'}
-    >
+    <div className="boss-strip" data-long={bosses.length > 10 || undefined}>
       <div
         className="boss-switch"
         onKeyDown={keys}
@@ -279,6 +231,7 @@ export function BossList({ f, all, pick, library, journal, demo }: Props) {
         <button
           className="raid-switch"
           ref={trigger}
+          title={en ? 'Choose an instance' : '选择副本'}
           aria-expanded={show}
           aria-controls={show ? 'instance-list' : undefined}
           onClick={() => open(!show)}
@@ -289,9 +242,15 @@ export function BossList({ f, all, pick, library, journal, demo }: Props) {
             }
           }}
         >
-          {raid ? <Castle /> : <UsersRound />}
-          <strong>{en ? englishTerm(name) : name}</strong>
-          <ChevronDown />
+          <strong>
+            {en ? englishTerm(name) : name}
+            <ChevronDown />
+          </strong>
+          {rows.length > 0 && (
+            <span>
+              <b>{wins}</b> / {rows.length}
+            </span>
+          )}
         </button>
         {show && (
           <>
@@ -334,59 +293,16 @@ export function BossList({ f, all, pick, library, journal, demo }: Props) {
           </>
         )}
       </div>
-      <div className="boss-meta">
-        <span>
-          {demo
-            ? en
-              ? 'Demo kills'
-              : '演示击杀'
-            : raid
-              ? en
-                ? 'Raid kills'
-                : '团本击杀'
-              : en
-                ? 'Logged kills'
-                : '日志内已击杀'}
-        </span>
-        <b>
-          {wins} / {rows.length}
-        </b>
-        {raid && tried < rows.length && (
-          <small>
-            {en ? rows.length - tried + ' unlogged' : '无记录 ' + (rows.length - tried)}
-          </small>
-        )}
-      </div>
-      <div className="progress-gems">
-        {rows.map((row) => (
-          <i
-            key={key(row)}
-            className={'gem-' + row.state + (row.pulls.includes(f) ? ' here' : '')}
-            title={bossName(row, en) + ' · ' + status(row, en)}
-          />
-        ))}
-      </div>
-      <div className="boss-scroll" ref={rail}>
-        {rows.map((row) => (
+      <div
+        {...strip}
+        className="boss-scroll"
+        role="group"
+        aria-label={en ? 'Bosses of this instance' : '本副本的首领'}
+      >
+        {bosses.map((row) => (
           <BossItem key={key(row)} row={row} f={f} pick={pick} />
         ))}
-        {other.length > 0 && (
-          <div className="footnote">{en ? 'Other logged encounters' : '其他日志遭遇'}</div>
-        )}
-        {other.map((row) => (
-          <BossItem key={'other-' + key(row)} row={row} f={f} pick={pick} />
-        ))}
-        {!rows.length && (
-          <div className="footnote">
-            {en ? 'Only trash pulls in this log' : '当前日志仅包含小怪战斗'}
-          </div>
-        )}
       </div>
-      <button className="to-all" onClick={library}>
-        <ListFilter />
-        {en ? 'All fights & trash' : '全部战斗与小怪'}
-        <ChevronRight />
-      </button>
-    </aside>
+    </div>
   )
 }

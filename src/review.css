@@ -4,7 +4,7 @@
   --rv-heat: color-mix(in srgb, var(--red) 9%, var(--panel));
   --rv-action: color-mix(in srgb, var(--green) 9%, var(--panel));
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--type-14);
   line-height: 1.58;
 }
 .rv :is(h2, h3, p) {
@@ -12,8 +12,8 @@
   white-space: normal;
 }
 .rv h3 {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--type-14);
+  font-weight: var(--strong);
   line-height: 1.45;
 }
 .rv svg {
@@ -66,11 +66,11 @@
 .rv-note p,
 .rv-none p {
   color: var(--secondary);
-  font-size: 13px;
+  font-size: var(--type-13);
 }
 .rv-lead h2 {
-  font-size: clamp(17px, 1.46vw, 23px);
-  font-weight: 650;
+  font-size: var(--type-19);
+  font-weight: var(--strong);
   letter-spacing: -0.2px;
   margin: var(--space-2) 0;
 }
@@ -80,8 +80,8 @@
   min-height: 28px;
   margin-top: var(--space-1);
   color: var(--rv-accent);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--type-13);
+  font-weight: var(--strong);
   font-variant-numeric: tabular-nums;
 }
 .rv-later svg {
@@ -92,9 +92,9 @@
   text-decoration: underline;
 }
 .rv-tag {
-  font-size: 13px;
+  font-size: var(--type-13);
   color: var(--rv-accent);
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .rv-tag span {
   color: var(--muted);
@@ -117,7 +117,7 @@
   padding: var(--space-2) var(--space-7);
   text-align: left;
   border-radius: 0;
-  font-size: 13px;
+  font-size: var(--type-13);
   color: var(--secondary);
 }
 .rv-cards button:nth-child(2) {
@@ -143,7 +143,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--text);
-  font-size: 17px;
+  font-size: var(--type-16);
 }
 .rv-cards button:hover:enabled b,
 .rv-spot time,
@@ -155,7 +155,7 @@
   color: var(--rv-accent);
 }
 .rv-cards em {
-  font-size: 13px;
+  font-size: var(--type-13);
   color: var(--muted);
   font-style: normal;
 }
@@ -173,7 +173,7 @@
   display: flex;
   gap: var(--space-3);
   align-items: center;
-  font-size: 13px;
+  font-size: var(--type-13);
   min-width: max-content;
   color: var(--secondary);
 }
@@ -191,7 +191,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   padding: var(--space-3) var(--space-5);
-  font-size: 13px;
+  font-size: var(--type-13);
   background: var(--panel);
 }
 .rv-trail button.rv-spot {
@@ -233,7 +233,7 @@
 .rv-select,
 .rv-query {
   color: var(--secondary);
-  font-size: 13px;
+  font-size: var(--type-13);
   min-height: 34px;
   padding: 0 var(--space-5);
   border: 1px solid var(--line);
@@ -251,16 +251,17 @@
   color: var(--rv-accent);
 }
 .rv-tabs b {
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--type-12);
+  font-weight: var(--strong);
 }
 .rv-inputs,
 .rv-assign label {
   color: var(--secondary);
-  font-size: 13px;
+  font-size: var(--type-13);
   flex-wrap: wrap;
 }
 .rv-inputs label {
+  min-height: 24px;
   gap: var(--space-3);
 }
 .rv-inputs label:first-child {
@@ -306,7 +307,6 @@
 .rv-list,
 .rv-evidence {
   overflow: auto;
-  overscroll-behavior: contain;
 }
 .rv-list {
   max-height: clamp(420px, 64vh, 840px);
@@ -319,6 +319,9 @@
   text-align: left;
   padding: var(--space-6) var(--space-7);
   border-bottom: 1px solid var(--hair);
+}
+:lang(en) .rv-event {
+  grid-template-columns: 86px 30px minmax(0, 1fr) 32px;
 }
 .rv-event > span:first-child,
 .rv-event > span:nth-child(3) {
@@ -352,7 +355,7 @@
 }
 .rv-event small {
   display: block;
-  font-size: 12px;
+  font-size: var(--type-12);
 }
 .rv-event small svg {
   margin-right: var(--space-2);
@@ -361,7 +364,7 @@
   height: 13px;
 }
 .rv-event time {
-  font-size: 13px;
+  font-size: var(--type-13);
   color: var(--secondary);
 }
 .rv-event > b {
@@ -370,7 +373,7 @@
   justify-content: end;
   gap: var(--space-1);
   color: var(--red);
-  font-size: 12px;
+  font-size: var(--type-12);
 }
 .rv-event > svg {
   margin-left: auto;
@@ -405,7 +408,7 @@
   gap: var(--space-3);
   align-items: center;
   flex-wrap: wrap;
-  font-size: 18px;
+  font-size: var(--type-19);
 }
 .rv-detailhead h3 svg,
 .rv-detailhead small {
@@ -422,7 +425,7 @@
 }
 .rv-detailhead button {
   margin-left: auto;
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .rv-facts {
   margin: var(--space-8) 0 var(--space-6);
@@ -434,8 +437,8 @@
 .rv-fall,
 .rv-held {
   color: var(--red);
-  font-weight: 500;
-  font-size: 13px;
+  font-weight: var(--strong);
+  font-size: var(--type-13);
   padding: var(--space-2) 0;
 }
 .rv-held {
@@ -449,7 +452,7 @@
   border-radius: var(--radius-sm);
   background: var(--rv-action);
   padding: var(--space-5) var(--space-6);
-  font-size: 13px;
+  font-size: var(--type-13);
 }
 .rv-advice > div {
   min-width: 0;
@@ -489,7 +492,7 @@
   border-radius: var(--radius-xs);
   padding: var(--space-1) var(--space-3);
   gap: var(--space-1);
-  font-size: 12px;
+  font-size: var(--type-12);
 }
 .rv-assign button svg {
   height: 12px;
@@ -508,7 +511,8 @@
   padding: var(--space-1) 0 var(--space-5);
 }
 .rv-ehead button {
-  font-size: 13px;
+  min-height: 24px;
+  font-size: var(--type-13);
 }
 .rv-evidence {
   max-height: 326px;
@@ -519,7 +523,7 @@
   grid-template-columns: 80px 55px minmax(108px, 1.26fr) minmax(76px, 1fr) 74px 15px;
   gap: var(--space-4);
   text-align: left;
-  font-size: 13px;
+  font-size: var(--type-13);
   padding: var(--space-4) var(--space-3);
   border-top: 1px solid var(--hair);
   color: var(--secondary);
@@ -566,7 +570,7 @@
   color: var(--rv-accent);
 }
 .rv-none strong {
-  font-size: 17px;
+  font-size: var(--type-16);
 }
 .rv-none > div {
   display: flex;
@@ -576,7 +580,7 @@
 }
 .rv-note {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--type-12);
   margin: var(--space-7) 0;
 }
 .rv-note summary {
@@ -599,7 +603,7 @@
   }
   .rv-cards b {
     max-width: 128px;
-    font-size: 15px;
+    font-size: var(--type-14);
   }
   .rv-detail {
     padding: var(--space-7);
@@ -637,12 +641,12 @@
 @media (max-width: 620px) {
   .rv-cards button {
     padding: var(--space-1) var(--space-3);
-    font-size: 12px;
+    font-size: var(--type-12);
     white-space: normal;
     overflow-wrap: anywhere;
     line-height: 1.4;
   }
-  .rv-cards em { font-size: 12px }
+  .rv-cards em { font-size: var(--type-12) }
   .rv-advice p { overflow-wrap: anywhere }
   .rv-inputs .rv-query { flex: 1; min-width: 136px }
   .rv-inputs .rv-query input { min-width: 0; width: 100% }
@@ -663,7 +667,7 @@
     flex-wrap: wrap;
   }
   .rv-detailhead h3 {
-    font-size: 16px;
+    font-size: var(--type-16);
   }
   .rv-event {
     grid-template-columns: 67px 25px minmax(0, 1fr) 29px;
@@ -678,19 +682,19 @@
     display: block;
   }
   .rv-evidence button {
-    font-size: 12px;
+    font-size: var(--type-12);
     grid-template-columns: 67px 39px minmax(38px, 1fr) minmax(40px, 1fr) 48px;
     gap: var(--space-1);
     padding: var(--space-3) 1px;
   }
   :lang(en) .rv-event {
-    grid-template-columns: 77px 25px minmax(0, 1fr) 29px;
+    grid-template-columns: 86px 25px minmax(0, 1fr) 29px;
   }
   :lang(en) .rv-evidence button {
     grid-template-columns: 67px 54px minmax(38px, 1fr) minmax(40px, 1fr) 48px;
   }
   .rv-ehead h3 {
-    font-size: 14px;
+    font-size: var(--type-14);
   }
   .rv-query input {
     max-width: 119px;

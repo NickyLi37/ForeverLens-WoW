@@ -1,33 +1,45 @@
 import { useState } from 'react'
-import { HardDrive } from 'lucide-react'
+import { ChevronRight, HardDrive } from 'lucide-react'
 import { dayOf } from './analysis.ts'
+import { storage } from './platform.ts'
 import type { SavedLog } from './vault.ts'
+
+/** Leads to the logs that the start has left closed. A list without them looks like a loss. */
+export function MoreSaved({ logs, open, en }: { logs: SavedLog[]; open: () => void; en: boolean }) {
+  const { length } = logs
+  if (!length) return null
+  return (
+    <button className="home-link more-saved" onClick={open}>
+      {en ? length + (length === 1 ? ' more saved log' : ' more saved logs') : '另有 ' + length + ' 份存档'}
+      <ChevronRight />
+    </button>
+  )
+}
 
 const everything = Symbol()
 export function SavedLogs({
   logs,
+  open,
   remove,
   hidden,
   en,
 }: {
   /** Missing when the archive cannot be opened. */
   logs?: SavedLog[]
+  open: (file: string) => Promise<void>
   /** One log, or all of them. */
   remove: (file?: string) => Promise<void>
   hidden: boolean
   en: boolean
 }) {
   const [asked, ask] = useState<string | typeof everything>()
-  const [busy, working] = useState(false)
-  const amount = (bytes: number) =>
-    bytes < 1048576
-      ? Math.ceil(bytes / 1024) + ' KB'
-      : (bytes / 1048576).toFixed(bytes < 104857600 ? 1 : 0) + ' MB'
+  // The log that is being opened, or that something is being removed.
+  const [busy, working] = useState<string | true>()
   const button = (what: string | typeof everything, label: string, name: string) => (
     <button
       className={'detect-path' + (asked === what ? ' warn-status' : '')}
       aria-label={asked === what ? undefined : name}
-      disabled={busy}
+      disabled={!!busy}
       onKeyDown={(e) => e.repeat && e.preventDefault()}
       onClick={async (e) => {
         // The second half of a double click must not answer the question.
@@ -35,7 +47,7 @@ export function SavedLogs({
         if (asked !== what) return ask(what)
         working(true)
         await remove(what === everything ? undefined : what)
-        working(false)
+        working(undefined)
         ask(undefined)
       }}
       onBlur={() => !busy && ask(undefined)}
@@ -45,12 +57,12 @@ export function SavedLogs({
   )
   const newest = [...(logs ?? [])].sort((a, b) => b.started.localeCompare(a.started))
   return (
-    <section className="saved-logs">
+    <section className="saved-logs" id="saved-options" tabIndex={-1}>
       <div className="ctrl-heading">
         <HardDrive />
         {en ? 'Local archive' : '本机存档'}
         {newest.length > 0 && (
-          <b className="idle">{amount(newest.reduce((sum, log) => sum + log.size, 0))}</b>
+          <b className="idle">{storage(newest.reduce((sum, log) => sum + log.size, 0))}</b>
         )}
       </div>
       {newest.length ? (
@@ -82,7 +94,21 @@ export function SavedLogs({
                   <span className={log.unread === 'broken' ? 'warn-status' : undefined}>
                     {status}
                   </span>
-                  <span>{amount(log.size)}</span>
+                  <span>{storage(log.size)}</span>
+                  {log.started && !log.unread && (
+                    <button
+                      className="detect-path"
+                      aria-label={(en ? 'Open ' : '打开 ') + day}
+                      disabled={!!busy}
+                      onClick={async () => {
+                        working(log.file)
+                        await open(log.file)
+                        working(undefined)
+                      }}
+                    >
+                      {busy === log.file ? (en ? 'Opening…' : '正在打开') : en ? 'Open' : '打开'}
+                    </button>
+                  )}
                   {button(log.file, en ? 'Remove' : '移除', (en ? 'Remove ' : '移除 ') + day)}
                 </li>
               )

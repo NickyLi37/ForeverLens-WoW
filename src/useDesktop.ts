@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, useEffect } from 'react'
 import { hostError, type Locale } from './locale.ts'
 import type { Fight } from './model.ts'
 import { briefData } from './brief.ts'
+import { readChoices } from './counted.ts'
 import { decompressFeed, failed, idle } from './feed.ts'
 import type {
   BriefLink, DesktopState, Feed, HostMessage, LiveInfo, LogFile, LogMessage,
@@ -17,6 +18,8 @@ type Inputs = {
   example: boolean
   idle: boolean
   receive: (feed: Feed[], follow: boolean, asked?: string) => Fight | undefined
+  /** Opens what is saved of a log before new fights of it arrive. */
+  reopen: (file: string) => Promise<unknown>
   showControl: () => void
   jump: (to: BriefLink) => void
   error: (msg: string) => void
@@ -71,6 +74,7 @@ export function useDesktop(data: Inputs) {
         .then(async () => {
           if (closed || state.generation !== generation) return
           const input = compressed ? await decompressFeed(compressed) : []
+          for (const { file } of input) await current.current.reopen(file)
           if (closed || state.generation !== generation) return
           update(state)
           if (state.info.file && state.info.state !== 'reading')
@@ -106,6 +110,7 @@ export function useDesktop(data: Inputs) {
       earlier = earlier
         .then(async () => {
           const input = compressed ? await decompressFeed(compressed) : []
+          for (const { file } of input) await current.current.reopen(file)
           if (closed) return
           if (part[0]?.file !== info.file) part = []
           part.push(...input.map((x) => ({ ...x, read: info.read, history: true as const })))
@@ -140,6 +145,17 @@ export function useDesktop(data: Inputs) {
       remove.forEach((x) => x())
     }
   }, [])
+  // The start page and the settings say it for as long as it counts. With a fight open there is
+  // no start page.
+  const kept = host?.options.keptSettings
+  useEffect(() => {
+    if (kept && current.current.selected)
+      current.current.error(
+        current.current.en
+          ? 'The settings file could not be read. Defaults are in place, and the old file is kept.'
+          : '设置文件读不出来，已恢复默认，原文件留着。',
+      )
+  }, [kept])
   const directory = host?.options.directory
   useEffect(() => note({}), [directory])
   const refresh = useCallback(
@@ -180,7 +196,7 @@ export function useDesktop(data: Inputs) {
     showAfterPull.current = ''
     openRequested.current = false
     const payload = brief
-      ? briefData(brief, data.all, data.en, data.light, data.hidden, data.example)
+      ? briefData(brief, data.all, data.en, data.light, data.hidden, data.example, readChoices())
       : null
     api
       .brief({ data: payload, notify })

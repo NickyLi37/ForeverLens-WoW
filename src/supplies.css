@@ -1,61 +1,3 @@
-.app .record-tabs button.supplies svg,
-.app .pr-tabs button.pr-supplies svg {
-  color: var(--green);
-}
-.raid-board {
-  container-type: inline-size;
-}
-@container (max-width:970px) {
-  .app .record-tabs button {
-    padding-inline: var(--space-2);
-    gap: var(--space-2);
-    font-size: 13px;
-  }
-  .app .record-tabs button small {
-    display: none;
-  }
-}
-@container (max-width:838px) {
-  .app .record-tabs button svg {
-    display: none;
-  }
-}
-/* The English tab titles need more room next to the encounter list. */
-@container (max-width:940px) {
-  .app:lang(en) .record-tabs button svg {
-    display: none;
-  }
-}
-@container (max-width:740px) {
-  .app:lang(en) .record-tabs button {
-    font-size: 12px;
-    gap: var(--space-1);
-  }
-}
-@container (max-width:663px) {
-  .app .record-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .app .record-tabs button {
-    min-height: 42px;
-    font-size: 12px;
-  }
-  .app .record-tabs button.aura {
-    grid-column: auto;
-  }
-}
-@container (max-width:387px) {
-  .app .record-tabs button {
-    font-size: 12px;
-    gap: var(--space-1);
-    padding: 0 var(--space-1);
-  }
-  .app .record-tabs button b {
-    padding: 1px var(--space-1);
-    font-size: 10px;
-  }
-}
 .su {
   container-type: inline-size;
   --blue: light-dark(#1060a3, #7ec8ff);
@@ -84,9 +26,7 @@
 .su-help {
   margin: calc(-1 * var(--space-2)) 0 var(--space-1);
 }
-.su-head,
-.su-head h3,
-.su-head summary,
+.su-method summary,
 .su-title,
 .su-title b,
 .su-tools,
@@ -101,36 +41,35 @@
   gap: var(--space-4);
   align-items: center;
 }
-.su-head,
 .su-tools,
 .su-chips {
   flex-wrap: wrap;
 }
-.su-head h3 {
-  margin: 0;
-  font: 650 17px/1.4 var(--heading);
-  margin-right: var(--space-3);
-}
-.su-head h3 svg {
-  color: var(--green);
-  width: 20px;
-  height: 20px;
-}
-.su-export {
-  margin-left: auto;
-  padding: var(--space-2) var(--space-4);
-  gap: var(--space-2);
+.su-copy {
   display: inline-flex;
   align-items: center;
-  font-size: 13px;
+  gap: var(--space-3);
+  height: var(--control-md);
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--line);
   color: var(--secondary);
+  font-size: var(--type-12);
 }
-.su-export:hover:enabled {
-  color: var(--gold);
+.su-copy:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+.su-line {
+  flex: 1;
+  min-width: min(240px, 100%);
+  height: var(--control-md);
+  padding: 0 var(--space-5);
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-sm);
   background: var(--panel);
-}
-.su-export:disabled {
-  opacity: 0.6;
+  color: var(--text);
+  font-size: var(--type-12);
 }
 .su-method[open] {
   margin: 0;
@@ -142,7 +81,6 @@
 .su details summary,
 .su-title button,
 .su-reset,
-.su-back,
 .su-none button {
   color: var(--gold);
   cursor: pointer;
@@ -157,7 +95,7 @@
 }
 .su-overview {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--kinds), minmax(0, 1fr));
   gap: var(--space-5);
 }
 .su-overview button {
@@ -235,6 +173,7 @@
   border-color: var(--accent);
 }
 .su-check {
+  min-height: 24px;
   font-size: 13px;
   color: var(--secondary);
   cursor: pointer;
@@ -330,7 +269,7 @@
 }
 .su-row {
   display: grid;
-  grid-template-columns: minmax(110px, 21%) repeat(5, minmax(48px, 8.7%)) 1fr 38px;
+  grid-template-columns: minmax(110px, 21%) repeat(var(--kinds), minmax(48px, 8.7%)) 1fr 38px;
   gap: var(--space-2);
   justify-content: stretch;
   align-items: center;
@@ -452,6 +391,13 @@
   background: transparent;
   border: 0;
 }
+/* A mark on the line and a name between small words take clicks from 24 px. */
+.su-track button::before,
+.su-detail li small button::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+}
 .su-track i {
   display: block;
   height: 10px;
@@ -513,10 +459,12 @@
   line-height: 1.5;
 }
 .su-detail li small {
+  word-break: keep-all;
   display: block;
   font-size: 12px;
 }
 .su-detail li small button {
+  position: relative;
   display: inline;
   margin-right: var(--space-3);
   padding: 0;
@@ -564,7 +512,7 @@
 @container (max-width:754px) {
   .su-row {
     padding-inline: var(--space-5);
-    grid-template-columns: minmax(100px, 21%) repeat(5, minmax(46px, 9%)) 1fr 28px;
+    grid-template-columns: minmax(100px, 21%) repeat(var(--kinds), minmax(46px, 9%)) 1fr 28px;
     gap: 1px;
   }
   .su-header span:nth-last-child(2) {
@@ -677,12 +625,6 @@
   }
   .su-actions button {
     width: 31px;
-  }
-  .su-head h3 {
-    font-size: 16px;
-  }
-  .su-head small {
-    font-size: 11px;
   }
 }
 /* Preparation is counted by member. Uses below it are counted by event. */
@@ -802,7 +744,8 @@
     gap: var(--space-1);
     padding: var(--space-4);
   }
-  .su-overview button:nth-child(n + 4) {
+  .su-overview button:nth-child(n + 4),
+  .su-overview:not(:has(> :nth-child(5))) button {
     grid-column: span 3;
     display: grid;
   }

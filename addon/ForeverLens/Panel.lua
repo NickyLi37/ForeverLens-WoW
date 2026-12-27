@@ -1,13 +1,15 @@
--- The window: title bar and top-level pages. Pages and popovers register
+-- The window: the rail at the left and the page beside it. Pages and popovers register
 -- themselves and are built the first time they are shown.
 local _, F = ...
 if not F.active then return end
 local T, K, ui = F.T, F.kit, F.ui
--- Keep one coordinate system for the workspace on every page. The rail
--- and toolbar are outside it, including when a saved scale is restored.
-local width, height, rail = 1000, 568, 148
+-- Keep one coordinate system for the workspace on every page. The rail and the
+-- header are outside it, including when a saved scale is restored. A page with a title
+-- of its own begins at K.top. Under the tabs of a fight there is room from K.deskTop on.
+local width, height, rail = 904, 568, 52
 K.width, K.height, K.stage = 820, height, 489
-K.inset, K.top = rail+16, 62
+K.inset, K.top, K.rail = rail+16, 68, rail
+K.deskTop, K.desk = 114, 442
 F.pages, F.menus = {}, {}
 ui.variant, ui.view = {}, "report"
 
@@ -16,7 +18,7 @@ ui.variant, ui.view = {}, "report"
 function F.resetPages(bookmark)
     ui.offset, ui.selected, ui.offsetR = 0, 1, bookmark and bookmark.detail or 0
     ui.focus = bookmark and bookmark.focus or nil
-    ui.overviewOffset, ui.actionOffset, ui.unfolded = 0, {}, {}
+    ui.overviewOffset, ui.actionOffset = 0, {}
 end
 F.resetPages()
 
@@ -43,10 +45,21 @@ function F.position(reset)
     K.rescale()
 end
 
+-- Escape hides every frame the client finds under a name in this list. While a popover is open
+-- its own name stands there, so the first press closes the popover and the next one the window.
+local function listen(name)
+    for i, value in ipairs(UISpecialFrames) do
+        if value == "ForeverLensPanel" or value == "ForeverLensPopover" then UISpecialFrames[i] = name; return end
+    end
+    table.insert(UISpecialFrames, name)
+end
 local function closeMenu()
     local menu = ui.menu and F.menus[ui.menu]
     ui.menu = nil
-    if menu and menu.frame then menu.frame.catcher:Hide() end
+    if not menu then return end
+    listen("ForeverLensPanel")
+    ui.escape:Hide()
+    if menu.frame then menu.frame.catcher:Hide() end
 end
 F.closeMenu = closeMenu
 local function openMenu(name)
@@ -57,6 +70,8 @@ local function openMenu(name)
     local menu = F.menus[name]
     if not menu.frame then menu.frame = menu.create(ui.root) end
     ui.menu = name
+    listen("ForeverLensPopover")
+    ui.escape:Show()
     menu.frame.catcher:Show()
     if menu.opened then menu.opened(menu.frame) end
 end
@@ -64,20 +79,27 @@ function F.toggleMenu(name)
     if ui.menu == name then closeMenu() else openMenu(name) end
     F.draw()
 end
--- Only the report page reads the meter.
+-- Only the pages of a fight need its numbers.
 function F.show(view)
     closeMenu()
-    if view == "report" and ui.view ~= "report" then F.loadReport() end
+    if (view == "report" or view == "mana") and ui.view ~= view then F.loadReport() end
     ui.view = view
     F.draw()
 end
 -- A fresh segment is read at once only while somebody is looking at it.
+local meter = {report=true, mana=true, evening=true}
 function F.watching()
     if ui.glance and ui.glance:IsShown() then return true end
-    return ui.root and ui.root:IsShown() and ui.view == "report" or false
+    return ui.root and ui.root:IsShown() and meter[ui.view] or false
 end
 function K.resumable()
     return F.suppressed and F.logging() == false and not F.locked() and F.autoFor(select(2,F.zone()))
+end
+-- Green is for a log with positions, gold for one that lacks them or waits for the player.
+function K.logTone()
+    local logging = F.logging()
+    if logging and F.advanced() then return "green" end
+    return (logging or logging == nil or F.suppressed) and "gold" or "muted"
 end
 
 local function create()
@@ -105,62 +127,84 @@ local function create()
             if page.frame and page.hide then page.hide(page.frame) end
         end
     end)
-    table.insert(UISpecialFrames, "ForeverLensPanel")
+    listen("ForeverLensPanel")
+    ui.escape = K.frame("Frame", panel, 0, 0, 1, 1, "ForeverLensPopover")
+    ui.escape:Hide()
+    ui.escape:SetScript("OnHide", function()
+        if not ui.menu then return end
+        closeMenu()
+        F.draw()
+    end)
     K.block(panel, 0, 0, width, height, "ground")
-    K.block(panel, 0, 0, rail, height, "panel", "BORDER")
-    K.line(panel, rail, 0, height, true, "line", "ARTWORK")
-    K.line(panel, rail, 46, width-rail, false, "line", "ARTWORK")
+    K.block(panel, 0, 0, rail, height, "rail", "BORDER")
+    K.line(panel, rail-1, 0, height, true, "hair", "ARTWORK")
     K.edge(panel, width, height, "line", "ARTWORK")
-    ui.brand = K.block(panel, 12, 20, 34, 20, nil, "ARTWORK")
-    ui.title = K.elide(K.text(panel, 53, 10, rail-59, 20, F.title, F.title == "ForeverLens" and 13 or 17))
-    K.text(panel, 53, 31, rail-59, 15, F.title == "ForeverLens" and "WoW Forever" or "ForeverLens", 11, "gold")
+    ui.brand = K.block(panel, 11, 18, 30, 18, nil, "ARTWORK")
+    ui.mark = K.button(panel, 4, 8, 44, 38, "", nil, F.title .. "\n" .. (F.title == "ForeverLens" and "WoW Forever" or "ForeverLens") .. " " .. F.version, "plain")
+    ui.mark.hover = nil
     ui.nav = {}
-    local function entry(name, y, icon, title, action, tip)
-        local b = K.button(panel, 9, y, rail-18, 34, title, action, tip or title, "plain")
-        b.title, b.icon = title, icon
-        b.line = K.round(b, 0, 0, rail-18, 34, "accent")
-        K.put(b.caption, b, 34, 0, rail-56, 34)
+    -- An icon over one short word. The tooltip has the full name and opens below, clear of
+    -- the title of the page.
+    local function entry(name, y, icon, label, title, action, tip)
+        local b = K.button(panel, 4, y, 44, 44, label, action, tip or title, "plain")
+        b.title, b.icon, b.tipSide = title, icon, y < 400 and "ANCHOR_BOTTOMRIGHT" or nil
+        b.here = K.round(b, 0, 0, 44, 44, "pick")
+        b.rim, b.bed = K.round(b, 0, 0, 44, 44, "line"), K.round(b, 1, 1, 42, 42, "surface", "BORDER")
+        b.line = K.block(b, -4, 9, 2, 26, "accent", "ARTWORK")
+        b.glyph = K.glyph(b, icon, 13, 5, 18)
+        K.put(b.caption, b, -3, 25, 50, 15)
+        K.font(b.caption, K.dense and 12 or 11)
         K.elide(b.caption)
-        b.caption:SetJustifyH("LEFT")
-        b.glyph = K.glyph(b, icon, 10, 10, 14)
         ui.nav[name] = b
     end
-    entry("picker", 65, "list", T("战斗列表","Fight list"), function() F.open("picker") end)
-    entry("report", 102, 26, T("战斗总览","Battle overview"), function() F.show("report") end, T("战报","Report"))
-    ui.booksLine = K.line(panel, 12, 148, rail-24, false, "hair", "ARTWORK")
-    entry("guide", 161, "library", T("首领攻略","Boss guides"), function() F.browse("guide") end, T("攻略","Guides"))
-    entry("loot", 198, "crate", T("掉落图鉴","Loot journal"), function() F.browse("loot") end, T("掉落","Loot"))
-    ui.buildsLine = K.line(panel, 12, 244, rail-24, false, "hair", "ARTWORK")
-    entry("best", 257, 27, T("BiS 配装","BiS gear"), function() F.bestMode("best") end, T("毕业推荐","Best in slot"))
-    entry("talents", 294, "talents", T("推荐天赋","Talent builds"), function() F.bestMode("talents") end)
-    K.line(panel, 12, 381, rail-24, false, "hair", "ARTWORK")
-    ui.recent = K.button(panel, 9, 398, rail-18, 48, "", function() F.show("report") end, nil, "soft")
-    ui.portrait = K.icon(ui.recent, 8, 9, 30)
-    K.put(ui.recent.caption, ui.recent, 45, 4, rail-69, 19)
-    K.elide(ui.recent.caption)
-    ui.recent.caption:SetJustifyH("LEFT")
-    ui.recentTime = K.elide(K.text(ui.recent, 45, 24, rail-69, 17, "", 11, "muted"))
-    entry("desktop", 470, "file", F.copy.tool, function() F.toggleMenu("desktop") end)
-    entry("settings", 507, "settings", T("设置","Settings"), function() F.toggleMenu("settings") end)
-    K.text(panel, 19, height-25, rail-31, 18, "v" .. F.version, 11, "muted")
-    ui.pageIcon = K.glyph(panel, 26, K.inset, 15, 17, "gold")
-    ui.pageTitle = K.elide(K.text(panel, K.inset+26, 0, 276, 46, "", 16))
-    ui.close = K.iconButton(panel, width-36, 9, 28, "close", function() panel:Hide() end)
-    ui.config = K.iconButton(panel, width-68, 9, 28, "settings", function() F.toggleMenu("settings") end, T("设置","Settings"))
-    ui.theme = K.iconButton(panel, width-100, 9, 28, "sun", function()
+    entry("evening", 52, "list", T("列表","Fights"), T("战斗列表","Fight list"), function() F.show("evening") end)
+    entry("report", 98, "swords", T("战报","Report"), T("战报","Report"), function() F.show("report") end)
+    ui.booksLine = K.line(panel, 14, 148, 24, false, "line", "ARTWORK")
+    entry("guide", 155, "library", T("攻略","Guides"), T("首领攻略","Boss guides"), function() F.browse("guide") end)
+    entry("loot", 201, "crate", T("掉落","Loot"), T("掉落图鉴","Loot journal"), function() F.browse("loot") end)
+    ui.buildsLine = K.line(panel, 14, 251, 24, false, "line", "ARTWORK")
+    entry("best", 258, "crown", T("配装","BiS"), T("BiS 配装","BiS gear"), function() F.bestMode("best") end)
+    entry("talents", 304, "talents", T("天赋","Talents"), T("推荐天赋","Talent builds"), function() F.bestMode("talents") end)
+    -- The fight the report holds, on pages that are not the report. It leads back there.
+    ui.recent = K.button(panel, 10, 430, 32, 32, "", function() F.show("report") end, nil, "plain")
+    ui.portrait = K.icon(ui.recent, 0, 0, 32)
+    ui.recent.ring = K.round(ui.recent, 24, 24, 13, 13, "rail", "OVERLAY", 1, "dot")
+    ui.recent.dot = K.round(ui.recent, 26, 26, 9, 9, "red", "OVERLAY", 1, "dot")
+    if ui.recent.dot.SetDrawLayer then
+        ui.recent.ring:SetDrawLayer("OVERLAY", 2)
+        ui.recent.dot:SetDrawLayer("OVERLAY", 3)
+    end
+    entry("desktop", 470, "file", T("日志","Logs"), F.copy.title(), function() F.toggleMenu("desktop") end)
+    entry("settings", 516, "settings", T("设置","Options"), T("设置","Settings"), function() F.toggleMenu("settings") end)
+    ui.pageTitle = K.elide(K.text(panel, K.inset, 0, 420, 56, "", 16))
+    ui.pageSub = K.elide(K.text(panel, K.inset, 29, 520, 18, "", 12, "muted"))
+    ui.pageRule = K.line(panel, rail, 56, width-rail, false, "hair", "ARTWORK")
+    ui.report = F.head.create(panel)
+    -- Over the head of a fight, whose picture reaches below them.
+    local top = panel:GetFrameLevel()+3
+    ui.close = K.iconButton(panel, width-40, 8, 24, "close", function() panel:Hide() end)
+    ui.theme = K.iconButton(panel, width-68, 8, 24, "sun", function()
         F.db.light = not F.db.light
         F.draw()
     end)
-    ui.logButton = K.button(panel, 0, 10, 100, 26, "", function() F.toggleMenu("settings") end, nil, "soft")
-    ui.logDot = K.round(ui.logButton, 10, 10, 6, 6, "green", "ARTWORK", 1, "dot")
+    ui.logButton = K.button(panel, 0, 9, 100, 22, "", function() F.toggleMenu("settings") end, nil, "plain")
+    ui.logButton.paint = K.capsule(ui.logButton, 22)
+    ui.logDot = K.round(ui.logButton, 9, 8, 6, 6, "green", "ARTWORK", 1, "dot")
     ui.log = ui.logButton.caption
     ui.log:SetJustifyH("LEFT")
-    ui.lock = K.text(panel, 0, 0, 190, 46, "", 12, "gold", "RIGHT")
+    -- The sample report says so and is closed here. During a fight the same place says that.
+    ui.state = K.button(panel, 0, 9, 100, 22, "", function() if F.demo then F.leaveDemo() end end, nil, "plain")
+    ui.state.paint = K.capsule(ui.state, 22)
+    ui.state.cross = K.glyph(ui.state, "close", 0, 6, 10, "gold")
+    ui.lock = ui.state.caption
+    ui.lock:SetJustifyH("LEFT")
+    for _, b in ipairs({ui.close, ui.theme, ui.logButton, ui.state}) do b:SetFrameLevel(top) end
     ui.stage = K.frame("Frame", panel, K.inset, K.top, K.width, K.stage)
+    ui.desk = K.frame("Frame", panel, K.inset, K.deskTop, K.width, K.desk)
     F.position()
+    F.preload("guide", "loot", "best", "talents")
 end
 
-local logWidth
 local function modules(line, y, first, second)
     local a, b = ui.nav[first], ui.nav[second]
     local showA, showB = F.moduleEnabled(first), F.moduleEnabled(second)
@@ -168,72 +212,99 @@ local function modules(line, y, first, second)
     b:SetShown(showB)
     line:SetShown(showA or showB)
     if not showA and not showB then return y end
-    K.put(line,ui.root,12,y)
-    y=y+13
-    if showA then K.put(a,ui.root,9,y); y=y+37 end
-    if showB then K.put(b,ui.root,9,y); y=y+37 end
-    return y+9
+    K.put(line,ui.root,14,y+4)
+    y=y+11
+    if showA then K.put(a,ui.root,4,y); y=y+46 end
+    if showB then K.put(b,ui.root,4,y); y=y+46 end
+    return y
+end
+-- A pill as wide as its text, with its right edge at "right". Returns its left edge.
+local function pill(b, right, label, tone, lead, tail)
+    local w = K.measure(label, 12)+lead+tail
+    if b.wide ~= w or b.right ~= right or b.tone ~= tone then
+        b.paint(b.wide ~= w and w or nil, tone)
+        b.wide, b.right, b.tone = w, right, tone
+        K.resize(b, w, 22)
+        K.put(b, ui.root, right-w, 9)
+        K.put(b.caption, b, lead, 0, w-lead-tail+4, 22)
+    end
+    K.say(b.caption, label, tone)
+    return right-w
 end
 local function render()
     if not ui.root or not ui.root:IsShown() then return end
     K.retheme()
     local locked = F.locked()
     -- Loot and guides are real even while the sample report is open.
-    local y = modules(ui.booksLine,148,"guide","loot")
-    modules(ui.buildsLine,y,"best","talents")
+    modules(ui.buildsLine,modules(ui.booksLine,144,"guide","loot"),"best","talents")
     local current = ui.view == "best" and F.bestMode() or ui.view
     if not F.moduleEnabled(current) or not F.pages[ui.view] then
         ui.view, current = "report", "report"
         F.loadReport()
     end
-    if current == "mana" then current = "report" end
-    local demo = F.demo and current == "report"
-    K.say(ui.lock, demo and T("示例数据","Sample data") or (locked and T("战斗中","In combat") or ""),
-        locked and not demo and "red" or "gold")
-    local advanced = F.logging() and F.advanced()
-    local tone = advanced and "green" or ((F.logging() or F.suppressed or F.logging() == nil) and "gold" or "faint")
-    local label = F.logLabel()
-    K.say(ui.log, label, tone == "faint" and "muted" or tone)
-    K.fill(ui.logDot, tone)
-    K.fill(ui.logButton.bg, tone == "faint" and "surface" or tone, tone == "faint" and 1 or .1)
-    local w = K.measure(label, 12)+36
-    if w ~= logWidth then
-        logWidth = w
-        ui.artRoom = width-122-w-K.inset
-        K.resize(ui.logButton, w, 26)
-        K.put(ui.logButton, ui.root, width-108-w, 10)
-        K.put(ui.log, ui.logButton, 23, 0, w-31, 26)
-        K.put(ui.lock, ui.root, K.inset+310, 0, width-434-w-K.inset, 46)
-    end
+    -- The mana page is a tab of the fight. A fight without numbers has the start page in its place.
+    local fight = current == "report" or current == "mana"
+    if current == "mana" or current == "intro" then current = "report" end
+    local headed = fight and F.current ~= nil
     local page = F.pages[ui.view]
+    if ui.view == "report" and not (F.current and F.current.stats) then page = F.pages.start end
+    local demo = F.demo and fight
+    local tone = K.logTone()
+    local left = pill(ui.logButton, width-72, F.logLabel(), tone, 21, 9)
+    K.fill(ui.logDot, tone)
+    ui.state:SetShown(demo or locked)
+    ui.lock:SetText("")
+    if demo or locked then
+        left = pill(ui.state, left-6, demo and T("示例数据","Sample data") or T("战斗中","In combat"), demo and "gold" or "red", 9, demo and 22 or 9)
+        ui.state.cross:SetShown(demo or false)
+        K.put(ui.state.cross, ui.state, ui.state.wide-17, 6)
+        ui.state.tip = demo and T("退出示例","Close sample") or nil
+    end
+    ui.artRoom = left-14-K.inset
     K.brand(ui.brand)
     K.reglyph(ui.theme.glyph, F.db.light and "moon" or "sun")
     ui.theme.tip = F.db.light and T("深色","Dark") or T("浅色","Light")
     local section = ui.nav[current]
-    K.reglyph(ui.pageIcon, section and section.icon or "settings")
-    ui.pageTitle:SetText(ui.view == "mana" and T("战斗总览  /  回蓝","Battle overview  /  Mana") or (section and section.title or F.title))
-    for name, b in pairs(ui.nav) do
-        local on = name == current or ui.menu == name
-        b.line:SetShown(on)
-        K.ink(b.caption, on and "onAccent" or "secondary")
-        K.tint(b.glyph, on and "onAccent" or "secondary")
+    local sub = not headed and page.subtitle and page.subtitle() or nil
+    ui.pageTitle:SetShown(not headed)
+    ui.pageSub:SetShown(sub ~= nil)
+    ui.pageRule:SetShown(not headed)
+    ui.pageTitle:SetText(page.title or section and section.title or F.title)
+    ui.pageSub:SetText(sub or "")
+    K.put(ui.pageTitle, ui.root, K.inset, sub and 7 or 0, 420, sub and 22 or 56)
+    ui.report:SetShown(headed)
+    if headed then F.head.render(ui.report, locked) end
+    local y = headed and K.deskTop or K.top
+    if ui.deskY ~= y then
+        ui.deskY = y
+        K.put(ui.stage, ui.root, K.inset, y)
+        K.put(ui.desk, ui.root, K.inset, y)
     end
-    local last = F.current
+    for name, b in pairs(ui.nav) do
+        -- One page is the current one. A popover over it has an outline, never the same mark.
+        local on = name == current
+        local up = ui.menu == name and not on
+        b.here:SetShown(on)
+        b.line:SetShown(on)
+        b.rim:SetShown(up)
+        b.bed:SetShown(up)
+        K.ink(b.caption, (on or up) and "text" or "muted")
+        K.tint(b.glyph, on and "accent" or up and "text" or "muted")
+    end
+    local last = not fight and F.current or nil
     ui.recent:SetShown(last ~= nil)
     if last then
         ui.portrait:Boss(F.bossFor(last), last)
-        ui.recent.tip = last.name or F.title
-        ui.recent.caption:SetText(ui.recent.tip)
-        ui.recentTime:SetText(F.demo and T("示例数据","Sample data") or F.time(last.duration))
+        ui.recent.tip = (last.name or F.title) .. "  ·  " .. (F.demo and T("示例数据","Sample data") or F.time(last.duration))
+        K.fill(ui.recent.dot, last.result == "kill" and "green" or last.result == "wipe" and "red" or "muted")
     end
-    K.tint(ui.config.glyph, ui.menu == "settings" and "accent" or "secondary")
     for _, other in pairs(F.pages) do
         if other.frame and other ~= page and other.frame:IsShown() then
             other.frame:SetShown(false)
             if other.hide then other.hide(other.frame) end
         end
     end
-    if not page.frame then page.frame = page.create(ui.stage) end
+    if not page.frame then page.frame = page.create(page.desk and ui.desk or ui.stage) end
     page.frame:SetShown(true)
     page.render(page.frame, locked)
     local menu = ui.menu and F.menus[ui.menu]
@@ -247,29 +318,36 @@ end
 
 -- Old names still work: Review became the overview, and the pages that
 -- were folded into another one open there on the matching view.
-local folded = {
+F.folded = {
     Review="Overview", Interrupts="Actions", Dispels="Actions",
     Absorbs="HealingDone", AvoidableDamageTaken="DamageTaken",
 }
-local menus = {settings="settings", home="picker", raids="picker", picker="picker", desktop="desktop", logs="desktop"}
+local menus = {settings="settings", desktop="desktop", logs="desktop"}
+-- The home page, the page of raids and the menu of fights became the page of the evening.
+local views = {evening="evening", picker="evening", home="evening", raids="evening", mana="mana", lab="lab"}
 F.build = create
 function F.open(tab)
     create()
     local menu = menus[tab]
     local shown = ui.root:IsShown()
     closeMenu()
-    if tab == "lab" or tab == "mana" then ui.view = tab
+    if views[tab] then
+        -- The tabs above the mana page need the numbers of the fight as well.
+        if tab == "mana" and (ui.view ~= tab or not shown) then F.loadReport() end
+        ui.view = views[tab]
+    -- Opened for nothing in particular, the window first says what it is for, once for an account.
+    elseif not tab and not F.account.seen and not F.demo and not F.locked() then F.pages.intro.open()
     elseif tab == "best" then
         if not F.loadModule("best") then return end
         ui.view = "best"
-    elseif menu == "picker" or not menu or not shown then
+    elseif not menu or not shown then
         -- Settings and the log guide open over whatever page is showing.
         if ui.view ~= "report" or not shown then F.loadReport() end
         ui.view = "report"
     end
-    local target = folded[tab] or tab
+    local target = F.folded[tab] or tab
     if target == "Overview" or target == "Actions" or target == "Deaths" or F.metric[target] then
-        ui.variant[target] = folded[tab] and F.metric[tab] and tab or nil
+        ui.variant[target] = F.folded[tab] and F.metric[tab] and tab or nil
         F.tab = target
         F.resetPages()
     end

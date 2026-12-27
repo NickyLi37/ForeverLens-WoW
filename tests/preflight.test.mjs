@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, execSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
+} from 'node:fs'
 import { hostname, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -59,14 +61,16 @@ function repository(t, email = safe) {
       return git('rev-parse', '--short', 'HEAD')
     },
     shell: (command) => execSync(command, { cwd, env, stdio: 'pipe' }),
-    /** Checks files that are staged in another repository. */
-    tree: (staged, objects) => {
-      const options = {
-        cwd, env: { ...env, GIT_ALTERNATE_OBJECT_DIRECTORIES: objects }, encoding: 'utf8',
-      }
-      execFileSync('git', ['update-index', '-z', '--index-info'], { ...options, input: staged })
-      return spawnSync(process.execPath, [script], options)
+    /** Stages the files of this checkout. */
+    copy: () => {
+      const real = (...args) => execFileSync('git', args, { maxBuffer: 96 * 1024 * 1024 }).toString()
+      const objects = resolve(real('rev-parse', '--git-path', 'objects').trim())
+      env.GIT_ALTERNATE_OBJECT_DIRECTORIES = objects.replaceAll('\\', '/')
+      const input = real('ls-files', '--stage', '-z')
+      execFileSync('git', ['update-index', '-z', '--index-info'], { cwd, env, input })
     },
+    check: (...args) =>
+      spawnSync(process.execPath, [script, ...args], { cwd, env, encoding: 'utf8' }),
     preflight: () => {
       const { status, stdout, stderr } = spawnSync(process.execPath, [script], { cwd, env })
       // The sample tree is not a release, so the script always stops somewhere.
@@ -82,12 +86,53 @@ const address = /noreply address/
 test('当前暂存的文件通得过发布检查', (t) => {
   // The source archive has no repository to ask.
   if (!existsSync('.git')) return t.skip('No Git checkout')
-  const git = (...args) => execFileSync('git', args, { maxBuffer: 96 * 1024 * 1024 }).toString()
-  const objects = resolve(git('rev-parse', '--git-path', 'objects').trim()).replaceAll('\\', '/')
   // The files alone. Who commits here is up to npm run preflight.
-  const { status, stdout, stderr } = repository(t).tree(git('ls-files', '--stage', '-z'), objects)
+  const repo = repository(t)
+  repo.copy()
+  // The build of a tag is a release.
+  const tags = execFileSync('git', ['tag', '--points-at', 'HEAD']).toString()
+  const { status, stdout, stderr } = repo.check(...(/^v\d/m.test(tags) ? ['--release'] : []))
   assert.equal(status, 0, stderr)
   assert.match(stdout, /PASS staged source/)
+})
+
+test('正式发布不能留下测试版的下载链接、标记和未发布条目，没打标签的测试版可以', (t) => {
+  if (!existsSync('.git')) return t.skip('No Git checkout')
+  const { version, addonVersion } = JSON.parse(readFileSync('package.json', 'utf8'))
+  const repo = repository(t)
+  repo.copy()
+  // Whatever state the documents are in, these copies are fit for a release.
+  const ready = (file) =>
+    readFileSync(file, 'utf8')
+      .replace(/releases\/(\w+)\/v\d+\.\d+\.\d+/g, 'releases/$1/v' + version)
+      .replace(/ForeverLens-(\w+)-\d+\.\d+\.\d+/g, (_, kind) =>
+        'ForeverLens-' + kind + '-' + (kind === 'Addon' ? addonVersion : version))
+      .replace(/play-?test|测试版|unreleased|未发布/gi, 'release')
+  const files = ['README.md', 'README.zh-CN.md', 'CHANGELOG.md']
+  for (const file of files) repo.write(file, ready(file))
+  repo.git('commit', '-q', '-m', 'Release')
+  repo.git('tag', 'v' + version)
+  const clean = repo.check()
+  assert.equal(clean.status, 0, clean.stderr)
+
+  const link = 'https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v0.9.0'
+  repo.write(files[0], ready(files[0]) + '\n[Installer](' + link + '/ForeverLens-Setup-0.9.0-x64.exe)\n')
+  repo.write(files[1], ready(files[1]) + '\n**' + version + ' 测试版**\n')
+  repo.write(files[2], ready(files[2]).replace(/^## .*/m, '$& · Playtest') + '\n## 未发布\n')
+  const left = [
+    'README.md: releases/download/v0.9.0',
+    'README.md: ForeverLens-Setup-0.9.0',
+    'README.zh-CN.md: 测试版',
+    'CHANGELOG.md: ' + version,
+    'CHANGELOG.md: ## 未发布',
+  ]
+  const { status, stderr } = repo.check()
+  assert.equal(status, 1)
+  for (const line of left) assert.ok(stderr.includes('\n  ' + line), stderr)
+  repo.git('tag', '-d', 'v' + version)
+  assert.equal(repo.check().status, 0)
+  // Before there is a tag.
+  assert.ok(repo.check('--release').stderr.includes('\n  ' + left[0]))
 })
 
 test('发布检查拒绝用私人邮箱提交，给出改正命令，不显示邮箱', (t) => {

@@ -8,6 +8,7 @@ import {
   Activity,
   ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
   Ban,
   ChevronDown,
   ChevronLeft,
@@ -39,11 +40,14 @@ import {
   kinds,
   noSource,
   shieldNote,
+  usesMana,
   type Roster,
 } from './analysis.ts'
 import type { Query } from './finder.ts'
+import { stepTo } from './stepTo.ts'
 import { watchDeath, type Seek } from './watch.ts'
 import { classIcon } from './art.ts'
+import { useForgetName } from './KeepNames.tsx'
 import { LoadoutStrip } from './Loadout.tsx'
 import {
   contributor,
@@ -79,7 +83,13 @@ type PlayerProps = Context & {
   casts?: () => void
   loadout: () => void
 }
-type RecordProps = Context & { kind: 'death' | Support }
+type RecordProps = Context & {
+  kind: 'death' | Support
+  /** The death that is open first. */
+  at?: { time: number }
+  /** Shows how a member was healed before a death. */
+  healing?: (e: LogEvent) => void
+}
 const displays = {
   damage: { label: '伤害输出', unit: '每秒伤害', ink: '#f5c477', Icon: Swords },
   heal: { label: '有效治疗', unit: '每秒治疗', ink: '#64d8a6', Icon: HeartPulse },
@@ -310,6 +320,7 @@ function MemberPanel({
   const [group, groupBy] = useState<Group>('skill')
   const [selection, choose] = useState<string>(),
     [filter, search] = useState('')
+  useForgetName(r, filter, () => search(''))
   const info = displays[m],
     id = actor.id,
     icon = classIcon(actor.spec || 0)
@@ -400,6 +411,59 @@ function MemberPanel({
               <ChevronRight />
             </button>
           </div>
+          <nav className="pr-jumps" aria-label={language() ? 'More on this member' : '该成员的其他页面'}>
+            {mana && usesMana(f, actor) && (
+              <button
+                className="pr-mana"
+                onClick={mana}
+                title={language() ? 'Mana sources and curve' : '查看该成员的回蓝来源与蓝量曲线'}
+              >
+                <Droplets />
+                {language() ? 'Mana' : '回蓝'}
+                <ArrowUpRight />
+              </button>
+            )}
+            {casts && (
+              <button
+                className="pr-casts"
+                onClick={casts}
+                title={language() ? 'Chronological cast timeline' : '查看该成员的施法时间线'}
+              >
+                <Activity />
+                {language() ? 'Casts' : '施法时间线'}
+                <ArrowUpRight />
+              </button>
+            )}
+            <button
+              className="pr-supplies"
+              onClick={supplies}
+              title={language() ? 'Opening buffs and item use' : '开战增益和用药时间'}
+            >
+              <FlaskConical />
+              {language() ? 'Supplies' : '消耗品'}
+              <ArrowUpRight />
+            </button>
+            <button
+              className="pr-loadout"
+              onClick={loadout}
+              title={language() ? 'Gear and talents at the pull' : '开战时的装备与天赋'}
+            >
+              <Shirt />
+              {language() ? 'Gear' : '装备天赋'}
+              <ArrowUpRight />
+            </button>
+            <button
+              className="pr-auras"
+              onClick={auras}
+              title={language() ? 'Effects on this member' : '查看该成员身上的增益与减益'}
+            >
+              <Sparkles />
+              {language() ? 'Auras' : '增减益'}
+              <ArrowUpRight />
+            </button>
+          </nav>
+        </div>
+        <div className="pr-measures">
           <div className="pr-tabs">
             {(Object.keys(displays) as Measure[]).map((k) => {
               const { Icon, label } = displays[k]
@@ -417,50 +481,6 @@ function MemberPanel({
                 </button>
               )
             })}
-            {mana && (
-              <button
-                className="pr-mana"
-                onClick={mana}
-                title={language() ? 'Mana gains and regen curve' : '查看该成员的回蓝来源与蓝量曲线'}
-              >
-                <Droplets />
-                {language() ? 'Mana' : '回蓝'}
-              </button>
-            )}
-            {casts && (
-              <button
-                className="pr-casts"
-                onClick={casts}
-                title={language() ? 'Chronological cast timeline' : '查看该成员的施法时间线'}
-              >
-                <Activity />
-                {language() ? 'Casts' : '施法时间线'}
-              </button>
-            )}
-            <button
-              className="pr-supplies"
-              onClick={supplies}
-              title={language() ? 'Opening buffs and item use' : '开战增益和用药时间'}
-            >
-              <FlaskConical />
-              {language() ? 'Supplies' : '消耗品'}
-            </button>
-            <button
-              className="pr-loadout"
-              onClick={loadout}
-              title={language() ? 'Gear and talents at the pull' : '开战时的装备与天赋'}
-            >
-              <Shirt />
-              {language() ? 'Gear' : '装备天赋'}
-            </button>
-            <button
-              className="pr-auras"
-              onClick={auras}
-              title={language() ? 'Effects on this member' : '查看该成员身上的增益与减益'}
-            >
-              <Sparkles />
-              {language() ? 'Auras' : '增减益'}
-            </button>
           </div>
         </div>
         <div className="pr-summary">
@@ -722,14 +742,13 @@ function EntryCard({ f, r, seek, current, m, group, lead, link }: EntryProps) {
       </div>
       {lines.length > limit && (
         <div className="pr-pager">
-          <button aria-label="上一页记录" onClick={() => turn(page - 1)} disabled={page === 0}>
+          <button aria-label="上一页记录" {...stepTo(page > 0 && (() => turn(page - 1)))}>
             <ChevronLeft />
           </button>
           {page + 1} / {Math.ceil(lines.length / limit)}
           <button
             aria-label="下一页记录"
-            onClick={() => turn(page + 1)}
-            disabled={(page + 1) * limit >= lines.length}
+            {...stepTo((page + 1) * limit < lines.length && (() => turn(page + 1)))}
           >
             <ChevronRight />
           </button>
@@ -772,13 +791,14 @@ type Packet = ReturnType<typeof deathPacket>
 export function RaidRecords(props: RecordProps) {
   return <RecordPanel key={props.f.id + props.kind} {...props} />
 }
-function RecordPanel({ f, r, kind, seek, find, select }: RecordProps) {
+function RecordPanel({ f, r, kind, seek, find, select, at, healing }: RecordProps) {
   const label = modes[kind],
     death = kind === 'death'
   const [enemy, toggle] = useState(false)
   const [filter, query] = useState(''),
     [id, narrow] = useState(''),
-    [selected, pick] = useState<LogEvent>()
+    [selected, pick] = useState(() => at && r.deaths.find((e) => e.t === at.time))
+  useForgetName(r, filter, () => query(''))
   const packets = useMemo(() => {
     const map = new Map<LogEvent, Packet>()
     if (kind === 'death') for (const e of r.deaths) map.set(e, deathPacket(f, e))
@@ -831,7 +851,7 @@ function RecordPanel({ f, r, kind, seek, find, select }: RecordProps) {
     narrow('')
     query('')
   }
-  const view = { f, r, kind, seek, find, select }
+  const view = { f, r, kind, seek, find, select, healing }
   const membersLabel = enemy ? '受影响成员' : label.role
   return (
     <section className="pr-report" style={activeStyle(label.ink)}>
@@ -949,7 +969,15 @@ function RecordPanel({ f, r, kind, seek, find, select }: RecordProps) {
   )
 }
 
-function DeathReview({ f, r, select, seek, find, packet }: RecordProps & { packet: Packet }) {
+function DeathReview({
+  f,
+  r,
+  select,
+  seek,
+  find,
+  healing,
+  packet,
+}: RecordProps & { packet: Packet }) {
   const { death: e, last, entries, from } = packet
   const [all, toggle] = useState(false)
   const lines = entries.filter(
@@ -971,7 +999,13 @@ function DeathReview({ f, r, select, seek, find, packet }: RecordProps & { packe
         <Skull />
         <Unit f={f} r={r} id={e.dst} linked={select} />
         <time>{clock(e.t, true)}</time>
-        <button className="pr-action pr-push" onClick={() => watchDeath(seek, r, e)}>
+        {healing && (
+          <button className="pr-action pr-push" onClick={() => healing(e)}>
+            <HeartPulse />
+            {language() ? 'Healing before it' : '查看当时治疗'}
+          </button>
+        )}
+        <button className={'pr-action' + (healing ? '' : ' pr-push')} onClick={() => watchDeath(seek, r, e)}>
           <Play />
           回放阵亡
         </button>
@@ -989,7 +1023,7 @@ function DeathReview({ f, r, select, seek, find, packet }: RecordProps & { packe
           <span>本时段没有记录到伤害事件。</span>
         )}
         {e.extra && <small>{e.extra}</small>}
-        {e.loggedAt != null && e.loggedAt !== e.t && (
+        {e.extra && e.loggedAt != null && e.loggedAt !== e.t && (
           <small>日志死亡时间 {clock(e.loggedAt, true)}</small>
         )}
       </div>

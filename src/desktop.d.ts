@@ -7,12 +7,16 @@ interface Window {
       settings: Partial<import('./feed.ts').DesktopOptions>,
     ) => Promise<import('./feed.ts').DesktopState>
     addonAction: (
-      action: 'install' | 'update' | 'check' | 'source' | 'target',
+      action: 'install' | 'repair' | 'update' | 'clear' | 'check' | 'source' | 'target',
     ) => Promise<import('./feed.ts').DesktopState>
     rescan: () => Promise<import('./feed.ts').DesktopState>
     directory: (auto?: boolean) => Promise<import('./feed.ts').DesktopState>
     logs: () => Promise<import('./feed.ts').LogFile[]>
     readLog: (file: string) => Promise<void>
+    watchLog: (file: string) => Promise<void>
+    noteError: (error: { name: string; message: string; stack: string }) => Promise<void>
+    errorRecord: () => Promise<string>
+    openFile: (name: 'errors' | 'settings') => Promise<void>
     quick: () => Promise<void>
     brief: (packet: {
       data: import('./brief.ts').QuickData | null

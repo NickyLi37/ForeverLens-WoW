@@ -6,6 +6,7 @@ export const logProblems = {
   newer: '这个版本的日志还读不了，请更新无限战纪。',
   older: '日志版本太旧，读不了。',
   text: '这不是战斗日志。战斗日志的文件名以 WoWCombatLog 开头。',
+  content: '文件名是对的，里面却不是战斗日志。',
   headless: '日志开头缺失，读不了。',
   damaged: '文件已经损坏。',
   blank: '文件是空的。',
@@ -16,9 +17,16 @@ export const logProblems = {
 }
 export class LogError extends Error {}
 /** What keeps an imported file from being used, if anything. `dated` tells of rows with a time. */
-export function importProblem({ lines, project, version, fights }: Parsed, dated: boolean) {
+export function importProblem(
+  file: string,
+  { lines, project, version, fights }: Parsed,
+  dated: boolean,
+) {
   if (!lines) return logProblems.blank
-  if (!project) return dated ? logProblems.headless : logProblems.text
+  if (!project) {
+    if (dated) return logProblems.headless
+    return /^WoWCombatLog/i.test(file) ? logProblems.content : logProblems.text
+  }
   if (version !== 22) return version > 22 ? logProblems.newer : logProblems.older
   if (!fights.length) return logProblems.empty
 }

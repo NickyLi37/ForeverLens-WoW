@@ -36,6 +36,7 @@ import {
   X,
 } from 'lucide-react'
 import { guideFor } from './guidebook.ts'
+import { stepTo } from './stepTo.ts'
 import { monsterTargets } from './summary.ts'
 import { identifyBoss } from './catalog.ts'
 import {
@@ -91,10 +92,10 @@ import {
   type Ruler,
 } from './measure.ts'
 import { floorFrame, mapOptions } from './maps.ts'
-import { language } from './locale.ts'
+import { language, localName } from './locale.ts'
 import type { FloorLayer } from './terrain.ts'
 import { classIcon, bossIcon, raidTheme, spellIcon } from './art.ts'
-import type { Fight, Actor, Metric } from './model.ts'
+import { strays, type Fight, type Actor, type Metric } from './model.ts'
 import type { Seek } from './watch.ts'
 
 export const symbols = { damage: Swords, heal: HeartPulse, taken: Shield }
@@ -176,7 +177,7 @@ export function Battle({
     }
   }, [level, levelImage])
   const layer = loaded?.map === level ? loaded : undefined
-  const levelName = english ? level?.en : level?.name
+  const levelName = english ? level?.en : level && localName(level.name)
   const layerTitle =
     level?.kind === 'minimap'
       ? english
@@ -628,9 +629,10 @@ export function Battle({
           )}
           <div className="tools">
             <button
-              className={trails ? 'on' : ''}
+              className={trails && bounds ? 'on' : ''}
               aria-label="移动轨迹"
-              aria-pressed={trails}
+              aria-pressed={trails && !!bounds}
+              disabled={!bounds}
               title="移动轨迹"
               onClick={() => trail(!trails)}
             >
@@ -638,9 +640,10 @@ export function Battle({
               轨迹
             </button>
             <button
-              className={names ? 'on' : ''}
+              className={names && bounds ? 'on' : ''}
               aria-label="角色名称"
-              aria-pressed={names}
+              aria-pressed={names && !!bounds}
+              disabled={!bounds}
               title="角色名称"
               onClick={() => name(!names)}
             >
@@ -648,9 +651,10 @@ export function Battle({
               姓名
             </button>
             <button
-              className={adds ? 'on' : ''}
+              className={adds && bounds ? 'on' : ''}
               aria-label="显示小怪"
-              aria-pressed={adds}
+              aria-pressed={adds && !!bounds}
+              disabled={!bounds}
               title="显示小怪"
               onClick={() => {
                 if (adds && spawnLabel) reset()
@@ -661,8 +665,9 @@ export function Battle({
               小怪
             </button>
             <button
-              className={spread ? 'on' : ''}
-              aria-pressed={!!spread}
+              className={spread && bounds ? 'on' : ''}
+              aria-pressed={!!spread && !!bounds}
+              disabled={!bounds}
               aria-label={(english ? 'Spread' : '散开') + (spread ? ' ' + yd(spread, english) : '')}
               title={
                 english
@@ -1156,7 +1161,7 @@ export function Battle({
         )}
         {cue && (
           <div className="replayCue">
-            <button title="上一个关键事件" disabled={!prev} onClick={() => prev && seek(prev.t)}>
+            <button title="上一个关键事件" {...stepTo(prev && (() => seek(prev.t)))}>
               <ChevronLeft />
             </button>
             <button
@@ -1177,7 +1182,7 @@ export function Battle({
                       : '')}
               </span>
             </button>
-            <button title="下一个关键事件" disabled={!next} onClick={() => next && seek(next.t)}>
+            <button title="下一个关键事件" {...stepTo(next && (() => seek(next.t)))}>
               <ChevronRight />
             </button>
           </div>
@@ -1291,6 +1296,8 @@ export function Stats({
   const { total, rows } = useMemo(() => totals(lo, hi), [totals, lo, hi])
   const top = Math.max(1, ...Array.from(rows.values(), (row) => row[metric]))
   const per = (v: number) => (hi > lo ? fmt(v / (hi - lo)) : '—')
+  const pets = r.actors.get(strays)
+  const people = pets && metric !== 'taken' ? [...r.team, pets] : r.team
   return (
     <section className="panel stats">
       <div className="panelhead">
@@ -1331,7 +1338,7 @@ export function Stats({
         <span>{units[metric]}</span>
       </div>
       <div className="people">
-        {r.team.map((a) => {
+        {people.map((a) => {
           const v = rows.get(a.id)?.[metric] || 0
           return (
             <button

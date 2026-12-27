@@ -11,6 +11,9 @@ import { deathPacket } from './playerStats.ts'
 import type { Roster } from './analysis.ts'
 
 const spellName = (e: LogEvent) => abilityName(e.spell, e.spellId)
+/** 「队员 10」 is not meant by a question about 「队员 100」. */
+const says = (question: string, name: string) =>
+  question.split(name).slice(1).some((rest) => !/^\d/.test(rest))
 function wipeReport(f: Fight, r: Roster) {
   const en = language()
   if (f.result !== 'wipe')
@@ -131,7 +134,7 @@ export function evidence(f: Fight, q: Query, question: string, hidden = false) {
     (a) =>
       a.kind === 'player' &&
       ((!hidden && mentioned.has(a.id)) ||
-        question.includes(r.name(a.id)) ||
+        says(question, r.name(a.id)) ||
         a.id === q.credit ||
         a.id === q.who ||
         a.id === q.src ||

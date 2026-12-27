@@ -159,22 +159,29 @@ test('换日志时保留上一份最后一次结算，同名截断重新计数�
   await writeFile(b, sample)
   await utimes(b, new Date(), new Date(Date.now() + 3000))
   const x = await watch.poll(2)
-  assert.ok(x.again)
-  const y = await watch.poll(3)
+  assert.deepEqual([x.info.file, x.info.state], [file, 'settling'])
+  const y = await watch.poll(2003)
   assert.equal(y.updates[0].file, file)
   assert.equal(y.updates[0].book.fights[0].result, 'wipe')
-  const z = await watch.poll(2003)
+  // The new log takes over once the old one has rested. What it holds by then is news.
+  assert.equal((await watch.poll(10001)).info.file, file)
+  const taken = await watch.poll(10002)
+  assert.deepEqual([taken.info.file, taken.info.other], [file2, undefined])
+  assert.deepEqual(taken.updates.map((u) => [u.file, u.book.fights.length, u.fresh.length]), [
+    [file, 0, 0], [file2, 1, 1],
+  ])
+  const z = await watch.poll(12003)
   assert.equal(z.updates[0].file, file2)
   assert.equal(z.updates[0].book.fights[0].result, 'kill')
   await writeFile(b, first + end)
   await utimes(b, new Date(), new Date(Date.now() + 4000))
-  assert.equal((await watch.poll(2005)).info.state, 'settling')
-  const reset = await watch.poll(4005)
+  assert.equal((await watch.poll(12005)).info.state, 'settling')
+  const reset = await watch.poll(14005)
   assert.equal(reset.updates[0].reset, true)
   assert.equal(reset.updates[0].book.fights[0].result, 'wipe')
   await unlink(b)
-  assert.equal((await watch.poll(9000)).info.state, 'waiting')
-  assert.equal((await watch.poll(12000)).updates.length, 0)
+  assert.equal((await watch.poll(19000)).info.state, 'waiting')
+  assert.equal((await watch.poll(42000)).updates.length, 0)
 })
 
 test('旧日志在最后一场之后又记了一段，换文件时补上它的结束时间，不多报战斗', async (t) => {
@@ -186,7 +193,8 @@ test('旧日志在最后一场之后又记了一段，换文件时补上它的�
   assert.equal((await watch.poll(3000)).updates.length, 0)
   await writeFile(b, first + end)
   await utimes(b, new Date(), new Date(Date.now() + 3000))
-  updates.push(...(await watch.poll(4000)).updates, ...(await watch.poll(7000)).updates)
+  assert.equal((await watch.poll(4000)).updates.length, 0)
+  updates.push(...(await watch.poll(13000)).updates, ...(await watch.poll(16000)).updates)
   assert.deepEqual(updates.map((u) => [u.file, u.book.fights.length]), [[file, 1], [file, 0], [file2, 1]])
 
   const { books, ready } = combineFiles([], updates)
@@ -194,6 +202,180 @@ test('旧日志在最后一场之后又记了一段，换文件时补上它的�
   assert.equal(books[0].recordings?.at(-1)?.to, '2026-01-02T00:20:00.000')
   assert.equal(ready?.file, file2)
   assert.deepEqual(combineFiles([], updates.slice(1, 2)).books, [])
+})
+
+/** Polls until everything is read, and counts how many bytes of each log that took. The follower
+    has to read in small pieces, or a second reading begins and ends between two looks. */
+function reader(watch: LogFollower) {
+  const at: Record<string, number> = {}
+  const bytes: Record<string, number> = {}
+  const updates: Feed[] = []
+  return {
+    bytes,
+    updates,
+    async read(now: number) {
+      let cycle
+      do {
+        cycle = await watch.poll(now)
+        const { file, read } = cycle.info
+        // A second reading would begin at zero again, and count twice.
+        if (file) {
+          bytes[file] = (bytes[file] ?? 0) + (read >= (at[file] ?? 0) ? read - (at[file] ?? 0) : read)
+          at[file] = read
+        }
+        updates.push(...cycle.updates)
+      } while (cycle.again)
+      return cycle.info
+    },
+  }
+}
+const times = (list: string[]) => list.map((id) => list.filter((x) => x === id).length)
+
+test('两份日志同时在写：跟着的那份不换，报出另一份的名字，点了才换，每份只读一遍', async (t) => {
+  const { a, b, watch } = await folder(t, 4096)
+  const { bytes, updates, read } = reader(watch)
+  const block = (text: string, i: number) => {
+    const all = Buffer.from(text)
+    return all.subarray(Math.floor((i * all.length) / 12), Math.floor(((i + 1) * all.length) / 12))
+  }
+  const later = sample.replace(/^01\/0(\d)/gm, (_, day) => '01/0' + (+day + 1)).split('\r\n').slice(1).join('\r\n')
+  await read(0)
+  let now = 0
+  for (let i = 0; i < 12; i++) {
+    await appendFile(a, block(sample, i))
+    const own = await read((now += 1000))
+    await appendFile(b, block(sample, i))
+    const info = await read((now += 1000))
+    assert.deepEqual([own.file, info.file], [file, file])
+    // One block is just a log that begins. The next one of the first log makes two.
+    assert.deepEqual([own.other, info.other], [i ? file2 : undefined, i ? file2 : undefined])
+  }
+  await read((now += 3000))
+  const size = Buffer.byteLength(sample)
+  assert.deepEqual(bytes, { [file]: size })
+  const own = parseLog(sample, file).fights
+  assert.deepEqual(updates.flatMap((u) => u.book.fights), own)
+  assert.deepEqual(times(updates.flatMap((u) => u.fresh)), [1, 1])
+
+  // The player picks the other one. What it holds already is no news.
+  updates.length = 0
+  watch.follow(file2)
+  const picked = await read((now += 1000))
+  assert.deepEqual([picked.file, picked.other], [file2, file])
+  await read((now += 3000))
+  assert.deepEqual(updates.flatMap((u) => u.fresh), [])
+  assert.deepEqual(
+    updates.filter((u) => u.file === file2).flatMap((u) => u.book.fights),
+    parseLog(sample, file2).fights,
+  )
+  // Both go on. The first log stops in the middle of a pull when the player goes back to it.
+  const [half, rest] = [later.slice(0, later.indexOf('ENCOUNTER_END') - 60), later.slice(later.indexOf('ENCOUNTER_END') - 60)]
+  updates.length = 0
+  await appendFile(b, later)
+  await appendFile(a, half)
+  await read((now += 1000))
+  await read((now += 3000))
+  assert.deepEqual(updates.map((u) => [u.file, u.fresh.length]), [[file2, 1], [file2, 1]])
+  watch.follow(file)
+  assert.equal((await read((now += 1000))).file, file)
+  watch.follow(file2)
+  await read((now += 1000))
+  await appendFile(a, rest)
+  updates.length = 0
+  watch.follow(file)
+  assert.equal((await read((now += 1000))).other, file2)
+  await read((now += 3000))
+  const whole = combineFiles([{ ...parseLog(sample, file), file }], updates).books[0].fights
+  assert.deepEqual(whole, parseLog(sample + later, file).fights)
+  assert.deepEqual(updates.flatMap((u) => u.fresh), [])
+  // Three times back and forth, and still no byte was read twice.
+  const both = size + Buffer.byteLength(later)
+  assert.deepEqual(bytes, { [file]: both, [file2]: both })
+})
+
+test('看过五份日志再回到最早那份，仍从离开的地方接着读', async (t) => {
+  const { a, watch } = await folder(t, 4096)
+  const { bytes, read } = reader(watch)
+  const names = ['010126_235945', '010226_000056', '010326_235945', '010426_200000', '010526_000056']
+    .map((time) => 'WoWCombatLog-' + time + '.txt')
+  for (const name of names) await writeFile(path.join(path.dirname(a), name), sample)
+  for (const [i, name] of [...names, names[0]].entries()) {
+    watch.follow(name)
+    assert.equal((await read(i * 1000)).file, name)
+  }
+  const size = Buffer.byteLength(sample)
+  assert.deepEqual(bytes, Object.fromEntries(names.map((name) => [name, size])))
+})
+
+test('两份同时写过之后，一份停了三分钟另一份才自动接手，接手前的战斗不弹窗', async (t) => {
+  const { a, b, watch } = await folder(t, 1024)
+  const { bytes, updates, read } = reader(watch)
+  await read(0)
+  await writeFile(a, first)
+  await read(1000)
+  await writeFile(b, first)
+  await read(2000)
+  await appendFile(a, end)
+  await read(3000)
+  assert.equal((await read(6000)).other, file2)
+  // A break of the raid: both rest, and the offer goes when nothing is written any more.
+  assert.deepEqual([(await read(181000)).other, (await read(400000)).file], [file2, file])
+  assert.equal((await read(401000)).other, undefined)
+  updates.length = 0
+  await appendFile(b, end)
+  const taken = await read(402000)
+  assert.equal(taken.file, file2)
+  await read(405000)
+  assert.deepEqual(updates.map((u) => [u.file, u.book.fights[0]?.result, u.fresh.length]), [
+    [file, undefined, 0], [file2, 'wipe', 0],
+  ])
+  // The first one goes on for a moment. That is no reason to go back.
+  await appendFile(a, second)
+  assert.deepEqual([(await read(406000)).file, (await read(500000)).file], [file2, file2])
+  assert.deepEqual(bytes, { [file]: Buffer.byteLength(first + end), [file2]: Buffer.byteLength(first + end) })
+})
+
+test('复制进来或被碰过日期的旧日志不会抢走正在写的那份', async (t) => {
+  const { a, b, watch } = await folder(t)
+  const { updates, read } = reader(watch)
+  await writeFile(b, sample)
+  await utimes(b, new Date(1000), new Date(1000))
+  await writeFile(a, first)
+  assert.equal((await read(0)).file, file)
+  await utimes(b, new Date(), new Date(Date.now() + 60000))
+  await appendFile(a, end)
+  await read(20000)
+  assert.deepEqual([(await read(40000)).file, (await read(900000)).other], [file, undefined])
+  assert.ok(updates.every((u) => u.file === file))
+  // When the game does write into the old one, it takes over, and only its next fight is news.
+  const day = (n: number, text: string) => text.replace(/^01\/0(\d)/gm, (_, d) => '01/0' + (+d + n))
+  updates.length = 0
+  for (const [i, now] of [901000, 905000].entries()) {
+    await appendFile(b, day(i + 1, second))
+    await utimes(b, new Date(), new Date(Date.now() + 90000 + now))
+    assert.equal((await read(now)).file, file2)
+    await read(now + 3000)
+    assert.equal(updates.flatMap((u) => u.fresh).length, i)
+  }
+  assert.equal(updates.flatMap((u) => u.book.fights).length, 4)
+})
+
+test('打到一半日志停了：二十秒后说明游戏还没写完，写到就马上继续', async (t) => {
+  const { a, watch } = await folder(t)
+  await watch.poll(0)
+  await writeFile(a, first)
+  const state = async (now: number) => (await watch.poll(now)).info.state
+  assert.deepEqual([await state(1), await state(20000), await state(20001)], ['active', 'active', 'held'])
+  // The rest comes in one block, the end of the pull with it.
+  await appendFile(a, end)
+  assert.equal(await state(60000), 'settling')
+  const { info, updates } = await watch.poll(62000)
+  assert.deepEqual([info.state, updates[0].book.fights[0].result], ['ready', 'wipe'])
+  // Between two pulls nothing is missing, however long it takes.
+  assert.equal(await state(600000), 'ready')
+  // A pull that rests for three minutes is shown as far as it goes. Then nobody waits for it.
+  await appendFile(a, second.slice(0, second.indexOf('ENCOUNTER_END') - 60))
+  assert.deepEqual([await state(600001), await state(700000), await state(900000)], ['active', 'held', 'ready'])
 })
 
 test('仅追加空重置时同步一次摘要，不弹窗；历史重读与归档合并保留重置', async (t) => {
@@ -604,6 +786,20 @@ test('最近日志列表：标出监控中、已读和读了一半的，最新�
   // An archive of 1.0 only knows when it was saved. The log may have gone on after that.
   const older = (saved: number) => logRows(logs, [{ ...book(file), saved }], {}, live)[1].state
   assert.deepEqual([older(0), older(1)], ['new', 'read'])
+  // Saved and not open: known from the index alone. Up to 1.5.0 it did not count boss pulls.
+  const entry = { file, started: '', fights: 3, bosses: 2, size: 1, app: '1.5.1', read: 900 }
+  const closed = (change: object) => {
+    const rows = logRows(logs, [book(file2, trash)], {}, live, [{ ...entry, ...change }])
+    return [rows[1].state, rows[1].bosses, quietLog(rows)?.next?.file]
+  }
+  assert.deepEqual(closed({}), ['read', 2, undefined])
+  assert.deepEqual(closed({ read: 450 }), ['new', 2, file])
+  assert.deepEqual(closed({ read: undefined, saved: 0 }), ['new', 2, file])
+  assert.deepEqual(closed({ bosses: undefined }), ['read', undefined, undefined])
+  assert.deepEqual(closed({ unread: 'broken' }), ['new', 0, file])
+  // Once it is open, its fights count.
+  const open = logRows(logs, [book(file)], {}, live, [{ ...entry, bosses: 7 }])
+  assert.equal(open[1].bosses, 2)
   const feed: Feed = { file, book: parseLog(sample, file), fresh: [], reset: false }
   assert.equal(combineFiles([], [{ ...feed, read: 450 }, feed]).books[0].read, 450)
   // The lines after the last fight count too.

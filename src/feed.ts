@@ -2,6 +2,7 @@ import type { Book } from './storage.ts'
 import type { Parsed, Fight } from './model.ts'
 import type { Notebook } from './reviewMetrics.ts'
 import { carryDecisions } from './reviewArchive.ts'
+import type { SavedLog } from './vault.ts'
 export type Feed = {
   file: string
   book: Parsed
@@ -21,6 +22,7 @@ export type LiveInfo = {
     | 'waiting'
     | 'reading'
     | 'active'
+    | 'held'
     | 'settling'
     | 'ready'
     | 'unmade'
@@ -38,6 +40,8 @@ export type LiveInfo = {
   lines: number
   advanced: boolean | null
   changed: number
+  /** Another log that is being written at the same time. */
+  other?: string
 }
 export const idle: LiveInfo = {
   state: 'off',
@@ -63,16 +67,25 @@ export type DesktopOptions = {
   textSize: number
   /** A newer desktop version that the installed addon names, or empty. */
   newVersion: string
+  /** `link` names a folder that only points elsewhere. */
   addon:
-    | { state: 'missing' | 'unavailable'; version: string }
-    | { state: 'current'; version: string; backup?: string }
+    | { state: 'missing' | 'unavailable'; version: string; link?: string }
+    | { state: 'current'; version: string; updated?: true }
     | { state: 'newer' | 'older'; version: string; expectedVersion: string }
+    | { state: 'incomplete'; version: string; gaps: string[] }
     | {
         state: 'different'
         version: string
         file?: string
         unreadable?: true
+        link?: string
       }
+  /** What updates have moved out of AddOns, with its size in bytes. */
+  oldAddons: { folders: string[]; size: number }
+  /** The name of a settings file that could not be read, until something is set again. */
+  keptSettings: string
+  /** When the newest error in the local record happened, or empty. */
+  lastError: string
   locale: string
 }
 export type DesktopState = { options: DesktopOptions; info: LiveInfo; generation: number }
@@ -85,11 +98,12 @@ export type LogRow = LogFile & {
   state: 'new' | 'reading' | 'read' | 'failed'
   followed: boolean
   progress: number
-  bosses: number
+  /** Missing when an older version saved the log and did not count them. */
+  bosses?: number
   /** A boss is being fought in it, or its fight is about to appear. */
   engaged: boolean
 }
-export type ViewTarget = 'summary' | 'battle' | 'review'
+export type ViewTarget = 'summary' | 'battle' | 'review' | 'casts'
 export type RaidSection =
   | 'damage'
   | 'heal'
@@ -201,28 +215,34 @@ export const unusable = (state: LiveInfo['state']) =>
   ['invalid', 'newer', 'older', 'headless', 'oversize'].includes(state)
 export const failed = (state: LiveInfo['state']) =>
   unusable(state) || ['blocked', 'missing', 'error'].includes(state)
-/** The logs of the folder and what is known about each. `seen` holds the last state of a log. */
+/**
+ * The logs of the folder and what is known about each. `seen` holds the last state of a log,
+ * and `saved` also lists the ones that are not open.
+ */
 export function logRows(
   logs: LogFile[],
   books: Book[],
   seen: Record<string, LiveInfo>,
   live: LiveInfo,
+  saved: SavedLog[] = [],
 ): LogRow[] {
   return logs.map((log) => {
     const followed = log.file === live.file
     const info = followed ? live : seen[log.file]
     const book = books.find((b) => b.file === log.file)
+    const entry = book ? undefined : saved.find((x) => x.file === log.file && !x.unread)
+    const kept = book ?? entry
     const size = followed ? Math.max(log.size, live.total) : log.size
     // Nothing follows this log, and it holds more than was read of it.
-    const known = info?.total ?? book?.read
-    const more = known === undefined ? log.changed > (book?.saved ?? Infinity) : size > known
+    const known = info?.total ?? kept?.read
+    const more = known === undefined ? log.changed > (kept?.saved ?? Infinity) : size > known
     const grown = !followed && more
     const state =
       info?.state === 'reading'
         ? 'reading'
         : info && failed(info.state)
           ? 'failed'
-          : grown || (!info && !book)
+          : grown || (!info && !kept)
             ? 'new'
             : 'read'
     return {
@@ -231,14 +251,16 @@ export function logRows(
       state,
       followed,
       progress: info?.total ? Math.min(0.99, info.read / info.total) : 0,
-      bosses: book?.fights.filter((f) => f.result !== 'pack').length ?? 0,
-      engaged: followed && ['active', 'settling'].includes(live.state),
+      bosses: entry
+        ? entry.bosses
+        : (book?.fights.filter((f) => f.result !== 'pack').length ?? 0),
+      engaged: followed && ['active', 'held', 'settling'].includes(live.state),
     }
   })
 }
 /** Set when the newest log holds no boss fight, with the next log that is worth reading. */
 export function quietLog(rows: LogRow[]): { next?: LogRow } | undefined {
-  const i = rows.findIndex((r) => r.state !== 'read' || r.engaged || r.bosses > 0)
+  const i = rows.findIndex((r) => r.state !== 'read' || r.engaged || r.bosses !== 0)
   if (i < 0) return rows.length ? {} : undefined
   return i > 0 && rows[i].state === 'new' ? { next: rows[i] } : undefined
 }

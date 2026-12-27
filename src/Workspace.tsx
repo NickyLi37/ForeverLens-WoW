@@ -42,13 +42,11 @@ const wide = window.matchMedia('(min-width: 1300px)')
 const narrow = window.matchMedia('(max-width: 984px)')
 const phone = window.matchMedia('(max-width: 640px)')
 const nativeMenu = 'showPopover' in HTMLElement.prototype
-const flat = window.matchMedia('(max-height: 800px)')
 const placement = () => (wide.matches ? 'wide' : narrow.matches ? 'top' : 'compact')
 
 export function useWorkspace() {
   const [mode, setMode] = useState(placement)
   const [small, setSmall] = useState(phone.matches)
-  const [low, setLow] = useState(flat.matches)
   const [compact, collapse] = useState(() => {
     try {
       return localStorage.getItem(railKey) === '1'
@@ -60,9 +58,8 @@ export function useWorkspace() {
     const update = () => {
       setMode(placement())
       setSmall(phone.matches)
-      setLow(flat.matches)
     }
-    const queries = [phone, wide, narrow, flat]
+    const queries = [phone, wide, narrow]
     queries.forEach((q) => q.addEventListener('change', update))
     return () => queries.forEach((q) => q.removeEventListener('change', update))
   }, [])
@@ -75,7 +72,7 @@ export function useWorkspace() {
       // An offline file may be opened without access to persistent storage.
     }
   }
-  return { layout, small, low, toggle: mode === 'wide' ? toggle : undefined }
+  return { layout, small, toggle: mode === 'wide' ? toggle : undefined }
 }
 
 export function WorkspaceRail({

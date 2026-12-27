@@ -22,6 +22,7 @@ import {
 import { clock, dayOf, fightLength, fightName } from './analysis.ts'
 import { raidCover, zoneIcon, zoneFocus, raidName } from './art.ts'
 import { englishTerm, t } from './locale.ts'
+import type { CatalogEntry } from './catalog.ts'
 import { homeData, homeSearch, type HomeZone, type HomeHit } from './homeData.ts'
 import type { Fight } from './model.ts'
 import { progressLine, progressNote, progressOf, progressText } from './progress.ts'
@@ -58,12 +59,15 @@ type HomeProps = {
 const count = (n: number, label: string) => n + ' ' + label + (n === 1 ? '' : 's')
 const day = (f: Fight) => dayOf(f.started, 5).replace('-', '/')
 const when = (f: Fight) => day(f) + '  ' + f.started.slice(11, 16)
-const zoneName = (z: HomeZone, en: boolean) => (en ? z.zoneEn : z.zone)
+// The Taiwanese client has names of its own. A name goes into a longer line only after it has been
+// looked up by itself.
+const zoneName = (z: HomeZone, en: boolean) => (en ? z.zoneEn : t(z.zone))
+const bossName = (b: CatalogEntry, en: boolean) => (en ? b.nameEn : t(b.name))
 const result = (f: Fight, en: boolean) =>
   ({
     kill: f.inferred ? (en ? 'Kill (inferred)' : '击杀（推定）') : en ? 'Kill' : '击杀',
     wipe: en ? 'Wipe' : '未击杀',
-    partial: en ? 'Incomplete' : '不完整',
+    partial: en ? 'Incomplete' : '未结束',
     pack: en ? 'Trash' : '小怪',
   })[f.result]
 function summary(z: HomeZone, en: boolean) {
@@ -119,7 +123,7 @@ function RaidTrack({ z, en, pick, journal }: TileProps) {
               buttons.current[i] = button
             }}
             tabIndex={i === cursor ? 0 : -1}
-            aria-label={(en ? boss.nameEn : boss.name) + ' · ' + text(slot)}
+            aria-label={bossName(boss, en) + ' · ' + text(slot)}
             onMouseEnter={() => inspect(i)}
             onFocus={() => {
               setCursor(i)
@@ -155,7 +159,7 @@ function RaidTrack({ z, en, pick, journal }: TileProps) {
         <span className="home-boss-hint" aria-hidden="true">
           {active && <EnemyPortrait encounter={active.boss.encounter} />}
           <span>
-            <strong>{en ? active.boss.nameEn : active.boss.name}</strong>
+            <strong>{bossName(active.boss, en)}</strong>
             <small>
               {zoneName(z, en)} · {text(active)}
             </small>
@@ -291,8 +295,8 @@ export function Recent({
       <div className="home-history">
         {fights.length === 0 && <p>{en ? 'No fights yet' : '暂无战斗'}</p>}
         {fights.slice(0, 5).map((f) => {
-          const name = fightName(f, en)
-          const zone = en ? englishTerm(raidName(f)) : raidName(f)
+          const name = t(fightName(f, en))
+          const zone = en ? englishTerm(raidName(f)) : t(raidName(f))
           const reach = reached.get(f.id)
           const far = reach && progressText(reach, en)
           const full = [
@@ -620,7 +624,7 @@ export function HomeSearch({
             const { zone: z, boss, chosen } = hit
             const img = zoneIcon(z.zone)
             const zone = zoneName(z, en)
-            const label = boss ? (en ? boss.nameEn : boss.name) : zone
+            const label = boss ? bossName(boss, en) : zone
             return (
               <button
                 className="home-hit"

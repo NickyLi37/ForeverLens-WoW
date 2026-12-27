@@ -118,9 +118,10 @@ test('按角色编号和机制匹配，同难度、仅此前完整尝试。已�
   assert.equal(c.members[0].personalDamage, 400)
   assert.equal(c.members[0].damageTaken, 400)
   assert.equal(priority(c.members[0], false), '跨场重复')
-  const notice = reminder(c.members[0], f, roster(f, true), false)
-  assert.match(notice, /队员 01/)
-  assert.doesNotMatch(notice, /Before|Player-/)
+  const notice = reminder(c.members[0], f, false)
+  // It speaks to the member and names nobody.
+  assert.match(notice, /^你 · /)
+  assert.doesNotMatch(notice, /Before|Player-|队员/)
   assert.match(notice, /对面墙/)
 })
 test('漏断和驱散先归团队，尝试不等于漏断，只有手动指定和确认才计入个人', () => {
@@ -277,12 +278,12 @@ test('带混沌烙印的坦克踩到自己带出的火先核实，没带烙印�
     const book: Notebook = new WeakMap([[f, { 0: { verdict: 'confirmed' } }]])
     const ruled = coaching(f, [f], d, book).members[0]
     assert.equal(ruled.totals.count, 2)
-    assert.match(reminder(ruled, f, roster(f, true), false), /带着首领沿场边走/)
+    assert.match(reminder(ruled, f, false), /带着首领沿场边走/)
     // Everyone else is told about the fire, not how to walk the boss.
-    const notice = reminder(c.members[1], f, roster(f, true), false)
+    const notice = reminder(c.members[1], f, false)
     assert.match(notice, /邪能火焰会在地上留 40 秒/)
     assert.doesNotMatch(notice, /首领沿场边/)
-    assert.match(reminder(c.members[1], f, roster(f, true), true), /Walk around the patches/)
+    assert.match(reminder(c.members[1], f, true), /Walk around the patches/)
     // The call for the whole team covers both roles.
     assert.match(planLine(c.plan[0], f, false), /带着首领沿场边走.*其他人不踩火/)
   }

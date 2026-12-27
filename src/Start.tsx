@@ -8,6 +8,8 @@ import { folder } from './platform.ts'
 type View = {
   title?: string
   note?: string
+  /** For whoever is about to hand over a log. */
+  local?: true
   /** A file or folder, spelled as it is on the disk. */
   path?: string
   /** From 0 to 1 while a log is being read. */
@@ -52,13 +54,20 @@ export function StartBanner({
         : {
             title,
             note: folder(t('日志在游戏目录的 _forever_\\Logs 里', 'They are in the game folder, under _forever_\\Logs')),
+            local: true,
             action: [t('导入日志', 'Import logs'), FileUp, importLog],
           }
     const { info, options } = host
     if (!options.directory)
       return {
         title,
-        note: t('选游戏目录里的 _forever_ 文件夹', 'Pick the _forever_ folder of the game'),
+        note: options.keptSettings
+          ? t(
+              '设置文件读不出来，已恢复默认。请重新选游戏目录里的 _forever_ 文件夹',
+              'The settings file could not be read. Pick the _forever_ folder of the game again',
+            )
+          : t('选游戏目录里的 _forever_ 文件夹', 'Pick the _forever_ folder of the game'),
+        local: true,
         action: pick,
       }
     const install: View['action'] =
@@ -114,6 +123,14 @@ export function StartBanner({
     }
     if (!rows.length)
       return { title: t('文件夹里还没有日志', 'No logs in this folder yet'), action: install }
+    if (info.state === 'held')
+      return {
+        title: t('首领战记录中', 'A boss fight is being recorded'),
+        note: t(
+          '游戏还没写完这一场，剩下的一写到就显示',
+          'The game has not written the rest of it yet. It shows as soon as it is there',
+        ),
+      }
     const quiet = quietLog(rows)
     const next = quiet ? quiet.next : rows.find((r) => r.state === 'new')
     return {
@@ -125,7 +142,7 @@ export function StartBanner({
       action: next && [t('读取 ', 'Load ') + logTime(next), ArrowRight, () => open(next)],
     }
   })()
-  const { title, note, path, progress, action } = view
+  const { title, note, local, path, progress, action } = view
   const reading = progress !== undefined
   const Icon = action?.[1]
   return (
@@ -140,6 +157,7 @@ export function StartBanner({
             {reading && <span>{Math.floor(progress * 100) + '%'}</span>}
           </div>
         )}
+        {local && <p>{t('日志只在这台电脑上解析', 'Logs are read on this computer only')}</p>}
       </div>
       <div className="current-actions">
         {action && Icon && (
@@ -163,6 +181,20 @@ export function loaded(logs: number, pulls: number, en: boolean) {
   if (!en) return '已读取 ' + logs + ' 份日志，' + pulls + ' 次首领战。'
   const count = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : 's')
   return 'Loaded ' + count(logs, 'log') + ', ' + count(pulls, 'boss pull') + '.'
+}
+/** An import at work: which log, and how much of it is read. */
+export function ReadingLog(props: { title: string; file: string; part: number; hidden: boolean }) {
+  const percent = Math.round(props.part * 100)
+  return (
+    <div className="reading-log">
+      <span>{props.title}</span>
+      <b>{percent + '%'}</b>
+      {!props.hidden && <small data-raw>{props.file}</small>}
+      <i role="progressbar" aria-label={props.title} aria-valuenow={percent}>
+        <i style={{ width: percent + '%' }} />
+      </i>
+    </div>
+  )
 }
 /** What came of an import when something needs a look. It stays until it is closed. */
 export function ImportReport({

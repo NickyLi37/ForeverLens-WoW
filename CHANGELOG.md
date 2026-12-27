@@ -1,26 +1,78 @@
 # Changelog · 更新记录
 
-## 1.5.1 · 2026-12-26 · Local playtest / 本地测试版
+## 1.5.1 · 2026-12-27 · Local playtest / 本地测试版
 
-- **WCL-style Cast & Event Timeline + Healing-Gap Diagnosis**: Inspect horizontal cast bars (`start → finish/cancel`) for any player or boss under **Battle overview → Cast timeline**, or switch to **Healing gaps** to view synchronized per-healer swimlanes alongside tank HP drops and jump straight into 2D replay at any gap. Event search now includes mana gains and cancelled casts.
-- **Native LoadOnDemand sub-addons**: Boss guides & loot (`ForeverLens_Journal`) and 3D BiS & talents (`ForeverLens_BiS`) now ship as native WoW `LoadOnDemand` sub-addons—enabled by default, loaded lazily when opened, and truly disableable from WoW's AddOns screen for players who only want reports and auto combat logging.
-- **Daily Summary upgrades**: Toggle between **Kills only** and **All pulls (including wipes)**, inspect pre-pull Flask/Elixir/Food coverage alongside combat consumables, align Healing totals with single-fight Overview (including shields), sort ascending/descending on any column, search members, export CSV, and deduplicate overlapping deaths cleanly.
-- **Mana, Replay & UI polish**: Expanded MP5 gear/enchant/oil/Mage Armor/Green Dragon/Mana Tide/Mana Spring/Water Shield/Life Tap/Alchemist's Stone coverage, folded multi-item MP5 summaries in My mana, crisp non-overlapping **True positions** replay labels with click hit-testing, fixed `<dialog>` LootTooltip stacking and multi-monitor Quick Review positioning, and tightened zh-TW and multi-locale terminology.
-- Inspect mana samples, consumables, overflow and the lowest mana percentage. Jump to the preceding two seconds and return to the selected point. A missing recorder no longer selects a teammate automatically.
-- Split enemies by spawn, sort by first hit and follow the selected enemy. The camera returns to the team after death or loss of position.
-- Daily Summary explains inferred kills and shared totals. Review short resets and include or undo an attempt. The parser also checks delayed priest deaths against lethal hits.
-- The addon reports actual combat logging status, handles hidden loot, empty pulls and non-mana characters, and retains match counts after adjustment. Dark Rune and Demonic Rune now use distinct item icons.
+**In-game addon**
+
+- The first opening shows an introduction: what appears after a pull, a sample glance card, whether the log will have positions, and where the desktop app is. Every other empty page says what is missing and what to do next. Inside a raid it lists the bosses and your last visit.
+- The desktop app now has two clear ways to it, in the introduction, on the start page, in the settings and under **Logs**: the NGA thread (Chinese clients) and the GitHub releases. The addon opens nothing. You copy the address.
+- New window: a narrow rail, one head for every page of a fight, and **Mana** as a tab of the report. The report of a wipe opens with the deaths, the report of a kill with the rankings. **Avoidable** is listed by ability.
+- One line of advice against the ability that killed most of the group, on the report, the deaths page and the glance card. **Send to raid** posts it without any name.
+- The fight list is a page. Every boss of the evening shows all attempts side by side, also after a `/reload`. A pull is compared with the one before it by the time people started to die.
+- The deaths page draws the health of a player before each hit, the overkill and the healing in between.
+- **My mana** has a curve with lowest mana, mana at death and total mana gained where the client shows mana, and counts with theoretical mana where it does not.
+- The glance card stays after a wipe until you close it or pull again. After a kill it closes after 15 seconds.
+- Settings carry over to new characters. The log the addon started is recognised after a disconnect. `/flens` always works, also when another addon owns `/fl`.
+- Guides & loot (`ForeverLens_Journal`) and BiS & talents (`ForeverLens_BiS`) are load-on-demand addons, on by default. They load after you first open the window, guides and loot also when you enter a raid or dungeon, and never in combat. Untick them in WoW's AddOns list if you do not use them. The addon says when one is disabled, missing or from another version.
+- Logging is switched separately for raids and dungeons. Battlegrounds and arenas are never logged.
+
+**Desktop app and offline viewer**
+
+- **Cast timeline**: every cast of a player or boss on a time axis, with overhealing, cancelled and interrupted casts. **Healing gaps** lists the times when a player stayed below 70% health and no teammate cast a heal on them for 3 seconds, with the casts of every healer meanwhile. Both limits can be changed. Single-hit deaths from full health are no gap.
+- **Daily summary**: a head with the evening's numbers, a timeline by the clock with the longest break, the bosses with their best attempts, and **Kill totals** per raid and roster, for kills only or all pulls, with a table of members that sorts, searches and exports CSV. Inferred kills are marked. Short resets can be counted or left out.
+- **Supplies & mana → Mana**: effective mana, overflow and lowest mana of the raid, one mana curve per player with potions and larger gains marked on it, every gain of a source once you pick it, and buffs kept apart. The mana before a pull no longer counts, stacked item gains no longer hide each other, and Mana Spring, Mana Tide and similar sources belong to the caster.
+- **Quick review** has the tabs Wipe summary (Mechanics after a kill), Team stats and Mana, always opens on the first one, remembers its place and size and does not take the focus from the game.
+- The fight page shows the member table without scrolling at 1366 by 700. The raid notes fold away. The chosen tab stays when you go to another pull or boss, and hiding names leaves you where you are.
+- **Copy counts** under **Supplies & mana** gives one line with how many had a flask, an elixir and food, without names, ready for raid chat.
+- **Every export is without names by default**: HTML, CSV, copied text and **Copy to addon**. **Keep names** writes them. Player codes are the same in every export.
+- The app starts with the last evening. The arrows of the daily summary, or **Open** in the settings, bring back older saved logs.
+- With two clients writing logs at once the app stays with one of them. **Watch** changes to the other.
+- The app repairs an addon with missing folders, offers to remove the folders an update replaced, keeps a short error file for bug reports on your computer and says when the game has not written the end of a fight yet.
+
+**Fixes**
+
+- Mana from Alchemist's Stone, Dark Rune and Demonic Rune, clipped and delayed gains, and casts that share a moment with a gain.
+- Fights whose first swing came before the start of the encounter, deaths of priests in Spirit of Redemption, which no longer counts as time alive, and shields on enemies that die with them.
+- The number of a pull is the same on the fight page, in the quick review and in the daily summary: it counts per evening and skips suspected resets. A reset or death that two logs contain counts once.
+- The way back from a pull, a member or the boss journal leads to the place you left, with the same tables open, sorted and searched. Older evenings that cannot be read say so.
+- In the addon, hidden names now cover players from outside the group in the list of attackers and healers.
 
 ### 中文说明
 
-- **施法时间线与断疗排查**：在「战斗总览 → 施法时间线」新增类似 WCL 的横向读条泳道，支持单角色/首领施法明细（含读条配对、取消/打断标记与点击跳回放），并支持「断疗排查」模式将所有治疗的泳道与坦克掉血/阵亡同步对齐；事件检索同步纳入回蓝明细与施法取消记录。
-- **WoW 原生按需加载子插件**：将约 5.4 MB 的攻略/掉落数据（`ForeverLens_Journal`）与 BiS/天赋数据（`ForeverLens_BiS`）拆为原生 `LoadOnDemand` 子插件，默认全部启用、打开时才加载；只想用战报与自动日志的玩家可在角色选择界面彻底勾选禁用。
-- **今日总结全面增强**：支持切换「仅击杀 / 全部场次（含灭团）」，补齐开怪前合剂/药剂/食物覆盖率与护盾吸收（与单场总览口径统一），新增成员搜索、全列升降序排序、CSV 导出、职业图标、更紧凑的消耗品折叠布局与重叠阵亡去重。
-- **回蓝、回放与细节打磨**：补齐附魔/法力油/法师护甲/绿龙链甲/法力之潮/水之护盾/生命分流/炼金石等回蓝来源与多件五回装备合并汇总；优化站位回放「真实站位」标签防重叠与点击命中；修复模态框内装备浮层层级、多屏速览位置记忆及繁中/多语种术语一致性。
-- 法力曲线可点选采样、消耗品、溢出和最低蓝量占比，支持提前两秒回放。返回保留选中点。找不到记录者的蓝量时，可手动切换到团队。
-- 怪物承伤可按首次受击排序，逐只跟随同名小怪。目标死亡或坐标过期时，镜头回到团队。
-- 今日总结列出推断击杀和重叠扣除明细，疑似重置可以计入或撤销。牧师延迟死亡按致命一击核对归属。
-- 插件同步显示日志实际开关，修复隐藏掉落时的报错，处理空战斗和无蓝角色，保留校正后的匹配次数。黑暗符文与恶魔符文使用各自的物品图标。
+**游戏内插件**
+
+- **首次打开有使用介绍**：打完一场会出现什么、速览卡长什么样、日志有没有站位、桌面端去哪里拿。其他空页面也都写明缺什么、下一步做什么。在团队副本里会列出首领和你上次来的结果。
+- **桌面端给出两个明确去处**：NGA 主帖（中文客户端）和 GitHub 发布页，使用介绍、首页、设置和「日志」里都有。插件不会打开网页，点一下选中网址，自己复制。
+- **新窗口**：侧栏收窄，同一场战斗的所有页面共用一个标题，「回蓝」成为战报的一个页签。未击杀先看减员，击杀先看排名。「可躲避」按技能汇总。
+- **一句处理建议**：针对打死人最多的技能，概览、阵亡和速览卡都能看到，点「发到团队」就发出去，不带成员姓名。
+- **战斗列表改成整页**：今晚每个首领的所有尝试排成一行，`/reload` 后还在。每次尝试都和上一次比较集中减员开始的时间。
+- **阵亡页画出每一下前后的生命**，写明过量伤害和期间治疗。
+- **我的回蓝**：客户端允许读取蓝量时画出曲线，列出最低蓝量、阵亡时蓝量和法力回升总计；蓝量被隐藏时只列次数、时间和理论回蓝。
+- **速览卡**：未击杀时一直留着，关掉或下一次开怪才消失。击杀后 15 秒收起。
+- 新角色沿用你已有的设置。掉线重登后仍认得自己开的日志。`/fl` 被别的插件占用时，`/flens` 一直可用。
+- 攻略掉落（`ForeverLens_Journal`）和配装天赋（`ForeverLens_BiS`）是按需加载的子插件，默认启用。第一次打开窗口后才加载，攻略掉落进本时也会加载，战斗中从不加载，用不到就在插件列表取消勾选。缺失、停用或版本不同时会直接说明。
+- 团本和五人本的自动记录分开设置，战场和竞技场不记录。
+
+**桌面端和离线网页**
+
+- **施法时间线**：把任意成员或首领的每次施法画在时间轴上，过量治疗、取消和被打断分开标。「断疗排查」列出血量低于 70%、连续 3 秒没有队友施放治疗的时段，对照每个治疗当时的读条，两个条件都能改。满血被一击致死不算断疗。
+- **今日总结**：先看整晚的几个数字，再看按钟点排的时间线和最长空档，然后是每个首领打得最好的一次。「击杀统计」按副本和队伍汇总，可切换「仅击杀」和「全部场次」，展开后能看每个人的数字、排序、搜索和导出 CSV。击杀（推定）单独标记，疑似重置可以计入或排除。
+- **补给与回蓝 → 回蓝**：全队的有效回蓝、溢出和最低蓝量，每人一条蓝量曲线，喝药和较大的回蓝标在曲线上，选中一个来源就标出它的每一次，增益单列。开怪前的回蓝不再计入，同时到账的几件物品不再互相遮住，法力之泉、法力之潮等归给施放者。
+- **战后速览**分为「团灭经过」（击杀后是「机制回顾」）、「团队统计」和「回蓝」，总是先打开第一页，记住位置和大小，不抢游戏焦点。
+- 战斗页在 1366 × 700 下不滚动就能看到成员表，「特别注意」可以收起。换场次、换首领后停在原来的页签，隐藏或恢复姓名也不会离开当前页。
+- 「补给与回蓝」里点「复制统计」，得到一行合剂、药剂和食物的人数，不含姓名，可以直接贴到团队频道。
+- **所有导出默认不含姓名**：HTML、CSV、复制的文字和「复制到插件」。勾选「保留姓名」才写入原名。同一名成员在各处编号一致。
+- 启动时只打开最近一晚。更早的存档用今日总结的左右箭头翻到，或在设置里点「打开」。
+- 两个客户端同时写日志时，桌面端只跟其中一份，点「改为监控」换到另一份。
+- 插件缺目录时可以修复，更新替换下来的旧目录可以移到回收站，出错记录留在本机方便反馈，游戏还没写完一场战斗的结尾时会说明。
+
+**修正**
+
+- 炼金石、黑暗符文与恶魔符文的回蓝，被上限截断或延迟到账的回蓝，以及和施法同一时刻的回蓝。
+- 第一下早于开战标记的战斗、救赎之魂状态下的牧师阵亡（这段时间不再算活着）、随敌人一起消失的护盾。
+- 第几次尝试在战斗页、战后速览和今日总结里数法相同：每晚从一数起，疑似重置不编号。两份日志都记到的同一次重置或阵亡只算一次。
+- 看完某一次尝试、某个成员或首领图鉴再返回，会停在离开的位置，展开的表格、排序和搜索都还在。翻到的旧存档读不出来时会说明。
+- 插件隐藏成员名时，攻击者和治疗者里来自队伍外的玩家也不再显示名字。
 
 ## 1.5.0 · 2026-12-26 · Playtest / 测试版
 
@@ -33,7 +85,7 @@
 
 - 插件和桌面端都能隐藏攻略、掉落、BiS 试穿和天赋。桌面端增加「专注日志与复盘」。团本和五人本可分别开启自动记录，战场和竞技场不自动记录，手动日志保持原状。
 - 插件战报可直接查看「我的回蓝」。桌面端在「补给与回蓝 → 回蓝排行」按图标查看来源、增益和开战装备的每 5 秒回蓝属性。
-- 「今日总结」只汇总击杀场次的伤害、首领本体承伤、有效治疗和消耗品，支持按成员和物品查看。重叠事件只计一次，空白瞬间重置不计灭团。
+- 「今日总结」只汇总击杀场次的伤害、首领本体承伤、有效治疗和消耗品，支持按成员和物品查看。重叠事件只计一次，空白瞬间重置不计入未击杀。
 - 「精确落点」可显示姓名和引线，密集站位也保留原始坐标。
 
 ## 1.4.3 · 2026-12-26 · Local playtest / 本地测试版
@@ -66,7 +118,7 @@
 
 ### 中文说明
 
-- **我的回蓝**会自动记录每一场首领战中可辨认的个人回蓝来源。击杀或灭团后，点速览卡上的「我的回蓝」或输入 `/fl mana`。无需桌面端或粘贴，本次登录保留最近 40 场，重载或退出后清空。
+- **我的回蓝**会自动记录每一场首领战中可辨认的个人回蓝来源。击杀或团灭后，点速览卡上的「我的回蓝」或输入 `/fl mana`。无需桌面端或粘贴，本次登录保留最近 40 场，重载或退出后清空。
 - **理论回蓝**按未扣溢出的估算上限排序，可查看使用时间、增益时长和记录依据。装备了蓝龙或坚贞 4 件但未观察到触发时显示横线。蓝量可读时的「同期净增」可能包含其他回复。
 - **团队导入**改用 `/fl mana team`，保留日志里的实得和溢出，与个人自动记录分开。
 

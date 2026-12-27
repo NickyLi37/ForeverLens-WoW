@@ -169,7 +169,8 @@ test('牧师死亡延迟依据归零或即死定位，合并重复通知并保�
     deaths.map((e) => e.t),
     [1, 18.03],
   )
-  assert.equal(deaths[0].loggedAt, 16.01)
+  // The second mark of a death is the end of the spirit.
+  assert.deepEqual(deaths.map((e) => e.loggedAt), [16.01, 33.01])
   assert.equal(f.events.find((e) => e.spell === '心碎')?.extra, '即死')
   assert.equal(summarize(f).total.taken, 110)
 })

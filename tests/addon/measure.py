@@ -12,14 +12,13 @@ frames on one level gets a click, and this mock calls a button's script directly
 """
 import argparse
 import json
-from run import LANGUAGES, launch
+import re
+from preview import FRESH, MAGE
+from run import ADDON, LANGUAGES, SUB_ADDONS, launch
 
 # Collect inside Lua rather than round-tripping a full frame tree through lupa for
 # every boss. Keep the view name and the first occurrence of each layout/text pair.
-SCENARIOS = """
-Zone,InstanceID="raid",2981
-setup()
-F.showDemo()
+COLLECT = """
 local ui,sections=F.ui,F.sections
 local seen,samples,flagged,issues={},{},{},{}
 local function issue(view,kind,text)
@@ -28,10 +27,26 @@ local function issue(view,kind,text)
     flagged[key]=true
     issues[#issues+1]={view,kind,text}
 end
--- A box for a name from the game may cut it. The words of the addon in that box have to fit.
-local own={}
-for _,word in ipairs({F.T("待核实","Unconfirmed"),F.T("物品名称暂不可用","Item name unavailable"),
-    F.T("正在读取物品名称…","Loading item name…")}) do own[word]=true end
+-- A box for a name from the game may cut it. The words of the addon in that box have to fit,
+-- also with a number in them or several in a row.
+local own,counted={},{}
+for word in pairs(Words) do
+    own[word]=true
+    if word:find("%%[%d.]*[df]") and not word:find("%%s") then
+        local pattern=word:gsub("[%^%$%(%)%.%[%]%*%+%-%?]","%%%0"):gsub("%%%%?[%d.%%]*[df]","[%%d.,]+"):gsub("%%%%%%%%","%%%%")
+        counted[#counted+1]="^"..pattern.."$"
+    end
+end
+local function ours(text)
+    local mine=false
+    for part in text:gsub("%s*·%s*","\\n"):gmatch("[^\\n]+") do
+        local known=own[part]
+        for _,pattern in ipairs(known and {} or counted) do known=known or part:find(pattern)~=nil end
+        if not known and part:find("[^%d%s.,:%%/+–≈-]") then return false end
+        mine=mine or known
+    end
+    return mine
+end
 local function collect(view,root)
     root=root or ui.root
     assert(root.shown and Violations==0, view)
@@ -58,7 +73,7 @@ local function collect(view,root)
                 local size=t.size or 13
                 local key=table.concat({t.text,t.w,t.h,size,scale,t.wrap and 1 or 0,t.maxLines or 0},"#")
                 -- A name from the game may be cut with an ellipsis. Its box still may not touch another.
-                if (not t.elide or own[t.text]) and not seen[key] then
+                if not seen[key] and (not t.elide or ours(t.text)) then
                     seen[key]=true
                     samples[#samples+1]={view,t.text,t.w,t.h,size,scale,t.wrap==true,t.maxLines or 0}
                 end
@@ -93,6 +108,12 @@ local function collect(view,root)
         end
     end
 end
+"""
+SCENARIOS = """
+Zone,InstanceID="raid",2981
+setup()
+F.showDemo()
+""" + COLLECT + """
 local function wheel(frame,steps)
     for _=1,steps do frame.scripts.OnMouseWheel(frame,-1) end
 end
@@ -109,24 +130,23 @@ local function report(tag)
         click(p.tabs[key])
         collect(tag.." "..key)
         if key=="Overview" then
-            wheel(sections.Overview.frame,20)
-            collect(tag.." overview end")
+            local layouts=sections.Overview.frame.layouts
+            if layouts.kill and layouts.kill.shown then
+                wheel(layouts.kill,20)
+                collect(tag.." overview end")
+            end
         elseif key=="Actions" then
             local v=sections.Actions.frame
-            for _,name in ipairs({"Interrupts","Dispels"}) do
-                for _,row in ipairs(v[name].rows) do
-                    if row.shown and row.row and not row.spell then click(row) end
-                end
-            end
-            collect(tag.." actions unfolded")
             wheel(v.Interrupts.zone,20)
             wheel(v.Dispels.zone,20)
             collect(tag.." actions end")
         elseif key=="Deaths" then
             local v=sections.Deaths.frame
-            for _,row in ipairs(v.rows) do
-                if row.shown then click(row); collect(tag.." death") end
+            for _,row in ipairs(v.roll.rows) do
+                if row.shown then click(row); collect(tag.." death"); wheel(v.detail,20); collect(tag.." death end") end
             end
+            wheel(v,20)
+            collect(tag.." deaths end")
         else
             local box=p.variants[key]
             for n=1,box and 2 or 1 do
@@ -151,27 +171,49 @@ local function menus(tag)
     SlashCmdList.FOREVERLENS("logs")
     assert(ui.desktop.shown and ui.menu=="desktop")
     collect(tag.." logs")
+    for _,link in ipairs(F.links) do F.copy.show(link.key); collect(tag.." address") end
     F.closeMenu()
     F.draw()
 end
-local function picker(tag)
+-- The evening: every filter, every boss with each of its attempts, and the fights that are no boss.
+local function evening(tag)
     F.open("home")
-    local box=ui.picker
-    assert(box.shown and ui.menu=="picker")
-    collect(tag.." picker")
-    for i=2,3 do click(box.filter.items[i]); collect(tag.." picker filter") end
-    click(box.filter.items[1])
-    for _,b in ipairs(box.rows) do
-        if b.shown and b.fold then click(b); break end
+    local v=F.pages.evening.frame
+    assert(v.shown and ui.view=="evening")
+    collect(tag.." evening")
+    for i=2,3 do click(v.filter.items[i]); collect(tag.." evening filter") end
+    click(v.filter.items[1])
+    for _,b in ipairs(v.bosses) do
+        for _,m in ipairs(b.shown and b.blocks or {}) do
+            if m.shown and m.fight.id~=v.fight.id then click(m); collect(tag.." evening attempt") end
+        end
     end
-    collect(tag.." picker unfolded")
-    wheel(box,20)
-    collect(tag.." picker end")
-    F.closeMenu()
-    F.draw()
+    for _,b in ipairs(v.small) do
+        if b.shown and b.line.fold then click(b); break end
+    end
+    wheel(v.list,20)
+    collect(tag.." evening end")
 end
 
+-- A client that dresses the character brings poses, arrows and a hint. Without it there is the class art.
+local create=CreateFrame
+function CreateFrame(kind,...)
+    local m=create(kind,...)
+    if kind=="DressUpModel" then
+        function m:SetUnit() return true end
+        function m:TryOn() return 0 end
+        function m:SetAnimation() end
+    end
+    return m
+end
 F.showBest(false)
+CreateFrame=create
+assert(ui.best.outfit and ui.best.poses[1].shown)
+collect("best dressed")
+ui.best.model.SetUnit=nil
+F.open("Overview")
+F.showBest(false)
+assert(not ui.best.outfit)
 collect("best")
 click(ui.best.class)
 collect("class picker")
@@ -184,21 +226,16 @@ collect("talents pvp")
 F.open("Overview")
 report("demo")
 open("mana")
-for _,row in ipairs(F.pages.mana.frame.board.rows) do
+local mana=F.pages.mana.frame
+assert(mana.mine.veiled.shown)
+click(mana.modes.items[2]); collect("team mana")
+for _,row in ipairs(mana.team.rows) do
     if row.shown then click(row); collect("mana member") end
 end
-local mana=F.pages.mana.frame
-click(mana.modes.items[1]); collect("personal mana")
-click(mana.mine.fights[2]); collect("personal mana older pull")
-click(mana.mine.fights[3]); collect("personal mana public net")
-mana.mine.selected.rows[1].charge=350
-F.draw(); collect("personal mana cost adjustment")
-mana.mine.selected.rows={}
-F.draw(); collect("personal mana empty")
-click(mana.modes.items[2]); collect("team import")
+click(mana.team.detail.rows[1]); collect("mana source")
 F.open("Overview")
 menus("demo")
-picker("demo")
+evening("demo")
 open("lab")
 F.open("Overview")
 
@@ -207,9 +244,19 @@ F.leaveDemo()
 open("mana")
 click(mana.modes.items[1]); collect("personal mana first use")
 click(mana.modes.items[2]); collect("team first use")
+for _,text in ipairs({"hello","FLM1,Boss","FLM1,\1;END","FLM1,Boss;END"}) do
+    mana.team.input:SetText(text)
+    click(mana.team.load)
+    assert(mana.team.error)
+    collect("team refused")
+end
+F.db.hideNames=true
+mana.team.input:SetText("FLM1")
+collect("team pasted")
+F.db.hideNames=nil
 open("empty")
 menus("empty")
-picker("empty")
+evening("empty")
 F.db.auto=false
 F.draw()
 collect("manual logging")
@@ -261,7 +308,7 @@ session(17,"Trash",12,5)
 F.refresh(true)
 F.open("Overview")
 report("raid")
-picker("raid")
+evening("raid")
 menus("raid")
 
 -- Missing and partial data keep their own wording.
@@ -286,21 +333,22 @@ advance(1)
 local card=ui.glance
 assert(card and card.shown)
 collect("glance waiting",card)
-card.personal={}
-F.draw(); collect("glance with personal mana",card)
+local record=F.sample().personal
+card.personal=record[1] or record
 session(18,priestess.name,120,20)
 advance(3)
-assert(card.shown and card.rows[1].shown)
+assert(card.shown and card.falls.shown and card.mana.shown)
 collect("glance wipe",card)
-click(card.modes.items[2])
-collect("glance healing",card)
 start(priestess.name)
 session(19,priestess.name,140,20)
 advance(140)
 finish(priestess.name,1)
 advance(3)
 assert(card.shown and card.loot.shown)
-collect("glance kill",card)
+card.personal=record[1] or record
+F.draw(); collect("glance kill",card)
+click(card.modes.items[2])
+collect("glance healing",card)
 BrokenMetric=0
 F.refresh(true)
 if card.shown then collect("glance partial",card) end
@@ -327,7 +375,7 @@ for _,zone in ipairs(F.guideZones) do
         F.openGuide(id)
         assert(ui.book.boss==boss and ui.tactics.shown,id)
         if boss.alerts then
-            for i=1,3 do click(ui.tactics.roles.items[i]); collect("guide #"..id) end
+            for _,item in ipairs(ui.tactics.roles.items) do click(item); collect("guide #"..id) end
         else collect("guide #"..id) end
         F.browse("loot")
         local loot=ui.loot
@@ -405,9 +453,9 @@ for _,zone in ipairs(F.guideZones) do
     F.refresh(true)
     F.open("home")
     collect("fights "..zone.key)
-    wheel(ui.picker,20)
+    wheel(F.pages.evening.frame.list,20)
     collect("fights "..zone.key)
-    F.closeMenu()
+    F.open("Overview")
     for index=1,#F.history do
         F.select(index)
         collect("report "..zone.key)
@@ -425,7 +473,7 @@ local function pull(view,id)
     if id then session(id,"Trash",95,5); Data[id]={} end
     finish(wild.name,0)
     advance(9)
-    assert(card.shown and card.headline.text~="" and not F.current.stats,view)
+    assert(card.shown and card.box.shown and not F.current.stats,view)
     collect("glance "..view,card)
     open(view)
 end
@@ -436,9 +484,80 @@ Available=false
 pull("no meter after a pull")
 assert(sections.Start.frame.note.text=="Unavailable")
 Available=true
+
+-- My mana in a pull whose bar the client shows, then everything one record can hold at once.
+ui.root:Hide()
+manaPull(priestess.name)
+session(42,priestess.name,178,20)
+finish(priestess.name,0)
+advance(3)
+F.hideGlance()
+F.personalMana.openReport("me")
+local record=mana.mine.fight
+assert(mana.mine.live.shown and record==F.personalMana.latest)
+collect("mana bar")
+local function span(from,length) return {from=from,length=length} end
+record.deaths={64,171}
+record.gaps={{why="twin",at=121}}
+record.rows={
+    {id=17531,count=2,times={28,150},low=2700,high=4500,net=3420,matched=2,capped=1,charge=300},
+    {id=450554,count=14,times={9,21,32,44,55,67,78,90,101,113,124,136,147,159},low=2800,high=2800,net=2400,matched=13,missed={{at=21,why="cast"}}},
+    {id=27869,count=1,times={29},low=900,high=1500,net=1310,matched=1,inferred=1,inferredNet=true},
+    {id=20353,count=2,times={3,4},low=118,high=118,matched=0,missed={{at=3,why="gain"},{at=4,why="gain"}}},
+    {id=10058,count=1,times={80},low=1000,high=1200,matched=0,missed={{at=80,why="none"}}},
+    {id=16666,count=1,times={99},low=900,high=1500,matched=0,missed={{at=99,why="cast"}}},
+    {id=31818,count=3,times={12,60,110}},
+    {id=29166,count=2,seconds=26,expected=true,guess=true,spans={span(44,6),span(101,20)}},
+    {id=16191,count=1,seconds=12,spans={span(48,12)},during=1180,duringOther=70},
+    {id=23684,count=0},
+    {id=12051,count=1,seconds=8,spans={span(118,8)},during=472,duringOther=272}}
+F.draw(); collect("mana bar full")
+wheel(mana.mine.sheet,20); collect("mana bar full")
+record.gaps={{why="max",at=52},{why="max",at=60},{why="max",at=70},{why="max",at=80},{why="max",at=90}}
+F.draw(); collect("mana bar gap")
+record.gaps={{why="full",at=52}}
+F.draw(); collect("mana bar gap")
+record.gaps={{why="full",at=52},{why="twin",at=50}}
+F.draw(); collect("mana bar gaps")
+record.rise,record.other=record.rise*8,record.other*8
+for _,row in ipairs(record.rows) do if row.net then row.net=row.net*8 end end
+F.draw(); collect("mana bar large figures")
+record.level=nil
+F.draw(); collect("no mana bar full")
+record.hidden=true
+wheel(mana.mine.sheet,20); collect("no mana bar full")
+record.rows={}
+F.draw(); collect("no mana bar empty")
+-- Without a fight in the header the record names itself.
+F.current=nil
+record.gaps={{why="max",at=52}}
+F.draw(); collect("mana without a header")
+F.personalMana.latest=nil
+F.draw(); collect("no mana record")
+table.remove(F.personalMana.fights,1)
+F.select(1); collect("no mana record")
+Combat=true; F.current.dirty=true
+F.draw(); collect("mana in combat")
+click(mana.modes.items[2]); collect("team in combat")
+Combat=false
+function UnitClassBase() return "WARRIOR" end
+F.personalMana.openReport("me"); collect("no mana class")
 assert(Violations==0)
 return samples,issues
 """
+
+
+def words(addon):
+    """Every text of the hand-written files, as the client shows it. Names of the game are not the
+    addon's words: the sample fight has nothing else, and in a table the ID of the spell is before them."""
+    pair = re.compile(r'(?<!\]=)\bT\(\s*("(?:[^"\\]|\\.)*")\s*,\s*("(?:[^"\\]|\\.)*")\s*\)')
+    found = set()
+    for folder in (ADDON, *(folder for folder, _ in SUB_ADDONS.values())):
+        for file in folder.glob('*.lua'):
+            body = file.read_text(encoding='utf-8')
+            if file.name != 'Sample.lua' and not body.startswith('-- Generated'):
+                found.update(addon.T(*map(json.loads, texts)) for texts in pair.findall(body))
+    return found
 
 
 def main():
@@ -451,9 +570,16 @@ def main():
         lua = launch(locale=code)
         addon = lua.globals().F
         assert addon.locale == code, code
-        samples, issues = lua.execute(SCENARIOS, name='@measure-' + code)
-        rows = [[samples[i][j] for j in range(1, 9)] for i in range(1, len(samples) + 1)]
-        layout = [[issues[i][j] for j in range(1, 4)] for i in range(1, len(issues) + 1)]
+        own = dict.fromkeys(words(addon), True)
+        rows, layout = [], []
+        def measure(lua, script, name):
+            lua.globals().Words = lua.table_from(own)
+            samples, issues = lua.execute(script, name=name)
+            rows.extend([samples[i][j] for j in range(1, 9)] for i in range(1, len(samples) + 1))
+            layout.extend([issues[i][j] for j in range(1, 4)] for i in range(1, len(issues) + 1))
+        measure(lua, SCENARIOS, '@measure-' + code)
+        for scene, action in FRESH.items():
+            measure(launch(locale=code), f'{COLLECT}{MAGE}{action}\ncollect("{scene}")\nreturn samples,issues', '@' + scene)
         print(json.dumps({'locale': code, 'rows': rows, 'layout': layout},
                          separators=(',', ':')))
 

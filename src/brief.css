@@ -2,888 +2,1067 @@
 
 * {
   box-sizing: border-box;
+  margin: 0;
 }
 :root {
-  font-family: var(--numeric);
-  font-size: 14px;
+  font: var(--type-13) / 1.3 var(--numeric);
+  font-variant-numeric: tabular-nums;
   color: var(--text);
   background: var(--ground);
   user-select: none;
-  font-variant-numeric: tabular-nums;
-}
-body {
-  margin: 0;
 }
 #brief {
   display: flex;
   flex-direction: column;
   height: 100dvh;
   overflow: hidden;
-  border: 1px solid var(--line);
 }
-button,
-select {
-  color: inherit;
-  font: inherit;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  -webkit-app-region: no-drag;
+/* The edge of the window lies over its panels, so that every margin counts from it. */
+#brief::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  box-shadow: inset 0 0 0 1px var(--line);
+  pointer-events: none;
 }
-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 0;
-}
-button:hover {
-  background: var(--surface);
-  color: var(--accent);
-}
-button:focus-visible,
-.select:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-.space {
-  flex: 1;
-}
-small,
-time,
-.subline {
-  font-size: 12px;
-  color: var(--muted);
-}
-header,
-nav,
-footer,
-.lead,
-.subline,
-.tip,
-.focus-card,
-.loss h3,
-.utilities {
-  display: flex;
-  align-items: center;
-  flex: none;
-}
-header {
-  height: 41px;
-  padding: 0 8px 0 14px;
-  background: var(--panel);
-  gap: 7px;
-  -webkit-app-region: drag;
-}
-header img {
-  width: 25px;
-  height: 25px;
-}
-header strong {
-  font-size: 14px;
-  letter-spacing: 0.4px;
-}
-header small {
-  padding-left: 4px;
-}
-header button {
-  width: 29px;
-  height: 29px;
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-}
-header button[aria-pressed='true'] {
-  color: var(--gold);
-}
-.lead {
-  border-block: 1px solid var(--line);
-  padding: 15px 17px;
-  gap: 13px;
-  background: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--gold) 9%, var(--panel)),
-    var(--panel) 65%
-  );
-}
-.lead > img,
-.lead > .blank {
-  width: 49px;
-  height: 49px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--gold);
-  object-fit: cover;
-}
-.blank {
-  flex: none;
-  display: grid;
-  place-items: center;
-  background: var(--surface);
-  color: var(--accent);
-}
-.subline {
-  gap: 7px;
-  line-height: 18px;
-  white-space: nowrap;
-}
-.subline svg {
-  width: 12px;
-  margin-left: 4px;
-}
-/* The name of the instance gives way to the result. */
-.subline span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.subline b {
-  color: var(--gold);
-}
-.subline i {
+i,
+em {
   font-style: normal;
-}
-.kill {
-  color: var(--green);
-}
-.wipe {
-  color: var(--red);
-}
-.lead > div {
-  min-width: 0;
 }
 h1,
 h2,
 h3,
-p {
-  margin: 0;
+th,
+small,
+strong,
+b {
+  font-size: inherit;
+  font-weight: inherit;
 }
-h1 {
-  font-size: 20px;
-  letter-spacing: 0.2px;
-  line-height: 1.4;
-  margin-top: 2px;
+b,
+strong {
+  font-weight: var(--strong);
+}
+button,
+select,
+summary {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  -webkit-app-region: no-drag;
+}
+button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: 0;
+  white-space: nowrap;
+}
+button:hover:enabled {
+  background: var(--wash);
+}
+:is(button, summary):focus-visible,
+:is(.fight, .mana-picker div):focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.soft {
+  height: var(--control-md);
+  padding: 0 var(--space-6);
+  font-size: var(--type-12);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.soft:hover:enabled {
+  background: var(--raised);
+}
+.soft svg {
+  color: var(--muted);
+}
+.primary {
+  font-weight: var(--strong);
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.primary:hover:enabled {
+  background: var(--accent-hover);
+}
+.primary:focus-visible {
+  outline-color: var(--on-accent);
+  outline-offset: -4px;
+}
+.name {
   overflow: hidden;
+  min-width: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-h2 {
-  font-size: 18px;
-  line-height: 1.45;
-}
-.select {
-  margin-left: auto;
-  position: relative;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
+.pill {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  height: 18px;
+  padding: 0 var(--space-3);
+  font-size: var(--type-11);
+  font-weight: var(--heavy);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--ink, var(--power));
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: var(--radius-xs);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 38%, transparent);
 }
-.select:hover {
+.pill.wipe {
+  --ink: var(--red);
+}
+.pill.kill {
+  --ink: var(--green);
+}
+.pill:is(.pack, .partial) {
+  --ink: var(--muted);
+}
+.pill.demo {
+  --ink: var(--gold);
+}
+
+/* One bar: the fight, how far it got, and the controls of the window. It moves the window. */
+header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  height: 64px;
+  padding: 0 var(--space-3) 0 var(--space-8);
+  background: var(--panel);
+  -webkit-app-region: drag;
+}
+header > div {
+  flex: 1 1 0;
+  min-width: 0;
+}
+header > div:not(.tools) > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+header > strong {
+  flex: 1;
+  font-size: var(--type-14);
+}
+.face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--faint);
+  object-fit: cover;
   background: var(--surface);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 1px var(--edge);
 }
-.select select {
+.fight {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  -webkit-app-region: no-drag;
+}
+.fight h1 {
+  overflow: hidden;
+  font-size: var(--type-16);
+  font-weight: var(--strong);
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fight svg {
+  color: var(--faint);
+}
+.fight:hover svg {
+  color: var(--text);
+}
+select {
   position: absolute;
   inset: 0;
   width: 100%;
   opacity: 0;
 }
-select option {
-  background: var(--panel);
+option {
   color: var(--text);
-}
-nav {
-  height: 41px;
-  border-bottom: 1px solid var(--line);
   background: var(--panel);
 }
-nav button {
-  flex: 1;
-  white-space: nowrap;
-  height: 100%;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-  font-weight: 600;
-}
-.utilities [data-tab="mana"] { color: var(--power); }
-.mana-source {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  min-width: 0;
-}
-.mana-source > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.mana-source .mana-play {
-  width: 12px;
-  height: 12px;
-  opacity: 0.55;
-  margin-left: 2px;
-}
-.mana-table button:hover .mana-play {
-  opacity: 1;
-}
-.mana-source :is(img, svg) {
-  width: 21px;
-  height: 21px;
+.tools {
+  display: flex;
   flex: none;
-  border-radius: var(--radius-sm);
+  margin-left: auto;
 }
-.mana-source svg { color: var(--power); }
-nav button[data-tab="mana"][aria-pressed="true"] {
-  color: var(--power);
-}
-@media (max-width: 440px) {
-  .utilities button { gap: 3px; }
-  .utilities .lucide-arrow-up-right { display: none; }
-}
-@media (max-width: 457px) {
-  nav button {
-    font-size: 13px;
-    gap: 4px;
-  }
-  nav small {
-    display: none;
-  }
-}
-.quick-mana {
-  padding: 13px 12px 12px 17px;
-}
-.mana-picker, .mana-amounts, .mana-amounts > div, .mana-buffs > div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.mana-picker select, .mana-picker button {
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
-  background-color: var(--panel);
-  border: 1px solid var(--line);
-  font-size: 13px;
-  height: 30px;
-  gap: 3px;
-}
-.mana-picker select {
-  min-width: 0;
-  flex: 1;
-  text-overflow: ellipsis;
-}
-.mana-picker :is(select, button):hover {
-  border-color: var(--accent);
-}
-.mana-picker svg {
-  width: 14px;
-  color: var(--accent);
-}
-.mana-amounts {
-  justify-content: space-between;
+.tools button {
+  width: 28px;
+  height: 28px;
   color: var(--muted);
-  font-size: 13px;
-  padding: 13px 1px;
-  flex-wrap: wrap;
-  row-gap: 3px;
 }
-.mana-amounts strong {
-  color: var(--power);
-  font-size: clamp(20px, 5.5vw, 26px);
-  line-height: 1.15;
-}
-.mana-amounts b {
+.tools button:hover {
   color: var(--text);
-  font-size: 16px;
 }
-.mana-observed {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 3px 8px;
-  font-size: 12px;
-  color: var(--muted);
-  margin: -3px 1px 9px;
-}
-.mana-observed b { color: var(--text); font-weight: 500 }
-.mana-buffs > div > span { overflow-wrap: anywhere; }
-.mana-buffs small { text-align: right }
-.mana-table {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(13%, max-content) minmax(20%, max-content) minmax(18%, max-content);
-  border-block: 1px solid var(--line);
-  column-gap: 8px;
-}
-.mana-table > * {
-  display: grid;
-  grid-column: 1/-1;
-  grid-template-columns: subgrid;
-  gap: inherit;
-  text-align: right;
-  align-items: center;
-  padding: 8px 6px;
-  font-size: 13px;
-}
-.mana-table > div {
-  color: var(--muted);
-  background: var(--panel);
-  padding-block: 6px;
-  font-size: 12px;
-}
-.mana-table button + button {
-  border-top: 1px solid var(--line);
-}
-.mana-table b {
-  color: var(--power);
-}
-.mana-table span:first-child {
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-.mana-table span:last-child, .mana-table span:nth-child(2) {
-  color: var(--muted);
-}
-.mana-buffs {
-  margin-top: 12px;
-}
-.mana-buffs > div {
-  justify-content: space-between;
-  font-size: 13px;
-  margin-top: 6px;
-}
-.mana-note {
-  margin-top: 10px;
-  font-size: 12px;
-}
-@media (max-width: 436px), (max-height: 500px) {
-  .quick-mana {
-    padding: 9px 7px 9px 11px;
-  }
-  .mana-amounts {
-    padding-block: 8px;
-  }
-  .mana-table {
-    column-gap: 4px;
-  }
-  .mana-table > * {
-    padding: 6px 4px;
-    font-size: 12px;
-  }
-  .mana-buffs > div {
-    flex-wrap: wrap;
-    row-gap: 2px;
-  }
-}
-nav button[aria-pressed='true'] {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-  border-bottom-color: currentColor;
-}
-main {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
-  scrollbar-gutter: stable;
-}
-.cause,
-.team {
-  padding: 16px 12px 16px 17px;
-}
-p {
-  font-size: 13px;
-  line-height: 1.6;
-  margin-top: 3px;
-  color: var(--muted);
-}
-.focus {
-  margin-top: 13px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--panel);
-  overflow: hidden;
-}
-.focus-card {
-  padding: 12px;
-  width: 100%;
-  gap: 10px;
-  text-align: left;
-}
-.focus-card span {
-  flex: 1;
-  min-width: 0;
-}
-.focus-card strong,
-.focus-card small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.focus-card small {
-  margin-top: 4px;
-}
-.focus-card strong,
-.loss button,
-.players span {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: keep-all;
-  line-height: 1.3;
-}
-.focus-card img,
-.focus-card .blank {
-  height: 34px;
-  width: 34px;
-  border-radius: var(--radius-sm);
-  object-fit: cover;
-}
-.focus-card time,
-.focus-card > svg {
+.tools button[aria-pressed='true'] {
   color: var(--gold);
 }
-.tip {
-  background: color-mix(in srgb, var(--green) 7%, transparent);
-  padding: 11px 12px;
-  align-items: flex-start;
-  gap: 8px;
-  border-top: 1px solid var(--line);
-}
-.tip b,
-.tip svg {
-  color: var(--green);
-  font-size: 13px;
-}
-.tip svg {
-  margin-top: 2px;
-}
-.tip p {
-  color: var(--text);
-  font-size: 13px;
-  line-height: 1.55;
-}
-.loss {
-  margin-top: 16px;
-}
-h3 {
-  font-size: 13px;
-  gap: 7px;
-}
-h3 small {
-  font-weight: 400;
-  font-size: 11px;
-}
-.loss > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 9px;
-}
-.loss button {
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
-  padding: 5px 6px;
-  font-size: 12px;
-  gap: 5px;
-  max-width: 100%;
-  overflow: hidden;
-}
-.loss img {
+.tools svg {
   width: 16px;
   height: 16px;
-  border-radius: var(--radius-xs);
 }
-.totals {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+header > div:not(.tools) > div:last-child {
+  margin-top: var(--space-1);
+  padding-right: var(--space-5);
 }
-.totals button {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 9px;
-  font-size: clamp(14px, 3.7vw, 18px);
+/* Where the window is too narrow for both, the attempt before gives way to this one. */
+.progress {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+  overflow: hidden;
+  min-width: 0;
+  height: 22px;
 }
-.totals button[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
-}
-.totals button[aria-pressed='true'] small {
-  color: inherit;
-}
-.utilities {
-  justify-content: space-around;
-  margin: 7px 0;
-  color: var(--muted);
-  font-size: 12px;
-  gap: 5px;
-}
-.utilities b {
-  margin-left: 4px;
-  color: var(--text);
-}
-.players > button {
-  text-align: left;
-  width: 100%;
-  display: grid;
+.progress span {
+  display: flex;
   align-items: center;
-  grid-template-columns: 20px minmax(78px, 1fr) minmax(56px, 1.4fr) 70px;
-  gap: 9px;
-  padding: 7px 0;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-}
-.players img {
-  width: 20px;
-  height: 20px;
-  border-radius: var(--radius-xs);
-}
-.players span {
-  min-width: 0;
-}
-.players b {
-  text-align: right;
-}
-.players em {
-  border-radius: 1px;
-  background: var(--surface);
-  overflow: hidden;
-}
-.players i {
-  display: block;
-  height: 6px;
-}
-input::placeholder {
+  gap: var(--space-3);
+  height: 22px;
+  font-size: var(--type-12);
+  white-space: nowrap;
   color: var(--muted);
-  opacity: 1;
 }
-button:focus-visible,
-select:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+.progress time {
+  color: var(--secondary);
 }
-footer {
-  border-top: 1px solid var(--line);
-  background: var(--panel);
-  padding: 12px 16px;
-  gap: 10px;
+.progress i {
+  color: var(--faint);
 }
-footer button,
-.empty button {
-  height: 36px;
-  border-radius: var(--radius-md);
-  font-weight: 600;
-  flex: 1;
-  border: 1px solid var(--line);
-}
-button.primary {
-  background: var(--accent);
-  color: var(--on-accent);
-  border-color: transparent;
-}
-button.primary:hover {
-  filter: brightness(1.06);
-}
-.empty {
-  margin: auto;
-  max-width: 75%;
-  text-align: center;
-}
-.empty > svg {
-  color: var(--gold);
-  height: 40px;
-  width: 40px;
-  margin-bottom: 12px;
-}
-.empty button {
-  margin: 16px auto 0;
-  padding: 0 16px;
-}
-@media (max-height: 500px) {
-  .lead {
-    padding-block: 9px;
-  }
-  .cause,
-  .team {
-    padding-block: 10px;
-  }
-  footer {
-    padding-block: 8px;
-  }
-}
-
-.utilities button {
-  padding: 6px;
-  flex: 1;
-  gap: 4px;
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-  font-size: 12px;
-}
-.utilities svg {
-  width: 12px;
-  height: 12px;
-}
-.utilities button:hover,
-.players > button:hover {
-  background: var(--surface);
-  color: var(--accent);
-}
-.players > button:focus-visible {
-  outline-offset: -2px;
-}
-.players > button:active:not(:disabled) {
-  transform: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
-    animation: none !important;
-  }
-}
-
-/* Pull selection remains visible when a 40-player table is scrolled. */
-.lead {
-  gap: 10px;
-}
-.lead > img {
-  flex: none;
-}
-.lead.has-art {
-  position: relative;
-  isolation: isolate;
-  background-color: #142034;
-  background-size: cover;
-  color: #fff;
-  color-scheme: dark;
-  --panel: #162338;
-  --text: #fff;
-  --muted: #e7edf7;
-  --gold: #ffda95;
-  --green: #95efbe;
-  --red: #ffb3b1;
-  --line: #93a4ba99;
-  --surface: #273a54;
-}
-.lead.has-art::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    #071121dc,
-    #091428cd 49%,
-    #0913269c 66%,
-    #0913263d 82%,
-    #09132688
-  );
-}
-.lead.has-art .quick-title {
-  text-shadow: 0 1px 4px #02060db5;
-}
-.lead.has-art .quick-pull,
-.lead.has-art .select {
-  background: #0d192be8;
-  color: #fff;
-}
-.lead.has-art .select:hover {
-  background: var(--surface);
-}
-.lead.has-art .quick-pull button:disabled {
-  opacity: 0.62;
-}
-.lead.has-art .subline i {
-  font-weight: 600;
-}
-.quick-title {
-  flex: 1;
-}
-.subline > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.progress b {
+  color: var(--text);
 }
 .quick-pull {
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: center;
-  border: 1px solid var(--line);
+  height: 22px;
   border-radius: var(--radius-sm);
-  color: var(--muted);
-  font-size: 12px;
-  overflow: hidden;
-}
-.quick-pull button {
-  height: 30px;
-  width: 26px;
-}
-.quick-pull button:disabled {
-  opacity: 0.32;
-  cursor: default;
-  pointer-events: none;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .quick-pull span {
-  min-width: 26px;
-  text-align: center;
-  color: var(--text);
-  font-weight: 600;
+  padding: 0 var(--space-1);
+  font-size: var(--type-12);
+  font-weight: var(--strong);
+  white-space: nowrap;
 }
-.roster-filter {
+.quick-pull button {
+  width: 24px;
+  height: 22px;
+  color: var(--secondary);
+}
+.quick-pull button[aria-disabled='true'] {
+  color: var(--faint);
+  cursor: default;
+  opacity: 0.45;
+}
+/* Buttons of 22 px answer to a little more than they show. */
+.quick-pull button,
+.watch,
+.gaps,
+.loss button {
+  position: relative;
+}
+:is(.quick-pull button, .watch, .gaps, .loss button)::before {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+}
+
+nav {
+  display: flex;
+  flex: none;
+  height: 34px;
+  background: var(--panel);
+  box-shadow: inset 0 -1px 0 var(--hair);
+}
+nav button {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--muted);
+  border-radius: 0;
+}
+nav button svg {
+  width: 15px;
+  height: 15px;
+  color: var(--faint);
+}
+nav small {
+  font-size: var(--type-12);
+  font-weight: 400;
+  color: var(--faint);
+}
+nav button:hover {
+  color: var(--text);
+}
+nav button[aria-pressed='true'] {
+  font-weight: var(--heavy);
+}
+nav button[aria-pressed='true'],
+nav button[aria-pressed='true'] :is(svg, small) {
+  color: var(--accent);
+}
+nav button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto var(--space-8) 0;
+  height: 2px;
+  background: currentColor;
+  border-radius: var(--radius-xs);
+}
+
+/* What the player has to know before he reads on. */
+[role='alert'],
+[role='status'] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-8);
+  font-size: var(--type-12);
+  color: var(--secondary);
+  background: var(--surface);
+}
+[role='alert'] {
+  color: var(--red);
+}
+
+/* The content ends where the header and the footer end. Its thumb runs inside the margin. */
+main {
+  flex: 1 1 0;
+  overflow: hidden auto;
+  min-height: 0;
+  padding: var(--space-6) 5px var(--space-6) var(--space-8);
+  scrollbar-gutter: stable;
+}
+main::-webkit-scrollbar {
+  width: 11px;
+}
+main::-webkit-scrollbar-thumb {
+  background: var(--thumb) padding-box;
+  border: 4px solid transparent;
+  border-radius: var(--radius-lg);
+}
+main img,
+.blank {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-xs);
+}
+main img {
+  box-shadow: 0 0 0 1px var(--shade);
+}
+.none {
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--muted);
+}
+.box {
+  overflow: hidden;
+  background: var(--panel);
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.box + * {
+  margin-top: var(--space-6);
+}
+.line {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding-bottom: 10px;
-}
-.roster-filter button {
-  font-size: 12px;
-  padding: 6px 8px;
-  gap: 5px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  gap: var(--space-3);
+  height: 34px;
+  padding: 0 var(--space-3) 0 var(--space-6);
   white-space: nowrap;
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+.line > time {
+  font-weight: var(--strong);
+  color: var(--secondary);
+}
+.line b {
+  flex: none;
+  min-width: 40px;
+  font-weight: 400;
+  text-align: right;
+}
+.line button {
+  height: 22px;
+}
+.watch {
+  color: var(--accent);
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  font-size: var(--type-12);
+  font-weight: var(--strong);
+}
+.watch svg {
+  width: 11px;
+  height: 11px;
+}
+.gaps {
+  width: 24px;
+  margin-left: calc(-1 * var(--space-2));
+  color: var(--muted);
+}
+.gaps:hover {
   color: var(--text);
+}
+
+.verdict {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 22%, transparent);
+}
+.verdict-head {
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  background: color-mix(in srgb, var(--red) 13%, transparent);
+}
+.verdict-head > svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--red);
+}
+.verdict-head > div {
+  flex: 1 1 0;
+  overflow: hidden;
+  min-width: 0;
+}
+.verdict-head p {
+  line-height: 18px;
+  text-wrap: balance;
+}
+.verdict-head .before {
+  margin-bottom: var(--space-1);
+  font-size: var(--type-12);
+  color: var(--secondary);
+}
+/* The two halves share a line where it is wide enough. The dot belongs to the second: when that
+   half moves to a line of its own, the dot falls outside the box. */
+h2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) 0;
+  margin-left: calc(-1 * var(--space-8));
+  font-size: var(--type-14);
+  font-weight: var(--strong);
+}
+h2 + p {
+  margin-top: var(--space-3);
+}
+h2 > span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  height: 20px;
+  padding-left: var(--space-8);
+  white-space: nowrap;
+}
+h2 time {
+  font-weight: var(--heavy);
+}
+h2 i,
+h2 > span + span::before {
+  font-size: var(--type-12);
+  color: var(--muted);
+}
+h2 > span + span::before {
+  content: '·';
+  position: absolute;
+  left: var(--space-3);
+}
+h2 small {
+  font-size: var(--type-13);
+  font-weight: 400;
+  color: var(--secondary);
+}
+h2 b {
+  overflow: hidden;
+  font-size: var(--type-13);
+  text-overflow: ellipsis;
+}
+h2 img {
+  width: 16px;
+  height: 16px;
+}
+.verdict .line > time {
+  color: var(--red);
+}
+/* The ability gives way first: its icon stays. The name of the member goes last. */
+.line .name + :is(img, .blank),
+.line .pill + :is(img, .blank) {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+}
+/* The log names no hit for some deaths. */
+.line :is(.name, .pill) + .watch {
+  margin-left: auto;
+}
+.hit {
+  flex: 0 1000000 auto;
+  overflow: hidden;
+  min-width: 0;
+  font-size: var(--type-12);
+  text-overflow: ellipsis;
+  color: var(--secondary);
+}
+
+.avoidable {
+  display: grid;
+  grid-template-columns: auto auto auto auto 1fr;
+  padding: 0 var(--space-6);
+}
+.avoidable > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  gap: var(--space-4);
+  height: 36px;
+  white-space: nowrap;
+}
+.avoidable > div + div {
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+.avoidable :is(small, span) {
+  font-size: var(--type-12);
+  color: var(--muted);
+}
+.avoidable span {
+  color: var(--secondary);
+}
+.avoidable b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.avoidable strong {
+  text-align: right;
+}
+
+.box > div:first-child > .line {
+  box-shadow: none;
+}
+.box > div > p {
+  padding: 0 var(--space-6) var(--space-5);
+  line-height: 18px;
+  color: var(--secondary);
+}
+.line > small {
+  font-size: var(--type-12);
+  color: var(--muted);
+}
+.line > .many {
+  margin-left: auto;
+  font-size: var(--type-12);
+  color: var(--secondary);
+}
+
+.loss {
+  margin-top: var(--space-8);
+}
+.loss:first-child {
+  margin-top: 0;
+}
+h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 20px;
+  font-size: var(--type-12);
+  color: var(--secondary);
+}
+h3 small {
+  color: var(--muted);
+}
+h3 i {
+  color: var(--faint);
+}
+h3 small:last-child {
+  margin-left: auto;
+}
+.loss > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+.loss button {
+  justify-content: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 22px;
+  padding: 0 var(--space-3);
   background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--hair);
 }
-.roster-filter button:hover {
-  color: var(--accent);
-  border-color: var(--accent);
+.loss button:hover {
+  background: var(--surface);
 }
-.roster-filter button svg {
-  color: var(--accent);
+.loss time {
+  font-size: var(--type-11);
+  color: var(--muted);
+}
+.loss :is(img, .blank) {
   width: 14px;
   height: 14px;
 }
-.quick-search {
-  min-width: 0;
-  flex: 1;
-  font: inherit;
-  font-size: 12px;
-  color: var(--text);
-  background: var(--panel);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
-  padding: 6px 9px;
-}
-.quick-search:focus {
-  outline: 1px solid var(--accent);
-  outline-offset: 0;
-}
-.quick-search::placeholder {
-  color: var(--muted);
-  opacity: 1;
-}
-.quick-none {
-  text-align: center;
-  color: var(--muted);
-  padding: 12px;
-}
-.players > button {
-  grid-template-columns: 20px minmax(96px, 1.4fr) minmax(38px, 1fr) minmax(72px, auto);
-}
-.totals strong {
-  max-width: 100%;
+.loss span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.totals {
+  display: flex;
+  gap: var(--space-4);
+}
+.totals button {
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  height: 48px;
+  padding: 0 var(--space-6);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--hair);
 }
 .totals button:hover {
   background: var(--surface);
 }
-@media (max-width: 436px) {
-  .lead {
-    gap: 7px;
-    padding-inline: 11px;
-  }
-  .lead > img,
-  .lead > .blank {
-    height: 38px;
-    width: 38px;
-  }
-  .quick-pull button {
-    width: 21px;
-  }
-  .quick-pull span {
-    font-size: 11px;
-    min-width: 20px;
-  }
-  h1 {
-    font-size: 17px;
-  }
-  .subline {
-    font-size: 11px;
-    gap: 4px;
-  }
-  .utilities button {
-    padding-inline: 2px;
-    gap: 2px;
-  }
-  .utilities b {
-    margin-left: 1px;
-  }
-  .players > button {
-    font-size: 12px;
-    gap: 7px;
-  }
-  .totals button {
-    padding-inline: 6px;
-  }
-  .cause,
-  .team {
-    padding-inline: 11px 7px;
-  }
+.totals small {
+  font-size: var(--type-11);
+  color: var(--faint);
 }
-@media (max-height: 500px) {
-  header {
-    height: 34px;
-  }
-  .lead {
-    padding-block: 6px;
-  }
-  .lead > img,
-  .lead > .blank {
-    width: 38px;
-    height: 38px;
-  }
-  .lead h1 {
-    font-size: 16px;
-    line-height: 1.2;
-  }
-  nav {
-    height: 34px;
-  }
-  .totals button {
-    padding-block: 5px;
-    gap: 0;
-    line-height: 1.25;
-  }
-  .utilities {
-    margin: 3px 0;
-  }
-  .players > button {
-    padding-block: 5px;
-  }
-  .roster-filter {
-    padding-bottom: 6px;
-  }
+.totals strong {
+  font-size: var(--type-16);
+  font-weight: var(--heavy);
+  line-height: 20px;
+}
+.totals button[aria-pressed='true'] {
+  background: var(--pick);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.totals button[aria-pressed='true'] small {
+  color: var(--accent);
+}
+.jumps {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  margin-top: var(--space-6);
+  background: var(--panel);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.jumps button {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  font-size: var(--type-12);
+  color: var(--muted);
+}
+.jumps button + button::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 12px;
+  background: var(--line);
+}
+.jumps b {
+  font-size: var(--type-13);
+  color: var(--text);
+}
+.jumps [data-section='death'] b {
+  color: var(--red);
+}
+.jumps svg {
+  width: 12px;
+  height: 12px;
+  color: var(--faint);
+}
+.roster-filter {
+  display: flex;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+.roster-filter label {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  height: var(--control-md);
+  padding: 0 var(--space-3) 0 var(--space-6);
+  background: var(--panel);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.roster-filter label:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.roster-filter label svg {
+  color: var(--faint);
+}
+.quick-search {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  font: inherit;
+  font-size: var(--type-12);
+  color: inherit;
+  background: none;
+  border: 0;
+  outline: 0;
+}
+.quick-search::placeholder {
+  color: var(--faint);
+}
+kbd {
+  flex: none;
+  padding: 1px 5px;
+  font: inherit;
+  font-size: var(--type-11);
+  color: var(--muted);
+  border-radius: var(--radius-xs);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.quick-search:not(:placeholder-shown) + kbd {
+  display: none;
+}
+/* The figures end where the boxes above end, the ranks begin a little before them. */
+.players {
+  margin: var(--space-6) -5px 0 calc(-1 * var(--space-2));
+}
+.players > * {
+  display: grid;
+  grid-template-columns: 16px 14fr 11fr 50px 40px;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  height: 24px;
+  padding: 0 5px 0 var(--space-1);
+  text-align: right;
+}
+.players > div small {
+  font-size: var(--type-11);
+  color: var(--faint);
+}
+.players > div small:first-child {
+  grid-column: 4;
+}
+.rank {
+  font-size: var(--type-11);
+  color: var(--faint);
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.players .pill {
+  height: 16px;
+}
+.meter {
+  height: 5px;
+  background: var(--veil);
+  border-radius: 1px;
+}
+.meter i {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  border-radius: inherit;
+}
+.players :is(button, p) small,
+.players svg {
+  color: var(--muted);
+}
+.players svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0 2px;
+}
+.players b {
+  font-weight: 400;
 }
 
-button.primary:focus-visible {
-  outline: 2px solid var(--on-accent);
-  outline-offset: -4px;
+.mana-picker {
+  display: flex;
+  gap: var(--space-4);
 }
-@media (prefers-reduced-motion:no-preference) {
+.mana-picker > div {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  height: var(--control-md);
+  padding: 0 var(--space-4) 0 var(--space-3);
+  background: var(--panel);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.mana-picker > div:hover {
+  background: var(--surface);
+}
+.mana-picker > div > .name:first-child {
+  padding-left: var(--space-3);
+}
+.mana-picker > div > svg {
+  margin-left: auto;
+  color: var(--faint);
+}
+/* What the log says and what the bar did are two groups. Where the second moves to a line of its
+   own, the rule between them falls outside the page. */
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) 0;
+  margin: var(--space-8) 0 0 calc(-1 * var(--space-10));
+}
+dl {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-10);
+  padding: 0 var(--space-10);
+}
+dl + dl {
+  box-shadow: inset 1px 0 0 var(--hair);
+}
+dl div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-2);
+}
+dt {
+  font-size: var(--type-11);
+  line-height: 14px;
+  white-space: nowrap;
+  color: var(--faint);
+}
+dd {
+  font-size: var(--type-16);
+  font-weight: var(--heavy);
+  line-height: 1;
+}
+/* The large figure stands on the line of the small ones. */
+dl:first-child > div:first-child dd {
+  margin-bottom: -2px;
+  font-size: var(--type-26);
+}
+.apart {
+  margin-top: var(--space-3);
+  font-size: var(--type-11);
+  line-height: 14px;
+  color: var(--muted);
+}
+table {
+  table-layout: fixed;
+  width: 100%;
+  margin-top: var(--space-6);
+  border-collapse: collapse;
+}
+:is(th, td) {
+  height: 30px;
+  padding: 0 0 0 var(--space-2);
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--hair);
+}
+:is(th, td):first-child {
+  width: 46%;
+  padding-left: 0;
+  text-align: left;
+}
+:is(th, td):nth-child(2) {
+  width: 14%;
+}
+tr:last-child > * {
+  border-bottom: 0;
+}
+thead tr:last-child > * {
+  height: 24px;
+  font-size: var(--type-11);
+  white-space: normal;
+  color: var(--faint);
+  border-bottom: 1px solid var(--line);
+}
+:lang(en) :is(th, td):first-child {
+  width: 42%;
+}
+td {
+  color: var(--secondary);
+}
+td b {
+  color: var(--text);
+}
+th :is(button, span:not(.name)) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+}
+th svg {
+  width: 18px;
+  height: 18px;
+  color: var(--power);
+}
+th button > svg:last-child {
+  width: 11px;
+  height: 11px;
+  color: var(--accent);
+}
+tr:has(button) {
+  cursor: pointer;
+}
+tr:has(button):hover {
+  background: var(--wash);
+}
+details {
+  margin-top: var(--space-4);
+  font-size: var(--type-12);
+  color: var(--muted);
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 28px;
+}
+summary svg {
+  margin-left: auto;
+  color: var(--faint);
+}
+[open] > summary svg {
+  rotate: 180deg;
+}
+details p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 26px;
+  font-size: var(--type-13);
+  color: var(--text);
+}
+details p > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--faint);
+}
+details b {
+  margin-left: auto;
+}
+
+footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  height: 58px;
+  padding: 0 var(--space-8);
+  background: var(--panel);
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+footer .soft,
+footer .primary {
+  flex: 1 1 0;
+  height: var(--control-lg);
+  padding: 0;
+  font-size: var(--type-13);
+  font-weight: var(--strong);
+}
+.empty {
+  max-width: 75%;
+  margin: auto;
+  text-align: center;
+}
+.empty > svg {
+  width: 32px;
+  height: 32px;
+  margin-bottom: var(--space-6);
+  color: var(--faint);
+}
+.empty h2 {
+  justify-content: center;
+  margin: 0;
+  font-size: var(--type-16);
+}
+.empty p {
+  margin-top: var(--space-3);
+  color: var(--muted);
+}
+.empty .soft {
+  height: var(--control-lg);
+  margin: var(--space-8) auto 0;
+  font-size: var(--type-13);
+}
+
+@media (max-width: 450px) {
+  /* English words are longer. The tabs share the room by their length. */
+  :lang(en) nav button {
+    flex-basis: auto;
+  }
+  :lang(en) .roster-filter kbd {
+    display: none;
+  }
+  :lang(en) :is(th, td):first-child {
+    width: 49%;
+  }
+  :lang(en) :is(th, td):nth-child(2) {
+    width: 12%;
+  }
+  /* What killed says more than the same word in every row. */
+  .watch span {
+    display: none;
+  }
+  /* The bars give way to the badge beside a name. */
+  .players > * {
+    grid-template-columns: 16px 9fr 4fr 50px 40px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
   button {
-    transition: color 150ms, background-color 150ms, border-color 150ms;
+    transition: color 150ms, background-color 150ms;
   }
 }

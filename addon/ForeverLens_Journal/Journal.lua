@@ -78,7 +78,8 @@ end
 
 -- What no boss of an instance drops has an entry of its own behind the bosses.
 -- It belongs to the loot page only: `shelf` is the list there, `guide` stays the bosses.
-for _, zone in ipairs(F.guideZones) do
+-- A folder without its guides still gets here. Core.lua says so when a page is opened.
+for _, zone in ipairs(F.guideZones or {}) do
     local rows = F.zoneLoot and F.zoneLoot[zone.key]
     zone.shelf = zone.guide
     if rows then
@@ -100,6 +101,36 @@ for _, zone in ipairs(F.guideZones) do
 end
 local function drops(boss)
     return boss.stock or F.loot and F.loot[boss.encounter] or {}
+end
+local function newest()
+    local list = F.db.pulls
+    return #list > 0 and list[#list].n or 0
+end
+local function turn(boss, picked)
+    book.boss, book.zone, book.picked, book.at = boss, boss.zone, picked, newest()
+    book.report = F.bossFor(F.current)
+end
+-- A boss that the player picks stays until another pull ends or the report of another boss is opened.
+local function held()
+    local report = F.bossFor(F.current)
+    return book.picked and book.at == newest() and (not report or report == book.report)
+end
+-- The boss a page begins with when nobody names one. The guide is read before a pull: in a fight its
+-- own boss, after a kill the one that is ahead. Loot stays with what was just killed. A report
+-- from before the last pull leads to its own boss.
+local function due(view)
+    local fighting = F.encounter and F.encounters[F.encounter.encounter]
+    if fighting and fighting.guide then return fighting end
+    local list, tonight = F.pulls.tonight()
+    local s, last = F.current, list[#list]
+    local boss, before = F.bossFor(s), tonight and F.encounters[last.encounter]
+    if boss and boss.guide and (view == "loot" or not tonight or s.pull ~= last.n) then return boss end
+    local zone = F.instFor() or boss and boss.zone or before and before.zone
+    local ahead, pulled
+    if zone and zone.guide then ahead, pulled = F.standing(zone) end
+    -- Without a pull there tonight the page stays as it was left.
+    if not pulled and book.boss and (not zone or zone == book.zone) then return book.boss end
+    return view == "loot" and pulled or ahead or F.raids[1].guide[1]
 end
 
 -- Search the localized guide as well as both sets of boss aliases and
@@ -192,7 +223,7 @@ local function search()
     for _, boss in ipairs(rest) do add(boss) end
     book.items = items
     -- The page beside the list shows a match, not the boss from before the search.
-    if #book.matches > 0 and not listed[book.boss] then book.boss, book.zone = book.matches[1], book.matches[1].zone end
+    if #book.matches > 0 and not listed[book.boss] then turn(book.matches[1]) end
     -- Keep the open boss in view, but not at the price of the bosses found by name.
     book.reveal = named == 0 or (listed[book.boss] or 0) <= named
 end
@@ -205,7 +236,7 @@ local function forget()
 end
 local function choose(boss)
     if not boss or not (boss.guide or boss.stock) then return end
-    book.boss, book.zone = boss, boss.zone
+    turn(boss, true)
     F.draw()
 end
 -- A boss that drops this very item, the open one first.
@@ -254,21 +285,16 @@ local function listen()
     -- The older name is a copy made before this hook, and other addons still call it.
     if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", linked) end
 end
--- Coming from a report, start on the boss that was just fought.
 local impl = {}
 F.journalImpl = impl
 function impl.browse(view, boss, zone)
     if not F.db[view] then F.open("settings"); return end
     F.closeMenu()
     local fresh = boss or zone
-    if boss and (boss.guide or boss.stock) then book.boss, book.zone = boss, boss.zone
-    elseif zone and zone.guide then book.zone, book.boss = zone, zone.guide[1]
-    elseif ui.view == "report" or not book.boss then
-        local now = F.bossFor(F.current)
-        local place = now and now.guide and now.zone or F.instFor(F.current)
-        if now and now.guide then book.boss, book.zone = now, place
-        elseif place and place.guide and place ~= book.zone then book.zone, book.boss = place, place.guide[1]
-        elseif not book.boss then book.zone, book.boss = F.raids[1], F.raids[1].guide[1] end
+    if boss and (boss.guide or boss.stock) then turn(boss, boss == book.boss and held())
+    elseif zone and zone.guide then turn(zone.guide[1], true)
+    elseif not held() and (not book.boss or ui.view ~= "guide" and ui.view ~= "loot" or book.at ~= newest()) then
+        turn(due(view))
     end
     -- That entry has no guide.
     if view ~= "loot" and book.boss.stock then book.boss = book.zone.guide[1] end
@@ -286,16 +312,18 @@ function impl.openJournal(view, boss, zone)
     F.hideGlance()
     impl.browse(view, boss, zone)
 end
-function impl.openGuide(query, directory)
+function impl.openGuide(query)
     local key = F.nameKey(query or ""):gsub("^#", "")
     local boss
-    if key ~= "" then
+    if key == "" then boss = held() and book.boss or due("guide")
+    else
         boss = F.encounters[tonumber(key)] or F.named[key]
-        if not boss or not boss.guide then
+        if boss and boss.guide then turn(boss, true)
+        else
             boss = nil
             F.say(T("未找到首领，请从副本目录选择。","Unknown boss. Choose from the instance list."))
         end
-    elseif not directory then boss = F.bossFor(F.current) end
+    end
     impl.openJournal("guide", boss)
 end
 
@@ -309,6 +337,7 @@ function impl.openLoot(query)
     local key = F.nameKey(query):gsub("^#", "")
     local boss = not id and (F.encounters[tonumber(key)] or F.named[key]) or nil
     if boss and not boss.guide then boss = nil end
+    if boss then turn(boss, true) end
     impl.openJournal("loot", boss)
     if not boss and key ~= "" then ask(query) end
 end
@@ -370,6 +399,11 @@ function page.create(stage)
         b.chosen = K.round(b, 0, 1, 186, tall-2, "pick")
         b.side = K.block(b, 0, 5, 2, tall-10, "accent", "ARTWORK")
         b.face = tile(b, 7, 3, 36)
+        -- Above the model in the portrait.
+        b.fell = K.frame("Frame", b, 29, 25, 16, 16)
+        b.fell:SetFrameLevel(b:GetFrameLevel()+4)
+        K.round(b.fell, 0, 0, 16, 16, "panel")
+        K.glyph(b.fell, "check", 2, 2, 12, "green")
         K.put(b.caption, b, 50, 0, 134, tall)
         b.caption:SetJustifyH("LEFT")
         b.caption:SetWordWrap(true)
@@ -378,7 +412,7 @@ function page.create(stage)
         K.wheel(b, scroll)
         j.rows[i] = b
     end
-    j.thumb = K.thumb(j, 191, 52, visible*tall)
+    j.thumb = K.thumb(j, 191, 52, visible*tall, scroll)
     j.none = K.text(j, 12, 54, 172, 40, T("没有找到。","No matches."), 12, "muted", "LEFT", true)
     j.body = K.frame("Frame", j, 197, 45, 623, K.stage-45)
     return j
@@ -429,6 +463,7 @@ function page.render(j, locked)
         j.rows, j.spare = j.spare, j.rows
     end
     j.lastList, j.first = list, book.offset
+    local _, _, fell = F.standing(zone)
     for i, b in ipairs(j.rows) do
         local item = list[book.offset+i]
         b.boss = item
@@ -438,12 +473,14 @@ function page.render(j, locked)
             b.chosen:SetShown(on)
             b.side:SetShown(on)
             b.face:Boss(item)
+            b.fell:SetShown(fell[item] ~= nil)
             -- The list has no room for both names. While searching the instance matters, and the
             -- entries for trash differ in nothing else.
             K.say(b.caption, filtered and item.stock and item.zone.name or item.name, on and "text" or "secondary")
-            if b.tipItem ~= item or b.filtered ~= filtered then
-                b.tipItem, b.filtered = item, filtered
-                b.tip = (filtered or K.measure(item.name, 12) > 134) and item.name .. "\n" .. item.zone.name or nil
+            if b.tipItem ~= item or b.filtered ~= filtered or b.fellAt ~= fell[item] then
+                b.tipItem, b.filtered, b.fellAt = item, filtered, fell[item]
+                b.tip = (filtered or fell[item] or K.measure(item.name, 12) > 134) and item.name .. "\n" .. item.zone.name or nil
+                if fell[item] then b.tip = b.tip .. "\n" .. T("今晚已击杀","Killed tonight") .. "  " .. fell[item] end
             end
         end
     end

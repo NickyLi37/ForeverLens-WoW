@@ -80,7 +80,6 @@
   padding: 0;
 }
 .plan-order > div button:hover { background: var(--pick); }
-.plan-order button:disabled { opacity: .4; }
 .plan-order button svg { width: 17px; }
 .plan-order output { justify-content: center; flex: 1; flex-wrap: wrap; gap: 4px 12px; }
 .plan-order output span { font-size: 13px; color: var(--gold); }

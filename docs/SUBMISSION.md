@@ -1,6 +1,8 @@
 # ForeverLens 无限战纪 1.5.1 上架工作单
 
-整理日期：2026-12-24，目标版本《魔兽世界：无限》1.60.1（Camelot / Interface 16001、16002）。先对照[上架文案](LISTING.md)、[国内平台流程](CHINA.md)和[语言支持](LOCALIZATION.md)。
+> 1.5.1 仍是测试版，本页在正式发布后使用。
+
+整理日期：2026-12-27，目标版本《魔兽世界：无限》1.60.1（Camelot / Interface 16001、16002）。先对照[上架文案](LISTING.md)、[国内平台流程](CHINA.md)和[语言支持](LOCALIZATION.md)。
 
 ## 提交包文件说明
 
@@ -30,7 +32,7 @@
 5. 填英文更新说明。注意按[官方说明](https://support.curseforge.com/support/solutions/articles/9000197241-creating-and-submitting-a-project)，项目至少要有一个 `Release` 类型文件才会同步到 CurseForge 客户端；想先小范围测可先发 Beta，测完改发 Release。
 6. 过审后从 CurseForge 客户端切 Forever 分支安装实测一遍，确认路径、语言和设置都正常。
 
-说明：`ForeverLens-Addon-1.5.1.zip` 已按 [WoW 文件处理器规则](https://support.curseforge.com/support/solutions/articles/9000210425-curseforge-file-processor-errors-per-game)与[文件安全规范](https://support.curseforge.com/support/solutions/articles/9000305672-code-and-file-safety-policy)打好标准顶层插件目录（主插件 `ForeverLens/` + 按需加载子插件 `ForeverLens_Journal/`、`ForeverLens_BiS/`），Lua 可读，无嵌套压缩包和外部链接。
+说明：`ForeverLens-Addon-1.5.1.zip` 已按 [WoW 文件处理器规则](https://support.curseforge.com/support/solutions/articles/9000210425-curseforge-file-processor-errors-per-game)与[文件安全规范](https://support.curseforge.com/support/solutions/articles/9000305672-code-and-file-safety-policy)打好标准顶层插件目录（主插件 `ForeverLens/` + 按需加载子插件 `ForeverLens_Journal/`、`ForeverLens_BiS/`），Lua 可读，无嵌套压缩包。插件内有两个可复制的网址（NGA 主帖和 GitHub 发布页，都在 `Links.lua`），不会自动打开网页。上传前按[国内平台指南](CHINA.md)里的模板向各平台确认是否接受；不接受的平台，删掉 `Links.lua` 里的对应条目后重新打包，界面会自动隐藏那一行和入口按钮。
 
 ## 国内平台
 
@@ -38,13 +40,13 @@
 
 ## 发布前自检清单
 
-- [ ] 核对作者账号、项目名、版本号和 MIT 许可；确认符合[暴雪插件政策](https://us.forums.blizzard.com/en/wow/t/ui-add-on-development-policy/24534)、[国服插件公告](https://wow.blizzard.cn/news/20260924/43790_1314928.html)和[无限团本治理总则](https://wow.blizzard.cn/news/20261208/43836_1322233.html)。
+- [ ] 核对作者账号、项目名、版本号和 MIT 许可；重读[暴雪插件政策](https://us.forums.blizzard.com/en/wow/t/ui-add-on-development-policy/24534)、[国服插件公告](https://wow.blizzard.cn/news/20260924/43790_1314928.html)和[无限团本治理总则](https://wow.blizzard.cn/news/20261208/43836_1322233.html)，看有没有新要求。
 - [ ] 将 `ForeverLens-Addon-1.5.1.zip` 解压到 `_forever_/Interface/AddOns/`，确认三个插件目录并列，每个目录中都有同名 TOC。进游戏核对版本，试 `/fl demo`、`/fl guide 3349`、`/fl bis`、`/fl talents`、`/fl loot` 和 `/fl logs`。检查两种待机动作、头像切换、天赋悬停、复制攻略、速览卡和日志开关。
 - [ ] 确认新角色的小地图按钮可见，老角色能用 `/fl icon on` 找回。脱战后在 `/fl enemies` 对照游戏统计核对首领、小怪与伤害来源。
 - [ ] 关闭桌面端，用有法力的角色打一场首领。检查速览卡的「我的回蓝」和 `/fl mana` 能否直接看见本次使用的药水、符文。连续两次尝试应分列，未确认的触发应为横线。
 - [ ] 蓝量可读时检查累计回升与未归因，受限时检查时间、次数和悬停提示。在桌面端打开实时监控、置顶和自动回蓝，击杀与团灭后分别核对日志实得、溢出、成员切换和游戏键盘焦点。检查窗口化与全屏。
 - [ ] 在桌面端或离线网页复制单场回蓝汇总，脱战后在 `/fl mana team` 粘贴。核对战斗时间、成员排序、来源筛选和溢出。确认个人记录独立，重新载入后两份数据都已清除。
-- [ ] 开高级战斗日志进本用 `/fl status` 检查记录，打一场验证脱战后战报刷新、连续灭团不串场、重载后设置和胜负保留、队友退组后名字还在、出本 5 分钟后停止记录。
+- [ ] 开高级战斗日志进本用 `/fl status` 检查记录，打一场验证脱战后战报刷新、连续几次未击杀不串场、重载后设置和胜负保留、队友退组后名字还在、出本 5 分钟后停止记录。
 - [ ] 宣传截图统一用深色主题。补拍游戏画面时关掉聊天框，隐藏队员姓名，优先用 `/fl demo`。
 - [ ] 记好各平台项目 ID、链接和文件校验值，保留上一个稳定版 ZIP 备用。
 

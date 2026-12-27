@@ -1,26 +1,32 @@
+import { forgetChoices } from './counted.ts'
 import type { Fight } from './model.ts'
 import { pack, unpack } from './pack.ts'
 import type { Book } from './storage.ts'
 import { packDecisions, restoreDecisions } from './reviewArchive.ts'
 
 // The archive is one object store. Every log has an entry and every fight a value of its own,
-// so removing one leaves the rest alone and no string has to hold them all.
+// so removing one leaves the rest alone and no string has to hold them all. Unpacked they take
+// many times the space, so the start reads the entries and only opens the last evening.
 export type SavedLog = {
   file: string
   started: string
   fights: number
+  /** How many of them are boss pulls. Entries up to 1.5.0 do not say. */
+  bosses?: number
   /** Bytes on disk. */
   size: number
   /** The version that stored it. */
   app: string
-  /** Why the log could not be read at the start. */
+  /** Why the log cannot be opened. */
   unread?: 'broken' | 'newer'
-}
+} & Pick<Book, 'read' | 'saved'>
 type Decisions = ReturnType<typeof packDecisions>
-type Entry = Omit<SavedLog, 'unread'> & {
+type Entry = Omit<SavedLog, 'unread' | 'read' | 'saved'> & {
   head: Omit<Book, 'fights'>
   review: Decisions
-  /** Its position among the open logs. The first one sets the clock and speaks for shared pulls. */
+  /** When its last fight began. */
+  last?: string
+  /** Its position among the logs. The first one sets the clock and speaks for shared pulls. */
   place?: number
 }
 type Session = { date: string; fight: string }
@@ -32,6 +38,7 @@ const oldKey = 'latest'
 type Old = { schema: 1; books: Book[]; fight: string; date: string; review?: Decisions }
 let merged = false
 let old: SavedLog | undefined
+let index: Entry[] = []
 
 const answer = <T>(op: IDBRequest<T>) =>
   new Promise<T>((resolve, reject) => {
@@ -80,17 +87,25 @@ export const unsaved = (books: Book[], imported: WeakSet<Fight[]>): Unsaved => (
   logs: books.filter((b) => imported.has(b.fights) && !isHeld(b)).length,
   rulings: books.some((b) => reviewOf(b) !== (held.get(b.file)?.review ?? '[]')),
 })
+const known = (b: Omit<Book, 'fights'>) => b?.project === 18 && b.version === 22
 const unread = new Set<string>()
 const isNewer = (app: string) => app.localeCompare(__APP_VERSION__, 'en', { numeric: true }) > 0
 // A newer version may have left out what this one expects.
-const listed = (entries: Entry[]): SavedLog[] => [
-  ...entries.map(({ file, started = '', fights = 0, size = 0, app = '' }) => {
-    const log = { file, started, fights, size, app }
-    if (!unread.has(file) || held.has(file)) return log
+export const savedLogs = (): SavedLog[] => [
+  ...index.map(({ file, started = '', fights = 0, bosses, size = 0, app = '', head }) => {
+    const log = { file, started, fights, bosses, size, app, read: head?.read, saved: head?.saved }
+    if (held.has(file) || (known(head) && !unread.has(file))) return log
     return { ...log, unread: isNewer(app) ? ('newer' as const) : ('broken' as const) }
   }),
   ...(old ? [old] : []),
 ]
+const placeOf = ({ place = 0 }: Entry) => place
+/** The logs in the order of the archive. The ones that are not in it come last. */
+export function inOrder(books: Book[]) {
+  const saved = [...index].sort((a, b) => placeOf(a) - placeOf(b)).map((e) => e.file)
+  const at = ({ file }: Book) => (saved.includes(file) ? saved.indexOf(file) : saved.length)
+  return [...books].sort((a, b) => at(a) - at(b))
+}
 
 async function write(
   books: Book[],
@@ -110,31 +125,35 @@ async function write(
     }
     fresh.set(b, blobs)
   }
-  const entries = await use('readwrite', async (store) => {
+  // The logs that are not open keep their place, and a new one comes after all of them.
+  let next = Math.max(-1, ...index.map(placeOf)) + 1
+  index = await use('readwrite', async (store) => {
     if (merged) store.delete(oldKey)
     store.put(session, 'session')
-    for (const [place, b] of books.entries()) {
+    for (const b of books) {
       const { fights, ...head } = b
       const blobs = fresh.get(b)
       const { file } = b
-      let size = 0,
-        app = version
+      const before = await answer<Entry | undefined>(store.get(['log', file]))
+      let size = 0
       if (blobs) {
         store.delete(fightsOf(file))
         blobs.forEach((blob, i) => {
           size += blob.size
           store.put(blob, ['fight', file, i])
         })
-      } else ({ size, app } = await answer<Entry>(store.get(['log', file])))
+      }
       const entry: Entry = {
         file,
         started: fights[0].started,
+        last: fights.at(-1)!.started,
         fights: fights.length,
-        size,
-        app,
+        bosses: fights.filter((f) => f.result !== 'pack').length,
+        size: blobs ? size : before!.size,
+        app: blobs ? version : before!.app,
         head,
         review: packDecisions([b]),
-        place,
+        place: before ? placeOf(before) : next++,
       }
       store.put(entry, ['log', file])
     }
@@ -142,7 +161,6 @@ async function write(
   })
   books.forEach(hold)
   if (merged) old = undefined
-  return entries
 }
 
 // What every page reads without asking. One fight without it would stop the whole app.
@@ -151,8 +169,7 @@ const complete = (f: Fight) =>
   [f.encounter, f.duration, f.size].every(Number.isFinite) &&
   Array.isArray(f.actors) &&
   Array.isArray(f.events)
-const usable = (b: Book) =>
-  b.project === 18 && b.version === 22 && b.fights?.length > 0 && b.fights.every(complete)
+const usable = (b: Book) => known(b) && b.fights?.length > 0 && b.fights.every(complete)
 /** What an archive of 1.0.2 or earlier adds to the entries. */
 async function convert(blob: Blob, entries: Entry[]) {
   const { schema, books, review, ...session }: Old = await first(blob)
@@ -165,60 +182,93 @@ async function convert(blob: Blob, entries: Entry[]) {
   const added = books.filter((b) => b.fights.length > (count.get(b.file) ?? 0))
   return { session, books: added.map((b) => ({ ...b, saved })) }
 }
-async function open(entry: Entry, blobs: Blob[]) {
-  const fights: Fight[] = await Promise.all(blobs.map(first))
-  const book = { ...entry.head, fights }
-  if (!usable(book) || fights.length !== entry.fights) throw Error('incomplete')
-  restoreDecisions([book], entry.review)
-  hold(book)
-  return book
+async function open(entry: Entry) {
+  try {
+    const blobs = await use('readonly', (store) =>
+      answer<Blob[]>(store.getAll(fightsOf(entry.file))),
+    )
+    const fights: Fight[] = await Promise.all(blobs.map(first))
+    const book = { ...entry.head, fights }
+    if (!usable(book) || fights.length !== entry.fights) throw Error('incomplete')
+    restoreDecisions([book], entry.review)
+    hold(book)
+    return book
+  } catch {
+    unread.add(entry.file)
+  }
 }
-/** Opens the archive. After a failed start it is only listed. */
+const opening = new Map<string, ReturnType<typeof open>>()
+/** One saved log, unpacked. Without a result the list says why. */
+export async function openSaved(file: string) {
+  const entry = index.find((e) => e.file === file)
+  if (!entry) return
+  const job = opening.get(file) ?? open(entry)
+  opening.set(file, job)
+  return job.finally(() => opening.delete(file))
+}
+
+/** As long as the pause that ends an evening on its page. */
+const pause = 4 * 3600000
+/**
+ * The logs by evening, first the one with `fight` and then the newest. The game begins a file
+ * with every start, so one evening can fill several.
+ */
+function evenings(fight = ''): Entry[][] {
+  const groups: Entry[][] = []
+  let end = -Infinity
+  const readable = index.filter((e) => e.started && known(e.head))
+  for (const e of readable.sort((a, b) => a.started.localeCompare(b.started))) {
+    if (Date.parse(e.started) - end > pause) groups.push([])
+    groups.at(-1)!.push(e)
+    end = Math.max(end, Date.parse(e.last ?? e.head.recordings?.at(-1)?.to ?? e.started))
+  }
+  const looked = (group: Entry[]) => group.some((e) => fight.startsWith(e.file + '|'))
+  return groups.reverse().sort((a, b) => Number(looked(b)) - Number(looked(a)))
+}
+export type SavedEvening = { started: string; files: string[] }
+/** The evenings with a boss pull, newest first. Entries up to 1.5.0 do not say whether they have one. */
+export const savedEvenings = (): SavedEvening[] =>
+  evenings()
+    .map((group) => group.filter((e) => !unread.has(e.file)))
+    .filter((group) => group.some((e) => e.bosses !== 0))
+    .map((group) => ({ started: group[0].started, files: group.map((e) => e.file) }))
+/** Reads what is saved and opens the last evening. After a failed start it is only listed. */
 export async function restore(list: boolean) {
   if (!window.lens) return
-  const stored = await use('readonly', async (store) => {
-    const entries = await answer<Entry[]>(store.getAll(everyLog()))
-    return {
-      latest: await answer<Blob | undefined>(store.get(oldKey)),
-      session: await answer<Session | undefined>(store.get('session')),
-      entries,
-      blobs: await Promise.all(
-        entries.map(({ file }) => answer<Blob[]>(store.getAll(fightsOf(file)))),
-      ),
-    }
-  })
-  const { latest, blobs } = stored
-  let { entries, session } = stored
-  if (!latest && !entries.length) return
-  const books: Book[] = []
+  const stored = await use('readonly', async (store) => ({
+    latest: await answer<Blob | undefined>(store.get(oldKey)),
+    session: await answer<Session | undefined>(store.get('session')),
+    entries: await answer<Entry[]>(store.getAll(everyLog())),
+  }))
+  const { latest } = stored
+  let { session } = stored
+  index = stored.entries
+  if (!latest && !index.length) return
   if (latest)
     old = { file: oldKey, started: '', fights: 0, size: latest.size, app: '1.0.2' }
+  let converted: Book[] = [],
+    books: Book[] = []
   if (latest && !list)
     try {
-      const added = await convert(latest, entries)
-      books.push(...added.books)
+      const added = await convert(latest, index)
+      converted = added.books
       session = added.session
       // When the disk is full, the old archive stays and is read again next time.
-      entries = await write(books, session, old!.app).catch(() => entries)
+      await write(converted, session, old!.app).catch(() => (books = converted))
     } catch {
       old!.unread = 'broken'
     }
-  const order = stored.entries.map((entry, i) => ({ entry, parts: blobs[i] }))
-  order.sort((a, b) => (a.entry.place ?? 0) - (b.entry.place ?? 0))
-  for (const { entry, parts } of order) {
-    if (list || books.some((b) => b.file === entry.file)) continue
-    try {
-      books.push(await open(entry, parts))
-    } catch {
-      unread.add(entry.file)
-    }
+  for (const evening of list ? [] : evenings(session?.fight)) {
+    if (books.length) break
+    const opened = evening.map((e) => converted.find((b) => b.file === e.file) ?? open(e))
+    books = (await Promise.all(opened)).filter((b) => !!b)
   }
-  return { books, fight: session?.fight, date: session?.date, logs: listed(entries) }
+  return { books: inOrder(books), fight: session?.fight, date: session?.date, logs: savedLogs() }
 }
 export async function remember(books: Book[], fight: string, progress?: (done: number) => void) {
   const date = new Date().toLocaleString('zh-CN', { hour12: false })
-  const entries = await write(books, { date, fight }, undefined, progress)
-  return { date, logs: listed(entries) }
+  await write(books, { date, fight }, undefined, progress)
+  return { date, logs: savedLogs() }
 }
 /** One log, or everything. */
 export async function forget(file?: string) {
@@ -230,7 +280,9 @@ export async function forget(file?: string) {
       store.delete(fightsOf(file))
     }
   })
+  index = file === undefined ? [] : index.filter((e) => e.file !== file)
   if (file === undefined) held.clear()
   else held.delete(file)
   if (file === undefined || file === oldKey) old = undefined
+  if (file === undefined) forgetChoices()
 }

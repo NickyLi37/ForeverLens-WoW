@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { AbilityIcon, abilityHint } from './Ability.tsx'
+import { useForgetName } from './KeepNames.tsx'
 import type { Fight } from './model.ts'
 import type { Query } from './finder.ts'
 import type { Roster } from './analysis.ts'
@@ -60,6 +61,7 @@ type Mode = '' | 'buff' | 'debuff'
 export function AuraPanel({ f, r, initial, back, seek, find, supplies }: Props) {
   const [scope, choose] = useState(initial || 'team')
   const [text, search] = useState('')
+  useForgetName(r, text, () => search(''))
   const [kind, filter] = useState<Mode>('')
   const [selected, select] = useState('')
   const [narrow, show] = useState(false)

@@ -3,12 +3,14 @@ import assert from 'node:assert/strict'
 import { roster } from '../src/analysis.ts'
 import { csvCell } from '../src/finder.ts'
 import { evidence, tips } from '../src/evidence.ts'
-import { preferences } from '../src/locale.ts'
-import { suppliesTable } from '../src/supplyReport.ts'
+import { taiwan } from '../src/clientNames.ts'
+import { preferences, t } from '../src/locale.ts'
+import { prepLine, suppliesTable } from '../src/supplyReport.ts'
 import { createParser, parseLog } from '../src/parser.ts'
 import { canUseItem, supplyKinds, supplyName } from '../src/supplyCatalog.ts'
 import {
   buffEvidence,
+  kindsOf,
   teamSupplies,
   openingBoosts,
   openingCount,
@@ -246,6 +248,30 @@ test('导出可见名单与使用记录，缺快照和无记录分开，遮名�
   assert.equal(csvCell(-2), '"-2"')
   assert.ok(csvCell('\u200b=CMD').startsWith('"\''))
   assert.ok(csvCell('\t＋CMD').startsWith('"\''))
+})
+
+test('复制统计只有首领名和人数，没有依据的种类不写', () => {
+  const [f] = read([
+    '10 ' + start,
+    '10 ' + snapshot('Player-1,17628,1'),
+    '10 ' + snapshot('', 'Player-2'),
+    '30 ' + stop,
+  ])
+  const line = prepLine(f, teamSupplies(f), false)
+  assert.match(line, /^[^：]+ 开战准备：合剂 1\/2 · 药剂 0\/2 · 属性食物 0\/2 · 世界增益 0\/2$/)
+  assert.doesNotMatch(line + prepLine(f, teamSupplies(f), true), /Ally|Test|Player-/)
+  assert.match(prepLine(f, teamSupplies(f), true), / at the pull: Flask 1\/2, Elixir 0\/2, Food 0\/2, World buff 0\/2$/)
+  // Without a snapshot nobody can say who had what.
+  const [g] = read(['10 ' + start, use(13, 'CAST_SUCCESS', 17531), '30 ' + stop])
+  assert.equal(prepLine(g, teamSupplies(g), false), '')
+  // The Taiwanese name of a boss is found by the whole name, not inside the finished line.
+  try {
+    preferences('zh-TW', false)
+    const boss = { ...f, encounter: 3484, name: '阿梅斯拉克斯' }
+    assert.ok(t(prepLine(boss, teamSupplies(f), false)).startsWith(taiwan.bosses[3484] + ' 開戰準備：'))
+  } finally {
+    preferences(false, false)
+  }
 })
 
 const flask = 1293741
@@ -878,4 +904,17 @@ test('开怪标记与快照夹在新光环和成功施放之间，跨边界配�
     assert.equal(teamSupplies(next)[0].uses.length, 0)
     assert.doesNotMatch(JSON.stringify([f, next]), /activation/)
   }
+})
+test('团本里没人带着世界增益时不列这一类，地下城和确有记录的团本照常列出', () => {
+  const kinds = (size: number, buffs: string) => {
+    const [f] = read([
+      '10 ENCOUNTER_START,9001,"Opponent",1,' + size + ',1',
+      '10 ' + snapshot(buffs),
+      '30 ' + stop,
+    ])
+    return kindsOf(f, teamSupplies(f))
+  }
+  assert.deepEqual(kinds(20, ''), ['flask', 'elixir', 'food', 'team'])
+  assert.ok(kinds(5, '').includes('world'))
+  assert.ok(kinds(20, 'Player-1,22888,1').includes('world'))
 })

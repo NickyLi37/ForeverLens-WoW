@@ -11,7 +11,7 @@ const {
 } = require('electron')
 const companion = require('./addon.cjs')
 const { leaving } = require('./leave.cjs')
-const { reviving } = require('./crash.cjs')
+const { reviving, note, errors, lastError, record } = require('./crash.cjs')
 const { zooming } = require('./zoom.cjs')
 const { shows } = require('./page.cjs')
 const { newerVersion } = require('./release.cjs')
@@ -53,6 +53,7 @@ function desktop(win, cancelRequest) {
     brief = null,
     initialized = false,
     isClosing = false,
+    raised = false,
     displayRequested
   let lastPopped = '',
     popSeq = 0,
@@ -66,7 +67,8 @@ function desktop(win, cancelRequest) {
   const bundle = app.isPackaged
     ? path.join(process.resourcesPath, 'AddOns', 'ForeverLens')
     : path.join(__dirname, '../addon/ForeverLens')
-  let newVersion
+  let newVersion,
+    oldAddons
   const addonInstalled = () => {
     try {
       const folder = companion.openable(config.directory, bundle, 'target')
@@ -74,11 +76,16 @@ function desktop(win, cancelRequest) {
     } catch {
       newVersion = ''
     }
+    const { folders, size } = companion.replaced(config.directory)
+    oldAddons = { folders: folders.map((folder) => path.basename(folder)), size }
     return companion.status(config.directory, bundle)
   }
   let addon = addonInstalled()
   const state = () => ({
-    options: { ...config, ...registered, addon, newVersion },
+    options: {
+      ...config, ...registered, addon, oldAddons, newVersion,
+      keptSettings: prefs.kept(), lastError: lastError(),
+    },
     generation,
     info,
   })
@@ -116,52 +123,36 @@ function desktop(win, cancelRequest) {
     } else showMain()
   }
   function setPanelBounds() {
-    const target = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
-    let saved = {}
+    let saved, display
     try {
-      saved = JSON.parse(fs.readFileSync(posFile, 'utf8'))
-      if (![saved.x, saved.y, saved.width, saved.height].every(Number.isFinite)) saved = {}
-      else if (
-        !screen
+      const b = JSON.parse(fs.readFileSync(posFile, 'utf8'))
+      // The place counts as long as the head of the window can still be reached there.
+      if ([b.x, b.y, b.width, b.height].every(Number.isFinite))
+        display = screen
           .getAllDisplays()
-          .some(
+          .find(
             ({ workArea: r }) =>
-              saved.x + 64 >= r.x &&
-              saved.x + 64 <= r.x + r.width &&
-              saved.y >= r.y &&
-              saved.y + 64 <= r.y + r.height,
+              b.x + 64 >= r.x &&
+              b.x + 64 <= r.x + r.width &&
+              b.y >= r.y &&
+              b.y + 64 <= r.y + r.height,
           )
-      )
-        saved = {}
-    } catch {
-      saved = {}
-    }
-    const width = Math.max(380, Math.min(saved.width || 460, 760, target.width))
-    const height = Math.max(410, Math.min(saved.height || 584, 920, target.height - 24))
-    const fit =
-      saved.x != null
-        ? screen
-            .getAllDisplays()
-            .find(
-              ({ workArea: r }) =>
-                saved.x + 64 >= r.x &&
-                saved.x + 64 <= r.x + r.width &&
-                saved.y >= r.y &&
-                saved.y + 64 <= r.y + r.height,
-            )?.workArea ?? target
-        : target
+      if (display) saved = b
+    } catch {}
+    display ??= screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+    const area = display.workArea
+    const width = Math.max(380, Math.min(saved?.width || 460, 760, area.width))
+    const height = Math.max(410, Math.min(saved?.height || 584, 920, area.height - 24))
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
     return {
       width,
       height,
-      x:
-        saved.x != null
-          ? clamp(saved.x, fit.x, Math.max(fit.x, fit.x + fit.width - width))
-          : target.x + target.width - width - 24,
-      y:
-        saved.y != null
-          ? clamp(saved.y, fit.y, Math.max(fit.y, fit.y + fit.height - height))
-          : target.y + Math.round((target.height - height) / 2),
+      x: saved
+        ? clamp(saved.x, area.x, Math.max(area.x, area.x + area.width - width))
+        : area.x + area.width - width - 24,
+      y: saved
+        ? clamp(saved.y, area.y, Math.max(area.y, area.y + area.height - height))
+        : area.y + Math.round((area.height - height) / 2),
     }
   }
   function rememberBounds() {
@@ -170,16 +161,23 @@ function desktop(win, cancelRequest) {
       fs.writeFileSync(posFile, JSON.stringify(panel.getBounds()))
     } catch {}
   }
-  // A full-screen game has its own Space on macOS. Only the pinned quick
-  // review window may follow it. Never move the main window or activate it.
+  // A full-screen game has its own Space on macOS. Only the quick review window may follow it,
+  // pinned or opened by itself. Never move the main window or activate it.
   function panelSpaces() {
     if (!mac || !panel || panel.isDestroyed()) return
-    const visible = Boolean(config.pinned)
+    const visible = config.pinned || raised
     if (panel.isVisibleOnAllWorkspaces() !== visible)
       panel.setVisibleOnAllWorkspaces(visible, {
         visibleOnFullScreen: visible,
         skipTransformProcessType: true,
       })
+  }
+  // A window that opens by itself has to lie above the game even when it is not pinned. The first
+  // click takes it down again, or it would stay above the game that is clicked next.
+  function raise(on) {
+    if (raised === on || panel.isDestroyed()) return
+    raised = on
+    if (!config.pinned) panel.setAlwaysOnTop(on)
   }
   function openPanel(active = true) {
     if (exiting) return
@@ -191,11 +189,18 @@ function desktop(win, cancelRequest) {
         displayRequested = undefined
         return
       }
-      if (panel.isMinimized()) panel.restore()
       if (displayRequested === 'focus') {
+        if (panel.isMinimized()) panel.restore()
         panel.show()
         panel.focus()
-      } else if (!panel.isVisible()) panel.showInactive()
+      } else if (!panel.isFocused()) {
+        raise(true)
+        panelSpaces()
+        // On Windows restore() takes the keyboard from the game, and showInactive() brings a
+        // minimised window back without that. On a Mac only restore() fetches it from the Dock.
+        if (mac && panel.isMinimized()) panel.restore()
+        panel.showInactive()
+      }
       displayRequested = undefined
     }
     if (panel && !panel.isDestroyed()) {
@@ -242,8 +247,19 @@ function desktop(win, cancelRequest) {
     })
     panel.on('closed', () => {
       panel = undefined
+      raised = false
     })
-    panel.webContents.on('render-process-gone', () => panel?.destroy())
+    panel.on('focus', () => raise(false))
+    // It leaves the Space of the game with the player, not from under the pointer.
+    for (const name of ['blur', 'hide', 'minimize'])
+      panel.on(name, () => {
+        raise(false)
+        panelSpaces()
+      })
+    panel.webContents.on('render-process-gone', (_e, details) => {
+      pageGone(details, 'quick window')
+      panel?.destroy()
+    })
     for (const name of ['moved', 'resized'])
       panel.on(name, () => {
         clearTimeout(pendingTimer)
@@ -265,12 +281,13 @@ function desktop(win, cancelRequest) {
       !brief ||
       !data ||
       data.id !== brief.id ||
-      !['battle', 'summary', 'review'].includes(data.page)
+      !['battle', 'summary', 'review', 'casts'].includes(data.page)
     )
       return
     if (
       data.time !== undefined &&
-      (data.page !== 'battle' || !Number.isFinite(data.time) || data.time < 0 || data.time > brief.duration)
+      (!['battle', 'casts'].includes(data.page) ||
+        !Number.isFinite(data.time) || data.time < 0 || data.time > brief.duration)
     )
       return
     if (
@@ -343,7 +360,7 @@ function desktop(win, cancelRequest) {
           }
         },
       },
-      { label: label('日志与快捷键…', 'Logs & shortcuts…', '紀錄與快速鍵…'), click: openControl },
+      { label: label('设置…', 'Settings…', '設定…'), click: openControl },
     ]
   }
   // macOS shows one menu bar for the whole program. Without a menu of our own
@@ -358,7 +375,7 @@ function desktop(win, cancelRequest) {
           { role: 'about', label: label('关于', 'About', '關於') + gap + name },
           { type: 'separator' },
           {
-            label: label('日志与快捷键…', 'Logs & shortcuts…', '紀錄與快速鍵…'),
+            label: label('设置…', 'Settings…', '設定…'),
             accelerator: 'Command+,',
             click: openControl,
           },
@@ -434,6 +451,28 @@ function desktop(win, cancelRequest) {
       worker = undefined
     }
   }
+  const pageGone = ({ reason, exitCode }, where) =>
+    note({ name: 'PageGone', message: reason + ' (' + exitCode + ')' }, where)
+  /** A thread ends with an error, or only with a number. */
+  const readerGone = (error) =>
+    note(error?.name ? error : { name: 'ReaderGone', message: 'exit code ' + error }, 'reader')
+  async function listed(file) {
+    const dir = config.directory
+    const logs = await recentLogs(dir)
+    if (dir !== config.directory || !logs.some((x) => x.file === file))
+      throw Error('这份日志已不在列表里 / This log is no longer on the list.')
+  }
+  // To the bin, where the player can still get them back from.
+  async function binOldAddons() {
+    try {
+      for (const folder of companion.replaced(config.directory).folders) await shell.trashItem(folder)
+    } catch {
+      throw Error(
+        '没能移走旧插件，可能有文件正被占用。退出游戏后再试，或者手动删除。 / ' +
+          'The old addon could not be moved. Close the game and try again, or delete it by hand.',
+      )
+    }
+  }
   // Earlier logs are read one after the other, beside the one being followed.
   function readNext() {
     if (reader || !wanted.length) return
@@ -454,7 +493,10 @@ function desktop(win, cancelRequest) {
         over = message.info.state !== 'reading'
         send('desktop-log', message)
       })
-      job.on('error', end)
+      job.on('error', (error) => {
+        readerGone(error)
+        end()
+      })
       job.on('exit', end)
     } catch {
       end()
@@ -472,8 +514,9 @@ function desktop(win, cancelRequest) {
     updatePanel()
     if (!config.enabled || !config.directory) return
     const serial = generation
-    const fault = () => {
+    const fault = (error) => {
       if (serial !== generation || exiting) return
+      readerGone(error)
       stop()
       info = blank('error')
       emit()
@@ -483,10 +526,7 @@ function desktop(win, cancelRequest) {
       worker = launch({ directory: config.directory })
       worker.on('message', (message) => {
         if (exiting || serial !== generation) return
-        if (message?.fault || !message?.info) {
-          fault()
-          return
-        }
+        if (!message?.info) return fault(message?.fault)
         const statusChanged = info.state !== message.info.state
         info = message.info
         emit(message.compressed)
@@ -494,8 +534,8 @@ function desktop(win, cancelRequest) {
       })
       worker.on('error', fault)
       worker.on('exit', fault)
-    } catch {
-      fault()
+    } catch (error) {
+      fault(error)
     }
   }
   function change(patch, directory) {
@@ -518,8 +558,11 @@ function desktop(win, cancelRequest) {
       !registered.mainOK
     )
       register(prev)
-    if (prev.pinned !== next.pinned) panel?.setAlwaysOnTop(next.pinned)
-    if (prev.pinned !== next.pinned || prev.manaPop !== next.manaPop) panelSpaces()
+    if (prev.pinned !== next.pinned && panel) {
+      raised = false
+      panel.setAlwaysOnTop(next.pinned)
+      panelSpaces()
+    }
     if (prev.textSize !== next.textSize) zoom.apply()
     if (prev.enabled !== next.enabled || prev.directory !== next.directory) start()
     else {
@@ -563,6 +606,10 @@ function desktop(win, cancelRequest) {
       case 'select':
         if (typeof data.id === 'string' && brief?.fights.some((f) => f?.id === data.id))
           send('brief-select', data.id)
+        break
+      case 'error':
+        note(data.error, 'quick window')
+        emit()
         break
     }
     return infoPanel()
@@ -631,8 +678,11 @@ function desktop(win, cancelRequest) {
   win.webContents.on('did-start-navigation', (details) => {
     if (details.isMainFrame && !details.isSameDocument) resetPage()
   })
-  win.webContents.on('render-process-gone', (_e, { reason }) => {
-    if (!exiting) revival.gone(reason, initialized, leave.pending())
+  win.webContents.on('render-process-gone', (_e, details) => {
+    if (!exiting) {
+      pageGone(details, 'page')
+      revival.gone(details.reason, initialized, leave.pending())
+    }
     resetPage()
   })
   return {
@@ -647,19 +697,21 @@ function desktop(win, cancelRequest) {
       return state()
     },
     desktopSettings: (p) => change(p),
-    addonAction: (action) => {
-      let backup
+    addonAction: async (action) => {
+      let updated = false
       try {
         if (action === 'install') companion.install(config.directory, bundle)
-        else if (action === 'update') backup = companion.update(config.directory, bundle).backup
+        else if (action === 'repair') companion.repair(config.directory, bundle)
+        else if (action === 'update') updated = !!companion.update(config.directory, bundle)
+        else if (action === 'clear') await binOldAddons()
         else if (action !== 'check') {
           const folder = companion.openable(config.directory, bundle, action)
           if (!testing) shell.showItemInFolder(folder)
         }
       } finally {
-        // Opening a folder must not hide where the old addon went.
-        if (action === 'target' || action === 'source') backup = addon.backup
-        addon = { ...addonInstalled(), ...(backup && { backup }) }
+        // What was done just now stays on show until the player looks for himself.
+        updated ||= action !== 'check' && !!addon.updated
+        addon = { ...addonInstalled(), ...(updated && { updated }) }
         emit()
       }
       return state()
@@ -693,12 +745,26 @@ function desktop(win, cancelRequest) {
     },
     logs: () => recentLogs(config.directory),
     readLog: async (file) => {
-      const dir = config.directory
-      const listed = await recentLogs(dir)
-      if (dir !== config.directory || !listed.some((x) => x.file === file))
-        throw Error('这份日志已不在列表里 / This log is no longer on the list.')
+      await listed(file)
       if (!wanted.includes(file)) wanted.push(file)
       readNext()
+    },
+    /** Of two logs that are written at the same time, the player picks which one to follow. */
+    watchLog: async (file) => {
+      await listed(file)
+      worker?.postMessage({ follow: file })
+    },
+    noteError: (error) => {
+      note(error, 'page')
+      emit()
+    },
+    errorRecord: () => errors(),
+    openFile: async (name) => {
+      if (testing) return
+      if (name === 'settings' && prefs.kept()) shell.showItemInFolder(path.join(dir, prefs.kept()))
+      // The system answers with what went wrong, or with nothing.
+      if (name === 'errors' && (await shell.openPath(record())))
+        throw Error('打不开错误记录 / Could not open the error record.')
     },
     quick: () => openPanel(),
     brief: (packet) => {

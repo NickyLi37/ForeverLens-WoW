@@ -109,18 +109,23 @@ async function recentLogs(dir, limit = 6) {
 }
 function logsWithin(folder) {
   if (!isLocal(folder)) throw Error('请选择本机的日志文件夹 / Choose a local Logs folder.')
+  let linked = false
   for (const p of [path.join(folder, '_forever_', 'Logs'), path.join(folder, 'Logs'), folder]) {
     // Beside _forever_ there may be a Logs folder that an older client has left.
     if (path.basename(path.dirname(p)).toLowerCase() === '_forever_' && beforeFirstStart(p))
       return path.resolve(p)
-    if (isOtherClient(p) || !stat(p)?.isDirectory()) continue
-    const name = path.basename(p)
-    if (
-      name.toLowerCase() === 'logs' ||
-      fs.readdirSync(p).some((x) => logFile.test(x))
-    )
+    if (isOtherClient(p)) continue
+    const named = path.basename(p).toLowerCase() === 'logs'
+    const entry = stat(p)
+    linked ||= named && !!entry?.isSymbolicLink()
+    if (entry?.isDirectory() && (named || fs.readdirSync(p).some((x) => logFile.test(x))))
       return path.resolve(p)
   }
+  if (linked)
+    throw Error(
+      'Logs 是指向别处的链接，无限战纪不读链接。请直接选它指向的那个文件夹。 / ' +
+        'Logs is a link, which ForeverLens does not follow. Pick the folder it points to.',
+    )
   throw Error('这里没有无限服，请选游戏目录里的 _forever_ 文件夹。 / Forever is not here. Pick the _forever_ folder of the game.')
 }
 // A Mac keyboard's F row adjusts brightness and volume unless the user changes
@@ -202,42 +207,63 @@ function settings(dir, testing, platform = process.platform, detect = detectDire
     textSize: 1,
     ...defaultKeys(platform),
   }
-  let value = { ...defaults }
+  let value = { ...defaults },
+    // The name under which settings that could not be read are kept.
+    kept = '',
+    broken = false
   const find = () => {
     if (testing) return
     value.directory = detect()
     value.enabled = !!value.directory
   }
+  function setAside() {
+    const name = 'desktop-v5-' + new Date().toISOString().replace(/\D/g, '') + '.json'
+    fs.renameSync(file, path.join(dir, name))
+    broken = false
+    kept = name
+    // Without a folder in it the next start does not look for a game by itself either, and the
+    // window still says what happened.
+    writePrivateFile(file, JSON.stringify({ kept }))
+  }
   try {
-    const info = fs.lstatSync(file, { throwIfNoEntry: false })
+    const info = stat(file)
     if (!info) find()
-    else if (info.isFile() && info.size <= 256 * 1024) {
-      const prev = JSON.parse(fs.readFileSync(file, 'utf8'))
+    else {
+      const prev = info.isFile() && info.size <= 256 * 1024 && JSON.parse(fs.readFileSync(file, 'utf8'))
+      if (!prev || typeof prev !== 'object' || Array.isArray(prev)) throw Error()
       // A malformed shortcut must not discard a user's pause, directory,
       // locale or other unrelated preferences.
-      if (prev && typeof prev === 'object' && !Array.isArray(prev)) {
-        const { mainKey, briefKey, directory, ...rest } = prev
-        value = options(defaults, rest, platform)
-        if (isLocal(directory) && !isOtherClient(path.resolve(directory)))
-          value.directory = path.resolve(directory)
-        else {
-          value.enabled = false
-          // The game may have been installed since the last start.
-          if (directory === '') find()
-        }
-        const main = validKey(mainKey, platform) ? mainKey : defaults.mainKey
-        const brief = validKey(briefKey, platform) ? briefKey : defaults.briefKey
-        if (!main || main !== brief) Object.assign(value, { mainKey: main, briefKey: brief })
+      const { mainKey, briefKey, directory, ...rest } = prev
+      value = options(defaults, rest, platform)
+      if (isLocal(directory) && !isOtherClient(path.resolve(directory)))
+        value.directory = path.resolve(directory)
+      else {
+        value.enabled = false
+        // The game may have been installed since the last start.
+        if (directory === '') find()
       }
+      const main = validKey(mainKey, platform) ? mainKey : defaults.mainKey
+      const brief = validKey(briefKey, platform) ? briefKey : defaults.briefKey
+      if (!main || main !== brief) Object.assign(value, { mainKey: main, briefKey: brief })
+      if (/^desktop-v5-\d+\.json$/.test(prev.kept) && stat(path.join(dir, prev.kept))) kept = prev.kept
     }
   } catch {
     // Never silently watch a different installation after a failed restore.
+    broken = true
+    try {
+      setAside()
+    } catch {
+      // Another program still holds the file. The first change tries again.
+    }
   }
   return {
     get: () => ({ ...value }),
+    kept: () => kept,
     save(next) {
+      if (broken) setAside()
       writePrivateFile(file, JSON.stringify(next))
       value = { ...next }
+      kept = ''
     },
   }
 }

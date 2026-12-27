@@ -1,4 +1,4 @@
-import type { Fight, LogEvent, Metric } from './model.ts'
+import { shielder, type Fight, type LogEvent, type Metric } from './model.ts'
 import type { Roster } from './analysis.ts'
 
 export type Support = 'interrupt' | 'dispel'
@@ -24,8 +24,7 @@ export function incoming(m: Measure) {
 export function owner(r: Roster, e: LogEvent, m: Measure) {
   if (m === 'received')
     return e.kind === 'heal' && r.actors.get(e.dst)?.kind === 'player' ? e.dst : undefined
-  if (m === 'absorb')
-    return e.kind === 'absorb' && contributor(r, e.dst) ? contributor(r, e.src) : undefined
+  if (m === 'absorb') return shielder(r.actors, e) || undefined
   return e[m]
 }
 

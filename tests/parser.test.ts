@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resultName } from '../src/analysis.ts'
 import { clientCatalog } from '../src/catalog.ts'
+import { strays } from '../src/model.ts'
 import { instanceMaps, parseLog } from '../src/parser.ts'
 
 // Small synthetic v22 fragments. Keep production names, GUIDs and files out of the repository.
@@ -36,6 +37,18 @@ test('不为只有标记的毫秒重置弹出战报，保留有攻击的短战�
   assert.deepEqual(fights.map((f) => f.result), ['wipe', 'kill'])
   assert.equal(fights[0].events.length, 1)
   assert.ok(warnings.some((x) => x.includes('瞬间重置')))
+})
+
+test('开打前用的药水不随空白重置一起丢掉，算到下一次开打之前', () => {
+  const drink = '01.0008 SPELL_CAST_SUCCESS,' + member + ',' + nobody + ',17531,"特效法力药水",1'
+  const reset = ['02.0008 ' + start, '02.0018 ENCOUNTER_END,9001,"对手",1,5,0,1']
+  const real = ['04.0008 ' + start, '05.0008 ' + hit, '14.0008 ' + kill]
+  for (const between of [[], reset, [...reset, '03.0008 ' + start, '03.0018 ' + reset[1].slice(8)]]) {
+    const { fights } = parse([drink, ...between, ...real])
+    assert.equal(fights.length, 1)
+    const actor = fights[0].actors.find((a) => a.id === 'Player-1')
+    assert.deepEqual(actor?.prep, [{ t: -3, spell: 17531 }])
+  }
 })
 
 test('最后一击与死亡可晚于击杀标记，计入终点，结束后无关事件不计', () => {
@@ -73,7 +86,9 @@ test('最后一击与死亡可晚于击杀标记，计入终点，结束后无�
 })
 
 test('首领的名字和战斗名不同时，击杀后落地的最后一击也计入', () => {
-  for (const [encounter, npc] of [[3478, 260202], [3499, 253218], [3499, 261811]]) {
+  for (const [encounter, npc] of [
+    [3478, 260202], [3499, 253218], [3499, 261811], [243, 9034], [243, 9040], [548, 6907],
+  ]) {
     const unit = `Creature-0-1-1-1-${npc}-0000000001`
     const swap = (row: string) => row.replace('9001', String(encounter)).replace('Creature-1,"对手"', unit + ',"首领本人"')
     const { fights } = parse(
@@ -98,6 +113,7 @@ test('没有单位和战斗同名时，血量最高的敌人当作首领，击�
     '11.0248 UNIT_DIED,' + nobody + ',Creature-5,"男爵",0xa48,0,0',
   ])
   const [f] = fights
+  assert.equal(f.guessed, true)
   assert.deepEqual(f.actors.filter((a) => a.kind === 'boss').map((a) => a.name), ['男爵'])
   assert.deepEqual(f.events.map((e) => [e.kind, e.dst, e.t]), [
     ['damage', 'Creature-5', 1],
@@ -105,6 +121,70 @@ test('没有单位和战斗同名时，血量最高的敌人当作首领，击�
     ['damage', 'Creature-5', 10],
     ['death', 'Creature-5', 10],
   ])
+})
+
+test('没有登记的多首领战里血量相当的都算首领，没有血量采样时不猜', () => {
+  const strike = (id: string, name: string, max: number, sampled: boolean) =>
+    `SPELL_DAMAGE,${member},${id},"${name}",0xa48,0,1,"法术",4,` +
+    (sampled
+      ? `${id},0000000000000000,${max},${max},0,0,0,0,0,0,0,0,0,0,65.1,20,0,1.2,30,`
+      : '') +
+    '80,110,-1,4,0,0,0,nil,nil,nil,ST'
+  const council = (sampled: boolean) =>
+    parse([
+      '01.0008 ' + start,
+      '02.0008 ' + strike('Creature-5', '长姐', 6000, sampled),
+      '03.0008 ' + strike('Creature-6', '次姐', 5000, sampled),
+      '04.0008 ' + strike('Creature-7', '侍从', 1000, sampled),
+      '11.0008 ' + kill,
+      // Either of them may take the last blow.
+      '11.0018 ' + strike('Creature-6', '次姐', 5000, sampled),
+    ]).fights[0]
+  const f = council(true)
+  assert.equal(f.guessed, true)
+  assert.deepEqual(f.actors.map((a) => [a.name, a.kind]), [
+    ['队员,甲', 'player'], ['长姐', 'boss'], ['次姐', 'boss'], ['侍从', 'enemy'],
+  ])
+  assert.equal(f.events.filter((e) => e.damage).length, 4)
+  const blind = council(false)
+  assert.equal(blind.guessed, undefined)
+  assert.ok(blind.actors.every((a) => a.kind !== 'boss'))
+})
+
+test('没有写明主人的宠物记在「未归属宠物」名下，带本人标记的归记录者，团外的不算', () => {
+  const bite = (id: string, flags: string) =>
+    `SWING_DAMAGE,${id},"宠物",${flags},0,${foe},40,40,-1,1,0,0,0,nil,nil,nil`
+  const totem = 'Creature-0-1-1-1-2630-1'
+  const log = (...rows: string[]) =>
+    parse(['01.0008 ' + start, '02.0008 ' + hit, ...rows, '11.0008 ' + kill])
+  const { fights, warnings } = log(
+    '03.0008 ' + bite('Pet-1', '0x1114'),
+    '04.0008 ' + bite('Pet-2', '0x1112'),
+    '05.0008 ' + bite('Pet-3', '0x1111'),
+    '06.0008 ' + bite(totem, '0x2114'),
+    '07.0008 ' + bite('Pet-4', '0x1118'),
+    '07.5008 SPELL_SUMMON,' + member + ',Pet-5,"宠物",0x1114,0,9,"召唤",1',
+    '08.0008 ' + bite('Pet-5', '0x1114'),
+  )
+  const [f] = fights
+  assert.deepEqual(
+    f.events.filter((e) => e.kind === 'damage').map((e) => [e.src, e.damage]),
+    [
+      ['Player-1', 'Player-1'], ['Pet-1', strays], ['Pet-2', strays], ['Pet-3', 'Player-1'],
+      [totem, strays], ['Pet-4', undefined], ['Pet-5', 'Player-1'],
+    ],
+  )
+  assert.deepEqual(f.actors.at(-1), { id: strays, name: '未归属宠物', kind: 'pet', samples: [] })
+  assert.ok(warnings.some((x) => x.includes('未归属宠物')))
+  // With two characters marked as the recorder, neither of them owns the pet for certain.
+  const twice = log(
+    '03.0008 ' + hit.replace('Player-1,"队员,甲"', 'Player-2,"队员,乙"'),
+    '05.0008 ' + bite('Pet-3', '0x1111'),
+  )
+  assert.equal(twice.fights[0].events.at(-1)!.damage, strays)
+  const tidy = log('05.0008 ' + bite('Pet-3', '0x1111'))
+  assert.ok(tidy.fights[0].actors.every((a) => a.id !== strays))
+  assert.deepEqual(tidy.warnings, [])
 })
 
 test('毫秒后面的时区写法各地不同，都能读，结果相同', () => {

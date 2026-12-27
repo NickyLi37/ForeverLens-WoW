@@ -1,5 +1,4 @@
-/* Ability chips and record tab icons that override review.css and are overridden by
-   auras.css on the same elements. */
+/* Ability chips that override review.css and are overridden by auras.css on the same elements. */
 /* Shared icon geometry. Native textures retain their color in both themes. */
 .fl-ability {
   display: inline-grid;
@@ -49,10 +48,6 @@ span.fl-ability svg {
 .is-rowname small[data-kind='buff'] {
   color: var(--green);
 }
-.record-tabs .aura svg,
-.pr-tabs button.pr-auras svg {
-  color: light-dark(#744ebe, #c6a6fe);
-}
 .fl-kind button {
   padding: 0 var(--space-6);
   gap: var(--space-3);
@@ -76,15 +71,36 @@ span.fl-ability svg {
   border-bottom: 1px solid var(--hair);
   text-align: left;
 }
-@media (max-width: 1190px) {
-  .record-tabs button {
-    padding: 0 var(--space-2);
-    gap: var(--space-2);
-  }
+
+/* The choice before a button that writes members to a file or the clipboard. */
+.keep-names {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-5);
+  font-size: var(--type-13);
 }
-@media (max-width: 720px) {
-  .record-tabs button {
-    min-height: 36px;
-    font-size: 12px;
-  }
+.keep-names label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 28px;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+.keep-names input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+.keep-names small {
+  color: var(--gold);
+  font-size: var(--type-12);
+}
+.lo-head > .keep-names {
+  margin-left: auto;
+}
+.keep-names + .lo-copy {
+  margin-left: 0;
 }

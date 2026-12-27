@@ -1,0 +1,553 @@
+/* 断疗排查: the lists on the left, the picked stretch on the right. */
+.hc {
+  --ct-label: 204px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.hc-side,
+.hc-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.hc-side {
+  flex: 0 0 clamp(360px, 34.6%, 440px);
+}
+.hc-main {
+  flex: 1 1 500px;
+}
+/* The last card of either column ends on the edge of the other. */
+.hc-side > :last-child,
+.hc-main > :last-child {
+  flex: 1 0 auto;
+}
+/* A list with more rows than it shows gets the room that is left before an empty ground does. */
+.hc-side > .is-long {
+  flex: 1 0 auto;
+}
+.hc-side > .is-long + :not(.is-long) {
+  flex-grow: 0;
+}
+.hc-side .ct-head {
+  padding-inline: var(--space-8);
+}
+.hc-side > .ct-card {
+  display: flex;
+  flex-direction: column;
+}
+.hc-side .ct-rows {
+  margin: 0 var(--space-4) var(--space-4);
+}
+.hc-side .is-long .ct-rows {
+  flex: 1 1 0;
+}
+.hc-side .ct-table :is(th, td):first-child {
+  padding-left: var(--space-4);
+}
+.hc-gaps tbody :is(th, td) {
+  height: 36px;
+}
+.hc-gaps th:nth-child(1) {
+  width: 34%;
+}
+.hc-gaps th:nth-child(2) {
+  width: 26%;
+}
+.hc-gaps th:nth-child(3) {
+  width: 19%;
+}
+.hc-gaps th:nth-child(4) {
+  width: 21%;
+}
+.hc-gaps.is-blind th:nth-child(3) {
+  width: 16%;
+}
+.hc-gaps.is-blind th:nth-child(4) {
+  width: 24%;
+}
+.hc-gaps :is(th, td):nth-child(n + 3) {
+  text-align: right;
+}
+.hc-gaps td {
+  color: var(--secondary);
+}
+.hc-gaps td b {
+  font-weight: var(--strong);
+  color: var(--text);
+}
+.hc-gaps .ct-who > img {
+  width: 20px;
+  height: 20px;
+}
+.hc-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.hc-who > small {
+  flex: none;
+  font-size: var(--type-11);
+}
+.hc-who > svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--red);
+}
+.hc-low {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 66px;
+  justify-content: flex-end;
+}
+.hc-low > i {
+  overflow: hidden;
+  width: 28px;
+  height: 6px;
+  margin-right: auto;
+  background: var(--veil);
+  border-radius: 3px;
+}
+.hc-low i i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  border-radius: 3px;
+}
+.hc-low.is-red i i {
+  background: var(--red);
+}
+.hc-taken {
+  color: var(--text);
+}
+.hc-blind {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0 var(--space-8) var(--space-5);
+}
+.hc-blind p {
+  margin-bottom: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  font-size: var(--type-12);
+  background: var(--ground);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.hc-blind > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.hc-blind svg {
+  width: 13px;
+  height: 13px;
+  color: var(--gold);
+}
+.hc-blind > small {
+  padding-left: 19px;
+  line-height: 1.5;
+}
+.hc-clear {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-1) var(--space-8) var(--space-9);
+}
+.hc-clear p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  font-size: var(--type-14);
+}
+.hc-clear p svg {
+  width: 28px;
+  height: 28px;
+  padding: 7px;
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  border-radius: 50%;
+  stroke-width: 2.6;
+}
+.hc-clear .hc-facts {
+  gap: var(--space-5) var(--space-14);
+  padding: 0;
+  box-shadow: none;
+}
+/* Nothing to choose from: a strip over the lowest moment instead of an empty column beside it. */
+.hc.is-clear {
+  --ct-label: 204px;
+  flex-direction: column;
+}
+.is-clear > .hc-side,
+.is-clear > .hc-main {
+  flex: none;
+}
+.is-clear .hc-clear {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6) var(--space-16);
+  padding-bottom: var(--space-8);
+}
+.is-clear .ct-replay {
+  margin-left: auto;
+}
+
+.hc-fell tbody :is(th, td) {
+  height: 30px;
+}
+.hc-fell th:nth-child(1) {
+  overflow: visible;
+  width: 48px;
+}
+.hc-fell th:nth-child(n + 3) {
+  width: 64px;
+}
+.hc-fell th:nth-last-child(2) {
+  width: 76px;
+}
+.hc-fell th:nth-last-child(1) {
+  width: 57px;
+}
+.hc-fell :is(th, td):nth-child(n + 3) {
+  text-align: right;
+}
+.hc-fell tbody > tr > * {
+  color: var(--secondary);
+}
+.hc-fell tbody .is-main {
+  color: var(--text);
+}
+.hc-fell tbody .is-muted {
+  color: var(--muted);
+}
+.hc-fell tbody .is-red {
+  color: var(--red);
+}
+.hc-hit {
+  display: flex;
+  gap: var(--space-5);
+  margin: var(--space-1) var(--space-8) var(--space-8);
+  padding: var(--space-5) var(--space-6);
+  background: var(--ground);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.hc-hit .fl-ability {
+  flex: none;
+  border-radius: var(--radius-xs);
+}
+.hc-hit b {
+  font-weight: 400;
+  color: var(--red);
+}
+.hc-hit small {
+  display: block;
+  margin-top: 3px;
+  line-height: 1.45;
+}
+
+/* ---- what happened ---- */
+.hc-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5) var(--space-6);
+  padding: var(--space-7) var(--space-9) var(--space-6);
+}
+.hc-verdict > div {
+  flex: 1 1 300px;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.hc-verdict h3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--type-16);
+  font-weight: var(--strong);
+}
+.hc-verdict .ct-who > img {
+  width: 21px;
+  height: 21px;
+}
+.hc-verdict p {
+  color: var(--secondary);
+  line-height: 1.45;
+}
+.hc-seal {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  border-radius: var(--radius-sm);
+}
+.hc-seal svg {
+  width: 18px;
+  height: 18px;
+}
+.hc-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.hc-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6) var(--space-16);
+  padding: var(--space-6) var(--space-9) var(--space-7);
+  box-shadow: inset 0 1px var(--hair);
+}
+.hc-facts > div {
+  display: grid;
+  gap: var(--space-1);
+}
+.hc-facts > div > b {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: var(--type-16);
+  font-weight: var(--heavy);
+  white-space: nowrap;
+}
+.hc-facts b small {
+  font-weight: 400;
+}
+.hc-facts b svg {
+  align-self: center;
+  width: 13px;
+  height: 13px;
+  margin: 0 -1px;
+  stroke-width: 2.6;
+}
+
+/* ---- the part of the fight ---- */
+.ct-head.hc-part {
+  min-height: 44px;
+  margin: calc(-1 * var(--space-7)) calc(-1 * var(--space-4)) 0 0;
+  padding: 0;
+}
+.hc-scale {
+  position: relative;
+  align-self: stretch;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: var(--space-1);
+}
+.hc-scale small {
+  font-size: var(--type-11);
+  color: var(--faint);
+}
+.hc-scale i {
+  position: absolute;
+  right: 0;
+  font-size: var(--type-11);
+  line-height: 14px;
+  color: var(--faint);
+}
+.hc-scale .is-set {
+  color: var(--secondary);
+}
+.hc-band {
+  position: absolute;
+  top: 0;
+  padding: 3px var(--space-3);
+  overflow: hidden;
+  font-size: var(--type-11);
+  white-space: nowrap;
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 13%, transparent);
+  border: solid color-mix(in srgb, var(--red) 55%, transparent);
+  border-width: 0 1px;
+}
+.ct svg .hc-line {
+  fill: none;
+  stroke: var(--edge);
+  stroke-dasharray: 3 3;
+}
+.ct svg .hc-health {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.ct svg .hc-hits {
+  fill: var(--red);
+}
+.hc-hardest {
+  position: absolute;
+  bottom: 3px;
+  font-size: var(--type-11);
+  white-space: nowrap;
+  color: var(--muted);
+}
+.hc-hardest b {
+  font-weight: 400;
+  color: var(--red);
+}
+.hc-healer {
+  min-width: 0;
+  min-height: 24px;
+}
+.hc-healer:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ct-label > .hc-healer + small:not(.is-count) {
+  font-size: var(--type-11);
+  color: var(--faint);
+}
+.ct-label > .is-count {
+  color: var(--muted);
+}
+.hc-skull {
+  position: absolute;
+  top: 7px;
+  width: 12px;
+  height: 12px;
+  color: var(--red);
+  background: var(--panel);
+  border-radius: var(--radius-xs);
+}
+.ct-legend .hc-band {
+  height: 12px;
+  padding: 0;
+}
+.hc-during {
+  margin-top: var(--space-6);
+  padding: 0 var(--space-2) var(--space-2);
+  background: var(--ground);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.hc-during > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 38px;
+  padding: 0 var(--space-4);
+}
+.hc-during h4 {
+  font-size: var(--type-13);
+  font-weight: var(--strong);
+}
+.hc-during > div > small > b {
+  font-weight: 400;
+}
+/* Twelve rows and a half: a row that is cut says that the list goes on. */
+.hc-scroll {
+  overflow: auto;
+  max-height: 401px;
+}
+.hc-heals {
+  min-width: 480px;
+}
+.hc-heals thead th {
+  height: 26px;
+  background: var(--ground);
+}
+.hc-heals tbody :is(th, td) {
+  height: 30px;
+}
+.hc-heals th:nth-child(1) {
+  width: 14%;
+}
+.hc-heals th:nth-child(2) {
+  width: 28%;
+}
+.hc-heals th:nth-child(3) {
+  width: 22%;
+}
+.hc-heals th:nth-child(4) {
+  width: 24%;
+}
+.hc-heals th:nth-child(5) {
+  width: 12%;
+}
+.hc-heals :is(th, td):nth-child(5) {
+  text-align: right;
+}
+.hc-fallen {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-12);
+  color: var(--red);
+}
+.hc-fallen svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* The smallest window: only the names may give way, and the heads of the columns before them. */
+@container ct (max-width: 1000px) {
+  .hc {
+    --ct-label: 184px;
+  }
+  .hc-gaps th:nth-child(1) {
+    width: auto;
+  }
+  .hc-gaps th:nth-child(2) {
+    width: 88px;
+  }
+  .hc-gaps th:nth-child(3) {
+    width: 54px;
+  }
+  .hc-gaps th:nth-child(4) {
+    width: 80px;
+  }
+  .hc-fell thead th {
+    height: 38px;
+    line-height: 1.25;
+    white-space: normal;
+    word-break: keep-all;
+  }
+  .hc-fell th:nth-child(n + 3) {
+    width: 46px;
+  }
+  .hc-fell th:nth-last-child(2) {
+    width: 66px;
+  }
+  .hc-fell th:nth-last-child(1) {
+    width: 52px;
+  }
+  .hc-heals th:nth-child(1) {
+    width: 62px;
+  }
+  .hc-heals th:nth-child(2) {
+    width: auto;
+  }
+  .hc-heals th:nth-child(3) {
+    width: 126px;
+  }
+  .hc-heals th:nth-child(4) {
+    width: 108px;
+  }
+  .hc-heals th:nth-child(5) {
+    width: 60px;
+  }
+  /* 'Cut short' */
+  :lang(en) .hc-heals th:nth-child(5) {
+    width: 74px;
+  }
+}
+/* With no room beside each other the lists stand in a row over the picked stretch. */
+@container ct (max-width: 875px) {
+  .hc-side {
+    flex: 1 1 100%;
+    flex-flow: row wrap;
+  }
+  .hc-side > .ct-card {
+    flex: 1 1 340px;
+  }
+}

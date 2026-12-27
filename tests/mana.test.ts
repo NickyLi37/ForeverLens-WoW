@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
-import { roster } from '../src/analysis.ts'
+import { clock, roster } from '../src/analysis.ts'
 import { foldPulls, preferable } from '../src/attempts.ts'
 import { briefData } from '../src/brief.ts'
 import { combineFiles } from '../src/feed.ts'
 import { preferences } from '../src/locale.ts'
+import { findEvents, manaAsEvents } from '../src/finder.ts'
 import { manaName, manaRanking, manaReport, manaTable, manaTransfer } from '../src/mana.ts'
-import { manaMarkers, manaSeries } from '../src/manaCurve.ts'
+import { manaTerms, type ManaTerm } from '../src/manaTerms.ts'
 import type { Actor, Fight, LogEvent } from '../src/model.ts'
 import { withoutNames } from '../src/nameless.ts'
 import { parseLog } from '../src/parser.ts'
@@ -152,83 +154,166 @@ test('激活、蓝龙只单列观察窗口与精神估算，期间喝药不归�
   assert.equal(report.sources.length, 1)
   const table = manaTable(roster(f, true), report)
   assert.equal(table.length, 4)
-  assert.deepEqual(table[2].slice(3), ['', '', '', 1, 20, 0, 3000, 3375, '', '', ''])
+  assert.deepEqual(table[2].slice(3), ['', '', '', 1, 20, 0, undefined, 3000, 3375, undefined, '', undefined])
   assert.ok(!JSON.stringify(table).includes('Heal-Sun'))
 })
 
-test('增益窗口只累计同种资源、同上限且存活的相邻快照回升，不能再加到日志实得', () => {
-  const f = fight(aura(11, 29166), gain, aura(31, 29166, true))
+const snap = (t: number, power: number, cap = 3200, resource = 0, hp = 100) =>
+  ({ t, power, cap, resource, hp, max: 100, x: 0, y: 0, facing: 0 })
+test('增益窗口只累计同种资源、同上限且存活的相邻快照回升，不能再加到有效回蓝', () => {
+  const f = fight(aura(11, 29166), gain, aura(21.5, 29166, true))
   const actor = priest(f)
-  const snap = (t: number, power: number, cap = 3200, resource = 0, hp = 100) =>
-    ({ t, power, cap, resource, hp, max: 100, x: 0, y: 0, facing: 0 })
   actor.samples = [
-    snap(.4, 0), snap(1, 820), snap(2, 2600), snap(3, 1950), snap(4, 2013),
-    snap(5, 2500, 3300), snap(6, 3000), snap(7, 100, 3200, 3),
-    snap(8, 2000), snap(9, 0, 3200, 0, 0), snap(10, 300), snap(13, 2400), snap(21, 2700),
+    snap(.4, 0), snap(1, 820), snap(2, 2600), snap(3, 1950), snap(4, 2013), snap(7, 2413),
+    snap(7.5, 2500, 3300), snap(8, 100, 3200, 3), snap(8.5, 2000), snap(9, 0, 3200, 0, 0),
+    snap(9.5, 300), snap(10.5, 2400), snap(11, 2450), snap(12, 2700),
   ]
-  f.events.push({ t: 11, src: '', dst: who, kind: 'death', spell: '' })
+  f.events.push({ t: 10, src: '', dst: who, kind: 'death', spell: '' })
+  // A mage. The readings of a holy priest right after a death are those of the spirit.
+  actor.spec = 1482
   const report = manaReport(f)
-  assert.deepEqual(report.members[0].buffs[0].observed, { rise: 1843, unattributed: 113, seconds: 3 })
+  // 1,730 logged, then 50, 63, 400 and 50 of its own. The last interval ends after the buff.
+  assert.deepEqual(report.members[0].buffs[0].observed, { seconds: 6.5, total: 2293, rest: 563 })
   assert.equal(report.amount, 1730)
   const quick = briefData(f, [f], false, false, true, false).mana
-  assert.deepEqual(quick.rows[0].buffs[0].observed, { rise: 1843, unattributed: 113, seconds: 3 })
+  assert.deepEqual(quick.rows[0].buffs[0].observed, { seconds: 6.5, total: 2293, rest: 563 })
   assert.equal(quick.amount, 1730)
-  actor.samples = [snap(1, 3000), snap(2, 2000)]
-  assert.deepEqual(manaReport(f).members[0].buffs[0].observed, { rise: 0, unattributed: 0, seconds: 1 })
   const partial = fight(aura(11, 29166))
   priest(partial).samples = actor.samples
   assert.equal(manaReport(partial).members[0].buffs[0].observed, undefined)
 })
 
+test('法力回升总计等于有效回蓝加自然回蓝及其他，边回边耗也不会比有效回蓝小', () => {
+  const steady = (power: (t: number) => number) =>
+    Array.from({ length: 25 }, (_, i) => snap(1 + 2 * i, power(1 + 2 * i)))
+  const spent = fight(gain, effect(41, 450554, '200,0,0,3200'))
+  // Whatever came in was spent before the next sample.
+  priest(spent).samples = steady((t) => 3000 - 40 * t)
+  const [row] = manaReport(spent).members
+  assert.deepEqual([row.amount, row.observed], [1930, { seconds: 48, total: 1930, rest: 0 }])
+  const rising = fight(gain)
+  priest(rising).samples = steady((t) => 200 + 10 * t + (t >= 2 ? 1730 : 0))
+  assert.deepEqual(manaReport(rising).members[0].observed, { seconds: 48, total: 2210, rest: 480 })
+})
+
+test('采样太稀时总计和自然回蓝留空，阵亡之后不算缺采样', () => {
+  const sparse = fight(gain)
+  const actor = priest(sparse)
+  actor.samples = [snap(1, 500), snap(3, 600), snap(5, 700), snap(20, 1500), snap(40, 900)]
+  assert.deepEqual(manaReport(sparse).members[0].observed, { seconds: 4 })
+  // Up for eight of the fifty seconds.
+  sparse.events.push({ t: 8, src: '', dst: who, kind: 'death', spell: '' })
+  actor.samples = [snap(1, 500), snap(3, 600), snap(5, 700)]
+  const [row] = manaReport(sparse).members
+  assert.equal(row.alive, 8)
+  assert.deepEqual(row.observed, { seconds: 4, total: 1830, rest: 100 })
+  assert.deepEqual([row.low?.t, row.last?.t], [1, 5])
+  // Back on his feet at the first sample with health.
+  actor.samples.push(snap(12, 0, 3200, 0, 0), snap(30, 900))
+  assert.equal(manaReport(sparse).members[0].alive, 28)
+})
+
+test('神牧死后的救赎之魂不算活着：存活时间、最后采样和法力回升都停在致命一击', () => {
+  const f = fight(gain)
+  const actor = priest(f)
+  assert.equal(actor.spec, 1487)
+  f.events.push({ t: 20, loggedAt: 35, src: '', dst: who, kind: 'death', spell: '' })
+  const alive = Array.from({ length: 19 }, (_, i) => snap(1 + i, 400 + 10 * i + (i ? 1730 : 0)))
+  // The spirit has full health and full mana, and heals on.
+  const spirit = [22, 25, 28, 31, 34].map((t) => snap(t, 3200))
+  actor.samples = [...alive, ...spirit]
+  const row = () => {
+    const [m] = manaReport(f).members
+    return [m.alive, m.last?.t, m.observed]
+  }
+  const killed = [20, 19, { seconds: 18, total: 1910, rest: 180 }]
+  assert.deepEqual(row(), killed)
+  // A pull that ends before the log marks the end of the spirit.
+  delete f.events.at(-1)!.loggedAt
+  assert.deepEqual(row(), killed)
+  // Raised after it.
+  actor.samples.push(snap(40, 900), snap(42, 1000))
+  assert.deepEqual(row(), [30, 42, { seconds: 20, total: 2010, rest: 280 }])
+})
+
+test('增益有一段起止不全时，完整的几段照样统计期间回升和理论回蓝', () => {
+  const f = fight(aura(12, 29166), aura(32, 29166, true), aura(50, 29166))
+  const actor = priest(f)
+  actor.samples = Array.from({ length: 25 }, (_, i) => snap(1 + 2 * i, 100 * i))
+  const [buff] = manaReport(f).members[0].buffs
+  assert.deepEqual([buff.triggers, buff.incomplete, buff.spans.map((s) => s.cut)], [2, true, [false, true]])
+  assert.deepEqual(buff.observed, { seconds: 18, total: 900, rest: 900 })
+  assert.deepEqual(buff.estimate, [3000, 3375])
+  // The addon refuses an estimate on a buff that is marked as incomplete.
+  assert.match(manaTransfer(f, roster(f, true), manaReport(f))!, /;B,29166,激活,30\.0,2,1,-,-;/)
+})
+
+test('增益没断时被刷新：仍是一段窗口，触发多算一次，超过单次时长也不算起止不全', () => {
+  const [on, off] = [aura(11, 29166), aura(41, 29166, true)]
+  const row = (...records: string[]) => {
+    const f = fight(...records)
+    priest(f)
+    const [b] = manaReport(f).members[0].buffs
+    return [b.triggers, b.seconds, b.incomplete, b.spans.map((s) => [s.first, s.last, s.cut])]
+  }
+  const again = effect(21, 29166, 'BUFF', b, a, 'AURA_REFRESH')
+  assert.deepEqual(row(on, again, off), [2, 30, false, [[1, 31, false]]])
+  // Thirty seconds without a second cast are more than one can last. Its twenty count.
+  assert.deepEqual(row(on, off), [1, 20, true, [[1, 21, true]]])
+})
+
 const manaSnapshot = (t: number, power: number | string, resource: number | string = 0, cap = 5000) =>
   effect(t, 2061, [who, '0000000000000000', 1000, 2000, 0, 0, 0, 0, 0, 0, resource, power,
     cap, 0, 1, 2, 0, 0, 60].join(','), a, a, 'CAST_SUCCESS')
+/** Snapshots every two seconds at one level, up to the end of the pull. */
+const level = (from: number, power: number) =>
+  Array.from({ length: (60 - from) / 2 + 1 }, (_, i) => manaSnapshot(from + 2 * i, power))
 
-test('同毫秒回蓝附带其他人的蓝量时，保留受益人之前的采样并在下一段扣除实得', () => {
+test('同毫秒回蓝附带其他人的蓝量时，保留受益人之前的采样并在下一段扣除有效回蓝', () => {
   const otherSnap = [mage, '0000000000000000', 1000, 2000, 0, 0, 0, 0, 0, 0, 0, 1900,
     5000, 0, 1, 2, 0, 0, 60]
   const gain = effect(12, 20353, [...otherSnap, 59, 0, 0, 5000].join(','), b, a)
-  const f = fight(manaSnapshot(11, 1000), manaSnapshot(12, 1030), gain, manaSnapshot(13, 1089))
+  const f = fight(manaSnapshot(11, 1000), manaSnapshot(12, 1030), gain, manaSnapshot(13, 1089), ...level(14, 1089))
   assert.equal(f.mana?.[0].afterSnap, true)
-  const row = manaReport(f).members[0]
-  assert.equal(row.observed?.unattributed, 30)
-  const markers = manaMarkers(manaSeries(f, row.actor), row, 20353, false)
-  assert.equal(markers.find(m => m.gain)?.sample, undefined)
-  const updated = fight(manaSnapshot(11, 1000), manaSnapshot(12, 1030), gain, manaSnapshot(12, 1089))
+  assert.equal(manaReport(f).members[0].observed?.rest, 30)
+  const updated = fight(manaSnapshot(11, 1000), manaSnapshot(12, 1030), gain, manaSnapshot(12, 1089), ...level(14, 1089))
   assert.equal(updated.mana?.[0].afterSnap, undefined)
-  assert.equal(manaReport(updated).members[0].observed?.unattributed, 30)
+  assert.equal(manaReport(updated).members[0].observed?.rest, 30)
 })
 
-test('按相邻采样扣除实际回蓝，施法抵消的部分不影响后续采样，溢出不抵扣', () => {
-  const f = fight(aura(11, 29166), aura(12, 23684), manaSnapshot(13, 1000),
+test('按相邻采样扣除有效回蓝，施法抵消的部分不影响后续采样，溢出不抵扣', () => {
+  const f = fight(aura(12.5, 29166), aura(12.8, 23684), manaSnapshot(13, 1000),
     effect(14, 17531, '1800,40,0,5000'), effect(14, 17531, '1800,40,0,5000'),
     manaSnapshot(14, 2400), manaSnapshot(14, 2500), manaSnapshot(15, 2800),
     effect(15.5, 20353, '59,0,0,5000', b), effect(15.5, 20353, '59,0,0,5000', b),
     effect(16, 450554, '0,200,0,5000'), manaSnapshot(16, 3000),
-    aura(27, 23684, true), aura(31, 29166, true), manaSnapshot(33, 3300))
+    aura(16.5, 23684, true), aura(17, 29166, true), ...level(34, 3300))
   const report = manaReport(f), row = report.members[0]
   assert.deepEqual([row.amount, row.waste], [1918, 240])
-  // The final 300 mana are a net change over an unsampled 17 seconds.
-  assert.deepEqual(row.observed, { rise: 2300, unattributed: 682, seconds: 20, acrossGaps: 300 })
+  // The last 300 mana are the net change over 18 seconds without a sample.
+  assert.deepEqual(row.observed, { seconds: 29, total: 2600, rest: 682 })
   assert.equal(row.buffs.length, 2)
   for (const buff of row.buffs)
-    assert.deepEqual(buff.observed, { rise: 2000, unattributed: 382, seconds: 3 })
+    assert.deepEqual(buff.observed, { seconds: 3, total: 2300, rest: 382 })
   const quick = briefData(f, [f], false, false, true, false)
   assert.deepEqual(quick.mana.rows[0].observed, row.observed)
   const csv = manaTable(roster(f, true), report)
   assert.ok(csv.every((line) => line.length === csv[0].length))
-  assert.deepEqual(csv.at(-1)?.slice(11), [20, 2300, 682])
-  assert.deepEqual(csv.at(-2)?.slice(11), [3, 2000, 382])
+  const cells = (row: number, ...keys: ManaTerm[]) =>
+    keys.map((key) => csv.at(row)![csv[0].indexOf(manaTerms[key][0])])
+  assert.deepEqual(cells(-1, 'during', 'total', 'rest'), ['', 2600, 682])
+  assert.deepEqual(cells(-2, 'during', 'total', 'rest'), [2300, '', 382])
   assert.equal(csv.slice(1).reduce((n, line) => n + Number(line[4]), 0), row.amount)
-  assert.doesNotMatch(manaTransfer(f, roster(f, true), report)!, /2300|,682,|,382,/)
+  assert.doesNotMatch(manaTransfer(f, roster(f, true), report)!, /2600|2300|,682,|,382,/)
 })
 
-test('仅有蓝条回升也能查看记录者，不进入实得或旧版导入格式', () => {
-  const f = fight(manaSnapshot(11, 0), manaSnapshot(12, 305))
+test('仅有蓝量采样也能查看记录者，不进入有效回蓝或插件导入格式', () => {
+  const f = fight(manaSnapshot(11, 0), manaSnapshot(12, 305), manaSnapshot(13, 305))
+  f.events.push({ t: 3.5, kind: 'death', src: '', dst: who, spell: '' })
   const report = manaReport(f)
   assert.equal(report.amount, 0)
   assert.equal(report.sources.length, 0)
-  assert.deepEqual(report.members[0].observed, { rise: 305, unattributed: 305, seconds: 1 })
+  assert.deepEqual(report.members[0].observed, { seconds: 2, total: 305, rest: 305 })
   assert.equal(manaTransfer(f, roster(f, true), report), undefined)
   const mixed = fight(manaSnapshot(11, 0), manaSnapshot(12, 305), effect(14, 20353, '59,0,0,5000', b, b))
   const other = manaReport(mixed)
@@ -243,10 +328,10 @@ test('空蓝量字段、变形、上限变化和死亡不算回升，区间外�
   const f = fight(manaSnapshot(11, 900), manaSnapshot(12, ''), manaSnapshot(13, 2000, ''),
     manaSnapshot(14, 3000), manaSnapshot(15, 100, 3), manaSnapshot(16, 4500),
     manaSnapshot(17, 4700, 0, 6000), manaSnapshot(18, 1500),
-    effect(19, 20353, '59,0,0,5000'), manaSnapshot(19, 2000), manaSnapshot(20, 2030))
+    effect(19, 20353, '59,0,0,5000'), manaSnapshot(19, 2000), ...level(20, 2030))
   f.events.push({ t: 8.5, kind: 'death', src: '', dst: who, spell: '' })
   const report = manaReport(f)
-  assert.deepEqual(report.members[0].observed, { rise: 30, unattributed: 30, seconds: 1 })
+  assert.deepEqual(report.members[0].observed, { seconds: 41, total: 89, rest: 30 })
   assert.equal(report.amount, 59)
 })
 
@@ -291,6 +376,47 @@ test('剪贴板只含一场汇总，保护匿名名、剔除控制字符，过�
   assert.equal(manaTransfer(f, r, { ...report, members }), undefined)
   assert.equal(manaTransfer(f, r, { ...report, members: Array(41).fill(report.members[0]) }), undefined)
   assert.equal(manaTransfer(f, r, manaReport(fight())), undefined)
+})
+
+test('复制到插件的时长与桌面显示的一致，不四舍五入', () => {
+  const f = { ...fight(gain), duration: 95.968 }
+  const payload = manaTransfer(f, roster(f, true), manaReport(f))!
+  assert.equal(clock(f.duration), '01:35')
+  assert.equal(payload.split(',')[3], '95')
+})
+
+test('CSV 表头与页面同名，切换语言后一起切换', () => {
+  const f = fight(gain, aura(20, 29166), aura(40, 29166, true))
+  const [head] = manaTable(roster(f, true), manaReport(f))
+  const shared = ['count', 'gained', 'waste', 'during', 'total', 'rest'] as const
+  for (const key of shared) assert.ok(head.includes(manaTerms[key][0]), key)
+  preferences('en', false)
+  try {
+    const [english] = manaTable(roster(f, true), manaReport(f))
+    for (const key of shared) assert.ok(english.includes(manaTerms[key][1]), key)
+    assert.doesNotMatch(english.join(), /[\u3400-\u9fff]/)
+    preferences('zh-TW', false)
+    assert.ok(manaTable(roster(f, true), manaReport(f))[0].includes('自然回藍及其他'))
+  } finally { preferences('zh-CN', false) }
+})
+
+test('桌面端的代码和词表里不再有回蓝数字的旧叫法', () => {
+  const old = /实际回蓝|日志回蓝|日志实得|实得|蓝条回升|蓝条累计|累计回升|未归因|回蓝排行|Logged gains|Mana gained|Total observed rises/
+  const src = new URL('../src/', import.meta.url)
+  const files = readdirSync(src).filter((name) => /\.tsx?$/.test(name) || name === 'en.json')
+  assert.ok(files.length > 100)
+  assert.deepEqual(files.filter((name) => old.test(readFileSync(new URL(name, src), 'utf8'))), [])
+})
+
+test('两种法力合剂与插件同名，自己吃下的回蓝重复写入时检索和回蓝页都只算一次', () => {
+  assert.equal(manaName({ id: 21395, name: '恢复法力' }), '特效法力合剂')
+  assert.equal(manaName({ id: 21396, name: '恢复法力' }), '超强法力合剂')
+  const f = fight(gain, gain, effect(14, 15701, '430,0,0,3200'), effect(14, 15701, '430,0,0,3200'))
+  assert.equal(f.mana?.length, 4)
+  const found = findEvents(f, roster(f, false), { kind: 'mana' })
+  assert.equal(found.length, 2)
+  assert.equal(found.reduce((n, e) => n + (e.amount ?? 0), 0), manaReport(f).amount)
+  assert.equal(manaAsEvents(f).length, 2)
 })
 
 test('重新导入升级旧战报，隐藏姓名导出后来源与成员仍对应', () => {

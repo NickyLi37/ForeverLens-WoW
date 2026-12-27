@@ -26,3 +26,26 @@ function F.instFor(s)
         if inside and map and map~=229 then return F.zones[tostring(map)] end
     end
 end
+
+-- How far tonight's raid is in an instance: the boss that is ahead, the one it pulled last, and
+-- when each boss fell. After a kill the next one that still stands is ahead. What fell on another
+-- evening of the same lockout is not known.
+function F.standing(zone)
+    local list, tonight = F.pulls.tonight()
+    local last, fell = nil, {}
+    for _, r in ipairs(tonight and list or {}) do
+        local boss = F.encounters[r.encounter]
+        if boss and boss.number then
+            if boss.zone == zone then last = boss end
+            if r.result == "kill" then fell[boss] = r.at or "" end
+        end
+    end
+    local ahead, count = last or zone.guide[1], #zone.guide
+    if fell[ahead] then
+        for i = ahead.number, ahead.number+count-2 do
+            local boss = zone.guide[i%count+1]
+            if not fell[boss] then ahead = boss; break end
+        end
+    end
+    return ahead, last, fell
+end

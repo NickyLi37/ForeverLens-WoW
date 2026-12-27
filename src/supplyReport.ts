@@ -1,7 +1,7 @@
-import { currentLocale } from './locale.ts'
+import { currentLocale, t } from './locale.ts'
 import { traditional } from './traditional.ts'
 import { spellLabels } from './spellLabels.ts'
-import { fmt, type Roster } from './analysis.ts'
+import { fightName, fmt, type Roster } from './analysis.ts'
 import type { Query } from './finder.ts'
 import type { Fight } from './model.ts'
 import {
@@ -14,6 +14,8 @@ import {
 } from './supplyCatalog.ts'
 import {
   buffEvidence,
+  kindsOf,
+  openingCount,
   openingRoster,
   teamSupplies,
   timeLabel,
@@ -44,6 +46,15 @@ function resourceName(power: number | undefined, en: boolean) {
     3: ['能量', 'Energy'],
   }
   return names[power ?? -1]?.[+en] ?? (en ? 'Resource' : '资源')
+}
+/** What the raid had on at the pull, as one line for the chat. It counts and names nobody. */
+export function prepLine(f: Fight, rows: MemberSupplies[], en: boolean) {
+  const counts = kindsOf(f, rows).flatMap((kind) => {
+    const known = kind === 'team' ? [] : openingRoster(rows, kind)
+    return known.length ? [`${supplyKinds[kind][+en]} ${openingCount(known, kind)}/${known.length}`] : []
+  })
+  if (!counts.length) return ''
+  return t(fightName(f, en)) + (en ? ' at the pull: ' : ' 开战准备：') + counts.join(en ? ', ' : ' · ')
 }
 export function caption(u: ItemUse, en: boolean) {
   const effects: string[] = []

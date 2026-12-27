@@ -232,6 +232,76 @@ test('还没有日志目录时每次启动都再找一次游戏，选过的目�
   assert.equal(detect.mock.callCount(), 2)
 })
 
+test('读不出的设置改名留下，说到重新设置为止，期间不自己去找游戏', (t) => {
+  const { logs } = mock(temp(t))
+  const good = JSON.stringify({ directory: logs, enabled: true, manaPop: true, locale: 'en' })
+  const detect = t.mock.fn(() => logs)
+  for (const damaged of [good.slice(0, -9), good + ' '.repeat(256 * 1024), 'null', '[]', '', 'a folder']) {
+    const profile = temp(t)
+    const file = path.join(profile, 'desktop-v5.json')
+    if (damaged === 'a folder') fs.mkdirSync(file)
+    else fs.writeFileSync(file, damaged)
+    const open = () => settings(profile, false, 'win32', detect)
+    const first = open()
+    const name = first.kept()
+    assert.match(name, /^desktop-v5-\d{17}\.json$/)
+    if (damaged !== 'a folder') assert.equal(fs.readFileSync(path.join(profile, name), 'utf8'), damaged)
+    const { directory, enabled, manaPop } = first.get()
+    assert.deepEqual([directory, enabled, manaPop], ['', false, false])
+    // Nothing was set yet, so the next start says it again.
+    const next = open()
+    assert.deepEqual([next.kept(), next.get().directory], [name, ''])
+    next.save({ ...next.get(), directory: logs, enabled: true })
+    assert.equal(next.kept(), '')
+    const last = open()
+    assert.deepEqual([last.kept(), last.get().directory], ['', logs])
+    assert.deepEqual(fs.readdirSync(profile).sort(), [name, 'desktop-v5.json'].sort())
+  }
+  assert.equal(detect.mock.callCount(), 0)
+  // Good settings and a first start have nothing to tell.
+  const profile = temp(t)
+  assert.equal(settings(profile, false, 'win32', detect).kept(), '')
+  fs.writeFileSync(path.join(profile, 'desktop-v5.json'), good)
+  assert.equal(settings(profile, false, 'win32', detect).kept(), '')
+})
+
+test('坏掉的设置文件还被占用时先不动，也不会被新设置盖掉', (t) => {
+  const profile = temp(t)
+  const file = path.join(profile, 'desktop-v5.json')
+  fs.writeFileSync(file, '{"directory"')
+  const busy = t.mock.method(fs, 'renameSync', () => {
+    throw Object.assign(Error('in use'), { code: 'EBUSY' })
+  })
+  const s = settings(profile, false, 'win32', () => '')
+  assert.equal(s.kept(), '')
+  assert.throws(() => s.save({ ...s.get(), locale: 'en' }), { code: 'EBUSY' })
+  assert.deepEqual(fs.readdirSync(profile), ['desktop-v5.json'])
+  assert.equal(fs.readFileSync(file, 'utf8'), '{"directory"')
+  busy.mock.restore()
+  s.save({ ...s.get(), locale: 'en' })
+  const [damaged] = fs.readdirSync(profile).filter((x) => x !== 'desktop-v5.json')
+  assert.equal(fs.readFileSync(path.join(profile, damaged), 'utf8'), '{"directory"')
+  assert.equal(settings(profile, false, 'win32', () => '').get().locale, 'en')
+})
+
+test('选到的 Logs 是链接时让人直接选它指向的文件夹，那个文件夹确实选得了', (t) => {
+  const { client, logs } = mock(temp(t))
+  const elsewhere = path.join(temp(t), 'Logs')
+  fs.renameSync(logs, elsewhere)
+  fs.symlinkSync(elsewhere, logs, 'junction')
+  for (const folder of [path.dirname(client), client, logs])
+    assert.throws(() => logsWithin(folder), /链接.*选它指向的那个文件夹.* \/ .*link.*Pick the folder it points to/)
+  assert.equal(detectDirectory([logs]), '')
+  assert.equal(logsWithin(elsewhere), elsewhere)
+  const renamed = path.join(path.dirname(elsewhere), 'My raids')
+  fs.renameSync(elsewhere, renamed)
+  fs.writeFileSync(path.join(renamed, 'WoWCombatLog.txt'), '')
+  assert.equal(logsWithin(renamed), renamed)
+  fs.unlinkSync(logs)
+  assert.equal(logsWithin(client), logs)
+  assert.throws(() => logsWithin(temp(t)), /这里没有无限服/)
+})
+
 test('插件安装只写固定文件，检测版本与改动，永不覆盖用户的同名插件', (t) => {
   const { logs, target } = mock(temp(t))
   const version = require('../package.json').addonVersion
@@ -252,7 +322,7 @@ test('插件安装只写固定文件，检测版本与改动，永不覆盖用�
   assert.throws(() => kit.install(logs, bundle))
   assert.equal(fs.readFileSync(file, 'utf8'), '-- my changes')
   fs.unlinkSync(file)
-  assert.equal(kit.status(logs, bundle).state, 'different')
+  assert.equal(kit.status(logs, bundle).state, 'incomplete')
   const toc = path.join(target, 'ForeverLens.toc')
   fs.writeFileSync(toc, '## Version: 0.5.0\nCore.lua\nPanel.lua\n')
   assert.deepEqual(kit.status(logs, bundle), {
@@ -279,10 +349,11 @@ test('已装插件只容许文本换行差异，其余内容、图片及版本�
     const changed = Buffer.from(original)
     changed[0] ^= 1
     fs.writeFileSync(file, changed)
-    const issue = { state: 'different', version, file: name }
-    assert.deepEqual(kit.status(logs, bundle), issue)
+    assert.deepEqual(kit.status(logs, bundle), { state: 'different', version, file: name })
     fs.unlinkSync(file)
-    assert.deepEqual(kit.status(logs, bundle), name.endsWith('.toc') ? { ...issue, version: '' } : issue)
+    assert.deepEqual(kit.status(logs, bundle), {
+      state: 'incomplete', version, gaps: ['ForeverLens/' + name],
+    })
     fs.writeFileSync(file, original)
   }
   assert.deepEqual(kit.status(logs, bundle), ok)
@@ -484,27 +555,58 @@ test('回滚遇占用时指出实际备份，不建议删除可能包含玩家�
     assert.equal(after[name.replace('AddOns/ForeverLens/', 'ForeverLens-0.9.9/')], text, name)
 })
 
-test('同版本单目录测试版可迁移到三目录，但不把自定义 TOC 当旧版', (t) => {
-  const { target, logs, int } = installedVersion(t, '1.5.1')
-  const version = kit.readPayload(bundle).version
-  const toc = path.join(target, 'ForeverLens.toc')
-  const old = fs.readFileSync(path.join(bundle, 'ForeverLens.toc'), 'utf8')
-    .replace('## Version: ' + version, '## Version: 1.5.1')
-    .replace('ManaGear.lua', ['Guides', 'Loot', 'Odds', 'BestData', 'ItemTips', 'TalentData',
-      'GearCN', 'GearTW', 'GearEN'].map((s) => s + '.lua').join('\n'))
-    .replace(/ItemCache\.lua\r?\n/, '')
-    .replace('Menus.lua', 'Drops.lua\nTactics.lua\nJournal.lua\nBest.lua\nMenus.lua')
-  if (version === '1.5.1') {
-    fs.writeFileSync(toc, old + '\nMine.lua\n')
-    assert.equal(kit.status(logs, bundle).state, 'different')
-    assert.throws(() => kit.update(logs, bundle), /No addon to update/)
-  }
-  fs.writeFileSync(toc, old)
-  assert.deepEqual(kit.status(logs, bundle), { state: 'older', version: '1.5.1', expectedVersion: version })
-  const { backup } = kit.update(logs, bundle)
-  assert.equal(fs.readFileSync(path.join(int, backup, 'Mine/Mine.lua'), 'utf8'), '-- my own file')
-  assert.deepEqual(kit.status(logs, bundle), { state: 'current', version })
-})
+// What the two playtests of 1.5.1 loaded, whatever the addon is made of today.
+const playtests = {
+  单目录: [
+    'Locales', 'Core', 'Catalog', 'Guides', 'Loot', 'Odds', 'BestData', 'ItemTips', 'TalentData',
+    'GearCN', 'GearTW', 'GearEN', 'Directory', 'Meter', 'Review', 'Sessions', 'Sample', 'Theme',
+    'Copy', 'Widgets', 'Panel', 'Report', 'Ranking', 'PersonalMana', 'Mana', 'Actions', 'Deaths',
+    'Glance', 'Drops', 'Tactics', 'Journal', 'Best', 'Menus', 'Lab', 'Minimap', 'Controller',
+  ],
+  三目录: [
+    'Locales', 'Core', 'Catalog', 'ManaGear', 'Directory', 'Meter', 'Review', 'Sessions', 'Sample',
+    'Theme', 'Copy', 'Widgets', 'ItemCache', 'Panel', 'Report', 'Ranking', 'PersonalMana', 'Mana',
+    'Actions', 'Deaths', 'Glance', 'Menus', 'Lab', 'Minimap', 'Controller',
+  ],
+}
+for (const [name, files] of Object.entries(playtests))
+  test('版本号同为 1.5.1 的' + name + '测试版可以更新，自己加过文件的不算旧版', (t) => {
+    const { client, target, logs, int } = installedVersion(t, '1.5.1')
+    const { version } = kit.readPayload(bundle)
+    const subs = name === '三目录' ? ['ForeverLens_Journal', 'ForeverLens_BiS'] : []
+    for (const sub of subs) {
+      const folder = path.join(path.dirname(target), sub)
+      const manifest = path.join(folder, sub + '.toc')
+      fs.cpSync(path.join(path.dirname(bundle), sub), folder, { recursive: true })
+      fs.writeFileSync(manifest, fs.readFileSync(manifest, 'utf8').replace(/^## Version: .*/m, '## Version: 1.5.1'))
+      fs.writeFileSync(path.join(folder, 'my.txt'), 'mine')
+    }
+    const toc = path.join(target, 'ForeverLens.toc')
+    const old =
+      '## Interface: 16001, 16002\n## AllowLoadGameType: camelot\n## Version: 1.5.1\n\n' +
+      files.map((file) => file + '.lua\n').join('')
+    if (version === '1.5.1')
+      for (const own of [old + 'Mine.lua\n', old.replace('Core.lua\n', 'Core.lua\nMine.lua\n'), old.replace('Lab.lua\n', '')]) {
+        fs.writeFileSync(toc, own)
+        const before = contents(client)
+        assert.equal(kit.status(logs, bundle).state, 'different')
+        assert.throws(() => kit.update(logs, bundle), /No addon to update/)
+        assert.deepEqual(contents(client), before)
+      }
+    fs.writeFileSync(toc, old)
+    assert.deepEqual(kit.status(logs, bundle), { state: 'older', version: '1.5.1', expectedVersion: version })
+    const before = contents(path.dirname(target))
+    assert.equal(kit.update(logs, bundle).backup, 'ForeverLens-1.5.1')
+    assert.deepEqual(kit.status(logs, bundle), { state: 'current', version })
+    // Every folder is kept as it was, with what the player has put into it.
+    assert.deepEqual(
+      fs.readdirSync(int).sort(),
+      ['AddOns', 'ForeverLens', ...subs].map((x) => (x === 'AddOns' ? x : x + '-1.5.1')).sort(),
+    )
+    for (const folder of ['ForeverLens', ...subs])
+      for (const [file, text] of Object.entries(contents(path.join(int, folder + '-1.5.1'))))
+        assert.equal(text, before[folder + '/' + file], file)
+  })
 
 test('部分安装、同名个人文件夹、目录链接和更高版本子插件不会被旧主插件带走', (t) => {
   const { client, target, logs } = installedVersion(t)
@@ -514,11 +616,9 @@ test('部分安装、同名个人文件夹、目录链接和更高版本子插�
   const toc = path.join(dest, manifest)
   const original = fs.readFileSync(path.join(path.dirname(bundle), sub, manifest), 'utf8')
   const version = kit.readPayload(bundle).version
-  const protectedFolder = () => {
+  const protectedFolder = (why: object = { file: sub + '/' + manifest }) => {
     const before = contents(client)
-    assert.deepEqual(kit.status(logs, bundle), {
-      state: 'different', version: '0.9.9', file: sub + '/' + manifest,
-    })
+    assert.deepEqual(kit.status(logs, bundle), { state: 'different', version: '0.9.9', ...why })
     assert.throws(() => kit.update(logs, bundle), /No addon to update/)
     assert.throws(() => kit.install(logs, bundle), /Existing addon preserved/)
     assert.deepEqual(contents(client), before)
@@ -526,7 +626,7 @@ test('部分安装、同名个人文件夹、目录链接和更高版本子插�
   const real = temp(t)
   fs.writeFileSync(path.join(real, 'mine.txt'), 'mine')
   fs.symlinkSync(real, dest, 'junction')
-  protectedFolder()
+  protectedFolder({ link: sub })
   fs.unlinkSync(dest)
   assert.deepEqual(contents(real), { 'mine.txt': 'mine' })
   fs.mkdirSync(dest)
@@ -541,7 +641,7 @@ test('部分安装、同名个人文件夹、目录链接和更高版本子插�
     protectedFolder()
   }
   fs.renameSync(target, path.join(client, 'safe'))
-  assert.deepEqual(kit.status(logs, bundle), { state: 'different', version: '', file: 'ForeverLens.toc' })
+  assert.deepEqual(kit.status(logs, bundle), { state: 'different', version: '', file: sub + '/' + manifest })
   assert.equal(kit.openable(logs, bundle, 'target'), dest)
   assert.throws(() => kit.install(logs, bundle), /Existing addon preserved/)
 })
@@ -629,22 +729,23 @@ test('ForeverLens 或 AddOns 是链接时不更新也不安装，链接指向的
   const linked = mock(temp(t))
   fs.mkdirSync(path.dirname(linked.target), { recursive: true })
   fs.symlinkSync(real.target, linked.target, 'junction')
-  assert.deepEqual(kit.status(linked.logs, bundle), { state: 'different', version: '' })
+  assert.deepEqual(kit.status(linked.logs, bundle), { state: 'different', version: '', link: 'ForeverLens' })
   const parent = mock(temp(t))
   fs.mkdirSync(path.join(parent.client, 'Interface'))
   fs.symlinkSync(path.dirname(real.target), path.dirname(parent.target), 'junction')
-  assert.equal(kit.status(parent.logs, bundle).state, 'unavailable')
+  assert.deepEqual(kit.status(parent.logs, bundle), { state: 'unavailable', version: '', link: 'AddOns' })
   // An empty folder behind a link is not ours to fill either.
   const hollow = mock(temp(t))
   const empty = path.join(temp(t), 'empty')
   fs.mkdirSync(empty)
   fs.mkdirSync(path.dirname(hollow.target), { recursive: true })
   fs.symlinkSync(empty, hollow.target, 'junction')
-  assert.deepEqual(kit.status(hollow.logs, bundle), { state: 'different', version: '' })
+  assert.deepEqual(kit.status(hollow.logs, bundle), { state: 'different', version: '', link: 'ForeverLens' })
   for (const { client, logs } of [linked, parent, hollow]) {
     const links = contents(client)
     assert.throws(() => kit.update(logs, bundle), /No addon to update/)
     assert.throws(() => kit.install(logs, bundle))
+    assert.throws(() => kit.repair(logs, bundle), /No addon to repair/)
     assert.deepEqual(contents(client), links)
   }
   assert.deepEqual(contents(real.client), before)
@@ -660,6 +761,143 @@ test('从插件网站装的旧独立版也能直接更新', (t) => {
   assert.deepEqual(kit.status(logs, bundle), { state: 'older', version: '0.9.9', expectedVersion: version })
   assert.deepEqual(kit.update(logs, bundle), { state: 'current', version, backup: 'ForeverLens-0.9.9' })
   assert.match(fs.readFileSync(path.join(int, 'ForeverLens-0.9.9', 'Core.lua'), 'utf8'), /F\.store = true/)
+})
+
+test('同版本少了文件夹或文件时补齐，已有文件连修改时间都不变，补到一半失败就退回', (t) => {
+  const { client, logs, target } = mock(temp(t))
+  const current = kit.install(logs, bundle)
+  const { version } = current
+  const addons = path.dirname(target)
+  fs.writeFileSync(path.join(target, 'mine.txt'), 'mine')
+  const whole = contents(client)
+  const past = new Date(2020, 1, 1)
+  const age = () => {
+    for (const name of Object.keys(contents(client))) fs.utimesSync(path.join(client, name), past, past)
+  }
+  const lose = (name: string) => fs.rmSync(path.join(addons, name), { recursive: true })
+  for (const lost of [
+    ['ForeverLens_BiS'],
+    ['ForeverLens'],
+    ['ForeverLens', 'ForeverLens_Journal'],
+    ['ForeverLens/NOTICE'],
+    ['ForeverLens/ForeverLens.toc', 'ForeverLens_BiS/Best.lua'],
+    // Whole folders come first in the list, wherever they were found.
+    ['ForeverLens_Journal', 'ForeverLens/Core.lua'],
+  ]) {
+    lost.forEach(lose)
+    age()
+    const before = contents(client)
+    const gaps = { state: 'incomplete', version, gaps: lost }
+    assert.deepEqual(kit.status(logs, bundle), gaps, lost.join())
+    assert.throws(() => kit.install(logs, bundle), /Existing addon preserved/)
+    assert.throws(() => kit.update(logs, bundle), /No addon to update/)
+    const full = t.mock.method(fs, 'writeFileSync', (fd: number, data: Buffer) => {
+      fs.writeSync(fd, data.subarray(0, 5))
+      throw Error('simulated disk full')
+    })
+    assert.throws(() => kit.repair(logs, bundle), /安装未完成/)
+    full.mock.restore()
+    assert.deepEqual(contents(client), before)
+    assert.deepEqual(kit.repair(logs, bundle), current)
+    for (const name of Object.keys(before))
+      assert.equal(fs.statSync(path.join(client, name)).mtimeMs, past.getTime(), name)
+    // The player's own file went with the folder. Nothing else is missing.
+    if (lost.includes('ForeverLens')) fs.writeFileSync(path.join(target, 'mine.txt'), 'mine')
+    assert.deepEqual(contents(client), whole)
+  }
+  assert.throws(() => kit.repair(logs, bundle), /No addon to repair/)
+
+  // A changed file means another build. Filling its gaps would mix the two.
+  lose('ForeverLens_BiS')
+  fs.appendFileSync(path.join(target, 'Meter.lua'), '-- mine')
+  const mixed = contents(client)
+  assert.deepEqual(kit.status(logs, bundle), { state: 'different', version, file: 'Meter.lua' })
+  assert.throws(() => kit.repair(logs, bundle), /No addon to repair/)
+  assert.deepEqual(contents(client), mixed)
+})
+
+test('同名但不含任何插件文件的文件夹是玩家自己的，不往里补', (t) => {
+  const { client, logs, target } = mock(temp(t))
+  const { version } = kit.install(logs, bundle)
+  const sub = path.join(path.dirname(target), 'ForeverLens_BiS')
+  const own = { state: 'different', version, file: 'ForeverLens_BiS/ForeverLens_BiS.toc' }
+  for (const make of [
+    () => {
+      fs.mkdirSync(sub)
+      fs.writeFileSync(path.join(sub, 'mine.txt'), 'mine')
+    },
+    () => fs.writeFileSync(sub, 'a file'),
+  ]) {
+    fs.rmSync(sub, { recursive: true })
+    make()
+    const before = contents(client)
+    assert.deepEqual(kit.status(logs, bundle), own)
+    assert.throws(() => kit.repair(logs, bundle), /No addon to repair/)
+    assert.deepEqual(contents(client), before)
+  }
+  fs.rmSync(sub)
+  fs.rmSync(target, { recursive: true })
+  fs.writeFileSync(target, 'a file')
+  assert.deepEqual(kit.status(logs, bundle), { state: 'different', version: '', file: 'ForeverLens.toc' })
+})
+
+test('路上哪个文件夹是链接就说哪个，三个插件文件夹也一样', (t) => {
+  for (const [name, inside] of [
+    ['_forever_', ''], ['Logs', 'Logs'], ['Interface', 'Interface'], ['AddOns', 'Interface/AddOns'],
+  ]) {
+    const { client, logs } = mock(temp(t))
+    fs.mkdirSync(path.join(client, 'Interface/AddOns'), { recursive: true })
+    const real = path.join(client, inside)
+    const elsewhere = path.join(temp(t), 'elsewhere')
+    fs.renameSync(real, elsewhere)
+    fs.symlinkSync(elsewhere, real, 'junction')
+    assert.deepEqual(kit.status(logs, bundle), { state: 'unavailable', version: '', link: name })
+    assert.throws(() => kit.install(logs, bundle), /Pick the _forever_ folder/)
+  }
+  const { logs, target } = mock(temp(t))
+  const { version } = kit.install(logs, bundle)
+  for (const [name] of kit.folders) {
+    const real = path.join(path.dirname(target), name)
+    const elsewhere = path.join(temp(t), name)
+    fs.renameSync(real, elsewhere)
+    fs.symlinkSync(elsewhere, real, 'junction')
+    // The files behind it are the very same, so no file is to blame.
+    const found = { state: 'different', version: name === 'ForeverLens' ? '' : version, link: name }
+    assert.deepEqual(kit.status(logs, bundle), found)
+    // Without the link the way is free again.
+    fs.unlinkSync(real)
+    assert.equal(kit.status(logs, bundle).state, 'incomplete')
+    assert.equal(kit.repair(logs, bundle).state, 'current')
+  }
+})
+
+test('换下来的旧插件按文件夹列出并给出大小，别的文件夹和链接不算', (t) => {
+  const { client, logs, target, int } = installedVersion(t)
+  const none = { folders: [], size: 0 }
+  assert.deepEqual(kit.replaced(logs), none)
+  assert.deepEqual(kit.replaced(''), none)
+  assert.deepEqual(kit.replaced(path.join(client, '..', 'none')), none)
+  const size = (dir: string): number =>
+    Object.keys(contents(dir)).reduce((sum, name) => sum + fs.statSync(path.join(dir, name)).size, 0)
+  kit.update(logs, bundle)
+  for (const [name] of kit.folders)
+    fs.writeFileSync(path.join(path.dirname(target), name, name + '.toc'),
+      fs.readFileSync(path.join(path.dirname(bundle), name, name + '.toc'), 'utf8').replace(/^## Version: .*/m, '## Version: 0.9.9'))
+  assert.equal(kit.update(logs, bundle).backup, 'ForeverLens-0.9.9-2')
+  // Not ours: the name of another addon, no addon inside, a link, and what the player packed up.
+  for (const name of ['Other-1.0.0', 'ForeverLens-2.0.0', 'ForeverLens-old', 'ForeverLens_BiS-1.0'])
+    fs.mkdirSync(path.join(int, name))
+  fs.writeFileSync(path.join(int, 'ForeverLens-3.0.0'), 'a file')
+  fs.symlinkSync(path.join(int, 'ForeverLens-0.9.9'), path.join(int, 'ForeverLens-4.0.0'), 'junction')
+  fs.symlinkSync(int, path.join(int, 'ForeverLens-0.9.9', 'loop'), 'junction')
+  const names = [
+    'ForeverLens-0.9.9', 'ForeverLens-0.9.9-2', 'ForeverLens_BiS-0.9.9-2', 'ForeverLens_Journal-0.9.9-2',
+  ]
+  const found = kit.replaced(logs)
+  assert.deepEqual(found.folders.map((p: string) => path.basename(p)).sort(), names)
+  fs.unlinkSync(path.join(int, 'ForeverLens-0.9.9', 'loop'))
+  assert.equal(found.size, names.reduce((sum, name) => sum + size(path.join(int, name)), 0))
+  assert.ok(found.size > 30e6)
 })
 
 test('空的 ForeverLens 文件夹可以直接安装，失败时留下空文件夹', (t) => {

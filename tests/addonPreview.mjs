@@ -14,6 +14,27 @@ import { lootDetails } from '../src/lootDetails.ts'
 
 const locales = process.argv.includes('--locales')
 if (locales) process.env.FL_PREVIEW_LOCALES = 'zhCN,enUS,zhTW,deDE,frFR,esES,esMX,koKR,ptBR,ruRU'
+const fonts = '"Segoe UI","Helvetica Neue","PingFang SC","Microsoft YaHei UI",sans-serif'
+const browser = await chromium.launch({
+  ...(process.env.FL_BROWSER ? { executablePath: process.env.FL_BROWSER } : { channel: 'msedge' }),
+  headless: true,
+  // Paint every scene in software. Reusing accelerated tiles from the
+  // previous scene can change the colour of single-pixel panel borders.
+  args: ['--disable-background-networking', '--disable-gpu', '--disable-partial-raster'],
+})
+const page = await browser.newPage({
+  deviceScaleFactor: 1.5,
+  offline: true,
+  serviceWorkers: 'block',
+})
+process.env.FL_PREVIEW_WIDTHS = await page.evaluate((fonts) => {
+  const ctx = document.createElement('canvas').getContext('2d')
+  ctx.font = '500 100px ' + fonts
+  const letters = ['国', '한', '⌘', '→', '≈', '№']
+  for (const [from, to] of [[32, 126], [160, 591], [1024, 1119], [8208, 8250]])
+    for (let i = from; i <= to; i++) letters.push(String.fromCharCode(i))
+  return JSON.stringify(Object.fromEntries(letters.map((c) => [c, ctx.measureText(c).width / 100])))
+}, fonts)
 const scenes = execFileSync(process.env.PYTHON || 'python', ['tests/addon/preview.py'], {
   encoding: 'utf8',
   maxBuffer: 80 * 1024 * 1024,
@@ -126,6 +147,7 @@ async function render({ objects, assets }) {
   const byId = new Map()
   const rows = []
   const texts = []
+  const stills = []
   const issues = []
   const images = {}
   await Promise.all(
@@ -174,7 +196,9 @@ async function render({ objects, assets }) {
       h = o.h * scale
     byId.set(o.id, { scale, alpha, level, x, y })
     if (o.itemID && alpha && h > 0 && w > 0) {
-      rows.push({ id: o.itemID, x: x / innerWidth, y: y / innerHeight, w: w / innerWidth, h: h / innerHeight })
+      // Shares of the picture with its caption.
+      const wide = Math.ceil(root.w * root.scale), tall = Math.ceil(root.h * root.scale) + 34
+      rows.push({ id: o.itemID, x: x / wide, y: y / tall, w: w / wide, h: h / tall })
     }
     if ((!o.text && o.kind !== 'texture' && !o.outfit) || !alpha || w <= 0 || h <= 0) continue
     if (
@@ -192,7 +216,7 @@ async function render({ objects, assets }) {
       width: w + 'px',
       height: h + 'px',
       opacity: alpha,
-      zIndex: level * 10 + layers.indexOf(o.layer) + 1,
+      zIndex: level * 100 + layers.indexOf(o.layer) * 16 + (o.sublevel || 0) + 9,
       background: !o.fill ? 'transparent' : o.grad && !o.iconID
         ? 'linear-gradient(' + (o.grad[0] ? 'to top' : 'to right') + ',' + rgb(o.grad.slice(1, 5)) + ',' + rgb(o.grad.slice(5, 9)) + ')'
         : rgb(o.fill),
@@ -210,6 +234,7 @@ async function render({ objects, assets }) {
         color: o.color ? rgb(o.color) : 'white',
         textShadow: o.shadow ? scale + 'px ' + scale + 'px 0 rgba(0,0,0,' + o.shadow + ')' : 'none',
       })
+      if (o.selected) span.style.background = rgb(o.selected)
       box.append(span)
       // Names from the game (members, spells, items) may be cut with an ellipsis; a tooltip carries the rest.
       // The client scrolls what is typed into the search field.
@@ -235,13 +260,21 @@ async function render({ objects, assets }) {
           for (let k = 0; k < 4; k++) buf.data[at + k] *= o.grad[1 + k] + (o.grad[5 + k] - o.grad[1 + k]) * f
         }
         ctx.putImageData(buf, 0, 0)
+        // Chrome gives a half pixel at the edge to the picture and only half of it to the veil
+        // above. In the client both end on the same pixel.
+        if (((x + w) * devicePixelRatio) % 1) ctx.clearRect(canvas.width - 1, 0, 1, canvas.height)
       }
       if (o.desaturated) box.style.filter = 'grayscale(1)'
-      box.append(canvas)
+      // Chrome gives every canvas a layer of its own and then draws the boxes below it half a
+      // pixel off, which leaves a stray line under a card. A still picture has none.
+      const still = new Image()
+      still.src = canvas.toDataURL()
+      stills.push(still.decode())
+      box.append(still)
     }
     document.body.append(box)
   }
-  await document.fonts.ready
+  await Promise.all([document.fonts.ready, ...stills])
   for (const { span, w, h } of texts) {
     if (span.scrollWidth > w + 1.5 || span.scrollHeight > h + 1.5)
       issues.push([
@@ -254,33 +287,22 @@ async function render({ objects, assets }) {
   return { issues, rows }
 }
 
-const browser = await chromium.launch({
-  ...(process.env.FL_BROWSER ? { executablePath: process.env.FL_BROWSER } : { channel: 'msedge' }),
-  headless: true,
-  // Paint every scene in software. Reusing accelerated tiles from the
-  // previous scene can change the colour of single-pixel panel borders.
-  args: ['--disable-background-networking', '--disable-gpu', '--disable-partial-raster'],
-})
 try {
-  const page = await browser.newPage({
-    deviceScaleFactor: 1.5,
-    offline: true,
-    serviceWorkers: 'block',
-  })
   await page.setContent(
     '<!doctype html><html lang="zh-CN"><style>' +
-      'body{margin:0;background:#141418;font:500 13px/1.2 "Segoe UI","Helvetica Neue","PingFang SC","Microsoft YaHei UI",sans-serif}' +
-      'div{position:absolute;display:flex;align-items:center;overflow:hidden}canvas{width:100%;height:100%}' +
+      'body{margin:0;background:#141418;font:500 13px/1.2 ' + fonts + '}' +
+      'div{position:absolute;display:flex;align-items:center;overflow:hidden}img{width:100%;height:100%}' +
       'span{max-width:100%;overflow:hidden;text-overflow:ellipsis}</style><body></body></html>',
   )
   // The caption for pictures that stand alone, such as those on store pages. The glance
   // card is a third as wide as the panel, so its caption keeps to the label.
-  const label = (lang, narrow) =>
-    page.evaluate(({ lang, narrow }) => {
+  const label = (lang, width, height) =>
+    page.evaluate(({ lang, width, height }) => {
       const footer = document.createElement('footer')
-      footer.style.cssText = 'position:fixed;inset:auto 0 0;line-height:34px;padding:0 20px;background:#19191e;color:#e7e1ee;font-size:13px'
+      footer.style.cssText = 'position:absolute;top:' + height + 'px;width:' + width +
+        'px;box-sizing:border-box;line-height:34px;padding:0 20px;background:#19191e;color:#e7e1ee;font-size:13px'
       const label = lang === 'zhTW' ? '離線預覽' : lang === 'zh' ? '离线预览' : 'Offline preview'
-      footer.textContent = narrow
+      footer.textContent = width < 700
         ? 'ForeverLens   /   ' + label
         : lang === 'zhTW'
           ? 'ForeverLens   /   離線預覽 · 完整美術與示範資料，實際畫面以遊戲為準。'
@@ -289,7 +311,11 @@ try {
             : 'ForeverLens   /   Offline preview with full artwork and sample data. In-game rendering may vary.'
       document.body.append(footer)
       if (footer.offsetHeight > 34) throw Error('Preview caption wraps onto the addon')
-    }, { lang, narrow })
+    }, { lang, width, height })
+  // One view for every scene, with a strip below it for the caption. A picture taken right after
+  // a change of size can come out in repeated tiles.
+  const edge = (side) => Math.max(...scenes.map(({ objects: [root] }) => Math.ceil(root[side] * root.scale)))
+  await page.setViewportSize({ width: edge('w'), height: edge('h') + 34 })
   const issues = []
   let count = 0
   for (const { name, objects } of scenes) {
@@ -297,9 +323,7 @@ try {
     const { w, h, scale } = objects[0]
     const width = Math.ceil(w * scale)
     const height = Math.ceil(h * scale)
-    // The strip below the window is for the caption. A picture taken right after a change of
-    // size can come out in repeated tiles, so the caption does not change it.
-    await page.setViewportSize({ width, height: height + 34 })
+    const clip = { x: 0, y: 0, width, height: height + 34 }
     const assets = {}
     for (const o of objects) {
       if (o.iconID != null && asset(o.iconID)) assets[o.iconID] = asset(o.iconID)
@@ -312,11 +336,8 @@ try {
     const { issues: errors, rows } = await page.evaluate(render, { objects, assets })
     if (errors.length) issues.push({ name, errors })
     const [lang, theme, scene] = name.split('-')
-    if (listing) await label(lang, width < 700)
-    await page.screenshot({
-      path: dir + '/' + name + '.png',
-      clip: { x: 0, y: 0, width, height: height + (listing ? 34 : 0) },
-    })
+    if (listing) await label(lang, width, height)
+    await page.screenshot({ path: dir + '/' + name + '.png', clip: listing ? clip : { ...clip, height } })
     const locale = { zh: 'zh-CN', zhTW: 'zh-TW', en: 'en' }[lang]
     if (listing && locale && scene === 'loot' && theme === 'dark') {
       // Anchor the local viewer to the actual item buttons in the extracted
@@ -339,10 +360,10 @@ try {
     if (docs && theme === 'dark') {
       if (scene === 'overview')
         copyFileSync(dir + '/' + name + '.png', 'docs/screenshots/addon-' + lang + '.png')
-      const picture = { overview: scene, deaths: scene, guide: scene, loot: scene, best: scene, talents: scene }[scene]
+      const picture = { intro: 'start', evening: 'fights', personal: 'mana', deaths: scene, guide: scene, loot: scene, best: scene, talents: scene }[scene]
       if (picture) {
-        await label(lang)
-        await page.screenshot({ path: `docs/screenshots/addon-${picture}-${lang}.png` })
+        await label(lang, width, height)
+        await page.screenshot({ path: `docs/screenshots/addon-${picture}-${lang}.png`, clip })
       }
     }
     count++

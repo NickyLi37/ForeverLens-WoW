@@ -9,6 +9,7 @@ const options = [
   ['assistant', '复盘助手', 'Review assistant', Sparkles],
 ] as const
 const defaults = { guide: true, loot: true, best: true, talents: true, assistant: true }
+const none = { guide: false, loot: false, best: false, talents: false, assistant: false }
 export type Modules = typeof defaults
 const key = 'foreverlens.visibleModules'
 function read(): Modules {
@@ -40,14 +41,14 @@ export function useModulePreferences() {
 
 export function ModuleControls({ en, save }: { en: boolean; save: (values: Modules) => void }) {
   const modules = useModules()
-  const focused = !modules.guide && !modules.loot && !modules.best && !modules.talents
   const allShown = options.every(([id]) => modules[id])
+  const allHidden = options.every(([id]) => !modules[id])
   return <section className="module-options" id="module-options" tabIndex={-1} aria-labelledby="module-heading">
     <div className="ctrl-heading" id="module-heading">
       <PanelsTopLeft />{en ? 'Visible modules' : '显示模块'}
     </div>
-    <p>{en ? 'Hide tools on this device. Logs and saved reports stay intact. In WoW, you can also disable sub-addons in the AddOns menu or use /fl settings.'
-      : '只调整本机界面，保留日志和复盘数据。游戏内可在插件列表禁用子插件，或用 /fl settings 单独设置。'}</p>
+    <p>{en ? 'Hide tools on this device. Logs and saved reports stay intact. In WoW, you can also untick the sub-addons in the AddOns list or use /fl settings.'
+      : '只调整本机界面，保留日志和复盘数据。游戏内可在插件列表取消勾选子插件，或用 /fl settings 单独设置。'}</p>
     <div className="module-list">
       {options.map(([id, zh, us, Icon]) => <label key={id}>
         <Icon aria-hidden /><span>{en ? us : zh}</span>
@@ -56,10 +57,7 @@ export function ModuleControls({ en, save }: { en: boolean; save: (values: Modul
       </label>)}
     </div>
     <div className="module-presets">
-      <button
-        aria-pressed={focused}
-        onClick={() => save({ ...modules, guide: false, loot: false, best: false, talents: false })}
-      >
+      <button aria-pressed={allHidden} onClick={() => save(none)}>
         {en ? 'Reports & replay only' : '仅留战报与回放'}
       </button>
       <button aria-pressed={allShown} onClick={() => save(defaults)}>

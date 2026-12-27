@@ -78,7 +78,7 @@ try {
         assert.ok(image.startsWith('Preview-' + ['en','zh','zhTW'][lang] + '-'))
         assert.equal(await page.locator('#full').getAttribute('href'), image)
         await picture.evaluate((el) => el.decode())
-        assert.ok(await picture.evaluate((el) => el.naturalWidth === 1500 && el.naturalHeight === 903))
+        assert.ok(await picture.evaluate((el) => el.naturalWidth === 1356 && el.naturalHeight === 903))
       }
     }
   }
@@ -118,14 +118,14 @@ try {
       assert.equal(await tips.locator('h3').innerText(), item.name)
       assert.deepEqual(await tips.locator('p').allTextContents(), lootDetails(item,locale).map(
         ({text,right}) => right ? text + ' · ' + right : text))
-      // The larger portrait pushes the first row down to y=175. Measure
-      // all four edges in the addon's 1000 x 602 space, including the caption.
+      // The rows start at y=181, under the portrait. Measure all four edges
+      // in the addon's 904 x 602 space, including the caption.
       assert.ok(await button.evaluate((el,index) => {
         const r = el.getBoundingClientRect(), img = document.querySelector('#large').getBoundingClientRect()
         const column = index % 2, row = Math.floor(index / 2)
-        const sx = 1000 / img.width, sy = 602 / img.height
-        return Math.abs((r.left - img.left) * sx - (373 + column * 306)) < 2 &&
-          Math.abs((r.top - img.top) * sy - (175 + row * 34)) < 2 &&
+        const sx = 904 / img.width, sy = 602 / img.height
+        return Math.abs((r.left - img.left) * sx - (277 + column * 306)) < 2 &&
+          Math.abs((r.top - img.top) * sy - (181 + row * 34)) < 2 &&
           Math.abs(r.width * sx - 293) < 2 && Math.abs(r.height * sy - 34) < 2
       },first + i), 'Loot trigger must align with the PNG row for ' + locale + ' item ' + item.id)
       assert.ok(await tips.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))

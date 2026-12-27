@@ -11,8 +11,10 @@ import {
   instanceDirectory,
   reportLocation,
   contribution,
+  monsterTargets,
   teamProfile,
 } from '../src/summary.ts'
+import { strays } from '../src/model.ts'
 import { raidName, raidTheme } from '../src/art.ts'
 import { roster, summarize, metrics } from '../src/analysis.ts'
 import { briefData } from '../src/brief.ts'
@@ -185,7 +187,7 @@ test('治疗按有效治疗加护盾排名，有效治疗和秒疗不含护盾�
   const { team, totals } = briefData(f, [f], false, false, true, false)
   const quick = [...team].sort((a, b) => b.values.heal - a.values.heal)
   assert.deepEqual(quick.slice(0, 3).map((x) => r.team[x.member].id), [priest, druid, mage])
-  assert.deepEqual([quick[0].values.heal, totals.heal], [700 / f.duration, 1200 / f.duration])
+  assert.deepEqual([quick[0].values.heal, totals.heal], [700, 1200])
   // Elsewhere the field means something else: the part an enemy shield took is in the total.
   assert.equal(contribution({ total: 500, shield: 200 }, 'damage'), 500)
 })
@@ -241,6 +243,59 @@ test('多次召唤按 NPC 归组，分目标占比和曲线使用同一批归属
   assert.equal(filtered.duration, first.duration)
   assert.ok(Math.abs(filtered.buckets.reduce((a, b) => a + b, 0) * filtered.step - 60) < 0.01)
   assert.equal(bossHealth(f, r).damage, 600)
+})
+
+test('没有主人的宠物单列一行，计入团队合计、怪物承伤和首领伤害，没有数据时不出现', () => {
+  const boss = first.actors.find((a) => a.kind === 'boss')!.id
+  const strike = first.events.find((e) => e.damage)!
+  const f = {
+    ...first,
+    actors: [
+      ...first.actors,
+      { id: 'Pet-7', name: '旺财', kind: 'pet' as const, owner: strays, samples: [] },
+      { id: strays, name: '未归属宠物', kind: 'pet' as const, samples: [] },
+    ],
+    events: [
+      { ...strike, t: 2, dst: boss, amount: 600 },
+      { ...strike, t: 3, dst: boss, src: 'Pet-7', damage: strays, amount: 90 },
+    ],
+  }
+  for (const hidden of [false, true]) {
+    const r = roster(f, hidden)
+    assert.equal(r.name(strays), '未归属宠物')
+    const profile = teamProfile(f, r, 'damage')
+    assert.equal(profile.total, 690)
+    assert.deepEqual(
+      profile.rows.filter((row) => row.total).map((row) => [row.actor.id, row.total, row.boss]),
+      [[strike.damage, 600, 600], [strays, 90, 90]],
+    )
+    assert.equal(monsterTargets(f, r).total, 690)
+    assert.equal(bossHealth(f, r).damage, 690)
+    assert.equal(teamProfile(f, r, 'heal').rows.length, r.team.length)
+  }
+})
+
+test('同名不同种的怪物连续编号，合并时附上 NPC 编号', () => {
+  const boss = first.actors.find((a) => a.kind === 'boss')!
+  const strike = first.events.find((e) => e.damage)!
+  const whelps = ['321-1', '321-2', '322-1'].map((key) => ({
+    ...boss,
+    kind: 'enemy' as const,
+    name: '雏龙',
+    id: 'Creature-0-1-2-3-' + key,
+  }))
+  const f = {
+    ...first,
+    actors: [...first.actors, ...whelps],
+    events: [
+      { ...strike, t: 1, dst: boss.id, amount: 500 },
+      ...whelps.map((w, i) => ({ ...strike, t: 2 + i, dst: w.id, amount: 90 - i })),
+    ],
+  }
+  const r = roster(f, false)
+  const names = (individual: boolean) => monsterTargets(f, r, individual).groups.map((g) => g.name)
+  assert.deepEqual(names(true), [boss.name + ' #1', '雏龙 #1', '雏龙 #2', '雏龙 #3'])
+  assert.deepEqual(names(false), [boss.name, '雏龙 · NPC 321', '雏龙 · NPC 322'])
 })
 
 test('全额吸收的攻击计一次命中，即死只留事件证据，各视图的次数与有效量一致', () => {
@@ -312,8 +367,10 @@ test('敌方护盾逐个列出时长、是否打破与贡献，打盾计入成�
   assert.equal(profile.total, 435)
   assert.deepEqual(
     profile.rows.slice(0, 2).map((row) => [row.actor.id, row.total, row.boss, row.shield]),
-    [[two, 255, 255, 55], [one, 180, 180, 150]],
+    // What the shield took is output, but the boss lost no health to it.
+    [[two, 255, 200, 55], [one, 180, 30, 150]],
   )
+  assert.equal(profile.rows.reduce((n, row) => n + row.boss, 0), bossHealth(f, r).damage)
   assert.equal(playerStats(f, r, one, 'damage', [0, f.duration], 'skill').rows[0].shield, 150)
   assert.equal(analyze(f, r, defaults(f)).total.shield, 205)
   const { stats } = snapshot(f, f.duration, true)

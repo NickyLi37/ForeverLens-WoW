@@ -1,9 +1,10 @@
-import { atOrBefore, type Roster } from './analysis.ts'
+import { atOrBefore, clock, type Roster } from './analysis.ts'
+import { spansFor } from './auras.ts'
 import { guideFor } from './guidebook.ts'
 import { SONYA, sonyaReport } from './sonya.ts'
 import { controlAuras } from './controlAuras.ts'
 import { currentLocale, englishTerm, spellAlias } from './locale.ts'
-import { abilityName } from './abilityNames.ts'
+import { abilityName, isMelee } from './abilityNames.ts'
 import type { Fight, LogEvent } from './model.ts'
 import { contributor, deathPacket } from './playerStats.ts'
 
@@ -113,14 +114,6 @@ const blasts: Record<number, Rule> = {
   18435: { fight: 1084, label: 'Flame Breath' },
   1297881: { fight: 3487, label: 'Arcane Orb' },
 }
-// A killing blow from one of these is answered by its card as well.
-const fatal: Record<number, Rule> = {
-  1269603: { fight: 3349, label: 'Dire Laceration' },
-  1269185: { fight: 3349, label: 'Dreamfall' },
-  18435: { fight: 1084, label: 'Flame Breath' },
-  1291088: { fight: 3339, label: 'Boulder Toss' },
-  1291152: { fight: 3339, label: 'Prismatic Aegis' },
-}
 // The brand drops Fel Fire under the tank for as long as he carries it. Its card tells
 // him where to walk; anyone else only has to keep out of the patches.
 const brand = [1290793, 1290792]
@@ -134,13 +127,12 @@ const tables = {
   dispel: curseTips,
   spread: splashes,
   raid: blasts,
-  death: fatal,
 }
 /**
  * Killing blows the card does not answer. These say how to read the death, so they stay
  * here even though the spell sits on a guide card.
  */
-const deathNotes: Record<number, { fight: number; text: Pair }> = {
+export const deathNotes: Record<number, { fight: number; text: Pair }> = {
   // The raid-wide tick of the darkness. Its card is about leaving Shadow Barrage.
   1293002: {
     fight: 3490,
@@ -153,7 +145,7 @@ const deathNotes: Record<number, { fight: number; text: Pair }> = {
   1289435: {
     fight: 3346,
     text: [
-      '受折磨的心智施加瞬间就会造成伤害，请先核对点名前血量与团减覆盖，瞬间倒地不能据此断定漏驱。',
+      '受折磨的心智施加瞬间就会造成伤害，请先核对点名前血量与团减覆盖，瞬间阵亡不能据此断定漏驱。',
       'Tortured Mind deals damage immediately on application—check pre-hit health and raid mitigation first; an instant death does not establish a missed decurse.',
     ],
   },
@@ -169,6 +161,9 @@ const otherSkills: Record<number, string> = {
   1295659: 'Runic Tempest',
   1293002: 'Deepening Shadows',
   1292396: 'Fan of Knives',
+  1269603: 'Dire Laceration',
+  1269185: 'Dreamfall',
+  1291152: 'Prismatic Aegis',
 }
 export const skillName = (e: LogEvent, en: boolean) => {
   // The quick window asks for the Chinese name in the English interface too.
@@ -320,7 +315,8 @@ export const branded = (i: Finding) =>
 export function visibleFinalHit(d: Death) {
   return d.last && d.death.t - d.last.t <= 1 && didDamage(d.last) ? d.last : undefined
 }
-function collapse(f: Fight, r: Roster, packets: Death[]) {
+/** The first deaths that came close together in a failed pull, and the last hit most of them share. */
+export function collapse(f: Fight, r: Roster, packets: Death[]) {
   if (f.result !== 'wipe' || !packets.length) return
   const need = Math.max(2, Math.ceil(r.team.length * 0.15))
   // Find the FIRST cluster. A late cleanup or reset is often much denser.
@@ -776,21 +772,71 @@ function advise(issue: Finding, f: Fight): Advice {
     if (deathNotes[skill]?.fight === f.encounter) return { text: deathNotes[skill].text }
     // Dying takes the brand off, now and then just before the lethal tick.
     if (skill === 1313148 && !carried(f, e.dst, brand, h.t - 0.2).length) return { text: fireNote }
-    const cause =
+    return (
       known(hazards, skill) ||
-      known(fatal, skill) ||
       known(curseTips, skill) ||
-      known(kickTips, skill)
-    if (cause) return cause
-    if (['近战攻击', 'Melee'].includes(h.spell))
-      return {
-        text: [
-          '回看首领的目标和换坦时机。',
-          'Check the boss target and the timing of the tank swap.',
-        ],
-      }
+      known(kickTips, skill) ||
+      cite(cardFor(f.encounter, skill)) || { text: none }
+    )
   }
   return { text: none }
+}
+/**
+ * What the log shows about a death by melee: since when the enemy had been on this member, who
+ * had it before, and which debuffs the tanks trade for were still on. Empty for any other death.
+ */
+export function meleeNote(issue: Finding, f: Fight, r: Roster, en: boolean) {
+  const hit = issue.kind === 'death' ? issue.evidence.filter(didDamage).at(-1) : undefined
+  const hostile = (id: string) => ['boss', 'enemy'].includes(r.actors.get(id)?.kind ?? '')
+  if (!hit || issue.event.t - hit.t > 1 || !isMelee(hit.spellId, hit.spell) || !hostile(hit.src))
+    return ''
+  // A dodged swing names the target as well as a hit does.
+  const swings = windowEvents(f, 0, hit.t).filter(
+    (e) =>
+      e.src === hit.src &&
+      (e.kind === 'damage' || e.kind === 'miss') &&
+      isMelee(e.spellId, e.spell),
+  )
+  const other = swings.filter((e) => e.dst !== hit.dst).at(-1)
+  const turn = (other ? swings[swings.indexOf(other) + 1] : swings[0]) ?? hit
+  const fell =
+    other && windowEvents(f, other.t, turn.t).find((e) => e.kind === 'death' && e.dst === other.dst)
+  const trades = guideFor(f.encounter)?.mechanics?.filter((m) => m.tags?.includes('swap'))
+  const load = spansFor(f).flatMap(({ aura, begin, first, last, changes }) => {
+    if (aura !== 'debuff' || begin.dst !== hit.dst || first > hit.t || last < hit.t - 0.2) return []
+    const stacks = changes?.filter((c) => c.time <= hit.t).at(-1)?.stacks ?? 1
+    const traded = trades?.some((m) => m.ids?.includes(begin.spellId || 0))
+    return traded || (stacks > 1 && hostile(begin.src)) ? { begin, stacks } : []
+  })
+  const who = r.name(hit.dst),
+    foe = r.name(hit.src),
+    before = other && r.name(other.dst),
+    since = clock(turn.t)
+  const debuffs = load
+    .sort((a, b) => b.stacks - a.stacks)
+    .slice(0, 2)
+    .map(({ begin, stacks }) =>
+      en
+        ? skillName(begin, en) + (stacks > 1 ? ' ×' + stacks : '')
+        : '「' + skillName(begin, en) + '」' + (stacks > 1 ? stacks + ' 层' : ''),
+    )
+  if (en)
+    return (
+      (fell
+        ? foe + ' turned to ' + who + ' at ' + since + ', after ' + before + ' died at ' + clock(fell.t)
+        : foe + ' had been on ' + who + ' since ' + since) +
+      (before && !fell ? ', on ' + before + ' before that' : '') +
+      '.' +
+      (debuffs.length ? ' ' + who + ' still carried ' + debuffs.join(' and ') + '.' : '')
+    )
+  return (
+    (fell
+      ? before + ' ' + clock(fell.t) + ' 阵亡后，' + foe + ' ' + since + ' 起攻击 ' + who
+      : foe + ' ' + since + ' 起攻击 ' + who) +
+    (before && !fell ? '，此前攻击 ' + before : '') +
+    '。' +
+    (debuffs.length ? '阵亡时身上还有' + debuffs.join('和') + '。' : '')
+  )
 }
 /** How to improve. A guide card's own words wherever one covers the spell. */
 export function adviceFor(issue: Finding, f: Fight, en: boolean) {

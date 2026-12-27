@@ -21,7 +21,7 @@ local spells = {
     [1271394] = {3410, T("脚下出暴风雪立刻走开。被冰霜新星定身的人先驱散。", "Step out of Blizzard right away. Dispel players rooted by Frost Nova first.")},
     [8398] = {3410, T("安排轮流打断连发寒冰箭；近战被定身或躲暴风雪时由远程补断。", "Rotate kicks on Frostbolt Volley; ranged cover melee during roots or Blizzard.")},
     [1302846] = {3491, T("雪球飞出后离开落点，避免交叉走位，保持治疗视野。", "Leave snowball impacts without crossing paths. Stay in healer sight.")},
-    [1272606] = {3340, T("箭雨第一跳后马上移出，必要时由坦克带离首领。", "Move after the first Rain of Arrows tick. Reposition the boss if needed.")},
+    [1272606] = {3340, T("脚下出现箭雨就走出去，落在近战或坦克身上时，坦克带首领挪开。", "Step out of Rain of Arrows as soon as it appears. If it lands on melee or the tank, move the boss.")},
     [1263738] = {3345, T("避开喷吐残留区，给需要入水的队友留出通道。", "Avoid spit pools and leave an open path to the water.")},
     [15847] = {1084, T("龙尾扫击前站在侧面，转头和落地后重看朝向。", "Stand on the flank. Check the tail again after turns and landings.")},
     [21868] = {429, T("灰尘力场期间非坦克离开近战区，坦克确认治疗视野。", "Step away during Dust Field unless tanking. Check healer sight.")},
@@ -32,6 +32,16 @@ local spells = {
     [1269546] = {3346, T("为尖啸排主断和补断，过半时让补位准备接手。", "Assign a primary and a backup kick for Shriek. The backup gets ready at half cast.")},
     [17274] = {477, T("留打断给炎爆术，主断受控或距离不够时让补断接手。", "Reserve a kick for Pyroblast. Call for backup if out of range.")},
     [15493] = {476, T("留打断给圣光术，提前分好补位。", "Save a kick for Holy Light and plan backup.")},
+}
+-- Hits that say how to read a death, not how to play the mechanic. Both apps print the same
+-- lines: the desktop has them as deathNotes (src/reviewRules.ts).
+local notes = {
+    -- The tick of the darkness over the whole raid. The guide's card is about leaving the barrage.
+    [1293002] = {3490, T("检查暗影渐深与其他伤害的重叠时间，提前安排持续治疗和个人减伤，在下一轮伤害前恢复血量。",
+        "Check what overlapped with Deepening Shadows and plan sustained healing plus defensives before the next wave.")},
+    -- It hurts the moment it lands. The line about dispelling would blame a dispel nobody missed.
+    [1289435] = {3346, T("受折磨的心智施加瞬间就会造成伤害，请先核对点名前血量与团减覆盖，瞬间阵亡不能据此断定漏驱。",
+        "Tortured Mind deals damage immediately on application—check pre-hit health and raid mitigation first; an instant death does not establish a missed decurse.")},
 }
 -- A meter total has no target cast, so a count alone never says that one was
 -- missed. These are the casts where the numbers can prove it.
@@ -47,18 +57,64 @@ local keys = {
     [477]  = {{"Interrupts", 17274, T("炎爆术","Pyroblast")}},
     [3410] = {{"Interrupts", 8398, T("连发寒冰箭","Frostbolt Volley")}},
 }
--- The answer to one spell: ours first, then the guide's for the same spell.
--- The guide explains its mechanics in Chinese and English only.
+-- The answer to the damage of one spell: ours first, then the guide's card that lists it. The
+-- guide explains its mechanics in Chinese and English only.
 function F.advice(s, spell)
     if not spell or spell == 0 then return end
-    local rule = spells[spell]
-    if rule and s.encounter == rule[1] then return rule[2] end
-    local boss = (F.zh or F.locale == "enUS") and F.bossFor(s)
-    -- The report can explain the hit before the optional journal is loaded.
-    if boss and boss.advice and boss.advice[spell] then return boss.advice[spell] end
-    for _, m in ipairs(boss and boss.mechanics or {}) do
-        if m.spell == spell then return m.how end
+    for _, set in ipairs({notes, spells}) do
+        local rule = set[spell]
+        if rule and s.encounter == rule[1] then return rule[2] end
     end
+    local boss = (F.zh or F.locale == "enUS") and F.bossFor(s)
+    return boss and boss.advice and boss.advice[spell] or nil
+end
+-- Health right after an event of a recap, which gives the health at the moment of the event.
+local function after(e)
+    if not e or not e.hp then return end
+    if e.heal then return e.hp+(e.amount or 0) end
+    return e.fatal and 0 or math.max(0, e.hp-(e.amount or 0))
+end
+F.healthAfter = after
+-- What healing put back between an event and the one before it.
+function F.regained(list, i)
+    local e, prior = list[i], after(list[i+1])
+    return e.hp and prior and e.hp > prior and e.hp-prior or nil
+end
+-- Plain hits have no spell to answer. What helps a tank is how fast it went from good health to
+-- none, and whether any healing arrived on the way. Without the health at every step nobody knows.
+local function beaten(row)
+    local list = row.entries or {}
+    local n, taken, healed, unsure, first = 0, 0, 0, false, nil
+    local gap, blind = 0, false
+    for i, e in ipairs(list) do
+        blind = blind or not e.hp
+        -- What came in before the first of these hits does not lie between them.
+        if e.hit and e.amount then n, taken, healed, unsure, first, gap = n+1, taken+e.amount, healed+gap, blind, e, 0 end
+        if (e.share or 0) >= .85 then break end
+        gap = gap+(F.regained(list, i) or 0)+(e.heal and e.amount or 0)
+    end
+    if n == 0 then return end
+    if n == 1 then
+        return row.top and string.format(T("最后一击 %s，占生命上限的 %d%%。", "The last hit took %s, %d%% of maximum health."),
+            F.whole(taken), math.floor(100*taken/row.top+.5)) or nil
+    end
+    if not first.delta then return end
+    local span = string.format("%.1f", first.delta)
+    if unsure then
+        return string.format(T("受击 %d 次，共 %s，历时 %s 秒。", "%d hits for %s within %s s."), n, F.whole(taken), span)
+    elseif healed == 0 then
+        return string.format(T("受击 %d 次，共 %s，历时 %s 秒，期间没有治疗。", "%d hits for %s within %s s and no healing in between."), n, F.whole(taken), span)
+    end
+    return string.format(T("受击 %d 次，共 %s，历时 %s 秒，期间治疗 %s。", "%d hits for %s within %s s, with %s healed in between."), n, F.whole(taken), span, F.whole(healed))
+end
+-- What to take from one death. Only the answer to a spell is worth sending to a group: "own" is
+-- a fact about this member alone.
+function F.lesson(s, row)
+    local e = not row.unconfirmed and row.lastHit
+    if not e then return end
+    local advice = F.advice(s, e.spell)
+    if advice then return advice end
+    if e.melee or e.spell == 6603 then return beaten(row), true end
 end
 -- A cast that hurt you, or that shows in a death, was not stopped.
 local function landed(s, id)
@@ -101,9 +157,9 @@ local function cluster(s, deaths)
         for j = i, #deaths do
             local d = deaths[j]
             if not d.time or d.time - start.time > 8 then break end
-            if d.person and not used[d.person] then
-                members[#members+1], used[d.person] = d, true
-            end
+            -- The client no longer says who somebody is that left. The death still counts.
+            local who = d.person or d
+            if not used[who] then members[#members+1], used[who] = d, true end
         end
         if #members >= need then return members end
     end
@@ -117,8 +173,17 @@ function F.review(s)
     local group = s.result == "wipe" and cluster(s, falls) or {}
     local groups, top, second = {}, 0, 0
     -- Without a time nobody can be called the first.
-    local review = {group = group, first = falls[1] and falls[1].time and falls[1] or nil, only = #falls == 1}
+    local review = {group = group, first = falls[1] and falls[1].time and falls[1] or nil, only = #falls == 1, deaths = #falls, before = 0}
     s.review = review
+    -- Who fell before the collapse began. Their deaths may well be what brought it on. Somebody
+    -- who was raised and fell again is still one person.
+    local early = {}
+    for _, d in ipairs(falls) do
+        local who = d.person or d
+        if group[1] and d.time and d.time < group[1].time and not early[who] then
+            review.before, early[who] = review.before + 1, true
+        end
+    end
     for _, d in ipairs(group) do
         local e = d.lastHit
         if e and e.spell and e.spell > 0 and e.spell ~= 6603 then
@@ -133,23 +198,67 @@ function F.review(s)
     end
     if top < 2 or top <= second then review.common = nil else review.count = top end
 end
--- The colour beside the headline. Green only when it is certain that nobody died.
+-- The colour of the verdict. Green only when it is certain that nobody died.
 function F.tone(s)
     local deaths = s.stats.Deaths
     if #s.review.group > 0 then return "red" end
     return deaths.known and not deaths.partial and #deaths.rows == 0 and "green" or "gold"
 end
-function F.headline(s)
+-- What the numbers say about the deaths, in parts, so that every page can lay them out its own
+-- way: "when" (01:17–01:21), "count" (3 人阵亡), "cause" (3 人死于 星辰坠落) with the hit it names
+-- and the words around that name ("lead", "tail"), "earlier" (此前 2 人阵亡 · 最早 00:50), and
+-- "advice", the answer to that hit. No part holds a member's name, except "who" for a death that
+-- stands alone. The facts come from a report or from the saved record of a pull.
+local function verdict(f, place)
+    local v = {tone=f.tone, hit=f.hit}
+    if f.group then
+        local from, to = F.time(f.from), F.time(f.to)
+        v.when = (from == to or not f.to) and from or from .. "–" .. to
+        v.count = string.format(T("%d 人阵亡", "%d died"), f.group)
+        if (f.before or 0) > 0 then
+            v.earlier = string.format(f.before == 1 and T("此前 %d 人阵亡 · %s", "%d died before · %s")
+                or T("此前 %d 人阵亡 · 最早 %s", "%d died before · first at %s"), f.before, F.time(f.first))
+        end
+        if f.hit then
+            local form = T("%d 人死于 %s", "%d to %s")
+            local lead, tail = form:match("^(.-)%s*%%s(.*)$")
+            v.cause = string.format(form, f.hits, f.hit.name)
+            -- An icon stands in front of the name, so it needs no quotation marks.
+            v.lead, v.tail = string.format(lead:gsub("«$", ""), f.hits), (tail:gsub("^»", ""))
+        end
+    elseif f.first then
+        v.when = F.time(f.first)
+        v.count = f.deaths == 1 and T("1 人阵亡", "1 died") or T("最先阵亡", "First death")
+        v.who, v.cause = f.who, f.hit and f.hit.name or nil
+    elseif f.pending then
+        v.count = string.format(T("%d 条阵亡记录待核实", "Unconfirmed deaths: %d"), f.pending)
+    elseif f.unsure then
+        v.count = T("阵亡记录不完整", "Death data incomplete")
+    else
+        v.count = T("无人阵亡", "No deaths")
+    end
+    v.advice = v.hit and F.advice(place, v.hit.spell) or nil
+    return v
+end
+function F.verdict(s)
     local r, deaths = s.review, s.stats.Deaths
-    if #r.group > 0 then
-        local label = F.time(r.group[1].time) .. "   " .. #r.group .. T(" 人在 8 秒内阵亡", " deaths in 8s")
-        return r.common and label .. "\n" .. r.count .. T(" 人死于", " killed by ") .. r.common.name or label
+    local group, first = r.group, r.first
+    local f = {tone=F.tone(s), deaths=r.deaths, pending=deaths.pending, unsure=not deaths.known or deaths.partial,
+        first=first and first.time, who=first, hit=first and first.lastHit}
+    if #group > 0 then
+        f.group, f.from, f.to, f.before = #group, group[1].time, group[#group].time, r.before
+        f.hit, f.hits = r.common, r.count
     end
-    if r.first then
-        return F.time(r.first.time) .. (r.only and T(" 阵亡", " · Died") .. " · " or T(" 最先阵亡 · ", " First death · ")) .. F.displayName(s, r.first)
-            .. (r.first.lastHit and " · " .. r.first.lastHit.name or "")
-    end
-    if deaths.pending then return string.format(T("%d 条阵亡记录待核实", "Unconfirmed deaths: %d"), deaths.pending) end
-    if not deaths.known or deaths.partial then return T("阵亡记录不完整", "Death data incomplete") end
-    return T("无人阵亡", "No deaths")
+    return verdict(f, s)
+end
+-- The same from a pull whose report may be gone. Nothing when nobody could read its deaths.
+function F.recall(r)
+    if not r.deaths then return end
+    local id = r.group and r.cause or not r.group and r.spell or nil
+    local name, icon
+    if id then name, icon = F.spell(id, nil, id == 6603) end
+    return verdict({tone=r.group and "red" or r.deaths == 0 and not r.pending and "green" or "gold", deaths=r.deaths, first=r.first,
+        pending=r.pending, unsure=r.deaths > 0,
+        group=r.group, from=r.fell, to=r.till, before=r.before, hits=r.hits,
+        hit=id and {spell=id, name=name, icon=icon} or nil}, r)
 end

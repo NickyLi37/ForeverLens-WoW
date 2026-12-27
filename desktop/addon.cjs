@@ -1,5 +1,6 @@
-// Writes three new addon directories and never overwrites a file. An update moves
-// recognized old directories out of AddOns first. Both paths originate in the main process.
+// Writes three new addon directories and never overwrites a file. A repair only adds what an
+// installation of the same version has lost. An update moves recognized old directories out of
+// AddOns first. Both paths originate in the main process.
 // There is no path argument in renderer IPC.
 const fs = require('node:fs')
 const path = require('node:path')
@@ -45,20 +46,31 @@ const members = [
   'Directory.lua',
   'Meter.lua',
   'Review.lua',
+  'Pulls.lua',
   'Sessions.lua',
   'Sample.lua',
   'Theme.lua',
   'Copy.lua',
+  'Links.lua',
+  'Share.lua',
   'Widgets.lua',
   'ItemCache.lua',
   'Panel.lua',
+  'Header.lua',
   'Report.lua',
+  'Parts.lua',
+  'Party.lua',
+  'Overview.lua',
+  'Evening.lua',
+  'Start.lua',
   'Ranking.lua',
   'PersonalMana.lua',
+  'MyMana.lua',
   'Mana.lua',
   'Actions.lua',
   'Deaths.lua',
   'Glance.lua',
+  'Intro.lua',
   'Menus.lua',
   'Lab.lua',
   'Minimap.lua',
@@ -103,15 +115,23 @@ const folders = [
   ['ForeverLens_Journal', subAddons.ForeverLens_Journal],
   ['ForeverLens_BiS', subAddons.ForeverLens_BiS],
 ]
-// The first 1.5.1 playtest still used the monolithic TOC. Match its exact
-// load order, not arbitrary locally modified builds with the same version.
-const singleFolder = [
-  'Locales', 'Core', 'Catalog', 'Guides', 'Loot', 'Odds', 'BestData', 'ItemTips',
-  'TalentData', 'GearCN', 'GearTW', 'GearEN', 'Directory', 'Meter', 'Review', 'Sessions',
-  'Sample', 'Theme', 'Copy', 'Widgets', 'Panel', 'Report', 'Ranking', 'PersonalMana',
-  'Mana', 'Actions', 'Deaths', 'Glance', 'Drops', 'Tactics', 'Journal', 'Best',
-  'Menus', 'Lab', 'Minimap', 'Controller',
-].map((name) => name + '.lua').join('|')
+// Two playtests already carried the number 1.5.1: one with a single folder, and one with three
+// that had fewer files than now. Match their exact load order, not builds somebody has changed.
+const playtests = [
+  [
+    'Locales', 'Core', 'Catalog', 'Guides', 'Loot', 'Odds', 'BestData', 'ItemTips',
+    'TalentData', 'GearCN', 'GearTW', 'GearEN', 'Directory', 'Meter', 'Review', 'Sessions',
+    'Sample', 'Theme', 'Copy', 'Widgets', 'Panel', 'Report', 'Ranking', 'PersonalMana',
+    'Mana', 'Actions', 'Deaths', 'Glance', 'Drops', 'Tactics', 'Journal', 'Best',
+    'Menus', 'Lab', 'Minimap', 'Controller',
+  ],
+  [
+    'Locales', 'Core', 'Catalog', 'ManaGear', 'Directory', 'Meter', 'Review', 'Sessions',
+    'Sample', 'Theme', 'Copy', 'Widgets', 'ItemCache', 'Panel', 'Report', 'Ranking',
+    'PersonalMana', 'Mana', 'Actions', 'Deaths', 'Glance', 'Menus', 'Lab', 'Minimap',
+    'Controller',
+  ],
+].map((names) => names.map((name) => name + '.lua').join('|'))
 const tocFiles = (toc) => toc.split(/\r?\n/).map((s) => s.trim())
   .filter((s) => s && !s.startsWith('#')).join('|')
 const forForever = (toc) => header(toc, 'Interface').split(/\s*,\s*/).includes('16001') &&
@@ -123,6 +143,7 @@ const stat = (p) => fs.lstatSync(p, { throwIfNoEntry: false })
 // lstat inspects the entry itself, including Windows directory junctions.
 const normalDir = (p) => stat(p)?.isDirectory()
 const regular = (p) => stat(p)?.isFile()
+const isLink = (p) => !!stat(p)?.isSymbolicLink()
 const sameEntry = (a, b) => !!a && !!b && a.dev === b.dev && a.ino === b.ino
 // Finder leaves its own file behind in a folder that was emptied by hand.
 function emptyDir(p) {
@@ -132,6 +153,7 @@ function emptyDir(p) {
     return false
   }
 }
+const vacant = (p) => !stat(p) || emptyDir(p)
 function header(toc, name) {
   const lines = toc.split(/\r?\n/).filter((line) => line.trim().startsWith('## ' + name + ':'))
   return lines.length === 1 ? lines[0].slice(lines[0].indexOf(':') + 1).trim() : ''
@@ -148,7 +170,7 @@ function compareVersions(a, b) {
 // Windows keeps Wow.exe beside Logs. macOS keeps the game's application there.
 const client = (root) =>
   regular(path.join(root, 'Wow.exe')) || normalDir(path.join(root, 'World of Warcraft.app'))
-function layout(dir) {
+function places(dir) {
   if (typeof dir !== 'string' || !path.isAbsolute(dir) || /^[\\/]{2}/.test(dir)) return
   const logs = path.resolve(dir)
   const root = path.dirname(logs)
@@ -159,10 +181,20 @@ function layout(dir) {
     return
   const int = path.join(root, 'Interface'),
     addons = path.join(int, 'AddOns')
+  return { root, logs, int, addons, target: path.join(addons, 'ForeverLens') }
+}
+function layout(dir) {
+  const game = places(dir)
+  if (!game || !normalDir(game.root) || !client(game.root)) return
   // Logs is missing until the game has run once.
-  if (!normalDir(root) || (stat(logs) && !normalDir(logs)) || !client(root)) return
-  for (const d of [int, addons]) if (stat(d) && !normalDir(d)) return
-  return { root, int, addons, target: path.join(addons, 'ForeverLens') }
+  for (const d of [game.logs, game.int, game.addons]) if (stat(d) && !normalDir(d)) return
+  return game
+}
+// Nothing is read or written behind a link. The player learns which folder is one.
+function behindLink(dir) {
+  const game = places(dir)
+  const found = game && [game.root, game.logs, game.int, game.addons].find(isLink)
+  return found ? { ...absent, link: path.basename(found) } : absent
 }
 // Only the nine 512 × 512 portraits need a full MiB of pixels plus the TGA header.
 function memberLimit(name) {
@@ -230,81 +262,77 @@ function installedFile(target, file, version) {
 }
 function checkFiles(addonsDir, pkg) {
   const coreTarget = path.join(addonsDir, 'ForeverLens')
-  // Read the TOC once. Even an incomplete older addon can report its version.
-  const toc = installedFile(coreTarget, 'ForeverLens.toc', '')
-  if (toc.issue) return toc.issue
-  const main = toc.bytes.toString('utf8')
-  const version = versionOf(main)
-  if (!version) return { state: 'different', version, file: 'ForeverLens.toc' }
-  const order = compareVersions(version, pkg.version)
-  const legacy = version === '1.5.1' && forForever(main) && tocFiles(main) === singleFolder
-  if (order || legacy) {
-    // Recognize a partial migration without treating a user's similarly named
-    // directory, a junction or a newer companion as an old addon to move.
-    const split = tocFiles(main).split('|').includes('ItemCache.lua')
-    for (const part of pkg.packages.slice(1)) {
-      const dir = path.join(addonsDir, part.name)
-      const issue = { state: 'different', version, file: part.name + '/' + part.tocName }
-      if (!stat(dir) || emptyDir(dir)) {
-        if (order > 0 && split) return issue
-        continue
-      }
-      if (!normalDir(dir)) return issue
-      const found = installedFile(dir, part.tocName, version)
-      if (found.issue) return { ...found.issue, file: issue.file }
-      const sub = found.bytes.toString('utf8')
-      const v = versionOf(sub)
-      if (!v || !forForever(sub) || !companion(sub) ||
-          (order > 0 ? v !== version : compareVersions(v, pkg.version) > 0)) return issue
-    }
-    return { state: order > 0 ? 'newer' : 'older', version, expectedVersion: pkg.version }
+  const manifest = path.join(coreTarget, 'ForeverLens.toc')
+  let version = ''
+  if (isLink(coreTarget)) return { state: 'different', version, link: 'ForeverLens' }
+  // Without this file only a comparison tells which version the rest belongs to.
+  if (normalDir(coreTarget) && stat(manifest)) {
+    // Read the TOC once. Even an incomplete older addon can report its version.
+    const toc = installedFile(coreTarget, 'ForeverLens.toc', '')
+    if (toc.issue) return toc.issue
+    const main = toc.bytes.toString('utf8')
+    version = versionOf(main)
+    if (!version) return { state: 'different', version, file: 'ForeverLens.toc' }
+    const order = compareVersions(version, pkg.version)
+    const playtest = version === '1.5.1' && forForever(main) && playtests.includes(tocFiles(main))
+    if (order || playtest) return otherVersion(addonsDir, pkg, main, version, order)
   }
+  const gaps = []
   for (const part of pkg.packages) {
     const dir = path.join(addonsDir, part.name)
-    if (!normalDir(dir))
-      return {
-        state: 'different',
-        version,
-        file: part.name === 'ForeverLens' ? 'ForeverLens.toc' : part.name + '/' + part.tocName,
-      }
-    for (const [name, expected] of part.entries) {
-      const { bytes, issue } =
-        part.name === 'ForeverLens' && name === 'ForeverLens.toc'
-          ? toc
-          : installedFile(dir, name, version)
-      if (issue) {
-        return part.name === 'ForeverLens'
-          ? issue
-          : { ...issue, file: part.name + '/' + name }
-      }
-      if (!bytes.equals(canonical(name, expected)))
-        return {
-          state: 'different',
-          version,
-          file: part.name === 'ForeverLens' ? name : part.name + '/' + name,
-        }
+    const label = (name) => (part.name === 'ForeverLens' ? name : part.name + '/' + name)
+    if (vacant(dir)) {
+      gaps.push(part.name)
+      continue
     }
+    if (isLink(dir)) return { state: 'different', version, link: part.name }
+    const there = normalDir(dir) ? part.entries.filter(([name]) => stat(path.join(dir, name))) : []
+    // A folder with none of the files is the player's own and only shares the name.
+    if (!there.length) return { state: 'different', version, file: label(part.tocName) }
+    for (const [name, expected] of there) {
+      const { bytes, issue } = installedFile(dir, name, version)
+      if (issue) return { ...issue, file: label(name) }
+      if (!bytes.equals(canonical(name, expected)))
+        return { state: 'different', version, file: label(name) }
+    }
+    for (const entry of part.entries)
+      if (!there.includes(entry)) gaps.push(part.name + '/' + entry[0])
   }
-  return { state: 'current', version }
+  // The window names the first one. A whole folder tells more than a file in another.
+  gaps.sort((a, b) => a.includes('/') - b.includes('/'))
+  // What is there belongs to this version, so the rest can be added without replacing anything.
+  return gaps.length ? { state: 'incomplete', version: pkg.version, gaps } : { state: 'current', version }
+}
+/** An older or newer main addon. Its companions decide whether all of it can move together. */
+function otherVersion(addonsDir, pkg, main, version, order) {
+  // Recognize a partial migration without treating a user's similarly named
+  // directory, a junction or a newer companion as an old addon to move.
+  const split = tocFiles(main).split('|').includes('ItemCache.lua')
+  for (const part of pkg.packages.slice(1)) {
+    const dir = path.join(addonsDir, part.name)
+    const issue = { state: 'different', version, file: part.name + '/' + part.tocName }
+    if (vacant(dir)) {
+      if (order > 0 && split) return issue
+      continue
+    }
+    if (isLink(dir)) return { state: 'different', version, link: part.name }
+    if (!normalDir(dir)) return issue
+    const found = installedFile(dir, part.tocName, version)
+    if (found.issue) return { ...found.issue, file: issue.file }
+    const sub = found.bytes.toString('utf8')
+    const v = versionOf(sub)
+    if (!v || !forForever(sub) || !companion(sub) ||
+        (order > 0 ? v !== version : compareVersions(v, pkg.version) > 0)) return issue
+  }
+  return { state: order > 0 ? 'newer' : 'older', version, expectedVersion: pkg.version }
 }
 function status(dir, bundle) {
   try {
     const game = layout(dir)
-    if (!game) return absent
+    if (!game) return behindLink(dir)
     const pkg = readPayload(bundle)
-    const coreMissing = !stat(game.target) || emptyDir(game.target)
-    if (coreMissing) {
-      const subPresent = folders
-        .slice(1)
-        .some(([name]) => {
-          const p = path.join(game.addons, name)
-          return stat(p) && !emptyDir(p)
-        })
-      return subPresent
-        ? { state: 'different', version: '', file: 'ForeverLens.toc' }
-        : { state: 'missing', version: pkg.version }
-    }
-    if (!normalDir(game.target)) return { ...absent, state: 'different' }
+    if (folders.every(([name]) => vacant(path.join(game.addons, name))))
+      return { state: 'missing', version: pkg.version }
     return checkFiles(game.addons, pkg)
   } catch {
     return absent
@@ -312,14 +340,24 @@ function status(dir, bundle) {
 }
 function install(dir, bundle) {
   const game = layout(dir)
-  if (!game) throw Error('请先选择无限服的 Logs 目录 / Select _forever_ logs first.')
+  if (!game) throw Error('请先选游戏目录里的 _forever_ 文件夹 / Pick the _forever_ folder of the game first.')
   const payload = readPayload(bundle)
+  if (payload.packages.some(({ name }) => !vacant(path.join(game.addons, name))))
+    throw Error('已保留现有插件，未覆盖文件 / Existing addon preserved.')
+  return fill(dir, bundle, game, payload)
+}
+/** Adds what an addon of this version has lost, a file or a whole folder. */
+function repair(dir, bundle) {
+  const game = layout(dir)
+  if (!game || status(dir, bundle).state !== 'incomplete')
+    throw Error('没有可修复的插件 / No addon to repair here.')
+  return fill(dir, bundle, game, readPayload(bundle))
+}
+// Writes what is not there yet. A file that exists is never opened for writing.
+function fill(dir, bundle, game, payload) {
   const targets = payload.packages.map((part) => {
     const target = path.join(game.addons, part.name)
-    const reused = emptyDir(target)
-    if (stat(target) && !reused)
-      throw Error('已保留现有插件，未覆盖文件 / Existing addon preserved.')
-    return { part, target, reused, dirInfo: null }
+    return { part, target, reused: !!stat(target), dirInfo: null }
   })
   const created = []
   const ownTarget = (item) => layout(dir) && sameEntry(item.dirInfo, stat(item.target))
@@ -344,6 +382,7 @@ function install(dir, bundle) {
       for (const [name, bytes] of entries) {
         if (!ownTarget(item)) throw Error()
         const dest = path.join(item.target, name)
+        if (stat(dest)) continue
         const fd = fs.openSync(dest, 'wx')
         try {
           // A failed write (e.g. no free space) can still create a short file.
@@ -449,6 +488,33 @@ function update(dir, bundle) {
     )
   }
 }
+/** What updates have moved out of AddOns: the folders and how much they hold. */
+function replaced(dir) {
+  const found = { folders: [], size: 0 }
+  try {
+    const { int } = layout(dir)
+    for (const name of fs.readdirSync(int)) {
+      const [, addon] = /^(ForeverLens(?:_Journal|_BiS)?)-\d+\.\d+\.\d+(?:-\d+)?$/.exec(name) ?? []
+      const folder = path.join(int, name)
+      // The name alone is not enough: a folder of the player's own can be called the same.
+      if (!addon || !normalDir(folder)) continue
+      const toc = installedFile(folder, addon + '.toc', '')
+      if (toc.issue || !versionOf(toc.bytes.toString('utf8'))) continue
+      const size = sizeOf(folder)
+      found.folders.push(folder)
+      found.size += size
+    }
+  } catch {
+    // Without a game folder, or while it cannot be read, there is nothing to offer.
+  }
+  return found
+}
+function sizeOf(dir) {
+  return fs.readdirSync(dir).reduce((sum, name) => {
+    const entry = stat(path.join(dir, name))
+    return sum + (entry?.isDirectory() ? sizeOf(path.join(dir, name)) : entry?.isFile() ? entry.size : 0)
+  }, 0)
+}
 function openable(dir, bundle, action) {
   if (action === 'source') {
     readPayload(bundle)
@@ -463,4 +529,6 @@ function openable(dir, bundle, action) {
   }
   throw Error('无法打开插件目录 / Addon folder unavailable.')
 }
-module.exports = { status, install, update, openable, members, subAddons, folders, readPayload }
+module.exports = {
+  status, install, repair, update, replaced, openable, members, subAddons, folders, readPayload,
+}

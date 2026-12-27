@@ -10,6 +10,7 @@ import { planNote, talentPlan } from './plans.ts'
 import { useLootTooltip } from './LootTooltip.tsx'
 import { PreviewMeta } from './Loadout.tsx'
 import { Reference } from './Reference.tsx'
+import { stepTo } from './stepTo.ts'
 
 export function TalentPlans({ en, choice, change }: { en: boolean; choice: BestChoice; change: (next: BestChoice) => void }) {
   const locale = currentLocale()
@@ -117,12 +118,12 @@ function Plan({ profile, mode, en }: { profile: BestProfile; mode: 'pvp' | 'pve'
       <div>
         <strong>{en ? 'Point order' : '加点顺序'}</strong>
         <small>{index + 1} / {plan.steps.length}</small>
-        <button disabled={index === 0} aria-label={en ? 'Previous step' : '上一步'} onClick={() => go(index - 1)}><ChevronLeft /></button>
+        <button aria-label={en ? 'Previous step' : '上一步'} {...stepTo(index > 0 && (() => go(index - 1)))}><ChevronLeft /></button>
         <output aria-live="polite">
           <span data-raw="1">{points(index)}</span>
           <b data-raw="1">{labels[step.tree]} · {previews.get(step.talent.node)!.name} +{step.talent.rank}</b>
         </output>
-        <button disabled={index === plan.steps.length - 1} aria-label={en ? 'Next step' : '下一步'} onClick={() => go(index + 1)}><ChevronRight /></button>
+        <button aria-label={en ? 'Next step' : '下一步'} {...stepTo(index < plan.steps.length - 1 && (() => go(index + 1)))}><ChevronRight /></button>
       </div>
       <ol>
         {plan.steps.map(({ talent: n }, j) => {

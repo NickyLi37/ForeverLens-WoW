@@ -15,6 +15,8 @@ const metrics = {
   damage: 'damage', shield: 'on enemy shields', heal: 'healing', taken: 'damage taken', deaths: 'deaths',
 }
 const isPlayer = (id) => id.startsWith('Player-')
+// A holy priest lives on as a spirit for fifteen seconds after the killing hit.
+const spiritTime = 15500
 // The offset from UTC follows the milliseconds without a space: 8, -5, 5.5.
 const stamp = /^\uFEFF?(\d+)\/(\d+)\/(\d+)\s+(\d+):(\d+):(\d+)\.(\d{3})[\d.+-]*\s+/
 const split = (row) =>
@@ -23,6 +25,8 @@ const split = (row) =>
 /** Takes a log line by line. `finish` returns every boss pull with a function for its totals. */
 export function createCounter() {
   const pulls = [], open = new Map(), ended = new Set(), owners = new Map(), specs = new Map()
+  // Priests killed in a pull that has ended, whose death is not written yet.
+  const spirits = new Map()
   let place = ''
 
   function push(line) {
@@ -42,19 +46,29 @@ export function createCounter() {
     if (type === 'ENCOUNTER_START') {
       const pull = {
         encounter: +f[1], name: f[2], start: time, members: new Set(), grouped: new Set(),
-        units: new Map(), rows: [], melee: [], deaths: [], fallen: new Map(),
+        pets: new Set(), units: new Map(), rows: [], melee: [], deaths: [], fallen: new Map(),
+        lethal: new Map(),
       }
       pulls.push(pull)
       open.set(f[1], pull)
+      spirits.clear()
     } else if (type === 'ENCOUNTER_END') {
       const pull = open.get(f[1])
-      if (pull && f[5] === '1') ended.add(Object.assign(pull, { until: time + 100 }))
+      if (pull) {
+        pull.end = time
+        // Some resets write a start and an end in one moment and nothing in between.
+        pull.empty =
+          f[5] === '0' && f[6] === '1' && time - pull.start <= 50 &&
+          !pull.rows.length && !pull.deaths.length
+        if (f[5] === '1') ended.add(Object.assign(pull, { until: time + 100 }))
+        for (const [id, at] of pull.lethal) if (time - at <= spiritTime) spirits.set(id, { pull, at })
+      }
       open.delete(f[1])
-    } else if (type === 'COMBAT_LOG_VERSION') open.clear()
-    else if (type === 'ZONE_CHANGE') {
-      if (f[1] + ' ' + f[3] !== place) open.clear()
-      place = f[1] + ' ' + f[3]
+    } else if (type === 'COMBAT_LOG_VERSION' || (type === 'ZONE_CHANGE' && f[1] + ' ' + f[3] !== place)) {
+      open.clear()
+      spirits.clear()
     }
+    if (type === 'ZONE_CHANGE') place = f[1] + ' ' + f[3]
     if (f.length < 9) return
 
     const [, src, , srcFlags, , dst, , dstFlags] = f
@@ -68,6 +82,12 @@ export function createCounter() {
     const first = unit + (block ? 19 : 0) + (world ? 1 : 0)
     const [amount, , over] = f.slice(first, first + 3).map((n) => Number(n) || 0)
 
+    const spirit = type === 'UNIT_DIED' || type === 'SPELL_RESURRECT' ? spirits.get(dst) : undefined
+    if (spirit) {
+      spirits.delete(dst)
+      if (type === 'UNIT_DIED' && f[9] !== '1' && time - spirit.at <= spiritTime)
+        spirit.pull.deaths.push({ id: dst, time: spirit.at })
+    }
     for (const pull of open.values()) count(pull, false)
     for (const pull of ended)
       if (time <= pull.until) count(pull, true)
@@ -76,23 +96,32 @@ export function createCounter() {
     function count(pull, late) {
       for (const [id, flags] of [[src, +srcFlags], [dst, +dstFlags]]) {
         if (isPlayer(id) && flags & 7) pull.grouped.add(id)
+        // Pets and guardians of the group, whoever owns them.
+        if (!isPlayer(id) && flags & 0x3000 && flags & 7 && !(flags & 0x40)) pull.pets.add(id)
         // Every flag turns round while the recorder is mind controlled, so the majority counts.
         const seen = pull.units.get(id) ?? { hostile: 0, friendly: 0, neutral: 0 }
         seen[flags & 0x40 ? 'hostile' : flags & 0x17 ? 'friendly' : 'neutral']++
         pull.units.set(id, seen)
       }
-      const add = (kind, value) => pull.rows.push({ kind, src, dst, value, late })
-      if (/_DAMAGE$|^SWING_DAMAGE_LANDED$|^DAMAGE_(?:SHIELD|SPLIT)$/.test(type)) {
+      const add = (kind, value) => pull.rows.push({ kind, src, dst, value, time, late })
+      const hit = /_DAMAGE$|^SWING_DAMAGE_LANDED$|^DAMAGE_(?:SHIELD|SPLIT)$/.test(type)
+      const drained = block && f[unit] === dst && f[unit + 2] === '0'
+      if (specs.get(dst) === '1487' && (type === 'SPELL_INSTAKILL' || (hit && (over > 0 || drained))))
+        pull.lethal.set(dst, time)
+      if (hit) {
         const value = amount - Math.max(0, over)
         add('damage', type.startsWith('SWING_') ? swing(pull, { type, time, src, dst, value }) : value)
       } else if (type === 'SPELL_ABSORBED') add('shield', Number(f.at(-3)))
       else if (type.endsWith('_HEAL')) add('heal', amount - over)
-      else if (type === 'SPELL_RESURRECT') pull.fallen.delete(dst)
-      else if (type === 'UNIT_DIED' && !late && f[9] !== '1') {
-        // A holy priest dies again when the Spirit of Redemption ends.
-        const spirit = specs.get(dst) === '1487' && time - pull.fallen.get(dst) <= 15500
-        if (!spirit) pull.deaths.push(dst)
+      else if (type === 'SPELL_RESURRECT') {
+        pull.fallen.delete(dst)
+        pull.lethal.delete(dst)
+      } else if (type === 'UNIT_DIED' && !late && f[9] !== '1') {
+        // The death is written again when the Spirit of Redemption ends.
+        const again = specs.get(dst) === '1487' && time - pull.fallen.get(dst) <= spiritTime
+        if (!again) pull.deaths.push({ id: dst, time })
         pull.fallen.set(dst, time)
+        pull.lethal.delete(dst)
       }
     }
   }
@@ -126,19 +155,23 @@ export function createCounter() {
         // Some bosses are neutral. So are a few summons, which still belong to their owner.
         return owner(id) ? hostile > friendly + neutral : hostile + neutral > friendly
       }
-      const ours = (id) => !enemy(id) && member(owner(id))
-      function total(bosses) {
-        const sum = { damage: 0, shield: 0, heal: 0, taken: 0, deaths: pull.deaths.filter(member).length }
-        for (const { kind, src, dst, value, late } of pull.rows) {
+      // Without advanced logging some pets name no owner. The app gives them a line of their own.
+      const ours = (id) => !enemy(id) && (owner(id) ? member(owner(id)) : pull.pets.has(id))
+      /** Everything up to `until`, for a pull whose end the log does not state. */
+      function total(bosses, until = Infinity) {
+        const deaths = pull.deaths.filter(({ id, time }) => member(id) && time <= until).length
+        const sum = { damage: 0, shield: 0, heal: 0, taken: 0, deaths }
+        for (const { kind, src, dst, value, time, late } of pull.rows) {
           // The client writes the last hits on a killed boss just after the end of the pull.
-          if (late && !bosses.has(dst)) continue
+          if (time > until || (late && !bosses.has(dst))) continue
           if (kind === 'heal') sum.heal += ours(src) && ours(dst) ? value : 0
           else if (ours(src) && enemy(dst)) sum[kind] += value
           if (kind === 'damage' && member(dst)) sum.taken += value
         }
         return sum
       }
-      return { encounter: pull.encounter, name: pull.name, start: pull.start, total }
+      const { encounter, name, start, empty = false, end } = pull
+      return { encounter, name, start, empty, open: end === undefined, total }
     })
   }
   return { push, finish }
@@ -160,15 +193,19 @@ export function compare(counted, fights) {
     start: started.slice(5, 19).replace('T', ' '), pull: encounter + ' ' + name, result,
   })
   let wrong = 0
-  const rows = counted.map(({ encounter, name, start, total }) => {
+  const rows = counted.map(({ encounter, name, start, empty, open, total }) => {
     const started = new Date(start).toISOString().slice(0, -1)
     const fight = fights.find((f) => f.encounter === encounter && f.started === started)
-    if (!fight) wrong++
+    if (!fight && !empty) wrong++
     left.delete(fight)
-    // The log does not say which unit is the boss, so the app's answer stands.
-    const own = total(new Set(fight?.actors.filter((a) => a.kind === 'boss').map((a) => a.id)))
+    // The log does not say which unit is the boss, so the app's answer stands. So does the end
+    // of a pull whose end marker is missing.
+    const own = total(
+      new Set(fight?.actors.filter((a) => a.kind === 'boss').map((a) => a.id)),
+      open && fight ? start + Math.round(fight.duration * 1000) : undefined,
+    )
     const app = fight ? appTotal(fight) : own
-    const row = head(started, encounter, name, fight?.result ?? 'not in the app')
+    const row = head(started, encounter, name, fight?.result ?? (empty ? 'empty reset' : 'not in the app'))
     for (const [key, title] of Object.entries(metrics)) {
       const off = Math.abs(app[key] - own[key])
       if (off > (key === 'deaths' ? 0 : tolerance * Math.max(own[key], app[key]))) wrong++

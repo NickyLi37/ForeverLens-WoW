@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BowArrow, ChevronDown, Maximize2, Minus, Plus, RotateCcw, Rotate3d, Swords, X } from 'lucide-react'
 import { defaultModel, hasRanged, initialView, models, releasePlates, type View } from './fitting.ts'
 import { fittingView, type ViewState } from './fittingView.ts'
+import { dialogChanged } from './useHistory.ts'
 
 type Props = {
   en: boolean
@@ -109,7 +110,11 @@ export function FittingRoom(props: Props) {
     const dialog = pane.current!
     dialog.showModal()
     dialog.querySelector('canvas')?.focus({ preventScroll: true })
-    return () => dialog.close()
+    dialogChanged()
+    return () => {
+      dialog.close()
+      dialogChanged()
+    }
   }, [large])
   const toggle = () => {
     expand(!large)

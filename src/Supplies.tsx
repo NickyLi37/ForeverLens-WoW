@@ -1,11 +1,13 @@
-import { useLayoutEffect, useMemo, useState, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, useRef, type CSSProperties } from 'react'
 import { memberMatches } from './playerNames.ts'
 import {
   ArrowLeft,
   ArrowUpRight,
+  Check,
   ChevronRight,
   CircleHelp,
   Clock3,
+  Copy,
   FlaskConical,
   Gem,
   Heart,
@@ -19,11 +21,13 @@ import {
   ListFilter,
   Plus,
 } from 'lucide-react'
-import { caption, labels, suppliesTable, supplyName } from './supplyReport.ts'
-import { downloadCsv } from './csv.ts'
+import { caption, labels, prepLine, suppliesTable, supplyName } from './supplyReport.ts'
+import { csvName, downloadCsv } from './csv.ts'
 import { AbilityIcon } from './Ability.tsx'
-import { nameColor, type Roster, clock } from './analysis.ts'
+import { clock, exportRoster, nameColor, type Roster } from './analysis.ts'
+import { KeepNames, useForgetName, useKeepNames } from './KeepNames.tsx'
 import { language, t } from './locale.ts'
+import { ResourceSwitch } from './ResourceSwitch.tsx'
 import { classIcon } from './art.ts'
 import type { Fight, Actor } from './model.ts'
 import type { Query } from './finder.ts'
@@ -37,6 +41,7 @@ import {
   timeLabel,
   useGroup,
   useGroups,
+  kindsOf,
   type SupplyBuff,
   type MemberSupplies,
   type ItemUse,
@@ -47,12 +52,14 @@ type Props = {
   f: Fight
   r: Roster
   initial?: string
+  hidden?: boolean
+  open: (page: 'supplies' | 'mana') => void
   back?: () => void
   seek: (t: number, follow?: string) => void
   find: (q: Query) => void
   auras: (who: string) => void
 }
-const columns = ['flask', 'elixir', 'food', 'world', 'team'] as const
+const essential = ['flask', 'elixir', 'food'] as const
 const groupIcon = {
   burst: Swords,
   health: Heart,
@@ -84,7 +91,6 @@ const openBuff = (b: SupplyBuff) => b.status === 'opening'
 const inferred = (b: SupplyBuff) => b.origin === 'aura' || b.origin === 'previous'
 const openingFlask = (row: MemberSupplies) =>
   row.buffs.find((b) => b.kind === 'flask' && openBuff(b))
-const essential = columns.slice(0, 3)
 function Member({ actor, r }: { actor: Actor; r: Roster }) {
   const src = classIcon(actor.spec)
   return (
@@ -242,11 +248,52 @@ function Track({
     </span>
   )
 }
-export function Supplies({ f, r, initial, back, find, seek, auras }: Props) {
+/** Puts the counts of the raid on the clipboard, or shows them to be copied by hand. */
+function CopyCounts({ text, en }: { text: string; en: boolean }) {
+  const [last, show] = useState<{ text: string; copied: boolean }>()
+  const { copied } = last?.text === text ? last : {}
+  useEffect(() => {
+    if (!last?.copied) return
+    const timer = setTimeout(() => show(undefined), 2100)
+    return () => clearTimeout(timer)
+  }, [last])
+  if (copied === false)
+    return (
+      <input
+        className="su-line"
+        readOnly
+        autoFocus
+        value={text}
+        aria-label={en ? 'Copy this text' : '复制以下内容'}
+        onFocus={(e) => e.target.select()}
+        onBlur={() => show(undefined)}
+      />
+    )
+  return (
+    <button
+      className="su-copy"
+      title={en ? 'One line of counts, without names' : '一行人数统计，不含姓名'}
+      onClick={() =>
+        navigator.clipboard.writeText(text).then(
+          () => show({ text, copied: true }),
+          () => show({ text, copied: false }),
+        )
+      }
+    >
+      {copied ? <Check /> : <Copy />}
+      <span aria-live="polite">{copied ? (en ? 'Copied' : '已复制') : en ? 'Copy counts' : '复制统计'}</span>
+    </button>
+  )
+}
+export function Supplies({ f, r, initial, hidden = false, open, back, find, seek, auras }: Props) {
   const en = language()
+  const names = useKeepNames(hidden)
   const data = useMemo(() => teamSupplies(f), [f])
+  const kinds = kindsOf(f, data)
+  const counts = t(prepLine(f, data, en))
   const [who, choose] = useState(initial || '')
   const [text, input] = useState('')
+  useForgetName(r, text, () => input(''))
   const [filter, filterBy] = useState<keyof typeof filters>('any')
   const [group, setGroup] = useState<UseGroup>()
   const [only, gap] = useState<SupplyKind>()
@@ -341,39 +388,39 @@ export function Supplies({ f, r, initial, back, find, seek, auras }: Props) {
     gap(only === kind ? undefined : kind)
   }
   return (
-    <div className="su" ref={section}>
-      <div className="su-head">
+    <div className="su" ref={section} style={{ '--kinds': kinds.length } as CSSProperties}>
+      <div className="resource-bar">
         {back && (
-          <button onClick={back} className="su-back">
+          <button onClick={back} className="resource-back">
             <ArrowLeft />
-            {en ? 'Member' : '个人明细'}
+            {en ? 'Back to player' : '返回成员'}
           </button>
         )}
-        <h3>
-          <FlaskConical />
-          {en ? 'Pull preparation' : '开战准备'}
-        </h3>
-        <small>
-          {en ? 'Snapshots' : '开战快照'} {snapshots.length} / {data.length}
-        </small>
-        <button
-          className="su-export"
-          disabled={!rows.length}
-          title={
-            en
-              ? 'Export visible members and uses with names as displayed'
-              : '导出当前名单和筛选后的使用记录，姓名与界面一致'
-          }
-          onClick={() =>
-            downloadCsv(
-              'ForeverLens-Supplies.csv',
-              suppliesTable(visible ? [visible] : rows, allUses, r.name, en),
-            )
-          }
-        >
-          <Download />
-          {visible ? (en ? 'Member CSV' : '个人 CSV') : en ? 'Export CSV' : '导出 CSV'}
-        </button>
+        <ResourceSwitch page="supplies" open={open} />
+        <p>
+          {en ? 'Snapshots at the pull' : '开战快照'}
+          <b>
+            {snapshots.length} / {data.length}
+          </b>
+        </p>
+        {counts && <CopyCounts text={counts} en={en} />}
+        <div className="resource-export">
+          <KeepNames {...names} en={en} />
+          <button
+            className="su-export"
+            disabled={!rows.length}
+            title={en ? 'Export visible members and uses' : '导出当前名单和筛选后的使用记录'}
+            onClick={() =>
+              downloadCsv(
+                csvName(en ? 'Supplies' : '消耗品', f, names.keep),
+                suppliesTable(visible ? [visible] : rows, allUses, exportRoster(f, r, names.keep).name, en),
+              )
+            }
+          >
+            <Download />
+            {visible ? (en ? 'Member CSV' : '个人 CSV') : en ? 'Export CSV' : '导出 CSV'}
+          </button>
+        </div>
         <details className="su-method">
           <summary>
             <CircleHelp />
@@ -397,7 +444,7 @@ export function Supplies({ f, r, initial, back, find, seek, auras }: Props) {
         </details>
       </div>
       <div className="su-overview">
-        {columns.map((k) => {
+        {kinds.map((k) => {
           const observed = k === 'team'
           const eligible = observed ? data : openingRoster(data, k)
           const n = observed
@@ -581,7 +628,7 @@ export function Supplies({ f, r, initial, back, find, seek, auras }: Props) {
             <b>
               {en ? 'Members' : '成员'} · {rows.length}
             </b>
-            {columns.map((k) => (
+            {kinds.map((k) => (
               <span key={k}>
                 {k === 'food'
                   ? en
@@ -617,7 +664,7 @@ export function Supplies({ f, r, initial, back, find, seek, auras }: Props) {
                 <button className="su-choose" aria-pressed={visible === row}>
                   <Member actor={row.actor} r={r} />
                 </button>
-                {columns.map((k) => (
+                {kinds.map((k) => (
                   <BuffCell key={k} row={row} kind={k} />
                 ))}
                 <Track

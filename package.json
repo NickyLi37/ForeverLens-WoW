@@ -28,7 +28,7 @@
     "reconcile": "node --experimental-strip-types scripts/reconcile.mjs",
     "pretest": "npm run addon",
     "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs",
-    "appearance": "node tests/appearance.mjs && node tests/appearance.mjs --en --dark",
+    "appearance": "node tests/appearance.mjs && node tests/appearance.mjs --en --dark && node --experimental-strip-types tests/settings.mjs",
     "screenshots": "node tests/screenshots.mjs",
     "desktop": "electron .",
     "smoke": "node --experimental-strip-types tests/smoke.mjs",

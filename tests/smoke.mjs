@@ -3,6 +3,7 @@ import electronPath from 'electron'
 import { _electron } from 'playwright-core'
 import { hazardLog, raidLog } from './fixture.ts'
 import { exampleBattle } from '../demo.mjs'
+import { parseLog } from '../src/parser.ts'
 import pkg from '../package.json' with { type: 'json' }
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -135,26 +136,30 @@ try {
   await at('.raid-member').waitFor()
   assert.equal(await page.locator('.raid-member').count(), 10)
   // About what a laptop with 1366 by 768 leaves a maximized window.
-  const resize = (...size) =>
-    app.evaluate(({ BrowserWindow }, size) => {
-      const [win] = BrowserWindow.getAllWindows()
+  const resize = async (...size) =>
+    (await app.browserWindow(page)).evaluate((win, size) => {
       const before = win.getContentSize()
       win.setContentSize(...size)
       return before
     }, size)
+  const sized = (height) => page.waitForFunction((height) => innerHeight === height, height)
   const normal = await resize(1366, 700)
-  await at('.small-banner').waitFor()
+  await sized(700)
   await at('.live-bar').waitFor()
-  const inView = await page
-    .locator('.raid-member')
-    .evaluateAll((rows) => rows.filter((r) => r.getBoundingClientRect().bottom <= innerHeight).length)
-  assert.ok(inView >= 6, 'Only ' + inView + ' members in view on a small laptop')
+  const inView = () =>
+    page.locator('.raid-member').evaluateAll(
+      (rows) => rows.filter((r) => r.getBoundingClientRect().bottom <= innerHeight).length)
+  assert.ok((await inView()) >= 8, 'Only ' + (await inView()) + ' members in view on a small laptop')
+  // The smallest window the app allows. The table still starts in its upper half.
+  await resize(1040, 720)
+  await sized(720)
+  assert.ok((await at('.raid-table thead').boundingBox()).y < 360)
   await resize(...normal)
-  await at('.wide-banner').waitFor()
+  await sized(normal[1])
   assert.equal(await page.locator('.boss-scroll .boss-pick').count(), 9)
   const notAttempted = at('.boss-pick[data-encounter="3488"]')
   assert.equal(await notAttempted.isDisabled(), true)
-  assert.match(await notAttempted.innerText(), /暂无记录/)
+  assert.match(await notAttempted.getAttribute('aria-label'), /暂无记录/)
   assert.equal(await page.locator('.boss-scroll .state-untried').count(), 1)
   await at('.raid-switch').focus()
   await at('.raid-switch').press('ArrowDown')
@@ -171,40 +176,84 @@ try {
   await click('.rs-details summary')
   await at('.rs-details details[open] .rs-log').waitFor()
   await click('.record-tabs .casts')
-  await at('.ct .ct-kpis').waitFor()
-  await click('.ct-mode button:last-child')
-  await at('.ct-swim .ct-lane-hp').waitFor()
-  await click('.ct-mode button:first-child')
-  await at('.ct .ct-kpis').waitFor()
+  // The recorder on the thirty seconds around the first death. This log has no cast starts, so
+  // nobody can tell how many casts were cancelled.
+  const words = (s) => at(s).innerText().then((text) => text.replace(/\s+/g, ' ').trim())
+  assert.match(await words('.ct-sum'), /^00:20–00:50 30 秒 完成 16 取消 — 被打断 0 有效治疗 11,257 过量 26\.6% · 护盾 1,746 回蓝 2 次/)
+  assert.match(await words('.ct-note'), /没有读条开始的记录/)
+  assert.equal(await page.locator('.ct-lead:has-text("首领 · 德利纳尔·歌木")').count(), 1)
+  // One stop for the keyboard. The arrows walk from cast to cast and take the list along.
+  const picked = () => words('.ct-readout .ct-stamp')
+  assert.equal(await page.locator('.ct-lanes [tabindex="0"]').count(), 1)
+  assert.equal(await picked(), '00:34.272')
+  await at('.ct-reach').focus()
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await picked(), '00:36.272')
+  assert.equal(await words('.ct-list tr[aria-current=true] .ct-stamp'), '00:36.272')
+  assert.match(await at('.ct-reach').getAttribute('aria-valuetext'), /^00:36\.272 快速治疗 → 风栖-长弓 · 有效 0 · 过量 1,238$/)
+  // The last one lies outside the open part, which comes along.
+  await page.keyboard.press('End')
+  assert.match(await words('.ct-sum'), /^01:06–01:36 30 秒/)
+  // Enter opens the replay two seconds earlier, and the way back leads to the same cast.
+  const last = await picked()
+  const [minutes, rest] = last.split(':').map(Number)
+  await page.keyboard.press('Enter')
+  await at('.dashboard').waitFor()
+  assert.ok(Math.abs(Number(await at('.transport input').inputValue()) - (minutes * 60 + rest - 2)) < 0.6)
+  await click('.summary-back')
+  assert.equal(await picked(), last)
+  // The page gives the focus back in the next frame. A key pressed before that goes astray.
+  await at('.ct-reach:focus').waitFor()
+  // Stepped back to the end, the button that looks switched off keeps the keyboard focus.
+  const next = at('.ct-steps button:last-child')
+  await at('.ct-steps button').press('Enter')
+  assert.notEqual(await picked(), last)
+  await next.press('Enter')
+  assert.equal(await picked(), last)
+  assert.ok(await next.evaluate((b) => b.ariaDisabled === 'true' && document.activeElement === b))
+  await click('.ct-sum .ct-act')
+  assert.match(await words('.ct-sum'), /^00:00–01:36 96 秒/)
   await click('.record-tabs .supplies')
   await click('.resource-switch .mana')
-  assert.ok((await page.locator('.rs-mana .rs-rank').count()) > 1)
+  const team = page.locator('.mana-team tbody tr')
+  assert.ok((await team.count()) > 1)
   assert.equal(await page.locator('.record-tabs .mana').count(), 0)
-  assert.ok((await page.locator('.rs-mana summary img.fl-ability').count()) > 2)
-  assert.match(await at('.rs-details').innerText(), /坚贞 4 件/)
-  assert.match(await at('.rs-details').innerText(), /蓝龙光环/)
-  assert.match(await at('.rs-observed').innerText(), /法力回升总计.*2,614/s)
-  assert.match(await at('.rs-observed').innerText(), /自然回蓝及其他.*1,991/s)
-  await at('.rs-mana .mc-curve').waitFor({ state: 'attached' })
-  const chart = at('.rs-mana .mc [role=slider]')
+  assert.ok((await page.locator('.mana-member tbody button > img').count()) > 2)
+  assert.match(await at('.mana-member').innerText(), /坚贞 4 件[^]*蓝龙光环[^]*开战装备/)
+  // The three figures of a member are one sum, wherever they are read.
+  const gained = Number((await at('.mana-member > header p b').innerText()).replace(',', ''))
+  const [total, natural] = (await page.locator('.mana-member dd').allInnerTexts()).map((s) => Number(s.replace(',', '')))
+  assert.ok(gained > 0 && natural > 0 && total === gained + natural, [total, gained, natural].join(' '))
+  await at('.mana-plot .line').waitFor({ state: 'attached' })
+  const chart = at('.mana-plot [role=slider]')
   await chart.press('Home')
   const firstSample = Number(await chart.getAttribute('aria-valuenow'))
   await chart.press('End')
   assert.ok(Number(await chart.getAttribute('aria-valuenow')) > firstSample)
-  await click('.rs-mana .mc-markers button')
-  assert.equal(await at('.rs-mana .mc-markers button').getAttribute('aria-pressed'), 'true')
-  await click('.rs-buff summary')
-  assert.match(await at('.rs-buff[open]').innerText(), /已扣除与日志回蓝重叠/)
-  await click('.rs-buff summary')
-  await at('.rs-mana select').selectOption('17531')
-  assert.equal(await page.locator('.rs-mana .rs-rank').count(), 1)
-  await click('.rs-highlight summary')
-  assert.match(await at('.rs-highlight .rs-log').innerText(), /1,670/)
-  await click('.rs-highlight .rs-time')
+  await click('.mana-use[title*="特效法力药水"]')
+  assert.equal(await page.locator('.mana-use[aria-pressed=true]').count(), 1)
+  assert.match(await at('.mana-readout output').innerText(), /特效法力药水\s*\+1,670 溢出 80/)
+  await click('.mana-buffs tbody button')
+  assert.match(await at('.mana-buffs .mana-inside').innerText(), /理论回蓝/)
+  await click('.mana-buffs tbody button')
+  const members = await team.count()
+  await at('.mana-team header input').check()
+  assert.ok((await team.count()) < members)
+  await at('.mana-team header input').uncheck()
+  const lowest = async () => (await page.locator('.mana-team td:last-child b').allInnerTexts()).map(parseFloat)
+  await click('.mana-team thead th:last-child button')
+  assert.equal(await at('.mana-team thead th:last-child').getAttribute('aria-sort'), 'ascending')
+  assert.equal((await lowest())[0], Math.min(...(await lowest())))
+  await click('.mana-filter button:has-text("特效法力药水")')
+  assert.equal(await team.count(), 1)
+  await click('.mana-sources tbody[data-on] button')
+  assert.match(await at('.mana-sources .mana-inside').innerText(), /1,670/)
+  await click('.mana-sources .mana-time')
   await at('.dashboard').waitFor()
   await click('.summary-back')
-  assert.equal(await at('.rs-mana select').inputValue(), '17531')
-  await at('.rs-mana select').selectOption('0')
+  assert.match(await at('.mana-filter [aria-pressed=true]').innerText(), /特效法力药水/)
+  await click('.mana-filter button')
+  assert.equal(await team.count(), members)
   console.log('PASS enemy skills, mana, source ranking, Spirit windows and replay return')
   await click('.record-tabs .aura')
   await at('.fl-effect-list button').waitFor()
@@ -284,7 +333,7 @@ try {
   await click('.raid-member')
   await click('.pr-supplies')
   await at('.su-buffs').waitFor()
-  await click('.su-back')
+  await click('.resource-back')
   await at('.pr-supplies').waitFor()
   // Back in the table, the keyboard goes on from the member that was open last.
   await click('[aria-label="下一位成员"]')
@@ -294,8 +343,17 @@ try {
     (name) => document.activeElement?.closest('.raid-member')?.querySelector('b').innerText === name,
     open,
   )
-  // A death opens a member too. There is no table to go back to, so its tab takes the focus.
+  // From a death to the healing before it and back.
   await click('.record-tabs .death')
+  await click('.pr-falls .pr-action:has-text("查看当时治疗")')
+  await at('.record-tabs .casts[aria-selected=true]').waitFor()
+  assert.match(await words('.hc-verdict h3'), /^星砂-猫薄荷 00:35$/)
+  assert.match(await words('.hc-hit'), /无情推进 3,500 受击前血量 100%，一次伤害致死，不计入断疗/)
+  assert.equal(await page.locator('.hc-gaps').count(), 0)
+  assert.match(await words('.hc-clear'), /没有符合条件的时段 .*60% 风栖-长弓 00:31/)
+  await click('.hc-acts .ct-act:has-text("阵亡详情")')
+  await at('.pr-falls .pr-action:has-text("回放阵亡")').waitFor()
+  // A death opens a member too. There is no table to go back to, so its tab takes the focus.
   await click('.pr-profile')
   await at('.pr-action').press('Enter')
   await page.waitForFunction(() => document.activeElement?.matches('.record-tabs .death'))
@@ -322,11 +380,15 @@ try {
     await click('.dialogHead button')
     if (isEnglish) await at('.lang-btn').selectOption('zh-CN')
   }
-  await click('.review-cta')
+  await nav('机制复盘')
   await at('.rv-lead').waitFor()
   await nav('战斗总览')
   await attempt.selectOption(kill)
   await at('.raid-result.kill').waitFor()
+  // The tab that was open outlasts two changes of pull and a look at another page.
+  await at('.record-tabs .death[aria-selected=true]').waitFor()
+  await at('.pr-logrow').waitFor()
+  await click('.record-tabs .damage')
   console.log('PASS bilingual offline wipe questions and return to kill')
   // A death opens the replay a little earlier, playing, on the member. Esc leads back to it.
   await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -409,7 +471,7 @@ try {
   await nav('Overview')
   await at('html[lang=en][data-theme=light] .raid-member').waitFor()
   assert.match(await at('.boss-name h1').innerText(), /Songwood/)
-  assert.match(await notAttempted.innerText(), /No log/)
+  assert.match(await notAttempted.getAttribute('aria-label'), /No log/)
   await page.reload()
   await at('html[lang=en][data-theme=light] .home-page').waitFor()
   await click('.home-resume')
@@ -432,7 +494,7 @@ try {
   assert.equal(await at('[aria-label="筛选明细"]').inputValue(), '1')
   assert.equal(await at('[aria-label="切换成员"]').inputValue(), who)
   await click('.record-tabs .heal')
-  await at('.team-trend.is-heal').waitFor()
+  await at('.raid-table.with-shield').waitFor()
   for (const name of ['death', 'interrupt', 'dispel']) {
     await click('.record-tabs .' + name)
     await at('.pr-logrow[aria-pressed]').waitFor()
@@ -444,13 +506,13 @@ try {
   assert.equal(await page.locator('.boss-pick').count(), 1)
   await click('.raid-switch')
   await click('.raid-options .realm-hyjal')
-  await at('.raid-banner.realm-hyjal').waitFor()
+  await at('.app.realm-hyjal').waitFor()
   assert.equal(await page.locator('.boss-pick').count(), 13)
   assert.equal(await page.locator('.boss-pick.state-untried:disabled').count(), 8)
   assert.equal(await page.locator('.raid-member').count(), 20)
   await click('.raid-switch')
   await click('.raid-options .realm-deep')
-  await at('.raid-banner.realm-deep').waitFor()
+  await at('.app.realm-deep').waitFor()
   await click('.replay-cta')
   await at('.play[title*="暂停"]').waitFor()
   // Wait for playback to advance, including on a cold Electron canvas.
@@ -550,11 +612,12 @@ try {
     }
     await nav('战斗总览')
     await click('.record-tabs .supplies')
+    await copies('.su-copy', /^德利纳尔·歌木 开战准备：合剂 \d+\/10 · 药剂 \d+\/10 · 属性食物 \d+\/10$/)
     await click('.resource-switch .mana')
     await click('[title="隐藏角色姓名"]')
-    await click('.rs-primary')
-    await at('.rs-copy [role="status"]:has-text("已复制")').waitFor()
-    assert.match(await at('.rs-copy [role="status"]').innerText(), /\/fl mana team/)
+    await click('.resource-export .primary')
+    await at('.mana-page [role="status"]:has-text("已复制，不含姓名")').waitFor()
+    assert.match(await at('.mana-page [role="status"]').innerText(), /\/fl mana team/)
     const payload = await app.evaluate(({ clipboard }) => clipboard.readText())
     assert.match(payload, /^FLM1,德利纳尔·歌木,[^;]*,1,\d+;P,队员 \d+,/)
     assert.match(payload, /;S,450554,刹那洞见 · 坚贞 4 件,550,50,3;/)
@@ -622,8 +685,18 @@ try {
     mimeType: 'text/plain',
     buffer: Buffer.from(raidLog(40)),
   })
-  await page.locator('.raid-member').nth(39).waitFor({ state: 'attached' })
+  await at('.message:has-text("已读取")').waitFor()
   await click('.message')
+  await click('.record-tabs .damage')
+  await page.locator('.raid-member').nth(39).waitFor({ state: 'attached' })
+  // One healer did all of it. The wider number leaves the bars alone.
+  await click('.record-tabs .heal')
+  await at('.raid-contrib small:text-is("100.0%")').waitFor()
+  const ends = await page
+    .locator('.raid-contrib > span')
+    .evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().right))
+  assert.equal(new Set(ends).size, 1)
+  await click('.record-tabs .damage')
   const newest = await at('.pullPicker select').inputValue()
   await at('.pullPicker select').selectOption({ index: 0 })
   await at('.raid-result.wipe').waitFor()
@@ -780,8 +853,8 @@ try {
   await page.locator('.raid-member').nth(39).waitFor({ state: 'attached' })
   await click('button[title="另存个人复盘"]')
   await click('button:has-text("管理存档")')
-  assert.match(await at('.saved-logs li').innerText(), /^2026-01-01 23:59\s+2 场\s+\d+ KB\s+移除$/)
-  await click('.saved-logs li button')
+  assert.match(await at('.saved-logs li').innerText(), /^2026-01-01 23:59\s+2 场\s+\d+ KB\s+打开\s+移除$/)
+  await click('.saved-logs li button:has-text("移除")')
   await click('.saved-logs button:has-text("确认移除")')
   await at('.saved-logs p').waitFor()
   await page.reload()
@@ -820,8 +893,232 @@ try {
   await at('.at-grid .at-skill:has-text("坠落")').waitFor()
   await nav('机制复盘')
   await at('.rv-evidence button[title*="环境 / 无来源 伤害 坠落"]').waitFor()
+  // Pets whose owner the log does not name keep a line of their own, without a rank or a page.
+  await at('input[type=file]').setInputFiles({
+    name: 'no-owner.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(raidLog(20, false).replaceAll('0x1111', '0x1114').replace(/^.*SPELL_SUMMON.*\r\n/gm, '')),
+  })
+  await at('.message:has-text("已读取")').waitFor()
+  await click('.message')
+  await nav('战斗总览')
+  await click('.record-tabs .damage')
+  const strays = at('.raid-member:not([data-member])')
+  assert.match(await strays.innerText(), /未归属宠物/)
+  assert.equal(await strays.locator('.raider > i').innerText(), '')
+  assert.equal(await strays.locator('button').count(), 0)
+  assert.equal(await page.locator('.raid-member[data-member]').count(), 20)
+  // The small window has the same line below its members.
+  const appears = app.waitForEvent('window')
+  await page.evaluate(() => window.lens.quick())
+  const quick = await appears
+  await quick.locator('[data-tab=team]').dispatchEvent('click')
+  const pets = quick.locator('.players > p')
+  assert.equal(await pets.locator('.name').innerText(), '未归属宠物')
+  assert.equal(await quick.locator('.players > button').count(), 20)
+  assert.equal(await pets.locator('small').innerText(), await strays.locator('.is-total').innerText())
+  await quick.locator('[title="隐藏 (Esc)"]').dispatchEvent('click')
   assert.deepEqual(problems, [])
-  console.log('PASS hits without a source, falls and a shield from before the pull')
+  console.log('PASS hits without a source, falls, a shield from before the pull and pets without an owner')
+  {
+    // The demo again, but in its last pull the boss and one member cast nothing.
+    const lines = exampleBattle().split('\r\n')
+    const pull = lines.findLastIndex((line) => line.includes('ENCOUNTER_START'))
+    const cast = /SPELL_CAST_(START|SUCCESS),(Player-9900-00000001|Creature-)|SPELL_INTERRUPT/
+    await at('input[type=file]').setInputFiles({
+      name: 'quiet.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(lines.filter((line, i) => i < pull || !cast.test(line)).join('\r\n')),
+    })
+    await at('.message:has-text("已读取")').waitFor()
+    await click('.message')
+    await nav('战斗总览')
+    // Nobody without casts has tracks. Whoever is opened after him has them again.
+    const nothing = () => at('.ct-none:has-text("没有记录到施法")').waitFor()
+    const tracks = async () => {
+      await page.locator('.ct-axis span').nth(3).waitFor({ state: 'attached' })
+      assert.ok(await page.locator('.ct-lanes svg').count())
+    }
+    const whose = at('.ct-bar select')
+    const [boss, member] = ['boss/德利纳尔·歌木', 'Player-9900-00000001']
+    await click('.record-tabs .casts')
+    await tracks()
+    for (const quiet of [boss, member]) {
+      await whose.selectOption(quiet)
+      await nothing()
+      await whose.selectOption('Player-9900-00000002')
+      await tracks()
+      // The same on the way to the pull before and back, and when the tab opens on him.
+      await whose.selectOption(quiet)
+      await click('.pull-pager button')
+      await tracks()
+      await click('.pull-pager button:last-child')
+      await nothing()
+      await click('.record-tabs .taken')
+      await click('.record-tabs .casts')
+      await nothing()
+    }
+    assert.deepEqual(problems, [])
+    console.log('PASS casts of a boss and of a member who cast nothing: opened, picked, paged')
+  }
+  {
+    // What was picked in the healing gaps outlasts a look at the casts of a healer, at the details
+    // of the death and at another tab.
+    await click('.boss-pick[title*="索尼娅·暗影之谷"]')
+    await click('.pull-pager button')
+    await click('.record-tabs .casts')
+    await click('.ct-modes button:last-child')
+    const verdict = at('.hc-verdict h3')
+    const first = await verdict.innerText()
+    const pick = (row) => page.locator('.hc-fell tbody tr').nth(row).dispatchEvent('click')
+    await pick(6)
+    const chosen = await verdict.innerText()
+    assert.notEqual(chosen, first)
+    await click('.hc-healer')
+    await at('.ct-axis span').waitFor({ state: 'attached' })
+    await click('.ct-modes button:last-child')
+    assert.equal(await verdict.innerText(), chosen)
+    await click('.hc-acts .ct-act:has-text("阵亡详情")')
+    await at('.pr-falls').waitFor()
+    await click('.record-tabs .casts')
+    assert.equal(await verdict.innerText(), chosen)
+    // A death that another page asks about goes first, once.
+    await click('.record-tabs .death')
+    await page.locator('.pr-log button.pr-logrow').nth(2).dispatchEvent('click')
+    await click('.pr-falls .pr-action:has-text("查看当时治疗")')
+    await verdict.waitFor()
+    const asked = await verdict.innerText()
+    assert.notEqual(asked, chosen)
+    await pick(6)
+    await click('.record-tabs .damage')
+    await click('.record-tabs .casts')
+    assert.equal(await verdict.innerText(), chosen)
+    assert.deepEqual(problems, [])
+    console.log('PASS healing gaps keep what was picked')
+  }
+  {
+    // The lists keep the chosen entry while the page of its member is open.
+    for (const [kind, boss] of [['death', '索尼娅·暗影之谷'], ['interrupt', '阿梅斯拉克斯'], ['dispel', '阿梅斯拉克斯']]) {
+      await click(`.boss-pick[title*="${boss}"]`)
+      if (kind === 'death') await click('.pull-pager button')
+      await click('.record-tabs .' + kind)
+      const row = page.locator('.pr-log button.pr-logrow').last()
+      assert.equal(await row.getAttribute('aria-pressed'), 'false', kind)
+      await row.dispatchEvent('click')
+      const chosen = await row.innerText()
+      await click('.pr-profile')
+      await at('.pr-selector').waitFor()
+      assert.equal(await page.locator('.pr-log').isVisible(), false)
+      await click('.pr-top .pr-action')
+      assert.equal(await at('.pr-log [aria-pressed=true]').innerText(), chosen, kind)
+    }
+    assert.deepEqual(problems, [])
+    console.log('PASS lists of deaths, interrupts and dispels keep the chosen entry')
+  }
+  {
+    // So does the table with its order and its search. Like the tab, both go on to the next pull.
+    await click('.boss-pick[title*="德利纳尔"]')
+    await click('.record-tabs .damage')
+    const search = at('.roster-search input')
+    const table = () =>
+      at('.raid-table table').evaluate((t) => {
+        const head = t.querySelector('th[aria-sort]')
+        const rows = [...t.querySelectorAll('[data-member]')].map((row) => row.dataset.member)
+        return [head.querySelector('button').dataset.sort, head.ariaSort, ...rows]
+      })
+    const back = () => click('.pr-top .pr-action')
+    const open = async (row) => {
+      await click(row + ' .raider')
+      await at('.pr-selector').waitFor()
+    }
+    await click('[data-sort=crits]')
+    await click('[data-sort=crits]')
+    await search.fill('法师')
+    const before = await table()
+    assert.deepEqual([...before.slice(0, 2), before.length], ['crits', 'ascending', 4])
+    await open('.raid-member')
+    await back()
+    assert.deepEqual(await table(), before)
+    await click('.pull-pager button')
+    assert.deepEqual((await table()).slice(0, 2), ['crits', 'ascending'])
+    assert.equal(await search.inputValue(), '法师')
+    // Healing has other columns and an order of its own.
+    await click('.record-tabs .heal')
+    assert.equal((await table())[0], 'share')
+    await click('.record-tabs .damage')
+    assert.equal((await table())[0], 'crits')
+    // Hidden names end the search for somebody while his page is open, too.
+    await search.fill('冬梨')
+    await open('.raid-member')
+    await click('[title="隐藏角色姓名"]')
+    await back()
+    assert.equal(await search.inputValue(), '')
+    await click('[title="恢复姓名"]')
+    // The row of that member has the focus and stands in the window.
+    await resize(1040, 720)
+    await sized(720)
+    const last = `[data-member="${(await table()).at(-1)}"]`
+    const seen = () =>
+      page.waitForFunction((row) => {
+        const { top, bottom } = document.activeElement.getBoundingClientRect()
+        return document.activeElement.closest(row) && top >= 0 && bottom <= innerHeight
+      }, last)
+    await open(last)
+    await page.evaluate(() => scrollTo(0, 0))
+    await back()
+    await seen()
+    await resize(...normal)
+    await sized(normal[1])
+    assert.deepEqual(problems, [])
+    console.log('PASS member table keeps its order and its search')
+  }
+  {
+    // Back in the browser closes a member as 返回团队 does. Neither leaves a step behind, and what is
+    // about that member alone lies on top of his page.
+    const row = '[data-member="Player-9900-00000010"]'
+    const go = (step) => page.evaluate((step) => history.go(step), step)
+    const steps = () => page.evaluate(() => history.length)
+    const member = () => at('.pr-selector b:has-text("星砂-猫薄荷")').waitFor()
+    const team = () => page.waitForFunction((row) => document.activeElement.closest(row), row)
+    const tab = (name) => at(`.record-tabs .${name}[aria-selected=true]`).waitFor()
+    await click(row + ' .raider')
+    await member()
+    const length = await steps()
+    for (const back of [() => go(-1), () => click('.pr-top .pr-action'), () => go(-1)]) {
+      await back()
+      await team()
+      await click(row + ' .raider')
+      await member()
+      assert.equal(await steps(), length)
+    }
+    await click('.pr-jumps .pr-supplies')
+    await tab('supplies')
+    await go(-1)
+    await member()
+    // The next member takes his place.
+    await click('[aria-label="下一位成员"]')
+    await at('.pr-selector b:not(:has-text("星砂-猫薄荷"))').waitFor()
+    await go(-1)
+    await at('.raid-member').waitFor()
+    // The same from the list of deaths to the healing before one of them, there and back.
+    await click('.record-tabs .death')
+    for (const back of [() => go(-1), () => click('.hc-acts .ct-act:has-text("阵亡详情")')]) {
+      await click('.pr-falls .pr-action:has-text("查看当时治疗")')
+      await at('.hc-verdict').waitFor()
+      const deep = await steps()
+      await back()
+      await tab('death')
+      await at('.pr-falls').waitFor()
+      await go(1)
+      await at('.hc-verdict').waitFor()
+      assert.equal(await steps(), deep)
+      await go(-1)
+      await tab('death')
+    }
+    await click('.record-tabs .damage')
+    assert.deepEqual(problems, [])
+    console.log('PASS Back closes a member, his other pages and the healing before a death')
+  }
   await page.reload()
   await click('.home-resume')
   await at('.raid-member').waitFor()
@@ -850,6 +1147,84 @@ try {
     const status = await app.evaluate(({ app }) => app.testDownload)
     assert.equal(status, 'completed', name)
     return readFile(destination, 'utf8')
+  }
+  {
+    // The quick window names a fight, a member by the place in the team, and the second of a death.
+    const { fights } = parseLog(exampleBattle(), '示例团本.txt')
+    const fallen = (f) => f.events.filter((e) => e.kind === 'death' && e.dst.startsWith('Player-'))
+    const wipe = fights.reduce((a, b) => (fallen(b).length > fallen(a).length ? b : a))
+    const team = wipe.actors.filter((a) => a.kind === 'player')
+    const players = team.map((a) => a.name.replace(/-PvP-CN$/, ''))
+    const main = await app.browserWindow(page)
+    const open = (to) => main.evaluate((w, to) => w.webContents.send('brief-link', to), to)
+    const link = (who) => {
+      const member = players.indexOf(who)
+      const { t: time } = fallen(wipe).filter((e) => e.dst === team[member].id).at(-1)
+      return open({ id: wipe.id, page: 'casts', member, time })
+    }
+    await nav('机制复盘')
+    await link('祈风-铃兰')
+    await at('.hc-verdict h3:has-text("祈风-铃兰")').waitFor()
+    assert.equal(await words('.hc-verdict h3'), '祈风-铃兰 03:02–03:08')
+    assert.equal(await words('.hc-verdict p'), '血量停在 52%，6.0 秒内没有队友对其施放治疗，随后阵亡')
+    assert.equal(await words('.hc-during > div'), '断疗期间的治疗施法 5 次 给 祈风-铃兰 0 次')
+    const gaps = () => page.locator('.hc-gaps tbody tr').count()
+    assert.equal(await gaps(), 5)
+    assert.equal(await page.locator('.hc-gaps [aria-label="阵亡"]').count(), 3)
+    // Both choices change the list at once.
+    await at('.ct-bar select[aria-label="血量低于"]').selectOption('60')
+    assert.equal(await gaps(), 3)
+    await at('.ct-bar select[aria-label="血量低于"]').selectOption('70')
+    await at('.ct-bar select[aria-label="队友未施放治疗超过"]').selectOption('4')
+    assert.equal(await gaps(), 2)
+    await at('.ct-bar select[aria-label="队友未施放治疗超过"]').selectOption('3')
+    await at('.hc-side .ct-rows').focus()
+    await page.keyboard.press('ArrowDown')
+    assert.equal(await words('.hc-verdict h3'), '暗鸦-无声 03:06–03:11')
+    // Hidden names change the words and nothing else on the page.
+    await click('[title="隐藏角色姓名"]')
+    assert.match(await words('.hc-verdict h3'), /^队员 \d\d 03:06–03:11$/)
+    await click('[title="恢复姓名"]')
+    assert.equal(await words('.hc-verdict h3'), '暗鸦-无声 03:06–03:11')
+    // The page is open already. Another death still takes it over.
+    await link('风栖-长弓')
+    await at('.hc-verdict h3:has-text("风栖-长弓")').waitFor()
+    // The name of a healer shows all their casts on the same part of the fight.
+    const part = (await words('.hc-part b')).trim()
+    await click('.hc-healer')
+    assert.equal(await words('.ct-sum .ct-facts b'), part)
+    const label = await words('.ct-bar .ct-act')
+    const casts = await saveFile('casts.csv', '.ct-bar .ct-act')
+    assert.equal(await app.evaluate(({ app }) => app.testName), 'ForeverLens-施法时间线-索尼娅·暗影之谷.csv')
+    assert.equal(label, '导出 CSV ' + (casts.split('\r\n').length - 1) + ' 条')
+    assert.doesNotMatch(casts, new RegExp(players.join('|') + '|Player-'))
+    await at('.ct-bar input[type=checkbox]').check()
+    assert.match(await saveFile('named-casts.csv', '.ct-bar .ct-act'), new RegExp(players.join('|')))
+    assert.match(await app.evaluate(({ app }) => app.testName), /^ForeverLens-施法时间线-索尼娅·暗影之谷-\d{8}-\d{4}\.csv$/)
+    await at('.lang-btn').selectOption('zh-TW')
+    assert.match(await saveFile('traditional-casts.csv', '.ct-bar .ct-act'), /^\uFEFF?"?開始秒"?,"?結束秒"?,"?讀條秒/)
+    // In English no Chinese is left on either view, in a tip, in a file or in its name.
+    await at('.lang-btn').selectOption('en')
+    const chinese = (text) => players.reduce((rest, name) => rest.replaceAll(name, ''), text).match(/[\u3400-\u9fff]+/g)
+    const allWords = () =>
+      at('.ct').evaluate((page) =>
+        [
+          page.textContent,
+          ...[...page.querySelectorAll('[title], [aria-label], [aria-valuetext]')].flatMap((el) =>
+            ['title', 'aria-label', 'aria-valuetext'].map((name) => el.getAttribute(name) ?? ''),
+          ),
+        ].join('\n'),
+      )
+    assert.equal(chinese(await allWords()), null)
+    assert.equal(chinese(await saveFile('english-casts.csv', '.ct-bar .ct-act')), null)
+    assert.match(await app.evaluate(({ app }) => app.testName), /^ForeverLens-Casts-Sonya Darkhallow-[\d-]+\.csv$/)
+    await click('.ct-modes button:last-child')
+    await at('.hc-verdict').waitFor()
+    assert.equal(chinese(await allWords()), null)
+    await at('.lang-btn').selectOption('zh-CN')
+    await open({ id: fights.at(-1).id, page: 'summary' })
+    await at('.record-tabs .damage[aria-selected=true]').waitFor()
+    console.log('PASS healing gaps from the quick window, both choices, healers, casts as a file, English')
   }
   await nav('数据分析')
   await click('[data-tool=find]')
@@ -995,8 +1370,8 @@ try {
   await press('.home-resume')
   await seen('.raid-member').waitFor()
   // This raid was the evening after next, 43 hours after the first pull of the other log.
-  assert.match(await seen('.when').innerText(), /^第 2 天/)
-  const codes = (await reader.locator('.raid-member').allInnerTexts()).map((row) => row.split('\n')[0])
+  assert.match(await seen('.when time').innerText(), /^第 2 天/)
+  const codes = await reader.locator('.raider b').allInnerTexts()
   assert.equal(new Set(codes).size, 10)
   assert.deepEqual(codes.filter((name) => !/^(?:坦克|治疗|输出) \d+$/.test(name)), [])
   await press('.record-tabs .loadout')

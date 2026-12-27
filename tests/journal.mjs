@@ -108,7 +108,9 @@ try {
       await large.click({ button: 'right' })
       assert.ok(difference(await changed(closer), before) < .003)
     }
-    await page.keyboard.press('Escape')
+    // Back in the browser closes the model as Escape does, and the page under it stays.
+    if (display === 105317) await page.goBack()
+    else await page.keyboard.press('Escape')
     await one('.foe-dialog').waitFor({ state: 'hidden' })
     assert.equal(await input.inputValue(), name)
     assert.ok(difference(await pixels(one('.journal-picks ' + canvas)), list) < .008)

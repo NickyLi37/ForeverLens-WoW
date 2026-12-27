@@ -1,7 +1,7 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
-import { RotateCcw, TriangleAlert, X } from 'lucide-react'
-import { currentLocale } from './locale.ts'
-import { reason } from './reason.ts'
+import { Check, ClipboardCopy, RotateCcw, TriangleAlert, X } from 'lucide-react'
+import { currentLocale, hostError } from './locale.ts'
+import { reason, watchErrors } from './reason.ts'
 import { ProjectLinks } from './Reference.tsx'
 import { forget, type SavedLog } from './vault.ts'
 
@@ -50,12 +50,14 @@ export function unreadable(logs: SavedLog[]): string {
     .join(en ? ' ' : '')
 }
 
+const record = watchErrors((error) => void window.lens?.noteError(error).catch(() => {}))
 export class Boundary extends Component<{ failed: () => void; children: ReactNode }> {
   state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
   }
-  componentDidCatch() {
+  componentDidCatch(error: unknown) {
+    record(error)
     this.props.failed()
   }
   render() {
@@ -75,6 +77,43 @@ function ClearArchive({ en, clear }: { en: boolean; clear: () => void }) {
     >
       {asked ? (en ? 'Confirm' : '确认清除') : en ? 'Clear saved logs' : '清除存档'}
     </button>
+  )
+}
+/** The way to the errors that the desktop program has written down. Nothing else sends them on. */
+export function ErrorRecord(props: { en: boolean; last?: string; fail: (text: string) => void }) {
+  const { en, last, fail } = props
+  const [copied, mark] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(await window.lens!.errorRecord())
+      mark(true)
+      setTimeout(() => mark(false), 2100)
+    } catch {
+      fail(en ? 'Could not copy. Open the record instead.' : '没能复制，请改用「打开」。')
+    }
+  }
+  return (
+    <div className="desktop-row error-record">
+      <span>
+        {en ? 'Error record' : '错误记录'}
+        <small>
+          {last && (en ? 'Last error ' : '最近一次 ') + last + (en ? '. ' : '。')}
+          {en
+            ? 'Only on this computer, without names or log lines.'
+            : '只存在这台电脑上，不含角色名和日志内容。'}
+        </small>
+      </span>
+      <button className="detect-path" onClick={copy}>
+        {copied ? <Check /> : <ClipboardCopy />}
+        {copied ? (en ? 'Copied' : '已复制') : en ? 'Copy' : '复制'}
+      </button>
+      <button
+        className="detect-path"
+        onClick={() => window.lens!.openFile('errors').catch((e) => fail(hostError(e)))}
+      >
+        {en ? 'Open' : '打开'}
+      </button>
+    </div>
   )
 }
 /** The message after a start without the archive. */
@@ -114,6 +153,7 @@ export function Stopped({ lost }: { lost: boolean }) {
         {window.lens && <ClearArchive en={en} clear={clear} />}
       </div>
       <p role="status">{problem}</p>
+      {window.lens && <ErrorRecord en={en} fail={tell} />}
       <ProjectLinks en={en} />
     </main>
   )

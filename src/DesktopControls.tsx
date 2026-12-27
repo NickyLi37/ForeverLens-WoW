@@ -1,8 +1,9 @@
 import { PortraitSetting } from './EnemyPortrait.tsx'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import {
   Activity,
   AppWindow,
+  ArrowLeftRight,
   ArrowUpRight,
   Check,
   CircleAlert,
@@ -27,8 +28,9 @@ import type { Fight } from './model.ts'
 import { readerProblem } from './logProblems.ts'
 import { Modal } from './Details.tsx'
 import { ProjectLinks } from './Reference.tsx'
+import { ErrorRecord } from './Rescue.tsx'
 import { englishTerm, hostError } from './locale.ts'
-import { folder, mac, shortcutChoices, shortcutLabel, textSizes } from './platform.ts'
+import { folder, mac, shortcutChoices, shortcutLabel, storage, textSizes } from './platform.ts'
 
 const entries: Record<LiveInfo['state'], [string, string]> = {
   off: ['监控已暂停', 'Paused'],
@@ -36,6 +38,7 @@ const entries: Record<LiveInfo['state'], [string, string]> = {
   waiting: ['等待新日志', 'Waiting for a log'],
   reading: ['正在读取', 'Reading'],
   active: ['战斗记录中', 'Recording'],
+  held: ['游戏还没写完这一场', 'Waiting for the rest of this fight'],
   settling: ['正在结算', 'Finalizing'],
   ready: ['实时监控中', 'Live'],
   unmade: ['等待第一次启动游戏', 'Waiting for the game’s first start'],
@@ -54,10 +57,12 @@ const stateLabel = (info: LiveInfo, en: boolean) =>
     ? ' ' + Math.min(99, Math.round((info.read / info.total) * 100)) + '%'
     : '')
 const bad = (info: LiveInfo) => failed(info.state)
+const shortName = (file: string) => file.replace(/^WoWCombatLog-/i, '').replace(/\.txt$/i, '')
 export function LiveBar({
   host,
   open,
   quick,
+  follow,
   jump,
   other,
   en,
@@ -66,6 +71,8 @@ export function LiveBar({
   host: DesktopState
   open: () => void
   quick: () => void
+  /** Watches another log instead. */
+  follow: (file: string) => void
   jump: () => void
   other?: Fight
   en: boolean
@@ -76,7 +83,9 @@ export function LiveBar({
   const key = !!o.briefKey && o.briefOK
   const conflict = !o.mainOK || !o.briefOK
   const basic = info.advanced === false
-  const tone = bad(info) || conflict ? 'alert' : !o.enabled ? 'paused' : basic ? 'caution' : ''
+  const held = info.state === 'held'
+  const tone =
+    bad(info) || conflict ? 'alert' : !o.enabled ? 'paused' : basic ? 'caution' : held ? 'held' : ''
   return (
     <section className="live-bar" aria-label={t('桌面工具', 'Desktop tools')}>
       <div className="wrap">
@@ -85,7 +94,9 @@ export function LiveBar({
           title={
             tone === 'caution'
               ? t('未开启高级战斗日志', 'Advanced Combat Logging is off')
-              : t('日志与快捷键设置', 'Logs and shortcuts')
+              : tone === 'held'
+                ? t('游戏分批写日志，剩下的一写到就更新。', 'The game writes its log in batches. The rest shows as soon as it is there.')
+                : t('打开设置', 'Open settings')
           }
           onClick={open}
         >
@@ -101,13 +112,28 @@ export function LiveBar({
           {conflict
             ? t('快捷键冲突', 'Shortcut conflict')
             : info.file && !hidden
-              ? info.file.replace(/^WoWCombatLog-/i, '').replace(/\.txt$/i, '')
+              ? shortName(info.file)
               : ''}
         </span>
+        {info.other && (
+          <button
+            className="other-log"
+            title={t('两份日志同时在写，现在监控的是另一份。', 'Two logs are being written. The other one is being watched.')}
+            onClick={() => follow(info.other!)}
+          >
+            <ArrowLeftRight />
+            {hidden
+              ? t('改为监控另一份日志', 'Watch the other log')
+              : t('改为监控 ', 'Watch ') + shortName(info.other)}
+          </button>
+        )}
         {other && (
           <button className="latest-pull" onClick={jump}>
             <Activity />
-            {t('新战报', 'Latest')} · {en ? englishTerm(other.name) : other.name} <ArrowUpRight />
+            <span>
+              {t('新战报', 'Latest')} · {en ? englishTerm(other.name) : other.name}
+            </span>
+            <ArrowUpRight />
           </button>
         )}
         <span className="grow" />
@@ -123,7 +149,7 @@ export function LiveBar({
         </button>
         <button className="desktop-config" onClick={open}>
           <Settings2 />
-          <span>{t('日志与快捷键', 'Logs & shortcuts')}</span>
+          <span>{t('设置', 'Settings')}</span>
         </button>
       </div>
     </section>
@@ -134,23 +160,11 @@ function addonMessage(
   updating: boolean,
   t: (cn: string, us: string) => string,
 ): [string, string] {
-  if (addon.state === 'current') {
-    if (addon.backup)
-      return [
-        t('已更新', 'Updated'),
-        t(
-          folder('旧插件已备份到 Interface\\' + addon.backup + '。原有子插件也会用相同后缀单独备份。请重启游戏。'),
-          folder('Backup saved to Interface\\' + addon.backup + '. Existing modules are backed up separately with the same suffix. Restart WoW.'),
-        ),
-      ]
+  if (addon.state === 'current')
     return [
-      t('已安装', 'Installed'),
-      t(
-        '重启游戏后生效，输入 /fl 打开。',
-        'Restart WoW, then type /fl to open it.',
-      ),
+      addon.updated ? t('已更新', 'Updated') : t('已安装', 'Installed'),
+      t('重启游戏后生效，输入 /fl 打开。', 'Restart WoW, then type /fl to open it.'),
     ]
-  }
   if (addon.state === 'missing')
     return [
       t('待安装', 'Ready to install'),
@@ -159,6 +173,38 @@ function addonMessage(
         folder('Installs ForeverLens, ForeverLens_Journal and ForeverLens_BiS in Interface\\AddOns. Restart WoW to load them.'),
       ),
     ]
+  if (addon.state === 'unavailable') {
+    if (addon.link === 'Interface' || addon.link === 'AddOns')
+      return [
+        t('不能自动安装', 'Copy by hand'),
+        t(
+          addon.link + ' 是指向别处的链接，无限战纪不往那里写文件。点「查看随附插件」，把那里的三个文件夹复制进 AddOns 即可。',
+          addon.link + ' is a link to another place, and ForeverLens does not write there. Show the bundled addon and copy its three folders into AddOns.',
+        ),
+      ]
+    return [
+      t('未定位游戏', 'Game not found'),
+      addon.link
+        ? t(
+            addon.link + ' 是指向别处的链接。请直接选它指向的那个文件夹。',
+            addon.link + ' is a link to another place. Pick the folder it points to.',
+          )
+        : t(
+            '选好游戏目录里的 _forever_ 文件夹就能安装插件，也可以手动复制随附的三个文件夹。',
+            'Pick the _forever_ folder of the game to install the addon, or copy its three folders by hand.',
+          ),
+    ]
+  }
+  if (addon.state === 'incomplete') {
+    const [first, ...rest] = addon.gaps
+    return [
+      t('不完整', 'Incomplete'),
+      t(
+        '缺少 ' + first + (rest.length ? ' 等 ' + addon.gaps.length + ' 项' : '') + '。点「修复」补上，其他文件不动。',
+        'Missing: ' + first + (rest.length ? ' and ' + rest.length + ' more' : '') + '. Repair adds what is missing and leaves the rest alone.',
+      ),
+    ]
+  }
   if (addon.state === 'newer')
     return [
       t('已安装', 'Installed'),
@@ -169,16 +215,21 @@ function addonMessage(
     ]
   if (addon.state === 'older')
     return [
-      addon.version === addon.expectedVersion ? t('旧版单目录插件', 'Single-folder edition') : t('版本较旧', 'Outdated'),
+      t('版本较旧', 'Outdated'),
       updating
         ? t(
-            '请先退出游戏。旧插件及已有子插件将分别备份到 Interface，原有设置不受影响。',
-            'Close WoW first. Each existing addon folder will be backed up under Interface. Your settings stay intact.',
+            '请先退出游戏。旧插件会移到 Interface 文件夹，插件里的设置不变。',
+            'Close WoW first. The old addon moves to the Interface folder. Your addon settings stay.',
           )
-        : t(
-            '可更新到 v' + addon.expectedVersion + ' 的三目录版本。攻略和 BiS 会在打开时加载。',
-            'Update to the three-folder edition of v' + addon.expectedVersion + '. The journal and BiS load on demand.',
-          ),
+        : addon.version === addon.expectedVersion
+          ? t(
+              '这是较早的 v' + addon.version + '，可以换成新的一份，含攻略和配装两个子插件。',
+              'This is an earlier build of v' + addon.version + '. The new one comes with its two sub-addons, for guides and for gear.',
+            )
+          : t(
+              '可更新到 v' + addon.expectedVersion + '，含攻略和配装两个子插件。',
+              'Update to v' + addon.expectedVersion + ', with its two sub-addons for guides and for gear.',
+            ),
     ]
   if (addon.state === 'different') {
     if (addon.unreadable && addon.file)
@@ -189,25 +240,26 @@ function addonMessage(
           'Cannot read ' + addon.file + '. If your addon manager is updating, wait for it to finish, then recheck.',
         ),
       ]
+    if (addon.link)
+      return [
+        t('请检查插件目录', 'Check addon folder'),
+        t(
+          addon.link + ' 是指向别处的链接，无限战纪不往那里写文件。删掉这个链接，再点「重新检查」。',
+          addon.link + ' is a link to another place, and ForeverLens does not write there. Delete the link, then recheck.',
+        ),
+      ]
     if (addon.file)
       return [
         t('请检查插件文件', 'Check addon files'),
         t(
-          addon.file + ' 缺失或内容不同。请保留现有文件，核对 ForeverLens、ForeverLens_Journal 和 ForeverLens_BiS 三个目录，修复后点「重新检查」。',
-          addon.file + ' is missing or differs. Keep your files. Check ForeverLens, ForeverLens_Journal and ForeverLens_BiS, then repair and recheck.',
+          addon.file + ' 和随附的不一样。请用原来的安装方式重装。也可以退出游戏，删掉 AddOns 里的 ForeverLens、ForeverLens_Journal 和 ForeverLens_BiS，点「重新检查」后再安装，插件里的设置不会丢。',
+          addon.file + ' is not the bundled one. Install the addon again the way you did before. Or close WoW, delete ForeverLens, ForeverLens_Journal and ForeverLens_BiS from AddOns, recheck and install. Your addon settings stay.',
         ),
       ]
-    return [
-      t('请检查插件目录', 'Check addon folder'),
-      t('无法检查现有插件目录，未改动任何文件。', 'Cannot check the existing addon folder. No files were changed.'),
-    ]
   }
   return [
-    t('未定位游戏', 'Game not found'),
-    t(
-      folder('选择游戏目录下的 _forever_\\Logs 即可检测插件，也可手动复制随附的三个插件目录。'),
-      folder('Select _forever_\\Logs in your game directory or copy all three bundled addon folders manually.'),
-    ),
+    t('请检查插件目录', 'Check addon folder'),
+    t('无法检查现有插件目录，未改动任何文件。', 'Cannot check the existing addon folder. No files were changed.'),
   ]
 }
 const keys = shortcutChoices()
@@ -235,7 +287,40 @@ export function DesktopControls({
   const updatable = o.addon.state === 'older'
   const [error, fail] = useState('')
   const [busy, setBusy] = useState(false)
-  async function doTask(job: () => Promise<DesktopState>) {
+  const places = [
+    ['log-options', t('日志', 'Logs')],
+    ['addon-options', t('插件', 'Addon')],
+    ['module-options', t('显示模块', 'Visible modules')],
+    ['key-options', t('快捷键', 'Shortcuts')],
+    ['window-options', t('窗口行为', 'Window behavior')],
+    ['saved-options', t('本机存档', 'Local archive')],
+    ['about-options', t('关于', 'About')],
+  ]
+  const body = useRef<HTMLDivElement>(null)
+  const [here, reach] = useState('log-options')
+  const landed = useRef(-1)
+  /** The section on the reading line. The line sinks with the page, so that the last ones count too. */
+  function locate() {
+    const { scrollTop, scrollHeight, clientHeight } = body.current!
+    // The last sections cannot come up to the top. A click names them all the same.
+    if (scrollTop === landed.current) return
+    landed.current = -1
+    const line =
+      body.current!.getBoundingClientRect().top +
+      (clientHeight * scrollTop) / Math.max(1, scrollHeight - clientHeight)
+    const passed = places.filter(
+      ([id]) => document.getElementById(id)!.getBoundingClientRect().top <= line + 1,
+    )
+    reach(passed.at(-1)?.[0] ?? places[0][0])
+  }
+  function visit(id: string) {
+    const area = document.getElementById(id)!
+    area.focus({ preventScroll: true })
+    area.scrollIntoView({ block: 'start' })
+    landed.current = body.current!.scrollTop
+    reach(id)
+  }
+  async function doTask(job: () => Promise<unknown>) {
     if (busy) return
     setBusy(true)
     try {
@@ -311,25 +396,44 @@ export function DesktopControls({
       close={close}
     >
       <div className="ctrl-jumps" role="group" aria-label={t('跳转到设置项', 'Jump to settings')}>
-        {[
-          ['log-options', t('日志与插件', 'Logs & addon')],
-          ['module-options', t('显示模块', 'Visible modules')],
-          ['key-options', t('快捷键', 'Shortcuts')],
-          ['window-options', t('窗口行为', 'Window behavior')],
-        ].map(([id, label]) => (
-          <button key={id} aria-controls={id} onClick={() => {
-            const area = document.getElementById(id)
-            area?.focus({ preventScroll: true })
-            area?.scrollIntoView({ block: 'start' })
-          }}>{label}</button>
+        {places.map(([id, label]) => (
+          <button
+            key={id}
+            aria-controls={id}
+            aria-current={id === here ? 'true' : undefined}
+            onClick={() => visit(id)}
+          >
+            {label}
+          </button>
         ))}
       </div>
-      <div className="desktop-body">
+      <div className="desktop-body" ref={body} onScroll={locate}>
         <section id="log-options" tabIndex={-1}>
+          {o.keptSettings && (
+            <div className="desktop-row kept-settings">
+              <TriangleAlert />
+              <span>
+                {t('设置文件读不出来，已恢复默认', 'The settings file could not be read. Defaults are in place.')}
+                <small>
+                  {t('原文件还在，改名为 ', 'The old file is kept as ')}
+                  <span data-raw>{o.keptSettings}</span>
+                </small>
+              </span>
+              <button className="detect-path" onClick={() => doTask(() => api.openFile('settings'))}>
+                {t('显示原文件', 'Show the old file')}
+              </button>
+            </div>
+          )}
           <div className="ctrl-heading">
             <FolderOpen />
             {t('无限服战斗日志', 'WoW Forever combat logs')}
-            <b className={bad(info) ? 'warn-status' : info.state === 'off' ? 'idle-status' : ''}>{label}</b>
+            <b
+              className={
+                bad(info) ? 'warn-status' : ['off', 'held'].includes(info.state) ? 'idle' : ''
+              }
+            >
+              {label}
+            </b>
           </div>
           <div className="log-path">
             <div>
@@ -408,7 +512,7 @@ export function DesktopControls({
             ),
           )}
         </section>
-        <section className="addon-controls" data-addon={o.addon.state}>
+        <section className="addon-controls" id="addon-options" tabIndex={-1} data-addon={o.addon.state}>
           <div className="ctrl-heading">
             <Gauge />
             {t('游戏内插件', 'In-game addon')}
@@ -417,7 +521,7 @@ export function DesktopControls({
               className={
                 o.addon.state === 'current' || o.addon.state === 'newer'
                   ? ''
-                  : o.addon.state === 'different'
+                  : o.addon.state === 'different' || o.addon.state === 'incomplete'
                     ? 'warn-status'
                     : 'idle'
               }
@@ -435,6 +539,15 @@ export function DesktopControls({
                 onClick={() => doTask(() => api.addonAction('install'))}
               >
                 {t('安装无限服插件', 'Install for Forever')}
+              </button>
+            )}
+            {o.addon.state === 'incomplete' && (
+              <button
+                className="detect-path addon-install"
+                disabled={busy}
+                onClick={() => doTask(() => api.addonAction('repair'))}
+              >
+                {t('修复', 'Repair')}
               </button>
             )}
             {updatable && (
@@ -485,6 +598,23 @@ export function DesktopControls({
               {t('重新检查', 'Recheck')}
             </button>
           </div>
+          {o.oldAddons.folders.length > 0 && (
+            <div className="desktop-row old-addons">
+              <span>
+                {t('更新换下来的旧插件 · ', 'Replaced by updates · ') + storage(o.oldAddons.size)}
+                <small data-raw>
+                  {o.oldAddons.folders.map((name) => <span key={name}>{name}</span>)}
+                </small>
+              </span>
+              <button
+                className="detect-path"
+                disabled={busy}
+                onClick={() => doTask(() => api.addonAction('clear'))}
+              >
+                {mac ? t('移到废纸篓', 'Move to Trash') : t('移到回收站', 'Move to Recycle Bin')}
+              </button>
+            </div>
+          )}
         </section>
         {moduleSettings}
         <section id="key-options" tabIndex={-1}>
@@ -500,6 +630,22 @@ export function DesktopControls({
             <AppWindow />
             {t('窗口行为', 'Window behavior')}
           </div>
+          {toggle(
+            'manaPop',
+            t('首领战后自动弹出速览', 'Show quick review after each boss fight'),
+            t(
+              '监控日志时，击杀和团灭后都弹出，没有回蓝记录的战斗除外。不抢占游戏焦点。',
+              'While watching logs, after kills and wipes alike, unless the fight has no mana data. Leaves the game in focus.',
+            ),
+          )}
+          {toggle('autoPop', t('团灭后自动弹出速览', 'Show quick review after a wipe'))}
+          {toggle(
+            'pinned',
+            t('战后速览置顶', 'Keep quick review on top'),
+            mac
+              ? t('置顶时小窗会显示在所有桌面。', 'When pinned, the window appears on all Spaces.')
+              : t('建议游戏使用窗口化或无边框模式。', 'Run the game in windowed or borderless mode.'),
+          )}
           <PortraitSetting en={en} />
           <div className="text-size">
             <span id="text-size">{t('文字大小', 'Text size')}</span>
@@ -515,22 +661,6 @@ export function DesktopControls({
               ))}
             </div>
           </div>
-          {toggle(
-            'manaPop',
-            t('首领战后自动显示回蓝', 'Show mana after each boss fight'),
-            t(
-              '监控日志时，击杀或团灭后显示记录者的实得和溢出。' +
-                (mac ? '置顶时小窗会显示在所有桌面。' : '建议游戏使用窗口化或无边框模式。'),
-              'Show the recorder’s gains and overflow after a kill or wipe while watching logs. ' +
-                (mac ? 'When pinned, the window appears on all Spaces.' : 'Use windowed or borderless mode.'),
-            ),
-          )}
-          {toggle(
-            'autoPop',
-            t('团灭后自动弹出速览', 'Show quick review after a wipe'),
-            t('不抢占游戏焦点。', 'Leaves the game in focus.'),
-          )}
-          {toggle('pinned', t('战后速览置顶', 'Keep quick review on top'))}
           {mac ? (
             // macOS keeps a closed window's program in the Dock, so there is nothing to choose.
             <p className="dock-note">
@@ -548,7 +678,7 @@ export function DesktopControls({
           )}
         </section>
         {children}
-        <section>
+        <section id="about-options" tabIndex={-1}>
           <div className="ctrl-heading">
             <Info />
             ForeverLens v{__APP_VERSION__}
@@ -557,6 +687,7 @@ export function DesktopControls({
             )}
           </div>
           <ProjectLinks en={en} />
+          {o.lastError && <ErrorRecord en={en} last={o.lastError} fail={fail} />}
         </section>
         {error && (
           <div role="alert" className="warn-status">

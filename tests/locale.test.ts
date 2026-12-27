@@ -75,16 +75,18 @@ test('英文只有一个时用单数，21、1.1 和 1,001 这类数仍用复数'
 })
 
 test('日志是空的、缺了开头或版本不对时，说出的是各自的原因', () => {
-  const problem = (text: string) => {
-    const parser = createParser('locale.txt')
+  const problem = (text: string, file = 'locale.txt') => {
+    const parser = createParser(file)
     for (const line of text.split('\r\n')) parser.push(line)
-    return importProblem(parser.finish(), parser.progress().last > 0)
+    return importProblem(file, parser.finish(), parser.progress().last > 0)
   }
   const log = raidLog()
   assert.equal(problem(log), undefined)
   assert.equal(problem(''), logProblems.blank)
   assert.equal(problem('\r\n'), logProblems.blank)
   assert.equal(problem('synthetic'), logProblems.text)
+  // Whoever has the right name already is not helped by it.
+  assert.equal(problem('synthetic', 'WoWCombatLog-notes.txt'), logProblems.content)
   assert.equal(problem(log.slice(log.indexOf('\n') + 1)), logProblems.headless)
   assert.equal(problem(log.replace(',22,', ',21,')), logProblems.older)
   assert.equal(problem(log.replace(',22,', ',23,')), logProblems.newer)
@@ -202,12 +204,9 @@ test('战后速览和本地问答里的坠落按界面语言显示', () => {
     ] as const) {
       preferences(locale, false)
       const en = locale === 'en'
-      const { label, spot } = briefData(wipe, [wipe], en, false, true, false)
-      assert.equal(
-        label,
-        en ? 'Falling was the last hit on 3 players' : '3 人阵亡前的最后一击来自「' + name + '」',
-      )
-      assert.equal(spot?.spell, name)
+      const { verdict, deaths } = briefData(wipe, [wipe], en, false, true, false)
+      assert.deepEqual([verdict?.killer?.spell, verdict?.killer?.count], [name, 3])
+      assert.equal(deaths[0].hit?.spell, name)
       assert.ok(tips(wipe, {}, why).includes(en ? 'Falling was the last' : '来自「' + name + '」'))
       assert.ok(tips(wipe, {}, taken).includes(name))
       const { preview, taken: rows } = evidence(wipe, {}, taken)

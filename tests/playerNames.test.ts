@@ -7,7 +7,7 @@ import { findEvents } from '../src/finder.ts'
 import { analyze, defaults } from '../src/insights.ts'
 import { preferences, setFightLocale, t } from '../src/locale.ts'
 import { parseLog } from '../src/parser.ts'
-import { characterName, memberMatches } from '../src/playerNames.ts'
+import { characterName, memberMatches, namesSomebody } from '../src/playerNames.ts'
 import { raidLog } from './fixture.ts'
 
 function sample() {
@@ -53,6 +53,20 @@ test('完全同名以编号区分，事件按角色 ID 筛选，隐藏模式不�
   assert.equal(hidden.name(b.id), '队员 02')
   assert.equal(findEvents(f, hidden, { free: '星河' }).length, 0)
   assert.equal(memberMatches(hidden.name(a.id), '晨雾星河'), false)
+})
+
+test('隐藏或恢复姓名时，搜索框里只清掉指名某人的内容', () => {
+  const { f } = sample()
+  f.actors.find((x) => x.kind === 'pet')!.name = '小黑'
+  const shown = roster(f, false)
+  for (const text of ['晨雾', '雾', '星河', '晨雾·星河', '晨雾 星河 #90003', '救晨雾', 'sky', '小黑'])
+    assert.ok(namesSomebody(shown, text), text)
+  for (const text of ['', ' ', '#90003', '牧师', '暗影 治疗'])
+    assert.equal(namesSomebody(shown, text), false, text)
+  const hidden = roster(f, true)
+  assert.ok(namesSomebody(hidden, '队员 01'))
+  // The number of a member is part of many spell numbers.
+  for (const text of ['晨雾', '#90003', '1269532']) assert.equal(namesSomebody(hidden, text), false, text)
 })
 
 test('事件、统计与光环查询支持姓名连写，也能与技能编号同时使用', () => {

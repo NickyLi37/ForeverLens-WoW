@@ -9,40 +9,66 @@ F.kit, F.ui = K, ui
 -- Each painted region remembers its palette key. A theme switch repaints
 -- the same frames, so the pool never grows.
 local shades, painted, themed = {}, {}, nil
+local function digits(hex)
+    return tonumber(hex:sub(1,2),16)/255, tonumber(hex:sub(3,4),16)/255, tonumber(hex:sub(5,6),16)/255
+end
 local function shade(key)
     local set = F.db and F.db.light and F.palette.light or F.palette.dark
     local hex = set[key] or F.palette.dark[key]
     local c = shades[hex]
     if not c then
-        c = {tonumber(hex:sub(1,2),16)/255, tonumber(hex:sub(3,4),16)/255, tonumber(hex:sub(5,6),16)/255}
+        c = {digits(hex)}
         shades[hex] = c
     end
     return c[1], c[2], c[3]
 end
+-- The game's colour of a class, or ours where that one cannot be read on the ground of the theme.
+local function classTone(class, set)
+    local hex = class and set and set[class]
+    if hex then return digits(hex) end
+    local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if c then return c.r, c.g, c.b end
+    return shade("power")
+end
 local function apply(region, how)
-    local r, g, b = shade(how[2])
+    local r, g, b
+    if how[1] == 6 then r, g, b = classTone(how[2], F.db.light and F.palette.classLight or F.palette.classDark)
+    else r, g, b = shade(how[2]) end
     if how[1] == 1 then region:SetColorTexture(r, g, b, how[3] or 1)
-    elseif how[1] == 2 then
+    elseif how[1] == 5 then
+        local x, y, z = shade(how[4])
+        r, g, b = x+(r-x)*how[3], y+(g-y)*how[3], z+(b-z)*how[3]
+        if region.curve then region:SetVertexColor(r, g, b, 1) else region:SetColorTexture(r, g, b, 1) end
+    elseif how[1] == 2 or how[1] == 6 then
         region:SetTextColor(r, g, b)
         -- The game's own text has a shadow. On a light ground, and under dark
         -- letters on a filled tag, it would only blur them.
         local soft = F.db and F.db.light or how[2] == "onAccent"
         if region.SetShadowColor then region:SetShadowColor(0, 0, 0, soft and 0 or .22) end
+        -- The client marks what is selected in a field in white. On a light ground nobody sees that.
+        if region.SetHighlightColor then
+            local x, y, z = shade("accent")
+            region:SetHighlightColor(x, y, z, .35)
+        end
     elseif how[1] == 4 then
         region:SetColorTexture(1, 1, 1, 1)
         region:SetGradient(how[5] and "VERTICAL" or "HORIZONTAL", CreateColor(r, g, b, how[3]), CreateColor(r, g, b, how[4]))
     else region:SetVertexColor(r, g, b, how[3] or 1) end
 end
-local function paint(region, mode, key, alpha)
+local function paint(region, mode, key, alpha, over)
     local how = painted[region]
-    if how and how[1] == mode and how[2] == key and how[3] == alpha then return end
-    how = {mode, key, alpha}
+    if how and how[1] == mode and how[2] == key and how[3] == alpha and how[4] == over then return end
+    how = {mode, key, alpha, over}
     painted[region] = how
     apply(region, how)
 end
 function K.fill(tex, key, alpha) paint(tex, tex.curve and 3 or 1, key, alpha) end
 function K.ink(text, key) paint(text, 2, key) end
 function K.tint(tex, key, alpha) paint(tex, 3, key, alpha) end
+-- One palette colour laid over another in this share, as a tint that hides what is below it.
+function K.mix(tex, key, share, over) paint(tex, 5, key, share, over or "ground") end
+-- A name in the colour of its class.
+function K.classInk(text, row) paint(text, 6, row and row.class or "") end
 -- One palette colour running from one opacity to another.
 function K.fade(tex, key, from, to, upright)
     local how = {4, key, from, to, upright}
@@ -55,14 +81,8 @@ function K.retheme()
     themed = now
     for region, how in pairs(painted) do apply(region, how) end
 end
-function K.classRGB(row)
-    local class = row and row.class
-    local hex = F.db.light and class and F.palette.classLight[class]
-    if hex then return tonumber(hex:sub(1,2),16)/255, tonumber(hex:sub(3,4),16)/255, tonumber(hex:sub(5,6),16)/255 end
-    local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-    if c then return c.r, c.g, c.b end
-    return shade("power")
-end
+-- The bar of a member. It is larger than a letter and may be brighter than the name.
+function K.classRGB(row) return classTone(row and row.class, F.db.light and F.palette.barLight) end
 
 -- Every anchor is a top-left offset from the parent. The offline preview
 -- draws the same numbers the client receives.
@@ -106,8 +126,31 @@ function K.round(parent, x, y, w, h, key, layer, alpha, shape)
     tex.curve = shape or true
     tex:SetTexture(F.art .. "Skin")
     curve(tex, w, h)
-    K.fill(tex, key, alpha)
+    if key then K.fill(tex, key, alpha) end
     return tex
+end
+-- A pill with round ends and a thin outline. Its width follows the text, so the ends are
+-- two halves of a disc and only the part between them stretches.
+local function capsule(parent, x, y, h, layer)
+    local ends = {K.round(parent, x, y, h/2, h, "ground", layer, 1, "dot"), K.round(parent, x, y, h/2, h, "ground", layer, 1, "dot")}
+    skin(ends[1], 444, 76, 32, 64)
+    skin(ends[2], 476, 76, 32, 64)
+    local span = K.block(parent, x+h/2, y, 1, h, "ground", layer)
+    return function(w, key, alpha)
+        if w then
+            K.put(ends[2], parent, x+w-h/2, y, h/2, h)
+            K.put(span, parent, x+h/2, y, w-h, h)
+        end
+        for _, tex in ipairs(ends) do K.fill(tex, key, alpha) end
+        K.fill(span, key, alpha)
+    end
+end
+function K.capsule(parent, h)
+    local rim, bed = capsule(parent, 0, 0, h, "BACKGROUND"), capsule(parent, 1, 1, h-2, "BORDER")
+    return function(w, key)
+        rim(w, key == "muted" and "line" or key, key == "muted" and 1 or .45)
+        bed(w and w-2, "ground", 1)
+    end
 end
 function K.brand(mark)
     mark:SetTexture(F.art .. "Skin")
@@ -156,9 +199,9 @@ function K.edge(box, w, h, key, layer)
     boxes[#boxes+1] = box
     return box
 end
-function K.edgeInk(box, key)
-    if box.rim then K.fill(box.rim, key); return end
-    for _, tex in ipairs(box.edges) do K.fill(tex, key) end
+function K.edgeInk(box, key, alpha)
+    if box.rim then K.fill(box.rim, key, alpha); return end
+    for _, tex in ipairs(box.edges) do K.fill(tex, key, alpha) end
 end
 function K.panel(parent, x, y, w, h, fill, edge, kind)
     local box = K.frame(kind or "Frame", parent, x, y, w, h)
@@ -168,6 +211,7 @@ function K.panel(parent, x, y, w, h, fill, edge, kind)
 end
 function K.resize(box, w, h)
     box:SetSize(w, h)
+    if box.plate then box.plate:Place(0, 0, w, h) end
     local gap = box.rim and 2 or 0
     if box.rim then box.rim:SetSize(w, h); curve(box.rim, w, h) end
     if box.bg then box.bg:SetSize(w-gap, h-gap); curve(box.bg, w-gap, h-gap) end
@@ -178,26 +222,66 @@ function K.resize(box, w, h)
     end
 end
 
--- Use fixed corners on large cards. Stretch only the three flat strips,
--- never a whole rounded texture across a tall tree or a wide footer.
-local function plane(parent, x, y, w, h, key, layer, r)
-    K.block(parent, x+r, y, w-2*r, h, key, layer)
-    K.block(parent, x, y+r, r, h-2*r, key, layer)
-    K.block(parent, x+w-r, y+r, r, h-2*r, key, layer)
-    for a = 0, 1 do
-        for b = 0, 1 do
-            local corner = K.round(parent, x+(w-r)*a, y+(h-r)*b, r, r, key, layer)
-            skin(corner, 4+54*a, 4+54*b, 10, 10)
+-- One layer of a box with round corners. The corners keep their size and only the flat strips
+-- between them stretch, so a tall tree and a wide footer have the same ones. A solid corner
+-- reaches one unit into the strips, because a seam shows where two parts only meet. Two
+-- see-through parts would add up there instead.
+local function sheet(parent, sublevel, r, clear)
+    local set = {r=r, reach=clear and r or r+1}
+    local cut = 10*set.reach/r
+    for n = 1, 7 do
+        local tex = K.block(parent, 0, 0, 1, 1)
+        if n > 3 then
+            tex.curve = true
+            tex:SetTexture(F.art .. "Skin")
+            skin(tex, n%2 == 0 and 4 or 68-cut, n < 6 and 4 or 68-cut, cut, cut)
         end
+        if tex.SetDrawLayer then tex:SetDrawLayer("BACKGROUND", sublevel) end
+        set[n] = tex
+    end
+    return set
+end
+local function spread(set, parent, x, y, w, h)
+    local r, reach = set.r, set.reach
+    K.put(set[1], parent, x+r, y, w-2*r, h)
+    K.put(set[2], parent, x, y+r, r, h-2*r)
+    K.put(set[3], parent, x+w-r, y+r, r, h-2*r)
+    for n = 4, 7 do K.put(set[n], parent, n%2 == 0 and x or x+w-reach, n < 6 and y or y+h-reach, reach, reach) end
+end
+-- A box with an outline. The outline is a second layer under the first: both are opaque, and a
+-- tint is mixed with what is below it (K.mix), never laid over.
+-- The client draws two textures of one level in no fixed order, so the plates lie below all else.
+local Plate = {}
+function Plate:Place(x, y, w, h)
+    spread(self.rim, self.parent, x, y, w, h)
+    spread(self.bed, self.parent, x+1, y+1, w-2, h-2)
+end
+-- With shares both colours are tints of the ground, or of the colour "over": "tint" is the share
+-- of the fill, "line" the share of the outline.
+function Plate:Paint(fill, edge, tint, line, over)
+    for n = 1, 7 do
+        if tint then K.mix(self.bed[n], fill, tint, over); K.mix(self.rim[n], edge, line, over)
+        else K.fill(self.bed[n], fill); K.fill(self.rim[n], edge) end
     end
 end
-function K.paintCard(parent, x, y, w, h, fill, edge)
-    plane(parent, x, y, w, h, edge or "line", "BACKGROUND", 6)
-    plane(parent, x+1, y+1, w-2, h-2, fill or "panel", "BORDER", 5)
+function Plate:SetShown(shown)
+    for n = 1, 7 do self.rim[n]:SetShown(shown); self.bed[n]:SetShown(shown) end
 end
-function K.card(parent, x, y, w, h, fill, edge)
+function K.plate(parent, x, y, w, h, r)
+    r = r or 6
+    local plate = {parent=parent, rim=sheet(parent, -8, r), bed=sheet(parent, -7, r-1)}
+    for name, method in pairs(Plate) do plate[name] = method end
+    plate:Place(x, y, w, h)
+    return plate
+end
+function K.paintCard(parent, x, y, w, h, fill, edge, r)
+    local plate = K.plate(parent, x, y, w, h, r)
+    plate:Paint(fill or "panel", edge or "line")
+    return plate
+end
+function K.card(parent, x, y, w, h, fill, edge, r)
     local box = K.frame("Frame", parent, x, y, w, h)
-    K.paintCard(box, 0, 0, w, h, fill, edge)
+    box.plate = K.paintCard(box, 0, 0, w, h, fill, edge, r)
     return box
 end
 
@@ -207,6 +291,7 @@ end
 -- every size is a family of all of them. One file alone leaves names blank.
 local alphabets = {"roman", "korean", "simplifiedchinese", "traditionalchinese", "russian"}
 local families, dense = {}, F.locale == "zhCN" or F.locale == "zhTW" or F.locale == "koKR"
+K.dense = dense
 function K.size(n)
     n = n or 12
     return n == 12 and dense and 13 or n
@@ -308,11 +393,28 @@ function K.fit(label, value, width, size)
     if not tall or tall <= 0 then
         local lines = 0
         for part in (value .. "\n"):gmatch("(.-)\n") do
-            lines = lines+math.max(1, math.ceil(K.measure(part, size)/(width*.93)))
+            local span = K.measure(part, size)
+            lines = lines+(span <= width and 1 or math.ceil(span/(width*.93)))
         end
         tall = lines*(K.size(size)+3)
     end
     return math.ceil(tall)
+end
+-- The client breaks a Chinese sentence anywhere, often one character before its end, and two short
+-- sentences inside the second one. A text that is too long for a line breaks here after a Chinese
+-- comma or a full stop, if both parts fit then.
+function K.clauses(value, width, size)
+    if K.measure(value, size) <= width then return value end
+    local best, at = nil, 1
+    while true do
+        local comma, stop = value:find("，", at, true)
+        local dot = value:find(". ", at, true)
+        if dot and (not comma or dot < comma) then stop = dot+1 end
+        if not stop then return best or value end
+        local head, tail = value:sub(1, stop), value:sub(stop+1)
+        if K.measure(head, size) <= width and K.measure(tail, size) <= width then best = head .. "\n" .. tail end
+        at = stop+1
+    end
 end
 
 -- Square icons with a border. The image is cropped inside the game's own
@@ -351,6 +453,15 @@ local classTiles = {
 function Icon:Unit(row)
     local index = classTiles[row.class]
     if not row.icon and index then self:Tile("Glyphs", index, 16, 4) else self:File(row.icon) end
+end
+-- The drawn portrait of a boss in the catalogue.
+function Icon:Face(boss)
+    if boss.stock then self:File(132594)
+    elseif boss.face then self:Tile("RaidFaces", boss.face-1, 8, 4)
+    else
+        local n = boss.portrait-1
+        self:Tile("DungeonFaces" .. (n < 128 and "1" or "2"), n%128, 16, 8)
+    end
 end
 -- Only track the pointer while it is held down. The fitting room and
 -- enlarged boss portrait use the same gestures and respect lockdown.
@@ -544,12 +655,7 @@ function Icon:Boss(boss, session)
             self.tex:SetTexCoord(0, 1, 0, 1)
             stillPortrait(self, display)
         end
-    elseif boss.stock then self:File(132594)
-    elseif boss.face then self:Tile("RaidFaces", boss.face-1, 8, 4)
-    else
-        local n = boss.portrait-1
-        self:Tile("DungeonFaces" .. (n < 128 and "1" or "2"), n%128, 16, 8)
-    end
+    else self:Face(boss) end
     if not use then return end
     local m = modelFor(self)
     if not m then return end
@@ -587,31 +693,75 @@ function K.icon(parent, x, y, size, layer)
 end
 -- An instance picture that fades into the page. It is drawn behind text, so
 -- the side the text sits on is always clear.
-function K.scene(parent, x, y, w, h, strength, raised)
-    local tex = parent:CreateTexture(nil, raised and "ARTWORK" or "BACKGROUND")
-    K.put(tex, parent, x, y, w, h)
-    local veil = K.block(parent, x, y, w, h, nil, raised and "ARTWORK" or "BORDER")
-    return {tex=tex, veil=veil, ratio=w/h, strength=strength or .6, raised=raised}
+-- Two textures on one level are drawn in no fixed order, so the picture and its veil name
+-- theirs: above the ground of the frame, below everything that is written on it.
+-- "stops" say how much of the picture shows from left to right, as {share of the width, share of
+-- its strength}. The client's gradients have two ends, so there is one cut of it between any two.
+function K.scene(parent, x, y, w, h, strength, raised, bed, stops, deep)
+    local layer = raised and "ARTWORK" or "BACKGROUND"
+    local scene = {parent=parent, x=x, y=y, w=w, deep=deep, cuts={}, strength=strength or .6, bed=bed or raised and "panel" or "ground"}
+    stops = stops or {{0, 0}, {1, 1}}
+    -- Two cuts meet on an even unit, where the usual scales have a whole pixel.
+    local function edge(share) return share%1 == 0 and w*share or 2*math.floor((x+w*share)/2+.5)-x end
+    for i = 2, #stops do
+        local a, b = stops[i-1], stops[i]
+        local cut = {tex=parent:CreateTexture(nil, layer), from=edge(a[1]), to=edge(b[1]), low=a[2], high=b[2]}
+        scene.cuts[i-1] = cut
+    end
+    -- In the corner of a card the picture goes down in two steps, which keep it inside the curve.
+    if stops.corner then
+        local last = scene.cuts[#scene.cuts]
+        last.to = w-3
+        for _, step in ipairs({{3, 1, 1}, {1, 0, 3}}) do
+            scene.cuts[#scene.cuts+1] = {tex=parent:CreateTexture(nil, layer), from=w-step[1], to=w-step[2], low=last.high, high=last.high, drop=step[3]}
+        end
+    end
+    for _, cut in ipairs(scene.cuts) do
+        if cut.tex.SetDrawLayer then cut.tex:SetDrawLayer(layer, raised and -7 or 2) end
+    end
+    scene.tex = scene.cuts[1].tex
+    scene.veil = K.block(parent, x, y, w, h, nil, raised and "ARTWORK" or "BORDER")
+    if scene.veil.SetDrawLayer then scene.veil:SetDrawLayer(raised and "ARTWORK" or "BORDER", raised and -6 or 0) end
+    K.fitScene(scene, h)
+    return scene
+end
+function K.fitScene(scene, h)
+    if scene.h == h then return end
+    scene.h, scene.ratio = h, scene.w/h
+    for _, cut in ipairs(scene.cuts) do
+        local drop = cut.drop or 0
+        K.put(cut.tex, scene.parent, scene.x+cut.from, scene.y+drop, cut.to-cut.from, h-drop)
+    end
+    local deep = scene.deep or h
+    K.put(scene.veil, scene.parent, scene.x, scene.y+h-deep, scene.w, deep)
+end
+-- A picture between two texts: it fades out on both sides.
+function K.band(parent, x, y, w, h, strength)
+    return K.scene(parent, x, y, w, h, strength, true, "ground", {{0, 0}, {.5, 1}, {1, 0}})
 end
 function K.paintScene(scene, zone)
     local shown = zone and zone.texture and true or false
-    scene.tex:SetShown(shown)
+    for _, cut in ipairs(scene.cuts) do cut.tex:SetShown(shown) end
     scene.veil:SetShown(shown)
     if not shown then return end
     local span = math.min(1, zone.aspect/scene.ratio)
     local top = (1-span)*zone.y
     local inset = (1-math.min(1, scene.ratio/zone.aspect))*.5
-    scene.tex:SetTexture(zone.texture)
-    scene.tex:SetTexCoord(inset, 1-inset, top, top+span)
     local a = F.db.light and scene.strength*.75 or scene.strength
-    scene.tex:SetGradient("HORIZONTAL", CreateColor(1,1,1,0), CreateColor(1,1,1,a))
-    K.fade(scene.veil, scene.raised and "panel" or "ground", 1, 0, true)
+    for _, cut in ipairs(scene.cuts) do
+        local wide = 1-2*inset
+        cut.tex:SetTexture(zone.texture)
+        cut.tex:SetTexCoord(inset+wide*cut.from/scene.w, inset+wide*cut.to/scene.w, top+span*(cut.drop or 0)/scene.h, top+span)
+        cut.tex:SetGradient("HORIZONTAL", CreateColor(1,1,1,a*cut.low), CreateColor(1,1,1,a*cut.high))
+    end
+    K.fade(scene.veil, scene.bed, 1, 0, true)
 end
--- A filled tag: the colour says the outcome before the word is read. One
--- that has more to say needs a frame that notices the cursor.
+-- A tag: a tint, an outline and the word in one colour. One that has more to say needs a
+-- frame that notices the cursor.
 function K.pill(parent, x, y, h, hover)
     local box = K.frame(hover and "Button" or "Frame", parent, x, y, 40, h)
-    box.bg = K.round(box, 0, 0, 40, h, "surface")
+    box.bg = K.block(box, 0, 0, 40, h, "surface")
+    K.edge(box, 40, h, "line")
     box.caption = K.text(box, 0, 0, 40, h, "", 12, "muted", "CENTER")
     if hover then
         box:SetScript("OnEnter", K.enter)
@@ -620,29 +770,30 @@ function K.pill(parent, x, y, h, hover)
     end
     return box
 end
-function K.paintPill(box, value, key, solid)
+function K.paintPill(box, value, key)
     local w = K.measure(value, 12)+12
     K.resize(box, w, box:GetHeight())
     K.put(box.caption, box, 0, 0, w, box:GetHeight())
-    solid = solid and key ~= "muted"
-    K.say(box.caption, value, solid and "onAccent" or key)
-    K.fill(box.bg, key == "muted" and "surface" or key, (solid or key == "muted") and 1 or .16)
+    K.say(box.caption, value, key)
+    K.fill(box.bg, key == "muted" and "surface" or key, key == "muted" and 1 or .16)
+    K.edgeInk(box, key == "muted" and "line" or key, key == "muted" and 1 or .38)
     return w
 end
 -- A figure with its label under it.
 function K.tile(parent, x, y, w, h, label, action)
     local b = K.button(parent, x, y, w, h, "", action, nil, "plain")
-    b.back = K.round(b, 0, 0, w, h, "panel")
-    b.value = K.text(b, 4, math.floor(h/2)-17, w-8, 18, "", 15, "text", "CENTER")
-    b.label = K.elide(K.text(b, 2, math.floor(h/2)+2, w-4, 15, label, 12, "muted", "CENTER"))
+    b.value = K.text(b, 4, math.floor(h/2)-18, w-8, 20, "", 16, "text", "CENTER")
+    b.label = K.elide(K.text(b, 2, math.floor(h/2)+2, w-4, 16, label, 12, "muted", "CENTER"))
     return b
 end
 -- White line art from the glyph sheet, tinted with a palette key.
-K.metricGlyph = {DamageDone=16, HealingDone=17, DamageTaken=18, Absorbs=19, Interrupts=20, Dispels=21, Deaths=22, AvoidableDamageTaken=23}
-K.metricTone = {DamageDone="gold", HealingDone="green", DamageTaken="red", Absorbs="power", Interrupts="accent", Dispels="accent", Deaths="red", AvoidableDamageTaken="red"}
+K.metricGlyph = {DamageDone=16, HealingDone=17, DamageTaken=18, Absorbs=19, Interrupts=20, Dispels=21, Deaths=22, AvoidableDamageTaken=23, EnemyDamageTaken=61}
+K.metricTone = {DamageDone="gold", HealingDone="green", DamageTaken="red", Absorbs="power", Interrupts="accent", Dispels="teal", Deaths="red",
+    AvoidableDamageTaken="red", EnemyDamageTaken="gold"}
 K.glyphs = {caret=9, settings=10, check=11, fold=12, prev=13, next=14, search=15, refresh=29, close=30,
-    list=32, library=33, shirt=34, talents=35, sun=36, moon=37, file=38, help=39, rotate=40,
-    blocked=41, undo=42, home=43, slots=44, eye=45, save=46, crate=47, mana=48}
+    list=32, library=33, shirt=34, talents=35, sun=36, moon=37, file=38, help=39, rotate=40, unseen=55,
+    blocked=41, undo=42, home=43, slots=44, eye=45, save=46, crate=47, mana=48,
+    copy=49, monitor=50, info=51, alert=52, pause=53, gem=54, swords=16, skull=22, crown=27, ban=59, arrow=60, target=61, horn=62, bulb=63}
 function K.reglyph(tex, name)
     local index = K.glyphs[name] or name
     local column, line = index%16, math.floor(index/16)
@@ -739,19 +890,21 @@ function K.syncTip()
     elseif (b.tip ~= tipText or inspectItem(b) ~= tipItem or (tipItem and tipLink ~= b.itemLink)) and ownsTip(b) then showTip(b) end
 end
 
--- Buttons. "plain" has no resting fill; "control" is a bordered field.
+-- The ground of a control: an outline with round corners and its fill.
+local function bed(b, w, h, fill)
+    b.rim = K.round(b, 0, 0, w, h, "line")
+    b.bg = K.round(b, 1, 1, w-2, h-2, fill, "BORDER")
+end
+-- Buttons. "plain" has no resting fill and "soft", the default, no outline. A "control" stands on
+-- a card, a "field" on the page itself.
 function K.button(parent, x, y, w, h, value, action, tip, look)
     local b = K.frame("Button", parent, x, y, w, h)
-    if look == "field" then
-        b.rim = K.round(b, 0, 0, w, h, "line")
-        b.bg = K.round(b, 1, 1, w-2, h-2, "panel", "BORDER")
-    elseif look == "soft" then b.bg = K.round(b, 0, 0, w, h, "surface")
-    elseif look ~= "plain" then b.bg = K.block(b, 0, 0, w, h, "surface") end
+    if look == "control" or look == "field" then bed(b, w, h, look == "field" and "panel" or "surface")
+    elseif look ~= "plain" then b.bg = K.round(b, 0, 0, w, h, "surface") end
     b.hover = K.round(b, 0, 0, w, h, "text", "ARTWORK", .07)
     -- A separate texture alpha also caps the tint on older clients.
     b.hover:SetAlpha(.07)
     b.hover:Hide()
-    if look == "control" then K.edge(b, w, h, "line") end
     b.caption = K.text(b, 4, 0, w-8, h, value, 12, "text", "CENTER")
     b.tip = tip
     b:SetScript("OnEnter", enter)
@@ -791,15 +944,21 @@ function K.relabel(b, value, limit)
 end
 
 -- A row of choices inside one border. Widths follow the labels, so no
--- language needs its own layout.
-function K.segment(parent, x, y, h, labels, pick, pad)
-    local box = K.panel(parent, x, y, 10, h, "panel", "line")
+-- language needs its own layout. A given width is shared out evenly.
+function K.segment(parent, x, y, h, labels, pick, pad, wide)
+    local box = K.frame("Frame", parent, x, y, 10, h)
+    bed(box, 10, h, "surface")
+    K.fill(box.rim, "hair")
     box.items, box.pick = {}, pick
-    local at = 1
+    local at, even = 1, nil
+    if wide then
+        even = math.floor((wide-2)/#labels)
+        for _, value in ipairs(labels) do even = math.max(even, K.measure(value, 12)+8) end
+    end
     for i, value in ipairs(labels) do
-        local w = K.measure(value, 12)+(pad or 16)
+        local w = even or K.measure(value, 12)+(pad or 16)
         local b = K.button(box, at, 1, w, h-2, value, function() pick(i) end, nil, "plain")
-        b.bg = K.round(b, 0, 0, w, h-2, "surface")
+        b.bg = K.round(b, 0, 0, w, h-2, "text", "BACKGROUND", .07)
         box.items[i] = b
         at = at+w
     end
@@ -814,23 +973,68 @@ function K.choose(box, index)
     end
 end
 
--- The list shows a fixed pool of rows and moves an offset. The thumb only
--- says where the window sits; the wheel does the scrolling.
-function K.thumb(parent, x, y, h)
-    local t = {h=h, x=x, y=y, parent=parent}
+-- A list shows a fixed pool of rows and moves an offset. The wheel scrolls it, and the thumb says
+-- where the window sits. The thumb can be dragged: it takes the steps of the wheel until it is
+-- under the cursor. Its button is wider than the line and keeps the drag to itself, so the
+-- window stays where it is. "move" is the page's answer to the wheel, unless the parent has one.
+local function cursor(frame)
+    local ok, _, y = pcall(GetCursorPosition)
+    local scale = F.number(F.call(frame.GetEffectiveScale, frame)) or 1
+    y = ok and F.number(y)
+    return y and scale > 0 and y/scale or nil
+end
+function K.thumb(parent, x, y, h, move)
+    local t = {h=h, x=x, y=y, parent=parent, offset=0, spare=0, size=h}
     t.track = K.block(parent, x, y, 3, h, "hair", "ARTWORK")
     t.bar = K.block(parent, x, y, 3, h, "line", "OVERLAY")
+    local grip, stride = K.frame("Button", parent, x-3, y, 9, h), 1
+    grip:SetFrameLevel(parent:GetFrameLevel()+4)
+    t.grip = grip
+    local function scroll(target)
+        local go = move or parent.scroll
+        for _ = 1, 60 do
+            local before = t.offset
+            -- Nearer than half a step is as near as the wheel can bring it.
+            if not go or math.abs(target-before)*2 < stride then return end
+            go(target > before and 1 or -1)
+            if t.offset == before then return end
+            stride = math.max(stride, math.abs(t.offset-before))
+        end
+    end
+    local function stop()
+        grip:SetScript("OnUpdate", nil)
+        K.fill(t.bar, "line")
+    end
+    grip:SetScript("OnMouseDown", function(_, button)
+        local at, from = cursor(grip), t.offset
+        if button ~= "LeftButton" or not at or t.spare < 1 then return end
+        K.fill(t.bar, "muted")
+        grip:SetScript("OnUpdate", function()
+            local now = cursor(grip)
+            if now and t.h > t.size then
+                scroll(math.floor(math.max(0, math.min(t.spare, from+(at-now)/(t.h-t.size)*t.spare))+.5))
+            end
+        end)
+    end)
+    grip:SetScript("OnMouseUp", stop)
+    grip:SetScript("OnHide", stop)
     return t
 end
 function K.slide(t, offset, visible, total)
     local shown = total > visible
+    t.offset, t.spare = offset, math.max(0, total-visible)
     t.track:SetShown(shown)
     t.bar:SetShown(shown)
+    t.grip:SetShown(shown)
     if not shown then return end
-    local size = math.max(12, t.h*visible/total)
-    K.put(t.bar, t.parent, t.x, t.y+(t.h-size)*offset/(total-visible), 3, size)
+    -- A list can begin or end somewhere else than when it was made: the page sets y and h.
+    t.size = math.max(12, t.h*visible/total)
+    K.put(t.track, t.parent, t.x, t.y, 3, t.h)
+    K.put(t.grip, t.parent, t.x-3, t.y, 9, t.h)
+    K.put(t.bar, t.parent, t.x, t.y+(t.h-t.size)*offset/t.spare, 3, t.size)
 end
 function K.wheel(frame, move)
+    frame.scroll = move
     frame:EnableMouseWheel(true)
     frame:SetScript("OnMouseWheel", function(_, delta) move(delta > 0 and -1 or 1) end)
 end
@@ -841,7 +1045,8 @@ end
 -- The field grows leftwards to show its whole hint.
 function K.search(parent, right, y, w, h, hint, changed, submit)
     w = math.max(w, K.measure(hint, 12)+48)
-    local field = K.panel(parent, right-w, y, w, h, "panel", "line")
+    local field = K.frame("Frame", parent, right-w, y, w, h)
+    bed(field, w, h, "panel")
     field.wide = w
     K.glyph(field, "search", 5, (h-12)/2, 12, "faint")
     field.prompt = K.text(field, 22, 0, w-42, h, hint, 12, "faint")
@@ -878,15 +1083,14 @@ function K.search(parent, right, y, w, h, hint, changed, submit)
     return field
 end
 
--- A switch is two squares: nothing in it needs a rounded mask.
 function K.switch(parent, x, y, action)
     local b = K.button(parent, x, y, 30, 16, "", action, nil, "plain")
-    b.track = K.block(b, 0, 0, 30, 16, "line")
-    b.knob = K.block(b, 2, 2, 12, 12, "text", "ARTWORK")
+    b.plate = K.plate(b, 0, 0, 30, 16, 4)
+    b.knob = K.round(b, 2, 2, 12, 12, "muted", "ARTWORK")
     return b
 end
 function K.flip(b, on)
-    K.fill(b.track, on and "accent" or "line")
+    b.plate:Paint(on and "accent" or "line", on and "accent" or "line")
     K.fill(b.knob, on and "onAccent" or "muted")
     K.put(b.knob, b, on and 16 or 2, 2, 12, 12)
     b.on = on
@@ -905,7 +1109,22 @@ function K.popover(root, x, y, w, h, close)
     catcher:Hide()
     -- Popovers are positioned against the workspace. The catcher still
     -- covers the entire window, including the rail.
-    local box = K.panel(catcher, K.inset+x, K.top+y-30, w, h, "panel", "line")
+    x, y = K.inset+x, K.top+y-30
+    local box = K.frame("Frame", catcher, x, y, w, h)
+    local plate, halo = K.paintCard(box, 0, 0, w, h), {}
+    -- The page beneath goes on in the same colours. A soft margin of its ground sets the two apart.
+    for i, grow in ipairs({12, 7, 3}) do
+        halo[i] = sheet(catcher, -8, 6+grow, true)
+        halo[i].grow = grow
+        for n = 1, 7 do K.fill(halo[i][n], "ground", .3) end
+    end
+    local place = plate.Place
+    function plate:Place(_, _, wide, tall)
+        place(self, 0, 0, wide, tall)
+        for _, set in ipairs(halo) do spread(set, catcher, x-set.grow, y-set.grow, wide+2*set.grow, tall+2*set.grow) end
+    end
+    plate:Place(0, 0, w, h)
+    box.plate = plate
     box:EnableMouse(true)
     box.catcher = catcher
     return box

@@ -36,7 +36,7 @@ local function shelve(ids)
             snap.personal = snap.personal or F.personalMana.forReport(snap)
             snap.id, snap.dirty = id, nil
             F.cache[id], F.seen[id] = snap, F.seen[sid]
-            table.insert(shelf, 1, {id=id, from=sid, name=snap.name, result=snap.result, encounter=snap.encounter,
+            table.insert(shelf, 1, {id=id, from=sid, name=snap.name, result=snap.result, encounter=snap.encounter, pull=snap.pull,
                 size=snap.size, duration=snap.duration, boss=true})
             if F.selected == sid then F.selected = id end
             if demoReturn and demoReturn.id == sid then demoReturn.id = id end
@@ -70,7 +70,7 @@ local function settle(item, p)
     -- The end of this pull was seen, so its time is known.
     F.seen[item.id] = p.at or F.seen[item.id]
     local record = {id=item.id, name=item.name, length=item.duration, result=p.result,
-        encounter=p.encounter, size=p.size, at=F.seen[item.id], when=F.number(F.call(time))}
+        encounter=p.encounter, size=p.size, at=F.seen[item.id], when=F.number(F.call(time)), pull=p.pull}
     local list = F.db.fights
     for i = #list, 1, -1 do
         if list[i].id == item.id then table.remove(list, i) end
@@ -196,6 +196,9 @@ function F.startEncounter(id, name, _, size)
     F.pending, F.unlinked = nil, nil
     F.personalMana.begin(F.encounter)
 end
+-- The client reports an empty reset as a pull that began and ended at once, at most a few slow frames
+-- apart. The shortest real pull we know of lasted .8 seconds.
+F.instant = .25
 function F.endEncounter(id, name, _, size, success)
     local old = F.encounter
     F.encounter = nil
@@ -210,12 +213,15 @@ function F.endEncounter(id, name, _, size, success)
         before = paired and old.before or nil, late = paired and old.late or 0,
         finished = GetTime(), at = F.text(F.call(date, "%H:%M")),
     }
+    p.pull = F.pulls.add(p).n
     p.segment = claim(p)
     -- An empty, instant reset has no segment to wait for. Counting it
     -- would incorrectly reserve the next real segment for this reset.
-    if F.personalMana.finish(paired and p)==false then return end
-    if not F.personalMana.available() and paired and p.result == "wipe"
-        and p.duration and p.duration <= .05 and not p.segment then return end
+    if F.personalMana.finish(paired and p)==false or not F.personalMana.available() and paired and p.result == "wipe"
+        and p.duration and p.duration <= F.instant and not p.segment then
+        F.pulls.drop(p.pull)
+        return
+    end
     F.pending = p
     if not p.segment then waiting = waiting+1 end
 end
@@ -296,6 +302,11 @@ function F.openSegment()
     end
 end
 
+local readAt = 0
+local function read(item)
+    readAt = GetTime()
+    return F.snapshot(item)
+end
 local function selectSession(index, tab, bookmark, defer)
     local item = F.history[index]
     if not item then return end
@@ -305,7 +316,7 @@ local function selectSession(index, tab, bookmark, defer)
         item.dirty = true
     elseif not snap and item.id then
         if F.locked() then return end
-        snap = F.snapshot(item)
+        snap = read(item)
         if snap then F.cache[item.id] = snap end
     end
     demoReturn=nil
@@ -329,11 +340,39 @@ function F.loadReport()
     if not s or not s.dirty or F.demo or F.hint or F.locked() then return end
     local item = F.history[F.index]
     if not item or not item.id or item.id~=s.id or not F.known[item.id] then return end
-    local snap = F.snapshot(item)
+    local snap = read(item)
     if snap then F.current, F.cache[item.id] = snap, snap end
 end
+-- The shelf keeps what was read, and after a reload or a login nothing was. The boss fights in the
+-- list are read one by one, a second apart, before newer segments push them out.
+local reading = false
+function F.readListed()
+    if reading then return end
+    local tried = {}
+    local function step()
+        reading = false
+        if F.locked() or F.hint then return end
+        local item, newer
+        for _, other in ipairs(F.history) do
+            if live(other) then
+                -- Without a result the newest segment may still be going on.
+                if (other.result or other.boss and newer) and not F.cache[other.id] and not tried[other.id] then item = other end
+                newer = true
+            end
+        end
+        if not item then return end
+        tried[item.id] = true
+        local snap = F.snapshot(item)
+        if F.hasMeterRows(snap) then F.cache[item.id] = snap end
+        -- The page of the evening says what each attempt came to. It learns that here.
+        if F.ui.view == "evening" then F.draw() end
+        reading = true
+        C_Timer.After(1, step)
+    end
+    reading = true
+    C_Timer.After(1, step)
+end
 function F.showDemo()
-    F.pages.mana.demoSelf=nil
     if not F.demo and F.current then
         demoReturn={id=F.current.id,tab=F.tab,focus=F.ui.focus,detail=F.ui.offsetR}
     end
@@ -363,8 +402,24 @@ end
 local function others(item)
     return F.fought and not F.inCombat and item.duration and GetTime()-item.duration > F.fought+1.5
 end
-function F.refresh(force, fromTimer)
+-- What the open page shows of the list. How long the others' fight has become is no news,
+-- except for a page or a menu that lists the fights.
+local function listing()
+    local menu, page = F.menus[F.ui.menu], F.pages[F.ui.view]
+    local full = menu and menu.lists or page and page.lists
+    local parts = {tostring(F.index), tostring(F.hint), tostring(F.unlinked)}
+    for _, item in ipairs(F.history) do
+        parts[#parts+1] = tostring(item.id) .. tostring(item.result)
+        if full then parts[#parts+1] = tostring(item.name) .. F.time(item.duration) .. tostring(item.unreadable) end
+    end
+    return table.concat(parts, " ")
+end
+-- "event" is a refresh that the meter asked for. It asks with every blow of others who fight on, so
+-- a fight that is over is read for it every third second. Returns true when that is still to come.
+function F.refresh(force, fromTimer, event)
     if F.locked() then return end
+    local shown, mana, before = F.current, F.personalMana.latest, event and listing()
+    local rest, later = event and GetTime()-readAt < 3, nil
     F.personalMana.settle()
     local available, reason = F.available()
     local p, match = F.pending, nil
@@ -411,7 +466,7 @@ function F.refresh(force, fromTimer)
         for _, item in ipairs(available) do
             local result = F.results[item.id] or recall(item)
             if result then
-                item.encounter, item.result, item.size = result.encounter, result.result, result.size
+                item.encounter, item.result, item.size, item.pull = result.encounter, result.result, result.size, result.pull
                 -- The length is final only after combat.
                 result.length = item.duration or result.length
             elseif item.boss then
@@ -427,10 +482,12 @@ function F.refresh(force, fromTimer)
         -- again while late rows arrive, after the next fight if that began at once.
         -- Whoever leaves the group loses the name.
         local fight, fresh = F.fight, nil
-        if fight and (match or force) and (not fight.again or GetTime()-fight.at<=12) then
+        local again = fight and (match or force) and (not fight.again or GetTime()-fight.at<=12)
+        later = again and rest and not match
+        if again and not later then
             for _, item in ipairs(nextList) do
                 if item.id==fight.id then
-                    fresh, fight.again = F.snapshot(item), not match
+                    fresh, fight.again = read(item), not match
                     if fresh then F.cache[item.id] = fresh end
                 end
             end
@@ -439,7 +496,7 @@ function F.refresh(force, fromTimer)
             F.unlinked = nil
         elseif p then
             F.unlinked = {name=p.name, result=p.result, duration=p.duration, encounter=p.encounter,
-                size=p.size, retry=p, candidate=preview(p,available)}
+                size=p.size, pull=p.pull, retry=p, candidate=preview(p,available)}
         elseif F.unlinked and F.history[1] and not F.unlinked.beforeID then
             F.unlinked.beforeID = F.history[1].id
         end
@@ -480,21 +537,23 @@ function F.refresh(force, fromTimer)
                     or (not item.id and F.current~=item)
                 -- A freshly created segment can be incomplete for several seconds.
                 local defer = fromTimer and not F.watching() and not F.glanceWanted(p)
+                local known = fromTimer and not changed and not match and live(item) and top
+                    and F.current.stats and not F.current.dirty
                 -- A fight with a newer one behind it is over. Once its late rows are in, the others'
                 -- next fight is no reason to read it again, with one recap for every death.
-                local done = fromTimer and not changed and not match and live(item) and top and item.id ~= top.id
-                    and F.current.stats and not F.current.dirty
-                    and ((top.duration or 0) > 12 or available[2].id ~= item.id)
+                local done = known and item.id ~= top.id and ((top.duration or 0) > 12 or available[2].id ~= item.id)
                 if fresh and fresh.id==item.id then
                     if not changed then F.current = fresh end
                 elseif done then
                     -- Nothing to do.
+                elseif known and rest and not defer and item.duration == F.current.duration then
+                    later = true
                 elseif force and defer and not changed and not match and live(item) and F.current then
                     F.current.dirty = true
                 elseif force and live(item) and (target == 1 or F.selected == item.id) then
                     F.cache[item.id] = nil
                     if not changed then
-                        local snap = F.snapshot(item)
+                        local snap = read(item)
                         if snap then F.current, F.cache[item.id] = snap, snap end
                     end
                 end
@@ -511,7 +570,7 @@ function F.refresh(force, fromTimer)
         end
     elseif p then
         demoReturn=nil
-        F.unlinked = {name=p.name, result=p.result, duration=p.duration, encounter=p.encounter, size=p.size, retry=p}
+        F.unlinked = {name=p.name, result=p.result, duration=p.duration, encounter=p.encounter, size=p.size, pull=p.pull, retry=p}
         -- What was read before needs no meter. It stays in the list.
         local list = {F.unlinked}
         for _, item in ipairs(F.history) do
@@ -529,5 +588,6 @@ function F.refresh(force, fromTimer)
         end
         F.glance(p)
     end
-    if F.draw then F.draw() end
+    if F.draw and not (event and not p and F.current == shown and F.personalMana.latest == mana and listing() == before) then F.draw() end
+    return later
 end

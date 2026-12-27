@@ -73,7 +73,6 @@ console.log(
 )
 const BRAND_URL = JSON.stringify(svgURL(mark))
 const DAY_BRAND_URL = JSON.stringify(svgURL(dayMark))
-const appIcon = svgURL(tile())
 const tables = { icons: { spells, fallback } }
 const app = await compile('src/index.tsx', {
   jsx: 'automatic',
@@ -151,6 +150,7 @@ const sheets = await Promise.all([
   compile('src/supplies.css'),
   compile('src/resources.css'),
   compile('src/castTimeline.css'),
+  compile('src/healingCheck.css'),
   compile('src/loadout.css'),
   compile('src/best.css'),
   compile('src/plans.css'),
@@ -211,19 +211,8 @@ await build({
   outfile: 'dist/watcher.cjs',
   format: 'cjs',
 })
-// Keep the quick window independent. Only the zone key travels over IPC.
-const BRIEF_SCENES = JSON.stringify(
-  Object.fromEntries(
-    Object.entries(banners).map(([key, v]) => [
-      key,
-      { src: pictures['zones/' + key], focus: v.focus },
-    ]),
-  ),
-)
-const quick = await compile('src/Brief.tsx', {
-  jsx: 'automatic',
-  define: { ...options.define, BRAND_URL: JSON.stringify(appIcon), BRIEF_SCENES },
-})
+// Keep the quick window independent. Its report and the pictures in it travel over IPC.
+const quick = await compile('src/Brief.tsx', { jsx: 'automatic' })
 const pocket =
   '<html lang="zh-CN"><head><meta charset="utf-8">' +
   "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'\">" +

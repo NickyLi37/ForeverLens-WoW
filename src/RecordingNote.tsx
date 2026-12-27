@@ -1,6 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
 import { dayOf } from './analysis.ts'
 import { catalog } from './catalog.ts'
+import { t } from './locale.ts'
 import type { Fight, RecordingGap } from './model.ts'
 import type { Book } from './storage.ts'
 
@@ -16,7 +17,7 @@ function interval(gap: RecordingGap, en: boolean) {
       : entry
         ? en
           ? entry.zoneEn
-          : entry.zone
+          : t(entry.zone)
         : '#' + mapId
   const minutes = Math.floor((Date.parse(to + 'Z') - Date.parse(from + 'Z')) / 60000)
   const hours = Math.floor(minutes / 60)

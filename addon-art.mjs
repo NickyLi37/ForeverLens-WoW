@@ -145,19 +145,19 @@ for (const [i, key] of Object.keys(classes).entries()) {
 // Hand drawn on a 24px grid in the same order as F.metrics, followed by Review and navigation.
 const symbols = [
   'M5 19L19 5M10 20l-6-6m7 0 6 6M5 5l4 4m5-3 6-3-3 6M3 3l5 1-4 4zM14 20l6-6',
-  'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
+  'M12 21l-8-8a5 5 0 0 1 8-7 5 5 0 0 1 8 7zM4 12.5h5l1.5-3 2.5 6 1.5-3H18',
   'M12 2l8 3v6q0 6-8 11-8-5-8-11V5zM12 6v6m0 4v.2',
   'M3 5l9-3 9 3v6q-1 7-9 11-8-4-9-11zM12 7v9m-4-4h8',
   'M4 4l16 16M3 11a9 9 0 0 0 10 10M7 4a9 9 0 0 1 13 13',
   'M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6zM19 2v4m-2-2h4',
   'M8 21v-4q-5-1-5-7a9 8 0 0 1 18 0q0 6-5 7v4zM8 10v2m8-2v2m-4 6v3',
-  'M3 7l5-4 5 4M8 4v7q0 6 6 6h6m-4-4 4 4-4 4M3 21l18-18',
+  'M12 22a7 7 0 0 1-7-7q0-3 2-5 .5 2.5 2.5 3Q8 7 13 2q0 4 3 7t3 6a7 7 0 0 1-7 7z',
   'M3 20V11m6 9V5m6 15v-6M3 6l5-4 6 5 7-4M17 18l2 2 3-4',
   'M3 7l9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5',
   'M3 4q5-2 9 1 4-3 9-1v16q-4-2-9 1-5-3-9-1zM12 5v16',
   'M3 17l3-11 6 6 6-6 3 11zM5 21h14',
   'M3 4h18v13H3zM8 21h8m-4-4v4M7 13l3-4 4 2 3-4',
-  'M6 6a8 8 0 1 1-2 9M6 2v5H1M12 8v5l4 2',
+  'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5',
   'M6 6l12 12M6 18 18 6',
   'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M8 11a4 4 0 1 1 8 0 4 4 0 1 1-8 0M5 18q7-6 14 0',
 ]
@@ -191,14 +191,33 @@ const navigation = [
   'M8 4h8M11 4v13m-5-4 5 5 5-5M3 19v2h18v-2',
   'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4m-9 4v10m-4-16 9 4',
   'M12 2C10 6 5 10 5 14a7 7 0 1 0 14 0C19 10 14 6 12 2ZM8.5 14a3.5 3.5 0 0 0 3.5 3.5',
+  'M9 9h12v12H9zM5 15H3V3h12v2',
+  'M3 4h18v12H3zM8 20h8m-4-4v4',
+  'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v6M12 7v.15',
+  'M12 3l10 18H2zM12 10v5M12 18v.15',
+  'M7.6 6v12M8.9 6v12M15.1 6v12M16.4 6v12',
+  'M6 3h12l4 6-10 12L2 9zM2 9h20M12 21L8 9l4-6 4 6z',
+  'M2 2l20 20M9.5 5.4q7.5-1.6 12.5 6.6-1.3 2-3 3.4M6 7.5Q3.7 9 2 12q5.6 8.3 13.5 6M10 10a3 3 0 0 0 4 4',
 ]
-for (const [i, path] of [...controls, ...symbols, ...navigation].entries()) {
-  const line =
+// What came later stands at the end of the sheet: a place without a log, who fell after whom,
+// enemies, sending advice, and the advice itself.
+const reports = [
+  'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M5.6 5.6l12.8 12.8',
+  'M4 12h15M13 6l6 6-6 6',
+  'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 1.5V7M12 17v5.5M1.5 12H7M17 12h5.5',
+  'M3 10.5 20 5v14L3 13.5zM7 14.8V18a2.5 2.5 0 0 0 5 .5v-2',
+  'M9 18h6M10 21.5h4M9 18q0-2-1.5-3.5a6.5 6.5 0 1 1 9 0Q15 16 15 18',
+]
+const line = (path) =>
+  raster(
+    32,
+    32,
     '<path transform="scale(1.33333)" fill="none" stroke="white" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="' +
-    path +
-    '"/>'
-  blit(glyphs, 9 + i, raster(32, 32, line))
-}
+      path +
+      '"/>',
+  )
+for (const [i, path] of [...controls, ...symbols, ...navigation].entries()) blit(glyphs, 9 + i, line(path))
+for (const [i, path] of reports.entries()) blit(glyphs, 64 - reports.length + i, line(path))
 await texture('Glyphs', 512, 128, glyphs)
 
 // A few stretchable fills, drawn at 2x. Reuse the exact application ribbon

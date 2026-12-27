@@ -30,12 +30,15 @@ BUILD_FILES = [
     "art/profile.mjs", "art/banners/index.json", "art/maps/sources.json", "art/raid-faces.tga",
     "desktop/identity.mjs", "desktop/mark.svg", "desktop/addon.cjs",
     "tests/addon/run.py", "tests/addon/preview.py", "tests/addon/mock.lua", "tests/addon/spec.lua",
+    "tests/addon/spec-core.lua", "tests/addon/spec-mana.lua", "tests/addon/spec-reports.lua", "tests/addon/spec-start.lua",
     "tests/addonPreview.mjs", "tests/addon/measure.py", "tests/measureAddon.mjs",
 ]
 FORBIDDEN = re.compile(
-    r"https?://|github|download desktop|desktop app|下载桌面|\.exe\b|\bPlayer-\d{2,}-|"
+    r"https?://|github\.(?:com|io)|\bwww\.|\.exe\b|\bPlayer-\d{2,}-|"
     r"WoWCombatLog-\d{6}_\d{6}|PRIVATE-(?:BEGIN|END)|/Users/|[A-Z]:[\\/]Users[\\/]", re.I
 )
+# The addon shows two addresses of its own companion app, for the player to copy. Nothing opens them.
+LINKS = re.compile(r'"https://(?:bbs\.nga\.cn/read\.php\?tid=48155549|github\.com/NickyLi37/ForeverLens-WoW/releases)"')
 # The notice has to name the projects whose loot records it credits.
 CREDITS = re.compile(r"https://(?:github\.com/valcheffnet/DropTables|everloot\.app|efficient\.games)\b")
 
@@ -122,7 +125,8 @@ console.log(JSON.stringify({version, folders: addon.folders}))
                         and len(raw) == 18 + w * h * 4, f"Invalid TGA {name}")
             else:
                 text = file.read_text(encoding="utf-8")
-                require(not FORBIDDEN.search(CREDITS.sub("", text) if name == "NOTICE" else text),
+                reviewed = CREDITS if name == "NOTICE" else LINKS if name == "Links.lua" else None
+                require(not FORBIDDEN.search(reviewed.sub("", text) if reviewed else text),
                         f"Private reference or URL in {folder_name}/{name}")
             mapping[f"{folder_name}/{name}"] = file
     addon = stage / ADDON
@@ -157,6 +161,16 @@ def verify_zip(path, mapping):
             require(z.read(name) == mapping[name].read_bytes(), "ZIP differs from tested " + name)
 
 
+def listing_texts(listing, china, version):
+    # The fields to paste and the questions for each platform, as the listing page shows them.
+    fields = {k.strip(): v.strip() for k, v in re.findall(
+        r"^### ([^\n]+)\n\n(.*?)(?=^#{2,3} |\Z)", listing, re.M | re.S)}
+    queries = re.findall(r"^> (.+)$", china, re.M)
+    require(len(queries) == 3 and len(fields) == 16 and version in fields.get("Changelog", ""),
+            "Check listing fields and platform questions")
+    return fields, queries
+
+
 def prepare_documents(kit, version, output, previews):
     # Material kits travel separately from the repository. Keep local links
     # within this folder and preserve the direct links to each platform.
@@ -178,11 +192,7 @@ def prepare_documents(kit, version, output, previews):
             "Update the addon filename in the publishing guides")
     if not previews:
         return
-    fields = {k.strip(): v.strip() for k, v in re.findall(
-        r"^### ([^\n]+)\n\n(.*?)(?=^#{2,3} |\Z)", documents["LISTING.md"], re.M | re.S)}
-    queries = re.findall(r"^> (.+)$", documents["CHINA.md"], re.M)
-    require(len(queries) == 3 and len(fields) == 16 and version in fields.get("Changelog", ""),
-            "Check listing fields and platform questions")
+    fields, queries = listing_texts(documents["LISTING.md"], documents["CHINA.md"], version)
     # The interactive overlay belongs to this local review page only.
     loot = []
     for language in ("en", "zh", "zhTW"):
@@ -211,6 +221,8 @@ def main():
     base.mkdir(exist_ok=True)
     target = base / f"ForeverLens-{version}-submission"
     require(not target.exists(), f"Keep the previous kit or move it before rebuilding: {target}")
+    # The texts are checked before the minutes that the tests and pictures take.
+    listing_texts(*((ROOT / "docs" / name).read_text(encoding="utf-8") for name in ("LISTING.md", "CHINA.md")), version)
     env = {**os.environ, "FOREVERLENS_PROFILE": "full", "PYTHON": sys.executable}
     env.pop("FL_PREVIEW_LOCALES", None)
     with tempfile.TemporaryDirectory(dir=base, prefix=".prepare-") as temporary:

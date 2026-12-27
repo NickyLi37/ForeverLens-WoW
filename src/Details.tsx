@@ -19,7 +19,7 @@ import {
   Swords,
   TimerReset,
 } from 'lucide-react'
-import type { Fight, Actor, LogEvent, Metric } from './model.ts'
+import { shielder, type Fight, type Actor, type LogEvent, type Metric } from './model.ts'
 import {
   barColor,
   nameColor,
@@ -342,7 +342,7 @@ export function Member({
     absorbed = 0,
     shield = 0
   for (const e of f.events) {
-    if (e.kind === 'absorb' && e.src === actor.id && e.t >= range[0] && e.t <= range[1])
+    if (shielder(r.actors, e) === actor.id && e.t >= range[0] && e.t <= range[1])
       absorbed += e.amount || 0
     if (e[metric] !== actor.id || e.t < range[0] || e.t > range[1]) continue
     const key = targets ? (metric === 'taken' ? r.origin(e) : r.name(e.dst)) : e.spell

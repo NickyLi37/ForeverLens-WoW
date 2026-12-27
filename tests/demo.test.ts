@@ -4,6 +4,8 @@ import { exampleBattle } from '../demo.mjs'
 import { parseLog } from '../src/parser.ts'
 import { roster } from '../src/analysis.ts'
 import { crowds } from '../src/crowds.ts'
+import { manaReport } from '../src/mana.ts'
+import { manaSeries } from '../src/manaCurve.ts'
 import { fightPhases } from '../src/phases.ts'
 import { reviewFight } from '../src/reviewRules.ts'
 import { sonyaReport } from '../src/sonya.ts'
@@ -86,4 +88,23 @@ test('演示里定身时挨的弹幕先列为需核实，阵亡的成员在复�
       if (e.kind === 'death') down.add(e.dst)
     }
   }
+})
+test('演示的蓝量采样跟着日志里的回蓝走：大额回蓝看得见，溢出时蓝条是满的', () => {
+  let steps = 0
+  for (const f of demo.fights)
+    for (const { actor, sources, amount, observed } of manaReport(f).members) {
+      const { points } = manaSeries(f, actor)
+      for (const gain of sources.flatMap((s) => s.events)) {
+        const before = points.filter((p) => p.t < gain.t).at(-1)
+        const after = points.find((p) => p.t >= gain.t)
+        if (!before || !after) continue
+        // Up to two seconds may lie between the full bar and the next snapshot.
+        if (gain.waste) assert.ok(after.power > after.cap * 0.8, actor.name + ' ' + gain.t)
+        if (gain.amount < 500) continue
+        assert.ok(after.power - before.power > gain.amount * 0.7, actor.name + ' ' + gain.t)
+        steps++
+      }
+      assert.ok(observed!.total! >= amount && observed!.rest! >= 0)
+    }
+  assert.equal(steps, 36)
 })

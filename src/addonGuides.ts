@@ -1,6 +1,5 @@
 // Lua source of the in-game guide page. Pure, so the export is tested without writing files.
 import { raidBriefs } from './raidBriefs.ts'
-import { traditional } from './traditional.ts'
 import { roles, type Advice } from './guidebook.ts'
 
 /** The guide page has room for four alerts and eight mechanics a boss. */
@@ -36,6 +35,10 @@ export function guideLua(encounters: number[], guides: Record<number, Advice>, d
     'local function alert(id, zh, en)',
     '    F.encounters[id].alerts = F.T(zh, en)',
     'end',
+    // The line for everyone, and what to settle before the pull. Both exist in Chinese and English only.
+    'local function note(id, field, zh, en)',
+    '    if F.zh or F.locale == "enUS" then F.encounters[id][field] = F.T(zh, en) end',
+    'end',
     // Name, what it does and how to answer it. The spell ID finds the icon in the client.
     'local function mech(id, spell, tags, who, zh, en)',
     '    local b, line = F.encounters[id], F.T(zh, en)',
@@ -53,13 +56,8 @@ export function guideLua(encounters: number[], guides: Record<number, Advice>, d
     // A guide checked after the shared date carries its own.
     const own = card.checked ? [quote(card.checked, encounter)] : []
     records.push('add(' + [encounter, status, language(0), language(1), ...own].join(', ') + ')')
-    const short = raidBriefs[encounter]
-    if (short) {
-      const values = [short[0], traditional(short[0]), short[1]].map((s) => quote(s, encounter))
-      records.push('F.encounters[' + encounter + '].brief = ' +
-        'F.locale == "zhCN" and ' + values[0] + ' or F.locale == "zhTW" and ' + values[1] +
-        ' or F.locale == "enUS" and ' + values[2] + ' or nil')
-    }
+    for (const [field, text] of [['brief', raidBriefs[encounter]], ['prep', card.prep]] as const)
+      if (text) records.push('note(' + [encounter, q(field), ...text.map((s) => quote(s, encounter))].join(', ') + ')')
     const alerts = card.alerts || []
     if (alerts.length > addonAlertLimit) throw Error('Too many alerts ' + encounter)
     if (alerts.length)

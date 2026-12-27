@@ -105,6 +105,63 @@ test('两场首领战几乎同时结束，各自的最后一击都算', () => {
   assert.deepEqual([wrong, ...rows.map((r) => r.damage)], [0, '107', '108'])
 })
 
+test('空白重置没有可以核对的数字，不算缺场；缺了一场有内容的仍算', () => {
+  const reset = (...between) => read(log([
+    ...pull.slice(0, 2), '00.2008 ' + pull[2].slice(8), ...between,
+    '00.2208 ENCOUNTER_END,9001,"训练首领",1,5,0,1', ...pull.slice(2),
+  ]))
+  const { counted, fights } = reset()
+  assert.equal(fights.length, 1)
+  const { rows, wrong } = compare(counted, fights)
+  assert.deepEqual([wrong, ...rows.map((r) => r.result)], [0, 'empty reset', 'kill'])
+  const real = reset('00.2108 ' + spell(mage, boss, '9,9,-1,4,0,0,0'))
+  assert.equal(compare(real.counted, real.fights).wrong, 0)
+  assert.equal(compare(real.counted, real.fights.slice(1)).wrong, 1)
+})
+
+test('神牧在战斗里受了致命一击，救赎之魂结束后才写下的阵亡也算', () => {
+  const info = (id, spec) => '01.0018 COMBATANT_INFO,' + [id, ...Array(23).fill(0), spec].join(',')
+  const lethal = '08.0008 ' + spell(boss, priest, '400,400,120,4,0,0,0')
+  const died = ' UNIT_DIED,' + nobody + ',' + priest + ',0'
+  const wipe = pull[13].replace(',1,10000', ',0,10000')
+  const next = '12.0008 ENCOUNTER_START,9002,"训练首领乙",1,5,1'
+  const deaths = (spec, ...rows) => {
+    const { counted, fights } = read(log([
+      ...pull.slice(0, 3), info('Player-1', 1482), info('Player-2', spec), ...pull.slice(3, 5), ...rows,
+    ]))
+    const { rows: [row], wrong } = compare(counted, fights)
+    return [row.deaths, wrong]
+  }
+  assert.deepEqual(deaths(1487, lethal, wipe, '20.0008' + died), ['1', 0])
+  // The second marker of the same death, a death long after the hit and one after the next start.
+  assert.deepEqual(deaths(1487, lethal, '08.0108' + died, wipe, '20.0008' + died), ['1', 0])
+  assert.deepEqual(deaths(1487, lethal, wipe, '24.0008' + died), ['0', 0])
+  assert.deepEqual(deaths(1487, lethal, wipe, next, '20.0008' + died), ['0', 0])
+  assert.deepEqual(deaths(1484, lethal, wipe, '20.0008' + died), ['0', 0])
+})
+
+test('没有结束标记的场次算到应用认定的结束时刻，之后的小怪不算进来', () => {
+  const { counted, fights } = read(log([
+    ...pull.slice(0, 13),
+    '40.0008 ' + spell(mage, add, '700,700,-1,4,0,0,0'),
+    '41.0008 UNIT_DIED,' + nobody + ',' + priest + ',0',
+    '50.0008 ENCOUNTER_START,9001,"训练首领",1,5,1',
+    '51.0008 ' + spell(mage, boss, '80,80,-1,4,0,0,0'),
+    '52.0008 ENCOUNTER_END,9001,"训练首领",1,5,0,2000',
+  ]))
+  const { rows, wrong } = compare(counted, fights)
+  assert.deepEqual(rows.map((r) => [r.result, r.damage]), [['partial', '185'], ['wipe', '80']])
+  assert.equal(wrong, 0)
+})
+
+test('没有写明主人的宠物也计入团队伤害，和应用一致', () => {
+  const plain = pull.map((row) => row.replace('ENABLED,1', 'ENABLED,0').replace(ownedBy('Pet-1', 'Player-1') + ',', ''))
+  const { counted, fights } = read(log(plain))
+  assert.ok(fights[0].actors.some((a) => a.name === '未归属宠物'))
+  const { rows, wrong } = compare(counted, fights)
+  assert.deepEqual([wrong, rows[0].damage], [0, '208'])
+})
+
 test('内置演示的每一场首领战，两种读法结果相同', () => {
   const { counted, fights } = read(exampleBattle())
   const { rows, wrong } = compare(counted, fights)

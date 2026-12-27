@@ -4,20 +4,21 @@
 ## Title: |cfff4c47aForeverLens|r
 ## Title-zhCN: |cfff4c47a无限战纪|r ForeverLens
 ## Title-zhTW: |cfff4c47a無限戰紀|r ForeverLens
-## Notes: Post-fight reports, boss guides, BiS gear, talent builds, loot drop rates, and auto combat logging. Type /fl.
-## Notes-zhCN: 战后战报、首领攻略、BiS 配装、推荐天赋与掉率查询，进本自动开战斗日志。输入 /fl 打开。
-## Notes-zhTW: 戰後戰報、首領攻略、BiS 配裝、推薦天賦與掉落機率查詢，進副本自動開啟戰鬥紀錄。輸入 /fl 開啟。
-## Notes-deDE: Kampfberichte, Boss-Guides, BiS-Ausrüstung, Talente, Dropchancen und automatisches Kampflog. /fl eingeben.
-## Notes-esES: Informes de combate, guías de jefes, equipo BiS, talentos, botín con probabilidades y registro automático. Escribe /fl.
-## Notes-esMX: Informes de combate, guías de jefes, equipo BiS, talentos, botín con probabilidades y registro automático. Escribe /fl.
-## Notes-frFR: Rapports de combat, guides des boss, équipement BiS, talents, butin avec taux de chute et journal automatique. Tapez /fl.
-## Notes-koKR: 전투 보고서, 우두머리 공략, BiS 장비, 추천 특성, 전리품 드롭률, 자동 전투 기록. /fl을 입력하세요.
-## Notes-ptBR: Relatórios de combate, guias de chefes, equipamento BiS, talentos, saque com chances e registro automático. Digite /fl.
-## Notes-ruRU: Отчёты о боях, тактики боссов, BiS-экипировка, таланты, добыча с шансами и автозапись журнала боя. Введите /fl.
+## Notes: Post-fight reports, boss guides, BiS gear, talent builds, loot drop rates, and auto combat logging. Type /fl or /flens.
+## Notes-zhCN: 战后战报、首领攻略、BiS 配装、推荐天赋与掉率查询，进本自动开战斗日志。输入 /fl 或 /flens 打开。
+## Notes-zhTW: 戰後戰報、首領攻略、BiS 配裝、推薦天賦與掉落機率查詢，進副本自動開啟戰鬥紀錄。輸入 /fl 或 /flens 開啟。
+## Notes-deDE: Kampfberichte, Boss-Guides, BiS-Ausrüstung, Talente, Dropchancen und automatisches Kampflog. /fl oder /flens eingeben.
+## Notes-esES: Informes de combate, guías de jefes, equipo BiS, talentos, botín con probabilidades y registro automático. Escribe /fl o /flens.
+## Notes-esMX: Informes de combate, guías de jefes, equipo BiS, talentos, botín con probabilidades y registro automático. Escribe /fl o /flens.
+## Notes-frFR: Rapports de combat, guides des boss, équipement BiS, talents, butin avec taux de chute et journal automatique. Tapez /fl ou /flens.
+## Notes-koKR: 전투 보고서, 우두머리 공략, BiS 장비, 추천 특성, 전리품 드롭률, 자동 전투 기록. /fl 또는 /flens를 입력하세요.
+## Notes-ptBR: Relatórios de combate, guias de chefes, equipamento BiS, talentos, saque com chances e registro automático. Digite /fl ou /flens.
+## Notes-ruRU: Отчёты о боях, тактики боссов, BiS-экипировка, таланты, добыча с шансами и автозапись журнала боя. Введите /fl или /flens.
 ## Author: ForeverLens contributors
 ## Version: 1.5.1
 ## X-ForeverLens-Desktop: 1.5.1
 ## OptionalDeps: LibStub, LibDataBroker-1.1, LibDBIcon-1.0
+## SavedVariables: ForeverLensAccount
 ## SavedVariablesPerCharacter: ForeverLensDB
 ## IconTexture: Interface\AddOns\ForeverLens\Mark
 ## AddonCompartmentFunc: ForeverLens_CompartmentClick
@@ -29,20 +30,31 @@ ManaGear.lua
 Directory.lua
 Meter.lua
 Review.lua
+Pulls.lua
 Sessions.lua
 Sample.lua
 Theme.lua
 Copy.lua
+Links.lua
+Share.lua
 Widgets.lua
 ItemCache.lua
 Panel.lua
+Header.lua
 Report.lua
+Parts.lua
+Party.lua
+Overview.lua
+Evening.lua
+Start.lua
 Ranking.lua
 PersonalMana.lua
+MyMana.lua
 Mana.lua
 Actions.lua
 Deaths.lua
 Glance.lua
+Intro.lua
 Menus.lua
 Lab.lua
 Minimap.lua

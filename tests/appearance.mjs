@@ -1,9 +1,10 @@
 // Run after npm run build. Uses only the synthetic offline report and a fresh browser context.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-import { access } from 'node:fs/promises'
+import { access, readFile, rename } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
 import { exampleBattle } from '../demo.mjs'
-import { laterLog, nightLog } from './fixture.ts'
+import { laterLog, loneLog, nightLog, raidLog, resetLog } from './fixture.ts'
 const url = new URL('../dist/ForeverLens.html', import.meta.url)
 await access(url)
 const lang = process.argv.includes('--en')
@@ -40,12 +41,12 @@ await watch(p)
 const at = (s) => p.locator(s).first()
 
 // Check the actual rendered corners, including compact controls nested in cards.
-// Timeline points and map markers are intentionally round.
+// Timeline points, map markers and the chips of a filter are intentionally round.
 async function verifyCorners(view, page = p) {
   const issues = await page.evaluate(() => {
     const bad = []
     for (const el of document.querySelectorAll('body *')) {
-      if (!(el instanceof HTMLElement) || el.closest('.pr-points')) continue
+      if (!(el instanceof HTMLElement) || el.closest('.pr-points, .mana-filter')) continue
       const side = Math.min(el.offsetWidth, el.offsetHeight)
       if (side < 14) continue
       const style = getComputedStyle(el)
@@ -62,6 +63,36 @@ async function verifyCorners(view, page = p) {
     return bad.slice(0, 10)
   })
   assert.deepEqual(issues, [], 'Oversized corners on ' + view + ': ' + JSON.stringify(issues))
+}
+
+// The Taiwanese client has names of its own, and only a whole name is found among them. Inside a
+// longer line it has to read as it does by itself.
+async function verifyNames() {
+  const unlike = (selector, name, attribute) =>
+    p.locator(selector).evaluateAll(
+      (all, [name, attribute]) =>
+        all
+          .map((el) => [el.querySelector(name).innerText, el.getAttribute(attribute)])
+          .filter(([name, line]) => !line.startsWith(name + ' · ')),
+      [name, attribute],
+    )
+  assert.deepEqual(await unlike('.home-tile', '.home-title', 'aria-label'), [])
+  assert.deepEqual(await unlike('.home-recent-row', 'strong', 'title'), [])
+  const [, recent] = (await at('.home-recent-row').getAttribute('title')).split(' · ')
+  assert.equal(recent, await at('.home-recent-name small span').innerText())
+  const raid = at('.home-poster:has([data-zone="深穴"])')
+  const zone = await raid.locator('.home-title').innerText()
+  for (const slot of await raid.locator('.home-boss-track button').all()) {
+    await slot.focus()
+    const [name, place] = await raid.locator('.home-boss-hint :is(strong, small)').allInnerTexts()
+    assert.ok((await slot.getAttribute('aria-label')).startsWith(name + ' · '), name)
+    assert.ok(place.startsWith(zone + ' · '), place)
+  }
+  await at('.home-search').click()
+  await at('.home-finder input').fill('#3488')
+  assert.equal(await at('.home-hit small').innerText(), zone + ' · #3488')
+  await p.keyboard.press('Escape')
+  await at('.home-finder').waitFor({ state: 'detached' })
 }
 
 async function verifyJournal(resize) {
@@ -293,6 +324,28 @@ const crowded = () =>
       .map((row) => row.innerText.replace(/\s+/g, ' ')),
   )
 
+/** Heads, members and figures are whole at every width, and a short list leaves the wheel to the page. */
+async function verifyMana(resize) {
+  await at('.resource-switch .mana').click()
+  await at('.mana-member .line').waitFor({ state: 'attached' })
+  for (const width of [1440, 1180, 1100, 1040, 900, 390]) {
+    await resize(width)
+    const cut = await p
+      .locator('.mana-team :is(th, td), .mana-team .rs-person span, .mana-member :is(thead th, td)')
+      .evaluateAll((cells) =>
+        cells.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.innerText.trim()),
+      )
+    assert.deepEqual(cut, [], 'Cut texts on the mana page at ' + width)
+  }
+  await p.setViewportSize({ width: 1440, height: 700 })
+  await verifyCorners('mana')
+  await at('.mana-team tbody tr').hover()
+  const start = await p.evaluate(() => scrollY)
+  await p.mouse.wheel(0, 120)
+  await p.waitForFunction((y) => scrollY > y, start)
+  await p.evaluate(() => scrollTo(0, 0))
+}
+
 async function verifyLabels(resize) {
   const labels = {
     'zh-CN': ['团队', '秒伤', '秒疗', '每秒承伤', '每秒伤害'],
@@ -316,9 +369,9 @@ async function verifyLabels(resize) {
       const sums = rows.map(([healing, shields]) => healing + shields)
       assert.ok(rows.some(([, shields]) => shields > 0), 'The demo should show shields')
       assert.deepEqual(sums, sums.toSorted((a, b) => b - a), 'Healing is ranked with shields')
-      assert.equal(await at('[data-sort=share]').getAttribute('aria-pressed'), 'true')
+      assert.equal(await at('.raid-label [aria-sort] button').getAttribute('data-sort'), 'share')
       await resize(412)
-      for (const i of [2, 3]) assert.ok(await at('.raid-member').locator('> span').nth(i).isVisible())
+      for (const i of [2, 3]) assert.ok(await at('.raid-member').locator('> *').nth(i).isVisible())
       await resize(1500)
     }
     if (key === 'taken') {
@@ -386,6 +439,165 @@ async function verifyLabels(resize) {
   await verifyAssistant()
 }
 
+// A mark on a timeline is thin. What can be clicked around it is not.
+async function verifyReach(selector) {
+  await at(selector).scrollIntoViewIfNeeded()
+  assert.ok(
+    await at(selector).evaluate((el) => {
+      const { left, top, width, height } = el.getBoundingClientRect()
+      const hit = (dx, dy) => document.elementFromPoint(left + width / 2 + dx, top + height / 2 + dy) === el
+      return hit(-11, 0) && hit(11, 0) && hit(0, -11) && hit(0, 11)
+    }),
+    selector,
+  )
+}
+
+// The head of a fight and the page below it.
+async function verifyFight() {
+  const strip = at('.record-tabs')
+  const tabs = strip.locator('[role=tab]')
+  const top = (el) => el.evaluate((e) => e.getBoundingClientRect().top)
+  const rows = p.locator('.raid-member')
+  // The table gets at least half of the window.
+  for (const [width, height] of [[1440, 900], [1366, 700], [1040, 720]]) {
+    await p.setViewportSize({ width, height })
+    assert.ok((await top(rows.first())) <= height / 2, 'The table starts late at ' + width)
+  }
+  // No tab moves the strip, neither at the top of the page nor further down.
+  for (const y of [0, 110])
+    for (let i = 0; i < (await tabs.count()); i++) {
+      await at('.record-tabs .damage').click()
+      await p.evaluate((y) => scrollTo(0, y), y)
+      const before = await top(strip)
+      await tabs.nth(i).click()
+      await p.waitForTimeout(60)
+      assert.equal(await top(strip), before, (await tabs.nth(i).innerText()) + ' moved the tabs')
+    }
+  await at('.record-tabs .damage').click()
+  await p.evaluate(() => scrollTo(0, 0))
+  // A real table: every column and every row has a head, and the sorted one says so.
+  assert.deepEqual(
+    await at('.raid-table table').evaluate((t) => [
+      t.tHead.querySelectorAll('th[scope=col]').length,
+      t.tBodies[0].rows[0].cells.length,
+      t.querySelectorAll('tbody th[scope=row]').length,
+      [...t.querySelectorAll('th[aria-sort]')].map((th) => th.ariaSort),
+    ]),
+    [6, 6, 10, ['descending']],
+  )
+  // What to watch folds away and stays folded on the next pull.
+  const card = at('.guide-card')
+  await card.locator('.fold').click()
+  assert.equal(await card.locator('li').count(), 0)
+  const picker = at('.pullPicker select')
+  const kill = await picker.inputValue()
+  await at('.pull-pager button').click()
+  await at('.raid-result.wipe').waitFor()
+  assert.equal(await card.locator('li').count(), 0)
+  await card.locator('.fold').click()
+  assert.ok(await card.locator('li').count())
+  // The boss strip marks the open boss and tells the others apart by more than colour.
+  assert.equal(await p.locator('.boss-pick[aria-current=true]').count(), 1)
+  const open = await at('.boss-pick[aria-current=true]').getAttribute('title')
+  assert.ok(open.startsWith((await at('.fight-title h1').innerText()) + ' · '), open)
+  assert.equal(await p.locator('.boss-pick:not(.state-untried) .boss-state').count(), 8)
+  await picker.selectOption(kill)
+  await at('.raid-result.kill').waitFor()
+  // The member page: a switch for its own figures and links away from it. No mana, no link to it.
+  for (const [who, links] of [['祈风', 5], ['北辰', 4]]) {
+    await rows.filter({ hasText: who }).click()
+    assert.equal(await p.locator('.pr-jumps button').count(), links, who)
+    assert.equal(await p.locator('.pr-measures button').count(), 5)
+    await at('.pr-action').click()
+  }
+  // A list with nothing left to scroll lets the wheel move the page.
+  await rows.first().click()
+  await at('.pr-table').hover()
+  const from = await p.evaluate(() => scrollY)
+  await p.mouse.wheel(0, 90)
+  await p.waitForFunction((from) => scrollY > from, from)
+  await at('.pr-action').click()
+  // The open section of the review outlasts the pull as well.
+  await at('nav [data-page=review]').click()
+  // The list names the kind of every finding in full.
+  const cut = (all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.innerText)
+  await at('.rv-event').waitFor()
+  assert.deepEqual(await p.locator('.rv-event > span:first-child small').evaluateAll(cut), [])
+  const plan = p.locator('.co-nav button').last()
+  await plan.click()
+  await at('.pull-pager button').click()
+  await at('.raid-result.wipe').waitFor()
+  assert.equal(await plan.getAttribute('aria-pressed'), 'true')
+  await p.locator('.pull-pager button').last().click()
+  await at('.raid-result.kill').waitFor()
+  await p.locator('.co-nav button').first().click()
+  // From the curve of a member's mana to where it came from. Rage has no such page.
+  await at('nav [data-page=analysis]').click()
+  await p.locator('.is-modes button').last().click()
+  const source = at('.is-chart-title button')
+  await p.locator('.is-data').filter({ hasText: '北辰' }).click()
+  assert.equal(await source.count(), 0)
+  await p.locator('.is-data').filter({ hasText: '祈风' }).click()
+  await source.click()
+  await at('.record-tabs .supplies[aria-selected=true]').waitFor()
+  assert.match(await at('#report-page').innerText(), /祈风/)
+  await at('.record-tabs .damage').click()
+  await at('nav [data-page=battle]').click()
+  await verifyReach('.pin.start')
+  await at('nav [data-page=summary]').click()
+}
+
+// Hidden names change the words of a page and nothing else. Only a search for one of them ends.
+async function verifyHiddenNames() {
+  const eye = at('.square:has(.lucide-eye, .lucide-eye-off)')
+  const names = (await p.locator('.raider b').allTextContents()).map((name) => name.split('-')[0])
+  assert.equal(names.length, 10)
+  const hide = async () => {
+    await eye.click()
+    const page = await at('.app').evaluate((el) => el.outerHTML)
+    assert.deepEqual(names.filter((name) => page.includes(name)), [])
+  }
+  const search = at('.roster-search input')
+  for (const [text, left] of [['Priest', 'Priest'], ['铃兰', '']]) {
+    await search.fill(text)
+    assert.equal(await p.locator('.raid-member').count(), 1)
+    await hide()
+    assert.equal(await search.inputValue(), left)
+    await eye.click()
+  }
+  for (const [page, item, field] of [
+    ['.record-tabs .enemies', '.rs-expand summary'],
+    ['.record-tabs .aura', '.fl-effect-list button', '.fl-look input'],
+    ['.record-tabs .supplies', '.su-choose', '.su-search input'],
+    ['.record-tabs .dispel', '.pr-logrow[aria-pressed]', '.pr-search input'],
+    ['.record-tabs .loadout', '.lo-row'],
+    ['nav [data-page=analysis]', '.is-data', '.is-searchbox input'],
+  ]) {
+    await at(page).click()
+    const row = p.locator(item).nth(1)
+    const open = () => row.evaluate((el) => el.closest('details')?.open ?? el.ariaPressed === 'true')
+    await row.click()
+    assert.ok(await open(), page)
+    await hide()
+    assert.ok(await open(), 'Hiding names closed what was open on ' + page)
+    await eye.click()
+    if (!field) continue
+    await at(field).fill('祈风')
+    await hide()
+    assert.equal(await at(field).inputValue(), '', page)
+    await eye.click()
+  }
+  await at('nav [data-page=summary]').click()
+  // Files leave names out again as well.
+  await at('.record-tabs .supplies').click()
+  const keep = at('.keep-names input')
+  await keep.check()
+  await hide()
+  await eye.click()
+  assert.equal(await keep.isChecked(), false)
+  await at('.record-tabs .damage').click()
+}
+
 // A page of its own, because the longer evening takes the place of the demo report. It goes
 // through every language and theme by itself, so the run without options is enough.
 async function verifyNight() {
@@ -399,13 +611,46 @@ async function verifyNight() {
   await watch(page)
   const at = (s) => page.locator(s).first()
   const rows = page.locator('.nt-boss')
-  const columns = (id) => page.locator(`.nt-boss[data-encounter="${id}"] .nt-pulls button`)
+  const boss = (id) => page.locator(`.nt-boss[data-encounter="${id}"]`)
+  const columns = (id) => boss(id).locator('.nt-pulls button')
+  const blocks = page.locator('.nt-block')
+  const focused = (locator) => locator.evaluate((el) => el === document.activeElement)
+  const texts = async (s) =>
+    (await page.locator(s).allInnerTexts()).map((text) => text.replace(/\s+/g, ''))
   const settle = () =>
     page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
   const load = async (name, text) => {
     const buffer = Buffer.from(text)
     await at('input[type=file]').setInputFiles({ name, mimeType: 'text/plain', buffer })
     await at('.message').click()
+    await at('nav [data-page=night]').click()
+  }
+  // Walk from the middle of each control to its edges, which can lie outside its box. The pulls
+  // are marks of a chart and as narrow as the time they took.
+  const smallTargets = () =>
+    page.evaluate(() => {
+      const bad = []
+      for (const el of document.querySelectorAll('.nt :is(button, summary, select, label)')) {
+        if (el.closest('.nt-lane, .nt-pulls')) continue
+        el.scrollIntoView({ block: 'center' })
+        const { left, top, width, height } = el.getBoundingClientRect()
+        const reach = (dx, dy) => {
+          let n = 0
+          while (
+            n < 24 &&
+            el.contains(document.elementFromPoint(left + width / 2 + dx * n, top + height / 2 + dy * n))
+          )
+            n += 0.5
+          return n
+        }
+        const size = [reach(-1, 0) + reach(1, 0), reach(0, -1) + reach(0, 1)]
+        if (width && Math.min(...size) < 24) bad.push([el.innerText || el.className, ...size])
+      }
+      return bad
+    })
+  const saved = async (press) => {
+    const [file] = await Promise.all([page.waitForEvent('download'), press()])
+    return [file.suggestedFilename(), await file.path()]
   }
   await page.goto(url.href, { timeout: 45000 })
   await at('.home-page').waitFor()
@@ -415,20 +660,75 @@ async function verifyNight() {
   assert.equal(await rows.count(), 14)
   assert.equal(await page.locator('.nt-switch').count(), 0)
 
-  await load('evening.txt', nightLog())
-  await at('nav [data-page=night]').click()
+  // The figures of each raid stand alone. The one with the most kills comes first.
+  const figure = (key) => at(`.nt-figures [data-figure=${key}]`)
+  const people = page.locator('.nt-person')
+  const raids = at('.nt-group select')
+  assert.deepEqual(await raids.locator('option').allInnerTexts(), [
+    '奥妮克希亚的巢穴 · 40 人', '海加尔峰 · 20 人', '深穴 · 10 人',
+  ])
+  assert.equal(await raids.inputValue(), '2')
+  assert.match(await figure('uses').innerText(), /战前覆盖 · 合剂 \d+% · 药剂 \d+% · 食物 \d+%/)
+  assert.equal(await page.locator('#nt-members').count(), 0)
+  await figure('uses').click()
+  const panel = at('#nt-members')
+  assert.ok(await focused(panel))
+  assert.equal(await figure('uses').getAttribute('aria-pressed'), 'true')
+  assert.deepEqual([await people.count(), await page.locator('.nt-prep').count()], [10, 10])
+  assert.equal(await page.locator('.nt-members .nt-fold[open]').count(), 1)
+  const head = (name) => page.getByRole('columnheader', { name })
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const { x, width: wide } = await head('场均').boundingBox()
+    await at('.nt-used').click()
+    assert.equal(await page.locator('.nt-unfolded').count(), 1)
+    // The unfolded line spans columns that a phone hides. They must not come back empty.
+    const now = await head('场均').boundingBox()
+    assert.deepEqual([now.x, now.width], [x, wide])
+    assert.deepEqual(await smallTargets(), [], 'Small targets at ' + width)
+    await at('.nt-used').click()
+    assert.equal(await page.locator('.nt-unfolded').count(), 0)
+  }
+  // Another raid changes the table and leaves the focus where it is.
+  await raids.focus()
+  await raids.selectOption('1')
+  assert.equal(await people.count(), 20)
+  assert.ok(await focused(raids))
+  await page.getByRole('button', { name: /^全部场次 \(6\)$/ }).click()
+  assert.equal(await at('#nt-totals').innerText(), '全部首领战统计')
+  assert.equal(await at('#nt-members-title').innerText(), '全部首领战统计 · 成员')
+  assert.match(await figure('damage').innerText(), /^全部场次总伤害/)
+  await at('.nt-rules button').click()
+  assert.match(await at('.nt-rules [role=note]').innerText(), /不含小怪和已排除的重置/)
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('.nt-rules [role=note]').count(), 0)
+  await at('.nt-members .nt-close').click()
+  assert.equal(await page.locator('#nt-members').count(), 0)
+  assert.ok(await focused(at('.nt-more')))
+
+  // A second download of a file has a space in its name.
+  await load('evening (2).txt', nightLog())
   await at('.nt-switch').waitFor()
+  assert.equal(await page.getByRole('region', { name: '深穴' }).count(), 1)
   assert.equal(await page.locator('.nt-head em').count(), 0)
   assert.equal(await at('.nt-head h1').innerText(), '1 月 7 日 周三')
-  assert.deepEqual(
-    (await page.locator('.nt-totals dd').allInnerTexts()).map((s) => s.replace(/\s+/g, '')),
-    ['7/10', '27次', '3小时6分钟', '1小时43分钟'],
-  )
+  assert.deepEqual(await texts('.nt-head dt'), ['击杀首领', '开怪', '全程'])
+  assert.deepEqual(await texts('.nt-head dd'), ['7/10', '27次', '3小时6分'])
+  assert.deepEqual(await texts('.nt-parts li'), [
+    '首领战1小时43分55%', '小怪19分钟10%', '脱战1小时4分35%',
+  ])
+  assert.deepEqual(await texts('.nt-key li'), ['击杀', '未击杀', '小怪'])
   assert.deepEqual(
     await page.locator('.nt-pulls').evaluateAll((list) => list.map((el) => el.childElementCount)),
     [1, 1, 2, 3, 2, 1, 3, 14],
   )
   assert.equal(await page.locator('.nt-pulls [data-result=kill] svg').count(), 7)
+  assert.deepEqual(await texts('.nt-boss[data-encounter="3490"] td'), [
+    '未击杀', '14次', '3.2%', '暗影之池4/8', '112', '1:00:11',
+  ])
+  assert.deepEqual(await texts('.nt-boss[data-encounter="3491"] td'), [
+    '击杀', '1次', '—', '—', '0', '02:52',
+  ])
   assert.equal(
     await columns(3490).nth(12).getAttribute('title'),
     '第 13 次 · 未击杀 · 06:07 · 首领最低 9.6%（06:06，75% 以后）',
@@ -442,11 +742,43 @@ async function verifyNight() {
     ],
   )
   assert.equal(await columns(3485).locator('[data-unknown]').count(), 0)
+  assert.deepEqual(await texts('.nt-causes li'), [
+    '暗影之池56', '暗影打击28', '渡鸦印记28', '狂暴巨浪16', '紫水晶爆发16', '其他17',
+  ])
 
-  // A column opens its pull, the blank rest of the line the last one. The way back leads to
-  // the same place and to the column of the pull. It is still there after a jump into the
-  // replay, which has a way back of its own.
-  const line = rows.last()
+  // Tab reaches the lane once, the arrows go through its pulls, and each one says what it was.
+  const tip = page.locator('.nt-tip')
+  const stops = (list) => list.evaluateAll((all) => all.flatMap((b, i) => (b.tabIndex ? [] : i)))
+  assert.equal(await blocks.count(), 27)
+  assert.deepEqual(await stops(blocks), [26])
+  await blocks.last().focus()
+  await page.keyboard.press('ArrowLeft')
+  assert.ok(await focused(blocks.nth(25)))
+  assert.equal(
+    await tip.innerText(),
+    '索尼娅·暗影之谷 · 第 13 次 · 未击杀 · 06:07 · 首领最低 9.6%（06:06，75% 以后）',
+  )
+  assert.equal(await tip.innerText(), await blocks.nth(25).getAttribute('aria-label'))
+  await page.keyboard.press('Escape')
+  assert.equal(await tip.count(), 0)
+  await page.keyboard.press('Home')
+  assert.match(await tip.innerText(), /^奥妮克希亚 · 第 1 次 · 击杀 · 03:24$/)
+  await page.keyboard.press('Tab')
+  assert.equal(await page.locator('.nt-lane :focus').count(), 0)
+  assert.equal(await tip.count(), 0)
+  // A short pull is narrow. The pointer need not hit it exactly.
+  const beside = async (block) => {
+    await block.scrollIntoViewIfNeeded()
+    const { x, y, width, height } = await block.boundingBox()
+    return [x + width + 3, y + height / 2]
+  }
+  await page.mouse.move(...(await beside(blocks.first())))
+  assert.match(await tip.innerText(), /^奥妮克希亚 · 第 1 次/)
+
+  // A column opens its pull, the blank rest of the line the last one, and so does the lane. The
+  // way back leads to the same place and to whatever opened the pull. It is still there after a
+  // jump into the replay, which has a way back of its own.
+  const line = boss(3490)
   const { width, height } = await line.boundingBox()
   const back = at('.summary-back')
   const replay = async () => {
@@ -458,16 +790,26 @@ async function verifyNight() {
     await back.click()
     await at('.app[data-view=summary]').waitFor()
   }
-  for (const [open, pull, leave] of [
-    [() => columns(3490).nth(4).click(), 5, () => back.click()],
-    [() => line.click({ position: { x: width - 110, y: height / 2 } }), 14, () => back.click()],
-    [() => columns(3490).nth(4).press('Enter'), 5, () => replay().then(() => back.press('Enter'))],
-    [() => columns(3490).nth(4).click(), 5, () => at('nav [data-page=night]').click()],
+  const member = async () => {
+    await at('.raid-member').click()
+    await at('.pr-kpis').waitFor()
+  }
+  const table = (pull) => columns(3490).nth(pull - 1)
+  const lane = (pull) => blocks.nth(12 + pull)
+  for (const [open, pull, leave, from] of [
+    [() => columns(3490).nth(4).click(), 5, () => back.click(), table],
+    [() => line.click({ position: { x: width - 110, y: height / 2 } }), 14, () => member().then(() => back.click()), table],
+    [() => columns(3490).nth(4).press('Enter'), 5, () => replay().then(() => back.press('Enter')), table],
+    [() => columns(3490).nth(4).click(), 5, () => at('nav [data-page=night]').click(), table],
+    [() => lane(9).click(), 9, () => back.click(), lane],
+    [() => beside(lane(1)).then((point) => page.mouse.click(...point)), 1, () => back.click(), lane],
   ]) {
-    await line.scrollIntoViewIfNeeded()
+    await (from === lane ? blocks.first() : line).scrollIntoViewIfNeeded()
     const place = await page.evaluate(() => scrollY)
-    assert.ok(place > 0)
+    assert.ok(place > 0 || from === lane)
     await open()
+    // The team, whatever tab or member the fight before was left on.
+    await at('.record-tabs .damage[aria-selected=true]').waitFor()
     await at('.raid-member').waitFor()
     assert.ok((await at('.pullPicker').innerText()).includes(pull + ' / 14'))
     assert.equal(await page.evaluate(() => scrollY), 0)
@@ -475,21 +817,65 @@ async function verifyNight() {
     await leave()
     await at('.nt').waitFor()
     await page.waitForFunction((y) => scrollY === y, place)
-    const column = columns(3490).nth(pull - 1)
-    assert.ok(await column.evaluate((el) => el === document.activeElement))
+    await settle()
+    assert.ok(await focused(from(pull)))
   }
-  assert.deepEqual(await columns(3490).evaluateAll((list) => list.map((b) => b.tabIndex)), [
-    ...Array(13).fill(-1),
-    0,
-  ])
-  await columns(3490).last().press('ArrowLeft')
-  assert.ok(await columns(3490).nth(12).evaluate((el) => el === document.activeElement))
+  // What was set on the page is set again after the way back, and takes neither focus nor place.
+  await page.getByRole('button', { name: /^全部场次 \(\d+\)$/ }).click()
+  await figure('heal').click()
+  await at('#nt-members').waitFor()
+  await table(5).scrollIntoViewIfNeeded()
+  await table(5).click()
+  await at('.raid-member').waitFor()
+  await back.click()
+  await settle()
+  assert.ok(await focused(table(5)))
+  assert.equal(await at('#nt-totals').innerText(), '全部首领战统计')
+  assert.equal(await figure('heal').getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('#nt-members').count(), 1)
+  // Whoever left for another page begins anew.
+  await at('.brand-home').click()
+  await at('nav [data-page=night]').click()
+  await at('.nt').waitFor()
+  assert.equal(await at('#nt-totals').innerText(), '击杀统计')
+  assert.equal(await page.locator('#nt-members').count(), 0)
+  // The line opens the last pull, but two of its figures belong to the one that got furthest. The
+  // first deaths open on the tab that shows them. The way back leads to the mark of that pull.
+  const amethrax = boss(3484)
+  for (const [figure, tab] of [['.nt-fall', 'death'], ['.nt-low', 'damage']]) {
+    assert.match(await amethrax.locator(figure).getAttribute('title'), /^第 2 次 · 未击杀/)
+    await amethrax.locator(figure).click()
+    await at(`.record-tabs .${tab}[aria-selected=true]`).waitFor()
+    assert.ok((await at('.pullPicker').innerText()).includes('第 2 / 3 次'))
+    await back.click()
+    await settle()
+    assert.ok(await focused(columns(3484).nth(1)))
+  }
+  // The keyboard focus is drawn around text without edges and around narrow marks, not over them.
+  await figure('damage').click()
+  const covered = await page.evaluate(() =>
+    ['.nt-block', '.nt-pulls button', 'button.nt-low', 'button.nt-fall', '.nt-members thead button']
+      .filter((control) => {
+        const el = document.querySelector(control)
+        el.focus({ focusVisible: true })
+        return parseFloat(getComputedStyle(el).outlineOffset) < 0
+      }),
+  )
+  assert.deepEqual(covered, [])
+  await at('.nt-close').click()
+  await columns(3490).last().focus()
+  assert.deepEqual(await stops(columns(3490)), [13])
+  await page.keyboard.press('ArrowLeft')
+  assert.ok(await focused(columns(3490).nth(12)))
+  assert.deepEqual(await stops(columns(3490)), [12])
 
   const [older, newer] = [at('.nt-switch button'), page.locator('.nt-switch button').last()]
   assert.ok(await newer.isDisabled())
-  await older.click()
+  // The arrow that has come to the end keeps the keyboard focus.
+  await older.press('Enter')
   assert.equal(await at('.nt-head h1').innerText(), '1 月 5 日 周一')
   assert.ok(await older.isDisabled())
+  assert.ok(await focused(older))
   await rows.locator('.nt-name').click()
   await at('.raid-result.kill').waitFor()
   await at('.summary-back').click()
@@ -514,7 +900,45 @@ async function verifyNight() {
   assert.equal(await manual.inputValue(), copied)
   await manual.press('Escape')
   assert.equal(await page.locator('.nt-manual').count(), 0)
-  assert.ok(await at('.nt-copy').evaluate((el) => el === document.activeElement))
+  assert.ok(await focused(at('.nt-copy')))
+
+  // Members: the search that finds nobody has a way out, and the file follows the choice of names.
+  const find = at('.nt-find input')
+  const csv = at('.nt-csv')
+  await at('.nt-more').click()
+  assert.equal(await people.count(), 10)
+  assert.deepEqual((await texts('.nt-members tbody td:nth-child(2)')).slice(0, 2), ['6/6', '6/6'])
+  await find.fill('没有这个人')
+  assert.match(await at('.nt-nobody').innerText(), /没有匹配的成员/)
+  assert.ok(await csv.isDisabled())
+  await at('.nt-nobody button').click()
+  assert.ok(await focused(find))
+  assert.equal(await people.count(), 10)
+  // What is typed here is somebody's name, or the number that stood for it. It goes with them.
+  const eye = at('.square:has(.lucide-eye, .lucide-eye-off)')
+  for (const [text, gone] of [['队员3-测试', '测试甲'], ['队员 03', '队员 03']]) {
+    await find.fill(text)
+    assert.equal(await people.count(), 1)
+    await eye.click()
+    assert.equal(await find.inputValue(), '')
+    assert.equal(await people.count(), 10)
+    assert.ok(!(await at('.app').evaluate((el) => el.outerHTML)).includes(gone))
+  }
+  await head('成员').getByRole('button').click()
+  assert.equal(await head('成员').getAttribute('aria-sort'), 'ascending')
+  assert.equal(await people.first().innerText(), '队员1-测试甲')
+  await figure('boss').click()
+  assert.equal(await head('其中对首领本体').getAttribute('aria-sort'), 'descending')
+  const [plain, plainFile] = await saved(() => csv.click())
+  assert.equal(plain, 'ForeverLens-今日总结-深穴-击杀.csv')
+  const table1 = await readFile(plainFile, 'utf8')
+  assert.match(table1, /^\uFEFF"成员","场次","总场次","击杀战总伤害"/)
+  assert.doesNotMatch(table1, /测试甲/)
+  await at('.nt-members .keep-names input').check()
+  const [named, namedFile] = await saved(() => csv.click())
+  assert.equal(named, 'ForeverLens-今日总结-深穴-击杀-2026-01-07.csv')
+  assert.match(await readFile(namedFile, 'utf8'), /"队员1-测试甲"/)
+  await at('.nt-members .keep-names input').uncheck()
 
   async function look(evening, widths, expected) {
     for (const theme of ['dark', 'light']) {
@@ -522,20 +946,25 @@ async function verifyNight() {
       for (const [language, words] of Object.entries(expected)) {
         await at('.lang-btn').selectOption(language)
         await at(`html[lang="${language}"] .nt`).waitFor()
-        const content =
-          (await at('.nt').innerText()) +
-          (await page.locator('.nt [title]').evaluateAll((list) => list.map((el) => el.title).join()))
+        await page.mouse.move(0, 0)
+        // Names of members stay as the log has them.
+        const content = await page.evaluate(() => {
+          const root = document.querySelector('.nt').cloneNode(true)
+          root.querySelectorAll('.nt-person').forEach((el) => el.remove())
+          return [root.innerText, ...[...root.querySelectorAll('[title]')].map((el) => el.title)].join('\n')
+        })
         assert.match(content, words)
         if (language === 'en') assert.doesNotMatch(content, /[㐀-鿿]/)
         if (language === 'zh-TW') assert.doesNotMatch(content, /[开战击杀领时钟亚复]/)
         for (const width of widths) {
           const view = [evening, theme, language, width].join(' ')
           await page.setViewportSize({ width, height: 900 })
+          await page.evaluate(() => scrollTo(0, 0))
           await settle()
           // Every line of text stays inside its panel and clear of the others and the columns.
           const issues = await page.evaluate(() => {
             const bad = []
-            const lines = [...document.querySelectorAll('.nt-pulls button')].map((column) => {
+            const lines = [...document.querySelectorAll('.nt-pulls button, .nt-block')].map((column) => {
               const { left, right, top, bottom } = column.getBoundingClientRect()
               return { text: 'column', left, right, top, bottom }
             })
@@ -544,12 +973,14 @@ async function verifyNight() {
             const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
             while (walker.nextNode()) {
               const text = walker.currentNode.textContent.trim()
-              if (!text) continue
+              const parent = walker.currentNode.parentElement
+              // Narrow lines name their figures themselves. The heads are only read aloud then.
+              const heads = parent.closest('thead') ?? root
+              if (!text || parent.closest('option') || getComputedStyle(heads).clipPath !== 'none')
+                continue
               const range = document.createRange()
               range.selectNodeContents(walker.currentNode)
-              const panel = walker.currentNode.parentElement
-                .closest('.nt-head, .nt-totals, .nt-kills, .nt-bosses, .nt-causes')
-                .getBoundingClientRect()
+              const panel = parent.closest('.nt-head, .nt-card').getBoundingClientRect()
               for (const { left, right, top, bottom, width } of range.getClientRects()) {
                 if (!width) continue
                 if (left < panel.left + 8 || right > panel.right - 8 || bottom > panel.bottom)
@@ -572,34 +1003,74 @@ async function verifyNight() {
       }
     }
   }
-  await look('evening', [1600, 1280, 1024, 768, 375, 320], {
-    'zh-CN': /击杀首领[^]*未击杀[^]*死因/,
-    'zh-TW': /擊殺首領[^]*未擊殺[^]*死因/,
-    en: /Bosses killed[^]*Not killed[^]*Causes of death/,
+  const widths = [1600, 1280, 1024, 768, 375, 320]
+  await look('evening', widths, {
+    'zh-CN': /击杀首领[^]*未击杀[^]*死因[^]*成员/,
+    'zh-TW': /擊殺首領[^]*未擊殺[^]*死因[^]*成員/,
+    en: /Bosses killed[^]*Not killed[^]*Causes of death[^]*members/,
   })
+  const [english, englishFile] = await saved(() => csv.click())
+  assert.equal(english, 'ForeverLens-Tonight-The Barrow Deeps-kills.csv')
+  assert.doesNotMatch(await readFile(englishFile, 'utf8'), /[㐀-鿿]/)
 
   // The switch was in use. A later evening comes up by itself all the same.
+  await page.setViewportSize({ width: 1280, height: 800 })
   await at('.lang-btn').selectOption('zh-CN')
   await load('later.txt', laterLog())
-  await at('nav [data-page=night]').click()
   assert.equal(await at('.nt-head h1').innerText(), '1 月 9 日 周五')
   assert.ok(await newer.isDisabled())
   // Only a raid has a total.
-  assert.equal(await at('.nt-totals dd').innerText(), '3')
-  assert.deepEqual(
-    (await page.locator('.nt-bosses h2').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ')),
-    ['诺莫瑞根 击杀 1', '挖掘场：湿地 击杀 1', '深穴 1 / 9'],
-  )
-  assert.deepEqual(
-    (await page.locator('.nt-parts li').allInnerTexts()).map((s) => s.replace(/\s+/g, '')),
-    ['首领战19%21分钟', '小怪3%3分钟', '脱战20%22分钟', '无记录58%1小时2分钟'],
-  )
-  assert.equal(await at('.nt-parts [title]').getAttribute('title'), '20:18 – 21:20')
+  assert.equal(await at('.nt-head dd').innerText(), '3')
+  assert.deepEqual(await texts('.nt-raid > header'), ['诺莫瑞根击杀1', '挖掘场：湿地击杀1', '深穴1/9'])
+  assert.deepEqual(await texts('.nt-parts li'), [
+    '首领战21分钟19%', '小怪3分钟3%', '脱战22分钟20%', '无记录1小时2分58%',
+  ])
+  assert.deepEqual(await texts('.nt-legend p'), ['最长脱战9分钟·20:01–20:10换副本'])
+  assert.equal(await at('.nt-lost[title]').getAttribute('title'), '无记录 20:18–21:20')
+  await figure('uses').click()
   await look('later', [1280, 768, 375, 320], {
-    'zh-CN': /无记录[^]*击杀\s*之后最低 5\.0%[^]*坠落/,
-    'zh-TW': /無紀錄[^]*擊殺\s*之後最低 5\.0%[^]*墜落/,
-    en: /Not logged[^]*Killed\s*then lowest 5\.0%[^]*Falling/,
+    'zh-CN': /无记录[^]*击杀[^]*5\.0%[^]*坠落/,
+    'zh-TW': /無紀錄[^]*擊殺[^]*5\.0%[^]*墜落/,
+    en: /Not logged[^]*Killed[^]*5\.0%[^]*Falling/,
   })
+
+  // Whoever opens a saved report sees the pulls that were counted when it was saved.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await at('.lang-btn').selectOption('zh-CN')
+  await load('reset.txt', resetLog())
+  assert.deepEqual((await texts('.nt-head dt')).slice(1), ['有效开怪', '全程'])
+  const pulls = page.locator('.nt-head dd').nth(1)
+  assert.equal(await pulls.innerText(), '1 次')
+  await at('.nt-resets summary').click()
+  await at('.nt-restore').click()
+  assert.equal(await pulls.innerText(), '2 次')
+  assert.equal(await at('.nt-restore').innerText(), '撤销计入')
+  await at('button[title="另存个人复盘"]').click()
+  const [, report] = await saved(() => page.getByRole('button', { name: '保存 HTML' }).click())
+  const reader = await browser.newPage({ locale: 'zh-CN', reducedMotion: 'reduce' })
+  await watch(reader)
+  // The browser keeps a download without its ending.
+  await rename(report, report + '.html')
+  await reader.goto(pathToFileURL(report + '.html').href, { timeout: 45000 })
+  await reader.locator('nav [data-page=night]').first().click()
+  assert.equal(await reader.locator('.nt-head dd').nth(1).innerText(), '2 次')
+  await reader.locator('.nt-resets summary').click()
+  await reader.locator('.nt-restore').click()
+  assert.equal(await reader.locator('.nt-head dd').nth(1).innerText(), '1 次')
+  await reader.close()
+
+  // A single pull is the whole evening and needs no line of time.
+  await load('lone.txt', loneLog())
+  assert.deepEqual(await texts('.nt-head dd'), ['0/9', '1次', '1分钟'])
+  assert.equal(await page.locator('.nt-time').count(), 0)
+  assert.equal(await rows.count(), 1)
+  // The death that opens is the first of those that came together, not the one long before.
+  await at('.nt-fall').press('Enter')
+  const deaths = page.locator('button.pr-logrow')
+  await deaths.first().waitFor()
+  assert.deepEqual(await deaths.evaluateAll((list) => list.map((row) => row.ariaPressed)), [
+    'false', 'true', ...Array(7).fill('false'),
+  ])
   await page.close()
   const faint = measures.splice(0).filter((row) => !(row.low >= row.min))
   assert.deepEqual(faint.map((m) => [m.id, m.text, m.low, m.min]), [])
@@ -658,6 +1129,7 @@ async function verifyWorkspace() {
     'The transparent language control needs a visible focus indicator',
   )
   await verifyCorners('home')
+  await verifyNames()
   await at('.rail-toggle').click()
   await at('[data-layout=compact] .rail-toggle').waitFor()
   await p.reload({ timeout: 45000 })
@@ -758,6 +1230,12 @@ async function verifyWorkspace() {
   await at('.fit-large .fit-model[data-status=ready] canvas[data-body="219"]').waitFor()
   await p.keyboard.press('Escape')
   await at('.fit-large').waitFor({ state: 'detached' })
+  // Back in the browser closes it too, and the page under it stays.
+  await at('.fit-actions button:last-child').click()
+  await at('.fit-large[open]').waitFor()
+  await p.goBack()
+  await at('.fit-large').waitFor({ state: 'detached' })
+  await at('.app[data-view=best]').waitFor()
   await at('.best-weapons [data-slot="16"] button').click()
   await at('.fit-model[data-status=ready] canvas[data-weapon=ranged]').waitFor()
   await at('.fit-weapon').click()
@@ -767,9 +1245,14 @@ async function verifyWorkspace() {
   await at('.loot-tip-lines').waitFor()
   await panelShoulder.click()
   await at('.loot-tooltip').waitFor({ state: 'detached' })
-  await at('.best-detail[data-selected="280897"] [data-drop="279028"]').click()
+  const drop = at('.best-detail[data-selected="280897"] [data-drop="279028"]')
+  await drop.scrollIntoViewIfNeeded()
+  await p.evaluate(() => window.scrollBy(0, 40))
+  const place = await p.evaluate(() => scrollY)
+  await drop.click()
   await at('.loot-match [data-item="279028"]').waitFor()
   await at('.workspace-back').click()
+  await p.waitForFunction((y) => scrollY === y, place)
   assert.equal(await panelShoulder.getAttribute('aria-pressed'), 'true')
   await at('.best-view button:last-child').click()
   await at('.best-row').waitFor()
@@ -844,9 +1327,10 @@ async function verifyWorkspace() {
   await p.keyboard.press('Escape')
   await at('.home-demo').click()
   await at('.record-tabs .supplies').click()
-  await at('.record-tabs .supplies[aria-pressed=true]').waitFor()
+  await at('.record-tabs .supplies[aria-selected=true]').waitFor()
   await at('.su-person').waitFor()
   await verifyCorners('supplies')
+  for (const mark of ['.su-track .su-mana', '.su-detail li small button']) await verifyReach(mark)
   await resize(320)
   await verifyCorners('narrow supplies')
   assert.ok(
@@ -856,6 +1340,7 @@ async function verifyWorkspace() {
     }),
     'The three flask evidence filters should share a row on a narrow screen',
   )
+  await verifyMana(resize)
   await resize(1500)
   await at('.record-tabs .supplies').press('Home')
   assert.ok(await focused('.record-tabs .damage'))
@@ -863,12 +1348,8 @@ async function verifyWorkspace() {
   await at('.raid-member').waitFor()
   await verifyCorners('summary')
   await verifyLabels(resize)
-  await p.setViewportSize({ width: 1366, height: 700 })
-  await at('.small-banner').waitFor()
-  const inView = await p
-    .locator('.raid-member')
-    .evaluateAll((rows) => rows.filter((r) => r.getBoundingClientRect().bottom <= innerHeight).length)
-  assert.ok(inView >= 6, 'Only ' + inView + ' members in view on a small laptop')
+  await verifyFight()
+  await verifyHiddenNames()
   await resize(1200)
   assert.ok(
     await at('.record-tabs').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
@@ -906,6 +1387,20 @@ async function verifyWorkspace() {
   await p.keyboard.press('Escape')
   await at('.raid-member').waitFor()
   await p.waitForFunction(() => document.activeElement?.className === 'loss-tick')
+  // The casts on a phone: every figure is whole, and the flag at a death has room for the name.
+  await at('.record-tabs .casts').click()
+  await at('.ct-facts').waitFor()
+  for (const width of [1024, 641, 412, 390, 320, 1500]) {
+    await resize(width)
+    const cut = await p.evaluate((narrow) => {
+      const edge = (x) => x.closest('.ct-facts, .ct-readout').getBoundingClientRect().right + 1
+      const facts = [...document.querySelectorAll('.ct-fact, .ct-fact *')].filter((x) => x.getBoundingClientRect().right > edge(x))
+      const names = [...document.querySelectorAll('.ct-flag [data-raw=name]')].filter((x) => x.clientWidth < 30)
+      return [...facts, ...(narrow ? [] : names)].map((x) => x.textContent)
+    }, width < 390)
+    assert.deepEqual(cut, [], 'Cut off on the casts page at ' + width)
+  }
+  await at('.record-tabs .damage').click()
   await at('nav [data-page=review]').click()
   await at('.co-nav').waitFor()
   await verifyCorners('review')
@@ -983,6 +1478,9 @@ async function measure(el, id) {
         continue
       const c = getComputedStyle(parent)
       if (c.visibility !== 'visible' || !parent.offsetWidth) continue
+      // Narrow tables keep their heads for screen readers alone.
+      const heads = parent.closest('thead')
+      if (heads && getComputedStyle(heads).clipPath !== 'none') continue
       const range = document.createRange()
       range.selectNode(node)
       for (const r of range.getClientRects()) {
@@ -1086,13 +1584,15 @@ try {
   await at('.raid-member').waitFor()
   for (const width of widths) {
     await p.setViewportSize({ width, height: 960 })
-    await measure(at('.raid-banner'), width + '-summary')
+    await measure(at('.fight-head'), width + '-summary')
     await at('.raid-switch').click()
     const cards = p.locator('.zone-card')
     assert.equal(await cards.count(), 3)
     for (let i = 0; i < 3; i++) {
       const card = cards.nth(i)
       assert.equal(await card.locator('.instance-paint').getAttribute('data-art'), 'original')
+      const name = await card.locator('strong').innerText()
+      assert.ok((await card.getAttribute('title')).startsWith(name + ' · '), name)
       await measure(card, width + '-menu-' + i)
     }
     await p.keyboard.press('Escape')
@@ -1160,16 +1660,16 @@ try {
   for (const width of widths) {
     await p.setViewportSize({ width, height: 960 })
     await at('nav [data-page=summary]').click()
-    await measure(at('.raid-banner'), width + '-wipe')
+    await measure(at('.fight-head'), width + '-wipe')
     await at('nav [data-page=review]').click()
-    await measure(at('.raid-banner'), width + '-review')
+    await measure(at('.fight-head'), width + '-review')
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
     await at('.pull-compare').click()
     const times = await p.locator('.at-intro time').allInnerTexts()
     assert.ok(times[0].includes('01-13 ' + pulls[0]))
     assert.ok(times[1].includes('01-03 ' + pulls[1]))
   }
-  // Sonya's demo wipe fills her whole page and ends with nine deaths behind one marker.
+  // Sonya's demo wipe fills her whole page and ends with ten deaths behind one marker.
   await p.setViewportSize({ width: 1500, height: 960 })
   await p.locator('.home-recent-row').nth(3).click()
   await at('nav [data-page=summary]').click()
@@ -1178,10 +1678,10 @@ try {
   assert.equal(figures.length, 5)
   assert.ok(figures.every((v) => /[1-9]/.test(v)), figures.join(' | '))
   const crowd = at('.loss-tick.is-crowd')
-  assert.equal(await crowd.innerText(), '9')
+  assert.equal(await crowd.innerText(), '10')
   await crowd.press('Enter')
   const names = p.locator('.death-list button')
-  assert.equal(await names.count(), 9)
+  assert.equal(await names.count(), 10)
   assert.ok(await names.first().evaluate((el) => el === document.activeElement))
   await p.keyboard.press('Escape')
   await at('.death-list').waitFor({ state: 'detached' })
@@ -1205,6 +1705,19 @@ try {
     }
     await at('[data-sy=tank]').click()
   }
+  // The note about a break in the log and the map of the replay name the raid as the page does.
+  await at('input[type=file]').setInputFiles({
+    name: 'break.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from([resetLog(), resetLog().replaceAll(' 20:', ' 22:')].join('\n')),
+  })
+  const note = at('.recording-note summary span')
+  await note.waitFor()
+  const raid = await at('.raid-switch strong').innerText()
+  assert.ok((await note.innerText()).includes(raid + ' · '))
+  await at('nav [data-page=battle]').click()
+  await at('.floorChoice').waitFor()
+  assert.ok((await at('.floorChoice').getAttribute('title')).endsWith(raid))
   assert.deepEqual(errors, [])
   const failures = measures.filter((box) => !Number.isFinite(box.low) || box.low < box.min)
   assert.equal(failures.length, 0, JSON.stringify(failures.slice(0, 8), null, 2))

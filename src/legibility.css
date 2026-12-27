@@ -7,13 +7,6 @@
 .app button:focus-visible {
   outline-offset: -2px;
 }
-.app .record-tabs button:hover,
-.app .record-tabs button:focus-visible {
-  color: var(--text);
-}
-.app .record-tabs button.selected {
-  color: var(--accent);
-}
 html[data-theme='light']
   .app
   :is(
@@ -35,15 +28,6 @@ html[data-theme='light']
 }
 html[data-theme='light'] .app .pr-top,
 html[data-theme='light'] .app .pr-head {
-  background: var(--ground);
-}
-html[data-theme='light'] .app .raid-contrib > span {
-  background: var(--surface);
-}
-html[data-theme='light'] .app .team-trend {
-  background: var(--panel);
-}
-html[data-theme='light'] .app .raid-label {
   background: var(--ground);
 }
 /* Give the two halves of a Forever name their own line before breaking a
@@ -86,7 +70,7 @@ html[data-theme='light'] .app .raid-label {
   padding-block: var(--space-2);
 }
 @media (prefers-reduced-motion: reduce) {
-  .app button:active:not(:disabled) {
+  .app button:active:not(:disabled, [aria-disabled='true']) {
     transform: none;
   }
 }

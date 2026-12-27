@@ -9,7 +9,6 @@ const home = path.join(__dirname, '../dist/ForeverLens.html')
 const sites = {
   wowhead: 'https://www.wowhead.com/forever',
   wow: 'https://worldofwarcraft.blizzard.com/en-us/forever',
-  wcl: 'https://forever.warcraftlogs.com/',
   releases: 'https://github.com/NickyLi37/ForeverLens-WoW/releases',
   issues: 'https://github.com/NickyLi37/ForeverLens-WoW/issues',
 }

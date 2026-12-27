@@ -13,34 +13,117 @@ local cast = {
     {"拾穗","Harvest","PRIEST"}, {"林歌","Pine","DRUID"}, {"溪声","Brook","PRIEST"}, {"垂柳","Willow","DRUID"},
 }
 """
-# Fights for the list.
-FIGHTS = ROSTER + """
+# An evening of 29 fights on five bosses, as the meter and the saved list hold it. The last fight
+# is the sample, so its report can be told from the sample only by its head.
+EVENING = """
 F.leaveDemo()
 F.loadModule("guide")
+local clock = os.time({year=2026, month=12, day=26, hour=20, min=30, sec=20})
+time = function() return clock end
+date = function(form, at) return os.date(form, at or clock) end
+IsInRaid, SendChatMessage = function() return true end, function() end
 local raid = F.zones["2981"].guide
-for id = 1, 7 do
-    local boss = raid[(id-1) % 4 + 1]
-    session(id, id == 4 and "Trash" or boss.name, 60+id*23, 20)
-    if id ~= 4 then
-        F.results[id] = {result=(id == 3 or id == 7) and "kill" or "wipe", size=20, encounter=boss.encounter}
-    end
-    F.seen[id] = "21:" .. 10+id*5
-    for _, metric in pairs(Data[id]) do
-        for i, row in ipairs(metric.combatSources) do
-            row.name, row.classFilename = F.T(cast[i][1], cast[i][2]), cast[i][3]
-        end
+local plan = {{1, 0,0,102}, {2, 70,0,112}, {3, 0,221}, {4, 95,132,0,118,160,74,141,152,108,166,127,0,171,149,158,170}, {5, 0,0,178,80,104}}
+-- 0 is a fight on the way. The last length of every boss but the newest is a kill.
+local pulls, ends = {}, {}
+local id, at = 0, clock
+for i = #plan, 1, -1 do
+    for n = #plan[i], 2, -1 do
+        ends[#ends+1] = {boss=raid[plan[i][1]], length=plan[i][n], last=i < 5 and n == #plan[i], at=at}
+        at = at-(plan[i][n] > 0 and plan[i][n]+(n == 6 and 298 or n == 5 and i == 5 and 204 or 50) or 40)
     end
 end
-for _, recap in pairs(Recaps) do recap[1].spellName = F.T("星辰坠落", "Starfall") end
+local facts = {
+    [21] = {deaths=17}, [20] = {deaths=19, first=41, spell=1294728, fell=52, till=59, group=6, cause=1294728, hits=5, before=2},
+    [19] = {deaths=18, first=130, spell=1271351, fell=164, till=169, group=5, cause=1294728, hits=4, before=3},
+}
+for i = #ends, 1, -1 do
+    local e = ends[i]
+    id = id+1
+    if e.length == 0 then session(id, F.T("暮光信徒", "Twilight Acolyte"), 34+id, 20)
+    elseif i == 1 then feed(id, e.boss.name, F.sample())
+    else session(id, e.boss.name, e.length, 20) end
+    F.seen[id] = os.date("%H:%M", e.at)
+    if e.length > 0 then
+        local n = #pulls+1
+        local result = e.last and "kill" or "wipe"
+        F.results[id] = {result=result, size=20, encounter=e.boss.encounter, pull=n}
+        pulls[n] = {n=n, encounter=e.boss.encounter, result=result, map=2981, size=20, length=e.length, when=e.at, at=F.seen[id]}
+        local fell = e.length*.7
+        local known = facts[n] or e.last and {deaths=n%3, first=n%3 > 0 and fell or nil, spell=n%3 > 0 and 1294728 or nil}
+            or {deaths=16+n%4, first=fell-20-n%7, spell=1294728, fell=fell, till=fell+5, group=4+n%3, cause=1294728, hits=3, before=1+n%2}
+        for key, value in pairs(known) do pulls[n][key] = value end
+    end
+end
+F.db.pulls = pulls
 F.refresh(true)
+"""
+# The fourth pull, a kill: the sample's figures over a longer fight, with a single death.
+KILL = """
+local s = F.sample()
+local fell = s.stats.Deaths.rows[2]
+s.duration, fell.time = 206, 66
+s.stats.Deaths.rows = {fell}
+local boss = F.zones["2981"].guide[5]
+feed(30, boss.name, s, 206/104)
+-- A kill takes the boss's whole health and no more. The rest went into the images.
+local foes = Data[30][10].combatSources
+local whole = foes[1].totalAmount+foes[2].totalAmount
+foes[1].totalAmount = 1106400
+foes[2].totalAmount = whole-1106400
+F.seen[30] = "20:36"
+F.results[30] = {result="kill", size=20, encounter=boss.encounter, pull=22}
+F.db.pulls[22] = {n=22, encounter=boss.encounter, result="kill", map=2981, size=20, length=206, when=time()+300, at="20:36"}
+F.refresh(true)
+F.select(1)
+"""
+# The client measures a string exactly. With the widths of the font in the picture, whatever stands
+# behind or below a text is as far from it as in the game.
+MEASURE = """
+local shared = getmetatable(UIParent).__index
+local letters = "[%z\\1-\\127\\194-\\244][\\128-\\191]*"
+local function span(text, size)
+    local total = 0
+    for letter in text:gmatch(letters) do
+        total = total+(Widths[letter] or Widths[letter >= "가" and letter <= "힣" and "한" or "国"])
+    end
+    return total*size
+end
+function shared:GetUnboundedStringWidth() return span(self:GetText(), self.size or 13) end
+function shared:GetStringHeight()
+    local size, lines = self.size or 13, 0
+    for part in (self:GetText() .. "\\n"):gmatch("(.-)\\n") do
+        local at = 0
+        lines = lines+1
+        -- A line breaks at a space, and between two Chinese characters.
+        for word in part:gsub("[\\227-\\233][\\128-\\191]*", "%0\\1"):gmatch("[^ \\1]+[ \\1]*") do
+            word = word:gsub("\\1", "")
+            if at > 0 and at+span(word:gsub(" $", ""), size) > self.w then lines, at = lines+1, 0 end
+            at = at+span(word, size)
+        end
+    end
+    return lines*(size+3)
+end
+"""
+# What the pictures need of the client, and the sample to begin with.
+CLIENT = """
+RAID_CLASS_COLORS.SHAMAN={r=0,g=.44,b=.87}
+RAID_CLASS_COLORS.WARLOCK={r=.53,g=.53,b=.93}
+RAID_CLASS_COLORS.PALADIN={r=.96,g=.55,b=.73}
+Zone,InstanceID="raid",2981
+function GetItemInfo() end
+local names = LOCALE=="enUS" and {HEAD="Head",NECK="Neck",SHOULDER="Shoulder",BODY="Shirt",CHEST="Chest",WAIST="Waist",LEGS="Legs",FEET="Feet",WRIST="Wrist",HAND="Hands",FINGER="Finger",TRINKET="Trinket",WEAPON="One-Hand",SHIELD="Off Hand",RANGED="Ranged",CLOAK="Back",["2HWEAPON"]="Two-Hand",TABARD="Tabard",ROBE="Chest",WEAPONMAINHAND="Main Hand",WEAPONOFFHAND="Off Hand",HOLDABLE="Held In Off-hand",THROWN="Thrown",RANGEDRIGHT="Ranged",RELIC="Relic"}
+  or {HEAD="头部",NECK="颈部",SHOULDER="肩部",BODY="衬衣",CHEST="胸部",WAIST="腰部",LEGS="腿部",FEET="脚",WRIST="手腕",HAND="手",FINGER="手指",TRINKET="饰品",WEAPON="单手",SHIELD="副手",RANGED="远程",CLOAK="背部",["2HWEAPON"]="双手",TABARD="战袍",ROBE="胸部",WEAPONMAINHAND="主手",WEAPONOFFHAND="副手",HOLDABLE="副手物品",THROWN="投掷",RANGEDRIGHT="远程",RELIC="圣物"}
+for k,v in pairs(names) do _G["INVTYPE_"..k]=v end
+setup()
+F.showDemo()
 """
 SCENES = {
     "overview": 'F.open("Overview")',
     "damage": 'F.open("DamageDone")',
     "enemies": 'F.open("EnemyDamageTaken")',
-    "mana": 'F.open("mana")',
-    "personal": 'click(F.pages.mana.frame.modes.items[1])',
-    "tracked": 'click(F.pages.mana.frame.mine.fights[3])',
+    "mana": 'F.personalMana.openReport("team")',
+    "personal": 'F.personalMana.openReport("me")',
     "healing": 'F.open("HealingDone")',
     "avoidable": 'F.open("AvoidableDamageTaken")',
     "actions": 'F.open("Interrupts")',
@@ -94,7 +177,6 @@ SCENES = {
     "settings": 'F.open("Overview"); F.open("settings")',
     "desktop": 'F.open("desktop")',
     "empty": 'F.leaveDemo(); F.open()',
-    "picker": FIGHTS + 'F.open("picker")',
     "glance": ROSTER + """
         F.ui.root:Hide()
         local m = manaSurface()
@@ -137,8 +219,77 @@ SCENES = {
     """,
     "observed": """
         click(F.ui.glance.mana)
-        local p=F.pages.mana.frame.mine.selected
+        local p=F.pages.mana.frame.mine.fight
         assert(p.hidden and p.rows[1].count==2 and #p.rows==5 and not p.rows[5].low)
+    """,
+    # The same page when the client lets the addon read the bar.
+    "tracked": """
+        F.ui.root:Hide()
+        local boss = F.encounters[3341].name
+        manaPull(boss)
+        session(10, boss, 178, 20)
+        finish(boss, 0)
+        advance(3)
+        F.hideGlance()
+        F.personalMana.openReport("me")
+        assert(F.pages.mana.frame.mine.fight.rise == 7480)
+    """,
+    # Every kind of row, more of them than fit, and a record with gaps.
+    "crowded": """
+        C_Item.GetItemIconByID = function(id) return id == 18371 and 132489 or nil end
+        local function gone(from, length) return {from=from, length=length} end
+        local many = {}
+        for i = 1, 14 do many[i] = 9+i*11.5 end
+        local fight = F.pages.mana.frame.mine.fight
+        local record = {name=fight.name, clock="20:41", record=fight.record, result="wipe", duration=178, set=true, fallen=true, deaths={64,171},
+            low=.04, lowAt=58, last=.31, under=37.4, rise=9840, other=2230,
+            gaps={{why="max",at=52},{why="max",at=102},{why="twin",at=121}},
+            level={{at=0,share=1},{at=20,share=.71},{at=40,share=.33},{at=58,share=.04},{at=64},{at=90,share=.42},{at=101,share=.83},
+                {at=130,share=.62},{at=150,share=.44},{at=171}}, rows={
+                {id=17531,count=2,times={28,150},low=2700,high=4500,net=3420,matched=2,capped=1,charge=300},
+                {id=450554,count=14,times=many,low=2800,high=2800,net=2400,matched=12,missed={{at=20.5,why="cast"},{at=32,why="gain"}}},
+                {id=27869,count=1,times={29},low=900,high=1500,net=1310,matched=1,inferred=1,inferredNet=true},
+                {id=20353,count=9,times={3,4,5,40,41,42,43,120,121},low=540,high=540,net=480,matched=8,missed={{at=3,why="none"}}},
+                {id=10058,count=1,times={80},low=1000,high=1200,matched=0,missed={{at=80,why="none"}}},
+                {id=31818,count=3,times={12,60,110}},
+                {id=29166,count=2,seconds=26,expected=true,spans={gone(44,6),gone(101,20)},during=3890,duringOther=840,low=3000,high=3750},
+                {id=16191,count=1,seconds=12,spans={gone(48,12)},during=1180,duringOther=70},
+                {id=23684,count=1,seconds=15,spans={gone(118,15)},during=472,duringOther=272,low=0,high=281},
+                {id=25894,count=0,seconds=170,steady=true,spans={gone(0,64),gone(90,81)},low=1100,high=1220},
+                {id=408510,count=1,seconds=60,spans={gone(62,60)},during=2110,duringOther=610},
+                {id=18371,slot=13,count=0,mp5=6}}}
+        table.insert(F.personalMana.fights, 1, record)
+        F.draw()
+        assert(F.pages.mana.frame.mine.fight == record)
+    """,
+    "unrecorded": 'F.select(#F.history); F.personalMana.openReport("me")',
+    "import": 'F.personalMana.openReport("team")',
+    "imported": ROSTER + """
+        local boss = F.encounters[3341].name
+        local text = {"FLM1," .. boss .. ",20:18:34,178,0,20"}
+        for i, who in ipairs(cast) do
+            local spec = ({MAGE=1482, DRUID=1484, HUNTER=1485, PRIEST=1487, ROGUE=1488, SHAMAN=1489, WARLOCK=1490, WARRIOR=1491})[who[3]]
+            local long = i == 17
+            text[#text+1] = "P," .. (long and F.T("阿尔忒弥斯的守望者", "Artemisguardian") or F.T(who[1], who[2])) .. "," .. spec .. "," .. (long and 14 or i > 16 and 3 or 1)
+            text[#text+1] = "S,17531," .. F.T("特效法力药水", "Major Mana Potion") .. "," .. 5210-i*137 .. "," .. i*31 .. ",3"
+            if i > 16 then
+                text[#text+1] = "S,25894," .. F.T("强效智慧祝福", "Greater Blessing of Wisdom") .. "," .. 1290-i*9 .. ",42,35"
+                text[#text+1] = "B,29166," .. F.T("激活", "Innervate") .. ",20.0,1,0,3000,3375"
+            end
+            if long then
+                for n, extra in ipairs({{27869,"黑暗符文","Dark Rune"},{450554,"刹那洞见 · 坚贞 4 件","Sudden Insight · Virtuous 4pc"},{16191,"法力之潮","Mana Tide"},
+                    {10494,"法力之泉","Mana Spring"},{20353,"智慧审判","Judgement of Wisdom"},{12051,"唤醒","Evocation"},{22734,"饮用","Drink"},{17530,"超强法力药水","Superior Mana Potion"},{6117,"法师护甲","Mage Armor"}}) do
+                    text[#text+1] = "S," .. extra[1] .. "," .. F.T(extra[2], extra[3]) .. "," .. 1500-n*140 .. "," .. n*7 .. "," .. n
+                end
+                text[#text+1] = "B,23684," .. F.T("蓝龙光环", "Aura of the Blue Dragon") .. ",41.5,3,1,-,-"
+                text[#text+1] = "B,408510," .. F.T("水之护盾", "Water Shield") .. ",170.0,1,0,-,-"
+            end
+        end
+        text[#text+1] = "END"
+        local v = F.pages.mana.frame.team
+        v.input:SetText(table.concat(text, ";") .. "\\n")
+        click(v.load)
+        assert(v.data, v.error)
     """,
     # A five-player dungeon kill, by far the most common group.
     "five": """
@@ -146,7 +297,8 @@ SCENES = {
         F.hideGlance()
         Zone, InstanceID = "party", 329
         local boss = F.encounters[484]
-        session(9, boss.name, 96, 5)
+        -- The client numbers its segments in the order of the fights. The scenes before this one had 8 and 10.
+        session(11, boss.name, 96, 5)
         local names = {[133]={"火球术","Fireball",135812}, [116]={"寒冰箭","Frostbolt",135846}, [2136]={"火焰冲击","Fire Blast",135807},
             [6603]={"近战攻击","Melee",132223}, [2061]={"快速治疗","Flash Heal",135907}, [139]={"恢复","Renew",135953},
             [1752]={"影袭","Sinister Strike",136189}, [75]={"自动射击","Auto Shot",132369}, [585]={"惩击","Smite",135924}}
@@ -166,31 +318,97 @@ SCENES = {
             AvoidableDamageTaken = function(i) return ({6100,8400,1200})[i] end,
         }
         for _, meta in ipairs(F.metrics) do
-            local data, kept = Data[9][meta.index], {}
+            local data, kept = Data[11][meta.index], {}
             for i, row in ipairs(data.combatSources) do
                 local amount = share[meta.key](i)
                 if amount then
                     row.name, row.classFilename, row.isLocalPlayer = F.T(cast[i][1], cast[i][2]), cast[i][3], i == 3
                     row.totalAmount, row.amountPerSecond = amount, amount/96
                     kept[#kept+1] = row
-                    if Details[9] and Details[9][meta.index] and Details[9][meta.index][row.sourceGUID] then
+                    if Details[11] and Details[11][meta.index] and Details[11][meta.index][row.sourceGUID] then
                         local list = {}
                         for n, use in ipairs(uses[i]) do list[n] = {spellID=use[1], totalAmount=math.floor(amount*use[2])} end
-                        Details[9][meta.index][row.sourceGUID].combatSpells = list
+                        Details[11][meta.index][row.sourceGUID].combatSpells = list
                     end
                 end
             end
             data.combatSources = kept
         end
         for _, recap in pairs(Recaps) do for _, e in ipairs(recap) do e.spellName = F.T("暗影箭", "Shadow Bolt") end end
-        F.results[9] = {result="kill", size=5, encounter=484}
+        F.results[11] = {result="kill", size=5, encounter=484}
         F.refresh(true)
         F.select(1)
         F.open("Overview")
     """,
     "fivedmg": 'F.open("DamageDone")',
     "guide2": 'F.openGuide("3491")',
+    # Five bosses are down tonight. The page is read before the next pull.
+    "ahead": """
+        function time() return 1767096000 end
+        for n = 1, 5 do
+            F.db.pulls[n] = {n=n, encounter=3336+n, result="kill", map=2981, when=1767092400+n*600, at="21:"..n.."0"}
+        end
+        F.openGuide("3342")
+        local items = F.ui.tactics.roles.items
+        click(items[#items])
+    """,
     "locked": 'F.hideGlance(); start("Test"); F.open("DamageDone")',
+}
+# These run in a client of their own.
+REPORTS = {
+    "wipe": EVENING + 'F.open("Overview")',
+    "evening": 'F.show("evening")',
+    # The card that comes after that pull, with the record of a mage.
+    "wipecard": """
+        F.ui.root:Hide()
+        local record = F.sample().personal
+        F.glance({encounter=F.current.encounter, result="wipe", personal=record[1] or record})
+        F.draw()
+    """,
+    "kill": KILL + 'F.open("Overview")',
+}
+
+# The pages of a client without a fight to show. Each starts in one of its own before the addon
+# loads: the introduction, a city, an instance before the first pull, and what lies in between.
+MAGE = 'function UnitClass() return ({zhCN="法师",zhTW="法師",deDE="Magier",esES="Mago",esMX="Mago",koKR="마법사",ptBR="Mago",ruRU="Маг"})[LOCALE] or "Mage", "MAGE" end\n'
+RAID = 'Zone, InstanceID = "raid", 2981\n'
+VISIT = RAID + """
+local now = 1798340400
+function time() return now end
+function date(form, at) return at and os.date("!" .. form, at) or WallClock end
+local pulls = {}
+for i, one in ipairs({{3337,"kill"},{3338,"kill"},{3339,"kill"},{3340,"kill"},{3341,"wipe"},{3341,"wipe"},{3341,"wipe"}}) do
+    pulls[i] = {n=i, encounter=one[1], result=one[2], map=2981, length=200, when=now-86400+i*300, size=20}
+end
+ForeverLensDB = {pulls=pulls}
+"""
+FRESH = {
+    "intro": 'Advanced, Newcomer = "0", true; setup(); F.open()',
+    "introagain": 'setup(); F.open(); F.pages.intro.open(true)',
+    "again": 'setup(); F.open()',
+    "zone": VISIT + 'setup(); F.open()',
+    "statecombat": 'setup(); start("Test"); F.open()',
+    "statemeter": 'C_DamageMeter.GetAvailableCombatSessions = function() end; setup(); F.open()',
+    "stateunmatched": """
+        setup()
+        local boss = F.encounters[3341]
+        start(boss.name); advance(104)
+        session(1, "Unknown", 41, 20); session(2, "Unknown", 38, 20)
+        finish(boss.name, 0); advance(12)
+        F.open()
+    """,
+    "stateraids": 'ForeverLensDB = {autoParty=false}; setup(); F.open()',
+    "staterecording": RAID + 'setup(); F.open()',
+    "stateadvanced": 'Advanced = "0"\n' + RAID + 'setup(); F.open()',
+    "statepositions": 'Logging, LogFormat = true, "0"; setup(); F.open()',
+    "stateoff": 'ForeverLensDB = {auto=false}; setup(); F.open()',
+    "statekind": 'ForeverLensDB = {autoParty=false}; Zone, InstanceID = "party", 36; setup(); F.open()',
+    "statepaused": RAID + 'setup(); Logging = false; advance(2); SlashCmdList.FOREVERLENS("status"); F.open()',
+    "statepvp": 'Zone, InstanceID = "pvp", 489; setup(); F.open()',
+    "linkbox": 'setup(); F.open(); F.copy.show(F.links[1].key)',
+    "linkboxmac": 'function IsMacClient() return true end; setup(); F.open(); F.copy.show("releases")',
+    "logbox": 'setup(); F.open(); F.toggleMenu("desktop")',
+    "locks": 'C_AddOns.DoesAddOnExist = function(name) return name ~= "ForeverLens_Journal" end; DisabledAddOns.ForeverLens_BiS = true; setup(); F.open("settings")',
 }
 
 
@@ -209,8 +427,10 @@ def collect(g, root):
             continue
         assert o.kind != "mask", "The panel draws no masks"
         record = {k: o[k] for k in (
-            "id kind x y w h layer level alpha align valign wrap size text scale desaturated iconID itemID elide shadow"
+            "id kind x y w h layer sublevel level alpha align valign wrap size text scale desaturated iconID itemID elide shadow"
         ).split() if o[k] is not None}
+        if o.kind == "EditBox" and o.selected:
+            record["selected"] = vector(o.marker)
         if idx != root.id:
             record["parent"] = o.parent.id
             assert o.at in ("TOPLEFT", None), "Unhandled anchor"
@@ -230,32 +450,42 @@ def collect(g, root):
     return list(visible.values())
 
 
+def client(lang, widths):
+    lua = launch(locale=lang)
+    if widths:
+        lua.globals().Widths = lua.table_from(widths)
+        lua.execute(MEASURE)
+    return lua
+
+
+def show(g, name, scene):
+    print(json.dumps({
+        "name": name + "-" + scene,
+        "objects": collect(g, g.F.ui.glance if scene in ("glance", "wipecard") else g.F.ui.root),
+    }, ensure_ascii=True, separators=(',', ':')))
+
+
 def main():
     codes = os.getenv("FL_PREVIEW_LOCALES", "zhCN,enUS").split(",")
+    widths = json.loads(os.getenv("FL_PREVIEW_WIDTHS", "{}"))
     for lang in codes:
         tag = {"zhCN": "zh", "enUS": "en"}.get(lang, lang)
         for theme in ("dark", "light"):
-            lua = launch(locale=lang)
-            lua.execute("""
-                RAID_CLASS_COLORS.SHAMAN={r=0,g=.44,b=.87}
-                RAID_CLASS_COLORS.WARLOCK={r=.53,g=.53,b=.93}
-                RAID_CLASS_COLORS.PALADIN={r=.96,g=.55,b=.73}
-                Zone,InstanceID="raid",2981
-                function GetItemInfo() end
-                local names = LOCALE=="enUS" and {HEAD="Head",NECK="Neck",SHOULDER="Shoulder",BODY="Shirt",CHEST="Chest",WAIST="Waist",LEGS="Legs",FEET="Feet",WRIST="Wrist",HAND="Hands",FINGER="Finger",TRINKET="Trinket",WEAPON="One-Hand",SHIELD="Off Hand",RANGED="Ranged",CLOAK="Back",["2HWEAPON"]="Two-Hand",TABARD="Tabard",ROBE="Chest",WEAPONMAINHAND="Main Hand",WEAPONOFFHAND="Off Hand",HOLDABLE="Held In Off-hand",THROWN="Thrown",RANGEDRIGHT="Ranged",RELIC="Relic"}
-                  or {HEAD="头部",NECK="颈部",SHOULDER="肩部",BODY="衬衣",CHEST="胸部",WAIST="腰部",LEGS="腿部",FEET="脚",WRIST="手腕",HAND="手",FINGER="手指",TRINKET="饰品",WEAPON="单手",SHIELD="副手",RANGED="远程",CLOAK="背部",["2HWEAPON"]="双手",TABARD="战袍",ROBE="胸部",WEAPONMAINHAND="主手",WEAPONOFFHAND="副手",HOLDABLE="副手物品",THROWN="投掷",RANGEDRIGHT="远程",RELIC="圣物"}
-                for k,v in pairs(names) do _G["INVTYPE_"..k]=v end
-                setup()
-                F.showDemo()
-            """)
-            g = lua.globals()
-            g.F.db.light = theme == "light"
-            for scene, action in SCENES.items():
-                lua.execute(action)
-                print(json.dumps({
-                    "name": "-".join((tag, theme, scene)),
-                    "objects": collect(g, g.F.ui.glance if scene == "glance" else g.F.ui.root),
-                }, ensure_ascii=True, separators=(',', ':')))
+            for scenes in (SCENES, REPORTS):
+                lua = client(lang, widths)
+                lua.execute(CLIENT)
+                g = lua.globals()
+                g.F.db.light = theme == "light"
+                for scene, action in scenes.items():
+                    lua.execute(action)
+                    show(g, tag + "-" + theme, scene)
+            for scene, action in FRESH.items():
+                lua = client(lang, widths)
+                g = lua.globals()
+                lua.execute(MAGE + action)
+                g.F.db.light = theme == "light"
+                g.F.draw()
+                show(g, tag + "-" + theme, scene)
 
 
 if __name__ == '__main__':

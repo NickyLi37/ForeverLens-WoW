@@ -8,6 +8,7 @@ import {
   type CSSProperties,
 } from 'react'
 import { SonyaDesk } from './SonyaDesk.tsx'
+import { useForgetName } from './KeepNames.tsx'
 import { memberMatches } from './playerNames.ts'
 import { SONYA, sonyaReport } from './sonya.ts'
 import {
@@ -60,6 +61,7 @@ import {
   movementEvidence,
   heldNote,
   adviceFor,
+  meleeNote,
   skillName,
   type Finding,
   type Cause,
@@ -76,6 +78,9 @@ type ReviewProps = {
   seek: Seek
   find: (q: Query) => void
   journal?: OpenCard
+  /** The open section. It outlasts the fight, so that the next pull goes on with it. */
+  mode: Mode
+  view: (mode: Mode) => void
 }
 const category = {
   interrupt: ['漏断', 'Missed kicks', Ban],
@@ -109,12 +114,11 @@ const subject = (i: Finding) => last(i) || i.event
 
 export const Review = memo(
   function Review(props: ReviewProps) {
-    const { f, r, en, seek, find } = props
+    const { f, r, en, seek, find, mode, view } = props
     const t = (cn: string, eng: string) => (en ? eng : cn)
     const name = r.name
     const report = useMemo(() => reviewFight(f, r), [f, r])
     const { issues, packets, cause, kicks, lead } = report
-    const [mode, view] = useState<Mode>('events')
     // The monitor can replace the fight while it is open. Its rulings move along in `notes`.
     const decisions = notes.get(recordOf(f)) ?? unruled
     const [, redraw] = useReducer((n: number) => n + 1, 0)
@@ -129,6 +133,7 @@ export const Review = memo(
     const [filter, change] = useState<Cause | ''>('')
     const [who, target] = useState('')
     const [term, query] = useState('')
+    useForgetName(r, term, () => query(''))
     const [picked, pick] = useState(() => requested.get(f) ?? -1)
     useLayoutEffect(() => {
       if (requested.has(f)) {
@@ -360,6 +365,7 @@ export const Review = memo(
                 requestAnimationFrame(() => anchor.current?.scrollIntoView({ block: 'start' }))
               } else {
                 requested.set(obs.pull, obs.index)
+                view('events')
                 props.openPull(obs.pull.id)
               }
             }}
@@ -521,7 +527,8 @@ export const Review = memo(
       </section>
     )
   },
-  (a, b) => a.f === b.f && a.r === b.r && a.en === b.en && a.all === b.all,
+  (a, b) =>
+    a.f === b.f && a.r === b.r && a.en === b.en && a.all === b.all && a.mode === b.mode,
 )
 type DetailProps = ReviewProps & {
   obs: Observation
@@ -570,6 +577,7 @@ function Details({
   ).length
   const movement = movementEvidence(r, i)
   const advice = adviceFor(i, f, en)
+  const melee = meleeNote(i, f, r, en)
   const facts = () => {
     switch (i.kind) {
       case 'interrupt':
@@ -787,6 +795,7 @@ function Details({
       </div>
       <div className="rv-facts">
         <p>{facts()}</p>
+        {melee && <p>{melee}</p>}
         {i.held && (
           <p className="rv-held">
             <Lock />

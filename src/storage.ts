@@ -1,3 +1,4 @@
+import { readChoices, withChoice } from './counted.ts'
 import { LogError, logProblems } from './logProblems.ts'
 import { currentLocale } from './locale.ts'
 import type { Fight, Parsed } from './model.ts'
@@ -61,9 +62,10 @@ function* rows(books: Book[], names: boolean) {
   const copy = names
     ? { head: (b: object) => b, fight: ({ recorder: _recorder, ...f }: Fight) => f }
     : nameless(books)
+  const choices = readChoices()
   for (const { fights, read: _read, saved: _saved, ...book } of books) {
     yield { ...copy.head(book), fights: fights.length }
-    for (const f of fights) yield copy.fight(f)
+    for (const f of fights) yield withChoice(f, copy.fight(f), choices)
   }
 }
 

@@ -4,6 +4,7 @@ from lupa.lua51 import LuaRuntime as Lua51
 from lupa.lua54 import LuaRuntime as Lua54
 import locale
 import json
+import re
 import sys
 
 # The game client classifies bytes with the C locale. Python may start in a UTF-8 locale, where
@@ -17,12 +18,17 @@ toc = (ADDON / 'ForeverLens.toc').read_text(encoding='utf-8').splitlines()
 assert '## Interface: 16001, 16002' in toc
 modules = [line for line in toc if line.endswith('.lua')]
 assert set(modules) == {p.name for p in ADDON.glob('*.lua')}
-SUB_ADDONS = {}
+SUB_ADDONS, TITLES = {}, {}
 for sub_name in ('ForeverLens_Journal', 'ForeverLens_BiS'):
     sub_dir = ADDONS_ROOT / sub_name
     sub_toc = (sub_dir / f'{sub_name}.toc').read_text(encoding='utf-8').splitlines()
     assert '## Interface: 16001, 16002' in sub_toc, sub_name
     assert '## Dependencies: ForeverLens' in sub_toc, sub_name
+    # The AddOns list of the client shows these. Without a line of its own a language falls back to English.
+    for field in ('Title', 'Notes'):
+        named = {line.split(':', 1)[0].removeprefix(f'## {field}-') for line in sub_toc if line.startswith(f'## {field}-')}
+        assert named == set('zhCN zhTW deDE esES esMX frFR koKR ptBR ruRU'.split()), (sub_name, field, named)
+    TITLES[sub_name] = dict(re.match(r'## Title(?:-(\w+))?: (.+)', line).groups() for line in sub_toc if line.startswith('## Title'))
     assert '## LoadOnDemand: 1' in sub_toc, sub_name
     sub_mods = [line for line in sub_toc if line.endswith('.lua')]
     assert set(sub_mods) == {p.name for p in sub_dir.glob('*.lua')}, sub_name
@@ -43,10 +49,13 @@ def launch(runtime=Lua51, project=18, locale='zhCN'):
         sub_dir, sub_mods = SUB_ADDONS[name]
         ns = lua.table()
         for mod in sub_mods:
+            if g.MissingFiles[mod]:
+                continue
             body = (sub_dir / mod).read_text(encoding='utf-8')
             fn = lua.compile(body, name='@' + name + '/' + mod)
             fn(name, ns)
     g.SubAddonLoader = load_sub
+    g.AddOnTitles = lua.table_from({name: titles.get(locale) or titles[None] for name, titles in TITLES.items()})
     for module in modules:
         body = (ADDON / module).read_text(encoding='utf-8')
         fn = lua.compile(body, name='@'+module)
@@ -147,31 +156,32 @@ def localized(runtime):
                 assert(F.tab==key and ui.report.shown)
             end
             cmd("mana")
-            assert(F.pages.mana.frame.data.demo and F.pages.mana.frame.data.total==11475)
-            click(F.pages.mana.frame.board.detail.rows[1])
-            assert(F.pages.mana.frame.filter.id==17531)
-            click(F.pages.mana.frame.all)
-            assert(F.pages.mana.frame.total==11475)
             local mana=F.pages.mana.frame
-            click(mana.modes.items[1])
-            assert(mana.mine.shown and mana.mine.sources[2].tip:find("1350–2250",1,true))
-            assert(mana.mine.sources[2].value.text=="00:54")
-            click(mana.mine.fights[2])
-            assert(mana.mine.sources[3].count.text=="—" and #F.personalMana.fights==0)
+            local potion=mana.mine.sheet.rows[2]
+            assert(mana.mine.veiled.shown and potion.last.text=="1,350–2,250" and potion.time.text=="00:54")
+            assert(mana.mine.sheet.rows[7].count.text=="—" and #F.personalMana.fights==0)
             click(mana.modes.items[2])
+            local team=mana.team
+            assert(team.data.demo and team.total==11475 and team.sum.amount.text=="11,475")
+            click(team.detail.rows[1])
+            assert(team.filter.id==17531)
+            click(team.sum)
+            assert(not team.filter and team.total==11475)
             F.open("DamageDone")
             assert(F.demo and F.sections.Ranking.frame.shown and ui.report.tabs.DamageDone.caption.text==F.metric.DamageDone.label)
             cmd("home")
-            assert(ui.menu=="picker")
+            assert(ui.view=="evening" and not ui.menu)
             cmd("settings")
             assert(ui.menu=="settings")
             cmd("logs")
             assert(ui.menu=="desktop" and ui.desktop.catcher.shown and not ui.settings.catcher.shown)
-            -- The note names the file and links nowhere, so every channel can carry it.
-            local found
+            -- The note names the file. Its fields hold the only addresses, one of them for Chinese readers.
+            local found, fields = nil, {}
+            for _, row in ipairs(ui.desktop.links) do fields[row.edit] = row.link.url end
+            assert(#ui.desktop.links==(F.zh and 2 or 1) and F.links[#F.links].url:find("github",1,true))
             for _, region in ipairs(UIObjects) do
                 local text = ((region.text or "") .. " " .. (region.tip or "")):lower()
-                assert(not text:find("github") and not text:find("http",1,true))
+                if fields[region] then assert(region.text==fields[region]) else assert(not text:find("http",1,true)) end
                 if region.text and region.text:find("Logs/WoWCombatLog*.txt",1,true) then found = true end
             end
             assert(found)
@@ -187,8 +197,9 @@ def localized(runtime):
 
 
 def main():
-    body = (HERE / 'spec.lua').read_text(encoding='utf-8')
-    tests = [piece.split('\n',1) for piece in body.split('-- CASE ')[1:]]
+    # spec.lua first, then the files for single areas.
+    files = sorted(HERE.glob('spec*.lua'), key=lambda p: (p.stem != 'spec', p.stem))
+    tests = [piece.split('\n',1) for file in files for piece in file.read_text(encoding='utf-8').split('-- CASE ')[1:]]
     assert len(tests) > 5
     for version, runtime in [('5.1',Lua51),('5.4',Lua54)]:
         localized(runtime)

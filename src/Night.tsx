@@ -1,67 +1,81 @@
-import { EnemyPortrait } from './EnemyPortrait.tsx'
-import { useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardCopy,
   Clock3,
-  Download,
-  Search,
-  Swords,
-  HeartPulse,
+  Ellipsis,
   FlaskConical,
+  HeartPulse,
+  Info,
+  Swords,
   Target,
   X,
 } from 'lucide-react'
 import { AbilityIcon } from './Ability.tsx'
 import { abilityName } from './abilityNames.ts'
-import { classIcon } from './art.ts'
-import { downloadCsv } from './csv.ts'
-import { memberMatches } from './playerNames.ts'
-import { supplyName } from './supplyReport.ts'
-import { clock, fightLength, fmt, nameColor, playerNames } from './analysis.ts'
-import { InstanceArt } from './InstanceBook.tsx'
+import { clock, fmt } from './analysis.ts'
 import { encounterEntry } from './catalog.ts'
+import { changeSides, readChoices } from './counted.ts'
+import { EnemyPortrait } from './EnemyPortrait.tsx'
+import { InstanceArt } from './InstanceBook.tsx'
 import { currentLocale } from './locale.ts'
+import type { Fight } from './model.ts'
 import { useNavStrip } from './NavStrip.tsx'
-import { progressNote } from './progress.ts'
 import {
   bossLabel,
+  breakLength,
   dayLabel,
   duration,
+  figureNames,
+  figureText,
+  groupLabel,
+  hours,
   moment,
   nightReport,
   nights,
   nightText,
   partNames,
-  reachText,
-  resetKey,
+  plural,
+  prepKinds,
+  prepNames,
+  wordsIn,
   zoneLabel,
-  type KillRow,
+  type Figure,
   type KillStats,
   type Night,
   type NightBoss,
+  type NightCause,
+  type NightGroup,
   type NightPull,
+  type NightZone,
+  type Scope,
 } from './night.ts'
+import { NightLane } from './NightLane.tsx'
+import { inferred, Mark, outcomes, pullLabel, PullMark } from './NightMark.tsx'
+import { guessNote, NightMembers } from './NightMembers.tsx'
+import { progressText } from './progress.ts'
+import { stepTo } from './stepTo.ts'
 import type { Book } from './storage.ts'
+import type { SavedEvening } from './vault.ts'
 
-type Open = (id: string) => void
+/** Opens a pull. With the time of a death it opens on the tab of deaths and shows that one. */
+type Open = (id: string, death?: number) => void
 /** Any pull of a night, and when the latest night began at that time. A choice holds until a
  * newer night is there. */
 export type NightChoice = { started: string; latest: number }
-const outcomes = {
-  kill: { Icon: Check, zh: '击杀', en: 'Killed', pull: 'Kill' },
-  wipe: { Icon: X, zh: '未击杀', en: 'Not killed', pull: 'Wipe' },
-  partial: { Icon: Target, zh: '未结束', en: 'Incomplete', pull: 'Incomplete' },
-}
-const inferred = (en: boolean) => (en ? ' (inferred)' : '（推定）')
-const count = (n: number, word: string, en: boolean) =>
-  n + (en ? ' ' + word + (n === 1 ? '' : 's') : ' 次')
-const hour = (ms: number) => new Date(ms).toISOString().slice(11, 16)
 // Hours of wipes on one boss do not fit the minutes and seconds of a single fight.
 const spent = (seconds: number) =>
   seconds < 3600 ? clock(seconds) : Math.floor(seconds / 3600) + ':' + clock(seconds % 3600)
+
+/** What was set on the page when one of its pulls was opened. Only the way back finds it again. */
+export type NightView = { from: number; scope: Scope; group?: number; figure?: Figure }
+/** A pull stands on the lane and in its table, or in the list of resets. The way back leads to
+ * the one that opened it. */
+type Place = 'lane' | 'table' | 'resets'
+let place: Place = 'table'
 
 /** Large figures with small units, from the same words as the copied text. */
 function Measure({ text }: { text: string }) {
@@ -77,6 +91,7 @@ function Head({
   en,
   older,
   newer,
+  busy,
 }: {
   night: Night
   text: string
@@ -84,12 +99,14 @@ function Head({
   en: boolean
   older?: () => void
   newer?: () => void
+  /** A saved evening is being opened. */
+  busy: boolean
 }) {
   // Another night or a new pull is another text and starts over.
   const [last, show] = useState<{ text: string; copied: boolean }>()
   const { copied } = last?.text === text ? last : {}
   const button = useRef<HTMLButtonElement>(null)
-  const time = (zone: Night['zones'][number]) => zone.bosses.reduce((sum, b) => sum + b.seconds, 0)
+  const time = (zone: NightZone) => zone.bosses.reduce((sum, b) => sum + b.seconds, 0)
   const main = night.zones.reduce((a, b) => (time(b) > time(a) ? b : a))
   const copy = async () => {
     try {
@@ -104,56 +121,75 @@ function Head({
     show(undefined)
     button.current?.focus()
   }
+  const locale = currentLocale()
+  const where = night.zones.map(({ zone }) => zoneLabel(zone, locale)).join(' · ')
   return (
     <>
-      <div className="raid-banner nt-head">
+      <div className="nt-head">
         <InstanceArt zone={main.zone} wide />
-        <div className="banner-content">
-          <div className="raid-name">
-            <div className="raid-crumb">
-              {night.zones.map(({ zone }) => (
-                <span key={zone}>{zoneLabel(zone, en)}</span>
-              ))}
-              {demo && <em>{en ? 'Demo' : '演示'}</em>}
-            </div>
-            <div className="boss-name">
-              <h1 aria-live="polite">
-                <time dateTime={night.date}>{dayLabel(night.date, currentLocale())}</time>
-              </h1>
-              {(older || newer) && (
-                <span className="nt-switch">
-                  <button
-                    title={en ? 'Previous session' : '上一次活动'}
-                    aria-label={en ? 'Previous session' : '上一次活动'}
-                    disabled={!older}
-                    onClick={older}
-                  >
-                    <ChevronLeft />
-                  </button>
-                  <button
-                    title={en ? 'Next session' : '下一次活动'}
-                    aria-label={en ? 'Next session' : '下一次活动'}
-                    disabled={!newer}
-                    onClick={newer}
-                  >
-                    <ChevronRight />
-                  </button>
-                </span>
-              )}
-            </div>
-            <div className="when">
-              <span>
-                <Clock3 />
-                {hour(night.from)} – {hour(night.to)}
+        <div className="nt-when">
+          <p>
+            <span title={where}>{where}</span>
+            {demo && <em>{en ? 'Demo' : '演示'}</em>}
+          </p>
+          <div>
+            <h1 aria-live="polite">
+              <time dateTime={night.date}>{dayLabel(night.date, locale)}</time>
+            </h1>
+            {(older || newer) && (
+              <span className="nt-switch" aria-busy={busy}>
+                <button
+                  title={en ? 'Previous session' : '上一次活动'}
+                  aria-label={en ? 'Previous session' : '上一次活动'}
+                  {...stepTo(!busy && older)}
+                >
+                  <ChevronLeft />
+                </button>
+                <button
+                  title={en ? 'Next session' : '下一次活动'}
+                  aria-label={en ? 'Next session' : '下一次活动'}
+                  {...stepTo(!busy && newer)}
+                >
+                  <ChevronRight />
+                </button>
               </span>
-            </div>
+            )}
           </div>
-          <div className="grow" />
-          <button ref={button} className="nt-copy" onClick={copy}>
-            {copied ? <Check /> : <ClipboardCopy />}
-            {copied ? (en ? 'Copied' : '已复制') : en ? 'Copy text' : '复制文字'}
-          </button>
+          <p>
+            <Clock3 />
+            {hours(night)}
+          </p>
         </div>
+        <dl>
+          <div className={night.wins ? 'nt-wins' : undefined}>
+            <dt>{en ? 'Bosses killed' : '击杀首领'}</dt>
+            <dd>
+              {night.wins}
+              {night.total && <small> / {night.total}</small>}
+            </dd>
+          </div>
+          <div>
+            <dt>
+              {night.resets.length || night.emptyResets.length
+                ? en ? 'Counted pulls' : '有效开怪'
+                : en ? 'Pulls' : '开怪'}
+            </dt>
+            <dd>
+              {night.pulls.length}
+              {!en && <small> 次</small>}
+            </dd>
+          </div>
+          <div>
+            <dt>{en ? 'Length' : '全程'}</dt>
+            <dd>
+              <Measure text={duration(night.minutes, en)} />
+            </dd>
+          </div>
+        </dl>
+        <button ref={button} className="nt-copy" onClick={copy}>
+          {copied ? <Check /> : <ClipboardCopy />}
+          {copied ? (en ? 'Copied' : '已复制') : en ? 'Copy text' : '复制文字'}
+        </button>
       </div>
       {copied === false && (
         <div className="nt-manual">
@@ -177,104 +213,103 @@ function Head({
   )
 }
 
-function Totals({ night, en }: { night: Night; en: boolean }) {
-  const parts = night.parts.filter((part) => part.percent)
-  const name = (key: (typeof parts)[number]['key']) => partNames[key][en ? 1 : 0]
-  const boss = night.parts.find((part) => part.key === 'boss')!
-  const unlogged = night.unlogged
-    .map(({ from, to }) => hour(from) + ' – ' + hour(to))
-    .join(en ? ', ' : '、')
-  const title = (key: string) => (key === 'missing' ? unlogged : undefined)
+/** The marks that this evening uses. */
+function Legend({ night, en }: { night: Night; en: boolean }) {
+  const has = (test: (f: Fight) => boolean) => night.pulls.some(test)
+  const { kill, wipe, partial } = outcomes
+  const keys = [
+    has((f) => f.result === 'kill' && !f.inferred) && [<Mark result="kill" />, kill],
+    has((f) => f.result === 'wipe') && [<Mark result="wipe" reach={0.6} />, wipe],
+    has((f) => f.result === 'partial') && [<Mark result="partial" reach={0.6} />, partial],
+    has((f) => !!f.inferred) && [<Mark result="kill" guess />, { zh: '推定', en: 'Inferred' }],
+    night.trash.length > 0 && [<i className="nt-packs" />, { zh: '小怪', en: 'Trash' }],
+    night.unlogged.length > 0 && [<i className="nt-lost" />, { zh: '无记录', en: 'Not logged' }],
+  ].filter((key) => !!key) as [React.ReactNode, { zh: string; en: string }][]
   return (
-    <section className="nt-totals" aria-label={en ? 'Summary' : '概况'}>
-      <dl>
-        <div>
-          <dt>{en ? 'Bosses killed' : '击杀首领'}</dt>
-          <dd>
-            {night.wins}
-            {night.total && <small> / {night.total}</small>}
-          </dd>
-        </div>
-        <div>
-          <dt>{night.resets.length || night.emptyResets.length
-            ? en ? 'Counted pulls' : '有效开怪' : en ? 'Pulls' : '开怪'}</dt>
-          <dd>
-            {night.pulls.length}
-            {!en && <small> 次</small>}
-          </dd>
-        </div>
-        <div>
-          <dt>{en ? 'Length' : '全程'}</dt>
-          <dd>
-            <Measure text={duration(night.minutes, en)} />
-          </dd>
-        </div>
-        <div>
-          <dt>{en ? 'In boss fights' : '首领战'}</dt>
-          <dd>
-            <Measure text={duration(boss.minutes, en)} />
-          </dd>
-        </div>
-      </dl>
-      <div className="nt-bar" aria-hidden="true">
-        {parts.map(({ key, percent }) => (
-          <i key={key} data-part={key} title={title(key)} style={{ flexGrow: percent }} />
-        ))}
-      </div>
-      <ul
-        className="nt-parts"
-        aria-label={en ? 'Time' : '时间'}
-        data-many={parts.length > 3 ? '' : undefined}
-      >
-        {parts.map(({ key, percent, minutes }) => (
-          <li key={key} data-part={key} title={title(key)} style={{ flexBasis: percent + '%' }}>
-            <span>
-              {name(key)} <b>{percent}%</b>
-            </span>
-            <small>{duration(minutes, en)}</small>
-          </li>
-        ))}
-      </ul>
+    <ul className="nt-key" aria-hidden="true">
+      {keys.map(([sample, name]) => (
+        <li key={name.en}>
+          {sample}
+          {en ? name.en : name.zh}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Time({
+  night,
+  en,
+  back,
+  open,
+  toggle,
+}: {
+  night: Night
+  en: boolean
+  back: Place
+  open: (from: Place) => Open
+  toggle: (f: Fight) => void
+}) {
+  const { idle, pulls, trash } = night
+  const resets = night.resets.length + night.emptyResets.length
+  // A single pull is the whole evening. There is nothing to put on a line of time.
+  const drawn = pulls.length > 0 && pulls.length + trash.length + resets > 1
+  if (!drawn && !resets) return null
+  const title = en ? 'Timeline' : '时间线'
+  return (
+    <section className="nt-card nt-time" aria-label={title}>
+      {drawn && (
+        <>
+          <header>
+            <h2>{title}</h2>
+            <ul className="nt-parts">
+              {night.parts
+                .filter((part) => part.percent)
+                .map(({ key, percent, minutes }) => (
+                  <li key={key} data-part={key}>
+                    {partNames[key][+en]} <b>{duration(minutes, en)}</b> {percent}%
+                  </li>
+                ))}
+            </ul>
+          </header>
+          <div className="nt-legend">
+            <Legend night={night} en={en} />
+            {idle && (
+              <p>
+                {en ? 'Longest break' : '最长脱战'} <b>{breakLength(idle, en)}</b> · {hours(idle)}
+                {idle.moved && <span>{en ? 'Raid change' : '换副本'}</span>}
+              </p>
+            )}
+          </div>
+          <NightLane night={night} en={en} marked={back === 'lane'} open={open('lane')} />
+        </>
+      )}
+      <Resets night={night} en={en} back={back} open={open('resets')} toggle={toggle} />
     </section>
   )
 }
 
-function Pulls({ pulls, en, open }: { pulls: NightPull[]; en: boolean; open: Open }) {
+function Pulls({ pulls, en, marked, open }: {
+  pulls: NightPull[]; en: boolean; marked: boolean; open: Open
+}) {
   const strip = useNavStrip<HTMLDivElement>('')
+  const [stop, rove] = useState<number>()
   return (
-    <div
-      {...strip}
-      className="nt-pulls"
-      role="toolbar"
-      aria-label={en ? 'Pulls' : '每次开怪'}
-      style={{ '--pulls': pulls.length } as CSSProperties}
-    >
-      {pulls.map(({ fight, reach }, i) => {
-        const { result } = fight
-        const { pull, zh } = outcomes[result as NightBoss['state']]
-        const known = result === 'kill' || !!reach
-        const label = [
-          en ? 'Pull ' + (i + 1) : '第 ' + (i + 1) + ' 次',
-          (en ? pull : zh) + (fight.inferred ? inferred(en) : ''),
-          fightLength(fight.duration, en),
-          ...(reach ? [progressNote(reach, en)] : []),
-        ].join(' · ')
+    <div {...strip} className="nt-pulls" role="toolbar" aria-label={en ? 'Pulls' : '每次开怪'}>
+      {pulls.map((pull, i) => {
+        const label = pullLabel(pull, i + 1, en)
         return (
           <button
-            key={fight.id}
-            data-pull={fight.id}
-            data-result={result}
+            key={pull.fight.id}
+            type="button"
+            data-pull={marked ? pull.fight.id : undefined}
             title={label}
             aria-label={label}
-            tabIndex={i === pulls.length - 1 ? 0 : -1}
-            onClick={() => open(fight.id)}
+            tabIndex={i === (stop ?? pulls.length - 1) ? 0 : -1}
+            onFocus={() => rove(i)}
+            onClick={() => open(pull.fight.id)}
           >
-            <i
-              data-unknown={known ? undefined : ''}
-              style={known ? { height: 100 * (reach ? 1 - reach.rest / reach.of : 1) + '%' } : undefined}
-            >
-              {result === 'kill' && <Check />}
-            </i>
+            <PullMark pull={pull} check />
           </button>
         )
       })}
@@ -282,439 +317,439 @@ function Pulls({ pulls, en, open }: { pulls: NightPull[]; en: boolean; open: Ope
   )
 }
 
-function BossLine({ row, en, open }: { row: NightBoss; en: boolean; open: Open }) {
-  const { pulls, state, best } = row
+const columns = [
+  ['首领', 'Boss'],
+  ['结果', 'Result'],
+  ['开怪', 'Pulls'],
+  ['最低', 'Lowest'],
+  ['最先倒在', 'First deaths'],
+  ['阵亡', 'Deaths'],
+  ['用时', 'Time'],
+]
+
+function BossLine({ row, en, marked, open }: {
+  row: NightBoss; en: boolean; marked: boolean; open: Open
+}) {
+  const { pulls, state, low, fall } = row
   const { Icon, zh, en: english } = outcomes[state]
   const last = pulls[pulls.length - 1].fight
   const kills = pulls.filter(({ fight }) => fight.result === 'kill')
   const guess = !!kills.length && kills.every(({ fight }) => fight.inferred)
-  return (
-    <li
-      className="nt-boss"
-      data-encounter={last.encounter}
-      data-state={state}
-      data-long={pulls.length > 3 ? '' : undefined}
-    >
-      <EnemyPortrait className="boss-image" fight={last} />
-      <div className="nt-who">
-        <button
-          className="nt-name"
-          title={en ? 'Open the last pull' : '打开最后一次'}
-          onClick={() => open(last.id)}
-        >
-          {bossLabel(row, en)}
-        </button>
-        <span className="nt-result">
-          <span>
-            <Icon />
-            {(en ? english : zh) + (guess ? inferred(en) : '')}
-          </span>
-          {(best || state !== 'kill') && (
-            <b>
-              {state === 'kill' && (en ? 'then ' : '之后')}
-              {best ? reachText(best.reach!, en) : (en ? 'lowest ' : '最低 ') + '—'}
-            </b>
-          )}
-        </span>
-      </div>
-      <span className="nt-count">
-        <Measure text={count(pulls.length, 'pull', en)} />
+  const missed = kills.length < pulls.length
+  const lowest = low && progressText({ ...low.reach!, closest: false }, en)
+  // Two figures speak about one pull, which need not be the last. They open that one.
+  const which = (pull: NightPull) => pullLabel(pull, pulls.indexOf(pull) + 1, en)
+  const cells = [
+    <span key="result" className="nt-result">
+      <Icon />
+      {guess ? (en ? 'Inferred kill' : zh + inferred(en)) : en ? english : zh}
+    </span>,
+    <div key="pulls" className="nt-tries">
+      <span>{en ? pulls.length : pulls.length + ' 次'}</span>
+      <Pulls pulls={pulls} en={en} marked={marked} open={open} />
+    </div>,
+    lowest ? (
+      <button key="low" type="button" className="nt-low" title={which(low)} onClick={() => open(low.fight.id)}>
+        <b>{lowest.value}</b>
+        {lowest.who && <small>{lowest.who}</small>}
+      </button>
+    ) : (
+      <span key="low" className="nt-low" data-none={missed ? undefined : ''}>
+        {missed ? (en ? 'Unknown' : '未知') : '—'}
       </span>
-      <Pulls pulls={pulls} en={en} open={open} />
-      <span className="nt-spent">{spent(row.seconds)}</span>
-    </li>
-  )
-}
-
-function Items({ items, en, limit }: { items: Map<number, number>; en: boolean; limit?: number }) {
-  const sorted = [...items].sort((a, b) => b[1] - a[1] || a[0] - b[0])
-  const visible = limit ? sorted.slice(0, limit) : sorted
-  const rest = sorted.length - visible.length
+    ),
+    fall ? (
+      <button key="fall" type="button" className="nt-fall" title={which(fall.pull)}
+        onClick={() => open(fall.pull.fight.id, fall.time)}>
+        {fall.hit && <AbilityIcon id={fall.hit.spellId} name={fall.hit.spell} kind="damage" size={18} />}
+        {fall.hit ? (
+          <span>
+            {abilityName(fall.hit.spell, fall.hit.spellId)} <small>{fall.hit.count + '/' + fall.size}</small>
+          </span>
+        ) : en ? 'No shared ability' : '无共同技能'}
+      </button>
+    ) : (
+      <span key="fall" className="nt-fall" data-none="">—</span>
+    ),
+    <span key="deaths" data-none={row.deaths ? undefined : ''}>{row.deaths}</span>,
+    <b key="time">{spent(row.seconds)}</b>,
+  ]
   return (
-    <ul className="nt-items">
-      {visible.map(([id, n]) => {
-        const label = supplyName(id, en)
-        return (
-          <li key={id} title={label + ' ×' + n}>
-            <AbilityIcon id={id} name={label} size={18} />
-            <span>{label}</span>
-            <b>×{n}</b>
-          </li>
-        )
-      })}
-      {rest > 0 && (
-        <li
-          className="nt-items-more"
-          title={sorted
-            .slice(visible.length)
-            .map(([id, n]) => supplyName(id, en) + ' ×' + n)
-            .join(en ? ', ' : '、')}
-        >
-          +{rest}
-        </li>
-      )}
-    </ul>
+    <tr className="nt-boss" data-encounter={last.encounter} data-state={state}>
+      <th scope="row">
+        <div>
+          <EnemyPortrait className="nt-face" fight={last} />
+          <button
+            type="button"
+            className="nt-name"
+            title={en ? 'Open the last pull' : '打开最后一次'}
+            onClick={() => open(last.id)}
+          >
+            {bossLabel(row, currentLocale())}
+          </button>
+        </div>
+      </th>
+      {cells.map((cell, i) => (
+        <td key={i}>
+          <small className="nt-label" aria-hidden="true">{columns[i + 1][+en]}</small>
+          {cell}
+        </td>
+      ))}
+    </tr>
   )
 }
 
-function pullName(f: { started: string; encounter: number; name: string }, en: boolean) {
-  const boss = encounterEntry(f.encounter)
-  return f.started.slice(11, 19) + ' · ' + (boss ? en ? boss.nameEn : boss.name : f.name)
+function Raid({ zone: { zone, wins, total, bosses }, en, marked, open }: {
+  zone: NightZone; en: boolean; marked: boolean; open: Open
+}) {
+  // The id of a fight holds the name of its log. With a space in it nothing is found by it.
+  const id = useId()
+  return (
+    <section className="nt-card nt-raid" aria-labelledby={id}>
+      <header>
+        <h2 id={id}>{zoneLabel(zone, currentLocale())}</h2>
+        <span>{total ? wins + ' / ' + total : en ? wins + ' killed' : '击杀 ' + wins}</span>
+      </header>
+      <table>
+        <thead>
+          <tr>
+            {columns.map((names) => (
+              <th key={names[1]} scope="col">{names[+en]}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {bosses.map((row) => (
+            <BossLine key={row.pulls[0].fight.id} row={row} en={en} marked={marked} open={open} />
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
 }
 
-function Resets({ night, en, open, toggle }: {
-  night: Night; en: boolean; open: Open; toggle: (key: string) => void
+function pullName(f: { started: string; encounter: number; name: string }) {
+  const boss = encounterEntry(f.encounter)
+  const name = wordsIn(currentLocale())(boss?.name ?? f.name, boss?.nameEn ?? f.name)
+  return f.started.slice(11, 19) + ' · ' + name
+}
+
+function Resets({ night, en, back, open, toggle }: {
+  night: Night; en: boolean; back: Place; open: Open; toggle: (f: Fight) => void
 }) {
   const { resets, emptyResets, pulls } = night
   if (!resets.length && !emptyResets.length) return null
   const excluded = resets.filter((f) => !pulls.includes(f)).length
   const labels = [
     resets.length && (en ? `Suspected resets · ${excluded} excluded` : `疑似重置 · 已排除 ${excluded} 次`),
-    emptyResets.length && (en ? count(emptyResets.length, 'instant reset', true) : `瞬间重置 ${emptyResets.length} 次`),
+    emptyResets.length && (en ? plural(emptyResets.length, 'instant reset') : `瞬间重置 ${emptyResets.length} 次`),
   ]
-  return <details className="nt-notes nt-resets">
-    <summary>{labels.filter(Boolean).join(' · ')}</summary>
+  return <details className="nt-fold nt-resets" open={back === 'resets' || !pulls.length}>
+    <summary><ChevronRight />{labels.filter(Boolean).join(' · ')}</summary>
     {resets.length > 0 && <p>{en
-      ? 'Short failed pulls with no recorded damage or deaths. Open the original report or count a pull in this summary.'
-      : '短时间内结束，未记录到有效伤害或死亡。可打开原战报核对，也可恢复计入今日总结。'}</p>}
+      ? 'Over within 15 seconds, without damage or deaths.'
+      : '不到 15 秒就结束，没有伤害也没有阵亡。'}</p>}
     <ul>
       {resets.map((f) => {
         const restored = pulls.includes(f)
         return <li key={f.id}>
-          <button className="nt-link" data-pull={restored ? undefined : f.id} onClick={() => open(f.id)}>
-            {pullName(f, en)} · {f.duration.toFixed(3)} {en ? 's' : '秒'}
+          <button className="nt-link" data-pull={back === 'resets' || !restored ? f.id : undefined} onClick={() => open(f.id)}>
+            {pullName(f)} · {f.duration.toFixed(3)} {en ? 's' : '秒'}
           </button>
-          <button className="nt-restore" onClick={() => toggle(resetKey(f))}>
+          <button className="nt-restore" onClick={() => toggle(f)}>
             {restored ? en ? 'Exclude again' : '撤销计入' : en ? 'Count this pull' : '恢复计入'}
           </button>
         </li>
       })}
       {emptyResets.map((f) => <li key={f.started + f.encounter}>
-        <span>{pullName(f, en)} · {Math.round(f.duration * 1000)} ms</span>
-        <span>{en ? 'No combat events' : '无战斗事件'}</span>
+        <span>{pullName(f)} · {Math.round(f.duration * 1000)} {en ? 'ms' : '毫秒'}</span>
+        <span>{en ? 'No combat events' : '没有战斗记录'}</span>
       </li>)}
     </ul>
   </details>
 }
 
-function KillNotes({
-  pulls,
-  stats,
-  scope,
-  en,
-  open,
-}: {
-  pulls: Night['pulls']
-  stats: KillStats
-  scope: 'kills' | 'all'
-  en: boolean
-  open: Open
+function KillNotes({ pulls, stats, en, open }: {
+  pulls: Fight[]; stats: KillStats; en: boolean; open: Open
 }) {
-  const { inferred, shared } = stats
-  if (!inferred && !shared.length) return null
+  const { shared } = stats
+  if (!stats.inferred && !shared.length) return null
   const labels = [
-    inferred && (en ? `${inferred} inferred` : `含 ${inferred} 场推定`),
+    stats.inferred && (en ? `${stats.inferred} inferred` : `含 ${stats.inferred} 场推定`),
     shared.length && (en ? 'Overlapping events counted once' : '重叠事件已去重'),
   ]
-  const link = (f: Night['pulls'][number]) =>
-    <button className="nt-link" onClick={() => open(f.id)}>{pullName(f, en)}</button>
-  const inferredPulls = pulls.filter(
-    (f) => f.inferred && (scope === 'all' ? f.result !== 'pack' : f.result === 'kill'),
-  )
-  return <details className="nt-notes nt-kill-notes">
-    <summary>{labels.filter(Boolean).join(' · ')}</summary>
+  const link = (f: Fight) =>
+    <button className="nt-link" onClick={() => open(f.id)}>{pullName(f)}</button>
+  return <details className="nt-fold">
+    <summary><ChevronRight />{labels.filter(Boolean).join(' · ')}</summary>
     <ul>
-      {inferredPulls.map((f) => <li key={f.id}>
+      {pulls.filter((f) => f.inferred).map((f) => <li key={f.id}>
         {link(f)}
-        <span>{en ? 'Inferred from boss deaths. No end marker.' : '缺少结束标记，根据首领死亡推定击杀。'}</span>
+        <span>{en ? 'No end marker. Inferred from boss deaths.' : '缺少结束标记，根据首领死亡推定击杀。'}</span>
       </li>)}
       {shared.map(({ first, second, damage, heal, shield, uses }) => <li key={first.id + second.id}>
-        <div>{link(first)} + {link(second)}</div>
+        {link(first)}
+        {link(second)}
         <span>{en
-          ? `Duplicates removed · Damage ${fmt(damage)} · Effective healing ${fmt(heal + (shield || 0))}`
-          : `已扣除重复 · 伤害 ${fmt(damage)} · 有效治疗 ${fmt(heal + (shield || 0))}`}
-          {uses > 0 && (en ? ` · Consumables ${uses}` : ` · 消耗品 ${uses} 次`)}
+          ? `Counted once: damage ${fmt(damage)}, healing ${fmt(heal + (shield || 0))}`
+          : `已扣除重复：伤害 ${fmt(damage)}，有效治疗 ${fmt(heal + (shield || 0))}`}
+          {uses > 0 && (en ? `, consumables ${uses}` : `，消耗品 ${uses} 次`)}
         </span>
       </li>)}
     </ul>
   </details>
 }
 
-type SortKey = 'name' | 'fights' | 'damage' | 'boss' | 'heal' | 'uses'
-const metricValue = (m: KillRow, key: 'damage' | 'boss' | 'heal' | 'uses') =>
-  key === 'heal' ? m.heal + m.shield : m[key]
-
-type Scope = 'kills' | 'all'
-function Kills({ night, hidden, en, open, activeScope, setScope }: {
-  night: Night; hidden: boolean; en: boolean; open: Open
-  activeScope: Scope; setScope: (scope: Scope) => void
-}) {
-  const hasKills = night.kills.count > 0
-  const stats = activeScope === 'kills' ? night.kills : night.allPulls
-  const [detail, select] = useState<SortKey>()
-  const [asc, setAsc] = useState(false)
-  const [query, setQuery] = useState('')
-  const [expanded, setExpanded] = useState<string>()
-  const healingTotal = stats.heal + stats.shield
-  const columns = [
-    ['damage', activeScope === 'kills' ? (en ? 'Damage in kills' : '击杀战总伤害') : (en ? 'Total damage' : '全部场次总伤害'), Swords],
-    ['boss', en ? 'To bosses only' : '其中对首领本体', Target],
-    ['heal', stats.shield ? (en ? 'Healing + shields' : '有效治疗（含盾）') : (en ? 'Effective healing' : '有效治疗'), HeartPulse],
-    ['uses', en ? 'Consumables used' : '消耗品使用次数', FlaskConical],
-  ] as const
-  const names = useMemo(() => playerNames(stats.members.map((m) => m.actor), hidden), [stats.members, hidden])
-  const rankKey = detail && detail !== 'name' && detail !== 'fights' ? detail : 'damage'
-  const filtered = useMemo(() => {
-    const q = query.trim()
-    return q
-      ? stats.members.filter((m) => memberMatches(names.get(m.actor.id) || '', q))
-      : stats.members
-  }, [stats.members, names, query])
-  const rows = useMemo(() => {
-    if (!detail) return []
-    const dir = asc ? 1 : -1
-    return [...filtered].sort((a, b) => {
-      if (detail === 'name')
-        return dir * (names.get(a.actor.id) || '').localeCompare(names.get(b.actor.id) || '')
-      if (detail === 'fights') return dir * (a.fights - b.fights) || b.damage - a.damage
-      return dir * (metricValue(a, detail) - metricValue(b, detail))
-    })
-  }, [filtered, detail, asc, names])
-  const top =
-    detail && detail !== 'name' && detail !== 'fights'
-      ? Math.max(0, ...filtered.map((m) => metricValue(m, detail)))
-      : 0
-  const pickSort = (key: SortKey) => {
-    if (detail === key) setAsc((v) => !v)
-    else {
-      select(key)
-      setAsc(key === 'name')
+/** What the figures include, for whoever asks. */
+function Rules({ scope, en }: { scope: Scope; en: boolean }) {
+  const [shown, show] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!shown) return
+    const leave = (e: Event) => {
+      if (!box.current?.contains(e.target as Node)) show(false)
     }
-  }
-  const prepSummary = (['flask', 'elixir', 'food'] as const).flatMap((kind, i) => {
-    const n = stats.prep.known[kind]
-    const label = (en ? ['Flask', 'Elixir', 'Food'] : ['合剂', '药剂', '食物'])[i]
-    return n ? [label + ' ' + Math.round(100 * stats.prep[kind] / n) + '%'] : []
-  })
-  const exportCsv = () => {
-    const list = detail ? rows : [...stats.members].sort((a, b) => b.damage - a.damage)
-    const header = en
-      ? ['Member', activeScope === 'kills' ? 'Kills' : 'Pulls', 'Damage', 'Boss damage', 'Effective healing', 'Shields', 'Healing + shields', 'Consumables', 'Flask pulls', 'Elixir pulls', 'Food pulls']
-      : ['成员', activeScope === 'kills' ? '击杀场次' : '参与场次', '总伤害', '首领本体', '有效治疗', '护盾吸收', '含盾总治疗', '战斗消耗品', '合剂场次', '药剂场次', '食物场次']
-    downloadCsv(
-      `ForeverLens-${night.date}-${activeScope}.csv`,
-      [
-        header,
-        ...list.map((m) => [
-          names.get(m.actor.id) || '',
-          m.fights,
-          m.damage,
-          m.boss,
-          m.heal,
-          m.shield,
-          m.heal + m.shield,
-          m.uses,
-          m.prep.flask,
-          m.prep.elixir,
-          m.prep.food,
-        ]),
-      ],
-    )
-  }
-  const cardValue = (key: 'damage' | 'boss' | 'heal' | 'uses') =>
-    key === 'heal' ? healingTotal : stats[key]
-  return <section className="nt-kills" aria-labelledby="nt-kill-heading">
-    <div className="nt-zone">
-      <h2 id="nt-kill-heading">
-        {activeScope === 'kills'
-          ? en ? 'Kill totals' : '击杀统计'
-          : en ? 'All boss pulls' : '全部首领战统计'}
-        <span>
-          {activeScope === 'kills'
-            ? en ? count(stats.count, 'kill', true) : stats.count + ' 场'
-            : en ? count(stats.count, 'pull', true) : stats.count + ' 场'}
-        </span>
-      </h2>
-      <div className="nt-scope-bar">
-        {hasKills && night.allPulls.count > night.kills.count && (
-          <div className="nt-scope" role="group" aria-label={en ? 'Summary scope' : '统计口径'}>
-            <button
-              type="button"
-              aria-pressed={activeScope === 'kills'}
-              onClick={() => setScope('kills')}
-            >
-              {en ? `Kills (${night.kills.count})` : `仅击杀 (${night.kills.count})`}
-            </button>
-            <button
-              type="button"
-              aria-pressed={activeScope === 'all'}
-              onClick={() => setScope('all')}
-            >
-              {en ? `All pulls (${night.allPulls.count})` : `全部场次 (${night.allPulls.count})`}
-            </button>
-          </div>
-        )}
-        <button className="nt-more" aria-expanded={!!detail} onClick={() => select(detail ? undefined : 'damage')}>
-          {detail ? en ? 'Collapse' : '收起明细' : en ? 'View members' : '查看成员'}
-          <ChevronRight size={15} />
-        </button>
-      </div>
-    </div>
-    <div className="nt-measures">
-      {columns.map(([key, label, Icon]) => <button key={key} aria-pressed={detail === key}
-        onClick={() => {
-          if (detail === key) select(undefined)
-          else { select(key); setAsc(false) }
-        }}>
-        <span><Icon size={16} />{label}</span>
-        <b>{fmt(cardValue(key))}</b>
-        {key === 'heal' && stats.shield > 0 && (
-          <small className="nt-sub">
-            {en ? `Incl. ${fmt(stats.shield)} shields` : `含护盾 ${fmt(stats.shield)}`}
-          </small>
-        )}
-        {key === 'uses' && prepSummary.length > 0 && (
-          <small className="nt-sub">
-            {en ? 'Pre-pull · ' : '战前覆盖 · '}{prepSummary.join(' · ')}
-          </small>
-        )}
-      </button>)}
-    </div>
-    {detail && <div className="nt-detail">
-      <div className="nt-detail-bar">
-        <label className="nt-find">
-          <Search size={14} />
-          <input
-            type="search"
-            value={query}
-            placeholder={en ? 'Filter members…' : '搜索成员…'}
-            aria-label={en ? 'Filter members' : '搜索成员'}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        <span className="grow" />
-        <button type="button" className="nt-csv" onClick={exportCsv}>
-          <Download size={14} />
-          {en ? 'Export CSV' : '导出 CSV'}
-        </button>
-      </div>
-      {(stats.items.size > 0 || stats.prep.items.size > 0) && (
-        <details className="nt-items-fold" open={detail === 'uses'}>
-          <summary>
-            {en
-              ? `Item breakdown · ${stats.items.size} in-combat · ${stats.prep.items.size} pre-pull`
-              : `消耗品与战前汇总 · 战中 ${stats.items.size} 种 · 战前合剂/药剂/食物 ${stats.prep.items.size} 种`}
-          </summary>
-          {stats.items.size > 0 && (
-            <div className="nt-items-group">
-              <h4>{en ? 'In-combat consumables' : '战斗中使用'}</h4>
-              <Items items={stats.items} en={en} />
-            </div>
-          )}
-          {stats.prep.items.size > 0 && (
-            <div className="nt-items-group">
-              <h4>{en ? 'Pre-pull flasks, elixirs & food (player-pulls)' : '战前合剂 / 药剂 / 食物（按人次场数）'}</h4>
-              <Items items={stats.prep.items} en={en} />
-            </div>
-          )}
-        </details>
+    document.addEventListener('pointerdown', leave)
+    document.addEventListener('focusin', leave)
+    return () => {
+      document.removeEventListener('pointerdown', leave)
+      document.removeEventListener('focusin', leave)
+    }
+  }, [shown])
+  const rules = [
+    scope === 'kills'
+      ? en ? 'Kills only, no trash and no failed pulls.' : '只算击杀的首领战，不含小怪和未击杀的场次。'
+      : en ? 'Every boss pull, no trash and no excluded resets.' : '算全部首领战，不含小怪和已排除的重置。',
+    en ? 'Healing includes shields, as in the overview of a fight.' : '治疗含护盾吸收，与单场总览一致。',
+    en ? 'Consumables used in combat, without gear effects.' : '消耗品只算战斗中用掉的，不含装备主动效果。',
+    en
+      ? 'Prep covers only pulls with a snapshot of the member.'
+      : '战前覆盖只算有开战快照的人次。',
+  ]
+  return (
+    <div className="nt-rules" ref={box} onKeyDown={(e) => e.key === 'Escape' && show(false)}>
+      <button type="button" aria-expanded={shown} onClick={() => show(!shown)}>
+        <Info />
+        {en ? 'What counts' : '统计口径'}
+      </button>
+      {shown && (
+        <div role="note">
+          {rules.map((rule) => <p key={rule}>{rule}</p>)}
+        </div>
       )}
-      <div className="nt-scroll">
-        <table>
-          <thead><tr>
-            <th scope="col" aria-sort={detail === 'name' ? (asc ? 'ascending' : 'descending') : undefined}>
-              <button onClick={() => pickSort('name')}>
-                {en ? 'Member' : '成员'}{detail === 'name' && (asc ? ' ↑' : ' ↓')}
-              </button>
-            </th>
-            <th scope="col" aria-sort={detail === 'fights' ? (asc ? 'ascending' : 'descending') : undefined}>
-              <button onClick={() => pickSort('fights')}>
-                {activeScope === 'kills' ? (en ? 'Kills' : '场次') : (en ? 'Pulls' : '场次')}
-                {detail === 'fights' && (asc ? ' ↑' : ' ↓')}
-              </button>
-            </th>
-            {columns.map(([key, label]) => <th key={key} scope="col" aria-sort={key === detail ? (asc ? 'ascending' : 'descending') : undefined}>
-              <button onClick={() => pickSort(key)}>{label}{key === detail && (asc ? ' ↑' : ' ↓')}</button>
-            </th>)}
-          </tr></thead>
-          <tbody>{rows.map((m) => {
-            const icon = classIcon(m.actor.spec)
-            const who = names.get(m.actor.id) || ''
-            const openRow = expanded === m.actor.id
-            const healTip = m.shield > 0
-              ? (en
-                  ? `Effective healing ${fmt(m.heal)} + Shields ${fmt(m.shield)}`
-                  : `有效治疗 ${fmt(m.heal)} + 护盾 ${fmt(m.shield)}`)
-              : undefined
-            const prepBadges = [
-              m.prep.flask > 0 && (en ? 'Flask ' : '合剂 ') + m.prep.flask + '/' + m.prep.known.flask,
-              m.prep.elixir > 0 && (en ? 'Elixir ' : '药剂 ') + m.prep.elixir + '/' + m.prep.known.elixir,
-              m.prep.food > 0 && (en ? 'Food ' : '食物 ') + m.prep.food + '/' + m.prep.known.food,
-            ].filter(Boolean) as string[]
-            return <tr key={m.actor.id}>
-              <th scope="row">
-                <span className="nt-person" style={{ color: nameColor(m.actor) }} title={who}>
-                  {icon && <img className="nt-class" src={icon} alt="" />}
-                  <span data-raw="name">{who}</span>
-                </span>
-                {detail === 'uses' && prepBadges.length > 0 && (
-                  <div className="nt-prep-tags">
-                    {prepBadges.map((b) => <span key={b}>{b}</span>)}
-                  </div>
-                )}
-              </th>
-              <td>{m.fights}</td>
-              {columns.map(([key]) => {
-                const value = metricValue(m, key)
-                return <td
-                  key={key}
-                  className={key === rankKey && detail === key ? 'nt-ranked' : ''}
-                  title={key === 'heal' ? healTip : undefined}
-                >
-                  {key === detail && !!top && <i aria-hidden="true" style={{ width: (100 * value) / top + '%' }} />}
-                  {key === 'uses' && m.uses > 0 ? (
-                    <div className="nt-use-cell">
-                      <button
-                        type="button"
-                        className="nt-use-toggle"
-                        aria-expanded={openRow}
-                        onClick={() => setExpanded(openRow ? undefined : m.actor.id)}
-                      >
-                        {fmt(value)}
-                      </button>
-                      {openRow ? (
-                        <Items items={m.items} en={en} />
-                      ) : (
-                        detail === 'uses' && <Items items={m.items} en={en} limit={3} />
-                      )}
-                    </div>
-                  ) : fmt(value)}
-                </td>
-              })}
-            </tr>
-          })}</tbody>
-        </table>
-      </div>
-    </div>}
-    <p>{activeScope === 'kills'
-      ? (en
-          ? 'Kills only. Excludes trash pulls and wipes. Healing includes shields (matching fight overview). In-combat consumables exclude active gear; pre-pull flasks, elixirs and food are shown separately.'
-          : '仅统计击杀场次，不含独立小怪与未击杀场次。治疗含护盾吸收（与单场总览一致）；战斗消耗品不含装备主动效果，战前合剂/药剂/食物单独统计。')
-      : (en
-          ? 'Includes all counted boss pulls (kills and wipes), excluding trash and excluded resets. Healing includes shields. Overlapping events are counted once.'
-          : '包含本晚全部有效首领战（含未击杀与击杀），不含独立小怪与已排除重置。治疗含护盾吸收，重叠事件自动去重。')}
-    </p>
-    <KillNotes pulls={night.pulls} stats={stats} scope={activeScope} en={en} open={open} />
+    </div>
+  )
+}
+
+const figureIcons: Record<Figure, typeof Swords> = {
+  damage: Swords, boss: Target, heal: HeartPulse, uses: FlaskConical,
+}
+const figures = Object.keys(figureIcons) as Figure[]
+
+function Totals({ night, group, scope, figure, more, en, open, pick, setScope, press }: {
+  night: Night; group: NightGroup; scope: Scope
+  /** Of the open table of members. */
+  figure?: Figure
+  more: React.RefObject<HTMLButtonElement | null>
+  en: boolean; open: Open; pick: (group: NightGroup) => void
+  setScope: (scope: Scope) => void; press: (figure?: Figure) => void
+}) {
+  const { groups } = night
+  const stats = group[scope]
+  const names = figureNames(scope, stats)
+  const known = prepKinds.map((kind) => {
+    const [n, of] = [stats.prep[kind], stats.prep.known[kind]]
+    return { name: prepNames[kind][+en], share: of ? Math.round((100 * n) / of) + '%' : '—', n, of }
+  })
+  const below: Partial<Record<Figure, { text?: React.ReactNode; title?: string }>> = {
+    boss: stats.guessed ? { title: guessNote(en) } : undefined,
+    heal: stats.shield
+      ? { text: (en ? 'Shields ' : '含护盾 ') + fmt(stats.shield) }
+      : undefined,
+    uses: {
+      text: <>
+        {en ? 'Prep' : '战前覆盖'}
+        {known.map(({ name, share }) => <Fragment key={name}> · <span>{name} {share}</span></Fragment>)}
+      </>,
+      title: known.map(({ name, n, of }) => name + ' ' + n + '/' + of).join(' · '),
+    },
+  }
+  return <section className="nt-card nt-totals" aria-labelledby="nt-totals">
+    <header>
+      <h2 id="nt-totals">{scope === 'kills'
+        ? en ? 'Kill totals' : '击杀统计'
+        : en ? 'All boss pulls' : '全部首领战统计'}</h2>
+      <span>{en ? plural(stats.count, scope === 'kills' ? 'kill' : 'pull') : stats.count + ' 场'}</span>
+      <button ref={more} type="button" className="nt-more" aria-expanded={!!figure}
+        aria-controls="nt-members" onClick={() => press(figure ? undefined : 'damage')}>
+        {figure ? en ? 'Hide members' : '收起明细' : en ? 'Members' : '查看成员'}
+        <ChevronDown />
+      </button>
+    </header>
+    {groups.length > 1 && <label className="nt-group">
+      <select
+        aria-label={en ? 'Raid and group' : '副本和团队'}
+        value={groups.indexOf(group)}
+        onChange={(e) => pick(groups[Number(e.target.value)])}
+      >
+        {groups.map((g, i) => {
+          const size = g.all.members.length
+          return <option key={g.from} value={i}>
+            {groupLabel(g, groups, currentLocale()) + ' · ' + (en ? plural(size, 'player') : size + ' 人')}
+          </option>
+        })}
+      </select>
+      <ChevronDown />
+    </label>}
+    {group.kills.count > 0 && group.all.count > group.kills.count &&
+      <div className="nt-scope" role="group" aria-label={en ? 'Which pulls count' : '统计范围'}>
+        {([['kills', en ? 'Kills' : '仅击杀'], ['all', en ? 'All pulls' : '全部场次']] as const).map(([key, name]) =>
+          <button key={key} type="button" aria-pressed={scope === key} onClick={() => setScope(key)}>
+            {name} ({group[key].count})
+          </button>)}
+      </div>}
+    <div className="nt-figures">
+      {figures.map((key) => {
+        const Icon = figureIcons[key]
+        const { text, title } = below[key] ?? {}
+        return <button key={key} type="button" data-figure={key} aria-pressed={figure === key}
+          title={title} onClick={() => press(figure === key ? undefined : key)}>
+          <Icon />
+          <span>{names[key][+en]}</span>
+          <b>{figureText(stats, stats, key)}</b>
+          {text && <small>{text}</small>}
+        </button>
+      })}
+    </div>
+    <footer>
+      <KillNotes key={group.from} pulls={group.pulls} stats={stats} en={en} open={open} />
+      <Rules scope={scope} en={en} />
+    </footer>
   </section>
 }
 
-const restoredKey = 'foreverlens.countedPulls'
-function readRestored() {
-  try {
-    const value = JSON.parse(localStorage.getItem(restoredKey) || '[]')
-    if (Array.isArray(value)) return new Set<string>(value.filter((s) => typeof s === 'string'))
-  } catch { /* Storage may be disabled for an offline report. */ }
-  return new Set<string>()
+function Causes({ night, en }: { night: Night; en: boolean }) {
+  const { deaths, causes, others } = night
+  const rows: (NightCause | null)[] = others.count ? [...causes, null] : causes
+  const most = Math.max(others.count, ...causes.map((c) => c.count))
+  // As high as the totals beside it.
+  const lines = rows.length > 4 ? Math.ceil(rows.length / 2) : rows.length
+  return (
+    <section className="nt-card nt-causes" aria-labelledby="nt-causes">
+      <header>
+        <h2 id="nt-causes">{en ? 'Causes of death' : '死因'}</h2>
+        <span>{en ? 'All pulls' : '全部场次'}</span>
+        <small>{en ? plural(deaths.count, 'death') : `阵亡 ${deaths.count} 次`}</small>
+      </header>
+      {deaths.late > 0 && (
+        <p title={en ? 'Late wipe: half of the group already lay dead' : '收尾阶段：半数队员已经倒下'}>
+          <span>
+            <i />
+            {en ? 'Before' : '收尾前'} <b>{deaths.count - deaths.late}</b>
+          </span>
+          <span data-late>
+            <i />
+            {en ? 'Late wipe' : '收尾阶段'} <b>{deaths.late}</b>
+          </span>
+        </p>
+      )}
+      <ol style={{ '--rows': rows.length, '--lines': lines } as CSSProperties}>
+        {rows.map((cause) => {
+          const { count: all, late } = cause ?? others
+          return (
+            <li key={cause?.spell ?? 'others'} data-others={cause ? undefined : ''}>
+              {cause ? (
+                <AbilityIcon id={cause.spellId} name={cause.spell} kind="damage" size={26} />
+              ) : (
+                <Ellipsis />
+              )}
+              <span>{cause ? abilityName(cause.spell, cause.spellId) : en ? 'Other' : '其他'}</span>
+              <b>{all}</b>
+              <div aria-hidden="true">
+                <i style={{ width: (100 * (all - late)) / most + '%' }} />
+                <i data-late style={{ width: (100 * late) / most + '%' }} />
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+/** Where the totals and the causes of death stand: beside the tables when these are about as tall,
+ * and under them when they are shorter. Beside very long tables they follow the page. */
+function sideOf({ zones, groups, causes, others }: Night) {
+  const line = (b: NightBoss) => 12 + 28 * Math.ceil(b.pulls.length / 12)
+  const tables = zones.reduce((sum, z) => sum + 80 + z.bosses.reduce((n, b) => n + line(b), 0), -12)
+  const rows = causes.length + Number(others.count > 0)
+  const side = 330 + (groups.length > 1 ? 36 : 0) + (rows && 88 + 38 * rows)
+  if (tables < side) return 'under'
+  return tables > side + 38 * rows ? 'follow' : 'beside'
+}
+
+/** Everything about one evening. Another evening starts over. */
+function Evening({ night, hidden, en, scope, setScope, kept, keep, open, toggle }: {
+  night: Night; hidden: boolean; en: boolean
+  scope: Scope; setScope: (scope: Scope) => void
+  kept?: NightView; keep: (view: NightView) => void
+  open: Open; toggle: (f: Fight) => void
+}) {
+  const [back] = useState(place)
+  const from = (where: Place): Open => (id, death) => {
+    place = where
+    keep({ from: night.from, scope, group: chosen, figure: detail?.figure })
+    open(id, death)
+  }
+  const { groups } = night
+  const [chosen, pick] = useState(kept?.group)
+  const main = [...groups].sort(
+    (a, b) => b.kills.count - a.kills.count || b.all.count - a.all.count)[0]
+  const group = groups.find((g) => g.from === chosen) ?? main
+  const shown = group?.kills.count ? scope : 'all'
+  // Each press on a figure leads to the table of members, also when it is open already. One that
+  // was open before has no press yet and leaves the page where it is.
+  const [detail, show] = useState<{ figure: Figure; press: number } | undefined>(
+    kept?.figure && { figure: kept.figure, press: 0 },
+  )
+  const more = useRef<HTMLButtonElement>(null)
+  const press = (figure?: Figure) =>
+    show((last) => figure && { figure, press: (last?.press ?? 0) + 1 })
+  return (
+    <>
+      <Time night={night} en={en} back={back} open={from} toggle={toggle} />
+      {group && (
+        <div className="nt-body" data-side={sideOf(night)}>
+          <div className="nt-raids">
+            {night.zones.map((zone) => (
+              <Raid key={zone.zone} zone={zone} en={en} marked={back !== 'lane'} open={from('table')} />
+            ))}
+          </div>
+          <div className="nt-side">
+            <Totals night={night} group={group} scope={shown} figure={detail?.figure} more={more}
+              en={en} open={from('table')} pick={(g) => pick(g.from)} setScope={setScope} press={press} />
+            {night.causes.length > 0 && <Causes night={night} en={en} />}
+          </div>
+        </div>
+      )}
+      {group && detail && (
+        <NightMembers
+          night={night}
+          group={group}
+          scope={shown}
+          figure={detail.figure}
+          press={detail.press}
+          hidden={hidden}
+          en={en}
+          choose={(figure) => show({ ...detail, figure })}
+          close={() => {
+            show(undefined)
+            more.current?.focus()
+          }}
+        />
+      )}
+    </>
+  )
 }
 
 export function NightPage({
@@ -724,7 +759,10 @@ export function NightPage({
   en,
   chosen,
   choose,
+  view,
   open,
+  saved,
+  fetch,
 }: {
   hidden: boolean
   books: Book[]
@@ -732,87 +770,64 @@ export function NightPage({
   en: boolean
   chosen?: NightChoice
   choose: (night: NightChoice) => void
+  view: { current?: NightView }
   open: Open
+  /** Evenings of the archive with a log that is not open, newest first. */
+  saved: SavedEvening[]
+  /** Opens these logs and returns everything that is open then. */
+  fetch: (files: string[]) => Promise<Book[]>
 }) {
-  const [restored, setRestored] = useState(readRestored)
-  const [selection, setSelection] = useState<{ from: number; scope: Scope }>()
-  const toggle = (key: string) => {
-    const next = new Set(restored)
-    if (!next.delete(key)) next.add(key)
-    setRestored(next)
-    try { localStorage.setItem(restoredKey, JSON.stringify([...next])) } catch { /* Session only. */ }
-  }
-  const evenings = useMemo(() => nights(books, restored), [books, restored])
+  const [choices, setChoices] = useState(readChoices)
+  const [kept, forget] = useState(view.current)
+  const [selection, setSelection] = useState<{ from: number; scope: Scope } | undefined>(kept)
+  const [busy, setBusy] = useState(false)
+  const evenings = useMemo(() => nights(books, choices), [books, choices])
   const latest = evenings[0]?.from
   const time = chosen && chosen.latest >= latest ? moment(chosen.started) : NaN
   const at = Math.max(0, evenings.findIndex((n) => time >= n.from && time <= n.to))
   const night = useMemo(() => evenings[at] && nightReport(evenings[at]), [evenings, at])
   if (!night) return <p className="nt-none">{en ? 'No boss pulls yet' : '还没有首领战记录'}</p>
-  const scope = !night.kills.count ? 'all' : selection?.from === night.from ? selection.scope : 'kills'
-  const turn = (step: number) => {
-    const next = evenings[at + step]
-    return next && (() => choose({ started: (next.pulls[0] ?? next.resets[0]).started, latest }))
+  const scope = selection?.from === night.from ? selection.scope : 'kills'
+  const show = (next: (typeof evenings)[number], latest: number) => {
+    forget(undefined)
+    choose({ started: (next.pulls[0] ?? next.resets[0]).started, latest })
   }
-  const most = night.causes[0]?.count
+  /** The next evening on that side. One of the archive is opened first. */
+  const turn = (step: 1 | -1) => {
+    const next = evenings[at + step]
+    const beside = (time: number) => (step > 0 ? time < night.from : time > night.to)
+    // The next one itself may miss one of its logs.
+    const nearer = (time: number) => !next || (step > 0 ? time >= next.from : time <= next.to)
+    const between = saved.filter((s) => beside(moment(s.started)) && nearer(moment(s.started)))
+    const stored = between.at(step > 0 ? 0 : -1)
+    if (!stored) return next && (() => show(next, latest))
+    return async () => {
+      setBusy(true)
+      const all = nights(await fetch(stored.files), choices)
+      setBusy(false)
+      // One log can hold more than one evening.
+      const opened = all
+        .filter((n) => [...n.pulls, ...n.resets].some((f) => stored.files.includes(f.file)))
+        .at(step > 0 ? 0 : -1)
+      if (opened) show(opened, all[0].from)
+    }
+  }
+  const text = nightText(night, currentLocale(), night.groups.some((g) => g.kills.count) ? scope : 'all')
   return (
     <div className="nt">
-      <Head
+      <Head night={night} text={text} demo={demo} en={en} older={turn(1)} newer={turn(-1)} busy={busy} />
+      <Evening
+        key={night.from}
         night={night}
-        text={nightText(night, currentLocale(), scope)}
-        demo={demo}
+        hidden={hidden}
         en={en}
-        older={turn(1)}
-        newer={turn(-1)}
+        scope={scope}
+        setScope={(scope) => setSelection({ from: night.from, scope })}
+        kept={kept?.from === night.from ? kept : undefined}
+        keep={(now) => (view.current = now)}
+        open={open}
+        toggle={(f) => setChoices(changeSides(f, choices))}
       />
-      <Totals night={night} en={en} />
-      <Resets key={'resets' + night.from} night={night} en={en} open={open} toggle={toggle} />
-      {night.allPulls.count > 0 && <Kills key={night.from} night={night} hidden={hidden} en={en} open={open}
-        activeScope={scope} setScope={(scope) => setSelection({ from: night.from, scope })} />}
-      <div className="nt-body">
-        <section className="nt-bosses" aria-label={en ? 'Bosses' : '首领'}>
-          {night.zones.map(({ zone, wins, total, bosses }) => (
-            <div key={zone}>
-              <div className="nt-zone">
-                <h2>
-                  {zoneLabel(zone, en)}
-                  {night.zones.length > 1 && (
-                    <span>{total ? wins + ' / ' + total : en ? wins + ' killed' : '击杀 ' + wins}</span>
-                  )}
-                </h2>
-                <small>{en ? 'Time' : '用时'}</small>
-              </div>
-              <ul>
-                {bosses.map((row) => (
-                  <BossLine key={row.pulls[0].fight.id} row={row} en={en} open={open} />
-                ))}
-              </ul>
-            </div>
-          ))}
-        </section>
-        {!!most && (
-          <section className="nt-causes" aria-labelledby="nt-causes">
-            <div className="nt-zone">
-              <h2 id="nt-causes">{en ? 'Causes of death' : '死因'}</h2>
-              <small>
-                {en ? '' : '阵亡 '}
-                {count(night.deaths, 'death', en)}
-              </small>
-            </div>
-            <ol>
-              {night.causes.map(({ spell, spellId, count: deaths }) => (
-                <li key={spell}>
-                  <AbilityIcon id={spellId} name={spell} kind="damage" size={30} />
-                  <span>{abilityName(spell, spellId)}</span>
-                  <b>{deaths}</b>
-                  <div aria-hidden="true">
-                    <i style={{ width: (100 * deaths) / most + '%' }} />
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
-      </div>
     </div>
   )
 }

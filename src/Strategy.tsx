@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   ClipboardCheck,
   ClipboardCopy,
   Cross,
@@ -92,62 +93,70 @@ const brands: Record<string, string> = {
   'www.x1x.tw': 'X1X',
   'wowforever.go-huu.com': 'Go-Huu',
 }
+const foldKey = 'foreverlens.foldedGuide'
+function folded() {
+  try {
+    return localStorage.getItem(foldKey) === '1'
+  } catch {
+    return false
+  }
+}
 /**
- * The boss's alerts on the overview page, one line until opened. Reviewing a pull and
- * reading what the fight asks for should not need a trip to the journal.
+ * What to watch on this boss, beside the ranking. Reviewing a pull and reading what the fight
+ * asks for should not need a trip to the journal. Folded away it stays folded.
  */
-export function GuideStrip({ f, journal }: { f: Fight; journal: (zone?: string) => void }) {
+export function GuideCard({ f, journal }: { f: Fight; journal: (zone?: string) => void }) {
   const en = language()
-  const [open, show] = useState(false)
+  const [open, show] = useState(() => !folded())
   const entry = f.result === 'pack' ? undefined : identifyBoss(f)
   const a = f.result === 'pack' ? undefined : guideFor(entry?.encounter ?? f.encounter)
   if (!useModules().guide || !a) return null
   const alerts = a.alerts || []
-  const opening = alerts[0]?.[+en] || a.dps[+en]
+  const title = alerts.length ? (en ? 'Watch out' : '特别注意') : en ? 'Quick strategy' : '简明攻略'
+  const label = open ? (en ? 'Fold: ' : '收起') + title : (en ? 'Unfold: ' : '展开') + title
+  function fold() {
+    show(!open)
+    try {
+      localStorage.setItem(foldKey, open ? '1' : '0')
+    } catch {
+      /* A restricted browser forgets it with the page. */
+    }
+  }
   return (
-    <section className={'gs' + (open ? ' gs-open' : '')}>
-      <button className="gs-head" aria-expanded={open} onClick={() => show(!open)}>
+    <section className={'guide-card' + (alerts.length ? ' of-alerts' : '')}>
+      <header>
         {alerts.length ? <TriangleAlert /> : <BookOpenText />}
-        <b>
-          {alerts.length ? (en ? 'Watch out' : '特别注意') : en ? 'Quick strategy' : '简明攻略'}
-        </b>
-        <span data-raw="guide">{open ? (en ? 'Before the pull' : '开怪前速览') : opening}</span>
-        {alerts.length > 1 && !open && (
+        <h2>{title}</h2>
+        {alerts.length > 1 && (
           <small>{en ? alerts.length + ' notes' : '共 ' + alerts.length + ' 条'}</small>
         )}
-        <ChevronDown />
-      </button>
-      {open && (
-        <div className="gs-body">
-          {alerts.length ? (
-            <ol>
-              {alerts.map((x) => (
-                <li key={x[0]} data-raw="guide">
-                  {x[+en]}
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <ul>
-              {roles.map((k) => (
-                <li key={k} data-raw="guide">
-                  {roleNames[currentLocale()][k]} · {a[k][+en]}
-                </li>
-              ))}
-            </ul>
-          )}
-          <button className="gs-more" onClick={() => journal(entry?.zone)}>
-            {a.mechanics?.length
-              ? en
-                ? 'View roles, abilities and phases'
-                : '查看职责、技能与阶段打法'
-              : en
-                ? 'View role tips in the journal'
-                : '前往图鉴查看职责分工'}
-            <ChevronRight />
-          </button>
-        </div>
-      )}
+        <button className="to-journal" onClick={() => journal(entry?.zone)}>
+          首领图鉴
+          <ChevronRight />
+        </button>
+        <button className="fold" aria-expanded={open} aria-label={label} title={label} onClick={fold}>
+          {open ? <ChevronUp /> : <ChevronDown />}
+        </button>
+      </header>
+      {open &&
+        (alerts.length ? (
+          <ol>
+            {alerts.map((x) => (
+              <li key={x[0]} data-raw="guide">
+                {x[+en]}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <ul>
+            {roles.map((k) => (
+              <li key={k}>
+                <b>{roleNames[currentLocale()][k]}</b>
+                <span data-raw="guide">{a[k][+en]}</span>
+              </li>
+            ))}
+          </ul>
+        ))}
     </section>
   )
 }

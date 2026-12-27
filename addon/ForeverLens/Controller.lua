@@ -2,13 +2,11 @@ local addon, F = ...
 if not F.active then return end
 local T, events = F.T, CreateFrame("Frame")
 local epoch, debounce, ready = 0, false, false
-local priorOwner
 local function init()
     if ready then return end
     ready = true
-    ForeverLensDB = F.setup(ForeverLensDB)
-    priorOwner=F.db.startedBeforeReload==true
-    F.db.startedBeforeReload=nil
+    ForeverLensDB = F.setup(ForeverLensDB, ForeverLensAccount)
+    ForeverLensAccount = F.account
     F.minimap()
 end
 
@@ -24,8 +22,10 @@ local function afterCombat()
     local function reread()
         if token ~= epoch or not ready or F.locked() then return end
         if F.iconPending then F.minimap() end
+        F.preload()
         F.syncLog(false,true)
         F.refresh(true, true)
+        F.readListed()
     end
     C_Timer.After(.45,reread)
     C_Timer.After(2,reread)
@@ -73,8 +73,13 @@ local function changed()
     debounce = true
     C_Timer.After(.65,function()
         debounce = false
-        if ready and not F.locked() then F.refresh(true, true) end
+        if ready and not F.locked() and F.refresh(true, true, true) then changed() end
     end)
+end
+-- What a guide or a loot table is asked for happens here, often in the middle of a fight.
+local function arrive()
+    F.checkInstance()
+    if F.zone() then F.preload("guide", "loot") end
 end
 events:SetScript("OnEvent",function(_, event, ...)
     if event == "ADDON_LOADED" then
@@ -85,6 +90,13 @@ events:SetScript("OnEvent",function(_, event, ...)
     end
     if event == "PLAYER_LOGIN" then
         init()
+        F.checkSlash()
+        -- Somebody who has just installed this would not know how to open it.
+        if not F.account.seen and not F.account.settings and F.db.notify then
+            F.say(F.slash == "/fl" and T("输入 /fl 或 /flens 打开。","Type /fl or /flens to open it.")
+                or T("输入 /flens 打开。","Type /flens to open it."))
+        end
+        C_Timer.After(5, function() F.checkSlash(true) end)
         F.minimap()
         F.checkInstance()
         return
@@ -106,14 +118,8 @@ events:SetScript("OnEvent",function(_, event, ...)
         if not F.inCombat then F.fought = F.fought or GetTime() end
         if F.encounter and not F.underway() then F.encounter = nil; F.personalMana.cancel() end
         F.personalMana.prepare()
-        -- A UI reload can preserve the running client log but recreates
-        -- this Lua state. Never inherit ownership across a fresh login.
-        if priorOwner and F.plain(reloading)==true and F.logging()~=false and not F.ownLog then
-            F.ownLog=true
-            F.syncLog(false)
-        end
-        priorOwner=nil
-        F.checkInstance()
+        F.adoptLog(F.plain(fresh)==true, F.plain(reloading)==true)
+        arrive()
         F.markSegments()
         if not F.locked() then F.refresh(false,true) end
         afterCombat()
@@ -124,13 +130,13 @@ events:SetScript("OnEvent",function(_, event, ...)
         F.leaving = nil
     elseif event == "PLAYER_LOGOUT" then
         F.personalMana.cancel()
+        F.remember()
         F.endLog()
-        F.db.startedBeforeReload=F.ownLog and F.logging()~=false or nil
     elseif event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then
         F.position()
         F.draw()
     elseif event == "ZONE_CHANGED_NEW_AREA" or event == "LOADING_SCREEN_DISABLED" then
-        F.checkInstance()
+        arrive()
         afterCombat()
     elseif event == "PLAYER_REGEN_DISABLED" then
         epoch = epoch + 1
@@ -159,12 +165,15 @@ events:SetScript("OnEvent",function(_, event, ...)
         F.resetSessions()
         F.draw()
         afterCombat()
+    elseif event == "CHAT_LOGGING_CHANGED" then
+        F.logSwitched()
     elseif event == "ADDON_RESTRICTION_STATE_CHANGED" then
         -- Do not query restrictions in the event callback itself.
         C_Timer.After(.15,function()
             if not F.locked() then
                 if F.iconPending then F.minimap() end
                 F.syncLog(false,true)
+                F.draw()
                 changed()
             end
         end)
@@ -177,80 +186,72 @@ for _, name in ipairs({
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "ENCOUNTER_START","ENCOUNTER_END",
     "DAMAGE_METER_COMBAT_SESSION_UPDATED", "DAMAGE_METER_CURRENT_SESSION_UPDATED",
     "DAMAGE_METER_RESET", "ADDON_RESTRICTION_STATE_CHANGED",
-    "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED",
+    "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED", "CHAT_LOGGING_CHANGED",
 }) do
     pcall(events.RegisterEvent,events,name)
 end
 
-SLASH_FOREVERLENS1 = "/fl"
-SLASH_FOREVERLENS2 = "/foreverlens"
--- At least seven other addons for this client also use /fl.
-SLASH_FOREVERLENS3 = "/flens"
-SlashCmdList.FOREVERLENS = function(msg)
+-- The minimap button, the addon compartment and a bare /fl do the same.
+function F.launch(mouse)
     init()
-    local cmd = (msg or ""):lower():match("^%s*(.-)%s*$")
-    if cmd == "" then
-        if not F.locked() and not F.demo then F.refresh() end
-        F.toggle()
-    elseif cmd=="guide" or cmd=="攻略" or cmd:match("^guide%s") or cmd:match("^攻略%s") then
-        F.openGuide(cmd:match("^%S+%s+(.+)$"))
-    elseif cmd == "review" or cmd == "概览" or cmd == "概覽" or cmd == "机制复盘" or cmd == "機制複盤" or cmd == "抓战犯" then
-        if not F.locked() and not F.demo then F.refresh(true) end
-        F.open("Overview")
-    elseif cmd == "enemies" or cmd == "targets" or cmd == "怪物承伤" or cmd == "怪物承傷" then
-        if not F.locked() and not F.demo then F.refresh() end
-        F.open("EnemyDamageTaken")
-    elseif cmd == "mana" or cmd == "回蓝" or cmd == "回藍" or cmd=="mana me" or cmd=="mana team" then
-        local mana=F.personalMana
-        if not F.locked() then mana.settle() end
-        if F.demo then
-            if cmd=="mana me" or cmd=="mana team" then F.pages.mana.demoSelf=cmd=="mana me" end
-        elseif cmd=="mana team" then mana.auto=false
-        elseif cmd~="mana me" and mana.noMana() then mana.auto=false
-        elseif cmd=="mana me" or mana.latest then mana.auto=true
-        elseif not F.locked() then mana.auto=mana.available() end
-        F.open("mana")
-    elseif cmd == "home" or cmd == "主页" or cmd == "主頁" or cmd == "raids" or cmd == "团本" or cmd == "團本"
-        or cmd == "fights" or cmd == "场次" or cmd == "場次" then
+    if mouse == "RightButton" then F.open("settings"); return end
+    if not F.locked() and not F.demo and not (F.ui.root and F.ui.root:IsShown()) then
+        F.syncLog(false,false,true)
+        F.refresh()
+    end
+    F.toggle()
+end
+function ForeverLens_CompartmentClick(_, mouse) F.launch(mouse) end
+
+-- A page opens with the newest numbers, but a fight and the sample keep theirs.
+local function update(force)
+    if not F.locked() and not F.demo then F.refresh(force) end
+end
+local sides = {me="me", ["我的"]="me", team="team", ["团队"]="team", ["團隊"]="team"}
+-- What can be typed behind /fl. The first name is the one /fl help shows, with what may follow it.
+-- A page that is switched off is left out there. "run" returns false for a word it does not know.
+local commands = {
+    {"home 场次 場次 主页 主頁 fights raids 团本 團本", T("战斗列表","Fight list"), run=function()
         -- The home and raid pages became the fight list.
-        if not F.locked() and not F.demo then F.refresh() end
+        update()
         F.open("picker")
-    elseif cmd=="loot" or cmd=="掉落" or cmd:match("^loot%s") or cmd:match("^掉落%s") then
-        F.openLoot(cmd:match("^%S+%s+(.+)$"))
-    elseif cmd == "bis" or cmd == "best" or cmd == "毕业" or cmd == "畢業" or cmd == "配装" or cmd == "配裝" then
-        F.showBest()
-    elseif cmd == "gear" or cmd == "装备" or cmd == "裝備" then
-        F.showBest()
-    elseif cmd == "talents" or cmd == "天赋" or cmd == "天賦" then
-        F.showBest("talents")
-    elseif cmd == "lab" then
-        F.open("lab")
-    elseif cmd == "theme" or cmd == "主题" or cmd == "主題" then
-        F.db.light = not F.db.light
-        if F.ui.root and F.ui.root:IsShown() then F.draw() else F.open() end
-    elseif cmd == "demo" then
-        if F.demo then F.leaveDemo(); F.open() else F.showDemo() end
-    elseif cmd == "settings" or cmd == "设置" or cmd == "設定" then
-        F.open("settings")
-    elseif cmd == "desktop" or cmd == "桌面端" or cmd == "logs" or cmd == "日志" or cmd == "日誌" then
-        F.open("desktop")
-    elseif cmd == "icon" or cmd == "icon on" or cmd == "icon off" or cmd == "图标" or cmd == "圖示" then
-        F.db.button=cmd=="icon on" or (cmd~="icon off" and not F.db.button)
-        F.db.iconHinted=true
-        F.minimap(cmd=="icon on")
-        F.say(F.iconStatus())
-        F.draw()
-    elseif cmd == "reset" then
-        F.open()
-        F.position(true)
-        F.draw()
-    elseif cmd == "log on" or cmd == "log off" then
-        F.db.auto = cmd == "log on"
+    end},
+    {"review 概览 概覽 机制复盘 機制複盤", T("最近一场的概览","Overview of the latest fight"), run=function()
+        update(true)
+        F.open("Overview")
+    end},
+    {"enemies 怪物承伤 怪物承傷 targets", T("怪物承伤","Enemies"), run=function()
+        update()
+        F.open("EnemyDamageTaken")
+    end},
+    {"mana 回蓝 回藍", T("我的回蓝、团队导入","My mana, team import"), takes="me/team", run=function(rest)
+        local side = sides[rest]
+        if rest ~= "" and not side then return false end
+        F.personalMana.openReport(side)
+    end},
+    {"guide 攻略", T("首领攻略","Boss guides"), module="guide", takes="["..T("首领","boss").."]", run=function(rest)
+        F.openGuide(rest ~= "" and rest or nil)
+    end},
+    {"loot 掉落", T("掉落图鉴","Loot journal"), module="loot", takes="["..T("首领或物品","boss or item").."]", run=function(rest)
+        F.openLoot(rest ~= "" and rest or nil)
+    end},
+    {"bis 配装 配裝 毕业 畢業 装备 裝備 best gear", T("BiS 配装","BiS gear"), module="best", run=function() F.showBest() end},
+    {"talents 天赋 天賦", T("推荐天赋","Talent builds"), module="talents", run=function() F.showBest("talents") end},
+    {"log", T("副本自动记录","Auto logging"), takes="on/off", run=function(rest)
+        if rest ~= "on" and rest ~= "off" then return false end
+        F.db.auto = rest == "on"
         F.syncLog(F.db.auto)
         if F.db.auto then F.checkInstance() end
+        if F.db.auto and not F.hasAuto() then
+            F.open("settings")
+            F.say(T("团队副本和五人副本都没有勾选，请选择要记录的类型。","Neither raids nor dungeons are selected. Choose what to log."))
+            return
+        end
         F.say(F.logScope() .. " · " .. F.logLabel())
         F.draw()
-    elseif cmd == "status" then
+    end},
+    {"logs 日志 日誌 desktop 桌面端", T("日志文件和桌面端","Log files and desktop app"), run=function() F.open("desktop") end},
+    {"status 状态 狀態", T("版本和日志状态","Version and log status"), run=function()
         F.syncLog(false,false,true)
         if not F.locked() then F.refresh() end
         F.say("v" .. F.version .. " · " .. F.logScope() .. " · " .. F.logLabel() .. " · " .. F.iconStatus() .. " · " ..
@@ -262,15 +263,55 @@ SlashCmdList.FOREVERLENS = function(msg)
                 or F.pending and T("正在读取统计…","Reading the meter…")
                 or T("没有匹配到这一场的统计。","No meter segment matches this fight.")))
         end
-    else
-        F.say(T("/fl 开关面板   /fl home 全部场次   /fl settings 设置   /fl demo 示例","/fl Toggle panel   /fl home All fights   /fl settings Settings   /fl demo Sample"))
-        F.say(T("/fl enemies 怪物承伤   /fl mana 回蓝   /fl bis 配装   /fl talents 天赋","/fl enemies Enemies   /fl mana Mana   /fl bis BiS   /fl talents Talents"))
-        F.say(T("/fl loot [装备或首领]   /fl guide [首领]","/fl loot [item or boss]   /fl guide [boss]"))
-        F.say(T("/fl status 日志状态   /fl log on|off 自动记录   /fl logs 日志文件","/fl status Log status   /fl log on|off Auto logging   /fl logs Log files"))
-        F.say(T("/fl theme 配色   /fl icon 小地图按钮   /fl reset 重置窗口","/fl theme Light or dark   /fl icon Minimap icon   /fl reset Reset window"))
+    end},
+    {"demo 示例 範例", T("示例战报","Sample report"), run=function()
+        if F.demo then F.leaveDemo(); F.open() else F.showDemo() end
+    end},
+    {"settings 设置 設定", T("设置","Settings"), run=function() F.open("settings") end},
+    {"icon 图标 圖示", T("小地图按钮","Minimap icon"), takes="on/off", run=function(rest)
+        if rest ~= "" and rest ~= "on" and rest ~= "off" then return false end
+        F.db.button = rest == "on" or rest == "" and not F.db.button
+        F.db.iconHinted = true
+        F.minimap(rest == "on")
+        F.say(F.iconStatus())
+        F.draw()
+    end},
+    {"theme 主题 主題", T("深色或浅色","Dark or light"), run=function()
+        F.db.light = not F.db.light
+        if F.ui.root and F.ui.root:IsShown() then F.draw() else F.open() end
+    end},
+    {"reset 重置", T("窗口复位","Reset window"), run=function()
+        F.open()
+        F.position(true)
+        F.draw()
+    end},
+    {"lab", T("实机验证页","Client checks"), run=function() F.open("lab") end},
+    {"help 帮助 幫助 ?", T("全部命令","All commands"), run=function() F.help() end},
+}
+local called = {}
+for _, command in ipairs(commands) do
+    for name in command[1]:gmatch("%S+") do called[name] = command end
+end
+function F.help()
+    F.say(F.slash == "/fl" and T("/fl 或 /flens 打开和关闭窗口","/fl or /flens opens and closes the window")
+        or T("/flens 打开和关闭窗口","/flens opens and closes the window"))
+    for _, command in ipairs(commands) do
+        if not command.module or F.moduleEnabled(command.module) then
+            local typed = F.slash .. " " .. command[1]:match("^%S+") .. (command.takes and " " .. command.takes or "")
+            print("  " .. F.gold(typed) .. "  " .. command[2])
+        end
     end
 end
-function ForeverLens_CompartmentClick(_, mouse)
+SLASH_FOREVERLENS1 = "/fl"
+SLASH_FOREVERLENS2 = "/foreverlens"
+-- At least seven other addons for this client also use /fl.
+SLASH_FOREVERLENS3 = "/flens"
+SlashCmdList.FOREVERLENS = function(msg)
     init()
-    if mouse == "RightButton" then F.open("settings") else F.toggle() end
+    local word, rest = (msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
+    local command = called[word]
+    if word == "" then F.launch(); return end
+    if command and (rest == "" or command.takes) and command.run(rest) ~= false then return end
+    F.say(string.format(T("没有命令 %s。","There is no command %s."), F.text(F.slash .. " " .. word .. (rest ~= "" and " " .. rest or ""))))
+    F.help()
 end

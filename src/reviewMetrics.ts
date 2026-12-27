@@ -106,11 +106,9 @@ function needsContext(issue: Finding) {
       branded(issue))
   )
 }
-function pullData(f: Fight, result?: ReviewData): PullData {
-  const entry = past.get(f)
-  if (entry && !result) return entry
-  const r = roster(f, true)
-  const data = result ?? reviewFight(f, r)
+/** When half of the group lay dead in a failed pull, and when more than half did. Whatever comes
+ * after `late` is the end of the wipe and not what caused it. */
+export function downfall(f: Fight, r: Roster) {
   let half = Infinity,
     most = Infinity
   if (f.result === 'wipe') {
@@ -130,7 +128,13 @@ function pullData(f: Fight, result?: ReviewData): PullData {
       }
     }
   }
-  const item = { f, r, data, late: half + 0.5, most }
+  return { late: half + 0.5, most }
+}
+function pullData(f: Fight, result?: ReviewData): PullData {
+  const entry = past.get(f)
+  if (entry && !result) return entry
+  const r = roster(f, true)
+  const item = { f, r, data: result ?? reviewFight(f, r), ...downfall(f, r) }
   past.set(f, item)
   return item
 }
@@ -436,7 +440,8 @@ export function priority(member: MemberCheck, en: boolean) {
         : '待复核'
   return en ? 'None this pull' : '本场未见'
 }
-export function reminder(member: MemberCheck, f: Fight, r: Roster, en: boolean) {
+/** Meant for the member it is about, so it speaks to them and names nobody. */
+export function reminder(member: MemberCheck, f: Fight, en: boolean) {
   const skill = member.skills[0]
   if (!skill?.current.length) return ''
   const first = skill.current[0].issue
@@ -446,7 +451,7 @@ export function reminder(member: MemberCheck, f: Fight, r: Roster, en: boolean) 
     .join(' / ')
   const label = skillName(first.event, en)
   const prefix =
-    r.name(member.id) + ' · ' + label + ' · ' + times + (skill.current.length > 4 ? '…' : '')
+    (en ? 'You' : '你') + ' · ' + label + ' · ' + times + (skill.current.length > 4 ? '…' : '')
   const note =
     skill.totals.confirmed === skill.current.length
       ? en

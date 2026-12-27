@@ -19,12 +19,17 @@ async function poll() {
       last = key
     }
     setTimeout(poll, cycle.again ? 12 : 900)
-  } catch {
-    parentPort!.postMessage({ fault: true })
+  } catch (error) {
+    const { name, message, stack } = error as Error
+    parentPort!.postMessage({ fault: { name, message, stack } })
   }
 }
 // With a file name this worker reads that one log and ends.
 async function readOnce() {
   for await (const cycle of readLog(directory, file)) post(cycle)
 }
-void (file ? readOnce() : poll())
+if (file) void readOnce()
+else {
+  parentPort!.on('message', ({ follow }) => follower.follow(follow))
+  void poll()
+}

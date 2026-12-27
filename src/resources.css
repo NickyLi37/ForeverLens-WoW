@@ -1,27 +1,3 @@
-/* With the encounter list present, tabs may have much less room than the window. */
-.app .record-tabs button.enemies svg { color: var(--damage-stroke) }
-.app .record-tabs button.casts svg { color: var(--teal) }
-
-@container (max-width: 1280px) {
-  .app .record-tabs button { padding-inline: var(--space-2); gap: var(--space-2); font-size: 13px }
-  .app .record-tabs button small { display: none }
-}
-@container (max-width: 1110px) {
-  .app .record-tabs button svg { display: none }
-}
-@container (min-width: 496px) and (max-width: 860px) {
-  .app .record-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) }
-  .app .record-tabs button { font-size: 12px; min-height: 38px; gap: var(--space-1); padding-inline: var(--space-1) }
-  .app .record-tabs button.aura { grid-column: auto }
-  /* Eleven sections fill two rows when only the longest title spans two cells. */
-  .app .record-tabs button.supplies { grid-column: span 2 }
-}
-@container (max-width: 495px) {
-  .app .record-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) }
-  .app .record-tabs button { white-space: normal; min-height: 34px; font-size: 12px; padding-inline: var(--space-1); }
-  .app .record-tabs button.aura { grid-column: auto }
-  .app .record-tabs button.supplies { grid-column: span 2 }
-}
 .rs-report {
   --rs-tone: var(--damage-stroke);
   container-type: inline-size;
@@ -30,9 +6,8 @@
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-.rs-mana { --rs-tone: var(--power) }
 .rs-report :is(h2,h3,p) { margin: 0 }
-.rs-head, .rs-title, .rs-head > label, .rs-report h2, .rs-copy > div, .rs-mana-total, .rs-facts, .rs-window {
+.rs-head, .rs-title, .rs-head > label, .rs-report h2, .rs-facts {
   display: flex;
   align-items: center;
   gap: var(--space-6);
@@ -41,11 +16,12 @@
 .rs-head { margin: var(--space-2) 0 var(--space-7); min-height: 42px }
 .rs-head h2 { gap: var(--space-4); font-size: 20px }
 .rs-head h2 svg { color: var(--rs-tone); width: 22px; height: 22px }
-.rs-head > span, .rs-copy > span, .rs-mana-total span, .rs-facts, .rs-title > span, .rs-window { color: var(--muted); font-size: 13px }
+.rs-head > span, .rs-facts, .rs-title > span { color: var(--muted); font-size: 13px }
 .rs-head strong { font: 650 22px/1.2 var(--numeric); color: var(--rs-tone) }
 .rs-head label { gap: var(--space-3); cursor: pointer; margin-left: auto; min-height: 32px }
+.rs-head label + label { margin-left: 0 }
 .rs-head input { accent-color: var(--accent); width: 16px; height: 16px }
-.rs-head select, .rs-head button, .rs-title button:not(.rs-time), .rs-copy textarea {
+.rs-title button:not(.rs-time) {
   background: var(--panel);
   color: var(--text);
   font: inherit;
@@ -55,14 +31,7 @@
   min-height: 36px;
   min-width: 0;
 }
-.rs-head select { max-width: min(285px, 100%); text-overflow: ellipsis; cursor: pointer }
-.rs-head button:hover, .rs-title button:not(.rs-time):hover { background: var(--surface) }
-.rs-copy { display: grid; margin-left: auto; gap: var(--space-2); text-align: right; min-width: 0 }
-.rs-copy > div { gap: var(--space-4); justify-content: end }
-.rs-copy button.rs-primary { color: var(--on-accent); background: var(--accent); border-color: transparent; font-weight: 600 }
-.rs-copy button.rs-primary:hover { background: var(--accent-hover) }
-.rs-copy button.rs-primary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
-.rs-copy textarea { width: 100%; resize: vertical; word-break: break-all }
+.rs-title button:not(.rs-time):hover { background: var(--surface) }
 .rs-columns { display: grid; grid-template-columns: minmax(358px, 36fr) minmax(0, 64fr); gap: var(--space-8); align-items: start }
 .rs-card, .rs-empty {
   border: 1px solid var(--edge);
@@ -72,7 +41,7 @@
   min-width: 0;
 }
 .rs-empty { text-align: center; padding: var(--space-16); color: var(--muted) }
-.rs-rows { max-height: max(260px, 58vh); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin }
+.rs-rows { max-height: max(260px, 58vh); overflow: auto; scrollbar-width: thin }
 .rs-labels { background: var(--wash); color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--hair) }
 .rs-left, .rs-report .rs-rank {
   display: grid;
@@ -148,7 +117,6 @@
 .rs-expand[open] summary > span:first-child > svg { transform: rotate(90deg) }
 .rs-expand summary > i { position: absolute; bottom: 0; height: 2px }
 .rs-expand summary b { color: var(--rs-tone) }
-.rs-highlight summary { background: var(--accent-soft) }
 .rs-report .rs-time {
   color: var(--accent);
   font: 500 12px var(--numeric);
@@ -160,32 +128,20 @@
 }
 .rs-time svg { width: 12px; height: 12px }
 .rs-time:hover { text-decoration: underline }
-.rs-log, .rs-window { background: var(--wash); border-bottom: 1px solid var(--hair); font-size: 13px }
+.rs-log { background: var(--wash); border-bottom: 1px solid var(--hair); font-size: 13px }
 .rs-log > .rs-time:first-child { justify-self: start }
-.rs-mana .rs-log { grid-template-columns: 94px minmax(0,1fr) minmax(90px,17%) minmax(84px,17%) }
-.rs-mana .rs-log > span:first-of-type { text-align: left }
-.rs-ticks { max-height: 300px; overflow: auto; scrollbar-width: thin }
-.rs-buff .rs-grid, .rs-grid.rs-buff { grid-template-columns: minmax(0,1fr) minmax(50px,10%) minmax(72px,14%) minmax(112px,21%) }
-.rs-buff .rs-grid b, .rs-grid.rs-buff { color: var(--gold) }
-.rs-buff .rs-grid b small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; margin-top: 2px }
-.rs-observed { border-bottom: 1px solid var(--hair) }
-.rs-window { padding: var(--space-2) var(--space-8) }
-.rs-report .rs-note { padding: var(--space-6) 0; color: var(--muted); line-height: 1.6; font-size: 13px }
-.rs-card .rs-note { padding-inline: var(--space-8) }
 .rs-report :is(summary,button):focus-visible { outline: 2px solid var(--focus); outline-offset: -3px }
 @container (max-width: 855px) {
   .rs-columns { grid-template-columns: minmax(0, 1fr) }
   .rs-rows { max-height: 246px }
 }
 @container (max-width: 600px) {
-  .rs-report .rs-copy { margin-left: 0; text-align: left; width: 100% }
-  .rs-copy > div { justify-content: start }
   .rs-head label { margin-left: 0 }
   .rs-head h2, .rs-head strong { font-size: 17px }
 }
 @container (max-width: 480px) {
   .rs-head, .rs-title, .rs-facts { gap: var(--space-4); padding-inline: var(--space-3) }
-  .rs-grid, .rs-buff .rs-grid, .rs-grid.rs-buff, .rs-mana .rs-log {
+  .rs-grid {
     grid-template-columns: minmax(0,1fr) 42px 60px 58px;
     padding: var(--space-3);
     font-size: 12px;
@@ -201,121 +157,492 @@
     gap: var(--space-1);
   }
   .rs-rank > i { left: 26px }
-  .rs-buff .rs-grid, .rs-grid.rs-buff { grid-template-columns: minmax(0,1fr) 40px 50px 84px }
-  .rs-mana .rs-log { grid-template-columns: 86px minmax(0,1fr) 60px 58px }
   .rs-enemies .rs-log { grid-template-columns: minmax(0,1fr) 34px 84px 58px }
   .rs-report .rs-time { font-size: 11px }
   .rs-title h3 { width: 100% }
   .rs-grid b { overflow-wrap: anywhere }
 }
 
-.resource-switch {
+/* The line both pages of 补给与回蓝 begin with. */
+.resource-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-7);
+  font-size: var(--type-13);
+}
+.resource-bar p {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  color: var(--muted);
+}
+.resource-bar p strong {
+  font-size: var(--type-19);
+  font-weight: var(--heavy);
+  line-height: 1.2;
+  color: var(--text);
+}
+.resource-bar p span { font-size: var(--type-12) }
+.resource-bar p b {
+  margin-left: var(--space-1);
+  font-size: var(--type-13);
+  font-weight: var(--strong);
+  color: var(--secondary);
+}
+.resource-back {
+  height: var(--control-lg);
+  padding: 0 var(--space-6);
+  color: var(--secondary);
+  background: var(--ground);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.resource-back:hover { color: var(--text); background: var(--surface) }
+.resource-switch, .resource-export {
   display: inline-flex;
-  margin: var(--space-4) var(--space-2) var(--space-6);
-  padding: var(--space-2);
-  gap: var(--space-2);
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  min-height: var(--control-lg);
+  padding: 3px;
   background: var(--surface);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.resource-export { margin-left: auto }
+.resource-switch button, .resource-export button {
+  height: var(--control-md);
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-xs);
+}
+.resource-switch button { padding-inline: var(--space-6); color: var(--muted) }
+.resource-switch button:hover, .resource-export button:hover:enabled { color: var(--text); background: var(--veil) }
+.resource-switch button[aria-pressed='true'] {
+  font-weight: var(--strong);
+  color: var(--text);
+  background: var(--raised);
+}
+.resource-switch button[aria-pressed='true'] svg { color: var(--power) }
+.resource-bar button svg { width: 14px; height: 14px }
+.resource-switch svg { color: var(--faint) }
+.resource-export { font-size: var(--type-12) }
+.resource-export .keep-names {
+  position: relative;
+  flex-wrap: nowrap;
+  gap: var(--space-5);
+  margin-right: var(--space-1);
+  padding: 0 var(--space-5) 0 var(--space-4);
+  font-size: inherit;
+}
+.resource-export .keep-names::after {
+  content: '';
+  position: absolute;
+  inset: 5px 0 5px auto;
+  width: 1px;
+  background: var(--line);
+}
+.resource-export .keep-names small { color: var(--gold) }
+.resource-export button.primary {
+  padding-inline: var(--space-6);
+  font-weight: var(--strong);
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.resource-export button.primary:hover:enabled { color: var(--on-accent); background: var(--accent-hover) }
+
+.mana-page {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.mana-page :is(h3, h4, p, dl, dd) { margin: 0 }
+.mana-page [role='status'] {
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+  font-size: var(--type-12);
+}
+.mana-page [role='status']:empty { display: none }
+.mana-page [role='status']:first-child { margin-left: 0 }
+.mana-page [role='status'] svg { width: 14px; height: 14px; color: var(--secondary) }
+.mana-page [role='status'] b { margin: 0; font-size: inherit; white-space: nowrap; color: var(--text) }
+.mana-page textarea {
+  width: 100%;
+  height: 72px;
+  padding: var(--space-4) var(--space-6);
+  font: var(--type-12) var(--mono);
+  color: var(--secondary);
+  word-break: break-all;
+  resize: vertical;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+/* The sources of the fight. Each chip is also the key to its colour in the bars. */
+.mana-filter { display: flex; flex-wrap: wrap; gap: var(--space-3); min-width: 0 }
+.mana-filter > * {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-md);
+  max-width: 100%;
+  padding: 0 11px;
+  font-size: var(--type-13);
+  white-space: nowrap;
+  color: var(--muted);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.mana-filter > :hover { color: var(--text) }
+.mana-filter > :is([aria-pressed='true'], [data-on]) {
+  font-weight: var(--strong);
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.mana-filter span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.mana-filter b { font-size: var(--type-12); font-weight: var(--strong); color: var(--secondary) }
+.mana-filter i { flex: none; width: 8px; height: 8px; border-radius: var(--radius-xs) }
+.mana-filter svg { width: 13px; height: 13px; color: var(--faint) }
+.mana-filter select { position: absolute; inset: 0; width: 100%; opacity: 0 }
+.mana-filter option { color: var(--text); background: var(--panel) }
+.mana-filter label:focus-within { outline: 2px solid var(--focus) }
+[data-tone='power'] { background: var(--power) }
+[data-tone='accent'] { background: var(--accent) }
+[data-tone='teal'] { background: var(--teal) }
+[data-tone='other'] { background: var(--slate) }
+
+.mana-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 54fr) minmax(0, 60fr);
+  gap: var(--space-8);
+  margin-top: var(--space-3);
+}
+.mana-card {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--hair);
   border-radius: var(--radius-lg);
 }
-.resource-switch button {
+.mana-card > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 48px;
+  padding: 0 var(--space-9);
+}
+.mana-card .rs-person { gap: var(--space-4) }
+.mana-card h3 { min-width: 0; font-size: var(--type-16); font-weight: var(--strong) }
+.mana-card label {
   display: inline-flex;
+  align-items: center;
   gap: var(--space-3);
-  align-items: center;
-  min-height: 32px;
-  padding-inline: var(--space-6);
+  min-height: var(--control-md);
+  margin-left: auto;
+  font-size: var(--type-12);
   color: var(--secondary);
-  font-size: 13px;
-  font-weight: 600;
-  border-radius: var(--radius-md);
+  cursor: pointer;
 }
-.resource-switch button:hover { color: var(--accent); }
-.resource-switch button[aria-pressed='true'] { color: var(--accent); background: var(--panel); }
-.resource-switch button.mana[aria-pressed='true'] { color: var(--power); }
-.rs-gear {
-  border-top: 1px solid var(--hair);
-  padding: var(--space-6) var(--space-8);
-}
-.rs-gear h4 { font-size: 13px; color: var(--secondary); margin-bottom: var(--space-2); }
-.rs-gear > div {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding-block: var(--space-2);
-  font-size: 13px;
-}
-.rs-gear :is(img, svg) { height: 22px; width: 22px; border-radius: var(--radius-sm); color: var(--power); }
-.rs-gear b { margin-left: auto; color: var(--power); }
-.rs-gear .rs-note { padding: var(--space-2) 0 0; }
-.rs-head label + label { margin-left: 0 }
-.mc {
-  padding: var(--space-6) clamp(10px, 2cqi, 22px);
+.mana-card label input { width: 14px; height: 14px; margin: 0 }
+.mana-card table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--type-13) }
+.mana-card :is(th, td) {
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  font-weight: 400;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
   border-bottom: 1px solid var(--hair);
-  container-type: inline-size;
 }
-.mc-header, .mc-header label, .mc-readout, .mc-readout output {
-  display: flex;
+.mana-card :is(th, td):first-child { padding-left: var(--space-4); text-align: left }
+.mana-card :is(th, td):last-child { padding-right: var(--space-4) }
+.mana-card thead th {
+  height: 28px;
+  font-size: var(--type-11);
+  color: var(--faint);
+  border-bottom-color: var(--line);
+}
+.mana-card td b { font-size: var(--type-14); font-weight: var(--heavy); color: var(--text) }
+
+/* The list ends with the card beside it and scrolls when there are more members. */
+.mana-team > header svg { width: 16px; height: 16px; color: var(--muted) }
+.mana-scroll {
+  flex: 1 1 0;
+  min-height: min(calc(var(--rows) * 49px + 38px), 528px);
+  padding: 0 var(--space-5) var(--space-5);
+  overflow: auto;
+}
+.mana-team thead { position: sticky; top: 0; z-index: 1; background: var(--panel) }
+/* Figures need the same room at any width. The names take what is left. */
+.mana-team col.mix { width: 17% }
+.mana-team col.amount { width: 74px }
+.mana-team col.waste { width: 54px }
+.mana-team col.low { width: 106px }
+.mana-team:lang(en) col.mix { width: 11% }
+.mana-team:lang(en) col.amount { width: 107px }
+.mana-team:lang(en) col.waste { width: 72px }
+.mana-team thead button {
+  gap: var(--space-2);
+  min-width: 24px;
+  height: 24px;
+  font-size: inherit;
+  color: var(--faint);
+}
+.mana-team thead button:hover { color: var(--text) }
+.mana-team thead svg { width: 12px; height: 12px }
+.mana-team th[aria-sort] button { font-weight: var(--strong); color: var(--accent) }
+.mana-team tbody :is(th, td) { height: 48px }
+.mana-team tbody tr { cursor: pointer }
+.mana-team tbody tr:hover { background: var(--wash) }
+.mana-team tbody tr[data-on] { background: var(--pick) }
+.mana-team tbody tr:last-child > * { border-bottom: 0 }
+.mana-team th > span { display: flex; align-items: center; gap: var(--space-2) }
+.mana-team th > span > button { min-width: 0; height: var(--control-md) }
+.mana-team .rs-person { font-size: var(--type-14); font-weight: var(--strong) }
+.mana-team .rs-person img { width: 22px; height: 22px; border-radius: var(--radius-xs) }
+.mana-team .fell {
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  font-size: 13px;
+  gap: 3px;
+  font-size: var(--type-11);
+  color: var(--red);
 }
-.mc-header h4 { font-size: 15px; margin: 0 }
-.mc-header span, .mc p { color: var(--muted) }
-.mc-header label { margin-left: auto; gap: 5px; cursor: pointer }
-.mc-header input { accent-color: var(--accent) }
-.mc svg[role=slider] {
-  display: block;
-  width: 100%;
-  height: 190px;
-  margin: 7px 0;
+.mana-team .fell svg { width: 12px; height: 12px }
+.mana-team td:last-child { font-size: var(--type-12) }
+.mana-team td:last-child b { margin-right: var(--space-2); font-size: var(--type-13); font-weight: var(--strong) }
+.mana-team thead .mix, .mana-team td.mix { text-align: left }
+.mana-mix { display: flex; gap: 2px; height: 12px }
+.mana-mix i { flex: 1 1 0; min-width: 2px; border-radius: var(--radius-xs) }
+
+.mana-member > header em {
+  --ink: var(--power);
+  flex: none;
+  padding: 0 var(--space-3);
+  font-size: var(--type-11);
+  font-style: normal;
+  font-weight: var(--heavy);
+  line-height: 18px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 16%, var(--panel));
+  border-radius: var(--radius-xs);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 38%, var(--panel));
+}
+.mana-member > header img { width: 26px; height: 26px; border-radius: var(--radius-xs) }
+.mana-member > header p {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: var(--space-7);
+  margin-left: auto;
+  font-size: var(--type-12);
+  color: var(--muted);
+}
+.mana-member > header b { margin-left: var(--space-1); font-size: var(--type-13); font-weight: var(--strong); color: var(--secondary) }
+.mana-member > header span:first-child > b { font-size: var(--type-16); font-weight: var(--heavy); color: var(--text) }
+.mana-member dl { display: flex; flex-wrap: wrap; gap: var(--space-5) var(--space-12); padding: var(--space-2) var(--space-9) var(--space-6) }
+.mana-member dl div { display: flex; flex-direction: column-reverse; gap: var(--space-1) }
+.mana-member dl div:nth-child(3) { margin-left: auto }
+.mana-member dt { font-size: var(--type-12); color: var(--muted) }
+.mana-member dd { font-size: var(--type-12); line-height: 1.2; color: var(--secondary) }
+.mana-member dd b { font-size: var(--type-16); font-weight: var(--heavy); color: var(--text) }
+
+.mana-chart { padding: 0 var(--space-9) }
+.mana-chart > header { display: flex; align-items: center; gap: var(--space-4); min-height: 28px; font-size: var(--type-12); color: var(--muted) }
+.mana-chart h4 { font-size: var(--type-13); font-weight: var(--strong); color: var(--text) }
+.mana-chart > header i { width: 5px; height: 5px; border-radius: 50%; background: var(--gold) }
+.mana-plot { position: relative; margin-bottom: var(--space-4) }
+.mana-plot > svg[role='slider'] {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
   touch-action: pan-y;
   cursor: crosshair;
-  overflow: visible;
 }
-.mc svg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
-.mc text { fill: var(--muted); font: 12px var(--numeric); user-select: none }
-.mc line { stroke: var(--edge) }
-.mc .mc-curve { stroke: var(--mana-stroke); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none }
-.mc .mc-cursor { stroke: var(--gold); stroke-dasharray: 3 3 }
-.mc circle { fill: var(--text); stroke: var(--panel); stroke-width: 1.5; cursor: pointer }
-.mc .mc-unmatched { fill: var(--power) }
-.mc .mc-selected { fill: var(--gold); pointer-events: none }
-.mc-markers {
-  display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(min(100%, 84px),1fr));
-  gap: 5px;
-  max-height: 126px;
-  overflow-y: auto;
-  scrollbar-width: thin;
+.mana-plot > svg[role='slider']:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-xs) }
+.mana-plot text { font-size: var(--type-10); fill: var(--faint); user-select: none }
+.mana-plot line { stroke: var(--line) }
+.mana-plot .hair { stroke: var(--hair) }
+.mana-plot .band rect { fill: color-mix(in srgb, var(--faint) 12%, transparent) }
+.mana-plot .band path { stroke: color-mix(in srgb, var(--faint) 50%, transparent) }
+.mana-plot .gap { fill: url(#mana-gap) }
+.mana-plot pattern path { stroke: color-mix(in srgb, var(--faint) 36%, transparent) }
+.mana-plot .area { fill: color-mix(in srgb, var(--power) 10%, transparent); pointer-events: none }
+.mana-plot .line { fill: none; stroke: var(--power); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none }
+.mana-plot .dot { fill: var(--power); pointer-events: none }
+.mana-plot .death { stroke: var(--red) }
+.mana-plot .over { fill: var(--gold) }
+.mana-plot .stem { stroke: var(--edge) }
+.mana-plot .cursor { stroke: var(--accent); stroke-dasharray: 3 3; pointer-events: none }
+.mana-plot .picked { fill: var(--ground); stroke: var(--accent); stroke-width: 2; pointer-events: none }
+.mana-band {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  height: 15px;
+  overflow: hidden;
+  font-size: var(--type-11);
+  line-height: 15px;
+  white-space: nowrap;
 }
-.mc-markers button {
-  display: grid;
-  grid-template-columns: minmax(0,1fr);
-  gap: 2px;
-  min-width: 0;
-  padding: 5px 6px;
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+.mana-band :is(img, svg) { width: 13px; height: 13px; margin-top: 1px; border-radius: var(--radius-xs); color: var(--power) }
+.mana-band b { font-weight: var(--strong); color: var(--secondary) }
+.mana-band small { font-size: inherit }
+.mana-plot > .lucide-skull { position: absolute; top: 1px; width: 12px; height: 12px; color: var(--red) }
+.mana-use { position: absolute; width: 24px; height: 24px; border-radius: var(--radius-xs) }
+.mana-use :is(img, svg) { width: 16px; height: 16px; border-radius: var(--radius-xs); color: var(--power) }
+.mana-use:hover img { filter: brightness(1.2) }
+.mana-use[aria-pressed='true'] img { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--accent) }
+.mana-use small { position: absolute; left: 22px; font-size: var(--type-11) }
+.mana-readout {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 40px;
+  padding: 0 var(--space-3) 0 var(--space-6);
+  font-size: var(--type-13);
+  background: var(--ground);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.mana-readout output { display: flex; flex: 1; gap: var(--space-1) var(--space-5); align-items: baseline; min-width: 0; white-space: nowrap; color: var(--secondary) }
+.mana-readout output::before { content: ''; flex: none; width: 8px; height: 8px; border: 2px solid var(--accent); border-radius: 50% }
+.mana-readout output b { font-size: var(--type-14); font-weight: var(--strong); color: var(--text) }
+.mana-readout output span { overflow: hidden; text-overflow: ellipsis }
+.mana-readout output span:last-child { flex: none; color: var(--text) }
+.mana-readout strong { font-weight: var(--strong) }
+.mana-readout button, .mana-time { font-size: var(--type-12); font-weight: var(--strong); color: var(--accent) }
+.mana-readout button { flex: none; height: var(--control-md); padding: 0 var(--space-6); background: var(--pick); border-radius: var(--radius-sm) }
+.mana-readout button:hover { color: var(--accent-hover) }
+.mana-readout button svg { width: 12px; height: 12px }
+
+/* The last column is as wide in the rows that open as in the table around them. */
+.mana-member table { --last: 16%; width: calc(100% - 20px); margin: var(--space-6) var(--space-5) 0 }
+.mana-member table:lang(en) { --last: 18.5% }
+.mana-member tbody :is(th, td) { height: 36px }
+.mana-member tbody:last-child tr:last-child > * { border-bottom: 0 }
+.mana-member thead th { width: var(--last) }
+.mana-member thead th:first-child { width: 42% }
+.mana-sources thead th:nth-child(2) { width: 12% }
+.mana-sources thead th:nth-child(3) { width: 30% }
+.mana-buffs thead th:is(:nth-child(2), :nth-child(3)) { width: 12% }
+.mana-buffs thead th:nth-child(4) { width: 18% }
+:is(.mana-sources, .mana-buffs):lang(en) thead th { width: 17.5% }
+:is(.mana-sources, .mana-buffs):lang(en) thead th:last-child { width: var(--last) }
+:is(.mana-sources, .mana-buffs):lang(en) thead th:nth-child(2) { width: 10% }
+.mana-sources:lang(en) thead th:first-child { width: 54% }
+.mana-buffs:lang(en) thead th:first-child { width: 43% }
+.mana-buffs:lang(en) thead th:nth-child(3) { width: 11% }
+.mana-gear thead th:first-child { width: 70% }
+.mana-gear thead th:last-child { width: 30% }
+.mana-member td { font-size: var(--type-14); color: var(--text) }
+.mana-member td small { font-size: var(--type-13) }
+.mana-buffs td:nth-child(3), .mana-gear td { font-size: var(--type-13); color: var(--secondary) }
+.mana-member tr:has(> th > button) { cursor: pointer }
+.mana-member tr:has(> th > button):hover { background: var(--wash) }
+.mana-member tbody[data-on] > tr:first-child { background: var(--pick) }
+.mana-member th > button, .mana-gear th > span {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: 100%;
+  height: var(--control-md);
+  font-size: var(--type-14);
   color: var(--text);
-  font-size: 13px;
-  line-height: 1.4;
 }
-.mc-markers button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-.mc-markers button small { font: 600 12px var(--numeric); color: var(--muted) }
-.mc-markers button:hover { border-color: var(--accent) }
-.mc-markers button[aria-pressed=true] {
-  color: var(--gold);
-  background: color-mix(in srgb, var(--gold) 10%, var(--panel));
-  border-color: var(--gold);
+.mana-gear th > span { padding-left: 22px }
+.mana-member :is(th > button, th > span) > span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.mana-member th :is(img, svg) { flex: none; width: 20px; height: 20px; border-radius: var(--radius-xs); color: var(--power) }
+.mana-member th > button > svg:first-child { width: 14px; height: 14px; color: var(--faint) }
+.mana-member th > button[aria-expanded='true'] > svg:first-child { transform: rotate(90deg) }
+.mana-member th > button > .rs-person { flex-shrink: 1000; gap: 5px; margin-left: var(--space-2); font-size: var(--type-12); font-weight: 400 }
+.mana-member th > button > .rs-person img { width: 16px; height: 16px }
+.mana-member .mana-inside td:first-child { height: auto; padding: 0 }
+.mana-inside > td > div { max-height: 280px; overflow: auto; background: color-mix(in srgb, var(--ground) 50%, transparent) }
+.mana-inside p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: 28px;
+  padding: 0 var(--space-4) 0 30px;
+  font-size: var(--type-13);
+  color: var(--secondary);
 }
-.mc-markers button[aria-pressed=true] small { color: inherit }
-.mc-readout { margin-top: 10px; padding: 6px 12px; background: var(--wash); border-radius: var(--radius-md) }
-.mc-readout output { flex: 1 1 250px; gap: 4px 12px; overflow-wrap: anywhere; color: var(--secondary) }
-.mc-readout b { color: var(--mana-stroke) }
-.mc .mc-readout button { font: 600 13px var(--numeric); margin-left: auto }
-.mc p { margin-top: 8px; font-size: 12px; line-height: 1.6 }
-@container (max-width: 400px) {
-  .mc-markers { grid-template-columns: repeat(3,minmax(0,1fr)) }
-  .mc-header label { margin-left: 0 }
+.mana-inside p + p { border-top: 1px solid var(--hair) }
+.mana-sources .mana-inside p { display: grid; grid-template-columns: 50px minmax(0, 1fr) 24% calc(var(--last) - 3px); padding-right: 0 }
+.mana-sources .mana-inside small { padding-right: var(--space-4) }
+.mana-inside p > span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.mana-sources .mana-inside p > :nth-child(n + 3) { text-align: right }
+.mana-inside small { font-size: var(--type-12) }
+.mana-time { gap: var(--space-2); height: 24px; font-size: var(--type-13) }
+.mana-time:hover { color: var(--accent-hover); text-decoration: underline }
+.mana-time svg { width: 11px; height: 11px }
+.mana-note { display: flex; gap: var(--space-4); padding: var(--space-6) var(--space-9) var(--space-8); font-size: var(--type-12); color: var(--muted) }
+.mana-note svg { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--faint) }
+.mana-none { padding: var(--space-6) var(--space-9) var(--space-9); font-size: var(--type-13); color: var(--muted) }
+@container (max-width: 880px) {
+  .mana-columns { grid-template-columns: minmax(0, 1fr) }
+  .mana-scroll { flex: none; max-height: 426px }
+}
+/* A narrow list keeps its figures and gives up the bars, then the times. English needs the room sooner. */
+@container (max-width: 580px) {
+  .mana-readout:lang(en) button span { display: none }
+}
+@container (max-width: 530px) {
+  .mana-team col.mix { width: 12% }
+  .mana-team:lang(en) .mix { display: none }
+  .mana-member thead th { white-space: normal; line-height: 1.25 }
+  .mana-member dl { column-gap: var(--space-8) }
+  .mana-member table:lang(en) { --last: 17% }
+  .mana-sources:lang(en) thead th:nth-child(3) { width: 17% }
+  .mana-buffs:lang(en) thead th:nth-child(4) { width: 16% }
+  .mana-sources:lang(en) thead th:first-child { width: 56% }
+  .mana-buffs:lang(en) thead th:first-child { width: 46% }
+  .mana-readout { min-height: 56px }
+  .mana-readout output { flex-wrap: wrap }
+  .mana-readout output span:nth-of-type(1) { flex: 1 1 0 }
+  .mana-readout output span:last-child { flex: 1 0 100%; padding-left: 22px }
+}
+@container (max-width: 480px) {
+  .mana-team :is(.mix, .fell > span) { display: none }
+  .mana-team thead button { height: auto; min-height: 24px; line-height: 1.25; text-align: right; white-space: normal }
+  .mana-team:lang(en) col.amount { width: 74px }
+  .mana-member:lang(en) th > button > .rs-person { display: none }
+}
+@container (max-width: 408px) {
+  .mana-card > header { flex-wrap: wrap; gap: 0 var(--space-4); padding: var(--space-4) var(--space-6) }
+  .mana-member dl { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); padding-inline: var(--space-6) }
+  .mana-member dl div:nth-child(3) { margin: 0 }
+  .mana-chart { padding-inline: var(--space-6) }
+  .mana-scroll { padding-inline: var(--space-4) }
+  .mana-card :is(th, td) { padding-inline: 2px }
+  .mana-card :is(th, td):first-child { padding-left: var(--space-2) }
+  .mana-card :is(th, td):last-child { padding-right: var(--space-2) }
+  .mana-team thead th:not([aria-sort]) svg, .mana-team td:last-child > span, .mana-readout button span { display: none }
+  .mana-team col.amount { width: 68px }
+  .mana-team col.waste { width: 46px }
+  .mana-team:lang(en) col.waste { width: 54px }
+  .mana-team col.low { width: 60px }
+  .mana-team .rs-person { font-size: var(--type-13) }
+  .mana-member table { width: calc(100% - 16px); margin-inline: var(--space-4) }
+  .mana-sources .mana-inside small { padding-right: var(--space-2) }
+  .mana-member :is(th > button, th > span) > span { white-space: normal; line-height: 1.25; text-align: left; overflow-wrap: anywhere }
+  .mana-member :is(th > button, .mana-gear th > span) { height: auto; min-height: 36px; gap: var(--space-2) }
+  .mana-member th > button > .rs-person { display: none }
+  .mana-member .mana-buffs thead th:first-child { width: 37% }
+  .mana-member :is(.mana-sources, .mana-buffs) thead th:nth-child(2) { width: 11% }
+  .mana-member .mana-buffs thead th:nth-child(3) { width: 14% }
+  .mana-member .mana-buffs thead th:nth-child(4) { width: 18% }
+  .mana-member .mana-buffs thead th:nth-child(5) { width: 20% }
 }

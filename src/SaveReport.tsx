@@ -28,8 +28,8 @@ export function SaveReport({
               {en ? 'Without names' : '不含姓名'}
               <small>
                 {en
-                  ? 'Players become codes like Tank 1; dates and log filenames are stripped.'
-                  : '队员改用「坦克 1」等代号，同时去掉日期和日志文件名'}
+                  ? 'Players become codes like Tank 01; dates and log filenames are stripped.'
+                  : '队员改用「坦克 01」等代号，同时去掉日期和日志文件名'}
               </small>
             </span>
           </label>

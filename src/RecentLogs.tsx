@@ -19,6 +19,7 @@ export function logSize(bytes: number) {
 export function RecentLogs({
   rows,
   quiet,
+  more,
   current,
   open,
   en,
@@ -26,6 +27,8 @@ export function RecentLogs({
 }: {
   rows: LogRow[]
   quiet: ReturnType<typeof quietLog>
+  /** The way to saved logs that are not open. */
+  more?: React.ReactNode
   current?: string
   open: (log: LogRow) => void
   en: boolean
@@ -81,6 +84,7 @@ export function RecentLogs({
             <ArrowRight />
           </button>
         )}
+        {more}
       </div>
       <div className="home-log-list">
         {rows.map((r) => (
@@ -99,7 +103,8 @@ export function RecentLogs({
             {mark(r)}
             <small>
               {logSize(r.size)}
-              {(r.bosses > 0 || (r.state === 'read' && !r.engaged)) && ' · ' + found(r)}
+              {(r.bosses || (r.bosses === 0 && r.state === 'read' && !r.engaged)) &&
+                ' · ' + found(r)}
             </small>
             {r.state === 'reading' && <i style={{ width: r.progress * 100 + '%' }} />}
           </button>

@@ -101,7 +101,7 @@ test('不含姓名的版本不留角色名、服务器、宠物名、编号、�
   const original = JSON.stringify(books)
   assert.ok([...secrets].filter((s) => original.includes(s)).length > 100)
   assert.deepEqual([...secrets].filter((s) => text.includes(s)), [])
-  assert.deepEqual(plain[1].warnings, ['输出 1 的记录不完整，请核对 输出 3'])
+  assert.deepEqual(plain[1].warnings, ['输出 01 的记录不完整，请核对 输出 03'])
   assert.deepEqual(plain.map((b) => b.file), ['日志 1', '日志 2', '日志 3'])
 })
 
@@ -114,12 +114,12 @@ test('同一名队员在每场战斗、每份日志里都是同一个代号，�
       codes.set(id, g.actors[i].name)
     })
   assert.equal(new Set(codes.values()).size, codes.size)
-  assert.equal(codes.get('Player-9001-00000001'), '输出 1')
-  assert.equal(codes.get('Player-9002-00000002'), '输出 2')
+  assert.equal(codes.get('Player-9001-00000001'), '输出 01')
+  assert.equal(codes.get('Player-9002-00000002'), '输出 02')
   assert.equal(codes.get('Player-9002-0000ABCD'), '其他玩家 1')
   // Whoever the enemy swings at is a tank, whoever heals more than they hit is a healer.
-  assert.equal(codes.get('Player-9001-00000004'), '坦克 1')
-  assert.match([...codes.values()].join(' '), /治疗 1/)
+  assert.equal(codes.get('Player-9001-00000004'), '坦克 04')
+  assert.match([...codes.values()].join(' '), /治疗 \d\d/)
   // Trash is named after its main target, but never after a player. Here it is a stranger.
   const packs = pairs.filter(([f]) => f.result === 'pack')
   assert.deepEqual(packs.map(([f, g]) => [f.name, g.name]), [['其他玩家', '其他玩家']])

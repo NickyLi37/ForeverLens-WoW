@@ -7,6 +7,11 @@ export const chord = (key: string, apple = mac) => (apple ? '⌘' + key : 'Ctrl 
 export const spoken = (key: string, apple = mac) => (apple ? '⌘' + key : 'Ctrl + ' + key)
 // Windows writes folders with backslashes; macOS does not.
 export const folder = (path: string, apple = mac) => (apple ? path.replaceAll('\\', '/') : path)
+/** What files take up on the disk. */
+export const storage = (bytes: number) =>
+  bytes < 1048576
+    ? Math.ceil(bytes / 1024) + ' KB'
+    : (bytes / 1048576).toFixed(bytes < 104857600 ? 1 : 0) + ' MB'
 
 // Global shortcuts. Must stay in step with desktop/preferences.cjs, which decides what is accepted.
 const row = Array.from({ length: 11 }, (_, i) => 'F' + (i + 1))

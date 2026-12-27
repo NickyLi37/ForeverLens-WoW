@@ -9,6 +9,17 @@ const known: Record<string, [string, string]> = {
     'The saved logs come from a newer version. Update ForeverLens.',
   ],
 }
+/** Passes on what goes wrong on a page and is caught by nothing else. Returns the way in for the rest. */
+export function watchErrors(note: (error: { name: string; message: string; stack: string }) => void) {
+  const pass = (error: unknown) => {
+    const { name = 'Error', message = error, stack = '' } = (error ?? {}) as Error
+    // Somebody has stopped the work. Nothing went wrong.
+    if (name !== 'AbortError') note({ name: String(name), message: String(message), stack: String(stack) })
+  }
+  window.addEventListener('error', (e) => e.error && pass(e.error))
+  window.addEventListener('unhandledrejection', (e) => pass(e.reason))
+  return pass
+}
 /** Why saving or exporting stopped, and what helps. */
 export function reason(error: unknown, en: boolean) {
   const { name } = error as Error

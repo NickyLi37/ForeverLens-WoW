@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { portraitFile, readPortraits } from './portraits.mjs'
 import { motionFile } from './motion.mjs'
 import { fittingFile, readFitting } from './fitting.mjs'
-import { artFile, checkImage, checkLibrary } from './artwork.mjs'
+import { artFile, boardFile, checkImage, checkLibrary } from './artwork.mjs'
 
 function git(args, input) {
   return execFileSync('git', args, { input, maxBuffer: 160 * 1024 * 1024, windowsHide: true })
@@ -80,7 +80,7 @@ const allow = [
   /^\.github\/workflows\/(?:check|provenance)\.yml$/,
   /^src\/(?:desktop\.d\.ts|[A-Za-z][A-Za-z0-9_-]*\.(?:tsx?|mjs|css)|(?:abilities|consumables|en|spellVariants)\.json|guides\/(?:raids|dungeons|sources)\.json|gear\/(?:items|enchants|talents|loot|lootLocales|lootDetails|odds|worn|talentTips|best|plans|units)\.json)$/,
   /^src\/locales\/(?:(?:raids-|dungeons-)?(?:deDE|esES|esMX|frFR|koKR|ptBR|ruRU)|zhTW|encounters|spells|guide-esMX|guide-spells-esMX)\.json$/,
-  /^tests\/(?:[A-Za-z][\w-]*(?:\.test)?\.(?:ts|mjs)|addon\/(?:(?:run|preview|measure|probe)\.py|(?:mock|spec)\.lua))$/,
+  /^tests\/(?:[A-Za-z][\w-]*(?:\.test)?\.(?:ts|mjs)|addon\/(?:(?:run|preview|measure|probe)\.py|(?:mock|spec(?:-(?:core|mana|reports|start))?)\.lua))$/,
   /^scripts\/(?:addon-locales\.mjs|data-check\.mjs|locales\.mjs|loot\.mjs|loot-review\.mjs|loot-sources\.json|odds\.mjs|odds-counts\.(?:mjs|json)|submission\.py|listing\.html|artwork\.mjs|gamedata\.mjs|gear-icons\.json|media\.mjs|preflight\.mjs|python\.mjs|reconcile\.mjs|verify-package\.mjs|release\.py)$/,
   /^desktop\/(?:[\w-]+\.(?:ts|cjs|mjs)|installer\.nsh|mark\.svg)$/,
   /^addon\/ForeverLens\/(?:[A-Z][A-Za-z]*\.lua|ForeverLens\.toc|LICENSE|NOTICE)$/,
@@ -99,7 +99,9 @@ const allow = [
   /^art\/fitting\/index\.json$/,
   /^scripts\/(?:bake-fitting\.mjs|fitting\.(?:py|mjs))$/,
   /^licenses\/(?:ASSETS\.md|THIRD_PARTY\.md|WoWSims-MIT)$/,
-  /^docs\/(?:[A-Z]+\.md|screenshots\/(?:addon(?:-(?:overview|deaths|guide|loot|best|talents))?|talents|home|guide|portrait|loot|night|overview|member|replay|review|supplies|best)-(?:en|zh)\.png)$/,
+  boardFile,
+  /^design\/(?:README\.md|[a-z]+(?:-[a-z]+)*\.mjs|boards\/[a-z]\d-[a-z-]+\.mjs)$/,
+  /^docs\/(?:[A-Z]+\.md|screenshots\/(?:addon(?:-(?:start|fights|mana|deaths|guide|loot|best|talents))?|talents|home|guide|portrait|loot|night|overview|member|replay|review|supplies|best)-(?:en|zh)\.png)$/,
 ]
 const checks = [
   [
@@ -140,22 +142,15 @@ if (ask('rev-parse', '--verify', '--quiet', 'HEAD')) {
 // spell some out. Each has a ceiling here, and a ceiling only ever comes down.
 const spelledColours = {
   'src/assistant.css': 2,
-  'src/attempts.css': 22,
   'src/auras.css': 2,
-  'src/brief.css': 18,
-  'src/controls.css': 2,
-  'src/directory.css': 34,
   'src/finder.css': 4,
   'src/home.css': 68,
-  'src/insights.css': 35,
   'src/journal.css': 24,
   'src/lens.css': 12,
-  'src/loadout.css': 18,
-  'src/modern.css': 7,
-  'src/playerReport.css': 92,
-  'src/strategy.css': 13,
+  'src/loadout.css': 8,
+  'src/modern.css': 6,
+  'src/strategy.css': 11,
   'src/supplies.css': 4,
-  'src/timeline.css': 6,
   'src/workspace.css': 1,
 }
 const colour = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b/gi
@@ -181,7 +176,8 @@ assert.equal(
 )
 const batch = git(['cat-file', '--batch'], rows.map((x) => x.sha + '\n').join(''))
 let pos = 0,
-  bytes = 0
+  bytes = 0,
+  drawn = 0
 for (const { sha, file } of rows) {
   const end = batch.indexOf(10, pos)
   const [id, type, size] = batch.toString('ascii', pos, end).split(' ')
@@ -201,11 +197,18 @@ for (const { sha, file } of rows) {
     files.set(file, checkImage(file, data))
     continue
   }
+  // Every clone carries all versions of them, so they stay small.
+  if (boardFile.test(file)) {
+    assert.ok(data.length <= 256 * 1024, 'Larger than 256 KB: ' + file)
+    drawn += data.length
+    files.set(file, checkImage(file, data))
+    continue
+  }
   if (file.endsWith('.png')) {
     assert.equal(data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
     const addon = file.startsWith('docs/screenshots/addon-')
-    // The addon panel is 1000 by 568 and its previews are captured at 1.5x.
-    assert.equal(data.readUInt32BE(16), addon ? 1500 : 1440, file)
+    // The addon panel is 904 by 568 and its previews are captured at 1.5x.
+    assert.equal(data.readUInt32BE(16), addon ? 1356 : 1440, file)
     const height = data.readUInt32BE(20)
     assert.ok(addon ? (height === 852 || height === 903) : height >= 924 && height <= 1600, file)
     let index = 8,
@@ -248,6 +251,7 @@ for (const { sha, file } of rows) {
   files.set(file, text)
 }
 assert.equal(pos, batch.length)
+assert.ok(drawn <= 6 * 1024 * 1024, 'The pictures in design/shots are too large together')
 readFitting(files)
 readPortraits(files)
 const media = checkLibrary(files)
@@ -257,7 +261,7 @@ for (const [lang, file] of [
   ['en', 'README.md'],
 ]) {
   const doc = files.get(file)
-  for (const key of ['addon', 'home', 'night', 'overview', 'member', 'replay', 'supplies', 'review', 'guide', 'portrait', 'loot', 'best', 'addon-best', 'talents', 'addon-talents', 'addon-overview', 'addon-deaths', 'addon-guide', 'addon-loot']) {
+  for (const key of ['addon', 'home', 'night', 'overview', 'member', 'replay', 'supplies', 'review', 'guide', 'portrait', 'loot', 'best', 'addon-best', 'talents', 'addon-talents', 'addon-start', 'addon-fights', 'addon-mana', 'addon-deaths', 'addon-guide', 'addon-loot']) {
     const path = 'docs/screenshots/' + key + '-' + lang + '.png'
     assert.ok(files.has(path) && doc.includes('](' + path + ')'), 'Missing preview ' + path)
     previews++
@@ -284,6 +288,8 @@ for (const file of [
   'scripts/submission.py',
   'tests/submission.mjs',
   'docs/DATA.md',
+  'docs/DESIGN.md',
+  'design/README.md',
   'docs/LOOT.md',
   'docs/BEST.md',
   'src/gear/best.json',
@@ -335,8 +341,19 @@ for (const name of ['ForeverLens', 'ForeverLens_Journal', 'ForeverLens_BiS', 'Fo
   const toc = files.get('addon/' + name + '/' + name + '.toc')
   assert.deepEqual(toc.match(/^## Version: .*$/gm), ['## Version: ' + pkg.addonVersion])
 }
-for (const [file, text] of files)
-  if (/^addon\/ForeverLens(?:_Journal|_BiS)?\/[^/]+\.lua$/.test(file)) assert.doesNotMatch(String(text), /https?:|github\.com/i, 'Addon platforms refuse links in ' + file)
+// The addon shows two addresses, for the player to copy: the thread and the download page of the
+// companion app. Both stand in one file, and no other address may slip in anywhere.
+const addonLinks = ['https://bbs.nga.cn/read.php?tid=48155549', 'https://github.com/NickyLi37/ForeverLens-WoW/releases']
+for (const [file, text] of files) {
+  if (!/^addon\/ForeverLens(?:_Journal|_BiS)?\/[^/]+\.lua$/.test(file)) continue
+  let rest = String(text)
+  if (file === 'addon/ForeverLens/Links.lua')
+    for (const url of addonLinks) {
+      assert.equal(rest.split('"' + url + '"').length, 2, 'Expected once in ' + file + ': ' + url)
+      rest = rest.replace('"' + url + '"', '')
+    }
+  assert.doesNotMatch(rest, /https?:|github\.(?:com|io)|\bwww\./i, 'Unreviewed address in ' + file)
+}
 assert.equal(pkg.license, 'MIT')
 assert.equal(lock.version, pkg.version)
 assert.equal(lock.packages[''].version, pkg.version)
@@ -355,6 +372,28 @@ const lead = entry.split('\n').slice(1).join('\n').trimStart().split('\n')[0]
 assert.match(lead, /[A-Za-z]{3}/)
 assert.doesNotMatch(lead, /\p{Script=Han}/u)
 assert.match(entry, /\n.*\p{Script=Han}/u)
+// A playtest keeps the links of the last release and says that it is one. What carries a version
+// tag must not. `--release` asks the same before there is a tag.
+if (process.argv.includes('--release') || /^v\d/m.test(ask('tag', '--points-at', 'HEAD'))) {
+  // A desktop patch links to the addon and the offline viewer of the release before it.
+  const linked = { Setup: [pkg.version], Addon: [pkg.addonVersion] }
+  const left = []
+  for (const path of ['README.md', 'README.zh-CN.md']) {
+    const text = files.get(path)
+    for (const [name, kind, version] of text.matchAll(
+      /(?:releases\/(?:download|tag)\/v|ForeverLens-(\w+)-)(\d+\.\d+\.\d+)/g,
+    ))
+      if (!(linked[kind] ?? [pkg.version, pkg.addonVersion]).includes(version))
+        left.push(path + ': ' + name)
+    for (const [mark] of text.matchAll(/play-?test|测试版/gi)) left.push(path + ': ' + mark)
+  }
+  const [newest] = entry.split('\n')
+  if (/play-?test|测试版/i.test(newest)) left.push('CHANGELOG.md: ' + newest)
+  for (const [title] of files.get('CHANGELOG.md').matchAll(/^## .*(?:unreleased|未发布).*/gim))
+    left.push('CHANGELOG.md: ' + title)
+  if (left.length)
+    throw Error('Left over from the playtest:\n  ' + [...new Set(left)].join('\n  '))
+}
 assert.ok(files.get('docs/RELEASE.md').includes('English first, Chinese second.'))
 assert.ok(files.get('docs/RELEASE.md').includes('Publish dark screenshots only.'))
 for (const [name, item] of Object.entries(lock.packages))

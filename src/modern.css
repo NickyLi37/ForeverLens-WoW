@@ -19,8 +19,6 @@ body,
   margin-right: var(--space-2);
 }
 button.gold,
-.replay-cta,
-.review-cta,
 .journal .gold {
   color: var(--on-accent);
   background: var(--accent);
@@ -33,35 +31,17 @@ button.gold,
   text-shadow: none;
   padding-inline: var(--space-7);
 }
-button.gold:hover,
-.replay-cta:hover,
-.review-cta:hover {
+button.gold:hover {
   box-shadow: none;
   background: var(--accent-hover);
   filter: none;
 }
-.raid-banner .metalEdge,
-.boss-medal .wing,
-.pr-frame:before,
-.pr-frame:after {
-  display: none;
-}
-.raid-banner .boss-image,
-.boss-scroll .boss-image,
 .miniBoss,
 .journal-pick img,
 .journal-id img {
   object-fit: cover;
   object-position: center;
 }
-.raid-crumb,
-.raid-crumb .chooseFight,
-.when,
-.when svg {
-  color: #f0e5d0;
-}
-.raid-board,
-.boss-book,
 .panel,
 .dialogBody,
 .pr-frame,
@@ -74,68 +54,22 @@ button.gold:hover,
   box-shadow: none;
   color: var(--text);
 }
-.boss-switch,
-.raid-switch,
-.to-all,
-.record-tabs,
-.raid-label,
-.roster-toolbar,
 .panelhead {
   background: transparent;
   box-shadow: none;
   color: var(--secondary);
   border-color: var(--hair);
 }
-.raid-switch svg:first-child,
-.to-all > svg:first-child {
-  color: var(--gold);
-}
-.record-tabs {
-  border-bottom: 1px solid var(--line);
-}
-.record-tabs button:not(.selected):hover,
-.boss-pick:hover,
-.raid-member:hover,
-.to-all:hover {
-  background-color: var(--wash);
-  color: var(--text);
-}
-.boss-pick strong,
-.raid-member {
-  color: var(--text);
-}
-.raid-member:nth-child(odd) {
-  background: transparent;
-}
-.raid-row {
-  border-color: var(--hair);
-}
-.raid-contrib small,
-.team-stat small,
-.team-stat span,
-.board-note,
-.boss-pick small,
-.boss-meta {
-  color: var(--muted);
-}
-.raid-switch,
-.boss-meta,
-.boss-book,
 .pr-head,
 .pr-report,
 .pr-note {
   border-color: var(--line);
 }
-.roster-search,
 .pr-search {
   background: var(--surface);
   border-color: var(--line);
   border-radius: var(--radius-md);
   color: var(--text);
-}
-.progress-gems i.done {
-  background: var(--gold);
-  box-shadow: none;
 }
 .pr-report {
   --pr-metal: var(--edge);
@@ -144,31 +78,14 @@ button.gold:hover,
   --pr-ivory: var(--text);
   color: var(--text);
 }
-.raid-member .raider img,
-.boss-pick .boss-image {
-  box-shadow: none;
-}
 dialog,
 dialog .dialogBody {
   background: var(--panel);
   color: var(--text);
   border-color: var(--edge);
 }
-html[data-theme='light'] .team-trend,
-html[data-theme='light'] .raid-board,
-html[data-theme='light'] .boss-book {
-  border-color: var(--line);
-}
 html[data-theme='light'] .stats,
 html[data-theme='light'] .transport {
   background: var(--panel);
   color: var(--text);
-}
-@media (max-width: 735px) {
-  .raid-banner .boss-medal {
-    display: none;
-  }
-  .raid-banner .replay-cta svg {
-    width: 14px;
-  }
 }

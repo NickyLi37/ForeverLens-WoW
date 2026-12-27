@@ -4,11 +4,12 @@ import { addEncounterNames, hostError, setFightLocale } from './locale.ts'
 import { catalog } from './catalog.ts'
 import { DesktopControls, LiveBar } from './DesktopControls.tsx'
 import { useDesktop } from './useDesktop.ts'
-import { combineFiles, idle, logRows, quietLog, type LogRow, type RaidSection } from './feed.ts'
+import { combineFiles, idle, logRows, quietLog, type LogRow } from './feed.ts'
 import { LogError, logProblems, readerProblem, withLine, type Report } from './logProblems.ts'
 import { RecentLogs, logTime } from './RecentLogs.tsx'
-import { ImportReport, StartBanner, loaded } from './Start.tsx'
-import { Masthead, RaidHome } from './Raid.tsx'
+import { ImportReport, ReadingLog, StartBanner, loaded } from './Start.tsx'
+import { FightHead, type Section } from './FightHead.tsx'
+import { RaidHome, toMember } from './Raid.tsx'
 import { chooseDefault, lastBoss, reportLocation } from './summary.ts'
 import type { Seek } from './watch.ts'
 import { raidTheme } from './art.ts'
@@ -16,8 +17,10 @@ import { WorkspaceRail, useWorkspace } from './Workspace.tsx'
 import { Attempts } from './Attempts.tsx'
 import { foldPulls, previousAttempt } from './attempts.ts'
 import { hasRuling } from './reviewMetrics.ts'
-import { isHeld, remember, restore, forget, type SavedLog } from './vault.ts'
-import { SavedLogs } from './SavedLogs.tsx'
+import {
+  forget, inOrder, isHeld, openSaved, remember, restore, savedEvenings, savedLogs, type SavedLog,
+} from './vault.ts'
+import { MoreSaved, SavedLogs } from './SavedLogs.tsx'
 import { Boundary, LeftOut, setback, Stopped, unreadable } from './Rescue.tsx'
 import { useHistory } from './useHistory.ts'
 import { pending, useUnsaved } from './useUnsaved.ts'
@@ -28,6 +31,7 @@ import { ArrowLeft, GitCompareArrows } from 'lucide-react'
 import { Insights } from './Insights.tsx'
 import { ProjectLinks, Reference } from './Reference.tsx'
 import { Review } from './Review.tsx'
+import type { Mode as ReviewMode } from './Coaching.tsx'
 import { TalentPlans } from './TalentPlans.tsx'
 import { Best, type BestChoice } from './Best.tsx'
 import { OpenBest } from './Loadout.tsx'
@@ -36,7 +40,7 @@ import { PortraitSetting } from './EnemyPortrait.tsx'
 import { RecordingNote } from './RecordingNote.tsx'
 import { SaveReport } from './SaveReport.tsx'
 import { HomePage, HomeSearch } from './Home.tsx'
-import { NightPage, type NightChoice } from './Night.tsx'
+import { NightPage, type NightChoice, type NightView } from './Night.tsx'
 import { nights } from './night.ts'
 import { homeData } from './homeData.ts'
 import { currentLocale, languageChoice, selectedLanguage, theme, preferences } from './locale.ts'
@@ -66,18 +70,21 @@ import {
 } from 'lucide-react'
 import type { Fight, LogEvent, Metric } from './model.ts'
 import { preload, readFile, saveBook, demo, type Book, type Profile } from './storage.ts'
-import { classes, fightName, fmt, roster } from './analysis.ts'
+import { classes, fightName, fmt, metrics, roster, type Roster } from './analysis.ts'
+import { forgetMembers, numberMembers } from './memberCodes.ts'
+import { namesSomebody } from './playerNames.ts'
 import { Battle, Stats, Badge, section, type Period } from './Battle.tsx'
 import { Deaths, Library, Member, Modal } from './Details.tsx'
 import { Timeline } from './Timeline.tsx'
 
 // A drill-down should reopen the same filters, page and selected event. While
-// the replay is running, avoid rebuilding the hidden report on every frame.
+// the replay is running, avoid rebuilding the hidden report on every frame. It is
+// rebuilt with the roster, so that names are not kept in it once they are hidden.
 const KeepReport = memo(
-  ({ active, children }: { active: boolean; children: ReactNode }) => (
+  ({ active, children }: { active: boolean; r: Roster; children: ReactNode }) => (
     <div hidden={!active}>{children}</div>
   ),
-  (before, after) => !before.active && !after.active,
+  (before, after) => !before.active && !after.active && before.r === after.r,
 )
 
 // The default global shortcuts, written the way this system prints them.
@@ -129,6 +136,9 @@ function initialTime(f: Fight) {
   return mechanic?.t ?? Math.floor(f.duration * 0.37 * 10) / 10
 }
 const clamp = (t: number, f: Fight) => Math.min(f.duration, Math.max(0, t))
+/** The tabs about one member at a time. */
+const isPersonal = (section: Section) =>
+  ['casts', 'aura', 'supplies', 'mana', 'loadout'].includes(section)
 
 type AppProps = {
   initial: Book[]
@@ -146,18 +156,18 @@ type AppProps = {
 }
 /** What the app held when it last worked, to go on from there after an error. */
 let kept: AppProps | undefined
-/** Whether names are hidden in this window. A page that opens again must not bring them back. */
+/** Whether names are hidden. Neither a new page nor the next start may bring them back. */
 const mask = {
   get() {
     try {
-      return sessionStorage.getItem('foreverlens.masked') === 'true'
+      return localStorage.getItem('foreverlens.masked') === 'true'
     } catch {
       return false
     }
   },
   set(hidden: boolean) {
     try {
-      sessionStorage.setItem('foreverlens.masked', String(hidden))
+      localStorage.setItem('foreverlens.masked', String(hidden))
     } catch {
       /* A restricted browser forgets it with the page. */
     }
@@ -219,6 +229,7 @@ function App({
   const homeScroll = useRef(0)
   const previousPage = useRef<Page>('summary')
   const journalOrigin = useRef<Page>('home')
+  const journalScroll = useRef(0)
   const [nightOf, showNight] = useState<NightChoice | undefined>(() => {
     const [night] = start?.view === 'night' ? nights(initial) : []
     return night && { started: firstFight().started, latest: night.from }
@@ -230,14 +241,31 @@ function App({
   const [bestChoice, selectBest] = useState<BestChoice>({ profile: 'hunter/marksmanship' })
   const [query, refine] = useState<Query>({})
   const [searchKey, restart] = useState(0)
-  const [raidTarget, requestMember] = useState<
-    | {
-        pull: string
-        who?: string
-        section: RaidSection
-      }
-    | undefined
-  >(() => (start?.section ? { pull: start.id, section: start.section, who: start.who } : undefined))
+  // What is open on 战斗总览: the tab, the metric of the member page and the member. All of it
+  // outlasts the fight, so that a step to another pull goes on where one was.
+  const [tab, showTab] = useState<{
+    section: Section
+    metric: Metric
+    who: string
+    /** The death to look at, on the tabs that show one. */
+    at?: { time: number }
+  }>({
+    section: start?.section ?? 'damage',
+    metric: 'damage',
+    who: start?.who ?? '',
+  })
+  /** The tabs about one member at a time go on with whoever is open. The others start on the table. */
+  const openSection = useCallback((section: Section, who?: string, time?: number) => {
+    const ranking = metrics.find((m) => m === section)
+    showTab((was) => ({
+      section,
+      metric: ranking ?? was.metric,
+      who: who ?? (isPersonal(section) ? was.who : ''),
+      at: time == null ? undefined : { time },
+    }))
+  }, [])
+  const openMember = useCallback((who: string) => showTab((was) => ({ ...was, who })), [])
+  const [reviewing, review] = useState<ReviewMode>('events')
   const holding = useRef(false)
   const onHold = useCallback((state: boolean) => {
     holding.current = state
@@ -262,13 +290,24 @@ function App({
   // How far down the Night page one of its pulls was opened. Unlike `origin` this outlasts a
   // jump into the replay and back.
   const [nightScroll, leaveNight] = useState<number>()
+  const nightView = useRef<NightView | undefined>(undefined)
   function returnToNight() {
     const y = nightScroll || 0
+    const view = nightView.current
     navigate('night')
+    nightView.current = view
     requestAnimationFrame(() => {
       window.scrollTo(0, y)
       document.querySelector<HTMLElement>(`.nt [data-pull="${CSS.escape(f.id)}"]`)?.focus()
     })
+  }
+  /** Back to the page the journal was opened from, at the place where that page was. */
+  function leaveJournal() {
+    const from = journalOrigin.current
+    const y = journalScroll.current
+    if (from === 'home' || (!f && !['night', 'best', 'talents'].includes(from))) return navigate('home')
+    navigate(from)
+    requestAnimationFrame(() => window.scrollTo(0, y))
   }
   const fromOverview: Seek = (time, follow, play) => {
     const y = window.scrollY
@@ -282,8 +321,14 @@ function App({
     if (!visible(p)) p = f ? 'summary' : 'home'
     if (page === 'home') homeScroll.current = p === 'home' ? 0 : window.scrollY
     if (p === 'home' && !['home', 'night', 'journal', 'best', 'talents'].includes(page)) previousPage.current = page
-    if (p === 'journal' && page !== 'journal') journalOrigin.current = page
-    if (p === 'home' || p === 'night') leaveNight(undefined)
+    if (p === 'journal' && page !== 'journal') {
+      journalOrigin.current = page
+      journalScroll.current = window.scrollY
+    }
+    if (p === 'home' || p === 'night') {
+      leaveNight(undefined)
+      nightView.current = undefined
+    }
     showZone(zone)
     showBoss(encounter)
     showCard(card)
@@ -319,6 +364,7 @@ function App({
     [report, publish] = useState<Report>(),
     [auto, choseAuto] = useState(''),
     [busy, working] = useState(''),
+    [reading, showReading] = useState<{ file: string; part: number }>(),
     [drops, dropping] = useState(false)
   const input = useRef<HTMLInputElement>(null),
     notify = useRef(0)
@@ -341,9 +387,9 @@ function App({
   // The search on these pages looks for instances and bosses instead of events.
   const acrossFights = page === 'home' || page === 'night'
   const analysisNav = useNavStrip<HTMLDivElement>(page + en)
-  function showSupplies(who?: string) {
+  function showSection(section: Section, who = '') {
     if (!f) return
-    requestMember({ pull: f.id, section: 'supplies', who })
+    openSection(section, who)
     navigate('summary')
   }
   const before = useMemo(
@@ -356,10 +402,12 @@ function App({
       : page === 'compare'
         ? f
         : undefined
+  // Before anything reads a member's number.
+  useMemo(() => numberMembers(books), [books])
   const r = useMemo(() => {
     setFightLocale(f)
     return f ? roster(f, hidden) : null
-  }, [f, hidden, locale])
+  }, [f, hidden, locale, books])
   const previous = useRef<number>(0)
   const tick = useRef(t)
   tick.current = t
@@ -389,6 +437,7 @@ function App({
     select(next.id)
     choseAuto('')
     refine({})
+    if (page !== 'summary') openMember('')
     previousPage.current = 'summary'
     navigate(target || (page === 'journal' || page === 'best' || page === 'talents' || acrossFights ? 'summary' : page))
     setT(initialTime(next))
@@ -523,12 +572,13 @@ function App({
     const batch: Book[] = [],
       lines: Report['lines'] = []
     for (const [i, file] of files.entries()) {
-      const progress = (x: number) =>
-        working('读取日志 ' + (i + 1) + ' / ' + files.length + '　' + Math.round(x * 100) + '%')
+      working('读取日志 ' + (i + 1) + ' / ' + files.length)
+      const progress = (part: number) => showReading({ file: file.name, part })
       progress(0)
       try {
         const book = await readFile(file, progress)
         batch.push(book)
+        if (!leftOut) await reopen(book.file)
         if (book.warnings.includes(logProblems.clock))
           lines.push({ file: file.name, text: logProblems.clock })
       } catch (e) {
@@ -537,9 +587,12 @@ function App({
       }
     }
     working('')
+    showReading(undefined)
     let bosses = 0
     if (batch.length) {
-      const combined = new Map((example ? [] : books).map((b) => [b.file, b]))
+      if (example) forgetMembers()
+      const { books, watched } = now.current
+      const combined = new Map(books.map((b) => [b.file, b]))
       // The fights of an open log that has not changed stay, so that it still counts as saved.
       const opened = batch.map((b) => {
         const old = combined.get(b.file)
@@ -550,7 +603,6 @@ function App({
         combined.set(b.file, b)
       }
       // The log that is being watched comes back by itself.
-      const { watched } = now.current
       const isOpen = (b: Book) => books.some((x) => x.fights === b.fights)
       work.imported(opened.filter((b) => b.file !== watched || !isOpen(b)))
       // What was known of the others came from another reading.
@@ -586,7 +638,7 @@ function App({
       listLogs(logs)
       setSavedFight(id)
       work.recount()
-      say(en ? 'Saved on this computer.' : '已保存到本机，下次启动自动载入。')
+      say(en ? 'Saved on this computer.' : '已保存到本机，下次启动直接打开这一晚。')
       return true
     } catch (e) {
       say((en ? 'Not saved. ' : '没有保存。') + reason(e, en))
@@ -629,13 +681,19 @@ function App({
       setSavedFight('')
     }
     const stays = (b: Book) => b.file === now.current.watched || !gone.includes(b.file)
-    // With a log folder there is no demo.
-    if (!logFolder && !now.current.books.some(stays)) demoBooks.current ??= await preload()
-    // The watcher may have sent its log while the demo was loading.
+    if (now.current.books.every(stays)) return
+    let next: Book[] = []
+    if (!now.current.books.some(stays)) {
+      // The last evening of what else is saved takes the place of the log.
+      if (rest.length && !leftOut) next = (await restore(false))?.books ?? []
+      // With a log folder there is no demo.
+      if (!next.length && !logFolder) demoBooks.current ??= await preload()
+    }
+    // The watcher may have sent its log meanwhile.
     const { books } = now.current
-    const left = books.filter(stays)
-    if (left.length === books.length) return
     desktop.forget(books.filter((b) => !stays(b)).map((b) => b.file))
+    const stay = books.filter(stays)
+    const left = stay.length ? stay : next
     if (left.some((b) => b.fights.some((x) => x.id === id))) return load(left)
     desktop.reset()
     if (left.length || logFolder) {
@@ -653,6 +711,27 @@ function App({
     changePeriod('now')
     run(false)
     browse('home')
+  }
+  /** A log that is saved is opened before anything else is done with it, or its rulings go. */
+  async function reopen(file: string) {
+    const opened = () => now.current.books.find((b) => b.file === file)
+    const saved = logs?.find((log) => log.file === file)
+    if (opened() || !saved || saved.unread) return opened()
+    const book = await openSaved(file)
+    if (!book) listLogs(savedLogs())
+    else if (!opened()) {
+      if (example) forgetMembers()
+      flushSync(() => {
+        load((list) => inOrder([...(list === demoBooks.current ? [] : list), book]))
+        showExample(false)
+      })
+    }
+    return opened()
+  }
+  async function openArchived(file: string) {
+    const book = await reopen(file)
+    const fight = book && first([book])
+    if (fight) now.current.pick(fight.id, 'summary')
   }
   async function archive(names: boolean, profile: Profile) {
     open(null)
@@ -687,6 +766,8 @@ function App({
     hidden,
     example,
     idle: !busy && !drops && (!example || !modal || modal === 'control'),
+    // What made the page fail may be in the archive.
+    reopen: async (file) => !leftOut && reopen(file),
     receive(updates, follow, asked) {
       const { books: merged, ready: fresh } = combineFiles(example ? [] : books, updates)
       const ready = fresh && fold(merged).find(fresh.id)
@@ -706,6 +787,7 @@ function App({
       const found = !keep || example || undecided ? first(merged) : undefined
       const target = shouldJump ? ready : wanted || found
       if (target) choseAuto(target === found && !wanted && !shouldJump ? target.id : '')
+      if (example) forgetMembers()
       showExample(false)
       load(merged)
       if (target) {
@@ -742,11 +824,11 @@ function App({
       if (!pull || busy) return
       // The next frame of a replay that is running would set the time back.
       flushSync(() => run(false))
-      pick(to.id, to.page)
+      pick(to.id, to.page === 'casts' ? 'summary' : to.page)
       const person =
         to.member != null ? pull.actors.filter((a) => a.kind === 'player')[to.member] : undefined
-      if (to.page === 'summary')
-        requestMember({ pull: to.id, section: to.section || 'damage', who: person?.id })
+      if (to.page === 'summary') openSection(to.section || 'damage', person?.id ?? '')
+      if (to.page === 'casts') openSection('casts', person?.id ?? '', person && to.time)
       if (to.page === 'battle' && to.time != null) {
         setT(clamp(to.time, pull))
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) run(true)
@@ -763,16 +845,29 @@ function App({
       publish((report) => withLine(report, file, readerProblem(state))),
   })
   // For work that goes on after a wait.
-  const now = useRef({ books, watched: '' })
-  now.current = { books, watched: desktop.host?.info.file ?? '' }
+  const own = example ? [] : books
+  const now = useRef({ books: own, pick, watched: '' })
+  now.current = { books: own, pick, watched: desktop.host?.info.file ?? '' }
+  // On 战斗总览 a member opens on top of the team, and the tabs about him alone on top of his page.
+  const opened = page === 'summary' && r?.actors.has(tab.who) ? tab.who : ''
   useHistory(
-    JSON.stringify([page, f?.id, journalZone, journalBoss, journalCard]),
-    (place) => {
+    {
+      page: JSON.stringify([page, f?.id, journalZone, journalBoss, journalCard]),
+      open: page === 'summary' ? JSON.stringify([tab.section, opened]) : '',
+      depth: !opened ? 0 : isPersonal(tab.section) ? 2 : 1,
+    },
+    (place, view) => {
       const [to, fight, zone, encounter, card] = JSON.parse(place)
       if (to === origin?.from && fight === (origin?.original ?? id)) return returnToDetail()
       if (to === 'night' && nightScroll !== undefined) return returnToNight()
       if (fight !== id) pick(fight, to)
       navigate(to, zone ?? undefined, encounter ?? undefined, card ?? undefined)
+      if (!view) return
+      const [section, who] = JSON.parse(view)
+      const same = fight === id
+      if (!same || section !== tab.section || who !== tab.who)
+        openSection(section, who, same ? tab.at?.time : undefined)
+      if (opened && !who) toMember(opened)
     },
   )
   const replay = f && r ? { f, r, t, seek: jump } : null
@@ -797,16 +892,18 @@ function App({
   const openHomeFight = (fight: Fight) => pick(fight.id, 'summary')
   const openJournal = (zone: string, encounter?: number) => navigate('journal', zone, encounter)
   const rows = landing
-    ? logRows(desktop.logs, example ? [] : books, desktop.seen, desktop.host?.info ?? idle)
+    ? logRows(desktop.logs, own, desktop.seen, desktop.host?.info ?? idle, logs)
     : []
-  function openLog(log: LogRow) {
+  async function openLog(log: LogRow) {
     if (log.state === 'reading') return
-    if (log.state !== 'read') {
+    const book = await reopen(log.file)
+    // What is saved of it may turn out to be damaged.
+    if (log.state !== 'read' || (!book && log.bosses !== 0)) {
       publish((report) => withLine(report, log.file))
       desktop.read(log)
     }
-    const fight = first(books.filter((b) => !example && b.file === log.file))
-    if (fight) pick(fight.id, 'home')
+    const fight = book && first([book])
+    if (fight) now.current.pick(fight.id, 'home')
   }
   function showDemo() {
     const list = demoBooks.current ?? []
@@ -821,12 +918,22 @@ function App({
     if (!example) showDemo()
     navigate('summary')
   }
+  const showSaved = () => {
+    show('control')
+    // By way of the strip, which then names the section.
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>('.ctrl-jumps [aria-controls=saved-options]')?.click(),
+    )
+  }
+  const closed = (logs ?? []).filter((x) => !x.unread && !own.some((b) => b.file === x.file))
+  const moreSaved = <MoreSaved logs={closed} open={showSaved} en={en} />
   const logFolder = desktop.host?.options.directory
   useEffect(() => {
     if (logFolder === undefined || !demoBooks.current) return
     if (!logFolder) {
       if (!books.length) showDemo()
     } else if (example) {
+      forgetMembers()
       load((list) => (list === demoBooks.current ? [] : list))
       showExample(false)
       browse('home')
@@ -898,9 +1005,7 @@ function App({
             <button
               className="workspace-back"
               title={journalBack}
-              onClick={() =>
-                navigate(f || ['night', 'best'].includes(journalOrigin.current) ? journalOrigin.current : 'home')
-              }
+              onClick={leaveJournal}
             >
               <ArrowLeft /> <span>{journalBack}</span>
             </button>
@@ -951,7 +1056,8 @@ function App({
             aria-pressed={hidden}
             title={hidden ? '恢复姓名' : '隐藏角色姓名'}
             onClick={() => {
-              if (!hidden) {
+              // The search would go on with a name that nobody has any more.
+              if (r && namesSomebody(r, [query.free, query.spell].join(' '))) {
                 refine({ ...query, free: '', spell: '' })
                 restart((k) => k + 1)
               }
@@ -1019,6 +1125,7 @@ function App({
           host={desktop.host}
           open={() => show('control')}
           quick={desktop.quick}
+          follow={(file) => ask(window.lens?.watchLog(file))}
           en={en}
           hidden={hidden}
           other={desktop.ready?.id !== f?.id ? desktop.ready : undefined}
@@ -1028,6 +1135,29 @@ function App({
           }}
         />
       )}
+      <div className="notices">
+        {!!message && (
+          <div role="status">
+            {leftOut && message === problem ? (
+              <LeftOut
+                text={message}
+                en={en}
+                clear={() => void removeSaved()}
+                close={() => tell('')}
+              />
+            ) : (
+              <button className="message" title={en ? 'Dismiss' : '关闭提示'} onClick={() => tell('')}>
+                <Info />
+                {message}
+                <X />
+              </button>
+            )}
+          </div>
+        )}
+        {report && (
+          <ImportReport report={report} en={en} hidden={hidden} close={() => publish(undefined)} />
+        )}
+      </div>
       {modal === 'control' && !desktop.host && (
         <Modal title={en ? 'Settings' : '设置'} close={close}>
           <div className="desktop-body">
@@ -1038,7 +1168,13 @@ function App({
       )}
       {modal === 'control' && desktop.host && (
         <DesktopControls moduleSettings={<ModuleControls en={en} save={save} />} host={desktop.host} en={en} close={close} hidden={hidden}>
-          <SavedLogs logs={logs} remove={removeSaved} hidden={hidden} en={en} />
+          <SavedLogs
+            logs={logs}
+            open={openArchived}
+            remove={removeSaved}
+            hidden={hidden}
+            en={en}
+          />
         </DesktopControls>
       )}
       {landing ? (
@@ -1068,6 +1204,13 @@ function App({
               <RecentLogs
                 rows={rows}
                 quiet={starting ? undefined : quietLog(rows)}
+                more={
+                  <MoreSaved
+                    logs={closed.filter((x) => !rows.some((r) => r.file === x.file))}
+                    open={showSaved}
+                    en={en}
+                  />
+                }
                 current={example ? undefined : f?.file}
                 open={openLog}
                 en={en}
@@ -1088,7 +1231,7 @@ function App({
           showRecent={rail.layout !== 'wide'}
           resume={() => navigate(previousPage.current)}
           replay={() => navigate('battle')}
-          supplies={() => showSupplies()}
+          supplies={() => showSection('supplies')}
         />
       ) : page === 'night' ? (
         <main className="wrap" tabIndex={-1}>
@@ -1099,12 +1242,26 @@ function App({
             en={en}
             chosen={nightOf}
             choose={showNight}
-            open={(key) => {
+            view={nightView}
+            open={(key, death) => {
               const y = window.scrollY
               pick(key, 'summary')
+              // Not on the tab that some other fight was left on.
+              openSection(death == null ? 'damage' : 'death', '', death)
               leaveNight(y)
             }}
+            saved={savedEvenings().filter((evening) =>
+              evening.files.some((file) => !own.some((b) => b.file === file)),
+            )}
+            fetch={async (files) => {
+              for (const file of files) await reopen(file)
+              // The arrows go when nothing else is left to open. Say why.
+              const lost = savedLogs().filter((log) => log.unread && files.includes(log.file))
+              if (lost.length) say(unreadable(lost))
+              return now.current.books
+            }}
           />
+          {moreSaved}
         </main>
       ) : page === 'talents' ? (
         <main className="wrap" tabIndex={-1}>
@@ -1150,20 +1307,19 @@ function App({
         </main>
       ) : f && r && replay ? (
         <main className="wrap" tabIndex={-1}>
-          <Masthead
+          <FightHead
             f={f}
             r={r}
             all={all}
             pick={pick}
+            journal={(zone) => navigate('journal', zone)}
             demo={example}
-            library={() => show('library')}
-            overview={page === 'summary'}
-            low={rail.low}
+            section={page === 'summary' ? tab.section : undefined}
+            open={openSection}
             back={
               origin ? returnToDetail : nightScroll === undefined ? undefined : returnToNight
             }
             fromNight={!origin}
-            review={() => navigate('review')}
             compare={
               before && (page === 'summary' || page === 'review')
                 ? () => {
@@ -1172,15 +1328,19 @@ function App({
                   }
                 : undefined
             }
-            replay={() => {
-              navigate('battle')
-              setT(0)
-              run(true)
-            }}
+            replay={
+              page === 'battle'
+                ? undefined
+                : () => {
+                    navigate('battle')
+                    setT(0)
+                    run(true)
+                  }
+            }
           />
           {page === 'summary' && <RecordingNote books={books} time={pulls.time} pull={f} en={en} />}
           {(page === 'review' || origin?.from === 'review') && (
-            <KeepReport active={page === 'review'} key={f.id + String(hidden)}>
+            <KeepReport active={page === 'review'} r={r} key={f.id}>
               <Review
                 f={f}
                 r={r}
@@ -1196,6 +1356,8 @@ function App({
                     card,
                   )
                 }
+                mode={reviewing}
+                view={review}
                 en={en}
               />
             </KeepReport>
@@ -1206,15 +1368,14 @@ function App({
                 demo={example}
                 journal={(zone) => navigate('journal', zone)}
                 inactive={page !== 'summary'}
-                request={raidTarget}
-                consumed={() => requestMember(undefined)}
+                {...tab}
+                open={openSection}
+                select={openMember}
                 onHold={onHold}
-                key={f.id}
                 f={f}
                 r={r}
                 all={all}
                 pick={pick}
-                library={() => show('library')}
                 hidden={hidden}
                 seek={fromOverview}
                 find={find}
@@ -1250,7 +1411,7 @@ function App({
             </div>
           )}
           {comparison && (
-            <KeepReport active={page === 'compare'} key={comparison.id}>
+            <KeepReport active={page === 'compare'} r={r} key={comparison.id}>
               <Attempts
                 key={comparison.id}
                 f={comparison}
@@ -1269,17 +1430,24 @@ function App({
             </KeepReport>
           )}
           {(page === 'analysis' || origin?.from === 'analysis') && (
-            <KeepReport active={page === 'analysis'} key={f.id + String(hidden)}>
-              <Insights {...replay} seek={fromOverview} inspect={find} supplies={showSupplies} />
+            <KeepReport active={page === 'analysis'} r={r} key={f.id}>
+              <Insights
+                {...replay}
+                seek={fromOverview}
+                inspect={find}
+                supplies={(who) => showSection('supplies', who)}
+                mana={(who) => showSection('mana', who)}
+              />
             </KeepReport>
           )}
           {(page === 'find' || origin?.from === 'find') && (
-            <KeepReport active={page === 'find'} key={f.id + searchKey}>
+            <KeepReport active={page === 'find'} r={r} key={f.id + searchKey}>
               <Finder
                 {...replay}
                 seek={fromOverview}
                 query={query}
                 setQuery={refine}
+                hidden={hidden}
                 ask={modules.assistant ? () => show('assistant') : undefined}
               />
             </KeepReport>
@@ -1363,6 +1531,7 @@ function App({
           close={close}
         >
           <Library {...pulls} books={books} current={f} pick={pick} hidden={hidden} />
+          {moreSaved}
         </Modal>
       )}
       {modal === 'member' && replay && member && r && (
@@ -1415,8 +1584,8 @@ function App({
                 <h3>本机存档</h3>
                 <p>
                   {en
-                    ? 'Opens by itself next time, with names, assignments and rulings.'
-                    : '下次启动自动载入，含姓名、分工和判定。'}
+                    ? 'This evening opens by itself next time, with names, assignments and rulings.'
+                    : '下次启动直接打开这一晚，含姓名、分工和判定。'}
                   {snapshot && (en ? ' Last saved ' : '上次保存 ') + snapshot}
                 </p>
                 <div className="credits">
@@ -1425,15 +1594,7 @@ function App({
                     {example ? '导入日志后可保存' : snapshot ? '更新本机存档' : '保存到本机'}
                   </button>
                   {!!logs?.length && (
-                    <button
-                      className="more"
-                      onClick={() => {
-                        show('control')
-                        requestAnimationFrame(() =>
-                          document.querySelector('.saved-logs')?.scrollIntoView(),
-                        )
-                      }}
-                    >
+                    <button className="more" onClick={showSaved}>
                       {en ? 'Manage saved logs' : '管理存档'}
                     </button>
                   )}
@@ -1549,7 +1710,8 @@ function App({
             <div className="credits">
               <Reference site="wowhead">Wowhead 无限</Reference>
               <Reference site="wow">魔兽世界官网</Reference>
-              <Reference site="wcl">Warcraft Logs 无限</Reference>
+              {/* A credit, not a link: uploading a log there shares other people's data. */}
+              <span>{en ? 'Boss portraits: Warcraft Logs' : '首领头像来自 Warcraft Logs'}</span>
             </div>
             <p>
               {en
@@ -1579,34 +1741,15 @@ function App({
           ) : (
             <>
               <LoaderCircle />
-              <span>{busy}</span>
+              {reading ? (
+                <ReadingLog title={busy} {...reading} hidden={hidden} />
+              ) : (
+                <span>{busy}</span>
+              )}
             </>
           )}
         </div>
       )}
-      <div className="notices">
-        {report && (
-          <ImportReport report={report} en={en} hidden={hidden} close={() => publish(undefined)} />
-        )}
-        {!!message && (
-          <div role="status">
-            {leftOut && message === problem ? (
-              <LeftOut
-                text={message}
-                en={en}
-                clear={() => void removeSaved()}
-                close={() => tell('')}
-              />
-            ) : (
-              <button className="message" title={en ? 'Dismiss' : '关闭提示'} onClick={() => tell('')}>
-                <Info />
-                {message}
-                <X />
-              </button>
-            )}
-          </div>
-        )}
-      </div>
     </div>
     </OpenBest.Provider>
     </VisibleModules.Provider>

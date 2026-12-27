@@ -1,20 +1,123 @@
-/* One evening at a glance: when and where, the totals with the time split, a line per boss
-   and what killed people. The banner is the one of the fight pages. */
-.nt-head .raid-crumb {
+/* One evening: where, when and its three figures, everything on one line of time, a table of
+   bosses for each raid, and beside them the totals and what people died to. */
+.nt {
+  display: grid;
+  gap: var(--space-8);
+  padding-block: var(--space-10) var(--space-16);
+}
+.nt :is(dl, dd, ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-card {
+  min-width: 0;
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.nt-card > header {
+  display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-5);
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
 }
-/* The narrow banner of a fight drops the last part of this line. */
-.nt-head .raid-crumb > span {
-  display: inline;
+.nt-card h2 {
+  font-size: var(--type-16);
+  font-weight: var(--strong);
 }
-.nt-head .raid-crumb span:not(:last-of-type):after {
-  content: '·';
-  margin-left: var(--space-5);
+.nt-none {
+  padding: var(--space-16) 0;
+  color: var(--muted);
+  text-align: center;
+}
+/* The usual ring lies inside a button. Here it would cover text that has no edge around it, and
+   most of a narrow mark. */
+.app
+  :is(.nt-block, .nt-low, .nt-fall, .nt-link, .nt-used, .nt-pulls > button, .nt-members thead button):focus-visible {
+  outline-offset: 1px;
+}
+
+/* The banner is dark in both themes, like every picture of a raid. */
+.nt-head {
+  --shadow: color-mix(in srgb, var(--ground), var(--panel));
+  color-scheme: dark;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6) var(--space-14);
+  min-height: 112px;
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-lg);
+  background: var(--shadow);
+  color: var(--text);
+}
+.nt-head > .instance-paint {
+  left: auto;
+  right: 0;
+  width: 62%;
+  opacity: 0.7;
+}
+.nt-head:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    var(--shadow) 38%,
+    color-mix(in srgb, var(--shadow) 82%, transparent) 62%,
+    color-mix(in srgb, var(--shadow) 50%, transparent)
+  );
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.nt-when {
+  flex: 1 1 236px;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.nt-when > :is(p, div) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.nt-when > p {
+  gap: var(--space-3);
+  color: var(--secondary);
+  font-size: var(--type-13);
+}
+.nt-when > p:first-child {
+  font-size: var(--type-12);
+  font-weight: var(--strong);
+}
+.nt-when em {
+  flex: none;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--gold) 16%, var(--shadow));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 38%, transparent);
   color: var(--gold);
+  font-size: var(--type-11);
+  font-style: normal;
+  font-weight: var(--heavy);
+  line-height: 18px;
 }
-.nt-head h1 time {
-  font-variant-numeric: tabular-nums;
+.nt-when p svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.nt-when h1 {
+  font-size: var(--type-26);
+  font-weight: var(--heavy);
+  letter-spacing: 0;
+  line-height: 1.15;
 }
 .nt-switch {
   display: flex;
@@ -22,236 +125,626 @@
 }
 .nt-switch button,
 .nt-copy {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--art-scrim) 62%, transparent);
-  color: var(--text);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--ground) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .nt-switch button {
-  width: 32px;
-  height: 32px;
+  width: var(--control-md);
+  height: var(--control-md);
+  color: var(--secondary);
 }
-.nt-switch button:disabled {
-  opacity: 0.4;
+.nt-switch button[aria-disabled='true'] {
+  opacity: 1;
+  box-shadow: inset 0 0 0 1px var(--hair);
+  color: var(--control-edge);
+}
+.nt-switch svg {
+  width: 16px;
+  height: 16px;
 }
 .nt-copy {
   flex: none;
+  height: var(--control-lg);
   gap: var(--space-4);
-  height: 40px;
-  padding-inline: var(--space-7);
-  font-weight: 600;
+  padding: 0 var(--space-7);
+  font-size: var(--type-13);
+  font-weight: var(--strong);
 }
-.nt-switch button:not(:disabled):hover,
-.nt-copy:hover {
-  border-color: var(--gold);
-  color: var(--gold);
-}
-.nt-switch svg,
 .nt-copy svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
+  color: var(--secondary);
+}
+.nt-switch button:not([aria-disabled='true']):hover,
+.nt-copy:hover {
+  background: var(--surface);
+}
+.nt-head dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6) 36px;
+}
+.nt-head dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-1);
+}
+.nt-head dt {
+  color: var(--muted);
+  font-size: var(--type-12);
+}
+.nt-head dd {
+  font-size: var(--type-26);
+  font-weight: var(--heavy);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.nt-head dd small {
+  font-size: var(--type-13);
+}
+.nt-wins dd {
+  color: var(--green);
 }
 .nt-manual {
   display: flex;
   align-items: start;
-  gap: var(--space-5);
-  margin-bottom: var(--space-8);
+  gap: var(--space-4);
 }
 .nt-manual textarea {
   flex: 1;
   min-width: 0;
   padding: var(--space-5) var(--space-6);
-  font: inherit;
-  line-height: 1.6;
-  color: var(--text);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-sm);
   background: var(--panel);
-}
-.nt-manual button {
-  width: 36px;
-  height: 36px;
-  color: var(--secondary);
-  border-radius: var(--radius-md);
-}
-.nt-manual button:hover {
   color: var(--text);
-  background: var(--surface);
+  font: var(--type-13) / 1.6 var(--numeric);
+  resize: vertical;
+}
+.nt-manual button,
+.nt-close {
+  flex: none;
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+.nt-manual button:hover,
+.nt-close:hover {
+  background: var(--wash);
+  color: var(--text);
 }
 
-.nt-totals,
-.nt-bosses,
-.nt-causes {
-  background: var(--panel);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-lg);
+/* One pull. A kill stands a little higher than the rest. */
+.nt-mark {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--veil);
 }
-.nt :is(dl, dd, ul, ol) {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.nt-mark > i {
+  position: absolute;
+  inset: auto 0 0;
+  min-height: 3px;
 }
-.nt-totals {
-  padding: var(--space-10) var(--space-12);
+.nt-mark[data-result='wipe'] > i {
+  background: color-mix(in srgb, var(--red) 60%, transparent);
+  box-shadow: inset 0 2px 0 var(--red);
 }
-.nt-totals dl {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.nt-mark[data-result='partial'] > i {
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-xs);
 }
-.nt-totals dl > div + div {
-  border-left: 1px solid var(--hair);
-  padding-left: var(--space-12);
+.nt-mark > i[data-unknown] {
+  height: 2px;
+  min-height: 0;
 }
-.nt-totals dt,
-.nt-totals dd small {
-  font-size: 13px;
-  color: var(--secondary);
+.nt-mark[data-result='kill'] {
+  background: var(--green);
+  color: var(--panel);
 }
-.nt-totals dd {
-  margin-top: var(--space-1);
-  font: 650 26px/1.35 var(--numeric);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.nt-mark[data-guess] {
+  border: 1.5px solid var(--green);
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+  color: var(--green);
 }
-.nt-totals dd small {
-  font-weight: 500;
-  word-spacing: 1px;
+.nt-mark > svg {
+  display: block;
+  width: 9px;
+  height: 9px;
+  margin: 3px auto 0;
+  stroke-width: 4;
 }
-.nt-bar {
+.nt-mark[data-guess] > svg {
+  width: 8px;
+  height: 8px;
+  margin-top: 2px;
+}
+.nt-packs {
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--muted) 50%, var(--panel));
+}
+.nt-lost {
+  border-radius: var(--radius-xs);
+  background: repeating-linear-gradient(
+    -50deg,
+    color-mix(in srgb, var(--muted) 55%, transparent) 0 1px,
+    transparent 1px 5px
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 30%, transparent);
+}
+
+.nt-time > header {
+  gap: var(--space-2) var(--space-12);
+  padding: var(--space-8) var(--space-10) 0;
+}
+.nt-parts,
+.nt-key,
+.nt-legend {
   display: flex;
-  gap: 2px;
-  height: 10px;
-  margin-top: var(--space-10);
-}
-.nt-bar i {
-  flex: 0 1 0;
-  min-width: 2px;
-  background: var(--part);
-  border-radius: 1px;
-}
-.nt-bar i:first-child {
-  border-start-start-radius: var(--radius-sm);
-  border-end-start-radius: var(--radius-sm);
-}
-.nt-bar i:last-child {
-  border-start-end-radius: var(--radius-sm);
-  border-end-end-radius: var(--radius-sm);
-}
-.nt [data-part='boss'] {
-  --part: var(--accent);
-}
-.nt [data-part='trash'] {
-  --part: color-mix(in srgb, var(--accent) 52%, var(--panel));
-}
-.nt [data-part='rest'] {
-  --part: var(--line);
-}
-.nt [data-part='missing'] {
-  --part: repeating-linear-gradient(-50deg, var(--control-edge) 0 1px, transparent 1px 4px);
-}
-.nt .nt-parts {
-  margin-top: var(--space-4);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-8);
+  color: var(--muted);
+  font-size: var(--type-12);
 }
 .nt-parts {
+  gap: var(--space-2) var(--space-12);
+}
+.nt .nt-parts {
+  margin-left: auto;
+}
+.nt-parts b,
+.nt-legend b {
+  margin-inline: var(--space-1);
+  color: var(--text);
+  font-size: var(--type-13);
+  font-weight: var(--strong);
+}
+.nt-legend {
+  min-height: 28px;
+  padding: var(--space-4) var(--space-10) 0;
+}
+.nt-key li {
   display: flex;
-  font-size: 13px;
-  line-height: 1.5;
-  font-variant-numeric: tabular-nums;
+  align-items: center;
+  gap: var(--space-3);
 }
-/* Each label starts below its part. If a part is too narrow, the last one makes room. */
-.nt-parts li {
-  min-width: max-content;
+.nt-key li > i {
+  width: 8px;
+  height: 12px;
+  margin-top: 3px;
 }
-.nt-parts li:last-child {
-  flex-shrink: 999;
+.nt-key .nt-mark[data-result='kill'] {
+  height: 15px;
+  margin-top: 0;
 }
-.nt-parts :is(span, small) {
-  display: block;
-  padding-right: var(--space-7);
+.nt-key .nt-packs {
+  height: 4px;
+  margin-top: 11px;
 }
-.nt-parts b {
-  font-weight: 650;
+.nt-key .nt-lost {
+  width: 12px;
 }
-.nt-parts small {
+.nt-legend > p {
+  margin-left: auto;
+}
+.nt-legend > p > span {
+  display: inline-block;
+  margin-left: var(--space-3);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 38%, transparent);
+  font-size: var(--type-11);
+  font-weight: var(--heavy);
+  line-height: 18px;
+}
+
+/* The lane: raids, faces, the pulls themselves and the clock, one above the other. */
+.nt-lane {
+  position: relative;
+  margin: var(--space-6) var(--space-10) var(--space-8);
+}
+.nt-lane-raids,
+.nt-lane-runs,
+.nt-lane-track,
+.nt-lane-times {
+  position: relative;
+}
+.nt-lane-raids {
+  height: 22px;
+}
+.nt-lane-raids > i {
+  position: absolute;
+  top: 8px;
+  height: 7px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+}
+.nt-lane-raids span {
+  position: absolute;
+  top: -9px;
+  left: 8px;
+  padding: 0 var(--space-3);
+  background: var(--panel);
   color: var(--muted);
+  font-size: var(--type-11);
+  font-style: normal;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.nt-lane-runs {
+  height: 8px;
+}
+.nt-lane-runs[data-faces] {
+  height: 31px;
+}
+.nt-lane-runs > span {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: start;
+  gap: var(--space-4);
+  color: var(--secondary);
+  font-size: var(--type-11);
+  line-height: 22px;
+  white-space: nowrap;
+}
+.nt-lane-runs > [data-rule]:after {
+  content: '';
+  position: absolute;
+  inset: auto 0 4px;
+  height: 2px;
+  background: var(--line);
+}
+.nt-lane-runs img {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 1px var(--edge);
+  object-fit: cover;
+}
+.nt-lane-track {
+  height: 35px;
+}
+.nt-lane-track:before {
+  content: '';
+  position: absolute;
+  inset: 3px 0 0;
+  border-radius: var(--radius-sm);
+  background: var(--wash);
+}
+.nt-lane-track > i {
+  position: absolute;
+  bottom: 0;
+}
+.nt-lane-track > .nt-lost {
+  top: 3px;
+}
+.nt-lane-track > .nt-packs {
+  height: 8px;
+  pointer-events: none;
+}
+.nt-pause {
+  top: 15px;
+  height: 9px;
+  border: 1px solid var(--faint);
+  border-block: 0;
+  background: linear-gradient(var(--faint), var(--faint)) center / 100% 1px no-repeat;
+  pointer-events: none;
+}
+.nt-lane-track > div {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.nt-block {
+  position: absolute;
+  top: 0;
+  height: 35px;
+  align-items: end;
+  border-radius: var(--radius-xs);
+  pointer-events: auto;
+}
+.nt-block > .nt-mark {
+  width: 100%;
+  height: min(100%, 32px);
+}
+.nt-block > .nt-mark[data-result='kill'] {
+  height: 100%;
+}
+.nt-block[data-shown] {
+  z-index: 1;
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 3.5px var(--accent);
+}
+.nt-lane-times {
+  height: 23px;
+}
+.nt-lane-times > time {
+  position: absolute;
+  top: 9px;
+  color: var(--faint);
+  font-size: var(--type-11);
+  line-height: 14px;
+  transform: translateX(-50%);
+}
+.nt-lane-times > time:before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 1px;
+  height: 4px;
+  background: var(--line);
+}
+.nt-lane-times > time:first-child {
+  transform: none;
+}
+.nt-lane-times > time:first-child:before {
+  left: 0;
+}
+.nt-lane-times > time:last-child {
+  transform: translateX(-100%);
+}
+.nt-lane-times > time:last-child:before {
+  right: 0;
+  left: auto;
+}
+.nt-tip,
+.nt-rules > div {
+  z-index: 2;
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 6px 16px var(--shade-deep);
+  font-size: var(--type-12);
+}
+.nt-tip {
+  position: absolute;
+  bottom: 68px;
+  width: max-content;
+  max-width: 100%;
+  padding: 3px var(--space-5);
+  line-height: 18px;
+  pointer-events: none;
+}
+.nt-tip:after {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: calc(var(--middle) - 3.5px);
+  width: 7px;
+  height: 7px;
+  background: var(--raised);
+  box-shadow: 1px 1px 0 var(--edge);
+  transform: rotate(45deg);
+}
+
+/* A closed list behind one line of text. */
+.nt-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  min-height: 40px;
+  color: var(--secondary);
+  font-size: var(--type-12);
+  list-style: none;
+  cursor: pointer;
+}
+.nt-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.nt-fold > summary:hover {
+  color: var(--text);
+}
+.nt-fold > summary svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: calc(-1 * var(--space-2));
+  color: var(--faint);
+  transition: transform 150ms;
+}
+.nt-fold[open] > summary svg {
+  transform: rotate(90deg);
+}
+.nt-fold > :is(p, ul) {
+  color: var(--muted);
+  font-size: var(--type-12);
+}
+.nt .nt-fold > ul {
+  padding-bottom: var(--space-4);
+}
+.nt-fold > ul > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-5);
+  padding: var(--space-1) 0;
+}
+.nt-link,
+.nt-restore {
+  min-height: var(--control-md);
+  border-radius: var(--radius-sm);
+  font-size: var(--type-12);
+  white-space: normal;
+  text-align: left;
+}
+.nt-link {
+  color: var(--text);
+}
+.nt-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.nt-restore {
+  padding: 0 var(--space-4);
+  color: var(--accent);
+}
+.nt-restore:hover {
+  background: var(--accent-soft);
+}
+.nt-resets {
+  padding: 0 var(--space-10);
+}
+.nt-lane + .nt-resets {
+  box-shadow: inset 0 1px 0 var(--hair);
 }
 
 .nt-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(260px, 25%, 340px);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
-  margin-block: var(--space-8) var(--space-16);
 }
-.nt-zone {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-7);
-  min-height: 46px;
-  padding: var(--space-3) var(--space-9);
+.nt-raids,
+.nt-side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+}
+.nt-side {
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+}
+@container report (min-width: 1116px) {
+  .nt-body:not([data-side='under']) {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+  .nt-body:not([data-side='under']) > .nt-side {
+    grid-template-rows: auto 1fr;
+    align-content: stretch;
+  }
+  .nt-body:not([data-side='under']) .nt-pulls {
+    flex: 0 0 180px;
+  }
+  .nt-body[data-side='follow'] > .nt-side {
+    position: sticky;
+    top: var(--space-6);
+    align-self: start;
+  }
+}
+
+.nt-card table {
+  table-layout: fixed;
+  border-spacing: 0;
+  width: calc(100% - var(--space-8));
+  margin: 0 var(--space-4);
+  font-size: var(--type-13);
+}
+.nt-card :is(th, td) {
+  padding: 0 var(--space-2);
   border-bottom: 1px solid var(--hair);
+  font-weight: 400;
+  text-align: left;
 }
-.nt-bosses > div + div .nt-zone {
-  border-top: 1px solid var(--edge);
+.nt-card tr > :first-child {
+  padding-left: var(--space-4);
 }
-.nt-zone h2 {
-  min-width: 0;
-  white-space: normal;
-  font: 650 16px/1.4 var(--heading);
+.nt-card tr > :last-child {
+  padding-right: var(--space-4);
 }
-.nt-zone h2 span {
-  flex: none;
-  margin-left: var(--space-5);
-  font: 500 14px/1.4 var(--numeric);
-  font-variant-numeric: tabular-nums;
-  color: var(--secondary);
+.nt-card tbody tr:last-child > * {
+  border-bottom: 0;
 }
-.nt-zone small {
-  flex: none;
-  font-size: 12px;
+.nt-card thead th {
+  height: var(--control-md);
+  border-color: var(--line);
+  color: var(--faint);
+  font-size: var(--type-11);
+}
+.nt-card tbody tr:hover {
+  background: var(--wash);
+}
+.nt [data-none] {
+  color: var(--faint);
+}
+.nt-label {
+  display: none;
+}
+.nt-raid {
+  padding-bottom: var(--space-2);
+}
+.nt-raid > header {
+  padding: var(--space-6) var(--space-8) 0;
+}
+.nt-raid > header > span,
+.nt-totals > header > span,
+.nt-members > header > div > span {
   color: var(--muted);
+  font-size: var(--type-13);
+}
+.nt-raid th:nth-child(1) {
+  width: 22%;
+}
+.nt-raid th:nth-child(2) {
+  width: 12.5%;
+}
+.nt-raid th:nth-child(3) {
+  width: 30%;
+}
+.nt-raid th:nth-child(4) {
+  width: 8.5%;
+}
+.nt-raid th:nth-child(5) {
+  width: 15%;
+}
+.nt-raid th:nth-child(6) {
+  width: 5%;
+}
+.nt-raid th:nth-child(7) {
+  width: 7%;
+}
+.nt-raid tr > :nth-child(n + 6) {
+  text-align: right;
 }
 .nt-boss {
   position: relative;
-  display: grid;
-  grid-template-columns: 38px minmax(168px, 4fr) 62px minmax(0, 7fr) 62px;
+}
+.nt-boss > :is(th, td) {
+  height: 40px;
+}
+.nt-boss > th > div,
+.nt-tries,
+.nt-result,
+.nt-fall {
+  display: flex;
   align-items: center;
-  column-gap: var(--space-7);
-  min-height: 62px;
-  padding: var(--space-4) var(--space-9);
 }
-.nt-boss + .nt-boss {
-  border-top: 1px solid var(--hair);
+.nt-boss > th > div {
+  gap: var(--space-5);
 }
-.nt-boss:hover {
-  background: var(--wash);
+.nt-boss :is(.nt-face, .foe-view) {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
 }
-.nt-boss > :is(img, svg),
-.nt-boss > .foe-view img {
-  width: 38px;
-  height: 38px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+.nt-boss :is(.nt-face, .foe-view):not(.foe-view .nt-face) {
+  box-shadow: 0 0 0 1px var(--edge);
 }
-.nt-boss > svg {
-  padding: 8px;
+.nt-boss > th > div > svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: var(--space-3);
   color: var(--muted);
 }
-.nt-who {
-  min-width: 0;
-}
+/* The whole line opens the last pull. What belongs to another pull lies above that. */
 .nt-name {
-  display: block;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  font-size: var(--type-14);
+  font-weight: var(--strong);
+  line-height: 1.25;
   text-align: left;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.35;
+  white-space: normal;
 }
-/* The whole line opens the last pull. The columns lie above it. A transform would tie the
-   area to the name while the button is down. */
 .nt-name:before {
   content: '';
   position: absolute;
@@ -264,594 +757,849 @@
   outline: none;
 }
 .nt-name:focus-visible:before {
+  border-radius: var(--radius-sm);
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 .nt-result {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-5);
-  white-space: nowrap;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.nt-result > span {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-2);
   color: var(--secondary);
+  font-size: var(--type-12);
+  font-weight: var(--strong);
 }
 .nt-result svg {
   width: 14px;
   height: 14px;
   stroke-width: 2.4;
 }
-[data-state='kill'] .nt-result > span {
+[data-state='kill'] > td > .nt-result {
   color: var(--green);
 }
-[data-state='wipe'] .nt-result > span {
+[data-state='wipe'] > td > .nt-result {
   color: var(--red);
 }
-.nt-result b {
-  white-space: normal;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+.nt-tries {
+  gap: var(--space-5);
 }
-.nt-count,
-.nt-spent {
-  font-variant-numeric: tabular-nums;
+.nt-tries > span {
+  flex: none;
+  width: 34px;
+  color: var(--muted);
+  font-size: var(--type-12);
   text-align: right;
 }
-.nt-count small {
-  color: var(--muted);
-}
-
-/* Only the columns take clicks. The blank rest of the strip belongs to the line. */
 .nt-pulls {
   position: relative;
   display: flex;
   flex-wrap: wrap;
-  row-gap: var(--space-3);
-  pointer-events: none;
+  row-gap: var(--space-2);
+  flex: 1;
+  padding: var(--space-4) 0;
 }
-.nt-pulls button {
-  pointer-events: auto;
+.nt-pulls > button {
   align-items: end;
   width: 15px;
-  height: 36px;
-  border-radius: var(--radius-xs);
-  background: linear-gradient(var(--wash) 0 0) center / 11px 100% no-repeat;
+  height: 24px;
 }
-.nt-pulls i {
+.nt-pulls .nt-mark {
   width: 11px;
-  min-height: 6px;
-  border-radius: 1px;
-  background: var(--control-edge);
+  height: 21px;
 }
-.nt-pulls [data-result='kill'] i {
-  background: var(--green);
+.nt-pulls .nt-mark[data-result='kill'] {
+  height: 24px;
 }
-.nt-pulls [data-result='partial'] i:not([data-unknown]) {
-  border: 1px solid var(--control-edge);
-  background: none;
+.nt-pulls > button:hover .nt-mark {
+  box-shadow: 0 0 0 1.5px var(--accent);
 }
-.nt-pulls svg {
-  display: block;
-  width: 9px;
-  height: 9px;
-  margin: 2px auto 0;
-  stroke-width: 4;
-  color: var(--panel);
+button:is(.nt-low, .nt-fall) {
+  position: relative;
+  min-height: var(--control-md);
+  text-align: left;
+  white-space: normal;
 }
-.nt-pulls i[data-unknown] {
-  height: 2px;
-  min-height: 0;
+.nt-low {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  color: var(--muted);
 }
-.nt-pulls button:hover i {
-  background: var(--accent);
+.nt-low > b {
+  color: var(--text);
+  font-weight: var(--strong);
 }
-
-.nt-causes ol {
-  padding: var(--space-3) var(--space-9) var(--space-6);
+.nt-low > small {
+  font-size: var(--type-11);
 }
-.nt-causes li {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: var(--space-6);
-  padding-block: var(--space-4);
-}
-.nt-causes .fl-ability {
-  grid-row: span 2;
-}
-.nt-causes b {
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-.nt-causes li > div {
-  grid-column: 2 / -1;
-  height: 4px;
-  margin-top: var(--space-1);
-  border-radius: 1px;
-  background: var(--wash);
-}
-.nt-causes i {
-  display: block;
-  height: 100%;
-  border-radius: 1px;
-  background: color-mix(in srgb, var(--taken-stroke) 72%, var(--panel));
-}
-.nt-none {
-  min-height: 190px;
-  display: grid;
-  place-content: center;
-  color: var(--secondary);
-}
-
-@container report (max-width: 900px) {
-  .nt-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@container report (min-width: 561px) and (max-width: 900px) {
-  .nt-causes li {
-    grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1.6fr) 44px;
-  }
-  .nt-causes b {
-    grid-column: 4;
-    text-align: right;
-  }
-  .nt-causes li > div {
-    grid-area: 1 / 3;
-    height: 6px;
-    margin: 0;
-  }
-}
-@container report (max-width: 680px) {
-  .nt-totals {
-    padding: var(--space-8);
-  }
-  .nt-totals dl {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: var(--space-7);
-  }
-  .nt-totals dl > div:nth-child(3) {
-    border-left: 0;
-    padding-left: 0;
-  }
-  .nt-totals dd {
-    font-size: 23px;
-  }
-}
-@container report (max-width: 560px) {
-  /* The button joins the time so that the date keeps the whole width. */
-  .nt-head .banner-content {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-content: center;
-    gap: 0;
-  }
-  .nt-head .raid-name {
-    display: contents;
-  }
-  .nt-head :is(.raid-crumb, .boss-name) {
-    grid-column: 1 / -1;
-  }
-  .nt-head .grow {
-    display: none;
-  }
-  .nt-head .nt-copy {
-    height: 34px;
-    padding-inline: var(--space-5);
-    font-size: 13px;
-  }
-  .nt-parts li:last-child > * {
-    padding-right: 0;
-  }
-  :lang(en) .nt-parts:not([data-many]) b {
-    display: block;
-  }
-  /* Four labels do not fit side by side. They get a line each and the look of their part. */
-  .nt-parts[data-many] {
-    flex-direction: column;
-  }
-  .nt-parts[data-many] li {
-    display: flex;
-    align-items: center;
-  }
-  .nt-parts[data-many] li:before {
-    content: '';
-    width: 10px;
-    height: 10px;
-    margin-right: var(--space-4);
-    border-radius: 1px;
-    background: var(--part);
-  }
-  .nt-parts[data-many] small {
-    margin-left: auto;
-    padding: 0;
-  }
-  .nt-zone,
-  .nt-boss,
-  .nt-causes ol {
-    padding-inline: var(--space-7);
-  }
-  /* Up to three pulls fit beside the name. More get a line of their own. */
-  .nt-boss {
-    grid-template-columns: 38px minmax(0, 1fr) 60px 54px;
-    column-gap: var(--space-5);
-    row-gap: var(--space-4);
-    padding-block: var(--space-5);
-  }
-  .nt-boss:not([data-long]) .nt-count {
-    display: none;
-  }
-  .nt-pulls button {
-    justify-content: start;
-    width: 20px;
-    background-position: left;
-  }
-  [data-long] .nt-who {
-    grid-area: 1 / 2 / 2 / 4;
-  }
-  [data-long] .nt-spent {
-    grid-area: 1 / 4;
-  }
-  [data-long] .nt-pulls {
-    grid-area: 2 / 1 / 3 / 4;
-  }
-  [data-long] .nt-pulls button {
-    width: clamp(15px, 100% / var(--pulls), 24px);
-  }
-  [data-long] .nt-count {
-    grid-area: 2 / 4;
-    align-self: end;
-  }
-}
-@container report (max-width: 320px) {
-  /* Room for the longest words in English names. */
-  .nt-boss {
-    grid-template-columns: 38px minmax(0, 1fr) 45px 54px;
-    column-gap: var(--space-4);
-  }
-  .nt-name {
-    font-size: 14px;
-  }
-  .nt-pulls button {
-    width: 15px;
-  }
-}
-
-/* Kill windows and credited player totals. Keep the encounter list close
-   when collapsed and the column labels visible in a forty-player raid. */
-.nt-kills {
-  margin-top: var(--space-8);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
-}
-.nt-more, .nt-measures span, .nt-items li {
-  display: flex;
-  align-items: center;
+.nt-fall {
   gap: var(--space-3);
+  color: var(--muted);
+}
+.nt-fall > span {
+  color: var(--secondary);
+  line-height: 1.25;
+}
+button:is(.nt-low, .nt-fall):hover,
+button:is(.nt-low, .nt-fall):hover > :is(b, span) {
+  color: var(--accent);
+}
+.nt-boss > td:last-child > b {
+  font-weight: var(--strong);
+}
+
+.nt-side > section {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+.nt-totals > header {
+  padding: var(--space-5) var(--space-4) 0 var(--space-8);
 }
 .nt-more {
+  height: var(--control-md);
+  gap: var(--space-2);
+  margin-left: auto;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
   color: var(--accent);
-  font-size: 13px;
+  font-size: var(--type-13);
+}
+.nt-more:hover {
+  background: var(--accent-soft);
+}
+.nt-more svg {
+  width: 14px;
+  height: 14px;
 }
 .nt-more[aria-expanded='true'] svg {
-  transform: rotate(90deg);
+  transform: rotate(180deg);
 }
-.nt-measures {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
-  padding: var(--space-4);
+.nt-group {
+  position: relative;
+  margin: var(--space-4) var(--space-8) 0;
 }
-.nt-measures button {
-  display: block;
-  min-width: 0;
-  white-space: normal;
-  text-align: left;
-  padding: var(--space-5);
-  border-radius: var(--radius-md);
+.nt-group select {
+  appearance: none;
+  width: 100%;
+  max-width: none;
+  height: var(--control-md);
+  padding: 0 var(--space-14) 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: var(--type-12);
+  text-overflow: ellipsis;
+}
+.nt-group option {
+  background: var(--panel);
   color: var(--text);
 }
-.nt-measures button:hover {
-  background: var(--surface);
+.nt-group svg {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  pointer-events: none;
 }
-.nt-measures button[aria-pressed='true'] {
+.nt-scope {
+  display: flex;
+  align-self: start;
+  gap: var(--space-1);
+  margin: var(--space-4) var(--space-8) 0;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.nt-scope button {
+  position: relative;
+  height: var(--control-sm);
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  font-size: var(--type-12);
+}
+/* The hit area is as high as the frame around it. */
+.nt-scope button:before {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+.nt-scope button:hover {
+  color: var(--text);
+}
+.nt-scope button[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--text);
+  font-weight: var(--strong);
+}
+.nt-figures {
+  flex: 1;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-4) var(--space-4);
+}
+.nt-figures > button {
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  text-align: left;
+  white-space: normal;
+}
+.nt-figures > button:has(small) {
+  min-height: 56px;
+}
+.nt-figures > button:hover {
+  background: var(--wash);
+}
+.nt-figures > button[aria-pressed='true'] {
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
-.nt-measures span {
+.nt-figures svg {
+  width: 15px;
+  height: 15px;
+  color: var(--red);
+}
+.nt-figures [data-figure='boss'] svg {
+  color: var(--gold);
+}
+.nt-figures [data-figure='heal'] svg {
+  color: var(--green);
+}
+.nt-figures [data-figure='uses'] svg {
+  color: var(--power);
+}
+.nt-figures span {
   color: var(--secondary);
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: var(--type-13);
 }
-.nt-measures svg { color: var(--red); }
-.nt-measures button:nth-child(2) svg { color: var(--gold); }
-.nt-measures button:nth-child(3) svg { color: var(--green); }
-.nt-measures button:nth-child(4) svg { color: var(--power); }
-.nt-measures b {
-  display: block;
-  margin-top: var(--space-2);
-  font: 650 clamp(17px, 2vw, 23px)/1.25 var(--numeric);
-  font-variant-numeric: tabular-nums;
+.nt-figures b {
+  font-size: var(--type-19);
+  font-weight: var(--heavy);
+  line-height: 1.2;
 }
-.nt-kills > p {
-  margin: 0;
-  padding: 0 var(--space-9) var(--space-6);
+.nt-figures small {
+  grid-column: 2 / -1;
+  font-size: var(--type-11);
+}
+.nt-figures small > span {
+  color: inherit;
+  font-size: inherit;
+  white-space: nowrap;
+}
+.nt-totals > footer {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 40px;
+  padding: 0 var(--space-8);
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+.nt-totals > footer > .nt-fold {
+  grid-area: 1 / 1 / 2 / 3;
+}
+.nt-rules {
+  grid-area: 1 / 2;
+}
+.nt-rules > button {
+  height: 40px;
+  margin-right: calc(-1 * var(--space-3));
+  padding: 0 var(--space-3);
+  gap: var(--space-2);
   color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: var(--type-12);
 }
-.nt-notes {
-  padding-inline: var(--space-9);
+.nt-rules > button:hover {
+  color: var(--text);
+}
+.nt-rules svg {
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+}
+.nt-rules > div {
+  position: absolute;
+  inset: auto var(--space-4) calc(100% + var(--space-1));
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-6);
   color: var(--secondary);
-  font-size: 13px;
-  line-height: 1.55;
-  font-variant-numeric: tabular-nums;
 }
-.nt-kill-notes { border-top: 1px solid var(--hair); }
-.nt-resets {
-  margin-top: var(--space-6);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
+
+.nt-causes > header {
+  align-items: baseline;
+  padding: var(--space-6) var(--space-8) 0;
 }
-.nt-notes summary {
-  cursor: pointer;
-  color: var(--accent);
-  padding-block: var(--space-5);
-  font-weight: 550;
+.nt-causes > header > span,
+.nt-causes > header > small {
+  color: var(--muted);
+  font-size: var(--type-12);
 }
-.nt-notes p { margin: 0 0 var(--space-5); }
-.nt-notes li {
+.nt-causes > header > small {
+  margin-left: auto;
+}
+.nt-causes > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-8);
+  padding: var(--space-2) var(--space-8) 0;
+  color: var(--muted);
+  font-size: var(--type-12);
+}
+.nt-causes > p > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.nt-causes > p b {
+  color: var(--secondary);
+  font-weight: var(--strong);
+}
+.nt-causes > p i {
+  width: 10px;
+  height: 6px;
+  border-radius: var(--radius-xs);
+}
+.nt-causes i {
+  background: var(--red);
+}
+.nt-causes [data-late] i,
+.nt-causes i[data-late] {
+  background: color-mix(in srgb, var(--red) 42%, transparent);
+}
+/* Beside taller tables the lines draw apart, up to twice as far. */
+.nt .nt-causes > ol {
+  flex: 1;
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-6);
+  max-height: calc(76px * var(--rows) - 22px);
+  padding: var(--space-6) var(--space-8) var(--space-8);
+}
+.nt-causes li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-6);
+  align-items: center;
+  font-size: var(--type-13);
+}
+.nt-causes li > :is(.fl-ability, svg) {
+  grid-row: 1 / 3;
+}
+.nt-causes li > svg {
+  width: 26px;
+  height: 26px;
+  padding: var(--space-3);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--hair);
+  color: var(--faint);
+}
+.nt-causes li > :is(span:not(.fl-ability), b) {
+  font-weight: var(--strong);
+  line-height: 1.25;
+}
+.nt-causes [data-others] > :is(span, b) {
+  color: var(--secondary);
+  font-weight: 400;
+}
+.nt-causes li > div {
+  grid-column: 2 / -1;
+  display: flex;
+  gap: 1px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--veil);
+}
+/* Under the tables each card is twice as wide and half as high. */
+@container (min-width: 460px) {
+  .nt-figures {
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--space-4);
+  }
+  .nt .nt-causes > ol {
+    grid: repeat(var(--lines), auto) / auto-flow minmax(0, 1fr);
+    column-gap: var(--space-12);
+    max-height: calc(76px * var(--lines) - 22px);
+  }
+}
+@container (min-width: 960px) {
+  .nt-figures {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.nt-members {
+  scroll-margin-top: var(--space-6);
+  padding-bottom: var(--space-4);
+}
+.nt-members:focus {
+  outline: none;
+}
+.nt-members > header {
+  gap: var(--space-3) var(--space-6);
+  min-height: 48px;
+  padding: var(--space-4) var(--space-5) 0 var(--space-8);
+}
+.nt-members > header > div {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  padding-block: var(--space-4);
-  border-top: 1px solid var(--hair);
-  gap: var(--space-2) var(--space-7);
-  overflow-wrap: anywhere;
+  gap: 0 var(--space-4);
 }
-.nt-notes button {
-  color: var(--accent);
-  text-align: left;
-  white-space: normal;
-  height: auto;
+.nt-find {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 192px;
+  height: var(--control-md);
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-sm);
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
-.nt-link:hover { text-decoration: underline; }
-.nt-restore {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-4);
+.nt-find:focus-within {
+  box-shadow: inset 0 0 0 1px var(--focus);
 }
-.nt-restore:hover { background: var(--accent-soft); }
-.nt-detail {
-  margin: 0 var(--space-9) var(--space-6);
+.nt-find svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
 }
-.nt-scroll {
-  max-height: min(45vh, 430px);
-  overflow: auto;
-  border-block: 1px solid var(--hair);
-}
-.nt-scroll table {
+.nt-find input {
+  min-width: 0;
   width: 100%;
-  min-width: 670px;
-  border-collapse: collapse;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--type-12);
 }
-.nt-scroll :is(th, td) {
-  padding: var(--space-4) var(--space-5);
-  text-align: right;
-  font-weight: 500;
-  white-space: nowrap;
+.app .nt-find input:focus-visible {
+  outline: none;
 }
-.nt-scroll th:first-child { text-align: left; }
-.nt-scroll thead th {
+.nt-members .keep-names {
+  margin-left: auto;
+  font-size: var(--type-12);
+}
+.nt-csv {
+  height: var(--control-md);
+  gap: var(--space-3);
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: var(--type-12);
+}
+.nt-csv svg {
+  width: 14px;
+  height: 14px;
+  color: var(--secondary);
+}
+.nt-csv:not(:disabled):hover {
+  background: var(--raised);
+}
+.nt-close svg {
+  width: 16px;
+  height: 16px;
+}
+.nt-members > .nt-fold {
+  padding: 0 var(--space-8);
+}
+.nt-members > .nt-fold > summary {
+  min-height: 32px;
+}
+.nt-members > .nt-fold > div {
+  padding-bottom: var(--space-5);
+}
+.nt-members h3 {
+  margin-bottom: var(--space-2);
+  color: var(--muted);
+  font-size: var(--type-12);
+  font-weight: 400;
+}
+.nt-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-7);
+}
+.nt-items li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--secondary);
+  font-size: var(--type-12);
+}
+.nt-items b {
+  color: var(--muted);
+  font-weight: 400;
+}
+/* Forty members are longer than a page. Their heads stay in sight. */
+.nt-members thead th {
   position: sticky;
   top: 0;
   z-index: 1;
-  color: var(--muted);
-  background: var(--surface);
-  font-size: 12px;
+  background: var(--panel);
 }
-.nt-scroll thead button { color: inherit; }
-.nt-scroll thead :is([aria-sort], button:hover) { color: var(--accent); }
-.nt-scroll tbody tr + tr { border-top: 1px solid var(--hair); }
-.nt-scroll tbody tr:hover { background: var(--surface); }
-.nt-scroll .nt-ranked {
+.nt-members tr > :nth-child(n + 2) {
+  text-align: right;
+  white-space: nowrap;
+}
+.nt-members th:first-child {
+  width: 20%;
+}
+.nt-members th:nth-child(2) {
+  width: 8%;
+}
+.nt-members th[data-ranked] {
+  width: 32%;
+}
+[data-figure='uses'] th[data-ranked] {
+  width: 36%;
+}
+.nt-members thead button {
   position: relative;
-  font-weight: 650;
-  isolation: isolate;
+  height: var(--control-sm);
+  gap: var(--space-1);
+  color: inherit;
 }
-.nt-ranked i {
-  position: absolute;
-  z-index: -1;
-  inset: 4px auto 4px 0;
-  background: var(--accent-soft);
-  border-radius: var(--radius-sm);
+.nt-members thead svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.4;
 }
-.nt-scope-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-5);
+.nt-members thead :is([aria-sort], button:hover) {
+  color: var(--accent);
 }
-.nt-scope {
-  display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+.nt-members thead [aria-sort] {
+  font-weight: var(--strong);
 }
-.nt-scope button {
-  padding: var(--space-1) var(--space-4);
-  border-radius: var(--radius-sm);
-  font-size: 12px;
+.nt-members tbody > tr > * {
+  height: 34px;
   color: var(--secondary);
 }
-.nt-scope button[aria-pressed='true'] {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
+.nt-members td > small {
+  font-size: inherit;
 }
-.nt-sub {
+.nt-members [data-ranked] > div {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: var(--space-6);
+}
+.nt-members [data-ranked] > div > i {
+  flex: 0 1 220px;
+  height: 4px;
+  border-radius: var(--radius-xs);
+  background: var(--veil);
+}
+.nt-members [data-ranked] > div > i > i {
   display: block;
-  margin-top: var(--space-1);
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.35;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
 }
-.nt-detail-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+.nt-members [data-ranked] > div > b {
+  min-width: 76px;
+  color: var(--text);
+  font-weight: var(--strong);
+}
+/* The items take the same room in every line, so that the bars begin at one edge. */
+.nt-members [data-ranked] .nt-items {
+  flex: 0 0 132px;
+  flex-wrap: nowrap;
   gap: var(--space-4);
-  margin-bottom: var(--space-5);
 }
-.nt-find {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 0 var(--space-4);
-  height: 30px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--secondary);
-}
-.nt-find input {
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: 12px;
-  width: 150px;
-  outline: none;
-}
-.nt-csv {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 30px;
-  padding-inline: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12px;
-}
-.nt-csv:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.nt-items-fold {
-  margin-bottom: var(--space-5);
-  border: 1px solid var(--hair);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-5);
-  background: var(--surface);
-}
-.nt-items-fold summary {
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 550;
-  color: var(--secondary);
-}
-.nt-items-group {
-  margin-top: var(--space-4);
-}
-.nt-items-group h4 {
-  margin: 0 0 var(--space-2);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
+.nt-members td[data-ranked] {
+  padding-left: var(--space-16);
 }
 .nt-person {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: var(--space-3);
-  font-weight: 550;
+  gap: var(--space-4);
+  font-weight: var(--strong);
 }
-.nt-class {
-  width: 16px;
-  height: 16px;
-  border-radius: var(--radius-xs);
+.nt-person :is(img, svg) {
   flex: none;
-}
-.nt-prep-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-}
-.nt-prep-tags span {
-  padding: 0 var(--space-2);
+  width: 20px;
+  height: 20px;
   border-radius: var(--radius-xs);
-  background: var(--surface);
-  border: 1px solid var(--hair);
+}
+.nt-person svg {
+  padding: var(--space-1);
   color: var(--muted);
-  font-size: 11px;
 }
-.nt-use-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-1);
-}
-.nt-use-toggle {
-  color: inherit;
-  font-weight: 600;
-  text-decoration: underline dotted var(--line);
-  text-underline-offset: 2px;
-}
-.nt-use-toggle:hover {
-  color: var(--accent);
-}
-.nt .nt-items {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
-  margin-bottom: var(--space-3);
-  color: var(--secondary);
-  font-size: 12px;
-}
-.nt-items li { min-width: 0; }
-.nt-items li > span {
+.nt-person > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 150px;
 }
-.nt-items b { color: var(--text); }
-.nt-items-more {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-xs);
-  background: var(--surface);
-  border: 1px solid var(--hair);
+.nt-members th:has(.nt-prep) {
+  padding-block: var(--space-3);
+}
+.nt-prep {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+  padding-left: var(--space-14);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--type-11);
 }
-.nt-scroll .nt-items {
-  justify-content: flex-end;
-  margin: var(--space-1) 0 0;
-  max-width: 280px;
+.nt-used {
+  position: relative;
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: underline dotted var(--faint);
+  text-underline-offset: 4px;
 }
-.nt-scroll .nt-items li > span {
-  max-width: 96px;
+/* A head is low and a single digit is narrow. The hit area reaches around them. */
+.nt-members thead button:before,
+.nt-used:before {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
 }
-@container report (max-width: 760px) {
-  .nt-measures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .nt-kills .nt-zone, .nt-kills .nt-zone h2 { flex-wrap: wrap; gap: var(--space-3); }
-  .nt-kills .nt-zone h2 span { margin-left: 0; }
+.nt-used:before {
+  inset: -5px -8px;
 }
-@container report (max-width: 425px) {
-  .nt-measures button { padding: var(--space-3); }
-  .nt-measures span { font-size: 12px; }
-  .nt-detail { margin-inline: var(--space-4); }
-  .nt-kills > p, .nt-notes { padding-inline: var(--space-5); }
+.nt-used:hover {
+  color: var(--accent);
+}
+.nt-members tbody > .nt-unfolded > td {
+  height: auto;
+  padding: var(--space-3) var(--space-4) var(--space-5) 36px;
+  background: var(--wash);
+}
+.nt-nobody {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  padding: var(--space-12);
+  color: var(--muted);
+  font-size: var(--type-13);
+}
+.nt-nobody button {
+  height: var(--control-md);
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+}
+.nt-nobody button:hover {
+  background: var(--accent-soft);
+}
+/* Too narrow for the columns. Each boss takes two or three lines, and what a kill leaves empty
+   is left out. */
+@container report (max-width: 799px) {
+  .nt-raid :is(table, tbody) {
+    display: block;
+  }
+  .nt-raid thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .nt-boss {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-8);
+    padding: var(--space-4) var(--space-4) var(--space-4) 46px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .nt-boss:last-child {
+    border: 0;
+  }
+  .nt-boss:after {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+  }
+  .nt-raid .nt-boss > :is(th, td) {
+    display: flex;
+    align-items: center;
+    order: 2;
+    gap: var(--space-3);
+    height: auto;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+  }
+  .nt-raid .nt-boss > th {
+    flex: 1;
+    margin-left: -38px;
+  }
+  .nt-raid .nt-boss > :is(th, td:nth-child(2), td:last-child) {
+    order: 0;
+  }
+  .nt-boss > td:not(:nth-child(2), :last-child) > .nt-label {
+    display: inline;
+    flex: none;
+  }
+  .nt-raid .nt-boss > td:has(> :is(.nt-low, .nt-fall)[data-none]) {
+    display: none;
+  }
+  button:is(.nt-low, .nt-fall) {
+    min-height: 24px;
+  }
+  .nt-tries {
+    gap: var(--space-4);
+  }
+  .nt-tries > span {
+    width: auto;
+  }
+  .nt-pulls {
+    padding: 0;
+  }
+  /* The title keeps the button that closes the panel. The tools take the next line. */
+  .nt-members > header {
+    padding-right: var(--space-8);
+  }
+  .nt-members > header > div {
+    flex: 1 1 50%;
+  }
+  .nt-close {
+    order: 1;
+    align-self: start;
+    margin-right: calc(var(--space-5) - var(--space-8));
+  }
+  .nt-find {
+    order: 2;
+    flex: 1 1 50%;
+  }
+  .nt-members .keep-names {
+    order: 3;
+    margin-left: 0;
+  }
+  .nt-csv {
+    order: 3;
+  }
+}
+/* All columns still fit here, with the bar under the number. */
+@container report (max-width: 979px) {
+  .nt-members thead button {
+    height: auto;
+    padding-block: var(--space-2);
+    text-align: inherit;
+    white-space: normal;
+  }
+  .nt-members thead svg {
+    width: 10px;
+  }
+  .nt-members th[data-ranked] {
+    width: auto;
+  }
+  .nt-members td[data-ranked] {
+    padding-left: var(--space-4);
+  }
+  .nt-members [data-ranked] > div {
+    flex-wrap: wrap;
+    row-gap: 3px;
+  }
+  .nt-members [data-ranked] > div > i {
+    order: 1;
+    flex: 1 0 100%;
+    height: 3px;
+  }
+  .nt-members [data-ranked] > div > b {
+    min-width: 0;
+  }
+  .nt-members [data-ranked] .nt-items {
+    display: none;
+  }
+  .nt-members :is(th, td) {
+    padding-inline: var(--space-1);
+  }
+  [data-figure='uses'] th:first-child {
+    width: 26%;
+  }
+  .nt-prep {
+    padding-left: 0;
+  }
+}
+/* A phone shows the pressed figure alone, and a long name breaks before the realm. */
+@container report (max-width: 599px) {
+  .nt-head,
+  .nt-time > header,
+  .nt-legend,
+  .nt-resets {
+    padding-inline: var(--space-8);
+  }
+  .nt-lane {
+    margin-inline: var(--space-8);
+  }
+  .nt .nt-parts,
+  .nt-legend > p {
+    margin-left: 0;
+  }
+  .nt-members [data-figure]:not(table, [data-ranked]) {
+    display: none;
+  }
+  .nt-members [data-ranked] + * {
+    padding-right: var(--space-4);
+  }
+  .nt-person > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.25;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .nt-members tbody > tr > * {
+    padding-block: var(--space-2);
+  }
+  .nt-members thead button {
+    text-wrap: balance;
+  }
+  .nt-members th:first-child {
+    width: 34%;
+  }
+  .nt-members th:nth-child(2) {
+    width: 15%;
+  }
+  .nt-members th[data-ranked] {
+    width: 30%;
+  }
+  /* An unfolded line spans the hidden columns too. This leaves nothing for them. */
+  .nt-members th[data-ranked] + th {
+    width: 21%;
+  }
+  .nt-members [data-figure='uses'] th:first-child {
+    width: 40%;
+  }
+  .nt-members [data-figure='uses'] th[data-ranked] + th {
+    width: 15%;
+  }
+  /* The number stands in the line of the name. The one below belongs to the preparation. */
+  .nt-members [data-figure='uses'] tr:has(.nt-prep) > * {
+    padding-block: var(--space-3);
+    vertical-align: top;
+    line-height: 20px;
+  }
+  .nt-prep {
+    flex-wrap: nowrap;
+    padding-left: 0;
+    white-space: nowrap;
+  }
+  .nt-raid .nt-boss > :is(th, td:nth-child(2)) {
+    margin-right: calc(-1 * var(--space-3));
+  }
+  .nt-find {
+    flex-basis: 100%;
+  }
+  .nt-csv {
+    margin-left: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nt-fold > summary svg {
+    transition: none;
+  }
 }

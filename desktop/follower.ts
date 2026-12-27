@@ -12,11 +12,20 @@ const MAX_LINE = 4000000
 const header =
   /^(?:\uFEFF)?\d{1,2}\/\d{1,2}\/\d{4}\s+\d{1,2}:\d\d:\d\d\.\d[\d.+-]*\s+COMBAT_LOG_VERSION,22,(?:[^,\r\n]+,)*PROJECT_ID,18(?:,|$)/
 const coldDelay = 1800
+// The game writes in blocks. After this long without one, the rest of a fight is held back.
+const heldDelay = 20000
+// A new log takes over once the one before it has rested. While both keep growing, as with two
+// game clients, only a much longer rest ends the first.
+const restDelay = 10000
+const rivalDelay = 180000
 type Candidate = { file: string; mtime: number; size: number; identity: string }
+/** A log in the folder: when it was first there, when it last grew, and what of it is history. */
+type Entry = Candidate & { since: number; grown: number; history: number }
 export type LogState =
   | 'waiting'
   | 'reading'
   | 'active'
+  | 'held'
   | 'settling'
   | 'ready'
   | 'unmade'
@@ -35,6 +44,8 @@ export type WatchInfo = {
   lines: number
   advanced: boolean | null
   changed: number
+  /** Another log that is being written at the same time. */
+  other?: string
 }
 export type Update = { file: string; book: Parsed; fresh: string[]; reset: boolean }
 export type Cycle = { info: WatchInfo; updates: Update[]; again: boolean }
@@ -59,12 +70,12 @@ function compareLog(a: Candidate, b: Candidate) {
   return timestamp(a.file).localeCompare(timestamp(b.file)) || a.file.localeCompare(b.file)
 }
 
-async function newest(dir: string): Promise<Candidate | undefined> {
+async function listLogs(dir: string): Promise<Candidate[]> {
   const entries = await readdir(dir, { withFileTypes: true })
   const names = entries
     .filter((e) => e.isFile() && !e.isSymbolicLink() && logName.test(e.name))
     .map((e) => e.name)
-  let best: Candidate | undefined
+  const found: Candidate[] = []
   // Limit the number of outstanding disk requests, including for a long-lived install.
   for (let i = 0; i < names.length; i += 16) {
     const group = await Promise.all(
@@ -83,10 +94,12 @@ async function newest(dir: string): Promise<Candidate | undefined> {
         }
       }),
     )
-    for (const a of group) if (a && (!best || compareLog(a, best) > 0)) best = a
+    for (const a of group) if (a) found.push(a)
   }
-  return best
+  return found
 }
+// Both have grown since the other was there. A log that ended before the next began has not.
+const rivals = (a: Entry, b: Entry) => a.grown > b.since && b.grown > a.since
 
 const isFolder = (path: string) =>
   lstat(path).then((s) => s.isDirectory(), () => false)
@@ -144,12 +157,12 @@ class Stream {
   reset: boolean
   sent = false
   sentResets = 0
-  constructor(source: Candidate, history: boolean, reset: boolean) {
+  constructor(source: Candidate, history: number, reset: boolean) {
     this.source = { ...source }
     this.parser = createParser(source.file, (id) => {
       if (this.currentLive) this.fresh.add(id)
     })
-    this.coldEnd = history ? source.size : 0
+    this.coldEnd = history
     this.reset = reset
   }
   async matches(f: FileHandle, s: Candidate) {
@@ -231,7 +244,8 @@ class Stream {
         this.carry = Buffer.alloc(0)
       }
     }
-    const book = final ? this.parser.finish() : this.parser.drain(quiet)
+    // Everything counts as over, but the parser can go on if this log is followed again.
+    const book = this.parser.drain(final ? Infinity : quiet)
     // Empty resets are cumulative metadata, never battles. Send new ones once
     // even if no further pull follows, but do not create an empty archive.
     const resets = book.emptyResets?.length ?? 0
@@ -247,7 +261,7 @@ class Stream {
     this.reset = false
     return update
   }
-  status(): WatchInfo {
+  status(now: number): WatchInfo {
     const { lines, pending, open } = this.parser.progress()
     const state =
       this.failed ||
@@ -256,7 +270,9 @@ class Stream {
         : !this.valid
           ? 'waiting'
           : open
-            ? 'active'
+            ? this.quiet(now) < heldDelay
+              ? 'active'
+              : 'held'
             : pending
               ? 'settling'
               : 'ready')
@@ -280,9 +296,69 @@ export class LogFollower {
   stream?: Stream
   private scanned = false
   private seen?: Candidate
+  private logs = new Map<string, Entry>()
+  /** Logs that were followed before, at the place they were left. None is read twice. */
+  private left = new Map<string, Stream>()
+  private wanted = ''
   constructor(dir: string, chunk = MAX_CHUNK) {
     this.dir = dir
     this.chunk = Math.max(1, Math.min(MAX_CHUNK, chunk))
+  }
+  /** Goes over to a log the player has picked. */
+  follow(file: string) {
+    this.wanted = file
+  }
+  private async scan(now: number) {
+    const before = this.logs
+    this.logs = new Map(
+      (await listLogs(this.dir)).map((log) => {
+        const old = before.get(log.file)
+        // A date alone says nothing. A copy or a backup can touch a log that is long over.
+        const rests = old?.identity === log.identity && old.size === log.size
+        return [log.file, {
+          ...log,
+          since: old?.since ?? now,
+          grown: rests ? old.grown : now,
+          // What was there before the first look is no news.
+          history: old?.history ?? (this.scanned ? 0 : log.size),
+        }]
+      }),
+    )
+    this.scanned = true
+  }
+  private get own() {
+    return this.stream && this.logs.get(this.stream.source.file)
+  }
+  private choose(now: number): Entry | undefined {
+    const { own, seen } = this
+    let best: Entry | undefined
+    for (const log of this.logs.values()) if (!best || compareLog(log, best) > 0) best = log
+    const picked = this.logs.get(this.wanted)
+    this.wanted = ''
+    if (picked) return picked === own ? own : { ...picked, history: picked.size }
+    // Once the log being followed is gone, an older one does not take its place.
+    if (!own) return best && seen && compareLog(best, seen) < 0 ? undefined : best
+    if (!best || best === own || this.stream!.failed) return best
+    if (rivals(own, best))
+      return best.grown - own.grown < rivalDelay ? own : { ...best, history: best.size }
+    return best.grown < own.grown || now - own.grown < restDelay ? own : best
+  }
+  private other(now: number) {
+    const { own } = this
+    if (!own) return
+    const [latest] = [...this.logs.values()]
+      .filter((log) => log !== own && rivals(own, log) && now - log.grown < rivalDelay)
+      .sort((a, b) => b.grown - a.grown)
+    return latest?.file
+  }
+  private leave(now: number) {
+    const { stream } = this
+    if (!stream) return
+    this.stream = undefined
+    this.left.set(stream.source.file, stream)
+    // Their parsers know every member and spell. A few are enough to go back to.
+    if (this.left.size > 4) this.left.delete(this.left.keys().next().value!)
+    return stream.take(now, true)
   }
   async poll(now = Date.now()): Promise<Cycle> {
     const updates: Update[] = []
@@ -293,67 +369,52 @@ export class LogFollower {
     try {
       if (!(await lstat(this.dir)).isDirectory()) throw Error('Expected a local directory')
       const active = this.stream
-      let candidate =
-        active && active.pos < active.source.size && !active.failed
-          ? active.source
-          : await newest(this.dir)
-      const cold = !this.scanned
-      if (
-        !candidate ||
-        (active?.source.file !== candidate.file && this.seen && compareLog(candidate, this.seen) < 0)
-      ) {
-        this.scanned = true
-        if (active) {
-          emit(active.take(now, true))
-          this.stream = undefined
-        }
+      let next: Candidate | undefined = active?.source
+      let history = 0
+      // A log is read to its end before the folder is looked through again.
+      if (!active || active.failed || active.pos >= active.source.size || this.wanted) {
+        await this.scan(now)
+        const chosen = this.choose(now)
+        next = chosen
+        history = chosen?.history ?? 0
+      }
+      if (!next) {
+        emit(this.leave(now))
         return { info: placeholder('waiting'), updates, again: false }
       }
-      // The game can flush the last END record and open a new log between two
-      // scans. Read any final bytes in the previous file before switching.
-      let retiring = false
-      if (active && !active.failed && active.source.file !== candidate.file) {
-        try {
-          const prev = await lstat(join(this.dir, active.source.file))
-          if (
-            prev.isFile() &&
-            !prev.isSymbolicLink() &&
-            prev.size > active.pos &&
-            active.source.identity === prev.dev + ':' + prev.ino + ':' + prev.birthtimeMs
-          ) {
-            candidate = { ...active.source, mtime: prev.mtimeMs, size: prev.size }
-            retiring = true
-          }
-        } catch (e) {
-          if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
-        }
-      }
-      const file = candidate.file
-      const opened = await openLog(this.dir, file)
+      const opened = await openLog(this.dir, next.file)
       handle = opened.handle
-      candidate = opened.source
-      this.scanned = true
-      if (active && active.source.file !== file) emit(active.take(now, true))
+      const candidate = opened.source
+      const { file } = candidate
       const same = active?.source.file === file
+      const before = same ? active : this.left.get(file)
+      this.left.delete(file)
+      if (!same) emit(this.leave(now))
       // A replace/save can change only the middle of a file, preserving
       // both samples. Rebuild an equal-size rewrite as history, without
       // raising a new wipe alert just because a timestamp was touched.
       const rewritten = same && active.source.size === candidate.size &&
         active.source.mtime !== candidate.mtime
-      if (!same || rewritten || !(await active.matches(handle, candidate))) {
-        this.stream = new Stream(candidate, cold || rewritten, same)
+      if (before && !rewritten && (await before.matches(handle, candidate))) {
+        this.stream = before
+        // What was written while another log was followed is no news.
+        if (!same) before.coldEnd = candidate.size
+      } else {
+        const old = rewritten ? candidate.size : same ? 0 : history
+        this.stream = new Stream(candidate, old, !!before)
         // A metadata flush can occur inside the short END settling window.
         // Preserve only unannounced IDs from this file, never all history.
         if (rewritten && active.source.identity === candidate.identity)
           this.stream.fresh = new Set(active.fresh)
       }
       this.seen = candidate
-      const stream = this.stream!
+      const stream = this.stream
       if (!stream.failed && stream.pos < candidate.size)
         await stream.feed(handle, candidate, now, this.chunk)
       emit(stream.take(now))
-      const info = stream.status()
-      return { info, updates, again: retiring || info.state === 'reading' }
+      const other = this.other(now)
+      const info = { ...stream.status(now), ...(other && { other }) }
+      return { info, updates, again: info.state === 'reading' }
     } catch (e) {
       let state: LogState = (e as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'missing' : 'blocked'
       // Re-discover files after a rotation or intermittent access failure.
@@ -377,7 +438,7 @@ export async function* readLog(dir: string, file: string, chunk = MAX_CHUNK): As
     if (!logName.test(file)) throw Error('Expected a combat log')
     const opened = await openLog(dir, file)
     handle = opened.handle
-    const stream = new Stream(opened.source, true, false)
+    const stream = new Stream(opened.source, opened.source.size, false)
     for (let again = true; again; ) {
       const at = stream.pos
       await stream.feed(handle, opened.source, 0, chunk)
@@ -385,7 +446,7 @@ export async function* readLog(dir: string, file: string, chunk = MAX_CHUNK): As
       // A file that was cut short meanwhile ends where its bytes end.
       if (!again) stream.source.size = stream.pos
       const update = stream.take(0, !again)
-      yield { info: stream.status(), updates: update ? [update] : [], again }
+      yield { info: stream.status(0), updates: update ? [update] : [], again }
     }
   } catch (e) {
     const state = (e as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'missing' : 'blocked'

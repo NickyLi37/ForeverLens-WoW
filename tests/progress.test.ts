@@ -140,9 +140,34 @@ test('提示写出最低血量时所处的阶段名，推测的阶段不写', ()
   assert.equal(note(guessed, [guessed]), '首领最低 50.0%（01:00）')
 })
 
+const quick = (f: Fight, all: Fight[]) => briefData(f, all, false, false, true, false)
+
 test('战后速览在未击杀旁写首领剩下的血量，没有采样时不写', () => {
-  const reach = (f: Fight) => briefData(f, [f], false, false, true, false).reach
-  assert.equal(reach(base), '14.6%')
-  assert.equal(reach({ ...base, result: 'kill' }), '')
-  assert.equal(reach({ ...base, actors: base.actors.map((a) => ({ ...a, samples: [] })) }), '')
+  const reach = (f: Fight) => quick(f, [f]).reach
+  assert.deepEqual(reach(base), { who: '', value: '14.6%' })
+  assert.equal(reach({ ...base, result: 'kill' }), undefined)
+  assert.equal(reach({ ...base, actors: base.actors.map((a) => ({ ...a, samples: [] })) }), undefined)
+  // Of several bosses it counts those that are left.
+  const council = pull({ 1: [[1, 1], [2, 0.3]], 2: [[1, 1], [2, 0]], 3: [[1, 1], [2, 0.8]] })
+  assert.deepEqual(reach(council), { who: '', value: '2/3' })
+})
+
+test('战后速览写同一晚上一次尝试剩下的血量，隔了一晚、击杀或没有采样时不写', () => {
+  const at = (started: string, share: number, change: Partial<Fight> = {}) =>
+    pull({ 1: [[1, 1], [2, share]] }, { started, ...change })
+  const last = at('2026-01-02T20:00:00.000', 0.61)
+  const now = at('2026-01-02T20:10:00.000', 0.382)
+  const before = (f: Fight, ...all: Fight[]) => quick(f, [f, ...all]).before?.value
+  assert.equal(before(now, last), '61.0%')
+  assert.equal(before(last, now), undefined)
+  assert.equal(before({ ...now, result: 'kill' }, last), undefined)
+  assert.equal(before({ ...now, actors: now.actors.map((a) => ({ ...a, samples: [] })) }, last), undefined)
+  // A pull that was reset at once is no attempt to compare with.
+  const reset = at('2026-01-02T20:05:00.000', 0.99, { duration: 4, events: [{ ...swing, t: 1, amount: 0 }] })
+  assert.equal(before(now, reset, last), '61.0%')
+  // Four hours without a fight end the evening, trash in between keeps it going.
+  const late = at('2026-01-03T00:30:00.000', 0.2)
+  const trash = at('2026-01-02T22:00:00.000', 0.5, { result: 'pack', name: '小怪' })
+  assert.equal(before(late, last), undefined)
+  assert.equal(before(late, trash, last), '61.0%')
 })

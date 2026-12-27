@@ -8,6 +8,7 @@ import {
   difference,
   duplicate,
   foldPulls,
+  hotfixBetween,
   preferable,
   previousAttempt,
   recordOf,
@@ -15,6 +16,7 @@ import {
 } from '../src/attempts.ts'
 import { homeData } from '../src/homeData.ts'
 import type { Fight } from '../src/model.ts'
+import { killStats } from '../src/night.ts'
 import { parseLog } from '../src/parser.ts'
 import { raidLog } from './fixture.ts'
 
@@ -277,6 +279,39 @@ test('多份日志只在合并处去重一次，主页、尝试次数和对比�
   ]).fights
   assert.deepEqual(new Set(kept), new Set(thin))
 })
+test('两个首领同时开打时都取自同一份日志，两台电脑的时钟差几毫秒也不重复计入', () => {
+  // The second boss joins ten seconds in. From there on both pulls hold the same events.
+  const joined: Fight = {
+    ...b,
+    id: b.id + 'joined',
+    encounter: 9903,
+    started: new Date(Date.parse(b.started + 'Z') + 10000).toISOString().slice(0, -1),
+    duration: b.duration - 10,
+    actors: b.actors.map((x) => (x.kind === 'boss' ? { ...x, id: 'Creature-9' } : x)),
+    events: b.events.filter((e) => e.t >= 10).map((e) => ({ ...e, t: e.t - 10 })),
+  }
+  // Each log has gaps in the pull that the other one holds whole.
+  const thin = (f: Fight) => ({ ...f, events: f.events.filter((_, i) => i % 3) })
+  const damage = killStats([b]).damage
+  assert.ok(damage)
+  for (const ahead of [0, 0.001, 0.3, 2.4]) {
+    const mine = [b, thin(joined)]
+    const theirs = [thin(b), joined].map((f) => elsewhere(f, ahead))
+    const logs = [
+      { file: b.file, fights: mine },
+      { file: 'mate.txt', fights: theirs },
+    ]
+    const { fights } = foldPulls(logs)
+    assert.deepEqual(fights.map(recordOf), [mine[1], mine[0]], ahead + ' s')
+    assert.equal(killStats(fights).damage, damage, ahead + ' s')
+    // A ruling still holds its record, and with it the other pull of that log.
+    const held = foldPulls(logs, (f) => f === theirs[0]).fights
+    assert.deepEqual(new Set(held.map((f) => f.file)), new Set(['mate.txt']))
+    // Where only one log holds both, it speaks for both, though the other tells more of one.
+    const half = foldPulls([{ file: b.file, fights: [thin(b), joined] }, { file: 'mate.txt', fights: [elsewhere(b, ahead)] }])
+    assert.deepEqual(new Set(half.fights.map((f) => f.file)), new Set([b.file]))
+  }
+})
 test('共同起点截断事件、承伤和减员，整场统计保留差异与匿名', () => {
   const partial = {
     ...b,
@@ -413,7 +448,17 @@ test('上一次尝试取同首领中时间在前的最近一次，第一次和�
   assert.equal(before('fourth'), 'third')
   assert.equal(previousAttempt({ ...b, result: 'pack' }, all), undefined)
 })
-test('一开就重置的场次不拿来对比，断掉的记录和别的难度没有更合适的才用', () => {
+test('两场之间首领有热修时写明改了什么，同一侧和别的首领不写', () => {
+  const on = (day: string, encounter = 3345): Fight => ({
+    ...a, id: day, encounter, started: '2026-12-' + day + 'T21:00:00.000',
+  })
+  for (const [x, y] of [['15', '18'], ['17', '16']])
+    assert.match(hotfixBetween(on(x), on(y))![0], /恶臭瘴气每 2 秒/)
+  assert.equal(hotfixBetween(on('10'), on('16')), undefined)
+  assert.equal(hotfixBetween(on('17'), on('24')), undefined)
+  assert.equal(hotfixBetween(on('15', 3346), on('18', 3346)), undefined)
+})
+test('不足 15 秒的未击杀不拿来对比，断掉的记录和别的难度没有更合适的才用', () => {
   const wipe = { result: 'wipe' }
   const long = at('long', 0, { ...wipe, duration: 200 })
   const reset = at('reset', 5, { ...wipe, duration: 1.2 })
@@ -422,6 +467,14 @@ test('一开就重置的场次不拿来对比，断掉的记录和别的难度�
   assert.equal(before(last, long, reset), 'long')
   assert.equal(before(last, reset), undefined)
   assert.equal(before(reset, long), undefined)
+  // Somebody fell in this one, so it counts as a pull. It is still too short to learn from.
+  const short = at('short', 6, { ...wipe, duration: 14.9 })
+  assert.ok(short.events.some((e) => e.kind === 'death'))
+  assert.equal(before(last, long, short), 'long')
+  assert.equal(before(last, short), undefined)
+  assert.equal(before(short, long), undefined)
+  assert.equal(before(last, at('enough', 6, { ...wipe, duration: 15 })), 'enough')
+  assert.equal(candidates(last, [long, short, last]).reference, long)
   // Without the button the comparison opens with the nearest pull. A reset comes last there too.
   assert.equal(candidates(last, [long, reset, last]).reference, long)
   const cut = at('cut', 6, { result: 'partial', duration: 23 })

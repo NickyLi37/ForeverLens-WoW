@@ -1,4 +1,4 @@
-import type { Fight, Metric } from './model.ts'
+import { shielder, strays, type Fight, type Metric } from './model.ts'
 import type { Roster } from './analysis.ts'
 import { raidName, raidTheme } from './art.ts'
 import { spansFor } from './auras.ts'
@@ -145,7 +145,8 @@ export function damageTargets(f: Fight, r: Roster, to = f.duration) {
 }
 
 /** Only enemies, never a player under mind control. Spawn order follows the
- * first recorded hit, even if a later spawn ultimately took more damage. */
+ * first recorded hit, even if a later spawn ultimately took more damage.
+ * Two kinds of creature that share a name share the numbers too. */
 export function monsterTargets(f: Fight, r: Roster, individual = false) {
   const ids = new Set(f.actors.filter((a) =>
     (a.kind === 'boss' || a.kind === 'enemy') && !a.id.startsWith('Player-')).map((a) => a.id))
@@ -157,6 +158,7 @@ function targets(f: Fight, r: Roster, to: number, only?: Set<string>, individual
   const byId = new Map<string, DamageTarget>()
   const spawns = new Map<string, number>()
   let total = 0
+  const kinds = new Map<DamageTarget, string>()
   for (const e of f.events) {
     if (e.t > to) break
     // A fully absorbed hit still contributes to the hit/crit denominator.
@@ -168,10 +170,11 @@ function targets(f: Fight, r: Roster, to: number, only?: Set<string>, individual
       const boss = r.isBoss(e.dst)
       const group = (boss ? 'boss:' : 'add:') + (npc || r.actors.get(e.dst)?.name || e.dst)
       const key = individual ? e.dst : group
-      if (individual) spawns.set(group, (spawns.get(group) ?? 0) + 1)
+      const name = r.name(e.dst)
+      if (individual) spawns.set(name, (spawns.get(name) ?? 0) + 1)
       target = groups.get(key) || {
         key,
-        name: r.name(e.dst) + (individual ? ' #' + spawns.get(group) : ''),
+        name: name + (individual ? ' #' + spawns.get(name) : ''),
         boss,
         ids: new Set(),
         total: 0,
@@ -181,12 +184,18 @@ function targets(f: Fight, r: Roster, to: number, only?: Set<string>, individual
       target.ids.add(e.dst)
       groups.set(key, target)
       byId.set(e.dst, target)
+      if (npc) kinds.set(target, npc)
     }
     target.total += e.amount
     target.hits++
     total += e.amount
   }
-  return { total, groups: [...groups.values()].sort((a, b) => b.total - a.total) }
+  const list = [...groups.values()].sort((a, b) => b.total - a.total)
+  const names = list.map((x) => x.name)
+  for (const x of list)
+    if (kinds.has(x) && names.indexOf(x.name) !== names.lastIndexOf(x.name))
+      x.name += ' · NPC ' + kinds.get(x)
+  return { total, groups: list }
 }
 
 /** Effective healing received by the boss can be attributed to a player in the log.
@@ -265,13 +274,15 @@ export function enemyShields(f: Fight, r: Roster) {
 export const contribution = (row: { total: number; shield: number }, m: Metric) =>
   row.total + (m === 'heal' ? row.shield : 0)
 
+/** One row for each member, and one for the pets without an owner where they did something. */
 export function teamProfile(f: Fight, r: Roster, m: Metric, target?: DamageTarget) {
   const duration = Math.max(0.001, f.duration)
   // Use equal intervals of at least two seconds when possible so a cast cadence is not mistaken for repeated downtime.
   const size = Math.min(130, Math.max(1, Math.floor(duration / 2)))
   const step = duration / size
   const samples = Array(size).fill(0) as number[]
-  const rows = r.team.map((actor) => ({
+  const stray = r.actors.get(strays)
+  const rows = [...r.team, ...(stray ? [stray] : [])].map((actor) => ({
     actor,
     total: 0,
     crits: 0,
@@ -287,11 +298,8 @@ export function teamProfile(f: Fight, r: Roster, m: Metric, target?: DamageTarge
   let total = 0
   for (const e of f.events) {
     if (m === 'heal' && e.kind === 'absorb') {
-      const a = r.actors.get(e.src)
-      const target = r.actors.get(e.dst)
-      const who = byId.get(a?.owner || e.src)
-      if (who && (target?.kind === 'player' || byId.has(target?.owner || '')))
-        who.shield += e.amount || 0
+      const who = byId.get(shielder(r.actors, e))
+      if (who) who.shield += e.amount || 0
     }
     const id = e[m]
     if (!id) continue
@@ -305,11 +313,19 @@ export function teamProfile(f: Fight, r: Roster, m: Metric, target?: DamageTarge
     row.crits += Number(!!e.crit)
     if (m === 'damage' && e.src !== id) row.pet += value
     if (m === 'damage') row.shield += e.shield || 0
-    if (r.isBoss(e.dst)) row.boss += value
+    if (r.isBoss(e.dst)) row.boss += value - (e.shield || 0)
     row.excess += e.excess || 0
     row.peak = Math.max(row.peak, value)
     samples[Math.max(0, Math.min(samples.length - 1, Math.floor(e.t / step)))] += value
   }
   const buckets = samples.map((x) => x / step)
-  return { rows: rows.sort((a, b) => b.total - a.total), total, step, buckets, duration }
+  return {
+    rows: rows
+      .filter((row) => row.actor !== stray || contribution(row, m))
+      .sort((a, b) => b.total - a.total),
+    total,
+    step,
+    buckets,
+    duration,
+  }
 }

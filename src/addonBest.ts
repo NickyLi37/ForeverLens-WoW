@@ -30,6 +30,12 @@ const subHeader = [
   'local F = ForeverLensCore',
   'if not F or not F.active then return end',
 ]
+/** Core.lua only opens the pages of a sub-addon that was made together with it. */
+export function stamped(folder: string, version: string, lua: string) {
+  const guard = subHeader[2] + '\n'
+  if (!lua.includes(guard)) throw Error('Missing guard in the first file of ' + folder)
+  return lua.replace(guard, guard + 'F.built.' + folder + ' = ' + q(version) + '\n')
+}
 const extraGearMp5 = new Map<number, number>([
   [22632, 11],
   [271903, 5],
@@ -144,6 +150,8 @@ export function talentsLua() {
   const data = trees as unknown as Record<number, { tabs: [string, string][]; nodes: Node[] }>
   const ranks = new Map((tips as Tip[]).map((row) => [row[0], row]))
   const lines = [...subHeader,
+    '-- BestData.lua is missing. Core.lua says so when a page is opened.',
+    'if not F.bis then return end',
     'local function word(cn,en,tw)',
     '    if F.locale == "zhCN" then return cn elseif F.locale == "zhTW" then return tw else return en end',
     'end',

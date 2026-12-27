@@ -1,3 +1,4 @@
+import { useForgetName } from './KeepNames.tsx'
 import { useNavStrip } from './NavStrip.tsx'
 import { useMemo, useState } from 'react'
 import {
@@ -18,6 +19,7 @@ import {
   candidates,
   compareAttempts,
   difference,
+  hotfixBetween,
   isAttempt,
   type AttemptTab,
   type PullSnapshot,
@@ -88,6 +90,9 @@ function Stats({ first, second, seek }: Pair & { seek: SeekAttempt }) {
   const [mode, setMode] = useState('总量')
   const statStrip = useNavStrip<HTMLDivElement>(mode)
   const perSecond = mode === '每秒'
+  // Without a known boss there is nothing to say about it. A guessed one is marked.
+  const known = [first, second].every((s) => s.f.actors.some((a) => a.kind === 'boss'))
+  const guessed = first.f.guessed || second.f.guessed
   return (
     <div className="at-block">
       <div className="at-subhead">
@@ -115,6 +120,8 @@ function Stats({ first, second, seek }: Pair & { seek: SeekAttempt }) {
           </div>
           {(Object.keys(label) as (keyof typeof label)[]).map((key) => {
             if (key === 'shield' && !first.stats.shield && !second.stats.shield) return null
+            const ofBoss = key.startsWith('boss')
+            if (ofBoss && !known) return null
             const normalize =
               perSecond &&
               [
@@ -135,6 +142,7 @@ function Stats({ first, second, seek }: Pair & { seek: SeekAttempt }) {
             return (
               <div className="at-metric" data-stat={key} key={key}>
                 <span>
+                  {ofBoss && guessed && '≈ '}
                   {label[key]}
                   {normalize ? ' / 秒' : ''}
                 </span>
@@ -150,11 +158,13 @@ function Stats({ first, second, seek }: Pair & { seek: SeekAttempt }) {
               </div>
             )
           })}
-          <small>
-            {language()
-              ? 'Net boss damage = damage to the boss − healing it received'
-              : '首领净伤害 = 对首领的伤害 − 首领收到的治疗'}
-          </small>
+          {known && (
+            <small>
+              {language()
+                ? 'Net boss damage = damage to the boss − healing it received'
+                : '首领净伤害 = 对首领的伤害 − 首领收到的治疗'}
+            </small>
+          )}
         </>
       )}
     </div>
@@ -203,6 +213,7 @@ function Deaths({ s, letter }: { s: PullSnapshot; letter: 'A' | 'B' }) {
 function Mechanics({ first, second }: Pair) {
   const [tab, set] = useState<AttemptTab | 'deaths'>('taken')
   const [query, search] = useState('')
+  useForgetName(first.r, query, () => search(''))
   const rows = useMemo(
     () => (tab === 'deaths' ? [] : difference(first, second, tab)),
     [first, second, tab],
@@ -346,6 +357,8 @@ export function Attempts({ f, all, against = '', hidden, pick, seek }: AttemptPr
       notes.push('包含未结束的战斗，仅对比已记录部分')
     if (b.meleeFallback || f.meleeFallback) notes.push('近战记录不完整')
     if (f.difficulty !== b.difficulty) notes.push('难度不同')
+    const hotfix = hotfixBetween(f, b)
+    if (hotfix) notes.push(hotfix[+language()])
     if (first.players.length !== second.players.length || shared < first.players.length)
       notes.push('两场阵容不同，重合 ' + shared + ' 人')
   }

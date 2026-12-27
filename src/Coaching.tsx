@@ -1,6 +1,7 @@
 import { useModules } from './Modules.tsx'
 import { useNavStrip } from './NavStrip.tsx'
 import { t as localize } from './locale.ts'
+import { useForgetName } from './KeepNames.tsx'
 import { memberMatches } from './playerNames.ts'
 import { useState } from 'react'
 import {
@@ -497,6 +498,7 @@ export function CoachingPanel(props: Props) {
   const [selected, choose] = useState('')
   const [spell, chooseSpell] = useState('')
   const [search, type] = useState('')
+  useForgetName(r, search, () => type(''))
   const t = (zh: string, eng: string) => (en ? eng : zh)
   const visible = model.members
     .filter(
@@ -620,7 +622,7 @@ export function CoachingPanel(props: Props) {
                   </small>
                   {!!member.current.length && (
                     <Copy
-                      value={reminder(member, f, r, en)}
+                      value={reminder(member, f, en)}
                       en={en}
                       title={t('复制重点提示', 'Copy top reminder')}
                     />

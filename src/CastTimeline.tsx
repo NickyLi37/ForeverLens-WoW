@@ -1,65 +1,96 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import {
-  Activity,
-  AlertTriangle,
   ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Download,
-  HeartPulse,
-  Play,
-  RotateCcw,
+  Info,
+  Maximize2,
+  Minimize2,
   Skull,
-  ZoomIn,
 } from 'lucide-react'
-import { AbilityIcon } from './Ability.tsx'
-import { abilityName } from './abilityNames.ts'
-import { barColor, classes, clock, fmt, nameColor, type Roster } from './analysis.ts'
+import { classes, clock, exportRoster, fmt, nameColor, type Roster } from './analysis.ts'
 import { classIcon } from './art.ts'
 import {
-  buildCastTimeline,
-  buildHealingGaps,
-  defaultHealingTarget,
+  Axis,
+  bring,
+  Dead,
+  Lanes,
+  Sample,
+  seenIn,
+  Strip,
+  useStretch,
+  useWidth,
+  type Lane,
+  type LaneGroup,
+  type Stretch,
+} from './CastLanes.tsx'
+import { CastList, castTable, passes, type Filter } from './CastList.tsx'
+import {
+  around,
+  foeLanes,
+  isPicked,
+  memberLanes,
+  openLanes,
+  SHORT,
+  xOf,
+  type Look,
+  type SpellLane,
+  type View,
+} from './castMarks.ts'
+import {
+  Choice,
+  count,
+  Fact,
+  lasting,
+  lostReason,
+  others,
+  period,
+  ReplayButton,
+  sayCast,
+  seconds,
+  Spell,
+  SpellLabel,
+  Stamp,
+  statusWord,
+  Who,
+  type CastsPage,
+} from './CastParts.tsx'
+import {
+  castFigures,
+  castTimeline,
+  fightCasts,
+  isCast,
+  landed,
+  landing,
+  within,
+  type CastFigures,
   type CastSpan,
-  type CastStatus,
-  type HealingGap,
+  type CastTimeline,
+  type FightCasts,
 } from './castTimeline.ts'
-import { downloadCsv } from './csv.ts'
+import { crowdLabel } from './crowds.ts'
+import { csvName, downloadCsv } from './csv.ts'
+import { HealingCheck, type GapPick } from './HealingCheck.tsx'
+import type { GapRule } from './healingGaps.ts'
+import { KeepNames, useKeepNames } from './KeepNames.tsx'
 import { language } from './locale.ts'
-import type { Fight } from './model.ts'
+import type { Actor, Fight, LogEvent } from './model.ts'
+import { stepTo } from './stepTo.ts'
 import type { Seek } from './watch.ts'
 
-type Mode = 'actor' | 'gaps'
-const statusLabels: Record<CastStatus, [string, string]> = {
-  cast: ['读条完成', 'Cast'],
-  instant: ['瞬发', 'Instant'],
-  failed: ['取消/中断', 'Cancelled'],
-  interrupted: ['被打断', 'Interrupted'],
-  summon: ['召唤', 'Summon'],
-  mana: ['回蓝', 'Mana'],
-}
-
-function spanTitle(s: CastSpan, r: Roster, en: boolean) {
-  const name = abilityName(s.spell, s.spellId)
-  const target = s.dst ? ' → ' + r.name(s.dst) : ''
-  const dur = s.castTime > 0 ? ` (${s.castTime.toFixed(2)}s)` : ''
-  const stat = statusLabels[s.status][+en]
-  const amt =
-    s.amount != null
-      ? (en ? ' · Effective ' : ' · 有效 ') +
-        fmt(s.amount) +
-        (s.excess ? (en ? ' / Over ' : ' / 过量 ') + fmt(s.excess) : '')
-      : ''
-  const reason = s.reason ? ' · ' + abilityName(s.reason) : ''
-  return `${clock(s.start, true)}${s.end > s.start ? '–' + clock(s.end, true) : ''} · ${name}${target}${dur} · ${stat}${amt}${reason}`
-}
-
-function niceTicks(from: number, to: number) {
-  const span = Math.max(0.1, to - from)
-  const step =
-    [1, 2, 5, 10, 15, 20, 30, 60, 120, 300].find((s) => span / s <= 8) ?? Math.ceil(span / 6)
-  const first = Math.ceil(from / step) * step
-  const ticks: number[] = []
-  for (let t = first; t <= to + 0.001; t += step) ticks.push(+t.toFixed(3))
-  return ticks
+type Mode = 'casts' | 'gaps'
+type Part = { f: Fight; from: number; to: number }
+// The page opens the way it was left, on the next pull as well as after a look at another tab.
+const kept = {
+  mode: 'casts' as Mode,
+  rule: { line: 70, min: 3 } as GapRule,
+  who: '',
+  /** The last question of another page. It is answered once. */
+  asked: undefined as { time: number } | undefined,
+  /** What was looked at in the healing gaps, by fight. */
+  picks: {} as Record<string, GapPick>,
 }
 
 export function CastTimelinePanel({
@@ -67,718 +98,683 @@ export function CastTimelinePanel({
   r,
   seek,
   initial,
+  at,
+  hidden,
   back,
+  showDeath,
 }: {
   f: Fight
   r: Roster
   seek: Seek
   initial?: string
+  /** The death of `initial` another page asks about. A new object is a new question. */
+  at?: { time: number }
+  hidden: boolean
   back?: () => void
+  showDeath?: (e: LogEvent) => void
 }) {
   const en = language()
-  const bosses = useMemo(() => f.actors.filter((a) => a.kind === 'boss'), [f])
-  const players = r.team
-  const [mode, setMode] = useState<Mode>('actor')
-  const [actorId, setActorId] = useState(
-    () => initial || f.recorder || players[0]?.id || bosses[0]?.id || '',
-  )
-  const [targetId, setTargetId] = useState(() => initial || defaultHealingTarget(f))
-  const [gapSeconds, setGapSeconds] = useState(3)
-  const [showOtherTargets, setShowOtherTargets] = useState(true)
-  const [statusFilter, setStatusFilter] = useState<CastStatus | 'all'>('all')
-  const [spellFilter, setSpellFilter] = useState('')
-  const [dstFilter, setDstFilter] = useState('')
-  const [includeMana, setIncludeMana] = useState(true)
-  const [windowRange, setWindowRange] = useState<[number, number]>([0, f.duration])
-  const [selectedSpan, setSelectedSpan] = useState<number>()
-  const chooseActor = (id: string) => {
-    setActorId(id)
-    setSpellFilter('')
-    setDstFilter('')
-    setStatusFilter('all')
-    setSelectedSpan(undefined)
+  const casts = useMemo(() => fightCasts(f), [f])
+  // A member is opened from their own page to see what they cast.
+  const [mode, show] = useState<Mode>(initial && !at ? 'casts' : kept.mode)
+  const [rule, change] = useState(kept.rule)
+  const [who, choose] = useState(initial || kept.who)
+  const [asked, ask] = useState(kept.asked)
+  const [picks, pick] = useState(kept.picks)
+  if (at && at !== asked) {
+    ask(at)
+    if (initial) pick({ ...picks, [f.id]: { who: initial, at: at.time } })
+    show('gaps')
   }
-
-  const from = Math.max(0, Math.min(windowRange[0], f.duration))
-  const to = Math.max(from + 0.1, Math.min(windowRange[1], Math.max(0.1, f.duration)))
-  const zoomed = from > 0.05 || to < f.duration - 0.05
-  const pctX = (t: number) => Math.max(0, Math.min(100, ((t - from) / (to - from)) * 100))
-
-  const timeline = useMemo(
-    () => (mode === 'actor' && actorId ? buildCastTimeline(f, actorId, { includeMana }) : undefined),
-    [f, actorId, mode, includeMana],
-  )
-  const healing = useMemo(
-    () => (mode === 'gaps' && targetId ? buildHealingGaps(f, targetId, gapSeconds) : undefined),
-    [f, targetId, mode, gapSeconds],
-  )
-
-  const filteredSpans = useMemo(() => {
-    if (!timeline) return []
-    return timeline.spans.filter((s) => {
-      if (s.end < from || s.start > to) return false
-      if (statusFilter !== 'all' && s.status !== statusFilter) return false
-      if (spellFilter && (s.spellId ? '#' + s.spellId : s.spell) !== spellFilter) return false
-      if (dstFilter && s.dst !== dstFilter && !s.targets?.includes(dstFilter)) return false
-      return true
-    })
-  }, [timeline, from, to, statusFilter, spellFilter, dstFilter])
-
-  const distinctTargets = useMemo(() => {
-    if (!timeline) return []
-    const ids = new Set<string>()
-    for (const s of timeline.spans) {
-      if (s.dst) ids.add(s.dst)
-      for (const id of s.targets ?? []) ids.add(id)
-    }
-    return [...ids]
-  }, [timeline])
-
-  const ticks = useMemo(() => niceTicks(from, to), [from, to])
-  const zoomTo = (a: number, b: number) => {
-    const lo = Math.max(0, a)
-    const hi = Math.min(f.duration, Math.max(lo + 4, b))
-    setWindowRange([lo, hi])
-  }
-  const zoomGap = (g: HealingGap) => zoomTo(g.from - 4, g.to + 2.5)
-  const resetZoom = () => setWindowRange([0, f.duration])
-
-  const exportCsv = () => {
-    if (!timeline) return
-    const actorName = r.name(actorId)
-    const header = en
-      ? ['Start (s)', 'End (s)', 'Cast (s)', 'Actor', 'Spell', 'Spell ID', 'Target', 'Status', 'Effective', 'Overheal/Waste', 'Note']
-      : ['开始秒', '结束秒', '读条时长', '施法者', '技能', '技能 ID', '目标', '状态', '有效值', '过量/溢出', '备注']
-    downloadCsv(
-      `ForeverLens-Casts-${f.started.replace(/[^0-9]/g, '')}.csv`,
-      [
-        header,
-        ...filteredSpans.map((s) => [
-          s.start,
-          s.end,
-          s.castTime,
-          s.status === 'mana' ? r.name(s.src) : actorName,
-          abilityName(s.spell, s.spellId),
-          s.spellId ?? '',
-          s.dst ? r.name(s.dst) : '',
-          statusLabels[s.status][+en],
-          s.amount ?? '',
-          s.excess ?? '',
-          s.reason ? abilityName(s.reason) : '',
-        ]),
-      ],
-    )
-  }
-
-  const currentActor = r.actors.get(mode === 'actor' ? actorId : targetId)
-
-  return (
-    <section className="ct" aria-label={en ? 'Cast timeline' : '施法时间线与断疗排查'}>
-      <div className="ct-head">
-        {back && (
-          <button type="button" className="ct-btn" onClick={back}>
-            <ArrowLeft size={15} />
-            {en ? 'Back to player' : '返回成员'}
-          </button>
-        )}
-        <h2>
-          <Activity size={18} />
-          {en ? 'Cast timeline' : '施法时间线'}
-        </h2>
-        <div className="ct-mode" role="group" aria-label={en ? 'Timeline view' : '分析模式'}>
-          <button type="button" aria-pressed={mode === 'actor'} onClick={() => setMode('actor')}>
-            {en ? 'Player / Boss casts' : '个人 / 首领施法'}
-          </button>
-          <button type="button" aria-pressed={mode === 'gaps'} onClick={() => setMode('gaps')}>
-            <HeartPulse size={14} />
-            {en ? 'Healing gaps' : '断疗排查（按目标）'}
-          </button>
-        </div>
-        <div className="ct-spacer" />
-        {zoomed && (
-          <button type="button" className="ct-btn" onClick={resetZoom}>
-            <RotateCcw size={14} />
-            {en ? 'Full fight' : '显示全场'} ({clock(from)}–{clock(to)})
-          </button>
-        )}
-        {mode === 'actor' && (
-          <button type="button" className="ct-btn" disabled={!filteredSpans.length} onClick={exportCsv}>
-            <Download size={14} />
-            CSV
-          </button>
-        )}
+  useEffect(() => {
+    Object.assign(kept, { mode, rule, who, asked, picks })
+  }, [mode, rule, who, asked, picks])
+  // What was open before the other mode took over.
+  const part = useRef<Part>(undefined)
+  const modes = (
+    <>
+      {back && (
+        <button
+          type="button"
+          className="ct-back"
+          aria-label={en ? 'Back to player' : '返回成员'}
+          title={en ? 'Back to player' : '返回成员'}
+          onClick={back}
+        >
+          <ArrowLeft />
+        </button>
+      )}
+      <div className="ct-modes" role="group" aria-label={en ? 'View' : '查看方式'}>
+        <button type="button" aria-pressed={mode === 'casts'} onClick={() => show('casts')}>
+          {en ? 'Player / boss casts' : '个人 / 首领施法'}
+        </button>
+        <button type="button" aria-pressed={mode === 'gaps'} onClick={() => show('gaps')}>
+          {en ? 'Healing gaps' : '断疗排查'}
+        </button>
       </div>
+      <i className="ct-rule" />
+    </>
+  )
+  const page = { f, r, casts, seek, modes }
+  return (
+    <section className="ct" aria-label={en ? 'Casts' : '施法时间线'}>
+      {mode === 'casts' ? (
+        <Casts key={f.id} {...page} {...{ hidden, who, choose, part }} />
+      ) : (
+        <HealingCheck
+          key={f.id}
+          {...page}
+          {...{ rule, change, showDeath }}
+          choice={picks[f.id]}
+          choose={(choice) => pick({ ...picks, [f.id]: choice })}
+          open={(id, from, to) => {
+            part.current = { f, from, to }
+            choose(id)
+            show('casts')
+          }}
+        />
+      )}
+    </section>
+  )
+}
+// ---- whose casts ----
 
-      <div className="ct-toolbar">
-        {mode === 'actor' ? (
-          <>
-            <label className="ct-field">
-              <span>{en ? 'Actor' : '查看对象'}</span>
-              <select
-                value={actorId}
-                onChange={(e) => chooseActor(e.target.value)}
-              >
-                {!!bosses.length && (
-                  <optgroup label={en ? 'Bosses' : '首领'}>
-                    {bosses.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {r.name(b.id)}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                <optgroup label={en ? 'Raid members' : '团队成员'}>
-                  {players.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {r.name(p.id)}
-                      {classes[p.spec || 0]?.[0] ? ' · ' + classes[p.spec || 0][0] : ''}
+/** A member, or every enemy of one name: five adds of a kind cast as one. */
+type Subject = {
+  key: string
+  name: string
+  units: string[]
+  kind: 'boss' | 'player' | 'enemy'
+  member?: Actor
+}
+const groupNames = { boss: ['首领', 'Boss'], player: ['团队成员', 'Players'], enemy: ['敌方小怪', 'Adds'] }
+
+function subjectsOf(f: Fight, r: Roster, casts: FightCasts) {
+  const foes = new Map<string, Subject>()
+  for (const { id, kind } of f.actors) {
+    if (kind !== 'boss' && kind !== 'enemy') continue
+    // Of the adds only those with a cast bar matter: theirs are the casts somebody could stop.
+    const bars = casts.units.get(id)?.some((s) => isCast(s) && s.status !== 'instant')
+    if (kind === 'enemy' && !bars) continue
+    const key = kind + '/' + r.name(id)
+    const same = foes.get(key)
+    if (same) same.units.push(id)
+    else foes.set(key, { key, name: r.name(id), units: [id], kind })
+  }
+  const all = [...foes.values()]
+  return {
+    boss: all.filter((s) => s.kind === 'boss'),
+    player: r.team.map(
+      (a): Subject => ({ key: a.id, name: r.name(a.id), units: [a.id], kind: 'player', member: a }),
+    ),
+    enemy: all.filter((s) => s.kind === 'enemy'),
+  }
+}
+/** Whoever wrote the log, else the member who healed most: theirs is the busiest timeline. */
+function firstOf(f: Fight, members: Subject[], casts: FightCasts) {
+  const healed = (s: Subject) =>
+    (casts.units.get(s.key) ?? []).reduce((n, c) => n + (c.mends ? (c.amount ?? 0) : 0), 0)
+  return (
+    members.find((s) => s.key === f.recorder) ??
+    [...members].sort((a, b) => healed(b) - healed(a)).at(0)
+  )
+}
+
+type CastsProps = CastsPage & {
+  hidden: boolean
+  who: string
+  choose: (key: string) => void
+  part: RefObject<Part | undefined>
+}
+function Casts(props: CastsProps) {
+  const { f, r, casts, who } = props
+  const subjects = useMemo(() => subjectsOf(f, r, casts), [f, r, casts])
+  const all = [...subjects.boss, ...subjects.player, ...subjects.enemy]
+  const subject = all.find((s) => s.key === who) ?? firstOf(f, subjects.player, casts) ?? all[0]
+  if (!subject) return <div className="ct-bar">{props.modes}</div>
+  return <Timeline {...props} subjects={subjects} subject={subject} />
+}
+
+// ---- the page ----
+
+/** The lanes with anything on the open part. The number is what the list below holds of it. */
+const laneRows = (lanes: SpellLane[], v: View) =>
+  openLanes(lanes, v).map(({ lane, count }) => ({
+    key: lane.key,
+    marks: lane.marks,
+    label: <SpellLabel lane={lane} count={count} />,
+  }))
+const byTime = (lanes: SpellLane[]) =>
+  lanes.flatMap((l) => l.marks).sort((a, b) => a.at - b.at || a.id - b.id)
+// More lanes of one enemy push the member's own out of sight.
+const MOST = 6
+
+function Timeline({
+  f,
+  r,
+  casts,
+  seek,
+  modes,
+  hidden,
+  choose,
+  part,
+  subjects,
+  subject,
+}: CastsProps & { subjects: ReturnType<typeof subjectsOf>; subject: Subject }) {
+  const en = language()
+  const names = useKeepNames(hidden)
+  const { member } = subject
+  const line = useMemo(() => castTimeline(f, subject.units, casts), [f, casts, subject.key])
+  const { timed } = line
+  const healer = useMemo(() => {
+    const whole = castFigures(f, line, 0, f.duration)
+    return whole.heal + whole.shield > whole.damage
+  }, [line])
+  const death = r.deaths[0]?.t ?? 0
+  const stretch = useStretch(f.duration, () => {
+    const was = part.current
+    return was?.f === f ? [was.from, was.to] : around(death, f.duration)
+  })
+  const { from, to } = stretch
+  useEffect(() => {
+    part.current = { f, from, to }
+  }, [from, to])
+  const [shots, showShots] = useState(false)
+  const [rest, showRest] = useState(false)
+  const [filter, refine] = useState<Filter>({})
+  const [hold, keep] = useState<number>()
+  const [area, width] = useWidth(!!line.spans.length)
+
+  const spans = useMemo(
+    () => (shots ? line.spans : line.spans.filter((s) => s.status !== 'auto')),
+    [line, shots],
+  )
+  const own = useMemo(() => {
+    const aim = (s: CastSpan) => {
+      const target = r.actors.get(s.dst)
+      return target?.kind === 'player' ? classIcon(target.spec) : undefined
+    }
+    return member ? memberLanes(spans, aim) : foeLanes(f, spans)
+  }, [f, r, spans])
+  // What a member cast is read against what the boss did, or the adds where there is no boss.
+  const foes = useMemo(() => {
+    if (!member) return []
+    return (subjects.boss.length ? subjects.boss : subjects.enemy).map((s) => ({
+      ...s,
+      lanes: foeLanes(f, castTimeline(f, s.units, casts).spans),
+    }))
+  }, [f, casts, subjects, !member])
+  /** The last cast before the first death: what was done while there was still time. */
+  const before = (list: CastSpan[]) => {
+    const seen = list.filter((s) => isCast(s) && within(s, from, to))
+    return (seen.filter((s) => landing(s) <= death).at(-1) ?? seen[0])?.id
+  }
+  const [picked, pick] = useState(() => before(spans))
+  const ownMarks = useMemo(() => byTime(own), [own])
+  const foeMarks = useMemo(() => byTime(foes.flatMap((s) => s.lanes)), [foes])
+  const order = foeMarks.some((m) => m.id === picked) ? foeMarks : ownMarks
+  const current = [...spans, ...foeMarks.map((m) => m.span!)].find((s) => s.id === picked)
+  const follow = (s: CastSpan) => seek(Math.max(0, s.start - 2), s.src, true)
+
+  const v: View = { from, to, width }
+  const groups: LaneGroup[] = []
+  for (const foe of foes) {
+    const lanes = laneRows(foe.lanes, v)
+    if (!lanes.length) continue
+    const more = lanes.length - MOST
+    groups.push({
+      key: foe.key,
+      title: groupNames[foe.kind][+en] + ' · ' + foe.name,
+      lanes: rest ? lanes : lanes.slice(0, MOST),
+      extra: more > 0 && (
+        <button type="button" className="ct-more" aria-expanded={rest} onClick={() => showRest(!rest)}>
+          {rest ? (en ? 'Show fewer' : '收起') : en ? 'Show ' + more + ' more' : '显示其余 ' + more + ' 项'}
+          <ChevronRight />
+        </button>
+      ),
+    })
+  }
+  groups.push({
+    key: subject.key,
+    title: member ? (
+      <span data-raw="name">{subject.name}</span>
+    ) : (
+      groupNames[subject.kind][+en] + ' · ' + subject.name
+    ),
+    lanes: laneRows(own, v).map((lane) => ({ ...lane, under: <Dead dead={line.dead} v={v} /> })),
+    extra: line.spans.some((s) => s.status === 'auto') && (
+      <button type="button" className="ct-more" aria-expanded={shots} onClick={() => showShots(!shots)}>
+        {shots
+          ? en ? 'Hide auto shots' : '隐藏自动射击'
+          : en ? 'Show auto shots' : '显示自动射击'}
+        <ChevronRight />
+      </button>
+    ),
+  })
+
+  // The list prints when a cast landed, so that is its order too.
+  const open = spans.filter((s) => within(s, from, to)).sort((a, b) => landing(a) - landing(b))
+  const rows = open.filter((s) => passes(s, filter))
+  const save = () => {
+    const file = exportRoster(f, r, names.keep)
+    downloadCsv(csvName(en ? 'Casts' : '施法时间线', f, names.keep), castTable(rows, file, timed, en))
+  }
+  const select = (key: string) => {
+    const next = Object.values(subjects).flat().find((s) => s.key === key)!
+    choose(key)
+    refine({})
+    pick(before(castTimeline(f, next.units, casts).spans))
+  }
+  return (
+    <>
+      <div className="ct-bar">
+        {modes}
+        <Choice
+          label={en ? 'Show casts of' : '查看对象'}
+          value={subject.key}
+          set={select}
+          options={(['boss', 'player', 'enemy'] as const).map(
+            (kind) =>
+              subjects[kind].length > 0 && (
+                <optgroup key={kind} label={groupNames[kind][+en]}>
+                  {subjects[kind].map((s) => (
+                    <option key={s.key} value={s.key}>
+                      {s.name}
+                      {s.member ? ' · ' + className(s.member) : ''}
                     </option>
                   ))}
                 </optgroup>
-              </select>
-            </label>
-            <label className="ct-field">
-              <span>{en ? 'Spell' : '技能'}</span>
-              <select value={spellFilter} onChange={(e) => setSpellFilter(e.target.value)}>
-                <option value="">{en ? 'All spells' : '全部技能'}</option>
-                {(timeline?.spells ?? []).map((s) => (
-                  <option key={s.key} value={s.key}>
-                    {abilityName(s.spell, s.spellId)} ({s.count})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="ct-field">
-              <span>{en ? 'Target' : '目标'}</span>
-              <select value={dstFilter} onChange={(e) => setDstFilter(e.target.value)}>
-                <option value="">{en ? 'All targets' : '全部目标'}</option>
-                {distinctTargets.map((id) => (
-                  <option key={id} value={id}>
-                    {r.name(id)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="ct-check">
-              <input
-                type="checkbox"
-                checked={includeMana}
-                onChange={(e) => {
-                  setIncludeMana(e.currentTarget.checked)
-                  if (!e.currentTarget.checked) chooseActor(actorId)
+              ),
+          )}
+        >
+          {member && classIcon(member.spec) && <img src={classIcon(member.spec)} alt="" />}
+          <b data-raw="name" style={member && { color: nameColor(member) }}>
+            {subject.name}
+          </b>
+          <small>{member ? className(member) : groupNames[subject.kind][+en]}</small>
+        </Choice>
+        <span className="ct-push" />
+        <KeepNames {...names} en={en} />
+        <button type="button" className="ct-act" disabled={!rows.length} onClick={save}>
+          <Download />
+          {en ? 'Export CSV' : '导出 CSV'}
+          <small>{count(rows.length, en, '条', 'row')}</small>
+        </button>
+      </div>
+      {line.spans.length ? (
+        <>
+          <Summary
+            {...{ line, stretch, healer, member: !!member }}
+            figures={castFigures(f, line, from, to)}
+            narrow={() => stretch.set(...around(current ? landing(current) : death, f.duration))}
+          />
+          <div className="ct-card ct-time">
+            <div className="ct-whole">
+              <div className="ct-label">
+                <span>{en ? 'Whole fight' : '全场'}</span>
+                <small>{clock(f.duration)}</small>
+              </div>
+              <Strip
+                marks={ownMarks}
+                deaths={r.deaths}
+                duration={f.duration}
+                stretch={stretch}
+                width={width}
+                drag={(on) => keep(on ? area.current!.clientHeight : undefined)}
+              />
+            </div>
+            <Axis v={v} />
+            <Lanes
+              label={en ? 'Casts' : '施法'}
+              groups={groups}
+              order={order}
+              stretch={stretch}
+              duration={f.duration}
+              picked={picked}
+              pick={(m) => pick(m.id)}
+              play={(m) => follow(m.span!)}
+              say={(m) => sayCast(m.span!, r, timed, en)}
+              over={<DeathFlags deaths={r.deaths} r={r} v={v} />}
+              area={area}
+              width={width}
+              hold={hold}
+            />
+            {current && (
+              <Readout
+                s={current}
+                r={r}
+                timed={timed}
+                seek={seek}
+                step={(by) => {
+                  const next = order[order.findIndex((m) => isPicked(m, picked)) + by]
+                  if (!next) return undefined
+                  return () => {
+                    pick(next.id)
+                    bring(stretch, next.at)
+                  }
                 }}
               />
-              {en ? 'Show mana gains' : '标注回蓝/吃药'}
-            </label>
-          </>
-        ) : (
-          <>
-            <label className="ct-field">
-              <span>{en ? 'Target (Tank / Victim)' : '排查目标（坦克 / 阵亡者）'}</span>
-              <select
-                value={targetId}
-                onChange={(e) => {
-                  setTargetId(e.target.value)
-                  resetZoom()
-                }}
-              >
-                {players.map((p) => {
-                  const died = r.deaths.some((d) => d.dst === p.id)
-                  return (
-                    <option key={p.id} value={p.id}>
-                      {r.name(p.id)}
-                      {died ? (en ? ' · Died' : ' · 曾阵亡') : ''}
-                    </option>
-                  )
-                })}
-              </select>
-            </label>
-            <label className="ct-field">
-              <span>{en ? 'Gap threshold' : '断疗阈值'}</span>
-              <select value={gapSeconds} onChange={(e) => setGapSeconds(+e.target.value)}>
-                {[2, 3, 4, 5].map((s) => (
-                  <option key={s} value={s}>
-                    ≥ {s} {en ? 's' : '秒'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="ct-check">
-              <input
-                type="checkbox"
-                checked={showOtherTargets}
-                onChange={(e) => setShowOtherTargets(e.currentTarget.checked)}
-              />
-              {en ? 'Show casts on other players' : '显示治疗对其他队友的施法'}
-            </label>
-          </>
+            )}
+            <Legend
+              lanes={groups.flatMap((g) => g.lanes)}
+              v={v}
+              boss={!subjects.enemy.includes(subject) && subjects.boss.length > 0}
+              fallen={r.deaths.some((e) => e.t >= from && e.t <= to)}
+              dead={line.dead.some(([a, b]) => a < to && b > from)}
+            >
+              {!timed
+                ? en
+                  ? 'This log has no cast starts. Marks stand where casts landed.'
+                  : '这份日志没有读条开始的记录，标记画在生效时刻'
+                : member && !line.cancels
+                  ? en
+                    ? 'A log names the cancelled casts of its recorder only.'
+                    : '取消的施法只有记录者本人的会写进日志'
+                  : ''}
+            </Legend>
+          </div>
+          <CastList
+            {...{ spans, open, rows, r, timed, healer, picked, pick, filter, refine }}
+            time={period(from, to)}
+            play={follow}
+          />
+        </>
+      ) : (
+        <div className="ct-card ct-none">{en ? 'No casts on record' : '没有记录到施法'}</div>
+      )}
+    </>
+  )
+}
+const className = (a: Actor) => classes[a.spec || 0]?.[0] ?? ''
+
+/** One line about the open part. It says which part that is, and every figure follows it. */
+function Summary({
+  line,
+  figures: n,
+  stretch: { from, to, full, reset },
+  healer,
+  member,
+  narrow,
+}: {
+  line: CastTimeline
+  figures: CastFigures
+  stretch: Stretch
+  healer: boolean
+  member: boolean
+  narrow: () => void
+}) {
+  const en = language()
+  const all = n.heal + n.overheal
+  const share = all > 0 ? ((100 * n.overheal) / all).toFixed(1) + '%' : ''
+  const mana = line.spans.some((s) => s.status === 'mana')
+  const zero = (v: number) => (v ? undefined : 'faint')
+  return (
+    <div className="ct-card ct-sum">
+      <div className="ct-facts">
+        <span>
+          <b>{period(from, to)}</b>
+          <small>{Math.round(to - from) + (en ? ' s' : ' 秒')}</small>
+        </span>
+        <span>
+          <Fact name={en ? 'Done' : '完成'}>{fmt(n.done)}</Fact>
+          {member && (
+            <Fact name={en ? 'Cancelled' : '取消'} tone={line.cancels ? zero(n.failed) : 'faint'}>
+              {line.cancels ? fmt(n.failed) : '—'}
+            </Fact>
+          )}
+          <Fact name={en ? 'Interrupted' : '被打断'} tone={zero(n.interrupted)}>
+            {fmt(n.interrupted)}
+          </Fact>
+          {n.cut > 0 && <Fact name={en ? 'Cut short' : '中断'}>{fmt(n.cut)}</Fact>}
+        </span>
+        <span>
+          {healer ? (
+            <Fact
+              name={en ? 'Healing' : '有效治疗'}
+              sub={[
+                share && (en ? share + ' overheal' : '过量 ' + share),
+                n.shield > 0 && (en ? fmt(n.shield) + ' absorbed' : '护盾 ' + fmt(n.shield)),
+              ].filter(Boolean).join(' · ')}
+            >
+              {fmt(n.heal)}
+            </Fact>
+          ) : (
+            <Fact name={en ? 'Damage' : '伤害'}>{fmt(n.damage)}</Fact>
+          )}
+        </span>
+        {mana && (
+          <span>
+            <Fact
+              name={en ? 'Mana' : '回蓝'}
+              tone={n.gains ? 'power' : 'faint'}
+              sub={
+                n.gains > 0 &&
+                '+' + fmt(n.mana) + ' · ' + (en ? fmt(n.waste) + ' overflow' : '溢出 ' + fmt(n.waste))
+              }
+            >
+              {count(n.gains, en, '次', 'gain')}
+            </Fact>
+          </span>
+        )}
+        {member && (
+          <span>
+            <Fact name={en ? 'Longest pause' : '最长空档'}>{seconds(n.pause, en)}</Fact>
+          </span>
         )}
       </div>
-
-      {mode === 'actor' && timeline && (
-        <>
-          <div className="ct-kpis">
-            <div>
-              <small>{en ? 'Actor' : '当前对象'}</small>
-              <strong style={{ color: currentActor ? nameColor(currentActor) : undefined }}>
-                {currentActor?.kind === 'player' && classIcon(currentActor.spec) && (
-                  <img className="ct-class" src={classIcon(currentActor.spec)} alt="" />
-                )}
-                <span data-raw="name">{r.name(actorId)}</span>
-              </strong>
-            </div>
-            <div>
-              <small>{en ? 'Completed casts' : '完成施法'}</small>
-              <strong>{fmt(timeline.counts.cast + timeline.counts.instant)}</strong>
-            </div>
-            <div>
-              <small>{en ? 'Cancelled / Interrupted' : '取消 / 被打断'}</small>
-              <strong>{fmt(timeline.counts.failed + timeline.counts.interrupted)}</strong>
-            </div>
-            <div>
-              <small title={en ? 'Completed casts occupy at least 1.5 seconds. Deaths are excluded.' : '完成施法按至少 1.5 秒估算，扣除阵亡时间。'}>
-                {en ? 'Est. casting activity' : '施法活跃率估算'}
-              </small>
-              <strong>{timeline.activePercent.toFixed(1)}%</strong>
-            </div>
-            <div>
-              <small>{en ? 'Longest idle' : '最长停手'}</small>
-              <strong>{timeline.longestIdle ? timeline.longestIdle.toFixed(1) + ' s' : '—'}</strong>
-            </div>
-          </div>
-
-          <div className="ct-chips" role="group" aria-label={en ? 'Filter by status' : '按状态筛选'}>
-            {(['all', 'cast', 'instant', 'failed', 'interrupted', 'summon', 'mana'] as const).map(
-              (k) => {
-                const count = k === 'all' ? timeline.spans.length : timeline.counts[k]
-                if (k !== 'all' && !count) return null
-                return (
-                  <button
-                    key={k}
-                    type="button"
-                    aria-pressed={statusFilter === k}
-                    onClick={() => setStatusFilter(k)}
-                  >
-                    {k === 'all' ? (en ? 'All' : '全部') : statusLabels[k][+en]}
-                    <b>{count}</b>
-                  </button>
-                )
-              },
-            )}
-            {timeline.deaths.map((dt, i) => (
-              <button
-                key={'d' + i}
-                type="button"
-                className="ct-jump-death"
-                onClick={() => zoomTo(dt - 12, dt + 3)}
-              >
-                <Skull size={13} />
-                {en ? 'Death' : '阵亡'} {clock(dt)}
-              </button>
-            ))}
-          </div>
-
-          <div className="ct-card">
-            <div className="ct-axis">
-              {ticks.map((tk) => (
-                <span key={tk} style={{ left: pctX(tk) + '%' }}>
-                  {clock(tk)}
-                </span>
-              ))}
-            </div>
-            <div className="ct-lane ct-lane-single">
-              {timeline.deadSpans.map(([a, b], i) => {
-                if (b < from || a > to) return null
-                const l = pctX(a),
-                  w = Math.max(0.4, pctX(b) - l)
-                return (
-                  <div
-                    key={'dead' + i}
-                    className="ct-dead"
-                    style={{ left: l + '%', width: w + '%' }}
-                    title={en ? 'Dead' : '阵亡期间'}
-                  />
-                )
-              })}
-              {timeline.idleGaps.map((g, i) => {
-                if (g.to < from || g.from > to) return null
-                const l = pctX(g.from),
-                  w = Math.max(0.4, pctX(g.to) - l)
-                return (
-                  <button
-                    key={'gap' + i}
-                    type="button"
-                    className="ct-idle"
-                    style={{ left: l + '%', width: w + '%' }}
-                    title={
-                      (en ? 'Idle gap ' : '停手间隔 ') +
-                      `${clock(g.from)}–${clock(g.to)} (${g.duration.toFixed(1)}s)`
-                    }
-                    onClick={() => zoomTo(g.from - 3, g.to + 3)}
-                  />
-                )
-              })}
-              {filteredSpans.map((s) => {
-                const l = pctX(s.start)
-                const endPct = pctX(Math.max(s.end, s.start))
-                const isBar = s.castTime > 0.08
-                const w = isBar ? Math.max(0.6, endPct - l) : 0.7
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className={
-                      'ct-bar ct-' +
-                      s.status +
-                      (selectedSpan === s.id ? ' ct-selected' : '')
-                    }
-                    style={{ left: l + '%', width: w + '%' }}
-                    title={spanTitle(s, r, en)}
-                    onClick={() => setSelectedSpan(s.id)}
-                    onDoubleClick={() => seek(Math.max(0, s.start - 2), actorId, true)}
-                  />
-                )
-              })}
-            </div>
-            <p className="ct-hint">
-              {en
-                ? 'Click an idle gap to zoom in. Double-click any cast bar to jump into replay (−2s). Targets on cast-bar spells are backfilled from the landed heal or hit.'
-                : '点击琥珀色停手区可放大时段，双击任意施法条提前 2 秒进入回放。读条法术目标已根据结算事件自动回填。'}
-            </p>
-          </div>
-
-          <div className="ct-table-wrap">
-            <table className="ct-table">
-              <thead>
-                <tr>
-                  <th>{en ? 'Time' : '时间'}</th>
-                  <th>{en ? 'Spell' : '技能'}</th>
-                  <th>{en ? 'Cast' : '读条'}</th>
-                  <th>{en ? 'Target' : '目标'}</th>
-                  <th>{en ? 'Status' : '状态'}</th>
-                  <th>{en ? 'Amount' : '有效值'}</th>
-                  <th aria-label={en ? 'Replay' : '回放'} />
-                </tr>
-              </thead>
-              <tbody>
-                {filteredSpans.slice(0, 400).map((s) => {
-                  const dstActor = s.dst ? r.actors.get(s.dst) : undefined
-                  return (
-                    <tr
-                      key={s.id}
-                      className={selectedSpan === s.id ? 'ct-row-selected' : undefined}
-                      onClick={() => setSelectedSpan(s.id)}
-                    >
-                      <td className="ct-mono">
-                        {clock(s.start, true)}
-                        {s.castTime > 0 && <small> → {clock(s.end, true)}</small>}
-                      </td>
-                      <td>
-                        <span className="ct-spell">
-                          <AbilityIcon id={s.spellId} name={s.spell} size={18} />
-                          <span>{abilityName(s.spell, s.spellId)}</span>
-                        </span>
-                      </td>
-                      <td className="ct-mono">
-                        {s.castTime > 0 ? s.castTime.toFixed(2) + 's' : en ? 'Instant' : '瞬发'}
-                      </td>
-                      <td>
-                        {s.dst ? (
-                          <span
-                            data-raw="name"
-                            style={{ color: dstActor ? nameColor(dstActor) : undefined }}
-                          >
-                            {r.name(s.dst)}
-                            {(s.targets?.length ?? 0) > 1 && (
-                              <small> +{s.targets!.length - 1}</small>
-                            )}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td>
-                        <span className={'ct-badge ct-b-' + s.status}>
-                          {statusLabels[s.status][+en]}
-                        </span>
-                        {s.reason && <small className="ct-reason"> · {abilityName(s.reason)}</small>}
-                      </td>
-                      <td className="ct-mono">
-                        {s.amount != null ? (
-                          <>
-                            {s.crit ? '✦ ' : ''}
-                            <b>{fmt(s.amount)}</b>
-                            {!!s.excess && (
-                              <small className="ct-excess">
-                                {' '}
-                                ({en ? 'over ' : '过量 '}
-                                {fmt(s.excess)})
-                              </small>
-                            )}
-                          </>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="ct-play"
-                          title={en ? 'Replay from −2s' : '提前 2 秒回放'}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            seek(Math.max(0, s.start - 2), actorId, true)
-                          }}
-                        >
-                          <Play size={13} />
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-                {!filteredSpans.length && (
-                  <tr>
-                    <td colSpan={7} className="ct-empty">
-                      {en ? 'No matching casts in this time range.' : '当前筛选条件下没有施法记录。'}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-            {filteredSpans.length > 400 && (
-              <p className="ct-hint">
-                {en
-                  ? `Showing first 400 of ${filteredSpans.length} casts. Zoom in or filter by spell to narrow down.`
-                  : `仅显示前 400 条（共 ${filteredSpans.length} 条），可缩小时间段或按技能筛选。`}
-              </p>
-            )}
-          </div>
-        </>
+      {(!full || to > SHORT) && (
+        <button type="button" className="ct-act" onClick={full ? narrow : reset}>
+          {full ? <Minimize2 /> : <Maximize2 />}
+          {full ? (en ? 'Show 30 s' : '只看 30 秒') : en ? 'Whole fight' : '显示全场'}
+        </button>
       )}
+    </div>
+  )
+}
 
-      {mode === 'gaps' && healing && (
-        <>
-          <div className="ct-gap-cards">
-            {healing.gaps.length ? (
-              healing.gaps.slice(0, 8).map((g, i) => (
-                <div key={i} className={'ct-gap-card' + (g.endedInDeath ? ' ct-fatal' : '')}>
-                  <div className="ct-gap-top">
-                    <AlertTriangle size={15} />
-                    <b>
-                      {clock(g.from)} – {clock(g.to)} · {g.duration.toFixed(1)}s{' '}
-                      {en ? 'gap' : '无直接治疗'}
-                    </b>
-                    {g.endedInDeath && (
-                      <span className="ct-fatal-tag">
-                        <Skull size={12} />
-                        {en ? 'Died' : '随后阵亡'}
-                      </span>
-                    )}
-                  </div>
-                  <div className="ct-gap-meta">
-                    <span>
-                      {en ? 'Damage taken ' : '期间承伤 '}
-                      <b>{fmt(g.damageTaken)}</b>
-                    </span>
-                    {g.lowestPct != null && (
-                      <span>
-                        {en ? 'Lowest HP ' : '最低血量 '}
-                        <b>{g.lowestPct.toFixed(0)}%</b>
-                      </span>
-                    )}
-                    {g.hotsCount > 0 && (
-                      <span>
-                        {en ? `${g.hotsCount} HoT ticks` : `期间持续治疗 ${g.hotsCount} 跳`}
-                      </span>
-                    )}
-                  </div>
-                  <div className="ct-gap-actions">
-                    <button type="button" className="ct-btn" onClick={() => zoomGap(g)}>
-                      <ZoomIn size={13} />
-                      {en ? 'Zoom in' : '放大排查'}
-                    </button>
-                    <button
-                      type="button"
-                      className="ct-btn"
-                      onClick={() => seek(Math.max(0, g.from - 2), targetId, true)}
-                    >
-                      <Play size={13} />
-                      {en ? 'Replay' : '回放'}
-                    </button>
-                  </div>
-                </div>
-              ))
+const FLAG = 184
+/** A line at every death, and a flag with the name, or with the number where several are close. */
+function DeathFlags({ deaths, r, v }: { deaths: LogEvent[]; r: Roster; v: View }) {
+  const en = language()
+  const open = deaths.filter((e) => e.t >= v.from && e.t <= v.to)
+  // Near the right end a flag hangs on the left of its line, where the one before may stand.
+  const turned = (x: number) => x + FLAG > v.width && x > v.width - x
+  const flags: LogEvent[][] = []
+  for (const e of open) {
+    const last = flags.at(-1)
+    const x = xOf(v, e.t)
+    if (last && x - xOf(v, last[0].t) < (turned(x) ? 2 * FLAG : FLAG)) last.push(e)
+    else flags.push([e])
+  }
+  return (
+    <>
+      {open.map((e, i) => (
+        <i key={i} className="ct-fall" style={{ left: xOf(v, e.t) }} />
+      ))}
+      {flags.map((list) => {
+        const [e] = list
+        const x = xOf(v, e.t)
+        const side = turned(x) ? { right: v.width - x + 6 } : { left: x + 6 }
+        const room = (turned(x) ? x : v.width - x) - 6
+        return (
+          <span key={e.t} className="ct-flag" style={{ ...side, maxWidth: Math.min(FLAG - 6, room) }}>
+            <Skull />
+            {list.length > 1 ? (
+              <span>{crowdLabel(list)}</span>
             ) : (
-              <p className="ct-ok">
-                {en
-                  ? `No healing gap ≥ ${gapSeconds}s detected while ${r.name(targetId)} was in danger.`
-                  : `${r.name(targetId)} 在本场未检测到 ≥ ${gapSeconds} 秒的危险断疗窗口。`}
-              </p>
+              <>
+                <b>{clock(e.t)}</b>
+                <span data-raw="name">{r.name(e.dst)}</span>
+                <span className="is-word">{en ? ' died' : ' 阵亡'}</span>
+              </>
             )}
-          </div>
+          </span>
+        )
+      })}
+    </>
+  )
+}
 
-          <div className="ct-card ct-swim">
-            <div className="ct-swim-row ct-swim-axis">
-              <div className="ct-swim-label">{en ? 'Track' : '泳道'}</div>
-              <div className="ct-axis">
-                {ticks.map((tk) => (
-                  <span key={tk} style={{ left: pctX(tk) + '%' }}>
-                    {clock(tk)}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="ct-swim-row">
-              <div className="ct-swim-label">
-                <strong style={{ color: currentActor ? nameColor(currentActor) : undefined }} data-raw="name">
-                  {r.name(targetId)}
-                </strong>
-                <small>{en ? 'HP% & hits' : '血线与承伤'}</small>
-              </div>
-              <div className="ct-lane ct-lane-hp">
-                {healing.gaps.map((g, i) => {
-                  if (g.to < from || g.from > to) return null
-                  const l = pctX(g.from),
-                    w = Math.max(0.5, pctX(g.to) - l)
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      className={'ct-gap-band' + (g.endedInDeath ? ' ct-fatal' : '')}
-                      style={{ left: l + '%', width: w + '%' }}
-                      title={`${clock(g.from)}–${clock(g.to)} (${g.duration}s)`}
-                      onClick={() => zoomGap(g)}
-                    />
-                  )
-                })}
-                {healing.hpTrace.length > 1 && (
-                  <svg className="ct-hp-svg" viewBox="0 0 1000 44" preserveAspectRatio="none">
-                    <path
-                      d={healing.hpTrace
-                        .filter((p) => p.t >= from && p.t <= to)
-                        .map(
-                          (p, i) =>
-                            (i === 0 ? 'M' : 'L') +
-                            (((p.t - from) / (to - from)) * 1000).toFixed(1) +
-                            ',' +
-                            (42 - (p.pct / 100) * 38).toFixed(1),
-                        )
-                        .join('')}
-                    />
-                  </svg>
-                )}
-                {healing.deaths.map((dt, i) => {
-                  if (dt < from || dt > to) return null
-                  return (
-                    <span
-                      key={i}
-                      className="ct-death-mark"
-                      style={{ left: pctX(dt) + '%' }}
-                      title={(en ? 'Death ' : '阵亡 ') + clock(dt, true)}
-                    >
-                      <Skull size={13} />
-                    </span>
-                  )
-                })}
-              </div>
-            </div>
-
-            {healing.lanes.map((lane) => {
-              const icon = classIcon(lane.actor.spec)
-              const spans = lane.spans.filter(
-                (s) =>
-                  s.end >= from &&
-                  s.start <= to &&
-                  (showOtherTargets || s.onTarget || s.status === 'failed' || s.status === 'interrupted'),
-              )
-              return (
-                <div key={lane.actor.id} className="ct-swim-row">
-                  <div className="ct-swim-label">
-                    <button
-                      type="button"
-                      className="ct-healer-link"
-                      style={{ color: nameColor(lane.actor) }}
-                      title={en ? 'Inspect this healer timeline' : '切换查看该治疗完整施法时间线'}
-                      onClick={() => {
-                        chooseActor(lane.actor.id)
-                        setMode('actor')
-                      }}
-                    >
-                      {icon && <img className="ct-class" src={icon} alt="" />}
-                      <span data-raw="name">{r.name(lane.actor.id)}</span>
-                    </button>
-                    <small>
-                      {lane.totalOnTarget > 0
-                        ? (en ? 'To target ' : '对目标 ') + fmt(lane.totalOnTarget)
-                        : lane.overhealOnTarget > 0
-                          ? (en ? 'Overheal ' : '过量治疗 ') + fmt(lane.overhealOnTarget)
-                          : en ? '0 on target' : '未治疗目标'}
-                    </small>
-                  </div>
-                  <div className="ct-lane">
-                    {healing.gaps.map((g, i) => {
-                      if (g.to < from || g.from > to) return null
-                      const l = pctX(g.from),
-                        w = Math.max(0.5, pctX(g.to) - l)
-                      return (
-                        <div
-                          key={'bg' + i}
-                          className={'ct-gap-band' + (g.endedInDeath ? ' ct-fatal' : '')}
-                          style={{ left: l + '%', width: w + '%' }}
-                        />
-                      )
-                    })}
-                    {lane.deadSpans.map(([a, b], i) => {
-                      if (b < from || a > to) return null
-                      const l = pctX(a),
-                        w = Math.max(0.4, pctX(b) - l)
-                      return (
-                        <div
-                          key={'d' + i}
-                          className="ct-dead"
-                          style={{ left: l + '%', width: w + '%' }}
-                          title={en ? 'Healer dead' : '该治疗阵亡'}
-                        />
-                      )
-                    })}
-                    {spans.map((s) => {
-                      const l = pctX(s.start)
-                      const endPct = pctX(Math.max(s.end, s.start))
-                      const w = s.castTime > 0.08 ? Math.max(0.7, endPct - l) : 0.7
-                      const cls =
-                        s.status === 'failed' || s.status === 'interrupted'
-                          ? 'ct-bar ct-' + s.status
-                          : s.onTarget
-                            ? 'ct-bar ct-on-target'
-                            : 'ct-bar ct-other-target'
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          className={cls}
-                          style={{
-                            left: l + '%',
-                            width: w + '%',
-                            borderColor: s.onTarget ? undefined : barColor(lane.actor),
-                          }}
-                          title={spanTitle(s, r, en)}
-                          onClick={() => seek(Math.max(0, s.start - 2), lane.actor.id, true)}
-                        />
-                      )
-                    })}
-                  </div>
-                </div>
-              )
-            })}
-            <p className="ct-hint">
-              {en
-                ? 'Green bars = heals targeting this player; muted bars = casts on other players; red dashed = cancelled/interrupted. Click any healer name to inspect their full cast log, or click any bar to replay.'
-                : '绿色条＝对该目标施法；淡灰条＝对其他队友施法；红色虚线＝读条取消/打断。点治疗名字可看其完整施法明细，点任意施法条提前 2 秒回放。'}
-            </p>
-          </div>
-        </>
+/** The picked cast, said once in words, with the way to the one before and the one after. */
+function Readout({
+  s,
+  r,
+  timed,
+  step,
+  seek,
+}: {
+  s: CastSpan
+  r: Roster
+  timed: boolean
+  step: (by: -1 | 1) => (() => void) | undefined
+  seek: Seek
+}) {
+  const en = language()
+  const back = step(-1),
+    on = step(1)
+  const mana = s.status === 'mana'
+  const lost = isCast(s) && !landed(s)
+  const ran = lasting(s, en)
+  return (
+    <div className="ct-readout">
+      <Stamp at={landing(s)} />
+      <Spell spell={s.spell} spellId={s.spellId} size={18} />
+      {s.dst && (
+        <span className="ct-to">
+          <ArrowRight aria-label={en ? 'to' : '目标'} />
+          <Who r={r} id={s.dst} more={others(s)} />
+        </span>
       )}
-    </section>
+      <span className="ct-said">
+        {ran && s.status === 'channel' && <Fact name={en ? 'Channel' : '引导'}>{ran}</Fact>}
+        {ran && s.status !== 'channel' && <Fact name={en ? 'Cast' : '读条'}>{ran}</Fact>}
+        {lost && (
+          <Fact name={statusWord(s, timed, en)} tone={s.status === 'interrupted' ? 'red' : 'gold'}>
+            <span data-raw={s.by && 'name'}>{lostReason(s, r, en)}</span>
+          </Fact>
+        )}
+        {s.amount != null && (
+          <Fact
+            name={
+              mana
+                ? en ? 'Effective mana' : '有效回蓝'
+                : s.mends
+                  ? en ? 'Effective' : '有效'
+                  : s.dst === s.src
+                    ? en ? 'Self-damage' : '自伤'
+                    : en ? 'Damage' : '伤害'
+            }
+            tone={mana ? 'power' : undefined}
+            sub={s.crit && (en ? 'crit' : '暴击')}
+          >
+            {fmt(s.amount)}
+          </Fact>
+        )}
+        {!!s.excess && (mana || s.mends) && (
+          <Fact
+            name={mana ? (en ? 'Overflow' : '溢出') : en ? 'Overheal' : '过量'}
+            tone={mana ? undefined : 'gold'}
+            sub={!mana && Math.round((100 * s.excess) / (s.excess + (s.amount ?? 0))) + '%'}
+          >
+            {fmt(s.excess)}
+          </Fact>
+        )}
+        {s.kills && (
+          <Fact name={en ? 'Killed' : '致死'} tone="red">
+            <span data-raw="name">{s.kills.map(r.name).join(en ? ', ' : '、')}</span>
+          </Fact>
+        )}
+      </span>
+      <span className="ct-steps">
+        <button
+          type="button"
+          className="ct-icon"
+          {...stepTo(back)}
+          aria-label={en ? 'Previous cast' : '上一次施法'}
+        >
+          <ChevronLeft />
+        </button>
+        <button
+          type="button"
+          className="ct-icon"
+          {...stepTo(on)}
+          aria-label={en ? 'Next cast' : '下一次施法'}
+        >
+          <ChevronRight />
+        </button>
+      </span>
+      <ReplayButton at={s.start} who={s.src} seek={seek} />
+    </div>
+  )
+}
+
+const samples: [Look | 'trail', string, string][] = [
+  ['cast', '施法', 'Cast'],
+  ['trail', '读条', 'Cast time'],
+  ['over', '全部过量', 'All overheal'],
+  ['mana', '回蓝', 'Mana'],
+  ['auto', '自动射击', 'Auto shot'],
+  ['lost', '取消或中断', 'Cancelled or cut short'],
+  ['kick', '被打断', 'Interrupted'],
+  ['bar', '首领读条', 'Boss cast'],
+  ['spell', '首领技能', 'Boss ability'],
+  ['fatal', '致死的一次', 'Killing blow'],
+]
+/** A sample of each mark that is on screen, and nothing about one that is not. */
+function Legend({
+  lanes,
+  v,
+  boss,
+  fallen,
+  dead,
+  children,
+}: {
+  lanes: Lane[]
+  v: View
+  boss: boolean
+  fallen: boolean
+  dead: boolean
+  children?: string
+}) {
+  const en = language()
+  const { looks, aim } = seenIn(lanes, v)
+  const word = (zh: string) => (boss ? zh : zh.replace('首领', '敌方'))
+  const words = (us: string) => (boss ? us : us.replace('Boss', 'Enemy'))
+  return (
+    <div className="ct-legend">
+      {samples.map(
+        ([look, zh, us]) =>
+          looks.has(look) && (
+            <span key={look}>
+              <Sample look={look} />
+              {en ? words(us) : word(zh)}
+            </span>
+          ),
+      )}
+      {fallen && (
+        <span>
+          <i className="ct-fall" />
+          {en ? 'Death' : '阵亡'}
+        </span>
+      )}
+      {dead && (
+        <span>
+          <i className="ct-dead" />
+          {en ? 'Dead' : '已阵亡'}
+        </span>
+      )}
+      {aim && (
+        <span>
+          <img src={aim} alt="" />
+          {en ? 'Class of the target' : '施法目标的职业'}
+        </span>
+      )}
+      {children && (
+        <span className="ct-note">
+          <Info />
+          {children}
+        </span>
+      )}
+    </div>
   )
 }

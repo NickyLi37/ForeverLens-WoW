@@ -4,9 +4,23 @@
 ## Title: |cfff4c47aForeverLens|r - BiS Gear & Talents
 ## Title-zhCN: |cfff4c47a无限战纪|r - BiS 配装与推荐天赋
 ## Title-zhTW: |cfff4c47a無限戰紀|r - BiS 配裝與推薦天賦
-## Notes: On-demand BiS gear, 3D dressing room and talent builds for ForeverLens. Disable in AddOns if you only want reports and logging.
-## Notes-zhCN: 无限战纪按需加载模块：BiS 配装、3D 试穿与推荐天赋。如只需复盘和自动日志，可在插件列表取消勾选。
-## Notes-zhTW: 無限戰紀按需載入模組：BiS 配裝、3D 試穿與推薦天賦。如只需複盤與自動紀錄，可在插件列表取消勾選。
+## Title-deDE: |cfff4c47aForeverLens|r - BiS-Ausrüstung & Talente
+## Title-esES: |cfff4c47aForeverLens|r - Equipo BiS y talentos
+## Title-esMX: |cfff4c47aForeverLens|r - Equipo BiS y talentos
+## Title-frFR: |cfff4c47aForeverLens|r - Équipement BiS et talents
+## Title-koKR: |cfff4c47aForeverLens|r - BiS 장비 및 특성
+## Title-ptBR: |cfff4c47aForeverLens|r - Equipamento BiS e talentos
+## Title-ruRU: |cfff4c47aForeverLens|r - Экипировка BiS и таланты
+## Notes: BiS gear, 3D fitting and talent builds for ForeverLens. Loaded once you open the window. Untick it if you only want reports and the combat log.
+## Notes-zhCN: 无限战纪的 BiS 配装、3D 试穿与推荐天赋。打开窗口时加载。只看战报和自动日志，可在插件列表取消勾选。
+## Notes-zhTW: 無限戰紀的 BiS 配裝、3D 試穿與推薦天賦。開啟視窗時載入。只看戰報與自動紀錄，可在插件清單取消勾選。
+## Notes-deDE: BiS-Ausrüstung, 3D-Anprobe und Talente für ForeverLens. Wird geladen, sobald du das Fenster öffnest. Haken entfernen, wenn du nur Berichte und das Kampflog nutzt.
+## Notes-esES: Equipo BiS, probador 3D y talentos para ForeverLens. Se carga al abrir la ventana. Desmárcalo si solo usas los informes y el registro.
+## Notes-esMX: Equipo BiS, probador 3D y talentos para ForeverLens. Se carga al abrir la ventana. Desmárcalo si solo usas los informes y el registro.
+## Notes-frFR: Équipement BiS, cabine 3D et talents pour ForeverLens. Chargé à l’ouverture de la fenêtre. Décochez-le si vous n’utilisez que les rapports et le journal.
+## Notes-koKR: ForeverLens의 BiS 장비, 3D 미리보기, 추천 특성. 창을 열면 불러옵니다. 보고서와 전투 기록만 쓰면 체크를 해제하세요.
+## Notes-ptBR: Equipamento BiS, provador 3D e talentos para o ForeverLens. Carrega ao abrir a janela. Desmarque se você usa só os relatórios e o registro.
+## Notes-ruRU: Экипировка BiS, 3D-примерка и таланты для ForeverLens. Загружается при открытии окна. Снимите галочку, если нужны только отчёты и журнал боя.
 ## Author: ForeverLens contributors
 ## Version: 1.5.1
 ## Dependencies: ForeverLens

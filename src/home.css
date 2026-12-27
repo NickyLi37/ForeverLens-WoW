@@ -1199,6 +1199,11 @@
   color: #efedf4;
   font-size: 13px;
 }
+.current-title p {
+  margin: var(--space-2) 0 0;
+  color: var(--art-secondary);
+  font-size: var(--type-13);
+}
 .current-title b {
   color: #ffdc92;
   font-size: 13px;
@@ -1268,6 +1273,38 @@
   height: 4px;
   background: var(--art-gold);
 }
+.reading-log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-8);
+  width: min(420px, 80vw);
+  color: var(--text);
+}
+.reading-log b {
+  font-weight: var(--strong);
+  font-variant-numeric: tabular-nums;
+}
+.reading-log small {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-13);
+  color: var(--muted);
+}
+.reading-log > i {
+  grid-column: 1 / -1;
+  height: 4px;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--line);
+  overflow: hidden;
+}
+.reading-log > i > i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
 .home-start .current-title span {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1277,7 +1314,7 @@
   display: flex;
   gap: var(--space-6);
   width: max-content;
-  max-width: min(760px, 93vw);
+  max-width: min(760px, 100%);
   max-height: 46vh;
   overflow: auto;
   padding: var(--space-7) var(--space-7) var(--space-7) var(--space-9);

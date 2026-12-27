@@ -107,6 +107,30 @@ local function dealers(rows)
     end
     return table.concat(names, T("、",", "))
 end
+-- The figure takes the room it needs, and the name has the rest of the row.
+local function put(b, rate, lines)
+    local wide = rate == "" and 0 or K.measure(rate, 15)+2
+    K.put(b.caption, b, 41, lines > 1 and 1 or 0, wide == 0 and 246 or 241-wide, lines > 1 and 17 or 34)
+    K.put(b.rate, b, 288-wide, 0, wide, 33)
+    b.rate:SetText(rate)
+end
+-- The three tokens of a boss differ in one word, in most languages the last of a long name. Where
+-- the row has no room for it, the second line says it.
+local function tellApart(rows)
+    local common, cut
+    for _, b in ipairs(rows) do
+        local name = b.caption:GetText()
+        cut = cut or K.measure(name, 13) > b.caption:GetWidth()
+        common = common or name
+        while name:sub(1, #common) ~= common do common = common:sub(1, -2) end
+    end
+    -- Whole words only. Where names differ from the start, their beginning tells them apart.
+    common = common and common:match("^.*%s")
+    if not cut or not common or #rows < 2 then return end
+    for _, b in ipairs(rows) do
+        b.detail:SetText(sources.token .. "  ·  " .. b.caption:GetText():sub(#common+1))
+    end
+end
 function pane.render(p, boss, locked)
     local list = boss.stock or F.loot and F.loot[boss.encounter]
     local origin = boss.origin or F.lootSource and F.lootSource[boss.encounter]
@@ -174,6 +198,7 @@ function pane.render(p, boss, locked)
     F.paintPortrait(p, boss)
     p.title:SetText(boss.name)
     K.put(p.title, p, 76, 23, (filtered and 603-p.filter.width or 611)-76, 23)
+    local tokens = {}
     for i, b in ipairs(p.rows) do
         local id = list and list[offset+i]
         local fold = id == -1
@@ -189,11 +214,10 @@ function pane.render(p, boss, locked)
         if fold then
             b.icon:File(p.scroll)
             K.fill(b.icon.edge, "line")
-            K.put(b.caption, b, 41, 0, 190, 34)
+            put(b, chance(odds, "recipe"), 1)
             K.say(b.caption, string.format(T("共享配方 %d 种","%d shared recipes"), p.recipes), "text")
             K.put(b.arrow, b, 49+K.measure(b.caption:GetText(), 13), 13, 10, 10)
             b.detail:SetText("")
-            b.rate:SetText(chance(odds, "recipe"))
         elseif id then
             local data = F.items and F.items[id]
             local name, icon, tone, readable = readItem(p, id, data, locked)
@@ -217,12 +241,12 @@ function pane.render(p, boss, locked)
             if slot then parts[#parts+1] = slot end
             local gear = data and (data[8] or 0) > 0
             if gear then parts[#parts+1] = tostring(data[8]) end
-            local reach = boss.stock and 246 or 190
-            K.put(b.caption, b, 41, #parts > 0 and 1 or 0, reach, #parts > 0 and 17 or 34)
-            K.put(b.detail, b, 41, 18, reach, 14)
-            K.say(b.detail, table.concat(parts, "  ·  "), source == "token" and "gold" or "muted")
             local rate = chance(odds, id, gear, source == "recipe" and p.recipes)
-            b.rate:SetText(rate)
+            put(b, rate, #parts > 0 and 2 or 1)
+            -- The bar below the figure begins at 243.
+            K.put(b.detail, b, 41, 18, rate == "" and 246 or 198, 14)
+            K.say(b.detail, table.concat(parts, "  ·  "), source == "token" and "gold" or "muted")
+            if source == "token" and name then tokens[#tokens+1] = b end
             local value = tonumber(rate:match("[%d%.]+") or "")
             if value and value > 0 then
                 b.track:Show()
@@ -236,6 +260,7 @@ function pane.render(p, boss, locked)
             end
         end
     end
+    tellApart(tokens)
     p.empty:SetShown(count == 0)
     local pages = math.ceil(count/size)
     p.position:SetText((page+1) .. " / " .. pages)

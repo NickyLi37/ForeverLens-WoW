@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { catalog } from '../src/catalog.ts'
 import { guideDate, guides, roles, type Advice, type Role } from '../src/guidebook.ts'
 import { addonAlertLimit, guideLua } from '../src/addonGuides.ts'
+import { stamped } from '../src/addonBest.ts'
+import pkg from '../package.json' with { type: 'json' }
 
 type Pair = [string, string]
 const pair = (text: string): Pair => [text + '甲', text + ' A']
@@ -73,7 +75,7 @@ test('提醒和职责提示用同一条安全规则，竖线、控制字符、�
 
 test('生成的 Guides.lua 与共用攻略一致：每个遭遇一行职责，团本首领另有提醒', () => {
   const encounters = catalog.map((b) => b.encounter)
-  const lua = guideLua(encounters, guides, guideDate)
+  const lua = stamped('ForeverLens_Journal', pkg.addonVersion, guideLua(encounters, guides, guideDate))
   // `npm test` regenerates the file first, so a stale copy means the generator is not wired up.
   const file = readFileSync('addon/ForeverLens_Journal/Guides.lua', 'utf8').replaceAll('\r\n', '\n')
   // The complete byte comparison, including the remaining client packs, is in localization.test.mjs.

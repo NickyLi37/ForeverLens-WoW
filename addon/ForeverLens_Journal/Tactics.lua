@@ -1,5 +1,5 @@
--- The guide pane: what to remember before the pull, the line for your role
--- and the mechanics by tag. Bundled text; opening it never reads the meter.
+-- The guide pane: what to watch out for, the line for your role and the mechanics
+-- by tag. Bundled text; opening it never reads the meter.
 local F = ForeverLensCore
 if not F or not F.active then return end
 local T, K, ui = F.T, F.kit, F.ui
@@ -9,6 +9,11 @@ F.guidePane = pane
 local dealer = not F.zh and F.text(_G.DAMAGER) or T("输出","Damage")
 local roleNames = {T("坦克","Tank"), dealer, T("治疗","Healer")}
 local assigned = {TANK=1, DAMAGER=2, HEALER=3}
+-- A raid boss has two texts more: the line for everyone, and what to settle before the pull. The
+-- second is written in Chinese and English only.
+local all, setup = 4, 5
+local pages = {roleNames[1], roleNames[2], roleNames[3], T("全员","Everyone"),
+    (F.zh or F.locale == "enUS") and T("开打前","Setup") or nil}
 local tags = {
     interrupt=T("打断","Interrupt"), dispel=T("驱散","Dispel"), move=T("跑位","Move"), spread=T("分散","Spread"),
     stack=T("集合","Stack"), soak=T("分摊","Soak"), swap=T("换坦","Tank swap"), adds=T("小怪","Adds"),
@@ -24,58 +29,61 @@ local notes = {
     route=T("稀有目标","Rare spawn"), legacy=T("经典旧世打法，未在无限服核实","From Classic, not confirmed in Forever"),
     unverified=T("技能未核实","Abilities unconfirmed"), summon=T("需要召唤","Must be summoned"),
 }
--- Build one ordinary chat line from the open, bundled guide. Keep uncertainty
--- notices and complete sentences. Lua string lengths here are UTF-8 bytes.
 local function clean(s)
     return (s:gsub("[|%c]", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", ""))
 end
-local function sentence(s)
-    return s:match("^.-。") or s:match("^.-！") or s:match("^(.-[%.!%?])%s") or s
+-- Every sentence with the space behind it, so that they join to the same text again.
+local function sentences(s)
+    local list = {}
+    s = clean(s):gsub("。", "%0\n"):gsub("！", "%0\n"):gsub("？", "%0\n"):gsub("[%.!%?] ", "%0\n")
+    for part in s:gmatch("[^\n]+") do list[#list+1] = part end
+    return list
 end
-local function brief(boss)
-    local out = "[" .. clean(boss.name) .. "]"
-    if notes[boss.note] then out = out .. " " .. notes[boss.note] end
-    if boss.brief then
-        local line = out .. " " .. clean(boss.brief)
-        if #line <= 245 then return line end
-    end
-    local parts, seen = {}, {}
-    for _, s in ipairs(boss.alerts or {}) do
-        parts[#parts+1] = sentence(clean(s))
-    end
-    for i, s in ipairs(boss.guide) do
-        parts[#parts+1] = roleNames[i] .. " · " .. sentence(clean(s))
-    end
+-- The parts, as long as they fit into one ordinary chat line. The client counts UTF-8 bytes, and
+-- so does Lua.
+local function fit(line, parts)
     local count = 0
-    for _, s in ipairs(parts) do
-        if s ~= "" and not seen[s] and #out+1+#s <= 245 then
-            seen[s], count = true, count+1
-            out = out .. " " .. s
-            if count == 4 then break end
-        end
+    for _, part in ipairs(parts) do
+        if #line+#part <= 245 then line, count = line .. part, count+1
+        elseif count > 0 then break end
     end
-    return count > 0 and out or nil
+    return count > 0 and clean(line) or nil
 end
-local channels = {
-    RAID=T("发到团队","Send to raid"), PARTY=T("发到小队","Send to party"),
-    INSTANCE_CHAT=T("发到副本","Instance chat"),
-}
-local function channel()
-    if LE_PARTY_CATEGORY_INSTANCE and F.call(IsInGroup, LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
-    if F.call(IsInRaid) then return "RAID" end
-    if F.call(IsInGroup) then return "PARTY" end
+-- What everyone has to know. Where nobody wrote a line for it, the alerts begin and the roles
+-- follow, one sentence each.
+local function everyone(boss)
+    if boss.brief then return {boss.brief} end
+    local parts = {}
+    for _, s in ipairs(boss.alerts or {}) do parts[#parts+1] = clean(sentences(s)[1]) .. " " end
+    for i, s in ipairs(boss.guide) do parts[#parts+1] = roleNames[i] .. " · " .. clean(sentences(s)[1]) .. " " end
+    while #parts > 4 do table.remove(parts) end
+    return parts
 end
-local function sender()
-    return C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+-- The line for the chat says what the open page says. A doubt about the guide stays with it.
+local function line(boss, page, text)
+    local head = "[" .. clean(boss.name) .. "] " .. (notes[boss.note] and notes[boss.note] .. " " or "")
+    if page == all then return fit(head, everyone(boss)) end
+    return fit(head .. pages[page] .. " · ", sentences(text))
 end
+-- As many of the tags as fit in whole. The tooltip has them all.
+local function fitting(labels, room)
+    local out = ""
+    for _, label in ipairs(labels) do
+        local more = out == "" and label or out .. " · " .. label
+        if K.measure(more, 12)+2 > room then break end
+        out = more
+    end
+    return out
+end
+local share = F.share
 local function updateShare(p)
-    p.channel = channel()
-    local label = channels[p.channel] or channels.RAID
+    p.channel = share.channel()
+    local label = share.label(p.channel)
     p.send.caption:SetText(label)
     p.send.tip = label .. "\n" .. (p.brief or "")
     p.copy.tip = p.brief
     K.can(p.copy, p.brief ~= nil)
-    K.can(p.send, p.brief and p.channel and type(sender()) == "function" and not p.cooldown and not F.locked())
+    K.can(p.send, share.ready(p.brief))
 end
 local function copy(p)
     if not p.brief then return end
@@ -102,28 +110,17 @@ local function shareControls(p)
     edit:SetScript("OnEscapePressed", function() box:Hide() end)
     edit:SetScript("OnEnterPressed", function() box:Hide() end)
     box:SetScript("OnHide", function() edit:ClearFocus() end)
-    K.text(box, 14, 123, 571, 30, T("按 Ctrl+C（Mac 上按 ⌘C）复制，再粘贴到聊天框。","Copy with Ctrl+C (⌘C on Mac), then paste into chat."), 12, "muted")
+    K.text(box, 14, 123, 571, 30, T("按 Ctrl+C（Mac 上按 Cmd+C）复制，再粘贴到聊天框。","Copy with Ctrl+C (Cmd+C on Mac), then paste into chat."), 12, "muted")
     box:Hide()
     p.copy = K.button(p, 378, 20, 106, 30, T("复制攻略","Copy guide"), function() copy(p) end, nil, "field")
     p.send = K.button(p, 490, 20, 121, 30, "", function()
-        -- Direct hardware click only. Recheck the visible destination at the
-        -- last moment. Never retry, queue a send, or fall back to local chat.
-        local target = channel()
-        if p.cooldown or F.locked() or not p.brief then return end
-        if not target or p.channel ~= target or type(sender()) ~= "function" then
-            updateShare(p)
-            copy(p)
-            return
-        end
-        local ok, result = pcall(sender(), p.brief, target)
-        if not ok or F.plain(result) == false then copy(p); return end
-        box:Hide()
-        p.cooldown = true
-        updateShare(p)
-        C_Timer.After(3, function()
-            p.cooldown = nil
+        if share.resting or F.locked() or not p.brief then return end
+        local sent = share.send(p.brief, p.channel, function()
             if p:IsVisible() then updateShare(p) end
         end)
+        updateShare(p)
+        -- A line that did not go out can still be pasted by hand.
+        if sent then box:Hide() else copy(p) end
     end, nil, "field")
     for _, b in ipairs({p.send, p.copy}) do K.elide(b.caption) end
     K.fill(p.send.bg, "accent")
@@ -139,7 +136,8 @@ function pane.create(parent)
     F.journalPortrait(p)
     p.title = K.elide(K.text(p, 76, 14, 296, 22, "", 16))
     p.code = K.elide(K.text(p, 76, 37, 296, 16, "", 12, "muted"))
-    p.alertsTitle = K.text(p, 12, 68, 599, 18, T("开打前","Before the pull"), 12, "secondary")
+    p.note = K.text(p, 76, 48, 296, 16, "", 12, "muted")
+    p.alertsTitle = K.text(p, 12, 68, 599, 18, T("特别注意","Watch out"), 12, "secondary")
     p.alerts = {}
     for i = 1, 4 do
         local badge = K.frame("Frame", p, 12, 0, 20, 20)
@@ -147,7 +145,7 @@ function pane.create(parent)
         K.text(badge, 0, 0, 20, 20, tostring(i), 13, "gold", "CENTER")
         p.alerts[i] = {badge=badge, body=K.text(p, 42, 0, 569, 30, "", 12, "text", "LEFT", true)}
     end
-    p.roles = K.segment(p, 12, 0, 22, roleNames, function(i)
+    p.roles = K.segment(p, 12, 0, 22, pages, function(i)
         ui.settled = true
         if ui.role == i then return end
         ui.role = i
@@ -156,9 +154,9 @@ function pane.create(parent)
     p.card = K.panel(p, 12, 0, 599, 56, "surface", "line")
     p.lines, p.roleWidth = {}, 0
     for i = 1, 3 do p.roleWidth = math.max(p.roleWidth, K.measure(roleNames[i], 12)+2) end
-    for i = 1, 3 do
+    for i in ipairs(pages) do
         p.lines[i] = {
-            role=K.text(p.card, 10, 0, p.roleWidth, 18, roleNames[i], 12, "muted"),
+            role=K.text(p.card, 10, 0, p.roleWidth, 18, roleNames[i] or "", 12, "muted"),
             body=K.text(p.card, 10, 0, 579, 40, "", 12, "text", "LEFT", true),
         }
     end
@@ -173,31 +171,41 @@ function pane.create(parent)
     end)
     p.mechs = {}
     for i = 1, 8 do
-        local b = K.button(p, 0, 0, 293, 32, "", nil, nil, "plain")
-        b.back = K.round(b, 0, 0, 293, 32, "surface")
-        b.icon = K.icon(b, 4, 4, 24)
-        b.name = K.elide(K.text(b, 36, 1, 180, 15, "", 13))
-        b.tags = K.elide(K.text(b, 36, 16, 180, 14, "", 12, "muted"))
-        b.who = K.pill(b, 0, 8, 16)
+        local b = K.button(p, 0, 0, 293, 34, "", nil, nil, "plain")
+        b.back = K.round(b, 0, 0, 293, 34, "surface")
+        b.icon = K.icon(b, 5, 5, 24)
+        b.name = K.elide(K.text(b, 36, 0, 180, 17, "", 13))
+        b.tags = K.text(b, 36, 17, 180, 17, "", 12, "muted")
+        b.who = K.pill(b, 0, 9, 16)
         p.mechs[i] = b
     end
     return p
 end
 function pane.render(p, boss)
-    local alerts = boss.alerts
-    if p.boss ~= boss then
-        p.clip:Hide()
-        p.boss, p.brief = boss, brief(boss)
-    end
-    updateShare(p)
-    F.paintPortrait(p, boss)
-    p.title:SetText(boss.name)
-    p.code:SetText(T("更新于 ","Updated ") .. (boss.checked or F.guideDate) .. (notes[boss.note] and "  ·  " .. notes[boss.note] or ""))
     -- Outside a group the role is unknown. A raid may assign it later in the evening.
     if not ui.settled then
         local own = assigned[F.text(F.call(UnitGroupRolesAssigned, "player")) or ""]
         ui.role, ui.settled = own or 2, own ~= nil
     end
+    -- With alerts above, one text at a time. Without them the page has room for all three roles.
+    local alerts, single = boss.alerts, boss.alerts ~= nil
+    local open = single and ui.role or all
+    if p.boss ~= boss or p.page ~= open then
+        p.clip:Hide()
+        p.boss, p.page = boss, open
+        p.texts = {boss.guide[1], boss.guide[2], boss.guide[3], clean(table.concat(everyone(boss))), boss.prep}
+        p.brief = line(boss, open, p.texts[open])
+    end
+    updateShare(p)
+    F.paintPortrait(p, boss)
+    p.title:SetText(boss.name)
+    local dated, note = T("更新于 ","Updated ") .. (boss.checked or F.guideDate), notes[boss.note]
+    -- A doubt about the guide is never cut. Where the line is too short it has one of its own.
+    local apart = note and K.measure(dated .. "  ·  " .. note, 12)+2 > 296
+    K.put(p.title, p, 76, apart and 8 or 14, 296, 22)
+    K.put(p.code, p, 76, apart and 31 or 37, 296, 16)
+    p.code:SetText(note and not apart and dated .. "  ·  " .. note or dated)
+    p.note:SetText(apart and note or "")
     local y = 68
     p.alertsTitle:SetShown(alerts ~= nil)
     if alerts then y = 90 end
@@ -212,11 +220,9 @@ function pane.render(p, boss)
             y = y+h+3
         end
     end
-    -- With alerts above, one role at a time. Without them the page has room for all three.
-    local single = alerts ~= nil
     p.roles:SetShown(single)
     if single then
-        K.choose(p.roles, ui.role)
+        K.choose(p.roles, open)
         y = y+2
         K.put(p.roles, p, 12, y)
         -- The choice sits on the card it changes.
@@ -224,13 +230,13 @@ function pane.render(p, boss)
     end
     local inner = 8
     for i, row in ipairs(p.lines) do
-        local on = not single or i == ui.role
+        local on = single and i == open or not single and i < all
         row.role:SetShown(on and not single)
         row.body:SetShown(on)
         if on then
             local x = single and 10 or 18+p.roleWidth
             local w = 589-x
-            local h = math.max(18, K.fit(row.body, boss.guide[i], w, 12))
+            local h = math.max(18, K.fit(row.body, p.texts[i], w, 12))
             K.put(row.body, p.card, x, inner, w, h)
             K.put(row.role, p.card, 10, inner, p.roleWidth, 18)
             inner = inner+h+8
@@ -244,8 +250,8 @@ function pane.render(p, boss)
     local need = list and math.ceil(#list/2) or 0
     -- Cards when they fit, one-line rows when they do not, and only then a scroll.
     local room = 440-y-20
-    local tight = need*36 > room+4
-    local pitch = tight and 26 or 36
+    local tight = need*38 > room+4
+    local pitch = tight and 26 or 38
     local rows = math.min(need, 4, math.max(1, math.floor((room+4)/pitch)))
     if ui.mechBoss ~= boss.encounter then ui.mechBoss, ui.mechOffset = boss.encounter, 0 end
     p.over = need-rows
@@ -279,23 +285,23 @@ function pane.render(p, boss)
             b.icon:File(icon)
             b.name:SetText(name)
             local labels = table.concat(m.labels, " · ")
-            b.tags:SetText(labels)
             local wide = K.paintPill(b.who, audiences[m.who] or "", m.who == "tank" and "power" or m.who == "heal" and "green" or m.who == "all" and "gold" or "red")
             K.resize(b, 293, pitch-4)
             K.put(b.back, b, 0, 0, 293, pitch-4)
-            K.put(b.who, b, 287-wide, tight and 3 or 8)
-            b.icon:Resize(tight and 16 or 24, 4, tight and 3 or 4)
+            K.put(b.who, b, 287-wide, tight and 3 or 9)
+            b.icon:Resize(tight and 16 or 24, tight and 4 or 5, tight and 3 or 5)
             if tight then
+                -- The name comes first. Behind it is room for the tags that still fit.
                 local free = 281-wide-26
-                local span = math.min(K.measure(name, 13)+4, math.floor(free*.6))
+                local span = math.min(K.measure(name, 13)+4, free-12)
                 K.put(b.name, b, 26, 2, span, 18)
                 K.put(b.tags, b, 34+span, 2, free-span-8, 18)
             else
-                K.put(b.name, b, 36, 1, 245-wide, 15)
-                K.put(b.tags, b, 36, 16, 245-wide, 14)
+                K.put(b.name, b, 36, 0, 245-wide, 17)
+                K.put(b.tags, b, 36, 17, 245-wide, 17)
             end
-            -- One-line rows cut the tags in most languages. The tooltip then has them whole.
-            b.tip = name .. "   #" .. m.spell .. (K.measure(labels, 12) > b.tags:GetWidth() and "\n" .. labels or "")
+            b.tags:SetText(fitting(m.labels, b.tags:GetWidth()))
+            b.tip = name .. "   #" .. m.spell .. (b.tags:GetText() ~= labels and "\n" .. labels or "")
             -- What it does and how to answer it are written in Chinese and English only.
             if (F.zh or F.locale == "enUS") and m.what then b.tip = b.tip .. "\n\n" .. m.what .. "\n\n" .. m.how end
         end

@@ -1,6 +1,7 @@
 import { abilityName } from './abilityNames.ts'
 import { AbilityIcon, EventAbility } from './Ability.tsx'
-import { t } from './locale.ts'
+import { KeepNames, useKeepNames } from './KeepNames.tsx'
+import { language, t as say } from './locale.ts'
 import { useState, useMemo } from 'react'
 import {
   Search,
@@ -17,17 +18,18 @@ import {
 import type { LogEvent } from './model.ts'
 import type { Replay } from './Battle.tsx'
 import {
-  fmt,
-  nameColor,
-  kinds,
   clock,
   describe,
+  exportRoster,
+  fmt,
+  kinds,
+  nameColor,
   noSource,
   shieldNote,
-  type Roster,
 } from './analysis.ts'
 import { downloadCsv } from './csv.ts'
-import { findEvents, near, type Query } from './finder.ts'
+import { eventTable, findEvents, near, type Query } from './finder.ts'
+import { stepTo } from './stepTo.ts'
 import { watchDeath } from './watch.ts'
 const shortcuts: Record<string, string> = {
   all: '全部事件',
@@ -40,43 +42,6 @@ const shortcuts: Record<string, string> = {
   mana: '回蓝明细',
   out: '团队输出',
 }
-function exportEvents(list: LogEvent[], r: Roster) {
-  const table = [
-    [
-      '秒',
-      '类型',
-      '来源',
-      '目标',
-      '技能',
-      '技能 ID',
-      '效果',
-      '有效值',
-      '过量或过杀',
-      '暴击',
-      '周期',
-      '格挡',
-      '抵抗',
-      '打盾',
-    ].map(t),
-    ...list.map((e) => [
-      e.t,
-      t(kinds[e.kind]),
-      r.origin(e),
-      r.name(e.dst),
-      e.spell,
-      e.spellId,
-      e.extra,
-      e.amount,
-      e.excess,
-      e.crit ? t('是') : '',
-      e.periodic ? t('是') : '',
-      e.blocked,
-      e.resisted,
-      e.shield,
-    ]),
-  ]
-  downloadCsv(t('ForeverLens-事件.csv'), table)
-}
 export function Finder({
   f,
   r,
@@ -84,8 +49,10 @@ export function Finder({
   seek,
   query,
   setQuery,
+  hidden,
   ask,
-}: Replay & { query: Query; setQuery: (p: Query) => void; ask?: () => void }) {
+}: Replay & { query: Query; setQuery: (p: Query) => void; hidden: boolean; ask?: () => void }) {
+  const names = useKeepNames(hidden)
   const [page, turn] = useState(0),
     [by, order] = useState('time'),
     [picked, pick] = useState<LogEvent>()
@@ -261,10 +228,13 @@ export function Finder({
               <ArrowUpDown />
               {by === 'time' ? '按时间' : '有效值从高到低'}
             </button>
+            <KeepNames {...names} en={language()} />
             <button
               className="more"
               disabled={!found.length}
-              onClick={() => exportEvents(found, r)}
+              onClick={() =>
+                downloadCsv(say('ForeverLens-事件.csv'), eventTable(found, exportRoster(f, r, names.keep)))
+              }
             >
               <Download />
               导出 CSV
@@ -323,11 +293,10 @@ export function Finder({
             <button
               className="square"
               aria-label="上一页"
-              disabled={idx <= 0}
-              onClick={() => {
+              {...stepTo(idx > 0 && (() => {
                 turn(idx - 1)
                 pick(found[(idx - 1) * 75])
-              }}
+              }))}
             >
               <ChevronLeft />
             </button>
@@ -335,11 +304,10 @@ export function Finder({
             <button
               className="square"
               aria-label="下一页"
-              disabled={idx + 1 === pages}
-              onClick={() => {
+              {...stepTo(idx + 1 < pages && (() => {
                 turn(idx + 1)
                 pick(found[(idx + 1) * 75])
-              }}
+              }))}
             >
               <ChevronRight />
             </button>

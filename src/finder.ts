@@ -1,7 +1,8 @@
-import { abilityMatch, abilityQuery } from './abilityNames.ts'
-import { englishTerm } from './locale.ts'
+import { abilityMatch, abilityName, abilityQuery } from './abilityNames.ts'
+import { englishTerm, t } from './locale.ts'
 import { eventTextMatcher } from './playerNames.ts'
 import { kinds } from './analysis.ts'
+import { manaEvents } from './mana.ts'
 import type { Fight, LogEvent } from './model.ts'
 import { describe, type Roster } from './analysis.ts'
 export type Query = {
@@ -21,7 +22,7 @@ const manaCache = new WeakMap<Fight, LogEvent[]>()
 export function manaAsEvents(f: Fight): LogEvent[] {
   const cached = manaCache.get(f)
   if (cached) return cached
-  const list: LogEvent[] = (f.mana ?? []).map((m) => ({
+  const list: LogEvent[] = Array.from(manaEvents(f), (m) => ({
     t: m.t,
     kind: 'mana',
     src: m.src,
@@ -154,4 +155,41 @@ export function csvCell(value: string | number | undefined) {
     s.replaceAll('"', '""') +
     '"'
   )
+}
+/** The found events as a table, in the words of the page. */
+export function eventTable(list: LogEvent[], r: Roster) {
+  return [
+    [
+      '秒',
+      '类型',
+      '来源',
+      '目标',
+      '技能',
+      '技能 ID',
+      '效果',
+      '有效值',
+      '过量或过杀',
+      '暴击',
+      '周期',
+      '格挡',
+      '抵抗',
+      '打盾',
+    ].map(t),
+    ...list.map((e) => [
+      e.t,
+      t(kinds[e.kind]),
+      r.origin(e),
+      r.name(e.dst),
+      abilityName(e.spell, e.spellId),
+      e.spellId,
+      e.extra && abilityName(e.extra, e.extraId),
+      e.amount,
+      e.excess,
+      e.crit ? t('是') : '',
+      e.periodic ? t('是') : '',
+      e.blocked,
+      e.resisted,
+      e.shield,
+    ]),
+  ]
 }

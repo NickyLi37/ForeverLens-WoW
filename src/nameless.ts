@@ -1,7 +1,8 @@
 import { isMelee } from './abilityNames.ts'
-import { dayOne } from './analysis.ts'
+import { dayOne, pad } from './analysis.ts'
 import { roleNames, type Role } from './guidebook.ts'
 import { currentLocale, language, t } from './locale.ts'
+import { memberNumbers } from './memberCodes.ts'
 import type { Fight } from './model.ts'
 import type { Book } from './storage.ts'
 
@@ -41,17 +42,16 @@ const roleOf = ({ damage, heal, swings, faced }: Tally): Role =>
 
 /**
  * Copies a report for the export without names, one fight at a time. One member keeps one code in
- * every pull, and pulls keep their distance in time, so replay, gear, rulings and comparisons still
+ * every pull, with the number that hidden names and the CSV files use, and pulls keep their distance in time, so replay, gear, rulings and comparisons still
  * line up. Every string passes through text(), including those of fields added to the model later.
  */
 export function nameless(books: Book[]) {
   const fights = books.flatMap((b) => b.fights)
   const names = new Map<string, string>()
-  const count = { tank: 0, heal: 0, dps: 0 }
-  for (const [id, tally] of tallies(fights)) {
-    const role = roleOf(tally)
-    names.set(id, roleNames[currentLocale()][role] + ' ' + ++count[role])
-  }
+  const members = tallies(fights)
+  const numbers = memberNumbers([...members.keys()])
+  for (const [id, tally] of members)
+    names.set(id, roleNames[currentLocale()][roleOf(tally)] + ' ' + pad(numbers.get(id)!))
   // Longest spelling first. A first name alone can also be part of a spell name.
   const spelled = new Map<string, string>()
   let others = 0,

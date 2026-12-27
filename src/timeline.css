@@ -12,11 +12,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.lane {
-  background: light-dark(#191d2202, #ffffff02);
-}
 .lane:nth-child(odd) {
-  background: light-dark(#f0f6fe55, #10141a55);
+  background: var(--wash);
 }
 .pin:active:not(:disabled) {
   transform: translateX(-50%);
@@ -26,7 +23,7 @@
   display: none;
 }
 .hoverline {
-  background: light-dark(#191d224d, #ffffff4d);
+  background: var(--veil-strong);
   top: 30px;
   z-index: 2;
 }
@@ -62,7 +59,7 @@
 }
 .axis:has(.phaseBand) .hoverline span {
   /* The chart readout starts under the band instead of covering it. */
-  top: 28px;
+  top: 31px;
 }
 @media (max-width: 1199px) {
   .axisGrid {
@@ -90,7 +87,7 @@
   }
   .laneLabel {
     gap: var(--space-2);
-    font-size: 12px;
+    font-size: var(--type-12);
   }
   .laneLabel i,
   .laneLabel i img {
@@ -102,7 +99,7 @@
     font-size: 0;
   }
   .axisNote span {
-    font-size: 12px;
+    font-size: var(--type-12);
   }
 }
 

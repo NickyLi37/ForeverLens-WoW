@@ -43,6 +43,26 @@ export type Actor = {
   talents?: { node: number; rank: number }[]
   samples: Sample[]
 }
+/** Auto Shot and the Shoot of a wand repeat by themselves and run beside the spells of their owner. */
+export const autoShots = new Set([75, 5019])
+/** Stands in a fight for all pets of the group whose owner the log never names, and gets the
+ * credit for what they do. Without advanced logging that is every pet summoned before the log
+ * began. */
+export const strays = 'Pets'
+/** A holy priest acts on as a spirit for up to these milliseconds after the killing blow. */
+export const holyPriest = 1487
+export const spiritTime = 15500
+/** Who gets the credit for what a shield took: a member, or `strays` for a pet without an owner.
+ * Nobody if the shield stood on the other side. */
+export function shielder(units: ReadonlyMap<string, Actor>, e: LogEvent) {
+  const ours = (id: string) => {
+    const unit = units.get(id)
+    if (unit?.kind === 'player') return id
+    const owner = unit?.owner ?? ''
+    return owner === strays || units.get(owner)?.kind === 'player' ? owner : ''
+  }
+  return e.kind === 'absorb' && ours(e.dst) ? ours(e.src) : ''
+}
 export type EventKind =
   | 'damage'
   | 'heal'
@@ -82,7 +102,8 @@ export type LogEvent = {
   crit?: boolean
   extra?: string
   extraId?: number
-  // Original log time of a delayed UNIT_DIED or a killing blow clipped at the end marker.
+  // Original log time of a delayed UNIT_DIED or a killing blow clipped at the end marker. For a
+  // priest whose death the log marks twice, the time of the second mark: the end of the spirit.
   loggedAt?: number
   // For effective team totals, record the credited player's id in each applicable field.
   damage?: string
@@ -119,6 +140,9 @@ export type Fight = {
   result: 'kill' | 'wipe' | 'partial' | 'pack'
   /** The client wrote no end marker. The kill is concluded from the deaths of all bosses. */
   inferred?: true
+  /** No unit carries the name of the encounter. The enemies with the most health count as its
+   * bosses, so every figure about them is an estimate. */
+  guessed?: true
   actors: Actor[]
   /** Unique player carrying the "mine" affiliation in this local log.
    * Never exported. A shared log may belong to somebody else. */
@@ -138,6 +162,9 @@ export type Fight = {
   advanced: boolean
   /** Mixed v22 streams with individual swings lacking a matching landed event. */
   meleeFallback?: number
+  /** A pull that was reset at once and counts in the daily summary all the same. Only a saved
+   * report holds it, so that its readers see the numbers of whoever saved it. */
+  counted?: true
 }
 export type RecordingGap = { from: string; to: string; mapId: number }
 export type Parsed = {

@@ -1,12 +1,16 @@
-import type { Fight, Metric } from './model.ts'
-import { clock, color, fightName, roster, summarize } from './analysis.ts'
+import { strays, type Fight, type LogEvent, type Metric } from './model.ts'
+import { color, dayOf, fightName, roster, summarize } from './analysis.ts'
 import { raidName, classIcon, spellIcon, bossIcon, gameIcon } from './art.ts'
-import { reviewFight, adviceText, skillName } from './reviewRules.ts'
+import { previousAttempt } from './attempts.ts'
+import { reviewFight, adviceText, meleeNote, skillName, visibleFinalHit, type Finding } from './reviewRules.ts'
+import { keyOf } from './reviewMetrics.ts'
 import { englishTerm } from './locale.ts'
-import { zoneArtKey } from './catalog.ts'
-import { progressOf, progressText } from './progress.ts'
-import { contribution, groupsFor, teamProfile } from './summary.ts'
+import type { Choices } from './counted.ts'
+import { attemptsOf, besideAttempt, earlierTonight, straysName } from './night.ts'
+import { progressOf, progressText, type Progress } from './progress.ts'
+import { contribution, teamProfile } from './summary.ts'
 import { manaGearName, manaIcon, manaName, manaReport } from './mana.ts'
+import { manaShare } from './manaCurve.ts'
 
 export function briefData(
   f: Fight,
@@ -15,28 +19,32 @@ export function briefData(
   light: boolean,
   hidden: boolean,
   example: boolean,
+  choices: Choices = new Map(),
 ) {
-  const t = (cn: string, us: string) => (en ? us : cn)
   const r = roster(f, hidden)
-  const report = reviewFight(f, r)
-  const { cause, lead } = report
-  const group = cause?.cluster || [],
-    last = cause?.common || []
+  const place = (id?: string) => r.team.findIndex((a) => a.id === id)
+  const { cause, issues, packets } = reviewFight(f, r)
   const { rows, total } = summarize(f)
   // With their shields, so that the healers come in the order of the overview.
   const healed = new Map(
     teamProfile(f, r, 'heal').rows.map((row) => [row.actor.id, contribution(row, 'heal')]),
   )
-  const rate = (value: number) => value / Math.max(0.001, f.duration)
   const team = r.team.map((a, member) => {
     const row = rows.get(a.id)
     const values: Record<Metric, number> = {
-      damage: rate(row?.damage || 0),
-      heal: rate(healed.get(a.id) || 0),
+      damage: row?.damage || 0,
+      heal: healed.get(a.id) || 0,
       taken: row?.taken || 0,
     }
     return { member, name: r.name(a.id), color: color(a), spec: a.spec || 0, values }
   })
+  // The totals hold the work of pets without a known owner. It stands on a line of its own.
+  const others: { name: string; values: Record<Metric, number> } | undefined = r.actors.has(strays)
+    ? {
+        name: straysName[+en],
+        values: { damage: rows.get(strays)?.damage || 0, heal: healed.get(strays) || 0, taken: 0 },
+      }
+    : undefined
   const classes: Record<number, string> = {}
   for (const a of team) if (a.spec) classes[a.spec] = classIcon(a.spec)
   // The small window gets only member indices and source aggregates.
@@ -58,10 +66,11 @@ export function briefData(
   const mana = {
     icons,
     tracked: gains.tracked, amount: gains.amount, waste: gains.waste,
-    recorder: r.team.findIndex((a) => a.id === f.recorder),
+    recorder: place(f.recorder),
     rows: gains.members.map((row) => ({
       member: r.team.indexOf(row.actor),
       amount: row.amount, waste: row.waste, observed: row.observed,
+      low: row.low && manaShare(row.low),
       gear: row.gear.map((g) => ({ id: g.id, name: manaGearName(g, en), mp5: g.mp5, slot: g.slot })),
       sources: row.sources.map((s) => ({
         id: s.id, name: manaName(s, row.actor), count: s.events.length,
@@ -72,90 +81,92 @@ export function briefData(
       })),
     })),
   }
-  const wipe = f.result === 'wipe'
-  const label = last.length
-    ? t(
-        last.length + ' 人阵亡前的最后一击来自「' + skillName(last[0], false) + '」',
-        skillName(last[0], true) + ' was the last hit on ' + last.length + ' players',
-      )
-    : group.length
-      ? t('多人接连阵亡，未找到共同致死技能', 'Death cluster without one shared last hit')
-      : wipe
-        ? cause
-          ? t('建议回看首次阵亡', 'Start with the first death')
-          : t('没有阵亡记录', 'No recorded deaths')
-        : t(
-            report.packets.length +
-              ' 次阵亡 · ' +
-              report.issues.filter((i) => i.kind !== 'death').length +
-              ' 条机制线索',
-            report.packets.length +
-              ' deaths · ' +
-              report.issues.filter((i) => i.kind !== 'death').length +
-              ' mechanic signals',
-          )
-  const hint = group.length
-    ? t(
-        clock(group[0].death.t) + ' 起，8 秒内有 ' + group.length + ' 人阵亡。',
-        group.length + ' deaths within 8s from ' + clock(group[0].death.t) + '.',
-      )
-    : ''
-  const event =
-    lead?.kind === 'death'
-      ? lead.evidence.filter((x) => x.kind === 'damage').at(-1) || lead.event
-      : lead?.event
-  const subject =
-    lead?.kind === 'death' ? r.name(lead.event.dst) : lead?.focus ? r.name(lead.focus) : ''
-  const actor = lead?.kind === 'death' ? lead.event.dst : lead?.focus
-  const spot =
-    event && lead
-      ? {
-          time: lead.event.t,
-          member: r.team.findIndex((x) => x.id === actor),
-          spell: skillName(event, en),
-          icon: spellIcon(event.spellId, event.spell),
-          subject,
-          status:
-            lead.kind === 'interrupt'
-              ? t('施法完成 · 未记录到打断', 'Missed cast · no interrupt matched')
-              : lead.kind === 'spread'
-                ? t('波及队友', 'Splash')
-                : lead.kind === 'dispel'
-                  ? t('核对驱散', 'Check dispels')
-                  : lead.kind === 'position'
-                    ? t('核对走位', 'Check positioning')
-                    : lead.kind === 'raid'
-                      ? t('团队协作', 'Coordination')
-                      : t('阵亡回顾', 'Death review'),
-          advice: adviceText(lead, f, en),
-        }
-      : undefined
-  const deaths = report.packets.slice(0, 40).map((d) => ({
-    at: d.death.t,
-    member: r.team.findIndex((a) => a.id === d.death.dst),
-    name: r.name(d.death.dst),
-    spec: r.actors.get(d.death.dst)?.spec || 0,
-  }))
-  const attempts = groupsFor(f, all).find((group) => group.includes(f)) || [f]
-  const index = attempts.indexOf(f)
-  const reached = progressOf(attempts).get(f.id)
-  const { who, value } = reached ? progressText(reached, en) : {}
-  const pull = {
-    at: index + 1,
-    total: attempts.length,
-    prev: attempts[index - 1]?.id,
-    next: attempts[index + 1]?.id,
+  const skill = (e: LogEvent) => ({ spell: skillName(e, en), icon: spellIcon(e.spellId, e.spell) })
+  /** To the whole team, whoever it was found on. */
+  const advise = (issue: Finding) => adviceText({ ...issue, focus: undefined }, f, en)
+  // The first run of deaths decides a wipe. Without one the first death stands for it.
+  const lone = !cause?.cluster.length
+  const first = !cause ? [] : lone ? [cause.first] : cause.cluster
+  const fatal = lone ? first.flatMap((d) => visibleFinalHit(d) || []) : cause.common
+  const answer =
+    issues.find((i) => i.hits.some((h) => fatal.includes(h))) ||
+    issues.find((i) => i.kind === 'death' && i.evidence.some((h) => fatal.includes(h)))
+  const verdict = first.length
+    ? {
+        from: first[0].death.t,
+        to: first.at(-1)!.death.t,
+        count: first.length,
+        lone,
+        /** How many had died before that, and when the first of them did. */
+        before: packets.indexOf(first[0]),
+        earliest: packets[0].death.t,
+        /** What most of them died to. */
+        killer: fatal.length ? { ...skill(fatal[0]), count: fatal.length } : undefined,
+        /** What to do about it. For a death by melee, how it came to that. */
+        advice: answer && (advise(answer) || meleeNote(answer, f, r, en)),
+      }
+    : undefined
+  const deaths = packets.slice(0, 80).map((d) => {
+    const hit = first.includes(d) && visibleFinalHit(d)
+    return {
+      at: d.death.t,
+      member: place(d.death.dst),
+      name: r.name(d.death.dst),
+      spec: r.actors.get(d.death.dst)?.spec || 0,
+      /** Set for the deaths of the verdict. These are told with the hit that killed. */
+      first: first.includes(d) || undefined,
+      hit: hit ? { ...skill(hit), amount: hit.amount || 0 } : undefined,
+    }
+  })
+  // What the review found, one row per ability. Members who could not act are left out.
+  const found = new Map<string, Finding[]>()
+  for (const issue of issues) {
+    if (issue.kind === 'death' || issue.held) continue
+    const key = keyOf(issue.kind, issue.event)
+    if (!found.has(key)) found.set(key, [])
+    found.get(key)!.push(issue)
   }
+  const signals = Array.from(found.values(), (list) => {
+    const [issue] = list
+    const hits = new Set(list.flatMap((i) => i.hits))
+    return {
+      kind: issue.kind,
+      time: issue.event.t,
+      member: place(issue.focus),
+      ...skill(issue.event),
+      times: list.length,
+      people: new Set(list.flatMap((i) => i.affected)).size,
+      losses: new Set(list.flatMap((i) => i.deaths)).size,
+      amount: [...hits].reduce((sum, h) => sum + (h.amount || 0), 0),
+      advice: advise(issue),
+    }
+  })
+    .sort((a, b) => b.losses - a.losses || b.people - a.people || b.times - a.times || a.time - b.time)
+    .slice(0, 8)
+  const attempts = attemptsOf(f, all, choices)
+  const progress = progressOf(attempts.map((a) => a.fight))
+  /** The health the boss had left, or how many of several bosses still stood. */
+  const left = (p?: Progress) => {
+    if (!p) return
+    const { who, value } = progressText(p, en)
+    return p.bar ? { who, value } : { who: '', value: p.left + '/' + p.of }
+  }
+  const reach = left(progress.get(f.id))
+  const last = reach && previousAttempt(f, earlierTonight(f, all))
+  const beside = [besideAttempt(attempts, f, -1), besideAttempt(attempts, f, 1)]
+  const { number, of } = attempts.find((a) => a.fight === f)!
+  /** No number for a reset that the daily summary leaves out. */
+  const pull = { at: number, total: of, prev: beside[0]?.id, next: beside[1]?.id }
   const recent = all
     .filter((x) => x.result === 'kill' || x.result === 'wipe' || x === f)
     .slice(0, 45)
-  for (const alt of [attempts[index - 1], f, attempts[index + 1]])
+  for (const alt of [beside[0], f, beside[1]])
     if (alt && !recent.includes(alt)) recent.push(alt)
   recent.sort((a, b) => b.started.localeCompare(a.started))
   const fights = recent.map((x) => ({
     name: fightName(x, en),
     id: x.id,
-    attempt: x.started.slice(5, 10) + ' ' + x.started.slice(11, 19),
+    attempt: dayOf(x.started, 5) + ' ' + x.started.slice(11, 16),
     result: x.result,
     inferred: x.inferred,
   }))
@@ -166,26 +177,26 @@ export function briefData(
     en,
     pull,
     zone: en ? englishTerm(raidName(f)) : raidName(f),
-    sceneKey: zoneArtKey(raidName(f)),
     name: fightName(f, en),
     portrait: bossIcon(f),
     duration: f.duration,
     result: f.result,
     inferred: f.inferred,
-    /** The boss's health after a wipe, for example 「3.2%」. */
-    reach: [who, value].filter(Boolean).join(' '),
+    /** How far the pull got, for example 「3.2%」, and the one before it this evening. */
+    reach,
+    before: last && left(progress.get(last.id)),
     fights,
     team,
+    others,
     mana,
     classes,
     deaths,
-    deathCount: report.packets.length,
-    spot,
-    label,
-    hint,
+    deathCount: packets.length,
+    verdict,
+    signals,
     totals: {
-      damage: rate(total.damage),
-      heal: rate([...healed.values()].reduce((sum, value) => sum + value, 0)),
+      damage: total.damage,
+      heal: [...healed.values()].reduce((sum, value) => sum + value, 0),
       taken: total.taken,
     },
     tools: {

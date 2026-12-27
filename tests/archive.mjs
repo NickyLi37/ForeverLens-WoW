@@ -13,7 +13,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import {
   appendFile, mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile,
 } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 
@@ -21,7 +21,7 @@ const temp = await mkdtemp(path.join(tmpdir(), 'ForeverLens-check-'))
 const profile = path.join(temp, 'profile')
 const problems = []
 let app, page
-async function start() {
+async function start(userData = profile) {
   app = await _electron.launch({
     executablePath: path.resolve(process.argv[2] || electronPath),
     args: [
@@ -29,7 +29,7 @@ async function start() {
       '--test-hidden',
       '--test-quit',
       ...(process.platform === 'win32' ? ['--force-device-scale-factor=1'] : []),
-      '--user-data-dir=' + profile,
+      '--user-data-dir=' + userData,
     ],
     timeout: 30000,
   })
@@ -88,8 +88,14 @@ const update = async (message) => {
   await click('dialog .credits .gold')
   await at('.message:has-text("' + message + '")').waitFor()
 }
+/** The logs of the fight list, which stays open. */
+const openLogs = async () => {
+  await click('button[title="战斗列表"]')
+  return (await at('dialog select').locator('option').allInnerTexts()).slice(1)
+}
+const openSaved = (log) => click(`.saved-logs li:has-text("${log}") button:has-text("打开")`)
 const remove = async (log) => {
-  await click('.saved-logs li:has-text("' + log + '") button')
+  await click('.saved-logs li:has-text("' + log + '") button:has-text("移除")')
   await click('.saved-logs button:has-text("确认移除")')
 }
 /** Lets the next dialog fail while it is drawn. Everything on the page is then drawn again. */
@@ -184,9 +190,14 @@ try {
   await importLogs(first, second)
   await fail()
   await at('.stopped p:text-is("没有保存的内容丢了。")').waitFor()
+  // The failure is on record with its place, and without the folders it happened in.
+  await at('.stopped .error-record').waitFor()
+  const record = await readFile(path.join(profile, 'errors.txt'), 'utf8')
+  assert.match(record, /^[\d-]{10} [\d:]{8} · ForeverLens [\d.]+ · \w+ \w+ · page\nError: test\n    at /)
+  for (const folder of [temp, tmpdir(), process.cwd(), homedir()]) assert.ok(!record.includes(folder), record)
   await click('.stopped .gold')
   await at('.home-page:has-text("演示")').waitFor()
-  console.log('PASS the demo stays a demo when the page fails, and lost logs are told')
+  console.log('PASS the demo stays a demo when the page fails, lost logs are told and the failure is on record')
 
   await importLogs(second, first)
   // Neither of these leaves a copy, so quitting still asks. No folder can take a file's place.
@@ -216,19 +227,46 @@ try {
   await leave(cancel)
   await ended
   await start()
-  await click('button[title="战斗列表"]')
-  // The first one sets the clock and speaks for shared pulls, so the order stays.
-  assert.deepEqual(await at('dialog select').locator('option').allInnerTexts(), [
-    '全部日志 · 2',
-    second,
-    first,
-  ])
+  // Every reading of the archive from here on, by the first part of its keys.
+  await page.addInitScript(() => {
+    const { getAll } = IDBObjectStore.prototype
+    window.readings = []
+    IDBObjectStore.prototype.getAll = function (range) {
+      window.readings.push(range?.lower.join())
+      return getAll.call(this, range)
+    }
+  })
+  await reload()
+  const readings = () => page.evaluate(() => window.readings)
+  assert.deepEqual(await readings(), ['log', 'fight,' + second])
+  assert.deepEqual(await openLogs(), [second])
+  // The arrows of the summary lead to the evening that is only saved, and back.
+  await page.keyboard.press('Escape')
+  await click('button[title="今日总结"]')
+  const evening = async (arrow, date) => {
+    await click(`.nt-switch button[title="${arrow}"]:enabled`)
+    await at(`.nt-head time:text-is("${date}")`).waitFor()
+  }
+  await evening('上一次活动', '1 月 1 日 周四')
+  assert.deepEqual((await readings()).slice(2), ['fight,' + first])
+  assert.ok(await at('.nt-switch button[title="上一次活动"]').isDisabled())
+  await evening('下一次活动', '1 月 3 日 周六')
+  assert.ok(await at('.nt-switch button[title="下一次活动"]').isDisabled())
+  assert.equal((await readings()).length, 3)
+  await reload()
+  assert.deepEqual(await openLogs(), [second])
+  await click('dialog .more-saved:text-is("另有 1 份存档")')
+  await openSaved('2026-01-01')
+  await at('.app[data-view=summary]:has-text("01/02 00:00")').waitFor()
+  assert.deepEqual((await readings()).slice(2), ['fight,' + first])
+  assert.deepEqual(await openLogs(), [second, first])
+  assert.equal(await page.locator('.more-saved').count(), 0)
   // Nothing is asked now, also after opening the saved logs again. Cancel would keep the
   // program open.
-  await page.keyboard.press('Escape')
+  await reload()
   await importLogs(first, second)
   await quit(cancel)
-  console.log('PASS quitting with imported logs asks once and saves them')
+  console.log('PASS quitting with imported logs asks once and saves them, and one evening opens')
 
   await start()
   await settings()
@@ -302,9 +340,27 @@ try {
   await update('已保存到本机')
   const archive = await store()
   assert.equal(archive.length, stored)
-  assert.deepEqual(archive.find(({ key }) => String(key) === 'log,' + second).value.review, [
-    { ...review[0], book: 0 },
-  ])
+  const ruled = ({ key, value }) => String(key) === 'log,' + second && value.review
+  assert.deepEqual(archive.map(ruled).find(Boolean), [{ ...review[0], book: 0 }])
+  // The first one sets the clock and speaks for shared pulls, so an opened log takes its place.
+  await settings()
+  await openSaved('2026-01-01')
+  await at('.app[data-view=summary]').waitFor()
+  assert.deepEqual(await openLogs(), [first, second])
+  // The watcher also brings a log that was left closed, because another evening was looked at
+  // last. Its ruling is still there after that.
+  await store([['session', { date: '', fight: books[0].fights[0].id }]])
+  await reload()
+  await at('.home-resume:has-text("模拟首领")').waitFor()
+  await at('.live-state:has-text("实时监控中")').waitFor()
+  assert.deepEqual(await openLogs(), [first, second])
+  await page.keyboard.press('Escape')
+  await update('已保存到本机')
+  assert.deepEqual((await store()).map(ruled).find(Boolean), [{ ...review[0], book: 0 }])
+  await click('button[title="战斗列表"]')
+  await click(`.fightRow:has-text("${wipe.started.slice(11, 19)}")`)
+  await click('.brand-home')
+  await update('已保存到本机')
   console.log('PASS archive of 1.0.2, and a ruling survives reading the watched log again')
 
   await click('.home-resume')
@@ -329,9 +385,23 @@ try {
   await at('.saved-logs li:has-text("需更新到 999.0.0")').waitFor()
   await store([[key, entry]])
 
+  // Damage shows when the log is opened, by hand or as the last evening. The others still open.
   await store([[['fight', first, 1], zip(books[0].fights[1]).slice(0, 400)]])
   await reload()
+  // The arrow to that evening finds nothing and says why.
+  await click('nav [data-page=night]')
+  await click('.nt-switch button')
   await at('.message:has-text("1 份存档读不出来")').waitFor()
+  await reload()
+  await settings()
+  await rows(2)
+  assert.equal(await page.locator('.message').count(), 0)
+  await openSaved('2026-01-01')
+  await at('.saved-logs li:has-text("读不出来")').waitFor()
+  await store([['session', { date: '', fight: books[0].fights[0].id }]])
+  await reload()
+  await at('.message:has-text("1 份存档读不出来")').waitFor()
+  await at('.home-resume').waitFor()
   await settings()
   await rows(2)
   await remove('读不出来')
@@ -363,7 +433,8 @@ try {
   // Damage that only shows once the fight is opened.
   const damaged = structuredClone(books[0])
   damaged.fights[0].events.push(null)
-  await store([['latest', zip({ schema: 1, books: [damaged], fight: wipe.id, date: '' })]])
+  const { id: fight } = damaged.fights[1]
+  await store([['latest', zip({ schema: 1, books: [damaged], fight, date: '' })]])
   await reload()
   const openDamaged = async (message) => {
     await click('button[title="战斗列表"]')
@@ -503,7 +574,8 @@ try {
   await settings()
   await at('.saved-logs p:text-is("存档打不开")').waitFor()
   await page.keyboard.press('Escape')
-  await at('.home-page:not(:has-text("演示"))').waitFor()
+  // There is no demo with a log folder. The page stays empty until the watched log has been read.
+  await at('.home-page:not(:has-text("演示")) .home-resume').waitFor()
   await database('delete')
   console.log('PASS an archive of a newer version: no advice to delete it')
 
@@ -566,6 +638,28 @@ try {
   assert.match(box, /程序出错（ENOENT）[^]+Something went wrong \(ENOENT\)/)
   assert.doesNotMatch(box, /[\\/]/)
   console.log('PASS a page that crashes opens again, then without the archive, then on request')
+
+  // The first start: the sample is on show, then the player picks the folder of the game.
+  await app.evaluate(({ app }) => app.exit()).catch(() => {})
+  const game = path.join(temp, 'first', '_forever_')
+  await mkdir(path.join(game, 'Logs'), { recursive: true })
+  await mkdir(path.join(game, 'World of Warcraft.app'))
+  await writeFile(path.join(game, 'Wow.exe'), 'TEST (non-executable)')
+  await writeFile(path.join(game, 'Logs', first), raidLog(20))
+  await start(path.join(temp, 'first', 'profile'))
+  await at('.demo-mark, .home-page:has-text("演示")').waitFor()
+  await app.evaluate(({ dialog }, dir) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
+  }, game)
+  await page.evaluate(() => window.lens.directory(false))
+  await at('.home-current:has-text("模拟首领")').waitFor()
+  await click('[title="隐藏角色姓名"]')
+  await click('.home-resume')
+  await click('.record-tabs .damage')
+  await at('.raid-member').waitFor()
+  const codes = await page.locator('.raid-member[data-member] .raider b').allInnerTexts()
+  assert.ok(codes.includes('队员 01'), 'The members of the sample keep the first numbers: ' + codes)
+  console.log('PASS the numbers of the own members begin with one after the sample')
 } finally {
   await app.evaluate(({ app }) => app.exit()).catch(() => {})
   if (path.dirname(temp) === path.resolve(tmpdir()))

@@ -1,15 +1,83 @@
 const { app, BrowserWindow, dialog } = require('electron')
+const fs = require('node:fs')
+const path = require('node:path')
+const { writePrivateFile } = require('./preferences.cjs')
+
+// The last errors stay on this computer, in a text file that the player can read and copy.
+// Nothing sends it anywhere.
+const record = () => path.join(app.getPath('userData'), 'errors.txt')
+const kept = 20
+// A message may quote a line of a log, a member or a folder. The program's own words are enough.
+function plain(message) {
+  return String(message ?? '')
+    .replace(/["'`“”‘’「」《》].*["'`“”‘’「」《》]/s, '…')
+    .replace(/(?:["`“‘「《]|(?<!\w)').*$/s, '…')
+    .split('\n')[0]
+    .replace(/(?:file:|\b[a-z]:[\\/]|[\\/]{2}|(?<![\w.])\/).*$/i, '…')
+    .replace(/\b(?:Player|Pet|Creature|Vehicle|GameObject|Item|Cast)-[\w-]+/g, '…')
+    .replace(/[^\x20-\x7e]+/g, '…')
+    .trim()
+    .slice(0, 300)
+}
+// Of a file only its name is left, and only when it is one of the program's own.
+function place(line) {
+  const [, call = '', file, at] = /^\s*at (?:(.*?) \()?(.*?)(:\d+:\d+)\)?$/.exec(line) ?? []
+  if (!file) return /^\s*at [\w$.<> ]+(?: \(<anonymous>\))?$/.test(line) ? '    ' + line.trim() : ''
+  const name = file.startsWith('node:') ? file : file.split(/[\\/]/).at(-1)
+  const own = /^(?:node:[\w/]+|[\w.-]+\.(?:[cm]?js|html))$/.test(name) ? name : '…'
+  return '    at ' + (/^[\w$.<>[\] ]+$/.test(call) ? call + ' (' + own + at + ')' : own + at)
+}
+function describe(error) {
+  const name = /^\w{1,60}$/.test(error?.name ?? '') ? error.name : 'Error'
+  const message = plain(typeof error === 'string' ? error : error?.message)
+  const stack = String(error?.stack ?? '').split('\n').map(place).filter(Boolean).slice(0, 12)
+  return [name + (message && ': ' + message), ...stack].join('\n')
+}
+function errors() {
+  try {
+    return fs.readFileSync(record(), 'utf8').slice(0, 256 * 1024)
+  } catch {
+    return ''
+  }
+}
+const day = /^\d{4}-\d\d-\d\d \d\d:\d\d/
+let latest
+/** When the newest error in the file happened, or empty. */
+const lastError = () => (latest ??= day.exec(errors())?.[0] ?? '')
+const noted = new Map()
+/** Adds an error to the file, the newest first. `where` is the page, the reader or the program. */
+function note(error, where) {
+  const text = describe(error)
+  // A page that keeps drawing the same mistake counts once in a while.
+  const now = Date.now()
+  if (now - noted.get(text) < 600000) return
+  noted.set(text, now)
+  try {
+    const local = new Date(now - new Date(now).getTimezoneOffset() * 60000).toISOString()
+    const head = [
+      local.slice(0, 19).replace('T', ' '), 'ForeverLens ' + app.getVersion(),
+      process.platform + ' ' + process.arch, where,
+    ].join(' · ')
+    const older = errors().split(/\n\n(?=\d{4}-\d\d-\d\d )/).map((x) => x.trim()).filter((x) => day.test(x))
+    writePrivateFile(record(), [head + '\n' + text, ...older].slice(0, kept).join('\n\n') + '\n')
+    latest = day.exec(head)[0]
+  } catch {
+    // A full disk must not turn one error into two.
+  }
+}
 
 // Electron's own box shows an English stack with the user's folders in it.
 let reported = false
 function report(error) {
+  note(error, 'program')
   if (reported) return
   reported = true
   const kind = String(error?.code || error?.name || 'Error')
   dialog.showErrorBox(
     '无限战纪 · ForeverLens',
-    '程序出错（' + kind + '），请退出后重新打开。\n' +
-      'Something went wrong (' + kind + '). Quit and open ForeverLens again.',
+    '程序出错（' + kind + '），请退出后重新打开。「设置」最下方有错误记录。\n' +
+      'Something went wrong (' + kind + '). Quit and open ForeverLens again. ' +
+      'The error record is at the bottom of the settings.',
   )
   if (!BrowserWindow.getAllWindows().length) app.exit(1)
 }
@@ -66,4 +134,4 @@ function reviving(win, label) {
     },
   }
 }
-module.exports = { reviving }
+module.exports = { reviving, note, errors, lastError, record }

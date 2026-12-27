@@ -179,6 +179,8 @@ export function Timeline({
             const [e] = list
             const many = list.length > 1
             const next = events[j + 1]
+            // As easy to hit as its neighbours leave room for.
+            const room = Math.min(e.t - (events[j - 1]?.t ?? -dur), (next?.t ?? 2 * dur) - e.t)
             const bar =
               e.kind === 'start' &&
               next?.kind === 'cast' &&
@@ -192,11 +194,14 @@ export function Timeline({
                 aria-label={many ? crowdLabel(list) : title}
                 aria-haspopup={many || undefined}
                 className={'pin ' + e.kind + (many ? ' is-crowd' : '')}
-                style={{
-                  color: signal(tone),
-                  left: (e.t / dur) * 100 + '%',
-                  width: bar ? ((next.t - e.t) / dur) * 100 + '%' : undefined,
-                }}
+                style={
+                  {
+                    '--hit': Math.max(14, Math.min(24, (room * axisWidth) / dur)) + 'px',
+                    color: signal(tone),
+                    left: (e.t / dur) * 100 + '%',
+                    width: bar ? ((next.t - e.t) / dur) * 100 + '%' : undefined,
+                  } as React.CSSProperties
+                }
                 onClick={(ev) => {
                   ev.stopPropagation()
                   if (many) return unfold({ list, mark: ev.currentTarget })
@@ -210,7 +215,7 @@ export function Timeline({
           })}
         </div>
       )),
-    [rows, r, dur, falls],
+    [rows, r, dur, falls, axisWidth],
   )
   const point = hover === null ? null : data[Math.min(data.length - 1, Math.floor(hover / step))]
   return (

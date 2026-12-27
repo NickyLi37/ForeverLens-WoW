@@ -12,7 +12,7 @@ export function useNavStrip<T extends HTMLElement>(active: string, vertical = fa
       const y = vertical && strip.scrollHeight > strip.clientHeight
       if (!x && !y) return
       const item = strip.querySelector(
-        '[aria-current="page"], [aria-current="true"], [aria-pressed="true"]',
+        '[aria-current="page"], [aria-current="true"], [aria-pressed="true"], [aria-selected="true"]',
       )
       if (!item) return
       const frame = strip.getBoundingClientRect()

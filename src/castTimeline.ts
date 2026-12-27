@@ -1,7 +1,24 @@
-import type { Actor, Fight, LogEvent } from './model.ts'
+import { spellAlias } from './locale.ts'
 import { manaEvents } from './mana.ts'
+import { autoShots, shielder, type Fight, type LogEvent } from './model.ts'
+import { deathPacket } from './playerStats.ts'
+import { deathTimeline } from './scene.ts'
+import { traditional } from './traditional.ts'
 
-export type CastStatus = 'cast' | 'instant' | 'failed' | 'interrupted' | 'summon' | 'mana'
+/**
+ * What became of a cast. `cut` was begun and never landed: its caster died, the fight ended, or
+ * the log does not say, because it names the cancelled casts of its own recorder only.
+ */
+export type CastStatus =
+  | 'cast'
+  | 'instant'
+  | 'channel'
+  | 'failed'
+  | 'interrupted'
+  | 'cut'
+  | 'summon'
+  | 'mana'
+  | 'auto'
 
 export type CastSpan = {
   id: number
@@ -9,537 +26,391 @@ export type CastSpan = {
   dst: string
   spell: string
   spellId?: number
+  /** From the start of the bar to the landing, for a channel to its last tick. */
   start: number
   end: number
-  castTime: number
   status: CastStatus
+  /** The client's words for a cancelled cast, or the spell that interrupted it. */
   reason?: string
-  interrupter?: string
+  cause?: 'died' | 'ended'
+  /** Who interrupted it. */
+  by?: string
   amount?: number
   excess?: number
+  /** The amount is healing or a shield, not damage. */
+  mends?: true
   crit?: boolean
-  hits?: number
+  /** Everyone it reached, its own target first. */
   targets?: string[]
+  /** Members its hit killed. */
+  kills?: string[]
+  /** The hits, heals and shields that came of it. */
+  effects: LogEvent[]
 }
 
-export type IdleGap = {
-  from: number
-  to: number
-  duration: number
+export type FightCasts = {
+  units: Map<string, CastSpan[]>
+  /** The cast behind a hit or a heal. A proc has none. */
+  source: Map<LogEvent, CastSpan>
+  /** Units whose cancelled casts the log names. */
+  told: Set<string>
 }
 
-export type SpellSummary = {
-  key: string
-  spell: string
-  spellId?: number
-  count: number
-  failed: number
-  interrupted: number
-  amount: number
-  excess: number
-}
+export const landed = (s: CastSpan) =>
+  s.status === 'cast' || s.status === 'instant' || s.status === 'channel'
+/** Mana gains, auto shots and summons stand beside the casts and are none themselves. */
+export const isCast = (s: CastSpan) =>
+  s.status !== 'mana' && s.status !== 'auto' && s.status !== 'summon'
+/** When it took effect. A channel does so from its first moment. */
+export const landing = (s: CastSpan) => (s.status === 'channel' ? s.start : s.end)
 
-export type ActorCastTimeline = {
-  actorId: string
-  spans: CastSpan[]
-  idleGaps: IdleGap[]
-  deaths: number[]
-  deadSpans: [number, number][]
-  aliveSeconds: number
-  castingSeconds: number
-  activePercent: number
-  longestIdle: number
-  counts: Record<CastStatus, number>
-  spells: SpellSummary[]
-}
+// Spells that are held for seconds. The log writes them as landed at their start.
+const held = new Set(
+  '暴风雪 唤醒 精神鞭笞 苦修 宁静 飓风 火焰之雨 地狱烈焰 吸取生命 吸取法力 吸取灵魂 生命通道 乱射 奥术飞弹 精神控制'
+    .split(' ')
+    .flatMap((name) => [name, traditional(name), spellAlias(name)]),
+)
 
-export type HealingGap = {
-  from: number
-  to: number
-  duration: number
-  damageTaken: number
-  lowestPct?: number
-  endedInDeath: boolean
-  hotsCount: number
-}
-
-export type HealerLane = {
-  actor: Actor
-  spans: (CastSpan & { onTarget: boolean })[]
-  totalOnTarget: number
-  overhealOnTarget: number
-  castsOnTarget: number
-  deadSpans: [number, number][]
-}
-
-export type TargetHealingAnalysis = {
-  targetId: string
-  hpTrace: { t: number; hp: number; max: number; pct: number }[]
-  deaths: number[]
-  deadSpans: [number, number][]
-  incomingHits: LogEvent[]
-  incomingHeals: LogEvent[]
-  gaps: HealingGap[]
-  lanes: HealerLane[]
-}
-
-const sameSpell = (a: { spellId?: number; spell: string }, b: { spellId?: number; spell: string }) =>
+type Spell = { spell: string; spellId?: number }
+const same = (a: Spell, b: Spell) =>
   a.spellId && b.spellId ? a.spellId === b.spellId : a.spell === b.spell
+const spellKey = (e: Spell) => e.spellId ?? e.spell
 
-function deadIntervals(f: Fight, actorId: string): { deaths: number[]; spans: [number, number][] } {
-  const deaths: number[] = []
-  const spans: [number, number][] = []
-  const samples = f.actors.find((a) => a.id === actorId)?.samples ?? []
-  let diedAt: number | undefined
-  let aliveAt = Infinity
+/** How long each spell with a bar takes in this fight: the median of the casts nothing disturbed. */
+function barTimes(f: Fight) {
+  const open = new Map<string, LogEvent>()
+  const times = new Map<string | number, number[]>()
   for (const e of f.events) {
-    if (e.dst !== actorId) continue
-    if (diedAt != null && aliveAt <= e.t) {
-      spans.push([diedAt, aliveAt])
-      diedAt = undefined
-    }
-    if (e.kind === 'death') {
-      deaths.push(e.t)
-      if (diedAt == null) {
-        diedAt = e.t
-        // A self-resurrection can lack SPELL_RESURRECT. A priest in spirit
-        // form can still have health until the delayed UNIT_DIED arrives.
-        const after = Math.max(e.t, e.loggedAt ?? e.t)
-        aliveAt = samples.find((s) => s.t > after && s.hp > 0)?.t ?? Infinity
-      }
-    } else if (e.kind === 'resurrect' && diedAt != null) {
-      spans.push([diedAt, e.t])
-      diedAt = undefined
+    if (e.kind === 'failed') open.delete(e.src)
+    else if (autoShots.has(e.spellId ?? 0)) continue
+    else if (e.kind === 'start') open.set(e.src, e)
+    else if (e.kind === 'cast') {
+      const begun = open.get(e.src)
+      if (!begun || !same(begun, e)) continue
+      open.delete(e.src)
+      const list = times.get(spellKey(e))
+      if (list) list.push(e.t - begun.t)
+      else times.set(spellKey(e), [e.t - begun.t])
     }
   }
-  if (diedAt != null) spans.push([diedAt, Math.min(f.duration, aliveAt)])
-  return { deaths, spans }
+  return new Map(
+    [...times].map(([key, list]) => [key, list.sort((a, b) => a - b)[list.length >> 1]]),
+  )
 }
 
-function overlapLength(a0: number, a1: number, intervals: [number, number][]) {
-  let sum = 0
-  for (const [b0, b1] of intervals) {
-    const lo = Math.max(a0, b0)
-    const hi = Math.min(a1, b1)
-    if (hi > lo) sum += hi - lo
+type Unit = {
+  spans: CastSpan[]
+  open?: CastSpan
+  /** The cast before the open one. The log can write its landing after the next start. */
+  passed?: CastSpan
+  last: Map<string, CastSpan>
+}
+
+/** Pair starts, landings, failures and interrupts of every unit, and find what each cast did. */
+export function fightCasts(f: Fight): FightCasts {
+  const usual = barTimes(f)
+  const told = new Set(f.events.filter((e) => e.kind === 'failed').map((e) => e.src))
+  if (f.recorder) told.add(f.recorder)
+  const units = new Map<string, Unit>()
+  const unitOf = (id: string) => {
+    let unit = units.get(id)
+    if (!unit) units.set(id, (unit = { spans: [], last: new Map() }))
+    return unit
   }
-  return sum
-}
-
-/** Build a paired cast timeline for one player or boss, backfilling missing
- * SPELL_CAST_START targets from the matching CAST_SUCCESS and landed effects. */
-export function buildCastTimeline(
-  f: Fight,
-  actorId: string,
-  options: { includeMana?: boolean; idleThreshold?: number } = {},
-): ActorCastTimeline {
-  const { includeMana = true, idleThreshold = 2.5 } = options
-  const spans: CastSpan[] = []
-  let nextId = 1
-  let pending:
-    | { start: number; spell: string; spellId?: number; dst: string }
-    | undefined
-
-  const { deaths, spans: deadSpans } = deadIntervals(f, actorId)
-
-  const closePending = (end: number, status: CastStatus, reason?: string, interrupter?: string) => {
-    if (!pending) return
-    const castTime = Math.max(0, +(end - pending.start).toFixed(3))
-    spans.push({
-      id: nextId++,
-      src: actorId,
-      dst: pending.dst,
-      spell: pending.spell,
-      spellId: pending.spellId,
-      start: pending.start,
-      end,
-      castTime,
+  let count = 0
+  const add = (e: Pick<LogEvent, 't' | 'src' | 'dst' | 'spell' | 'spellId'>, status: CastStatus) => {
+    const span: CastSpan = {
+      id: ++count,
+      src: e.src,
+      dst: e.dst,
+      spell: e.spell,
+      ...(e.spellId ? { spellId: e.spellId } : {}),
+      start: e.t,
+      end: e.t,
       status,
-      ...(reason ? { reason } : {}),
-      ...(interrupter ? { interrupter } : {}),
-    })
-    pending = undefined
+      effects: [],
+    }
+    unitOf(e.src).spans.push(span)
+    return span
   }
-
+  const bar = (s: CastSpan) => usual.get(spellKey(s))
+  // Being hit pushes a cast back, so it may take longer than it usually does.
+  const canLand = (s: CastSpan, t: number) => t - s.start <= (bar(s) ? 1.5 * bar(s)! + 0.5 : 8)
+  const drop = (unit: Unit, t: number, cause?: CastSpan['cause']) => {
+    const cast = unit.open
+    if (!cast) return
+    unit.passed = cast
+    unit.open = undefined
+    if (cause && canLand(cast, t)) {
+      cast.cause = cause
+      cast.end = t
+      return
+    }
+    if (told.has(cast.src)) cast.status = 'failed'
+    // Nobody knows when it stopped, only that it cannot have run longer than a whole cast.
+    cast.end = Math.min(t, cast.start + (bar(cast) ?? 1.5))
+  }
   for (const e of f.events) {
-    if (e.kind === 'start' && e.src === actorId) {
-      if (pending) {
-        if (e.t - pending.start <= 10) closePending(e.t, 'failed', '切换施法')
-        else pending = undefined
+    if (e.kind === 'start') {
+      if (autoShots.has(e.spellId ?? 0)) continue
+      const unit = unitOf(e.src)
+      drop(unit, e.t)
+      unit.open = add(e, 'cut')
+    } else if (e.kind === 'cast') {
+      if (autoShots.has(e.spellId ?? 0)) {
+        add(e, 'auto')
+        continue
       }
-      pending = { start: e.t, spell: e.spell, spellId: e.spellId, dst: e.dst }
-      continue
-    }
-    if (e.kind === 'cast' && e.src === actorId) {
-      if (pending && sameSpell(pending, e) && e.t - pending.start <= 12) {
-        const dst = e.dst || pending.dst
-        const start = pending.start
-        pending = undefined
-        spans.push({
-          id: nextId++,
-          src: actorId,
-          dst,
-          spell: e.spell,
-          spellId: e.spellId ?? undefined,
-          start,
-          end: e.t,
-          castTime: Math.max(0, +(e.t - start).toFixed(3)),
-          status: 'cast',
-        })
-      } else {
-        // An instant cast (e.g., off-GCD) should not discard an unrelated long cast,
-        // but if the prior cast has gone stale (>12s), clear it.
-        if (pending && e.t - pending.start > 12) pending = undefined
-        spans.push({
-          id: nextId++,
-          src: actorId,
-          dst: e.dst,
-          spell: e.spell,
-          spellId: e.spellId,
-          start: e.t,
-          end: e.t,
-          castTime: 0,
-          status: 'instant',
-        })
+      const unit = unitOf(e.src)
+      const begun = [unit.open, unit.passed].find((s) => s && same(s, e) && canLand(s, e.t))
+      if (begun) {
+        if (begun === unit.open) unit.open = undefined
+        else unit.passed = undefined
+        begun.status = 'cast'
+        begun.end = e.t
+        begun.dst = e.dst || begun.dst
+        delete begun.reason
+        delete begun.cause
+        unit.last.set(e.spell, begun)
+        continue
       }
-      continue
-    }
-    if (e.kind === 'failed' && e.src === actorId) {
-      if (pending && sameSpell(pending, e) && e.t - pending.start <= 15) {
-        closePending(e.t, 'failed', e.extra || '施法取消')
-      }
-      continue
-    }
-    if (e.kind === 'interrupt' && e.dst === actorId) {
+      // The missiles of one channel land one by one, faster than anybody can cast.
+      const run = unit.last.get(e.spell)
       if (
-        pending &&
-        e.t - pending.start <= 15 &&
-        (!e.extraId || !pending.spellId || e.extraId === pending.spellId)
+        run &&
+        (held.has(e.spell) || run.status !== 'cast') &&
+        e.t - run.end <= (held.has(e.spell) ? 1.2 : 0.8)
       ) {
-        closePending(e.t, 'interrupted', e.spell, e.src)
-      } else if (e.extra) {
-        spans.push({
-          id: nextId++,
-          src: actorId,
-          dst: '',
-          spell: e.extra,
-          spellId: e.extraId,
-          start: e.t,
-          end: e.t,
-          castTime: 0,
-          status: 'interrupted',
-          reason: e.spell,
-          interrupter: e.src,
-        })
-      }
-      continue
-    }
-    if (e.kind === 'summon' && e.src === actorId) {
-      spans.push({
-        id: nextId++,
-        src: actorId,
-        dst: e.dst,
-        spell: e.spell,
-        spellId: e.spellId,
-        start: e.t,
-        end: e.t,
-        castTime: 0,
-        status: 'summon',
-      })
-      continue
-    }
-    if (e.kind === 'death' && e.dst === actorId && pending && e.t - pending.start <= 8) {
-      closePending(e.t, 'failed', '阵亡中断')
-    }
-  }
-  if (pending && f.duration - pending.start <= 6) {
-    closePending(f.duration, 'failed', '战斗结束')
+        run.end = e.t
+        if (e.dst) reach(run, e.dst)
+        if (run.end - run.start > 0.3) run.status = 'channel'
+      } else unit.last.set(e.spell, add(e, 'instant'))
+    } else if (e.kind === 'failed') {
+      const unit = unitOf(e.src)
+      if (!unit.open || !same(unit.open, e)) continue
+      drop(unit, e.t)
+      const reason = e.extra ? { reason: e.extra } : {}
+      Object.assign(unit.passed!, { status: 'failed', end: e.t, ...reason })
+    } else if (e.kind === 'interrupt') {
+      const unit = unitOf(e.dst)
+      const spell = { spell: e.extra ?? '', spellId: e.extraId }
+      // The failure of an interrupted cast can stand before its interrupt.
+      const cast = [unit.open, unit.passed].find(
+        (s) => s && (!e.extra || same(s, spell)) && (s === unit.open || e.t - s.end <= 0.5),
+      )
+      if (!cast && !e.extra) continue
+      const span = cast ?? add({ t: e.t, src: e.dst, dst: '', ...spell }, 'interrupted')
+      Object.assign(span, { status: 'interrupted', end: e.t, reason: e.spell, by: e.src })
+      delete span.cause
+      if (cast) unit.open = unit.passed = undefined
+    } else if (e.kind === 'summon') add(e, 'summon')
+    else if (e.kind === 'death' && units.has(e.dst)) drop(units.get(e.dst)!, e.t, 'died')
   }
 
-  // Backfill target, effective amount, overheal/overkill, and crit from landed outcomes.
-  const castSpans = spans.filter((s) => s.status === 'cast' || s.status === 'instant')
-  for (const e of f.events) {
-    if (e.src !== actorId || e.periodic) continue
-    if (
-      e.kind !== 'heal' &&
-      e.kind !== 'damage' &&
-      e.kind !== 'absorb' &&
-      e.kind !== 'dispel' &&
-      e.kind !== 'buff' &&
-      e.kind !== 'debuff'
+  const ours = new Set(f.actors.filter((a) => a.kind === 'player' || a.kind === 'pet').map((a) => a.id))
+  const aimed = new Set<CastSpan>()
+  const landings = new Map<string, Map<string, { list: CastSpan[]; at: number }>>()
+  for (const [id, unit] of units) {
+    drop(unit, f.duration, 'ended')
+    // A totem has a cast and a summon of the same name. The cast says it all.
+    unit.spans = unit.spans.filter(
+      (s) =>
+        s.status !== 'summon' ||
+        !unit.spans.some((c) => landed(c) && c.spell === s.spell && Math.abs(c.end - s.end) <= 0.5),
     )
-      continue
-    const windowAfter = e.kind === 'damage' ? 2.5 : 0.65
-    let best: CastSpan | undefined
-    let bestDist = Infinity
-    for (let i = castSpans.length - 1; i >= 0; i--) {
-      const s = castSpans[i]
-      if (s.end > e.t + 0.05) continue
-      if (e.t - s.end > windowAfter) break
-      if (!sameSpell(s, e)) continue
-      const dist = Math.abs(e.t - s.end)
-      if (dist < bestDist) {
-        best = s
-        bestDist = dist
+    const spells = new Map<string, { list: CastSpan[]; at: number }>()
+    for (const s of unit.spans) {
+      if (s.dst && ours.has(s.src) !== ours.has(s.dst)) aimed.add(s)
+      if (landed(s) || s.status === 'auto') {
+        const row = spells.get(s.spell)
+        if (row) row.list.push(s)
+        else spells.set(s.spell, { list: [s], at: -1 })
       }
     }
-    if (!best) continue
-    if (e.dst) {
-      if (!best.dst) best.dst = e.dst
-      if (!best.targets) best.targets = [best.dst]
-      if (!best.targets.includes(e.dst)) best.targets.push(e.dst)
-    }
-    if (e.kind === 'heal' || e.kind === 'damage' || e.kind === 'absorb') {
-      best.amount = (best.amount ?? 0) + (e.amount ?? 0)
-      if (e.excess) best.excess = (best.excess ?? 0) + e.excess
-      if (e.crit) best.crit = true
-      best.hits = (best.hits ?? 0) + 1
-    }
+    for (const { list } of spells.values()) list.sort((a, b) => landing(a) - landing(b))
+    landings.set(id, spells)
   }
 
-  // Resource events are separate from casts. A rune's self-damage and mana
-  // gain share the spell ID and timestamp but must never be added together.
-  if (includeMana && f.mana?.length) {
-    for (const m of manaEvents(f, actorId)) {
-      if (m.periodic) continue
+  const source = new Map<LogEvent, CastSpan>()
+  for (const e of f.events) {
+    const hit = e.kind === 'heal' || e.kind === 'damage' || e.kind === 'absorb'
+    if (!hit && e.kind !== 'dispel' && e.kind !== 'buff' && e.kind !== 'debuff' && e.kind !== 'remove')
+      continue
+    const row = landings.get(e.src)?.get(e.spell)
+    if (!row) continue
+    const { list } = row
+    while (row.at + 1 < list.length && landing(list[row.at + 1]) <= e.t + 0.05) row.at++
+    if (row.at < 0) continue
+    let cast: CastSpan | undefined = list[row.at]
+    // Drained life ticks every three seconds, everything else that is held ticks faster.
+    const holds = held.has(e.spell) && e.t - cast.end <= (e.kind === 'remove' ? 60 : 3.2)
+    if (holds && (hit || e.kind === 'remove')) {
+      cast.end = Math.max(cast.end, e.t)
+      if (cast.end - cast.start > 0.3) cast.status = 'channel'
+    }
+    if (e.kind === 'remove') continue
+    if (!holds && (e.periodic || e.kind === 'absorb')) {
+      // Ticks and shields work on long after the cast that put them on this unit.
+      let i = row.at
+      while (i >= 0 && list[i].dst !== e.dst && !list[i].targets?.includes(e.dst)) i--
+      cast = i >= 0 && e.t - list[i].end <= 60 ? list[i] : undefined
+    } else if (!holds && e.t - cast.end > (e.kind === 'damage' ? 2.5 : 0.65)) cast = undefined
+    if (!cast) continue
+    if (e.dst) reach(cast, e.dst)
+    if (!hit) continue
+    source.set(e, cast)
+    cast.effects.push(e)
+  }
+  for (const { spans } of units.values()) for (const s of spans) weigh(s, aimed.has(s))
+  for (const e of f.events) {
+    if (e.kind !== 'death' || !e.dst.startsWith('Player-')) continue
+    const cast = source.get(deathPacket(f, e, 1.5).last!)
+    if (cast) (cast.kills ??= []).push(e.dst)
+  }
+  return { units: new Map([...units].map(([id, unit]) => [id, unit.spans])), source, told }
+}
+/** Life drained from an enemy also heals its caster, and a wave of light also burns enemies. The
+ * two never add up: what counts is whom the cast was aimed at, or whether it healed others. */
+function weigh(cast: CastSpan, hostile: boolean) {
+  const { effects } = cast
+  if (!effects.length) return
+  const harms = effects.some((e) => e.kind === 'damage')
+  const mends =
+    !(harms && hostile) && effects.some((e) => e.kind !== 'damage' && (!harms || e.dst !== cast.src))
+  if (mends) cast.mends = true
+  cast.amount = 0
+  for (const e of effects) {
+    if ((e.kind === 'damage') === mends) continue
+    cast.amount += e.amount ?? 0
+    if (e.excess) cast.excess = (cast.excess ?? 0) + e.excess
+    if (e.crit && !e.periodic) cast.crit = true
+  }
+}
+function reach(cast: CastSpan, dst: string) {
+  cast.dst ||= dst
+  // A blow that also strengthens its caster still has one target.
+  if (dst === cast.src && dst !== cast.dst) return
+  cast.targets ??= [cast.dst]
+  if (!cast.targets.includes(dst)) cast.targets.push(dst)
+}
+
+/** Deaths of one unit and the times until it lived again. */
+export function deadTimes(f: Fight, id: string, timeline = deathTimeline(f)) {
+  const downs = timeline.get(id) ?? []
+  const dead: [number, number][] = []
+  for (const { t, back } of downs) {
+    const from = Math.max(t, dead.at(-1)?.[1] ?? 0), to = Math.min(back, f.duration)
+    if (to > from) dead.push([from, to])
+  }
+  return { deaths: downs.map((d) => d.t), dead }
+}
+
+export type CastTimeline = {
+  /** One member, or every enemy of one name. */
+  units: string[]
+  /** Casts and mana gains in the order they began. */
+  spans: CastSpan[]
+  deaths: number[]
+  dead: [number, number][]
+  /** False if the log has no cast start of anybody on this side: nobody knows how long a cast took. */
+  timed: boolean
+  /** Whether the log would name a cancelled cast. */
+  cancels: boolean
+}
+
+export function castTimeline(f: Fight, who: string | string[], casts = fightCasts(f)): CastTimeline {
+  const units = [who].flat()
+  const spans = units.flatMap((id) => casts.units.get(id) ?? [])
+  const team = new Set(f.actors.filter((a) => a.kind === 'player').map((a) => a.id))
+  const member = team.has(units[0])
+  let next = -1
+  // A rune's self-damage and its mana gain share an ID and a timestamp but must never be added up.
+  for (const m of member ? manaEvents(f, units[0]) : [])
+    if (!m.periodic)
       spans.push({
-        id: nextId++,
-        src: m.src || actorId,
-        dst: actorId,
+        id: next--,
+        src: m.src || units[0],
+        dst: units[0],
         spell: m.spell,
         spellId: m.spellId,
         start: m.t,
         end: m.t,
-        castTime: 0,
         status: 'mana',
         amount: m.amount,
         ...(m.waste ? { excess: m.waste } : {}),
+        effects: [],
       })
-    }
-  }
-
-  spans.sort((a, b) => a.start - b.start || a.end - b.end || a.id - b.id)
-
-  // Compute alive time, active casting coverage (ABC%), and idle gaps.
-  const deadTime = deadSpans.reduce((n, [a, b]) => n + Math.max(0, b - a), 0)
-  const aliveSeconds = Math.max(0, f.duration - deadTime)
-  const occupied: [number, number][] = []
-  for (const s of spans) {
-    if (s.status === 'mana' || s.status === 'summon') continue
-    const lo = Math.max(0, s.start)
-    const completed = s.status === 'cast' || s.status === 'instant'
-    const hi = Math.min(f.duration, completed ? Math.max(s.end, s.start + 1.5) : s.end)
-    if (hi <= lo) continue
-    const last = occupied.at(-1)
-    if (last && lo <= last[1]) last[1] = Math.max(last[1], hi)
-    else occupied.push([lo, hi])
-  }
-  const castingSeconds = occupied.reduce(
-    (sum, [a, b]) => sum + Math.max(0, b - a - overlapLength(a, b, deadSpans)),
-    0,
-  )
-  const activePercent = aliveSeconds > 0 ? Math.min(100, (100 * castingSeconds) / aliveSeconds) : 0
-
-  const idleGaps: IdleGap[] = []
-  // Use the same occupied intervals as the activity calculation. Death
-  // splits an idle period instead of counting the corpse time as inactivity.
-  let prevEnd = 0
-  const busy = [...occupied, ...deadSpans].sort((a, b) => a[0] - b[0])
-  busy.push([f.duration, f.duration])
-  for (const [from, to] of busy) {
-    if (from - prevEnd >= idleThreshold)
-      idleGaps.push({ from: prevEnd, to: from, duration: +(from - prevEnd).toFixed(2) })
-    prevEnd = Math.max(prevEnd, to)
-  }
-
-  const counts: Record<CastStatus, number> = {
-    cast: 0,
-    instant: 0,
-    failed: 0,
-    interrupted: 0,
-    summon: 0,
-    mana: 0,
-  }
-  const bySpell = new Map<string, SpellSummary>()
-  for (const s of spans) {
-    counts[s.status]++
-    const key = s.spellId ? '#' + s.spellId : s.spell
-    const row = bySpell.get(key) ?? {
-      key,
-      spell: s.spell,
-      spellId: s.spellId,
-      count: 0,
-      failed: 0,
-      interrupted: 0,
-      amount: 0,
-      excess: 0,
-    }
-    row.count++
-    if (s.status === 'failed') row.failed++
-    if (s.status === 'interrupted') row.interrupted++
-    if (s.status !== 'mana') {
-      row.amount += s.amount ?? 0
-      row.excess += s.excess ?? 0
-    }
-    bySpell.set(key, row)
-  }
-
+  spans.sort((a, b) => a.start - b.start || a.end - b.end || Math.abs(a.id) - Math.abs(b.id))
+  const timed = f.events.some((e) => e.kind === 'start' && team.has(e.src) === member)
   return {
-    actorId,
+    units,
     spans,
-    idleGaps,
-    deaths,
-    deadSpans,
-    aliveSeconds,
-    castingSeconds,
-    activePercent,
-    longestIdle: idleGaps.reduce((m, g) => Math.max(m, g.duration), 0),
-    counts,
-    spells: [...bySpell.values()].sort((a, b) => b.count - a.count || b.amount - a.amount),
+    ...(units.length > 1 ? { deaths: [], dead: [] } : deadTimes(f, units[0])),
+    timed,
+    cancels: timed && casts.told.has(units[0]),
   }
 }
 
-/** Synchronize a tank or dead player's HP/damage stream with every healer's
- * cast timeline to pinpoint healing gaps ("断疗排查"). */
-export function buildHealingGaps(
-  f: Fight,
-  targetId: string,
-  gapThreshold = 3.0,
-): TargetHealingAnalysis {
-  const actorMap = new Map(f.actors.map((a) => [a.id, a]))
-  const target = actorMap.get(targetId)
-  const hpTrace = (target?.samples ?? [])
-    .filter((s) => s.t >= 0 && s.t <= f.duration && s.max > 0)
-    .map((s) => ({
-      t: s.t,
-      hp: s.hp,
-      max: s.max,
-      pct: Math.max(0, Math.min(100, (100 * s.hp) / s.max)),
-    }))
-  const { deaths, spans: deadSpans } = deadIntervals(f, targetId)
-  const incomingHits: LogEvent[] = []
-  const incomingHeals: LogEvent[] = []
-  const healerIds = new Set<string>()
-  const healedOnTarget = new Map<string, { eff: number; over: number }>()
-
-  for (const e of f.events) {
-    if (e.t < 0 || e.t > f.duration) continue
-    if (e.dst === targetId && e.kind === 'damage' && (e.amount ?? 0) > 0) {
-      incomingHits.push(e)
-    }
-    if (e.kind === 'heal' || e.kind === 'absorb') {
-      const srcActor = actorMap.get(e.src)
-      const credit = srcActor?.kind === 'player' ? srcActor.id : srcActor?.owner
-      // A fully overhealing direct heal still landed and ends a no-heal gap.
-      if (credit && actorMap.get(credit)?.kind === 'player' && ((e.amount ?? 0) > 0 || (e.excess ?? 0) > 0)) {
-        if (e.dst === targetId) {
-          incomingHeals.push(e)
-          healerIds.add(credit)
-          const h = healedOnTarget.get(credit) ?? { eff: 0, over: 0 }
-          h.eff += e.amount ?? 0
-          h.over += e.excess ?? 0
-          healedOnTarget.set(credit, h)
-        } else if (e.heal === credit) {
-          healerIds.add(credit)
-        }
-      }
-    }
-  }
-
-  // Detect healing gaps: stretches >= gapThreshold with zero direct heals/shields
-  // on target while alive AND target either took damage, dipped below 85% HP, or died.
-  const directHeals = incomingHeals.filter((e) => !e.periodic).map((e) => e.t)
-  const hotTimes = incomingHeals.filter((e) => e.periodic).map((e) => e.t)
-  const anchors = [0, ...directHeals, ...deadSpans.flat(), f.duration].sort((a, b) => a - b)
-  const gaps: HealingGap[] = []
-  for (let i = 1; i < anchors.length; i++) {
-    const from = anchors[i - 1]
-    const to = anchors[i]
-    const dur = to - from
-    if (dur < gapThreshold) continue
-    if (overlapLength(from, to, deadSpans) > 0) continue
-    const hits = incomingHits.filter((h) => h.t >= from && h.t <= to)
-    const damageTaken = hits.reduce((sum, h) => sum + (h.amount ?? 0), 0)
-    const samplesInGap = hpTrace.filter((s) => s.t >= from && s.t <= to)
-    const lowestPct = samplesInGap.length
-      ? Math.min(...samplesInGap.map((s) => s.pct))
-      : undefined
-    const endedInDeath = deaths.some((d) => d >= to - 0.1 && d <= to + 1.0)
-    const danger =
-      endedInDeath ||
-      (lowestPct != null && lowestPct < 85 && damageTaken > 0) ||
-      (lowestPct == null && damageTaken > 0 && hits.length >= 2)
-    if (!danger) continue
-    const hotsCount = hotTimes.filter((t) => t > from && t < to).length
-    gaps.push({
-      from: +from.toFixed(3),
-      to: +to.toFixed(3),
-      duration: +dur.toFixed(2),
-      damageTaken,
-      ...(lowestPct != null ? { lowestPct: +lowestPct.toFixed(1) } : {}),
-      endedInDeath,
-      hotsCount,
-    })
-  }
-  gaps.sort((a, b) => Number(b.endedInDeath) - Number(a.endedInDeath) || b.duration - a.duration)
-
-  // Keep players with at least 10% of the top healer's output or who healed the target.
-  const healTotals = new Map<string, number>()
-  for (const e of f.events) {
-    if (e.heal && e.amount) healTotals.set(e.heal, (healTotals.get(e.heal) ?? 0) + e.amount)
-    if (e.kind === 'absorb' && e.amount) {
-      const credit = actorMap.get(e.src)?.owner || e.src
-      if (healerIds.has(credit)) healTotals.set(credit, (healTotals.get(credit) ?? 0) + e.amount)
-    }
-  }
-  const topHealer = Math.max(1, ...healTotals.values())
-  const activeHealers = [...healerIds]
-    .filter((id) => healedOnTarget.has(id) || (healTotals.get(id) ?? 0) >= topHealer * 0.1)
-    .map((id) => actorMap.get(id)!)
-    .filter(Boolean)
-
-  const lanes: HealerLane[] = activeHealers
-    .map((actor) => {
-      const timeline = buildCastTimeline(f, actor.id, { includeMana: false })
-      const spans = timeline.spans.map((s) => ({
-        ...s,
-        onTarget: s.dst === targetId || Boolean(s.targets?.includes(targetId)),
-      }))
-      const stats = healedOnTarget.get(actor.id)
-      return {
-        actor,
-        spans,
-        totalOnTarget: stats?.eff ?? 0,
-        overhealOnTarget: stats?.over ?? 0,
-        castsOnTarget: spans.filter((s) => s.onTarget).length,
-        deadSpans: timeline.deadSpans,
-      }
-    })
-    .sort((a, b) => b.totalOnTarget - a.totalOnTarget || b.castsOnTarget - a.castsOnTarget)
-
-  return {
-    targetId,
-    hpTrace,
-    deaths,
-    deadSpans,
-    incomingHits,
-    incomingHeals,
-    gaps,
-    lanes,
-  }
+export type CastFigures = {
+  done: number
+  failed: number
+  interrupted: number
+  cut: number
+  damage: number
+  heal: number
+  overheal: number
+  /** What the member's shields took in this time, whenever they were cast. */
+  shield: number
+  gains: number
+  mana: number
+  waste: number
+  /** The longest time alive between the end of one cast and the start of the next. */
+  pause: number
 }
 
-/** Suggest the best initial target for healing-gap diagnosis: first dead player,
- * else the player who took the most damage (typically the Main Tank). */
-export function defaultHealingTarget(f: Fight): string {
-  const players = new Set(f.actors.filter((a) => a.kind === 'player').map((a) => a.id))
-  const firstDeath = f.events.find((e) => e.kind === 'death' && players.has(e.dst))
-  if (firstDeath) return firstDeath.dst
-  const taken = new Map<string, number>()
-  for (const e of f.events) {
-    if (e.taken && e.amount && players.has(e.taken))
-      taken.set(e.taken, (taken.get(e.taken) ?? 0) + e.amount)
+/** A cast belongs to the part of the fight it took effect or stopped in, wherever its bar began. */
+export const within = (s: CastSpan, from: number, to: number) => landing(s) >= from && landing(s) <= to
+
+/** What one unit did in a part of the fight. Healing and damage are the same sums as in the tables. */
+export function castFigures(f: Fight, line: CastTimeline, from: number, to: number): CastFigures {
+  const sum: CastFigures = {
+    done: 0, failed: 0, interrupted: 0, cut: 0, damage: 0, heal: 0, overheal: 0, shield: 0,
+    gains: 0, mana: 0, waste: 0, pause: 0,
   }
-  const top = [...taken.entries()].sort((a, b) => b[1] - a[1])[0]
-  return top?.[0] ?? f.actors.find((a) => a.kind === 'player')?.id ?? ''
+  const busy: [number, number][] = line.dead.map(([a, b]) => [a, b])
+  for (const s of line.spans) {
+    // A bar that reaches in from outside is still no pause.
+    if (isCast(s) && s.end >= from && s.start <= to) busy.push([s.start, s.end])
+    if (!within(s, from, to)) continue
+    if (s.status === 'mana') {
+      sum.gains++
+      sum.mana += s.amount ?? 0
+      sum.waste += s.excess ?? 0
+    } else if (isCast(s)) {
+      if (landed(s)) sum.done++
+      else sum[s.status as 'failed' | 'interrupted' | 'cut']++
+    }
+  }
+  busy.push([to, to])
+  let end = from
+  for (const [a, b] of busy.sort((x, y) => x[0] - y[0])) {
+    sum.pause = Math.max(sum.pause, Math.min(a, to) - end)
+    end = Math.max(end, b)
+  }
+  const [first] = line.units
+  const units = new Map(f.actors.map((a) => [a.id, a]))
+  // A member is credited with the work of pets. An enemy has no such credit.
+  const member = units.get(first)?.kind === 'player'
+  const mine = (e: LogEvent, credit?: string) =>
+    member ? credit === first : line.units.includes(e.src)
+  for (const e of f.events) {
+    if (e.t < from) continue
+    if (e.t > to) break
+    if (e.kind === 'damage' && mine(e, e.damage)) sum.damage += e.amount ?? 0
+    else if (e.kind === 'heal' && mine(e, e.heal)) {
+      sum.heal += e.amount ?? 0
+      sum.overheal += e.excess ?? 0
+    } else if (member && shielder(units, e) === first) sum.shield += e.amount ?? 0
+  }
+  return sum
 }
