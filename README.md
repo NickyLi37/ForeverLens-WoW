@@ -43,6 +43,9 @@ Enter a dungeon or raid and the addon starts logging automatically. After a wipe
 
 **Languages**: The addon matches your WoW client across 10 locales. The desktop app and offline viewer follow your OS/browser language by default and switch cleanly between English, Simplified Chinese, and Traditional Chinese (see [localization coverage](docs/LOCALIZATION.md)).
 
+**How do I update the desktop app?**
+The new installed Windows x64 build has **Desktop updates** in its toolbar. Install the first build with this control manually. Checks are manual by default. Choose **Check and notify** or **Auto-download** for GitHub checks on launch and every 24 hours while running. The app verifies a full installer and waits for you to save your review and click **Restart app and install**. It leaves the game directory untouched. You can keep reviewing offline if GitHub is unavailable or the latest release has no signed manifest yet.
+
 **Desktop says the addon is outdated?**
 Close WoW and click **Update addon** in **Settings** (or update via CurseForge / 新手盒子 if you installed it through an addon manager).
 

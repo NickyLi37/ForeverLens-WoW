@@ -18,6 +18,8 @@
 
 **Desktop app and offline viewer**
 
+- **Desktop updates** on installed Windows x64 builds can check GitHub Releases and download a verified installer in the background. Checks are manual by default. You decide when to restart. This leaves the game addon alone.
+- In **Healing gaps**, select **Ended in death** to go through those gaps from the first death onward. A copied daily summary names the bosses whose kills were inferred.
 - **Cast timeline**: every cast of a player or boss on a time axis, with overhealing, cancelled and interrupted casts. **Healing gaps** lists the times when a player stayed below 70% health and no teammate cast a heal on them for 3 seconds, with the casts of every healer meanwhile. Both limits can be changed. Single-hit deaths from full health are no gap.
 - **Daily summary**: a head with the evening's numbers, a timeline by the clock with the longest break, the bosses with their best attempts, and **Kill totals** per raid and roster, for kills only or all pulls, with a table of members that sorts, searches and exports CSV. Inferred kills are marked. Short resets can be counted or left out.
 - **Supplies & mana → Mana**: effective mana, overflow and lowest mana of the raid, one mana curve per player with potions and larger gains marked on it, every gain of a source once you pick it, and buffs kept apart. The mana before a pull no longer counts, stacked item gains no longer hide each other, and Mana Spring, Mana Tide and similar sources belong to the caster.
@@ -55,6 +57,8 @@
 
 **桌面端和离线网页**
 
+- Windows x64 安装版新增「桌面端更新」。默认手动检查，可开启自动提醒或后台下载。更新来自 GitHub Releases，通过校验后由你决定何时重启安装。游戏插件保持不变。
+- 「断疗排查」点「以阵亡结束」，从最早的相关阵亡开始看。复制今日总结时，推定击杀会标在对应的首领旁。
 - **施法时间线**：把任意成员或首领的每次施法画在时间轴上，过量治疗、取消和被打断分开标。「断疗排查」列出血量低于 70%、连续 3 秒没有队友施放治疗的时段，对照每个治疗当时的读条，两个条件都能改。满血被一击致死不算断疗。
 - **今日总结**：先看整晚的几个数字，再看按钟点排的时间线和最长空档，然后是每个首领打得最好的一次。「击杀统计」按副本和队伍汇总，可切换「仅击杀」和「全部场次」，展开后能看每个人的数字、排序、搜索和导出 CSV。击杀（推定）单独标记，疑似重置可以计入或排除。
 - **补给与回蓝 → 回蓝**：全队的有效回蓝、溢出和最低蓝量，每人一条蓝量曲线，喝药和较大的回蓝标在曲线上，选中一个来源就标出它的每一次，增益单列。开怪前的回蓝不再计入，同时到账的几件物品不再互相遮住，法力之泉、法力之潮等归给施放者。

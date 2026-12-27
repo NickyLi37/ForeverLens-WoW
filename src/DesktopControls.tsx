@@ -1,5 +1,6 @@
 import { PortraitSetting } from './EnemyPortrait.tsx'
 import { useRef, useState, type ReactNode } from 'react'
+import { UpdateButton, UpdateControls, useUpdate } from './DesktopUpdate.tsx'
 import {
   Activity,
   AppWindow,
@@ -83,6 +84,7 @@ export function LiveBar({
   const key = !!o.briefKey && o.briefOK
   const conflict = !o.mainOK || !o.briefOK
   const basic = info.advanced === false
+  const update = useUpdate()
   const held = info.state === 'held'
   const tone =
     bad(info) || conflict ? 'alert' : !o.enabled ? 'paused' : basic ? 'caution' : held ? 'held' : ''
@@ -137,10 +139,23 @@ export function LiveBar({
           </button>
         )}
         <span className="grow" />
-        {o.newVersion && (
+        {o.newVersion && !update && (
           <button className="new-version" onClick={() => window.lens?.reference('releases')}>
             {t('有新版本 ', 'New version ') + o.newVersion} <ArrowUpRight />
           </button>
+        )}
+        {update && (
+          <UpdateButton
+            update={update}
+            hint={o.newVersion}
+            en={en}
+            open={() => {
+              open()
+              requestAnimationFrame(() =>
+                document.querySelector<HTMLElement>('.ctrl-jumps [aria-controls=about-options]')?.click(),
+              )
+            }}
+          />
         )}
         <button className="open-brief" onClick={quick}>
           <PanelsTopLeft />
@@ -281,6 +296,7 @@ export function DesktopControls({
   const { info, options: o } = host
   const t = (cn: string, us: string) => (en ? us : cn)
   const api = window.lens!
+  const update = useUpdate()
   const [updating, setUpdating] = useState(false)
   const [addonLabel, addonHint] = addonMessage(o.addon, updating, t)
   const installed = o.addon.state !== 'missing' && o.addon.state !== 'unavailable'
@@ -679,14 +695,17 @@ export function DesktopControls({
         </section>
         {children}
         <section id="about-options" tabIndex={-1}>
-          <div className="ctrl-heading">
-            <Info />
-            ForeverLens v{__APP_VERSION__}
-            {o.newVersion && (
-              <b className="accent">{t('有新版本 ', 'New version ') + o.newVersion}</b>
-            )}
+          <div id="update-options" data-phase={update?.phase}>
+            <div className="ctrl-heading">
+              <Info />
+              {update ? t('桌面端更新', 'Desktop updates') + ' · ' : ''}ForeverLens v{update?.current || __APP_VERSION__}
+              {o.newVersion && !update?.version && (
+                <b className="accent">{t('插件提示 v', 'Addon reports v') + o.newVersion}</b>
+              )}
+            </div>
+            {update && <UpdateControls update={update} en={en} />}
+            <ProjectLinks en={en} />
           </div>
-          <ProjectLinks en={en} />
           {o.lastError && <ErrorRecord en={en} last={o.lastError} fail={fail} />}
         </section>
         {error && (

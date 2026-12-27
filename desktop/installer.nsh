@@ -1,5 +1,5 @@
-; The template keeps a copy of the installer for an updater. The app has none, so the copy
-; goes again, together with the one that 1.0 left there.
+; Updates use a full installer with a separately verified cache. Remove the NSIS
+; differential cache, including copies left by older versions.
 !macro customInstall
   ${if} $installMode == "all"
     SetShellVarContext current

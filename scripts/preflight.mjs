@@ -92,6 +92,7 @@ const allow = [
   portraitFile,
   /^art\/portraits\/index\.json$/,
   /^scripts\/(?:bake-portraits\.mjs|portraits\.(?:py|mjs))$/,
+  /^scripts\/update-(?:sign|feed)\.mjs$/,
   motionFile,
   /^art\/motion\/index\.json$/,
   /^scripts\/motion\.(?:py|mjs)$/,

@@ -1,7 +1,21 @@
 type Provider = { base: string; model: string; hasKey: boolean; stored: boolean }
+type UpdateState = {
+  current: string
+  mode: 'manual' | 'notify' | 'auto'
+  phase: 'idle' | 'checking' | 'ahead' | 'current' | 'available' | 'downloading' | 'verifying' | 'ready' | 'installing' | 'error'
+  published?: string
+  version?: string
+  size?: number
+  received?: number
+  error?: 'network' | 'unavailable' | 'integrity' | 'disk' | 'install' | 'unsaved' | 'busy'
+}
+type UpdateAction = 'check' | 'download' | 'cancel' | 'install' | UpdateState['mode']
 interface Window {
   lens?: {
     systemLanguages?: readonly string[]
+    updateStatus: () => Promise<UpdateState | null>
+    updateAction: (action: UpdateAction) => Promise<UpdateState | null>
+    onUpdate: (receive: (state: UpdateState) => void) => () => void
     desktop: () => Promise<import('./feed.ts').DesktopState>
     desktopSettings: (
       settings: Partial<import('./feed.ts').DesktopOptions>,

@@ -1,6 +1,6 @@
 # Security & Privacy · 安全与隐私
 
-The supported release line is the [latest release](https://github.com/NickyLi37/ForeverLens-WoW/releases/latest) for WoW Forever, currently 1.3.x. The 1.5.x playtest is fixed on its own branch. We distribute a Windows x64 installer and an offline viewer. Apple silicon builds are local and unnotarized. There is no built-in auto-updater—the desktop app checks locally whether an installed addon’s TOC names a newer desktop version, with zero network requests.
+The supported release line is the [latest release](https://github.com/NickyLi37/ForeverLens-WoW/releases/latest) for WoW Forever, currently 1.3.x. The 1.5.x playtest is fixed on its own branch. We distribute a Windows x64 installer and an offline viewer. Apple silicon builds are local and unnotarized. The desktop app can read a newer version number from the installed addon’s TOC offline. This hint cannot authorize a download or installation.
 
 ## Reporting a vulnerability privately
 
@@ -24,6 +24,10 @@ Use [Report a vulnerability](https://github.com/NickyLi37/ForeverLens-WoW/securi
 ## What can leave your PC
 
 In the addon, clicking **Send** in a boss guide or beside the advice in a fight report puts one prepared line into your group, raid or instance chat. It says what to do against a mechanic and names no player. Copy only selects the text locally. The addon shows two web addresses, the project's releases on GitHub and, on Chinese clients, its forum thread. It cannot open them. You copy them yourself.
+
+Windows desktop update checks are opt-in. Checking manually or enabling automatic checks contacts the project's GitHub Releases via HTTPS and the system proxy. GitHub and its release asset host receive normal connection metadata such as the IP address and the requested asset name. The isolated session omits credentials. No logs, character data, profile identifiers, model settings or API keys are attached. The release manifest contains a version, platform, product, length, SHA-256 digest and an Ed25519 signature verified against the public key in the app. The app only runs a newer full installer after rechecking its bytes and receiving an explicit restart request. This signature is separate from Windows Authenticode. The installer remains unsigned by Windows code signing.
+
+Windows 桌面端默认仅手动检查更新。手动检查或开启自动模式后，应用通过系统代理设置连接 GitHub 发布页及其附件服务。对方会看到 IP 地址、请求的文件名等连接信息。更新请求不附带战斗日志、角色信息、账号、模型配置或 API 密钥。安装前会校验发布者签名和安装包，等你确认才重启。更新清单签名与 Windows 代码签名独立，安装包暂未做 Windows 代码签名。
 
 The built-in demo, parser, replay, boss guides, drops, filters and local quick lookup work offline. The optional item cache reader accepts a selected DBCache.bin of up to 64 MiB. It checks the build and language and keeps additional names in memory. Do not share this file in reports. Opening an external guide or database reference, the release page or the problem list visits that site in your default browser. After you check the one-time permission box and click **Send to model**, the optional AI assistant sends the visible preview plus a fixed instruction to your configured Chat Completions endpoint, where provider billing, retention, and privacy policies apply. Non-loopback endpoints must use HTTPS and are reached through the proxy set in the system, which sees the name of the service. Loopback endpoints are reached directly (note that a local HTTP proxy could still forward requests elsewhere). Redirects are rejected, and no cookies are sent or kept.
 

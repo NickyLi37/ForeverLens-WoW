@@ -24,7 +24,7 @@ For a cross-built draft, isolate the Windows x64 Electron runtime from the host 
 
 ## 2. Assemble a release kit
 
-For a desktop patch, run `npm run release:full -- --desktop-only` after building and testing. The `-desktop` folder contains the installer, source archive, build information and checksums. Compare the bundled addon files with the previous Addon ZIP and link to the unchanged downloads from their original tag. If the addon files differ, raise `addonVersion` and make a full release. From the tag's build, publish only the installer, the source archive and `BUILD-INFO.json`: its Addon ZIP has the name of a file that is already public.
+For a desktop patch, run `npm run release:full -- --desktop-only` after building and testing. The `-desktop` folder contains the installer, source archive, build information and checksums. Compare the bundled addon files with the previous Addon ZIP and link to the unchanged downloads from their original tag. If the addon files differ, raise `addonVersion` and make a full release. Publish the tag build's installer, source archive and `BUILD-INFO.json` together with the signed update manifest and public checksums.
 
 From a clean, verified Full Art checkout with Python 3.11+ and 7-Zip available, run in PowerShell:
 
@@ -40,6 +40,7 @@ git.exe write-tree
 | Artifact | Contents |
 | --- | --- |
 | `ForeverLens-Setup-<version>-x64.exe` | Windows x64 installer with Full Art, synthetic demo, and the addon (zero personal config or reports). |
+| `ForeverLens-windows-x64.json` | Signed update manifest, created locally from the verified Windows tag build. |
 | `ForeverLens-Addon-<version>.zip` | Three folders for `_forever_\Interface\AddOns`: `ForeverLens` and the load-on-demand `ForeverLens_Journal` and `ForeverLens_BiS`. Upload this same file to addon platforms. |
 | `ForeverLens-Offline-<version>.zip` | Standalone HTML build with built-in demo, manual log import, and license notices. |
 | `ForeverLens-Source-<version>.zip` | Git archive of the verified tree, including reviewed imagery, build instructions, and notices. |
@@ -67,11 +68,30 @@ Get-Content -LiteralPath SHA256SUMS | ForEach-Object {
 2. Push the commit to a branch named `release-<version>`. [`check.yml`](../.github/workflows/check.yml) and the whole [release build](#build-and-provenance-on-github) run for it, so nothing is tagged that does not build, install and start. Leave `main` alone for now: the new README links to files that do not exist yet.
 3. Tag that commit and push the tag alone with `git push <remote> v<version>`. `--tags` would publish every tag of your copy, with the commits behind it. When the [tag's own build](#build-and-provenance-on-github) has finished, download its files and check them against their `SHA256SUMS` as shown above. Publish these files, not the local ones.
 4. The build has installed, started and removed the app on a fresh Windows machine. If the packaging changed, repeat that by hand under a disposable Windows account with a game folder. Existing combat logs, addons and settings must stay untouched.
-5. Prepare the release with the Windows installer, offline viewer, addon, source and build information. For the public checksum list, take the downloaded `SHA256SUMS` and remove the files you leave out. Keep the author kit and diagnostic Probe local.
+5. Follow [Windows update signing](#windows-update-signing) for every stable desktop release. Use only the files in the verified upload directory. Keep the author kit and diagnostic Probe local.
 6. Publish the release, then move `main` to the same commit with `git push <remote> 'v<version>^{commit}:main'` and delete the release branch.
 7. Verify every public asset by size and SHA-256. Test the tag and download links. Enable private vulnerability reports and review the [issue templates](../.github/ISSUE_TEMPLATE).
 8. Update the first post of the [NGA thread](https://bbs.nga.cn/read.php?tid=48155549), because the addon and the desktop app send Chinese players there: version, download links and checksums. Keep its section 「获取渠道」 above the changelog. A post has no link to a section, so the app names the section in words.
 9. Follow [platform submission steps](SUBMISSION.md). A public GitHub release says nothing about review on CurseForge or 新手盒子. Document the actual platforms tested, including gaps in in-game validation.
+
+### Windows update signing
+
+Users install the first updater-capable version manually. Publish a stable desktop release under `v<version>` and mark it latest only with both the correct installer and its signed manifest attached. Keep prereleases and addon-only releases out of the latest desktop feed. The app checks [the latest manifest](https://github.com/NickyLi37/ForeverLens-WoW/releases/latest/download/ForeverLens-windows-x64.json) and downloads the matching version's complete installer. The game addon, HTML viewer and macOS builds do not use this feed.
+
+1. On the release machine check out the reviewed tag, download its CI artifact into a separate folder such as `release/kit`, verify the checksums and installer provenance as described below and inspect the installer. The CI job has no update key.
+2. Run `npm.cmd run update:sign -- release/kit`. This checks the tag, Git tree, versions, platform, expected files and their SHA-256 hashes. It writes a new sibling folder, `release/kit-github`, leaving the original artifact intact. The Ed25519 signature covers product, platform, version, byte count and installer SHA-256. A locally signed manifest and the updated public checksum list are outside the tag build attestation. The Windows installer still lacks Authenticode signing.
+3. Run `npm.cmd run update:verify -- release/kit-github` for an offline check. Attach the **contents** of that directory to the matching GitHub release before publishing. The full release has seven files. For a desktop patch append `--desktop-only` to the signing and verification commands. The five-file upload omits the addon and offline ZIPs. Check that the addon matches the previous distribution first.
+4. After publishing, run `npm.cmd run update:verify -- release/kit-github --latest`. This downloads the public manifest and streams the installer through a hash check, without executing it. It verifies both against the staged files. A playtest ahead of a release without a manifest can display the older tag. A tag alone never authorizes a download.
+5. Check the update from a previous installed build under a disposable account. Confirm that a manual mode restart stays offline, a failed download leaves the old version usable, and explicit installation keeps the chosen install directory, logs, saved reports, preferences and game addon. The Windows CI installation test uses a one-time test key, local streams and the real installer. It starts its own test profile in place of automatic relaunch.
+
+The private key lives outside the app and repository at `%LOCALAPPDATA%\ForeverLens-Release\windows-x64.dpapi`. Windows DPAPI protects it under the release account. Keep that account secure. Other processes running as the same user may be able to use the key. Compare `npm.cmd run update:sign -- --public-key` with the key in `desktop/update-manifest.cjs`. For a new independent distribution only, create a key with `--init` and pin its printed public key before shipping the first installer. Replacing a lost key requires a new manual install for existing users.
+
+Before shipping, use PowerShell 7 to make an encrypted backup on a private offline drive. Substitute a real path outside the project and use a unique random passphrase of at least 20 characters from a password manager. Keep it separate from the backup. Run the restore command only on a replacement release account without an existing key. Never upload either key file.
+
+```powershell
+Read-Host -MaskInput "Backup passphrase" | node.exe scripts/update-sign.mjs --backup "X:\Private\ForeverLens-update.pem"
+Read-Host -MaskInput "Backup passphrase" | node.exe scripts/update-sign.mjs --restore "X:\Private\ForeverLens-update.pem"
+```
 
 ### Build and provenance on GitHub
 
@@ -87,6 +107,12 @@ gh attestation verify ForeverLens-Setup-<version>-x64.exe --repo NickyLi37/Forev
 With the same Node version from nodejs.org, `dist/ForeverLens.html` is the same on every system. Packages that use the system's zlib, such as Homebrew's, pack the demo differently. [`check.yml`](../.github/workflows/check.yml) compares Linux with Windows on every run. Compare your own build with the page inside the Offline ZIP. `BUILD-INFO.json` names the Node version.
 
 ## 中文要点
+
+**桌面端自动更新**　用户首次需手动安装含更新入口的版本。每次发布稳定版时，先在发布机检出对应标签，核对 GitHub 构建产物、校验值和来源证明。签名私钥只在发布机保存，首次发布前按上方方法加密备份。换机时恢复原密钥，不能直接生成新密钥替代。
+
+1. 将对应标签的构建产物解压到 `release/kit`，运行 `npm.cmd run update:sign -- release/kit`。原始目录保持不变，新建的 `release/kit-github` 里已有签名清单和更新后的校验表。
+2. 运行 `npm.cmd run update:verify -- release/kit-github` 做离线校验。把该目录里的文件逐个作为附件上传到对应版本的 GitHub Release。完整发布有 7 个文件。只更新桌面端时，确认插件与上版一致，在签名和校验命令末尾都加 `--desktop-only`，上传 5 个文件。
+3. 只有带同版安装包和 `ForeverLens-windows-x64.json` 的正式版才标为 Latest。发布后运行 `npm.cmd run update:verify -- release/kit-github --latest` 校验实际下载地址和内容。这个命令不会运行安装包。再用独立测试账号从旧版走一遍重启安装。
 
 项目首页、更新记录、GitHub 版本标题和发布正文都以英文为先，中文放在英文之后或单独链接。README 和分发材料只使用深色主题的示例截图，回归测试仍覆盖深浅两套主题。
 

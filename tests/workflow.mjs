@@ -100,6 +100,33 @@ try {
   await wait('.live-state:has-text("等待第一次启动游戏")')
   // With a folder set there is no demo, not even while there is nothing to read.
   await wait('.home-start:has-text("启动一次游戏后会出现日志文件夹")')
+  if (process.platform === 'win32' && process.arch === 'x64') {
+    // Use the real preload and settings controls. No network or installer on a test machine.
+    await app.evaluate(({ session }) => {
+      const updates = session.fromPartition('updates')
+      updates.checks = []
+      updates.fetch = async (url, init) => {
+        updates.checks.push([url, init.credentials])
+        return new Response(null, { status: 404 })
+      }
+    })
+    await click('.desktop-update')
+    await wait('#update-options[data-phase=idle]')
+    await wait('.ctrl-jumps [aria-controls=about-options][aria-current=true]')
+    assert.equal(await el('#update-mode').inputValue(), 'manual')
+    assert.equal(await main.evaluate(() => window.lens.updateAction('install').then((s) => s.phase)), 'idle')
+    await ss('desktop-updates')
+    await el('#update-mode').selectOption('notify')
+    await wait('#update-options[data-phase=error]:has-text("暂时无法获取更新")')
+    await el('#update-mode').selectOption('manual')
+    await main.waitForFunction(async () => (await window.lens.updateStatus()).mode === 'manual')
+    assert.deepEqual(await app.evaluate(({ session }) => session.fromPartition('updates').checks), [
+      ['https://github.com/NickyLi37/ForeverLens-WoW/releases/latest/download/ForeverLens-windows-x64.json', 'omit'],
+    ])
+    await main.keyboard.press('Escape')
+    await el('.desktop-body').waitFor({ state: 'detached' })
+    console.log('PASS desktop update preferences, permission, missing release and manual fallback')
+  }
   assert.equal(await main.locator('.home-meta, .home-recent-row').count(), 0)
   // Without a fight the journal still leads back to the page it was opened from.
   await click('nav [data-page=talents]')
@@ -236,10 +263,12 @@ try {
   await writeFile(tocFile, toc.replace(/^(## X-ForeverLens-Desktop: ).*/m, '$1999.0.0'))
   await click('.addon-check')
   await click('.new-version:has-text("有新版本 999.0.0")')
+  const inApp = !!(await main.evaluate(() => window.lens.updateStatus()))
+  if (inApp) await wait('#update-options .accent:has-text("999.0.0")')
   for (const i of [0, 1]) await click('.desktop-body .project-links button >> nth=' + i)
   const project = 'https://github.com/NickyLi37/ForeverLens-WoW/'
   assert.deepEqual(await app.evaluate(({ shell }) => shell.opened), [
-    project + 'releases',
+    ...(inApp ? [] : [project + 'releases']),
     project + 'releases',
     project + 'issues',
   ])

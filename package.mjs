@@ -109,7 +109,7 @@ const makeInstaller = () =>
         shortcutName: '无限战纪 ForeverLens',
         runAfterFinish: false,
         deleteAppDataOnUninstall: false,
-        // Only an updater reads this data, and the app has none. Without it the files pack tighter.
+        // The app verifies and runs the full installer, so it needs no differential block map.
         differentialPackage: false,
         include: 'desktop/installer.nsh',
         uninstallDisplayName: '无限战纪 ForeverLens',

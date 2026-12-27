@@ -9,6 +9,8 @@ const {
   screen,
   shell,
 } = require('electron')
+const { spawn } = require('node:child_process')
+const { createUpdater, githubFetch, registeredInstall, updateArgs } = require('./updater.cjs')
 const companion = require('./addon.cjs')
 const { leaving } = require('./leave.cjs')
 const { reviving, note, errors, lastError, record } = require('./crash.cjs')
@@ -26,6 +28,27 @@ const pocketPage = path.join(__dirname, '../dist/Brief.html')
 const testing = process.argv.includes('--test-hidden')
 const mac = process.platform === 'darwin'
 const icon = path.join(__dirname, 'brand.ico')
+function installed() {
+  if (!app.isPackaged || testing) return false
+  const uninstaller = path.join(path.dirname(process.execPath), 'Uninstall ForeverLens.exe')
+  try { return fs.lstatSync(uninstaller).isFile() } catch { return false }
+}
+function installUpdate(file) {
+  // The current-user NSIS installer reads the existing installation folder. Its
+  // --force-run flag opens the new app only after a successful silent upgrade.
+  return new Promise((resolve, reject) => {
+    if (!installed() || !registeredInstall(path.dirname(process.execPath))) return reject(Error('No matching installation'))
+    const child = spawn(file, [...updateArgs, '--force-run'], {
+      cwd: path.dirname(file), detached: true, stdio: 'ignore', windowsHide: true,
+    })
+    child.once('error', reject)
+    child.once('spawn', () => {
+      child.unref()
+      resolve()
+      app.quit()
+    })
+  })
+}
 const blank = (state) => ({
   state,
   file: '',
@@ -321,6 +344,25 @@ function desktop(win, cancelRequest) {
     show: showMain,
     silent: testing && !process.argv.includes('--test-quit'),
   })
+  let updater
+  if (process.platform === 'win32' && process.arch === 'x64' && (testing || installed())) {
+    // Dedicated, memory-only session. GitHub redirects release attachments to
+    // its asset host. Check every hop, including the initial request.
+    const updates = require('electron').session.fromPartition('updates', { cache: false })
+    updater = createUpdater({
+      dir,
+      current: app.getVersion(),
+      fetch: githubFetch(updates),
+      emit: (data) => send('app-update', data),
+      blocked() {
+        if (leave.pending()) return 'unsaved'
+        if (!initialized || !canSend() || reader || ['reading', 'active', 'settling', 'held'].includes(info.state))
+          return 'busy'
+      },
+      install: installUpdate,
+    })
+    updater.start()
+  }
   const revival = reviving(win, label)
   const zoom = zooming(win, () => config.textSize, (textSize) => {
     try {
@@ -652,6 +694,7 @@ function desktop(win, cancelRequest) {
   function dispose() {
     if (exiting) return
     exiting = true
+    updater?.stop()
     clearTimeout(pendingTimer)
     rememberBounds()
     stop()
@@ -686,6 +729,8 @@ function desktop(win, cancelRequest) {
     resetPage()
   })
   return {
+    updateStatus: () => updater?.status() ?? null,
+    updateAction: (command) => updater?.action(command) ?? null,
     unsaved: leave.unsaved,
     leave: leave.leave,
     crash: revival.crash,

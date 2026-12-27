@@ -161,6 +161,8 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
       'preferences',
       'preload',
       'release',
+      'update-manifest',
+      'updater',
       'zoom',
     ].map((n) => 'desktop/' + n + '.cjs'),
   ]

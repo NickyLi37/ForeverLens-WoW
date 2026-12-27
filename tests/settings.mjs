@@ -43,7 +43,11 @@ function install(state) {
     refuses: {},
     logs: state.logs ?? (state.info.file ? [{ file: state.info.file, size: 4096, changed: 1 }] : []),
     record: '',
-    set({ options = {}, info = {}, compressed }) {
+    set({ options = {}, info = {}, compressed, update }) {
+      if (update) {
+        state.update = update
+        for (const receive of heard.appUpdate ?? []) receive(structuredClone(update))
+      }
       state.options = { ...state.options, ...options }
       state.info = { ...state.info, ...info }
       for (const receive of heard.updates ?? []) receive(structuredClone({ ...state, compressed }))
@@ -56,6 +60,11 @@ function install(state) {
   }
   const nothing = () => undefined
   window.lens = {
+    ...(state.update && {
+      updateStatus: call('updateStatus', () => state.update),
+      onUpdate: on('appUpdate'),
+      updateAction: call('updateAction', () => state.update),
+    }),
     systemLanguages: ['zh-CN'],
     desktop: call('desktop'),
     desktopSettings: call('desktopSettings', (patch) => {
@@ -127,6 +136,7 @@ async function open({ lang = 'zh-CN', light = false, width = 1280, height = 860,
       options: { ...options, locale: lang, ...state.options },
       info: { ...ready, ...state.info },
       logs: state.logs,
+      update: state.update,
     })
   await page.goto(url)
   const at = (s) => page.locator(s).first()
@@ -393,9 +403,11 @@ try {
 
   // The bar above the page has room for everything at once in the smallest window.
   for (const [lang, light] of [['zh-CN', false], ['en', true]]) {
-    const { page, at, set, shot, close } = await open({
+    const update = { mode: 'auto', current: '1.5.1', version: '1.6.0', size: 200000000 }
+    const { page, at, set, shot, calls, english, close } = await open({
       lang, light, width: 1040, height: 720,
       options: { newVersion: '1.6.0', follow: false }, info: { other: second },
+      update: { ...update, phase: 'available' },
     })
     await set({ compressed: pull(first, 1) })
     await at('.home-resume').click()
@@ -414,6 +426,22 @@ try {
     const rows = await page.locator('.live-bar .wrap > :visible').evaluateAll((all) =>
       all.map((el) => el.getBoundingClientRect()).filter((r) => r.width).map((r) => [Math.round(r.left), Math.round(r.right)]))
     for (const [i, [left]] of rows.entries()) assert.ok(!i || left >= rows[i - 1][1], JSON.stringify(rows))
+    assert.equal(await page.locator('.new-version, .desktop-update').count(), 1)
+    await set({ update: { ...update, phase: 'downloading', received: 132000000 } })
+    await at('.desktop-update:has-text("66%")').click()
+    await at('#about-options:focus').waitFor()
+    await at('#update-options[data-phase=downloading]').waitFor()
+    assert.equal(await at('.update-progress progress').getAttribute('value'), '132000000')
+    await shot('desktop-download-' + lang)
+    await set({ update: { ...update, phase: 'ready' } })
+    await at('[data-update=install]').waitFor()
+    assert.equal(await page.locator('.update-progress').count(), 0)
+    assert.equal(await at('#update-options').evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true)
+    if (lang === 'en') await english('#update-options')
+    await shot('desktop-ready-' + lang)
+    assert.deepEqual(await calls('updateAction'), [])
+    await at('[data-update=install]').click()
+    assert.deepEqual(await calls('updateAction'), [['updateAction', 'install']])
     await close()
   }
   console.log('PASS the bar holds every offer at once at the smallest size')
