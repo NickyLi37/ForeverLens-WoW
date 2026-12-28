@@ -63,6 +63,7 @@ import {
   draw,
   frame,
   tooltip,
+  makeBadgeLayout,
   makeCamera,
   projection,
   deathTimeline,
@@ -160,6 +161,7 @@ export function Battle({
   const maps = useMemo(() => mapOptions(f), [f])
   const [floorId, setFloor] = useState(maps.selected?.id || 0)
   const [precise, setPrecise] = useState(false)
+  const badges = useMemo(makeBadgeLayout, [f, camera, precise])
   const level = maps.available.find((m) => m.id === floorId && m.src)
   const levelImage = level?.src
   const [loaded, load] = useState<FloorLayer>()
@@ -326,6 +328,7 @@ export function Battle({
     marks.current = draw(canvas.current!, {
       t,
       f,
+      badges,
       roster: r,
       names,
       trails,
@@ -362,6 +365,7 @@ export function Battle({
     t,
     f,
     r,
+    badges,
     names,
     trails,
     focus,

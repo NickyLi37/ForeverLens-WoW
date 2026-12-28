@@ -9,6 +9,7 @@ import {
   exactLabel,
   flags,
   frame,
+  makeBadgeLayout,
   makeCamera,
   project,
   projection,
@@ -38,7 +39,7 @@ import {
   type Unit,
 } from '../src/measure.ts'
 import { guides, type Mechanic } from '../src/guidebook.ts'
-import type { Fight, Sample } from '../src/model.ts'
+import type { Actor, Fight, Sample } from '../src/model.ts'
 import { parseLog } from '../src/parser.ts'
 import { raidLog } from './fixture.ts'
 import { replayTotals } from '../src/scene.ts'
@@ -53,6 +54,84 @@ const sample = (t: number, x: number, y: number, hp = 100): Sample => ({
   facing: 0,
 })
 const demo = () => parseLog(raidLog(), 'demo.txt').fights[0]
+const badge = (i: number, t: number, x: number, y: number, scale = 1, pan = 0) => {
+  const kind = i ? 'player' : 'boss'
+  const a: Actor = { id: String(i), name: '', kind, samples: [] }
+  const s = sample(t, -y, -x)
+  const anchor = { x: x * scale + pan, y: y * scale }
+  return { ...anchor, anchor, a, s, radius: i ? 10 : 19 }
+}
+type Badge = ReturnType<typeof badge>
+const pixels = (a: Badge, b: Badge) => Math.hypot(a.x - b.x, a.y - b.y)
+const positions = (marks: Badge[]) => marks.map(({ x, y }) => [x, y])
+
+test('站位回放：微小采样变化不会把密集职业图标重新洗牌，原始位置和首领不受影响', () => {
+  for (const scale of [2, 35]) {
+    const arrange = makeBadgeLayout()
+    let prev: Badge[] = []
+    for (let frame = 0; frame <= 60; frame++) {
+      const t = frame / 30
+      const marks = [badge(0, t, 0, 0, scale)]
+      for (let i = 1; i <= 22; i++) {
+        const angle = i * 2.4 + t * 3
+        marks.push(badge(i, t, 1 + Math.sin(angle) * 0.02, Math.cos(angle) * 0.02, scale))
+      }
+      // The roster order can change as units appear. Track identity, not array index.
+      if (frame % 2) marks.push(...marks.splice(1, 4))
+      const samples = marks.map((m) => [{ ...m.s }, { ...m.anchor }])
+      arrange(marks, t, scale)
+      assert.deepEqual(marks.map((m) => [m.s, m.anchor]), samples)
+      assert.deepEqual(positions(marks.slice(0, 1)), [[0, 0]])
+      for (const m of marks) {
+        const before = prev.find((p) => p.a.id === m.a.id)
+        if (before) assert.ok(pixels(m, before) < 2, 'a tiny move must not swap badges')
+        for (const b of marks) if (b !== m) assert.ok(pixels(m, b) >= m.radius + b.radius)
+      }
+      prev = marks
+    }
+  }
+})
+
+test('站位回放：静止叠点、同帧重绘和拖动镜头不产生漂移，过期坐标再次采到也不跳', () => {
+  const arrange = makeBadgeLayout()
+  const pile = (t: number, pan: number) => {
+    const marks = Array.from({ length: 40 }, (_, i) => badge(i, t, 0, 0, 2, pan))
+    for (const m of marks) m.s.t = t < 6 ? 0 : 6
+    arrange(marks, t, 2)
+    return marks
+  }
+  const start = pile(0, 0)
+  for (const a of start)
+    for (const b of start) if (a !== b) assert.ok(pixels(a, b) >= a.radius + b.radius)
+  const panned = positions(start).map(([x, y]) => [x + 80, y])
+  assert.deepEqual(positions(pile(0, 80)), panned)
+  for (let i = 1; i <= 200; i++) assert.deepEqual(positions(pile(i / 30, 80)), panned)
+})
+
+test('站位回放：相向穿行后图标各自归位，跳转、真实站位和换镜头不会沿用旧偏移', () => {
+  const arrange = makeBadgeLayout()
+  let prev: Badge[] = []
+  for (let i = 0; i <= 150; i++) {
+    const t = i / 30
+    const x = Math.min(80, i * 2 - 60)
+    const marks = [badge(1, t, x, 0), badge(2, t, -x, 0)]
+    arrange(marks, t, 1)
+    assert.ok(pixels(marks[0], marks[1]) >= 20)
+    if (prev.length) for (let n = 0; n < 2; n++) assert.ok(pixels(marks[n], prev[n]) < 9)
+    prev = marks
+  }
+  assert.deepEqual(positions(prev), [[80, 0], [-80, 0]])
+  for (const [time, scale, dots] of [[4, 2, 0], [12, 2, 0], [5.1, 8, 0], [5.1, 2, 1]]) {
+    const group = [badge(1, 5, 0, 0), badge(2, 5, 0, 0)]
+    arrange(group, 5, 2)
+    assert.ok(pixels(group[0], group[1]) >= 20)
+    if (dots) arrange([], 5, 2)
+    const next = [badge(1, time, 1, 0, scale)]
+    arrange(next, time, scale)
+    assert.deepEqual(positions(next), [[scale, 0]])
+  }
+})
+
 test('回放侧栏统计在整场、精确时间戳和反复拖动后均与原事件一致', () => {
   const f = demo(),
     calc = replayTotals(f)

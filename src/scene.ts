@@ -263,6 +263,7 @@ type View = {
   t: number
   f: Fight
   roster: Roster
+  badges: ReturnType<typeof makeBadgeLayout>
   trails: boolean
   names: boolean
   focus: string
@@ -343,6 +344,107 @@ export function unitsAt(
   }
   return units
 }
+
+type Badge = Pick<Marker, 'a' | 's' | 'anchor' | 'x' | 'y' | 'radius'>
+
+/** One layout per replay camera. Only the badge can move, never its sampled position. */
+export function makeBadgeLayout() {
+  const previous = new Map<string, Badge>()
+  let last = -Infinity
+  let lastScale = 1
+  return (markers: Badge[], t: number, scale: number) => {
+    const elapsed = t - last
+    const zoom = Math.abs(Math.log(scale / lastScale))
+    last = t
+    lastScale = scale
+    // Seeking, changing scale abruptly or switching to dots starts a fresh layout.
+    if (elapsed < 0 || elapsed > 1 || zoom > Math.LN2 || !markers.length) previous.clear()
+    let settled = !zoom && previous.size === markers.length
+    const decay = Math.exp(-6 * elapsed - 2 * zoom)
+    const mobility = markers.map((m) => {
+      const p = previous.get(m.a.id)
+      if (!p) {
+        settled = false
+        return 8
+      }
+      // Transfer the screen offset, not the screen position. Panning and tracking
+      // translate the group together without affecting the collision response.
+      const yards = Math.hypot(m.s.x - p.s.x, m.s.y - p.s.y)
+      const travel = scale * yards
+      if (travel || p.radius !== m.radius) settled = false
+      const dx = p.x - p.anchor.x
+      const dy = p.y - p.anchor.y
+      const distance = Math.hypot(dx, dy)
+      if (travel >= 100 || yards > 38) return 8
+      // A badge caught behind a group should not get dragged farther and farther
+      // from its anchor. Above one icon width, pull harder and yield less.
+      const stretch = Math.max(0, distance / 32 - 1)
+      if (distance) {
+        const crowded = markers.some(
+          (b) =>
+            b !== m &&
+            (m.anchor.x - b.anchor.x) ** 2 + (m.anchor.y - b.anchor.y) ** 2 <
+              (m.radius + b.radius + 6) ** 2,
+        )
+        // A stationary stack must stay still. Once clear, ease the badge back to its dot.
+        if (!crowded && elapsed) settled = false
+        const pull = travel * (1 + stretch) + (crowded ? 0 : 75 * elapsed)
+        const keep =
+          !crowded && elapsed && distance < 0.1 ? 0 : Math.max(1 - pull / distance - 2 * zoom, decay)
+        m.x = m.anchor.x + dx * keep
+        m.y = m.anchor.y + dy * keep
+      }
+      // Let a moving or newly visible unit yield to a stationary neighbour.
+      return (1 + Math.min(7, travel * 0.75)) / (1 + stretch * stretch)
+    })
+    if (settled) return
+
+    const fresh = !previous.size
+    for (let pass = 0; pass < (fresh ? 32 : 16); pass++) {
+      let moved = false
+      for (let i = 0; i < markers.length; i++) {
+        const a = markers[i]
+        for (let j = 0; j < i; j++) {
+          const b = markers[j]
+          let dx = a.x - b.x,
+            dy = a.y - b.y
+          const min = a.radius + b.radius + 6
+          const d2 = dx * dx + dy * dy
+          if (d2 >= (min - 0.01) ** 2) continue
+          if (!d2) {
+            dx = Math.sin(i * 2.4)
+            dy = Math.cos(i * 2.4)
+          }
+          const d = Math.sqrt(d2) || 1
+          const u = (min - d) / d
+          let x = dx * u,
+            y = dy * u
+          // When the real tracks cross head-on, slide past instead of pinning the
+          // badges on the wrong sides of one another. Break a perfect tie consistently.
+          const rx = a.anchor.x - b.anchor.x
+          const ry = a.anchor.y - b.anchor.y
+          if (!pass && !fresh && dx * rx + dy * ry < 0) {
+            const turn = Math.sign(dx * ry - dy * rx) || 1
+            const motion = Math.max(0, mobility[i] + mobility[j] - 2)
+            const slip = turn * Math.min(0.24, (2 * motion) / min)
+            x -= dy * slip
+            y += dx * slip
+          }
+          const part = b.a.kind === 'boss' ? 1 : mobility[i] / (mobility[i] + mobility[j])
+          a.x += x * part
+          a.y += y * part
+          b.x -= x * (1 - part)
+          b.y -= y * (1 - part)
+          moved = true
+        }
+      }
+      if (!moved) break
+    }
+    previous.clear()
+    for (const m of markers) previous.set(m.a.id, m)
+  }
+}
+
 const glyphPaths = new Map<string, Path2D>()
 /** Which candidate place each ruler and ring label took on a canvas in the last frame. */
 const settled = new WeakMap<HTMLCanvasElement, Map<string, number>>()
@@ -375,7 +477,10 @@ export function draw(c: HTMLCanvasElement, view: View) {
   )
   const exact = view.precision || scale < 1.4
   const markers: Marker[] = []
-  if (!bounds || !w || !h) return markers
+  if (!bounds || !w || !h) {
+    view.badges([], t, scale)
+    return markers
+  }
   const arc = (x: number, y: number, radius: number, portion = 1) => {
     ctx.beginPath()
     ctx.arc(x, y, radius, -Math.PI / 2, tau * portion - Math.PI / 2)
@@ -659,28 +764,7 @@ export function draw(c: HTMLCanvasElement, view: View) {
   }
   // Only separate the badges. Dots and thin leaders keep the recorded positions visible.
   markers.sort((a, b) => b.radius - a.radius)
-  for (let pass = 0; pass < (exact ? 0 : 8); pass++)
-    for (let i = 0; i < markers.length; i++) {
-      const a = markers[i]
-      for (let j = 0; j < i; j++) {
-        const b = markers[j]
-        let dx = a.x - b.x,
-          dy = a.y - b.y
-        if (!dx && !dy) {
-          dx = Math.sin(i * 2.4)
-          dy = Math.cos(i * 2.4)
-        }
-        const d = Math.hypot(dx, dy),
-          min = a.radius + b.radius + 6
-        if (d >= min) continue
-        const u = (min - d) / d
-        const part = b.a.kind === 'boss' ? 1 : 0.55
-        a.x += dx * u * part
-        a.y += dy * u * part
-        b.x -= dx * u * (1 - part)
-        b.y -= dy * u * (1 - part)
-      }
-    }
+  view.badges(exact ? [] : markers, t, scale)
   const byId = new Map(markers.map((m) => [m.a.id, m]))
   const casts = r.spells.filter(
     (e) =>

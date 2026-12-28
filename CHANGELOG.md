@@ -7,6 +7,7 @@
 - In **Events**, select the recipient and choose **All gains** to include potions, talents, set bonuses and mana from teammates or totems. This clears the other filters. Search by item, set, talent or effect. For Litany of Light, use `1317006` for the talent or `#1317007` for the exact log event.
 - All seven mana classes get a breakdown of effective mana, overflow, regeneration buffs, fixed mana per 5 seconds and cost reductions. A shared proc names a set only if the opening gear identifies it uniquely. Missing proc records and uncertain estimates stay separate from totals.
 - The cast timeline includes periodic gains. The curve can show small gains. Fully wasted procs retain their time and overflow. CSV exports and local answers use the same recorded amounts.
+- Replay keeps crowded class icons in a stable order as the group moves, including at the zoom limits. Exact positions, rulers and range rings still use the recorded coordinates.
 
 **In-game addon**
 
@@ -17,6 +18,7 @@
 - 在「事件查找」选择目标成员，从「增益」点「查看全部回蓝」即可清除其他条件，查看药水、天赋、套装、队友和图腾的回蓝。查圣光连祷可输入天赋编号 `1317006`，精确匹配日志事件可输入 `#1317007`。
 - 七个用蓝职业都能分开查看有效回蓝、溢出、回复增益、固定每 5 秒回蓝与节省法力。坚贞 3 件的固定回复与 4 件的刹那洞见分别列出。多个套装共用触发时，仅在开战装备可唯一确认时标注套装。未见触发的机制和理论值单独显示。
 - 施法时间线补齐周期回蓝，蓝量曲线可显示小额回蓝。完全溢出也保留次数与时间，导出 CSV 和本地问答同步使用日志实收。
+- 修复站位回放中密集职业图标在大视距下反复跳位的问题。人群散开时图标逐渐归位。真实站位、测距和范围圈沿用日志坐标。
 
 **游戏内插件**
 
