@@ -225,15 +225,15 @@ export function Finder({
         {(query.kind === 'mana' || query.kind === 'buff') && (
           <div className="find-mana">
             <span>{!f.mana
-              ? en ? 'Reimport the original log for mana details.' : '旧战报没有回蓝明细，请重新导入原始日志。'
+              ? en ? 'Reimport the original log for mana details.' : '这份旧战报缺少回蓝明细，请重新导入原始战斗日志。'
               : query.kind === 'buff'
-              ? en ? 'Potions and mana procs are recorded as mana gains.' : '药水、套装和天赋的直接回蓝记在「回蓝明细」里。'
-              : en ? 'Search by name or related ID. Use # for the exact log ID.' : '可搜名称或关联编号。加 # 精确匹配日志编号。'}</span>
+              ? en ? 'Potions and mana procs are recorded as mana gains.' : '大蓝、符文、套装和天赋的直接回蓝记在「回蓝明细」里，不在增益页。'
+              : en ? 'Search by name or related ID. Use # for the exact log ID.' : '支持搜药水/套装/天赋名或关联编号；加 # 精确匹配日志原始编号（如 #1317007）。'}</span>
             {totals && <strong>{en ? 'Effective mana ' : '有效回蓝 '}{fmt(totals.amount)}
               {en ? ' · Overflow ' : ' · 溢出 '}{fmt(totals.waste)}</strong>}
             {f.mana && (beneficiary || query.kind === 'buff') && (
               <button className="more" onClick={() => update(receivedMana(beneficiary), true)}
-                title={en ? 'Clear other filters and include all sources' : '清除其他条件，包含队友提供的回蓝'}>
+                title={en ? 'Clear other filters and include all sources' : '清空其他筛选条件，汇总该成员全部回蓝（含队友与图腾提供）'}>
                 {beneficiary
                   ? <>{en ? 'All gains for ' : '查看全部回蓝 · '}<span data-raw="name">{r.name(beneficiary)}</span></>
                   : en ? 'All mana gains' : '查看全部回蓝'}

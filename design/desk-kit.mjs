@@ -336,7 +336,7 @@ export const fightFooter = (events) => row({ gap: 16, minHeight: 24 }, [
   row({ gap: 6 }, [icon('hard-drive', 14, 'faint'), t('示例团本.txt', 12, 'muted')]),
   t(events + ' 条事件', 12, 'muted'),
   grow(),
-  t('ForeverLens v1.5.2', 12, 'muted'),
+  t('ForeverLens v1.5.3', 12, 'muted'),
   out('打开发布页'),
   out('反馈问题'),
 ])

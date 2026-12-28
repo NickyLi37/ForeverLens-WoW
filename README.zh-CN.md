@@ -8,11 +8,11 @@
 
 进本自动开战斗日志。打完直接在游戏里看什么时候开始减员、谁先倒、倒前吃了哪些技能，顺手把简明攻略发到队里。想回放当时的站位或对比几次尝试，再用桌面端或离线网页打开同一份日志。所有记录都留在自己电脑上。
 
-[**下载 Windows 安装包**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Setup-1.5.2-x64.exe) · [游戏内插件](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Addon-1.5.2.zip) · [免安装离线网页版](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Offline-1.5.2.zip) · [1.5.2 与校验值](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.2) · [问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
+[**下载 Windows 安装包**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Setup-1.5.3-x64.exe) · [游戏内插件](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Addon-1.5.3.zip) · [免安装离线网页版](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Offline-1.5.3.zip) · [1.5.3 与校验值](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.3) · [问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**1.5.2 更新** · 七个用蓝职业都能按受益人追查回蓝。在「事件查找」里从「增益」点「查看全部回蓝」，即可一起查看药水、套装、天赋和队友提供的回蓝。施法时间线补齐周期回蓝，完全溢出的触发也保留。游戏内「我的回蓝」补充套装、饰品和药水记录。新增「敌人明细」双向查看首领和小怪的伤害与承伤，修复回放缩放后密集站位图标跳动。
+**1.5.3 更新** · 全面打磨 1.5.2 新增的双端中文界面与说明文案（贴合魔兽玩家日常习惯）：包含双向「敌人明细」（同时查谁转火了哪只怪、哪只怪在打人，支持逐只拆分与桌面导入插件）、全七个用蓝职业**回蓝分析**（「事件查找」新增「查看全部回蓝」一键汇总大蓝、套装、天赋与队友回蓝，施法时间线补齐周期回蓝并保留完全溢出记录）、游戏内「我的回蓝」识别扩充，以及站位回放密集职业图标防抖修复。
 
-> **从 1.0.x 或 1.3.x 升级？** 插件包 `ForeverLens-Addon-1.5.2.zip` 现已整合主插件 `ForeverLens` 以及两个原生按需加载子插件 `ForeverLens_Journal`（首领攻略与掉落图鉴）、`ForeverLens_BiS`（BiS 配装与推荐天赋），默认全部启用并已标注兼容下个补丁 1.60.2（`16002`）。退游戏后替换旧目录即可，保留 `WTF` 个人设置。Windows 桌面端从旧版升级时，先手动装一次 1.5.2，之后就能直接用顶栏的「桌面端更新」。
+> **从 1.0.x 或 1.3.x 升级？** 插件包 `ForeverLens-Addon-1.5.3.zip` 现已整合主插件 `ForeverLens` 以及两个原生按需加载子插件 `ForeverLens_Journal`（首领攻略与掉落图鉴）、`ForeverLens_BiS`（BiS 配装与推荐天赋），默认全部启用并已标注兼容下个补丁 1.60.2（`16002`）。退游戏后替换旧目录即可，保留 `WTF` 个人设置。Windows 桌面端 1.5.1 / 1.5.2 用户可直接在顶栏「桌面端更新」升级，更早版本先手动装一次 1.5.3。
 
 ![主页界面：深穴、海加尔峰、奥妮克希亚的巢穴与五人地下城](docs/screenshots/home-zh.png)
 
@@ -22,16 +22,16 @@
 
 | 你想怎么用 | 下载哪个 | 说明 |
 | --- | --- | --- |
-| 只在游戏里自动记日志、看战报、回蓝、查攻略掉落和 BiS / 天赋 | [`ForeverLens-Addon-1.5.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Addon-1.5.2.zip) | 解压 `ForeverLens`、`ForeverLens_Journal`、`ForeverLens_BiS` 三个目录到 `_forever_\Interface\AddOns\`，不装桌面端也能单独用 |
-| 实时追踪日志 + 2D 站位回放 + 施法断疗 + 多把开荒对比复盘 | [`ForeverLens-Setup-1.5.2-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Setup-1.5.2-x64.exe) | Windows x64 桌面端，自带一键装插件与可选应用内更新。如果系统拦截未签名的安装包（智能应用控制），直接用下面的离线网页版，复盘功能完全一样，无需安装 |
-| 不想装软件，先试手感或偶尔拖旧日志看一眼 | [`ForeverLens-Offline-1.5.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Offline-1.5.2.zip) | 解压后用新版 Edge / Chrome 打开 `ForeverLens.html` |
+| 只在游戏里自动记日志、看战报、回蓝、查攻略掉落和 BiS / 天赋 | [`ForeverLens-Addon-1.5.3.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Addon-1.5.3.zip) | 解压 `ForeverLens`、`ForeverLens_Journal`、`ForeverLens_BiS` 三个目录到 `_forever_\Interface\AddOns\`，不装桌面端也能单独用 |
+| 实时追踪日志 + 2D 站位回放 + 施法断疗 + 多把开荒对比复盘 | [`ForeverLens-Setup-1.5.3-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Setup-1.5.3-x64.exe) | Windows x64 桌面端，自带一键装插件与可选应用内更新。如果系统拦截未签名的安装包（智能应用控制），直接用下面的离线网页版，复盘功能完全一样，无需安装 |
+| 不想装软件，先试手感或偶尔拖旧日志看一眼 | [`ForeverLens-Offline-1.5.3.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Offline-1.5.3.zip) | 解压后用新版 Edge / Chrome 打开 `ForeverLens.html` |
 
 > Windows 安装包随附的插件与单独下载的插件包完全一致。从旧版升级时，把旧插件目录换成新版三个目录即可，个人设置留在 `WTF` 里不会丢。
 
 ## 安装与上手
 
 1. **安装桌面端（可选）**
-   去 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.2)下载 `ForeverLens-Setup-1.5.2-x64.exe`（或[从源码构建](#windows)）。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前建议对照 `SHA256SUMS` 核对校验值。
+   去 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.3)下载 `ForeverLens-Setup-1.5.3-x64.exe`（或[从源码构建](#windows)）。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前建议对照 `SHA256SUMS` 核对校验值。
 2. **安装游戏内插件**
    先退出游戏，在桌面端「设置」里一键安装或更新插件（旧目录会先备份到 `_forever_\Interface\`）。手动安装时，先移走 `AddOns` 里的旧目录，再把压缩包里的 `ForeverLens`、`ForeverLens_Journal`、`ForeverLens_BiS` 三个目录并列解压到 `_forever_\Interface\AddOns\`。保留 `WTF` 里的个人设置。
 3. **打开「高级战斗日志」**
@@ -59,7 +59,7 @@
 - **战后速览卡**：首领战结束后在屏幕右侧弹出结果与最先阵亡名单；未击杀时常驻直到关掉或下次开怪，击杀后 15 秒自动收起，点一下直达完整战报。
 - **战斗列表**（`/fl home`）：整页按晚整理，自动匹配首领和小怪 3D 头像；当晚每个首领的所有尝试排成一行且跨 `/reload` 保留，点任意一格即可查看集中减员起点。
 - **我的回蓝**（`/fl mana`）：并入战报页签，自动记录自己每场首领战的药水、符文、套装触发和增益；客户端允许读蓝量时画出蓝量曲线与最低蓝量，隐藏蓝量时改列次数、时间点和理论回蓝（重载或下线后清除）。想在游戏里对比全队，可在桌面端点「复制到插件」再粘贴到 `/fl mana team`。
-- 在 **敌人明细**（`/fl enemies`）切换「团队 → 敌人」与「敌人 → 团队」。点选首领或小怪，查看游戏提供的成员和技能构成。游戏只提供攻击者名称时，同名承伤来源合计显示。
+- **敌人明细**（`/fl enemies`）：在「团队 → 敌人」与「敌人 → 团队」间一键切换，点选首领或小怪即可查看成员与技能构成；客户端能区分单只时支持逐只查对敌伤害，承伤来源按同名合并，也可从桌面端复制单只双向明细并用 `/fl enemies import` 粘贴回游戏查看。
 - **首领攻略**（`/fl guide`）：全面校对全部 23 个团本首领与五人本攻略，分坦克、输出、治疗写清要点，开怪前可复制一句话攻略或一键发到小队、团队频道。
 - **掉落图鉴**（`/fl loot`）：查 267 个首领与 29 个副本的小怪、稀有、宝箱掉落（共 2,038 件物品），附基于最新公开拾取样本估算的每杀掉率；支持搜名字、Shift 点击背包物品反查，悬停看原生属性，Shift 点击掉落行直接发链接到聊天框。
 - **BiS 配装**（`/fl bis`）：九职业 28 套 P1 毕业装与获取路线，脱战后直接在自己角色身上 3D 试穿整套，支持拖动旋转、滚轮缩放及普通/战斗待机切换。
@@ -109,12 +109,11 @@
 
 选好副本和首领后，先看整场团队秒伤曲线和阵亡标记（打在敌方护盾上的伤害也会计入输出），点进队员还能看技能构成、目标分布（查转火很顺手）、装等、天赋、附魔和套装件数。每次未击杀都会写明首领最低血量（多首领战写剩余数量），并标出最接近的一次。支持按角色名、姓氏或全名搜索（兼容无限服「名-姓」格式）。点曲线或施法记录直接跳到那一秒回放，点阵亡标记会从 6 秒前开始播放并自动跟随该队员，扎堆阵亡则合并为一个带数字的标记方便选人。
 
-- 在 **战斗总览 → 敌人明细** 点「小怪」，点合计行看全部小怪，或按名称、NPC 编号缩小范围。选中某一类，展开下拉框按首次交战时间选一只。切换方向，展开成员看技能，也可以展开技能看谁打了它、它打了谁。点时间跳回放，选中单只后还可打开对应的伤害事件。
-- 想在游戏中查看同一只的双向数据，点「复制到插件」，脱战后输入 `/fl enemies import`，粘贴并按回车。默认匿名，导入页和游戏战报各自独立。详见[统计口径](docs/DATA.md#怪物承伤)。
-- **施法时间线**：按时间横向列出任意成员或首领的每次施法，读条、取消、被打断与过量治疗一目了然。切到「断疗排查」，找出队友血量低于 70% 且连续 3 秒没有队友施放治疗的时段（两项阈值均可修改），点「以阵亡结束」按阵亡时间从早到晚定位致命断疗，对照当时各治疗在给谁读条，点一下从前 2 秒开始回放。
-- 在 **补给与回蓝 → 回蓝** 选择成员，展开药水、符文、天赋或套装来源，核对每次实收和溢出。勾选「小额回蓝」可在曲线上查看小额触发。增益覆盖、开战装备每 5 秒回蓝和节省法力单列。
-- 在 **事件查找** 看「增益」时，点「查看全部回蓝」即可按受益人查找，包含队友提供的回蓝。可以输入 `特效法力药水`、`坚贞四件套` 或天赋编号 `1317006`。加 `#` 精确匹配日志编号，例如 `#1317007`。详见[回蓝统计口径](docs/DATA.md#团队回蓝)。
-- **站位回放 → 真实站位**：默认显示姓名或编号，人群密集时自动用引线连到原始坐标，超过 5 秒未更新坐标时也会直接提示。
+- **敌人明细（双向查伤）**：在「战斗总览 → 敌人明细」按首领、小怪筛选，或搜名称与 NPC 编号，点顶部合计行可看同类/全部汇总，也能展开下拉框按首次交战时间选中单只怪物。一键切换「团队 → 敌人」与「敌人 → 团队」，展开成员或技能可直跳对应伤害事件和站位回放；点「复制到插件」并在游戏内脱战输入 `/fl enemies import` 即可把精准的单只双向数据带回游戏里看（默认不含姓名，与游戏统计独立，口径见[统计口径](docs/DATA.md#敌人明细)）。
+- **施法时间线**：按时间横向列出任意成员或首领的每次施法，补齐周期回蓝，读条、取消、被打断与过量治疗一目了然。切到「断疗排查」，找出队友血量低于 70% 且连续 3 秒没有队友施放治疗的时段（两项阈值均可修改），点「以阵亡结束」按阵亡时间从早到晚定位致命断疗，对照当时各治疗在给谁读条，点一下从前 2 秒开始回放。
+- **补给与回蓝 → 回蓝**：覆盖全部七个用蓝职业。点选成员展开药水、符文、天赋或套装来源，即可逐笔核对实收与溢出；勾选「小额回蓝」可在曲线上标出不足上限 3% 的小额触发；增益覆盖、开战装备 5 回、未触发机制与省蓝效果各自单列，绝不混入实收。
+- **事件查找（回蓝专项）**：在「增益」里查自己时点「查看全部回蓝」，会自动清空冲突条件并把队友、图腾、大蓝、套装和天赋回蓝一起列出；支持直接搜 `特效法力药水`、`坚贞四件套` 或天赋编号 `1317006`，加 `#`（如 `#1317007`）精确匹配日志原始编号（详见[回蓝统计口径](docs/DATA.md#团队回蓝)）。
+- **站位回放与真实站位**：修复密集抱团及最远/最近视距下职业图标反复跳位的问题；「真实站位」默认显示姓名或编号并用引线连到脚下原始坐标，超过 5 秒未收到新坐标时也会直接提示。
 
 ![战斗总览：深穴首领列表、团队曲线与伤害明细](docs/screenshots/overview-zh.png)
 

@@ -1,32 +1,46 @@
 # Changelog · 更新记录
 
-## 1.5.2 · 2026-12-28 · Enemy breakdowns, mana and replay / 敌人明细、回蓝与回放
+## 1.5.3 · 2026-12-28 · Chinese UI & documentation copy polish / 中文界面与文档文案润色
+
+**In-game addon, desktop app & docs**
+
+- Polished Chinese UI labels, tooltips, empty states, and local Q&A responses added in 1.5.2 across **Enemies** (`/fl enemies` and `/fl enemies import`), **Supplies & mana → Mana**, **Events** mana lookup hints, and the mana curve toggle so wording matches native WoW player phrasing.
+- Rewrote the 1.5.2 sections of `README.zh-CN.md`, `CHANGELOG.md`, `docs/ADDON.md`, `docs/DATA.md`, and `docs/LISTING.md` for consistency and readability, and refreshed documentation screenshots to `v1.5.3`.
+- No behavior, data schema, or statistical calculation changes relative to 1.5.2.
+
+**游戏内插件、桌面端与文档**
+
+- 全面润色 1.5.2 新增的中文界面文案、按钮提示与本地问答话术：涵盖游戏内「敌人明细」与 `/fl enemies import` 桌面导入页、桌面端「敌人明细」、「回蓝」页精神 5 回与套装/天赋说明、「事件查找」回蓝引导提示，以及「小额回蓝」开关说明，去掉翻译腔、贴合魔兽玩家日常习惯。
+- 同步重写 `README.zh-CN.md`、`CHANGELOG.md`、`docs/ADDON.md`、`docs/DATA.md` 与 `docs/LISTING.md` 的 1.5.2 相关章节并刷新新版截图。
+- 统计口径与核心功能与 1.5.2 完全一致，无破坏性改动；Windows 1.5.1 / 1.5.2 用户可直接在「桌面端更新」中升级。
+
+## 1.5.2 · 2026-12-28 · Enemy breakdowns, mana and replay / 敌人明细、回蓝细拆与回放防抖
 
 **Desktop and offline viewer**
 
-- **Enemies** shows both sides of a fight. Filter bosses or adds, search by name or NPC ID, and select a group, a single spawn, or the filtered total. Expand players or abilities to check hits and jump to events or replay. This includes enemies the team never hit.
-- In **Events**, select the recipient and choose **All gains** to include potions, talents, set bonuses and mana from teammates or totems. This clears the other filters. Search by item, set, talent or effect. For Litany of Light, use `1317006` for the talent or `#1317007` for the exact log event.
-- All seven mana classes get a breakdown of effective mana, overflow, regeneration buffs, fixed mana per 5 seconds and cost reductions. A shared proc names a set only if the opening gear identifies it uniquely. Missing proc records and uncertain estimates stay separate from totals.
-- The cast timeline includes periodic gains. The curve can show small gains. Fully wasted procs retain their time and overflow. CSV exports and local answers use the same recorded amounts.
-- Replay keeps crowded class icons in a stable order as the group moves, including at the zoom limits. Exact positions, rulers and range rings still use the recorded coordinates.
+- **Enemies** shows both sides of a fight: filter bosses or adds, search by name or NPC ID, and inspect a group, a single spawn (ordered by first contact), or the filtered total. Expand players or abilities to check hits and jump straight to events or replay—even for adds the team never hit.
+- In **Events**, select a recipient and click **All gains** from the buff filter to clear conflicting filters and pull together potions, runes, talents, set procs, and mana from teammates or totems. Search by item, set, talent, or effect name/ID (for Litany of Light, search `1317006` for the talent or `#1317007` for the exact log event).
+- Full mana breakdown across all seven mana classes—separating effective mana, overflow, regen buffs, fixed MP5, and cost-reduction mechanics. Shared procs (like Sudden Insight) only name a set when opening gear identifies it uniquely; unobserved procs and theoretical estimates stay separate from logged totals.
+- **Cast timeline** now includes periodic mana ticks, the mana curve adds a **Small gains** toggle, fully wasted procs retain their count and timestamps, and CSV exports and local Q&A use the same recorded figures.
+- Fixed crowded class icons jittering in **Replay** at both zoom limits; icons ease back to their recorded coordinates as the group spreads, while Exact positions, rulers, and range rings always use raw coordinates.
 
 **In-game addon**
 
-- Open **Enemies** with `/fl enemies` or from Damage or Taken. Switch directions and inspect the players and abilities the game recorded. Separate spawns when the meter distinguishes them. Attackers with the same name share one incoming total. For an exact selection from the log, use **Copy to addon** and paste after combat with `/fl enemies import`.
-- My mana recognises more set bonuses, trinkets, class effects and consumables when the client exposes them. Buff windows respect normal duration and refreshes. Corrected the mana range for Lily Root. Update all three addon folders together.
+- Open **Enemies** with `/fl enemies` (or **View by enemy** from Damage / Taken) to switch directions and inspect attackers, victims, or abilities. Separate individual spawns when the game meter distinguishes them; incoming damage combines attackers by name. To inspect both directions for a specific spawn in game, click **Copy to addon** on desktop and paste after combat via `/fl enemies import`.
+- **My mana** recognizes more set bonuses, trinkets, class effects, and consumables when exposed by the client, caps estimated buff windows by normal duration and refreshes, and fixes the mana range for Lily Root. Update all three addon folders together.
 
 **桌面端与离线网页**
 
-- 「敌人明细」双向查看团队打了谁、谁打了团队。支持首领和小怪筛选、名称或 NPC 编号搜索、同种合计、逐只查看及筛选结果合计。展开成员或技能可追到事件和回放，未被团队攻击过的小怪也能查。
-- 在「事件查找」选择目标成员，从「增益」点「查看全部回蓝」即可清除其他条件，查看药水、天赋、套装、队友和图腾的回蓝。查圣光连祷可输入天赋编号 `1317006`，精确匹配日志事件可输入 `#1317007`。
-- 七个用蓝职业都能分开查看有效回蓝、溢出、回复增益、固定每 5 秒回蓝与节省法力。坚贞 3 件的固定回复与 4 件的刹那洞见分别列出。多个套装共用触发时，仅在开战装备可唯一确认时标注套装。未见触发的机制和理论值单独显示。
-- 施法时间线补齐周期回蓝，蓝量曲线可显示小额回蓝。完全溢出也保留次数与时间，导出 CSV 和本地问答同步使用日志实收。
-- 修复站位回放中密集职业图标在大视距下反复跳位的问题。人群散开时图标逐渐归位。真实站位、测距和范围圈沿用日志坐标。
+- **「敌人明细」双向查伤**：支持在「团队 → 敌人」与「敌人 → 团队」间一键切换，同时看清谁在转火哪只怪、哪只怪在打人；可筛选首领/小怪、搜名称或 NPC 编号，支持同类合并、按首次交战时间逐只拆分及筛选结果合计。展开成员或技能可直跳伤害事件和站位回放，连全场没人碰过的远程或召唤小怪也能查到它打了谁。
+- **「事件查找」一键查全回蓝**：在「增益」里查自己时若只看得到蓝龙和洞察，选定目标成员后点「查看全部回蓝」即可自动清空冲突条件，把大蓝、符文、套装、天赋以及队友和图腾给的回蓝汇总列出。支持直接搜物品、套装、天赋或关联编号（如输 `1317006` 查圣光连祷，加 `#` 如 `#1317007` 精确匹配日志原始编号）。
+- **七个用蓝职业回蓝细拆**：牧师、圣骑士、德鲁伊、法师、萨满、猎人、术士均分开展示有效回蓝、溢出、回蓝增益、固定 5 回与省蓝机制。坚贞 3 件的固定 +8 五回与 4 件「刹那洞见」分别列出；多套装共用触发时，仅在开战装备快照能唯一确认时才标套装名；已点天赋或已穿装备但整场未触发的机制、以及精神回蓝理论区间均单列，绝不混入实收。
+- **施法时间线与蓝量曲线补齐**：施法时间线补全周期回蓝（每跳清晰可见），蓝量曲线新增「小额回蓝」开关；满蓝完全溢出的触发照常保留次数与时间点，CSV 导出与本地问答统一采用日志实收口径。
+- **修复站位回放拉远视距图标抖动**：人群扎堆抱团或在最远/最近视距播放时，职业图标不再来回互推跳位；人群散开后图标平滑回落到脚下坐标。真实站位模式、测距尺和范围圈继续严格沿用日志原始坐标。
 
 **游戏内插件**
 
-- 在「伤害」「承伤」点「按敌人查看」，或输入 `/fl enemies` 切换方向，按成员或技能查看。游戏能区分同种敌人时可逐只看对敌伤害，承伤来源同名合计。需要查指定个体的双向明细时，在桌面端点「复制到插件」，脱战后输入 `/fl enemies import` 粘贴。
-- 「我的回蓝」补充客户端可见的套装、饰品、职业效果和消耗品，按持续时间和刷新限制增益时段，修正百合根的回蓝范围。请一起更新三个插件目录。
+- **「敌人明细」升级为双向查看**：在「伤害」「承伤」页点「按敌人查看」或直接敲 `/fl enemies`，可在「团队 → 敌人」和「敌人 → 团队」间切换，并按成员或技能拆看。客户端能区分同种小怪时可逐只查看对敌伤害，承伤来源按同名合并；想在游戏里查某一只怪的精准双向明细，在桌面端选中后点「复制到插件」，脱战敲 `/fl enemies import` 粘贴即可。
+- **「我的回蓝」识别扩充与修正**：补充客户端可见的套装、饰品、职业效果和消耗品，开战装备 5 回与战中实见触发分列；按正常持续时间与刷新限制增益覆盖窗口，修正百合根的回蓝区间（900–1,500）。升级时请将三个插件目录一并替换。
 
 ## 1.5.1 · 2026-12-28 · Redesigned addon, cast timelines, mana replay, desktop updates & guide audit / 新版插件、施法断疗、回蓝分析、桌面端更新与攻略掉率校对
 

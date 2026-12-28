@@ -10,16 +10,16 @@ const asked = /回[蓝藍](?![药藥])|法力(?:回复|回復|恢复|恢復|返[
 export function manaAnswer(f: Fight, r: Roster, q: Query, question: string, selected: Actor[], events: LogEvent[], en: boolean) {
   if (!asked.test(question)) return ''
   const text = (zh: string, us: string) => en ? us : zh
-  if (!f.mana) return text('这份战报没有回蓝明细，请重新导入原始日志。', 'Reimport the original log for mana details.')
+  if (!f.mana) return text('这份旧战报缺少回蓝明细，请重新导入原始战斗日志。', 'Reimport the original log for mana details.')
   if (q.kind && !['all', 'mana'].includes(q.kind))
-    return text('当前事件类型不含回蓝。请选择「回蓝明细」，查自己的增益时也可以点「查看全部回蓝」。',
+    return text('当前筛选的事件类型不含回蓝。请切到「回蓝明细」，或在「增益」里直接点「查看全部回蓝」。',
       'This event type excludes mana gains. Choose Mana gains, or use All gains from the buff filter.')
   let recipients = selected
   if (q.dst) recipients = selected.filter((a) => a.id === q.dst)
   else if (q.src && !q.who && !q.credit) recipients = []
   if (!recipients.length && !q.src && !q.dst && /我的|我这场|我這場|\bmy\b/i.test(question)) {
     recipients = r.team.filter((a) => a.id === f.recorder)
-    if (!recipients.length) return text('本场无法确定记录者，请选择目标成员。', 'No recorder was identified. Select a recipient.')
+    if (!recipients.length) return text('本场无法确定记录者，请先在上方选择目标成员。', 'No recorder was identified. Select a recipient.')
   }
   const one = recipients.length === 1 ? recipients[0] : undefined
   const allowed = new Set(recipients.map((a) => a.id))
@@ -41,13 +41,13 @@ export function manaAnswer(f: Fight, r: Roster, q: Query, question: string, sele
     fmt(n) + text(' 次 · 有效回蓝 ', ' events · Effective mana ') + fmt(gain) + text(' · 溢出 ', ' · Overflow ') + fmt(lost)
   const scope = one ? r.name(one.id) : text('当前筛选', 'Current selection')
   const lines = [scope + ' · ' + clock(q.from ?? 0, true) + '–' + clock(q.to ?? f.duration, true),
-    count ? totals(count, amount, waste) : text('未见匹配的回蓝事件。', 'No matching mana gains.')]
+    count ? totals(count, amount, waste) : text('当前筛选条件下没有匹配的回蓝记录。', 'No matching mana gains.')]
   for (const [id, s] of [...groups].sort((a, b) => b[1].amount - a[1].amount)) {
     const name = manaName({ id, name: '' }, one)
     lines.push(clock(s.first, true) + '  ' + name + (name === '#' + id ? '' : ' #' + id) + ' · ' +
       totals(s.count, s.amount, s.waste) + (s.ticks ? text(' · 周期 ', ' · Ticks ') + s.ticks : ''))
   }
-  if (q.src) lines.push(text('已限定来源。查看全部回蓝可包含其他成员提供的效果。',
+  if (q.src) lines.push(text('当前限定了来源；点「查看全部回蓝」可把队友和图腾给的回蓝一起算进来。',
     'The source is filtered. All gains also includes effects from other players.'))
   // A whole-fight absence or a buff duration cannot be stated for a narrowed event list.
   const full = !q.src && !q.credit && !q.spell && !q.free && !q.mode && !q.amount &&
@@ -64,6 +64,6 @@ export function manaAnswer(f: Fight, r: Roster, q: Query, question: string, sele
         lines.push(evidenceName(m) + ' · ' + evidenceStatus(m))
     }
   }
-  if (!one) lines.push(text('选一名目标成员，可核对套装、天赋和回蓝增益。', 'Select a recipient to check sets, talents and mana buffs.'))
+  if (!one) lines.push(text('选中具体某名成员后，可同时核对他的套装、天赋与回蓝增益。', 'Select a recipient to check sets, talents and mana buffs.'))
   return lines.join('\n')
 }

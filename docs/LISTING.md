@@ -1,6 +1,6 @@
-# ForeverLens 无限战纪 1.5.2 上架文案
+# ForeverLens 无限战纪 1.5.3 上架文案
 
-以下文案对应正式发布包 `ForeverLens-Addon-1.5.2.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
+以下文案对应正式发布包 `ForeverLens-Addon-1.5.3.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
 
 ## English
 
@@ -22,7 +22,7 @@ After a pull
 - Glance card: the result and the first deaths beside your screen after a boss. After a wipe it stays until you close it or pull again.
 - Fight list (/fl home): every boss of the evening with all attempts side by side, still there after a /reload.
 - My mana (/fl mana): your own potions, runes, set procs and buffs per boss fight. Where the client lets addons read mana, you also see the curve, the lowest point and how much came back.
-- Use /fl enemies to see who hit a boss or add and who took its damage. Switch between players and abilities when the game provides both.
+- Enemies (/fl enemies): switch between Team → Enemies and Enemies → Team to check who hit a boss or add and who took its damage, by player or ability. Import an exact spawn from the desktop app via /fl enemies import.
 - Team import (/fl mana team): paste one fight from the desktop app or the offline viewer to compare the group's mana gains in game.
 
 Before you pull
@@ -46,13 +46,12 @@ Type /fl demo outside combat to explore with built-in sample data.
 
 ### Changelog
 
-ForeverLens 1.5.2
-- Switch between damage to and from each enemy. The meter combines attackers with matching names. Use /fl enemies import to inspect a specific spawn copied from the desktop app.
-- My mana now shows more set bonuses, trinkets and consumables. Check fixed mana per 5 seconds separately from visible procs.
-- Corrects the mana range for Lily Root and limits buff durations when an end event is missing. Hidden mana amounts stay unknown.
-- Update all three addon folders together. The optional desktop app can show effective mana and overflow from a combat log.
+ForeverLens 1.5.3
+- Polished Chinese UI labels, tooltips, and import prompts across Enemies (/fl enemies and /fl enemies import) and My mana.
+- Includes all 1.5.2 updates: bidirectional Enemies breakdown (Team → Enemies and Enemies → Team by player or ability, spawn splitting when distinguished by the game meter, and desktop import via /fl enemies import), broader My mana recognition (sets, trinkets, class effects, consumables, separate opening-gear MP5), fixed Lily Root mana range (900–1,500), and capped buff windows when an end event is missing.
+- Update all three addon folders together.
 
-Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.5.2.zip, already tagged for patch 1.60.2 (Interface 16002). The ZIP now includes the core ForeverLens folder plus two native LoadOnDemand sub-addons (ForeverLens_Journal for guides & loot, and ForeverLens_BiS for 3D BiS & talents), all enabled by default. They load only when you open their pages. If you never want them, untick them in WoW's AddOns list. Replace your old ForeverLens folder and keep your WTF settings intact.
+Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.5.3.zip, already tagged for patch 1.60.2 (Interface 16002). The ZIP now includes the core ForeverLens folder plus two native LoadOnDemand sub-addons (ForeverLens_Journal for guides & loot, and ForeverLens_BiS for 3D BiS & talents), all enabled by default. They load only when you open their pages. If you never want them, untick them in WoW's AddOns list. Replace your old ForeverLens folder and keep your WTF settings intact.
 
 New since 1.0.0
 - Redesigned UI and reports: cleaner sidebar navigation, lead-with-what-mattered overview, compact single-table view for 5-man groups, missed key interrupt flags, detailed pre-death hit/heal bars, and fight results that survive /reload.
@@ -108,7 +107,7 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 - 战后速览卡：首领战结束后在屏幕右侧弹出结果和最先阵亡的人。未击杀时一直留着，直到关掉或下一次开怪。
 - 战斗列表（/fl home）：今晚每个首领的所有尝试并排放在一起，/reload 后还在。
 - 我的回蓝（/fl mana）：每场首领战自动记录自己的药水、符文、套装触发和增益；客户端允许读取蓝量时，还能看蓝量曲线、最低蓝量和法力回升总计。
-- 输入 /fl enemies 打开敌人明细，选中首领或小怪，查看谁打了它、它打了谁和对应的技能。
+- 敌人明细（/fl enemies）：在「团队 → 敌人」和「敌人 → 团队」间一键切换，查清谁转火了首领或小怪、哪只怪在打人以及对应技能；也可用 /fl enemies import 导入桌面端选中的单只怪物双向明细。
 - 团队导入（/fl mana team）：粘贴桌面端或离线网页的单场回蓝汇总，在游戏里对比全队的有效回蓝和溢出。
 
 开打前
@@ -132,13 +131,12 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 
 ### 版本更新
 
-无限战纪 1.5.2
-- 新增双向敌人明细。游戏只给出攻击者名字时按同名合计。要查某一只的双向数据，可在桌面端复制，脱战后在 /fl enemies import 粘贴。
-- 我的回蓝补充套装、饰品和消耗品。开战时装备每 5 秒回蓝与战斗中实际看到的触发分开显示。
-- 修正百合根的回蓝范围，增益缺少结束记录时按正常持续时间限制覆盖。客户端隐藏的数值保留未知。
-- 请一并更新三个插件目录。需要逐笔查看有效回蓝和溢出时，可把战斗日志导入桌面端。
+无限战纪 1.5.3
+- 全面润色敌人明细与桌面导入页的中文按钮、提示与引导文案，更贴合魔兽玩家日常习惯；统计口径与核心功能和 1.5.2 一致。
+- 同步包含 1.5.2 全部特性：敌人明细双向查看（/fl enemies，支持成员/技能拆看、逐只查看及 /fl enemies import 桌面导入）、「我的回蓝」补充更多套装/饰品/职业效果与消耗品识别（开战装备 5 回与战中实见触发分列）、修正百合根回蓝区间（900–1,500）及缺结束事件的增益时段限制。
+- 升级时请将三个插件目录一并覆盖；如需逐笔核对全部七个用蓝职业的有效回蓝和溢出，把战斗日志拖进配套桌面端或离线网页即可。
 
-从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.5.2.zip，并提前标注兼容下个补丁 1.60.2（16002）。压缩包现包含主插件 ForeverLens 及两个 WoW 原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal（首领攻略与掉落图鉴）、ForeverLens_BiS（3D BiS 试穿与推荐天赋），默认全部启用；两个子插件打开对应页面时才加载，用不到就在插件列表取消勾选。退游戏后解压覆盖原 ForeverLens 文件夹即可，WTF 设置完全保留。
+从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.5.3.zip，并提前标注兼容下个补丁 1.60.2（16002）。压缩包现包含主插件 ForeverLens 及两个 WoW 原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal（首领攻略与掉落图鉴）、ForeverLens_BiS（3D BiS 试穿与推荐天赋），默认全部启用；两个子插件打开对应页面时才加载，用不到就在插件列表取消勾选。退游戏后解压覆盖原 ForeverLens 文件夹即可，WTF 设置完全保留。
 
 相比 1.0.0 的核心升级
 - 全新战报与界面：重做侧栏与概览页，未击杀时先看减员经过，五人本自动合并为单表；新增关键读条漏断标示、阵亡前每击血条变化，首领胜负跨 /reload 保留，且队友退组后不再丢名字。
@@ -192,7 +190,7 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 - 戰後速覽卡：首領戰結束後在畫面右側顯示結果與最先陣亡的人。未擊殺時會留著，直到關閉或下一次開怪。
 - 戰鬥列表（/fl home）：今晚每個首領的所有嘗試並排顯示，/reload 後仍在。
 - 我的回藍（/fl mana）：每場首領戰中自己的藥水、符文、套裝觸發與增益。用戶端允許讀取法力時，還能看曲線、最低法力與法力回升總計。
-- 輸入 /fl enemies 開啟敵人明細，選取首領或小怪，查看誰打了牠、牠打了誰及技能組成。同名攻擊者合計顯示，單一個體的雙向資料可從桌面版複製，脫戰後在 /fl enemies import 貼上。
+- 敵人明細（/fl enemies）：在「團隊 → 敵人」與「敵人 → 團隊」間切換，看清誰轉火了首領或小怪、哪隻怪在打人與對應技能；同名攻擊者合併顯示，想查單隻怪物的雙向資料可從桌面版複製，脫戰後敲 /fl enemies import 貼上。
 - 團隊匯入（/fl mana team）：貼上桌面版或離線網頁的單場回藍統計，在遊戲裡比較全隊的有效回藍與溢出。小地圖按鈕可用 /fl icon on 恢復。
 - 畢業配裝（/fl bis）：九職業 28 套第一階段裝備與取得路線。脫離戰鬥後直接在自己角色上 3D 試穿整套，支援拖曳旋轉、滾輪縮放與一般／戰鬥待機切換。
 - 推薦天賦（/fl talents）：並排顯示三棵完整天賦樹的 PvE 與 PvP 51 點配置，滑鼠移上可看各級效果與前置條件，按箭頭可逐步檢視配點順序。

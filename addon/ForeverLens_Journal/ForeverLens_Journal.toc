@@ -22,7 +22,7 @@
 ## Notes-ptBR: Guias de chefes, saque e chances para o ForeverLens. Carrega ao abrir a janela ou entrar em uma instância. Desmarque se você usa só os relatórios e o registro.
 ## Notes-ruRU: Тактики боссов, добыча и шансы для ForeverLens. Загружается при открытии окна и входе в подземелье или рейд. Снимите галочку, если нужны только отчёты и журнал боя.
 ## Author: ForeverLens contributors
-## Version: 1.5.2
+## Version: 1.5.3
 ## Dependencies: ForeverLens
 ## LoadOnDemand: 1
 ## IconTexture: Interface\AddOns\ForeverLens\Mark

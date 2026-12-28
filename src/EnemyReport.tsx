@@ -25,7 +25,7 @@ function TimeLink({ time, seek, follow, children }: {
   time: number; seek: Seek; follow?: Actor; children?: ReactNode
 }) {
   return <button className="rs-time" onClick={() => seek(Math.max(0, time - 2), follow?.samples.length ? follow.id : undefined, follow?.kind === 'enemy')}
-    title={language() ? 'Replay from two seconds earlier' : '从此前两秒开始回放'}>
+    title={language() ? 'Replay from two seconds earlier' : '从前 2 秒开始回放'}>
     <Play />{children}{clock(time, true)}
   </button>
 }
@@ -74,7 +74,7 @@ function Breakdown({ f, r, demo, seek, find, target, direction, chart, spawns, p
       <span>{target.key === '@combined' ? (en ? target.ids.size + ' enemies' : target.ids.size + ' 个敌人') : role(f, target, en)}
         {target.npc && !target.name.endsWith(' · NPC ' + target.npc) && ' · NPC ' + target.npc}
       </span>
-      {spawns.length > 1 && <select className="enemy-pick" aria-label={en ? 'Select a spawn' : '选择怪物个体'}
+      {spawns.length > 1 && <select className="enemy-pick" aria-label={en ? 'Select a spawn' : '选择单只怪物'}
         value={unit?.id || ''} onChange={(e) => pick(e.target.value)}>
         <option value="">{en ? 'All ' + spawns.length + ' spawns' : '合计 ' + spawns.length + ' 只'}</option>
         {spawns.map((g) => <option key={g.key} value={g.key} data-raw>
@@ -96,7 +96,7 @@ function Breakdown({ f, r, demo, seek, find, target, direction, chart, spawns, p
       <span>{en ? 'Hits' : '命中次数'} <b>{fmt(taken ? target.incomingHits : target.hits)}</b></span>
     </div>
     <div className="enemy-actions">
-      <div className="enemy-switch" role="group" aria-label={en ? 'Group by' : '构成分组'}>
+      <div className="enemy-switch" role="group" aria-label={en ? 'Group by' : '分组方式'}>
         <button aria-pressed={!bySpell} onClick={() => groupBy(false)}>{member}</button>
         <button aria-pressed={bySpell} onClick={() => groupBy(true)}>{en ? 'Abilities' : '技能构成'}</button>
       </div>
@@ -112,7 +112,7 @@ function Breakdown({ f, r, demo, seek, find, target, direction, chart, spawns, p
       {payload ? <>
         <KeepNames {...names} en={en} />
         <button className="enemy-link" onClick={copy}
-          title={en ? 'Copy both directions for this selection' : '复制当前所选敌人的双向明细'}>
+          title={en ? 'Copy both directions for this selection' : '复制当前目标的双向伤害明细'}>
           <Copy />{en ? 'Copy to addon' : '复制到插件'}
         </button>
         {copied?.text === payload && <>
@@ -126,7 +126,7 @@ function Breakdown({ f, r, demo, seek, find, target, direction, chart, spawns, p
           {copied.manual && <textarea readOnly aria-label={en ? 'Enemy data for the addon' : '插件敌人明细'}
             value={payload} onFocus={(e) => e.currentTarget.select()} onClick={(e) => e.currentTarget.select()} />}
         </>}
-      </> : <span>{en ? 'Select fewer enemies to copy to the addon.' : '明细超出插件导入范围，请缩小选择。'}</span>}
+      </> : <span>{en ? 'Select fewer enemies to copy to the addon.' : '明细条目过多，超出插件导入上限，请缩小筛选范围。'}</span>}
     </div>
     {rows.length ? <>
       <div className="rs-grid rs-labels">
@@ -155,8 +155,8 @@ function Breakdown({ f, r, demo, seek, find, target, direction, chart, spawns, p
         </details>
       })}
     </> : <p className="enemy-note">{taken
-      ? en ? 'No hits on the team from this enemy.' : '没有记录到该敌人对团队的伤害。'
-      : en ? 'No hits on this enemy by the team.' : '没有记录到团队对该敌人的伤害。'}</p>}
+      ? en ? 'No hits on the team from this enemy.' : '本场未记录到该目标对团队造成的伤害。'
+      : en ? 'No hits on this enemy by the team.' : '本场未记录到团队对该目标造成的伤害。'}</p>}
   </section>
 }
 
@@ -282,14 +282,14 @@ export function EnemyReport({ f, r, demo, seek, find, initial, focus }: Props & 
             </button>)}
         </div>
         <p className="enemy-note">{taken
-          ? en ? 'Damage to players from identified enemies.' : '只计可归到敌人的团队承伤。'
-          : en ? 'Includes pet and shield damage. Excludes overkill.' : '含宠物和打盾伤害，已扣除过量伤害。'}
+          ? en ? 'Damage to players from identified enemies.' : '仅统计可归属敌人的团队承伤。'
+          : en ? 'Includes pet and shield damage. Excludes overkill.' : '含宠物与打盾伤害，已扣除过量伤害。'}
           {taken && grouped.other > 0 && <> {en ? 'Other sources excluded' : '其他来源另计'} {fmt(grouped.other)}</>}
         </p>
       </section>
       {target ? <Breakdown key={target.key + direction + bySpell} {...{ f, r, demo, seek, find, target, direction, spawns, pick, bySpell, groupBy }}
         chart={!combined && !taken && !individual && target.hits ? () => focus(target.key) : undefined} />
         : <p className="rs-empty">{en ? 'No matching enemies.' : '没有符合条件的敌人。'}</p>}
-    </div> : <p className="rs-empty">{en ? 'No enemy damage was recorded in this fight.' : '本场没有记录到团队与敌人之间的伤害。'}</p>}
+    </div> : <p className="rs-empty">{en ? 'No enemy damage was recorded in this fight.' : '本场未记录到团队与敌人之间的伤害。'}</p>}
   </div>
 }

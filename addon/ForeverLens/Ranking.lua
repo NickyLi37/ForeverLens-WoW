@@ -147,7 +147,7 @@ function ranking.create(parent)
     v.per = K.text(v, 390, 0, 46, 22, "", 12, "faint", "RIGHT")
     v.openEnemies = K.link(v, 135, 0, 22, T("按敌人查看","View by enemy"), viewEnemies)
     v.importEnemy = K.link(v, 234, 30, 22, T("桌面导入","Import"), function() F.show("enemyImport") end,
-        T("查看桌面端复制的敌人双向明细。","View both directions for an enemy copied from desktop."))
+        T("导入桌面端复制的敌人双向伤害明细。","View both directions for an enemy copied from desktop."))
     v.toEnemy = K.button(v, 0, 0, 136, 26, T("团队 → 敌人","Team → Enemies"), function()
         if ui.enemyTaken then mode(v, false, false) end
     end)
@@ -336,11 +336,11 @@ function ranking.render(v, s)
         mark(v.toTeam, ui.enemyTaken)
         v.canSplit = data.canSplit
         v.split.caption:SetText(ui.enemyTaken and T("同名合计","By name")
-            or not v.canSplit and T("游戏提供的合计","Client totals")
-            or ui.enemySplit and T("返回同类合计","Group by type") or T("逐只查看","Separate spawns"))
-        v.split.tip = ui.enemyTaken and T("游戏只提供攻击者名称，同名敌人合计显示。","The game only identifies attackers by name. Enemies sharing a name are combined.")
-            or not v.canSplit and T("游戏未提供可区分的同种个体。","The game did not distinguish individual spawns.")
-            or T("编号区分同种敌人，不表示出现先后。","Numbers distinguish spawns, not their order of appearance.")
+            or not v.canSplit and T("仅同类合计","Client totals")
+            or ui.enemySplit and T("合并同类","Group by type") or T("逐只查看","Separate spawns"))
+        v.split.tip = ui.enemyTaken and T("游戏统计只返回攻击者名称，同名怪物会合并显示。","The game only identifies attackers by name. Enemies sharing a name are combined.")
+            or not v.canSplit and T("游戏统计未区分同种怪物的单只数据。","The game did not distinguish individual spawns.")
+            or T("编号仅用于区分同种怪物，不代表刷怪先后。","Numbers distinguish spawns, not their order of appearance.")
         v.split:SetAlpha(v.canSplit and 1 or .8)
         K.ink(v.split.caption, v.canSplit and "accent" or "muted")
     end
@@ -376,7 +376,7 @@ function ranking.render(v, s)
             b.cells[2]:SetText(fmt(row.amount))
             b.cells[3]:SetText(rate and K.pace(row.rate) or "")
             b.tip = F.displayName(s, row) .. (row.npc and "  NPC "..row.npc or "") .. "\n" .. label .. "  " .. F.whole(row.amount)
-            if row.unknown then b.tip = b.tip.."\n"..T("游戏没有提供可核对的攻击者。","The game did not identify a reliable attacker.") end
+            if row.unknown then b.tip = b.tip.."\n"..T("游戏统计未标明明确的攻击者来源。","The game did not identify a reliable attacker.") end
         end
     end
     K.slide(v.thumb, ui.offset, visible, #rows)

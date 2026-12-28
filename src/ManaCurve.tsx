@@ -115,7 +115,7 @@ export function ManaCurve({ f, row, spell, seek }: { f: Fight; row: ManaMember; 
           {fmt(points.length)} {en ? 'samples' : '个采样点'}
         </span>
         {hidden > 0 && (
-          <label title={en ? 'Include gains smaller than 3% of maximum mana' : '包含不足蓝量上限 3% 的回蓝'}>
+          <label title={en ? 'Include gains smaller than 3% of maximum mana' : '勾选后同时标出单次不足蓝量上限 3% 的小额回蓝'}>
             <input type="checkbox" checked={all} onChange={(e) => showAll(e.target.checked)} />
             {(en ? 'Small gains' : '小额回蓝') + ' (' + fmt(hidden) + ')'}
           </label>

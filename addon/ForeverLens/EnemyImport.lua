@@ -77,9 +77,9 @@ end
 local page = {title=T("敌人明细 · 桌面导入","Enemies · Desktop import")}
 F.pages.enemyImport = page
 local function prompt(v)
-    local label = v.bad and T("明细不完整，请重新复制。","Invalid details. Copy again.")
+    local label = v.bad and T("粘贴内容不完整，请回桌面端重新复制。","Invalid details. Copy again.")
         or v.input:GetText() ~= "" and T("已粘贴，按回车导入","Pasted. Press Enter to import")
-        or T("粘贴敌人明细","Paste enemy details")
+        or T("在此粘贴敌人明细","Paste enemy details")
     K.say(v.box.caption, label, v.bad and "red" or "muted")
 end
 local function clear(v)
@@ -105,7 +105,7 @@ function page.create(parent)
     v.out = K.enemyCard(v, 24, false)
     v.taken = K.enemyCard(v, K.width-384, true)
     v.help = K.text(v, 70, 157, K.width-140, 66,
-        T("在桌面端的「敌人明细」选中一个敌人或一组敌人，点「复制到插件」。两侧分别显示对敌伤害和团队承伤。","On desktop, open Enemies, select a target or group and press Copy to addon. Both directions appear here."),
+        T("在桌面端「敌人明细」选中单只或同类目标，点「复制到插件」再粘贴到这里；左侧看团队输出，右侧看团队承伤。","On desktop, open Enemies, select a target or group and press Copy to addon. Both directions appear here."),
         14, "secondary", "CENTER", true)
     v.locked = K.text(v, 0, K.stage-30, K.width, 30, T("脱战后可以导入","Import after combat"), 12, "muted", "CENTER")
     local load = T("导入明细","Import details")

@@ -95,10 +95,10 @@ function Origin({ source, actor }: { source: ManaSource | RegenWindow; actor: Ac
     {detail && <div>{detail}</div>}
     {id === 1317007 && !talent && <div>{en
       ? 'Changing healing spells returns 5% or 10% of the new spell’s base mana cost. The rank is unknown here.'
-      : '交替施放不同的治疗法术，按等级返还本次基础法力消耗的 5% 或 10%。本场无法确认天赋等级。'}</div>}
+      : '交替施放不同治疗法术时，按天赋等级返还本次基础耗蓝的 5% 或 10%（本场缺天赋快照，无法确认等级）。'}</div>}
     {(id === 450554 || id === 27782) && !set && <div>{en
       ? 'Several sets share this effect. The opening gear does not identify a unique set.'
-      : '多套装备共用此效果，开战装备不足以确定具体套装。'}</div>}
+      : '多个套装共用该触发效果，开战装备快照不足以确认具体套装。'}</div>}
   </div>
 }
 
@@ -167,7 +167,7 @@ function BuffRow({ buff, r, actor, seek }: Shared & { buff: RegenWindow }) {
             </p>
           ))}
           {estimate && (
-            <p title={en ? 'From opening Spirit and casting vs idle bounds. Complete windows only, before caps.' : '按开战精神及施法、非施法两种状态推算。只算完整时段，未扣溢出。'}>
+            <p title={en ? 'From opening Spirit and casting vs idle bounds. Complete windows only, before caps.' : '按开战精神分别估算施法与非施法区间；仅统计完整时段，未扣除溢出。'}>
               <span>{manaTerms.potential[+en]}</span>
               <span>≈{[...new Set(estimate)].map(fmt).join('–')}</span>
             </p>
@@ -258,7 +258,7 @@ export function MemberMana({ f, r, row, spell, seek }: {
       <ManaCurve f={f} row={row} spell={spell} seek={seek} />
       {!sources.length && <p className="mana-note"><Info /><span>
         {en ? 'No explicit mana gains for this player. Buffs and equipment alone cannot establish a gain.'
-          : '这名成员没有明确的回蓝事件。仅凭增益或装备无法确认实收。'}
+          : '该成员本场没有明确的回蓝入账记录；仅靠增益或开战装备无法确认有效回蓝。'}
       </span></p>}
       {!!sources.length && (
         <table className="mana-sources">
@@ -305,9 +305,9 @@ export function MemberMana({ f, r, row, spell, seek }: {
           <h4>{en ? 'Other evidence · excluded from gains' : '其他机制 · 不计入有效回蓝'}</h4>
           {spirit && <p>
             {en ? 'Opening Spirit ' : '开战精神 '}<b>{spirit.spirit}</b>
-            {en ? ' · Estimated mana per 5 s from known effects, idle ' : ' · 按已知加成估算每 5 秒回蓝，非施法 '}
-            <b>{spirit.idle}</b>{en ? ', casting ' : '，施法中 '}
-            <b>{spirit.casting}</b>{' (' + spirit.pct + '%)'}
+            {en ? ' · Estimated mana per 5 s from known effects, idle ' : ' · 理论 5 回：非施法 '}
+            <b>{spirit.idle}</b>{en ? ', casting ' : ' / 施法中 '}
+            <b>{spirit.casting}</b>{en ? ' (' + spirit.pct + '%)' : '（保留 ' + spirit.pct + '%）'}
           </p>}
           {!!supporting.length && <ul>
             {supporting.map((entry, i) => <Mechanism key={i} entry={entry} actor={actor} seek={seek} />)}
@@ -325,11 +325,11 @@ export function MemberMana({ f, r, row, spell, seek }: {
             {!!buffs.length &&
               (en
                 ? 'Rises include other gains in the same time, and spending hides part of them. '
-                : '期间回升含同期的其他回复，耗蓝会抵消部分回升。')}
+                : '期间回升包含同期其他回蓝，施法耗蓝会抵消部分涨幅。')}
             {both && term('apart') + (en ? '. ' : '。')}
             {(!actor.gear || !actor.talents) && (en
               ? 'Opening gear or talents are missing. The log can still show gains without identifying the exact set or talent rank.'
-              : '缺少开战装备或天赋快照，可能无法确认具体套装或天赋等级。已记录的回蓝照常统计。')}
+              : '缺少开战装备或天赋快照时，无法确认具体套装或天赋等级，但日志里记录到的回蓝照常统计。')}
           </span>
         </p>
       )}
