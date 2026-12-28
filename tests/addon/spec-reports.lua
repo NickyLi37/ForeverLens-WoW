@@ -471,7 +471,7 @@ F.refresh(true);F.select(1)
 list=F.details(F.current,"EnemyDamageTaken",F.current.stats.EnemyDamageTaken.rows[1])
 assert(#list==2 and list[1].person=="A2" and list[2].person=="A3")
 
--- CASE Who hit the largest targets of a boss fight is read with the fight and outlives its segment
+-- CASE Who hit even the smallest targets of a boss fight is read with the fight and outlives its segment
 setup()
 Zone,InstanceID="raid",2981
 Enum.DamageMeterType.EnemyDamageTaken=10
@@ -490,32 +490,32 @@ local name="月蚀女祭司"
 start(name);advance(90)
 session(1,name,90,20);foes(1,5)
 finish(name,0);advance(8)
-assert(asked[10]==3 and asked[8]==20)
--- Another read of the same numbers asks for nothing again.
+assert(asked[10]==5 and asked[8]==20)
+-- Complete enemy and avoidable breakdowns are cached across reads.
 F.refresh(true)
-assert(asked[10]==3 and asked[8]==20)
+assert(asked[10]==5 and asked[8]==20)
 -- One more hit, one more question.
 Data[1][8].combatSources[1].totalAmount=Data[1][8].combatSources[1].totalAmount+5
 F.refresh(true)
-assert(asked[10]==3 and asked[8]==21)
--- The client has moved on. The three largest still say who hit them, and so do the avoidable hits.
+assert(asked[10]==5 and asked[8]==21)
+-- The client has moved on. Even the smallest targets still say who hit them, and so do the avoidable hits.
 Sessions,Data[1],Details[1]={},nil,nil
 session(2,"Trash",30,5);foes(2,3)
 F.refresh(true)
-assert(asked[10]==3 and #F.history==2)
+assert(asked[10]==5 and #F.history==2)
 F.select(2)
 local s=F.current
 assert(s.name==name)
 local enemies=s.stats.EnemyDamageTaken.rows
-for i=1,3 do assert(F.details(s,"EnemyDamageTaken",enemies[i])[1].name=="Test1") end
-assert(#F.details(s,"EnemyDamageTaken",enemies[4])==0)
+for i=1,5 do assert(F.details(s,"EnemyDamageTaken",enemies[i])[1].name=="Test1") end
+assert(asked[7]>=20 and #F.details(s,"DamageTaken",s.stats.DamageTaken.rows[20])==2)
 local list=F.hazards(s)
 assert(#list==3 and list[1].people==20 and list[3].name=="其他" and list[3].amount==5)
 -- A fight on the way is read when somebody looks at it.
 F.select(1)
-assert(asked[10]==3)
+assert(asked[10]==5)
 F.open("EnemyDamageTaken")
-assert(asked[10]==4)
+assert(asked[10]==6)
 
 -- CASE What could be avoided is told by ability, with the members it hit and what no ability accounts for
 setup()
@@ -1204,3 +1204,174 @@ pull(4,function(row) Recaps[row.deathRecapID]={} end)
 assert(heads()=="时间 成员 - - | - - -",heads())
 pull(5,function() Data[5][9].combatSources={} end)
 assert(heads()=="- - - - | - - -",heads())
+
+-- CASE Enemy view distinguishes adds by NPC and stable GUID, remembers the group and sums just one dimension
+setup()
+Enum.DamageMeterType.EnemyDamageTaken=10
+session(1,"Boss",100,3)
+local sources={}
+Data[1][10]={combatSources=sources,totalAmount=1760}
+Details[1][10]={}
+local function add(name,npc,suffix,value,member,spell)
+    local id="Creature-0-1-2-3-"..npc.."-"..suffix
+    sources[#sources+1]={name=name, sourceGUID=id, sourceCreatureID=npc, totalAmount=value}
+    Details[1][10][id]={combatSpells={{spellID=spell,totalAmount=value,combatSpellDetails={unitName=member,amount=value}}}}
+end
+add("Boss",92,"0A",1000,"Test1",511)
+add("Guard",90,"02",240,"Test2",133)
+add("Guard",90,"01",120,"Test2",116)
+add("Guard",91,"01",400,"Test1",133)
+F.refresh(true)
+local s=F.current
+local data,units=F.enemyView(s),F.enemyView(s,false,true)
+assert(data.total==1760 and #data.rows==3 and #units.rows==4 and units.canSplit)
+local g=data.rows[3]
+assert(g.npc==90 and g.label=="Guard · NPC 90 ×2" and g.amount==360)
+assert(units.rows[3].label=="Guard · NPC 90 #2" and units.rows[4].label=="Guard · NPC 90 #1")
+assert(not sources[2].label and s.people==3)
+local members,byUnit,both=F.enemyParts(s,g,false)
+assert(byUnit and both and #members.rows==1 and members.sum==360 and members.rows[1].mine)
+local skills=F.enemyParts(s,g,true)
+assert(skills.sum==360 and #skills.rows==2 and skills.rows[1].amount==240 and skills.rows[2].amount==120)
+F.open("DamageDone")
+local v=F.sections.Ranking.frame
+assert(v.openEnemies.shown)
+click(v.openEnemies)
+assert(F.tab=="EnemyDamageTaken" and v.split.shown and v.canSplit and not F.ui.enemyTaken)
+click(v.rows[3]); click(v.split)
+assert(v.count==4 and v.selectedEnemy.label=="Guard · NPC 90 #2")
+click(v.rows[4]);click(v.toTeam);click(v.toEnemy)
+assert(F.ui.enemySplit and v.selectedEnemy==units.rows[4])
+click(v.split)
+assert(v.selectedEnemy==g and v.rows[3].chosen.shown)
+click(v.detail.skills)
+assert(v.detail.rows[1].total.text=="240" and v.detail.rows[2].total.text=="120")
+click(v.detail.members)
+assert(v.detail.rows[1].total.text=="360" and not v.detail.rows[2].shown)
+F.db.hideNames=true;F.draw()
+assert(v.detail.rows[1].name.text==F.me and not v.detail.rows[1].tip:find("Test2"))
+click(v.toTeam)
+assert(not v.canSplit and F.ui.enemyTaken and v.rows[1].name.text=="未归属来源")
+tab("DamageTaken")
+assert(v.openEnemies.shown)
+click(v.openEnemies)
+assert(F.tab=="EnemyDamageTaken" and F.ui.enemyTaken)
+tab("HealingDone")
+assert(not v.openEnemies.shown and not v.toEnemy.shown and not v.split.shown and not v.detail.skills.shown)
+
+-- CASE Enemy view aggregates hostile names and conserves victims without inventing spawn identities
+setup()
+session(1,"Boss",45,3)
+Enum.DamageMeterType.EnemyDamageTaken=10
+Data[1][10]={combatSources={{name="Elite",sourceCreatureID=100,totalAmount=100}}}
+local function hit(id,name,n,part,flags)
+    local unit=flags or {isMob=true}
+    unit.unitName,unit.amount=name,part or n
+    return {spellID=id,totalAmount=n,combatSpellDetails=unit}
+end
+Details[1][7].A1.combatSpells={hit(1,"Elite",1000),hit(1,"Archer",1200,600),hit(1,"Test2",300),
+    hit(2,"Unknown player",100,nil,{unitClassFilename="MAGE"}),hit(1,"Cat",100,nil,{isPet=true}),
+    hit(1,SECRET,200),hit(2,"Wrong",100,105)}
+Details[1][7].A2.combatSpells={hit(1,"Elite",500),{spellID=0,totalAmount=1500,creatureName="Archer"}}
+Details[1][7].A3.combatSpells={hit(1,"Elite",2000)}
+F.refresh(true)
+local s=F.current
+local incoming=F.enemyView(s,true,true)
+assert(incoming.total==6000 and #incoming.rows==3 and not incoming.canSplit)
+local a,b,other=(unpack or table.unpack)(incoming.rows)
+assert(a.name=="Archer" and a.amount==2100 and b.name=="Elite" and b.amount==1500)
+assert(other.unknown and other.amount==2400)
+assert(a.members.rows[1].mine and a.members.rows[1].amount==1500 and a.abilities.rows[1].spell==0)
+assert(#b.members.rows==2 and #b.abilities.rows==1 and b.abilities.sum==1500)
+assert(other.members.sum==2400 and other.abilities.sum==1400 and other.abilities.rows[3].rest)
+F.open("EnemyDamageTaken")
+local v=F.sections.Ranking.frame
+assert(v.selectedEnemy.name=="Elite" and not v.canSplit)
+click(v.toTeam)
+assert(F.ui.enemyTaken and v.selectedEnemy==b and F.ui.selected==2)
+click(v.rows[1]); click(v.detail.skills)
+assert(v.detail.rows[1].name.text=="近战攻击" and v.detail.rows[1].total.text=="1,500")
+F.db.hideNames=true;click(v.detail.members)
+assert(v.detail.rows[1].name.text==F.me and v.detail.rows[2].name.text=="成员 1")
+Combat=true
+local calls=ApiCalls
+click(v.toEnemy);click(v.toTeam)
+assert(ApiCalls==calls and not v.canSplit)
+Combat=false
+
+-- CASE Enemy view keeps conflicting spawns from cancelling gaps in the same group
+setup()
+session(1,"Boss",45,3)
+Enum.DamageMeterType.EnemyDamageTaken=10
+local first,second="Creature-0-1-2-3-11-01","Creature-0-1-2-3-11-02"
+Data[1][10]={combatSources={{name="Guard",sourceGUID=first,totalAmount=100},{name="Guard",sourceGUID=second,totalAmount=100}}}
+local function detail(n,m)
+    return {combatSpells={{spellID=133,totalAmount=n,combatSpellDetails={unitName="Test2",amount=m}}}}
+end
+Details[1][10]={[first]=detail(130,70),[second]=detail(70,130)}
+local function strike(name)
+    return {spellID=133,totalAmount=1000,creatureName="Guard",combatSpellDetails={unitClassFilename="MAGE",unitName=name,amount=800}}
+end
+Details[1][7].A1.combatSpells={strike("Test1"),strike("Test3")}
+local s=F.snapshot({id=1,name="Boss"})
+local g=F.enemyView(s).rows[1]
+local members=F.enemyParts(s,g,false)
+local skills=F.enemyParts(s,g,true)
+assert(g.amount==200 and g.partial and members.sum==70 and skills.sum==70)
+assert(members.rows[2].rest and members.rows[2].amount==130 and skills.rows[2].rest and skills.rows[2].amount==130)
+local incoming=F.enemyView(s,true)
+assert(incoming.rows[1].name=="Guard" and incoming.rows[1].amount==800)
+
+-- CASE Enemy view does not query ambiguous creature IDs, lose partial amounts or latch a combat read
+setup()
+session(1,"Boss",30,2)
+Enum.DamageMeterType.EnemyDamageTaken=10
+Data[1][10]={combatSources={{name="Guard",sourceCreatureID=500,totalAmount=125},{name="Guard",sourceCreatureID=500,totalAmount=68}}}
+local s=F.snapshot({id=1,name="Boss"})
+local data=F.enemyView(s)
+assert(data.partial and not data.canSplit and #data.rows==1 and data.rows[1].amount==193)
+local calls=ApiCalls
+local list=F.enemyParts(s,data.rows[1])
+assert(#list.rows==0 and ApiCalls==calls)
+Combat=true
+local locked=F.enemyView(s,true)
+assert(not s.enemyIncoming and locked.rows[1].unknown and calls==ApiCalls)
+Combat=false
+Details[1][7].A1.combatSpells={{spellID=1,totalAmount=2000,creatureName="Shadow"}}
+assert(F.enemyView(s,true).rows[1].name=="Shadow")
+assert(s.enemyIncoming.rows[2].unknown and s.enemyIncoming.rows[2].amount==1000)
+
+-- CASE Enemy import reads both sides of one selected spawn separately, rejects unsafe or partial pastes and survives no meter
+setup()
+local text="FLE1,模拟首领,00:00:45,31,0;E,守卫 #2,70001,1,5400,500,780;N,2,2;P,1482,Hero,500,0;P,1485,Friend,0,780;S,75,自动射击,500,0;S,99009,猛击,0,780;END"
+local data=assert(F.parseEnemy(text))
+assert(data.out.amount==500 and data.taken.amount==780 and data.npc==70001 and data.units==1)
+assert(data.out.members.rows[1].class=="MAGE" and data.taken.abilities.rows[1].spell==99009)
+for _,bad in ipairs({SECRET,123,text..";END",text:sub(1,-4),text:gsub(",500,0;",",501,0;",1),text:gsub(",780;END",",781;END"),
+    text:gsub("Hero","|Hitem:123"),text:gsub("Hero",string.char(255)),text:gsub(";N,2,2",";N,3,2"),text:gsub("5400","32000"),
+    text:gsub("hero","bad"):gsub("Hero","a,b"),text:gsub("1482","-1"),text:gsub("00:00:45","25:00:00"),string.rep("a",33000)}) do
+    assert(not F.parseEnemy(bad))
+end
+SlashCmdList.FOREVERLENS("enemies import")
+local p=F.pages.enemyImport.frame
+assert(F.ui.view=="enemyImport" and p.help.shown and not p.out.shown and p.box.shown)
+local old=F.current
+p.input:SetText(text);p.input.scripts.OnEnterPressed()
+assert(F.current==old and p.data and p.data.target=="守卫 #2")
+assert(p.out.rows[1].name.text=="Hero" and p.taken.rows[1].name.text=="Friend" and p.input:GetText()=="")
+click(p.taken.skills)
+assert(p.taken.rows[1].name.text=="猛击" and p.out.rows[1].name.text=="Hero")
+F.db.hideNames=true;F.draw()
+assert(p.out.rows[1].name.text=="成员 1" and not p.out.rows[1].tip:find("Hero"))
+local kept=p.data
+p.input:SetText("FLE1,broken");click(p.load)
+assert(p.data==kept and p.bad and p.input:GetText()=="")
+Combat=true;F.draw()
+assert(not F.parseEnemy(text) and not p.box.shown and p.locked.shown and p.data==kept)
+Combat=false;F.draw();click(p.remove)
+assert(p.help.shown and not p.data and not p.out.shown and p.out.snapshot==nil)
+p.input:SetText((text:gsub(",31,0;",",31,1;"):gsub("70001,1","70001,10")))
+click(p.load)
+assert(p.data.units==10 and p.data.demo and words(p.title):find("×10",1,true))
+click(p.back)
+assert(F.ui.view=="report" and F.current==old)

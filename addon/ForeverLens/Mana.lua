@@ -50,6 +50,8 @@ local function legible(text)
     for _,shape in ipairs(shapes) do text = text:gsub(shape," ") end
     return not text:find("[\128-\255]")
 end
+-- Both desktop paste formats use the same input bounds and character rules.
+F.transfer = {classes=classes, integer=integer, valid=valid, legible=legible}
 -- FLM1 is delimited text. Reject markup, malformed counts and partial
 -- pastes before changing a visible report. Never evaluate clipboard text.
 -- Returns the report, or nil and what is wrong with the paste.

@@ -22,7 +22,7 @@ After a pull
 - Glance card: the result and the first deaths beside your screen after a boss. After a wipe it stays until you close it or pull again.
 - Fight list (/fl home): every boss of the evening with all attempts side by side, still there after a /reload.
 - My mana (/fl mana): your own potions, runes, set procs and buffs per boss fight. Where the client lets addons read mana, you also see the curve, the lowest point and how much came back.
-- Enemy damage taken (/fl enemies): damage per boss and add, with the attackers or abilities the game meter offers.
+- Use /fl enemies to see who hit a boss or add and who took its damage. Switch between players and abilities when the game provides both.
 - Team import (/fl mana team): paste one fight from the desktop app or the offline viewer to compare the group's mana gains in game.
 
 Before you pull
@@ -47,6 +47,7 @@ Type /fl demo outside combat to explore with built-in sample data.
 ### Changelog
 
 ForeverLens 1.5.2
+- Switch between damage to and from each enemy. The meter combines attackers with matching names. Use /fl enemies import to inspect a specific spawn copied from the desktop app.
 - My mana now shows more set bonuses, trinkets and consumables. Check fixed mana per 5 seconds separately from visible procs.
 - Corrects the mana range for Lily Root and limits buff durations when an end event is missing. Hidden mana amounts stay unknown.
 - Update all three addon folders together. The optional desktop app can show effective mana and overflow from a combat log.
@@ -107,7 +108,7 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 - 战后速览卡：首领战结束后在屏幕右侧弹出结果和最先阵亡的人。未击杀时一直留着，直到关掉或下一次开怪。
 - 战斗列表（/fl home）：今晚每个首领的所有尝试并排放在一起，/reload 后还在。
 - 我的回蓝（/fl mana）：每场首领战自动记录自己的药水、符文、套装触发和增益；客户端允许读取蓝量时，还能看蓝量曲线、最低蓝量和法力回升总计。
-- 怪物承伤（/fl enemies）：首领和小怪各自吃了多少伤害，以及游戏统计提供的攻击者或技能。
+- 输入 /fl enemies 打开敌人明细，选中首领或小怪，查看谁打了它、它打了谁和对应的技能。
 - 团队导入（/fl mana team）：粘贴桌面端或离线网页的单场回蓝汇总，在游戏里对比全队的有效回蓝和溢出。
 
 开打前
@@ -132,6 +133,7 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 ### 版本更新
 
 无限战纪 1.5.2
+- 新增双向敌人明细。游戏只给出攻击者名字时按同名合计。要查某一只的双向数据，可在桌面端复制，脱战后在 /fl enemies import 粘贴。
 - 我的回蓝补充套装、饰品和消耗品。开战时装备每 5 秒回蓝与战斗中实际看到的触发分开显示。
 - 修正百合根的回蓝范围，增益缺少结束记录时按正常持续时间限制覆盖。客户端隐藏的数值保留未知。
 - 请一并更新三个插件目录。需要逐笔查看有效回蓝和溢出时，可把战斗日志导入桌面端。
@@ -190,7 +192,7 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 - 戰後速覽卡：首領戰結束後在畫面右側顯示結果與最先陣亡的人。未擊殺時會留著，直到關閉或下一次開怪。
 - 戰鬥列表（/fl home）：今晚每個首領的所有嘗試並排顯示，/reload 後仍在。
 - 我的回藍（/fl mana）：每場首領戰中自己的藥水、符文、套裝觸發與增益。用戶端允許讀取法力時，還能看曲線、最低法力與法力回升總計。
-- 怪物承傷（/fl enemies）：首領與小怪各自受到的傷害，以及遊戲統計提供的攻擊者或技能。
+- 輸入 /fl enemies 開啟敵人明細，選取首領或小怪，查看誰打了牠、牠打了誰及技能組成。同名攻擊者合計顯示，單一個體的雙向資料可從桌面版複製，脫戰後在 /fl enemies import 貼上。
 - 團隊匯入（/fl mana team）：貼上桌面版或離線網頁的單場回藍統計，在遊戲裡比較全隊的有效回藍與溢出。小地圖按鈕可用 /fl icon on 恢復。
 - 畢業配裝（/fl bis）：九職業 28 套第一階段裝備與取得路線。脫離戰鬥後直接在自己角色上 3D 試穿整套，支援拖曳旋轉、滾輪縮放與一般／戰鬥待機切換。
 - 推薦天賦（/fl talents）：並排顯示三棵完整天賦樹的 PvE 與 PvP 51 點配置，滑鼠移上可看各級效果與前置條件，按箭頭可逐步檢視配點順序。

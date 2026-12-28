@@ -1,3 +1,4 @@
+import { field } from './addonTransfer.ts'
 import { fightName, type Roster } from './analysis.ts'
 import { picture, spellIcon, spellPicture } from './art.ts'
 import { spansFor } from './auras.ts'
@@ -426,8 +427,6 @@ export function manaTable(r: Roster, report: ManaReport) {
 
 // One fight, explicit user paste, no unit IDs, raw log lines, paths or Lua.
 // The addon accepts only this bounded, versioned data format. No truncation.
-const field = (s: string) => [...s.replace(/[;,|\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim()]
-  .slice(0, 60).join('') || '—'
 export function manaTransfer(f: Fight, r: Roster, report: ManaReport, demo = false) {
   // FLM1 represents only logged sources and buff windows.
   const members = report.members.filter((row) => row.sources.length || row.buffs.length)

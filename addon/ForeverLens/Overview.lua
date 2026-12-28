@@ -73,7 +73,7 @@ local function members(c, s, y, shown, offset, ranked)
 end
 -- Where the damage went: the three enemies that took most of it, with their share.
 local function enemies(c, s, y)
-    local data, total = s.stats.EnemyDamageTaken, K.total(s, "EnemyDamageTaken")
+    local data, total = F.enemyView(s), K.total(s, "EnemyDamageTaken")
     local rows = data.rows
     local at, tall = begin(c, y, F.metric.EnemyDamageTaken.label, {{{total and fmt(total) or "—", "muted"}}},
         #rows > 0 and "" or T("游戏未提供这场的怪物承伤。","No enemy damage data for this fight."))
@@ -86,7 +86,7 @@ local function enemies(c, s, y)
             K.put(b, c.v, c.x, at+(i-1)*20)
             K.paintFact(b, s, row, fmt(row.amount), total and K.percent(row.amount/total) or "")
             if boss and row.name == s.name then b.icon:Face(boss) end
-            b.tip = row.name .. "\n" .. F.metric.EnemyDamageTaken.label .. "  " .. F.whole(row.amount)
+            b.tip = F.displayName(s, row) .. "\n" .. F.metric.EnemyDamageTaken.label .. "  " .. F.whole(row.amount)
         end
     end
     return at+(tall > 0 and tall or 20*math.min(#c.rows, #rows))
@@ -324,7 +324,7 @@ function kill.render(v, s, alarms)
     members(v.damage, s, 0, damageRows, ui.overviewOffset, true)
     K.slide(v.thumb, ui.overviewOffset, damageRows, #rows)
 
-    local shields, foes = s.stats.Absorbs, #s.stats.EnemyDamageTaken.rows
+    local shields, foes = s.stats.Absorbs, #F.enemyView(s).rows
     local healing, absorbs = {4, math.min(14, #s.stats.HealingDone.rows)}, {2, math.min(6, #shields.rows)}
     -- Who absorbed nothing needs no heading that says so.
     local shielded = #shields.rows > 0

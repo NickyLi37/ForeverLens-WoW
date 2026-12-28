@@ -20,7 +20,7 @@ const tabs: [Exclude<Section, 'mana'>, string, string][] = [
   ['damage', '伤害输出', 'Damage'],
   ['heal', '治疗', 'Healing'],
   ['taken', '承受伤害', 'Damage taken'],
-  ['enemies', '怪物承伤', 'Enemies'],
+  ['enemies', '敌人明细', 'Enemies'],
   ['casts', '施法时间线', 'Casts'],
   ['interrupt', '打断', 'Interrupts'],
   ['dispel', '驱散', 'Dispels'],

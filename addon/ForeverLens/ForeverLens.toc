@@ -29,6 +29,7 @@ Catalog.lua
 ManaGear.lua
 Directory.lua
 Meter.lua
+Enemies.lua
 Review.lua
 Pulls.lua
 Sessions.lua
@@ -51,6 +52,7 @@ Ranking.lua
 PersonalMana.lua
 MyMana.lua
 Mana.lua
+EnemyImport.lua
 Actions.lua
 Deaths.lua
 Glance.lua

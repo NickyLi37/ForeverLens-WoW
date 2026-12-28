@@ -204,7 +204,7 @@ local function lines(typed)
     return out,table.concat(out,"\n").."\n"
 end
 local list,text=lines("help")
-for _,line in ipairs({"/fl 或 /flens 打开和关闭窗口","/fl home  战斗列表","/fl review  最近一场的概览","/fl enemies  怪物承伤",
+for _,line in ipairs({"/fl 或 /flens 打开和关闭窗口","/fl home  战斗列表","/fl review  最近一场的概览","/fl enemies [import]  敌人明细",
     "/fl mana me/team  我的回蓝、团队导入","/fl guide [首领]  首领攻略","/fl loot [首领或物品]  掉落图鉴","/fl bis  BiS 配装","/fl talents  推荐天赋",
     "/fl log on/off  副本自动记录","/fl logs  日志文件和桌面端","/fl status  版本和日志状态","/fl demo  示例战报","/fl settings  设置",
     "/fl icon on/off  小地图按钮","/fl theme  深色或浅色","/fl reset  窗口复位","/fl lab  实机验证页","/fl help  全部命令"}) do
@@ -236,7 +236,7 @@ local function fights()
 end
 for typed,check in pairs({
     ["场次"]=fights, ["团本"]=fights,
-    ["概览"]=function() return F.tab=="Overview" and u.view=="report" end, ["怪物承伤"]=function() return F.tab=="EnemyDamageTaken" end,
+    ["概览"]=function() return F.tab=="Overview" and u.view=="report" end, ["敌人明细"]=function() return F.tab=="EnemyDamageTaken" end,
     ["  攻略   3349 "]=function() return u.view=="guide" and u.book.boss.encounter==3349 end,
     ["掉落 巢母腰带"]=function() return u.view=="loot" and u.book.query~="" end,
     ["配装"]=function() return u.view=="best" and F.bestMode()=="best" end, ["gear"]=function() return u.view=="best" end,

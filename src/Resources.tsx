@@ -1,9 +1,6 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Copy, Download, Play, Target } from 'lucide-react'
-import { AbilityIcon } from './Ability.tsx'
-import { EnemyPortrait } from './EnemyPortrait.tsx'
-import { abilityName } from './abilityNames.ts'
-import { barColor, clock, exportRoster, fmt, summarize, type Roster } from './analysis.ts'
+import { useMemo, useState } from 'react'
+import { ArrowLeft, Check, Copy, Download } from 'lucide-react'
+import { exportRoster, fmt, summarize, type Roster } from './analysis.ts'
 import { csvName, downloadCsv } from './csv.ts'
 import { KeepNames, useKeepNames } from './KeepNames.tsx'
 import { language } from './locale.ts'
@@ -11,146 +8,12 @@ import { manaRanking, manaReport, manaTable, manaTransfer, type ManaReport } fro
 import { ManaTeam, SourceFilter } from './ManaTeam.tsx'
 import { manaTerms } from './manaTerms.ts'
 import { MemberMana } from './MemberMana.tsx'
-import type { Actor, Fight } from './model.ts'
+import type { Fight } from './model.ts'
 import { Person } from './Person.tsx'
 import { ResourceSwitch } from './ResourceSwitch.tsx'
-import { monsterTargets, teamProfile, type DamageTarget } from './summary.ts'
 import type { Seek } from './watch.ts'
 
 type ReportProps = { f: Fight; r: Roster; seek: Seek }
-const percent = (n: number, total: number) => total ? (100 * n / total).toFixed(1) + '%' : '—'
-
-function Rank({ index, amount, total, active, choose, color, children, note }: {
-  index?: number; amount?: number; total: number; active: boolean; choose: () => void
-  color?: string; children: ReactNode; note?: ReactNode
-}) {
-  return <button className="rs-rank" aria-pressed={active} onClick={choose}>
-    <small>{index ?? '—'}</small>
-    <span className="rs-who">{children}</span>
-    <b>{amount != null ? fmt(amount) : '—'}</b>
-    <span className="rs-over">{note}</span>
-    <i aria-hidden><i style={{ width: (total ? (amount || 0) / total * 100 : 0) + '%', background: color }} /></i>
-  </button>
-}
-function TimeLink({ time, seek, follow, children }: {
-  time: number; seek: Seek; follow?: Actor; children?: ReactNode
-}) {
-  return <button className="rs-time" onClick={() => seek(Math.max(0, time - 2), follow?.samples.length ? follow.id : undefined, follow?.kind === 'enemy')}
-    title={language() ? 'Replay from two seconds earlier' : '从此前两秒开始回放'}>
-    <Play />{children}{clock(time, true)}
-  </button>
-}
-
-function hitsByPlayer(f: Fight, target: DamageTarget) {
-  const players = new Map<string, Map<string | number, { id?: number; spell: string; hits: number; amount: number; first: number }>>()
-  for (const e of f.events) {
-    if (!e.damage || !target.ids.has(e.dst) || e.amount == null || e.extra === '即死') continue
-    let spells = players.get(e.damage)
-    if (!spells) players.set(e.damage, spells = new Map())
-    const key = e.spellId || e.spell
-    const group = spells.get(key) ?? { id: e.spellId, spell: e.spell, hits: 0, amount: 0, first: e.t }
-    group.amount += e.amount
-    group.hits++
-    spells.set(key, group)
-  }
-  return players
-}
-
-function Attackers({ f, r, seek, target, focus }: ReportProps & { target: DamageTarget; focus?: () => void }) {
-  const en = language()
-  const unit = target.ids.size === 1 ? r.actors.get(target.ids.values().next().value!) : undefined
-  const data = useMemo(() => teamProfile(f, r, 'damage', target), [f, r, target])
-  const hits = useMemo(() => hitsByPlayer(f, target), [f, target])
-  const shield = data.rows.reduce((n, row) => n + row.shield, 0)
-  return <section className="rs-card rs-details">
-    <div className="rs-title">
-      <h3>{target.name}</h3>
-      <TimeLink time={target.first} seek={seek} follow={unit}>{en ? 'First hit ' : '首次受击 '}</TimeLink>
-      {unit && !unit.samples.length && <span>{en ? 'No coordinates · time only' : '无坐标，仅定位时间'}</span>}
-      {focus && <button onClick={focus}>{en ? 'Damage chart' : '查看伤害曲线'}<ArrowUpRight /></button>}
-    </div>
-    <div className="rs-facts">
-      <span>{en ? 'Damage taken' : '承受伤害'} <b>{fmt(target.total)}</b></span>
-      <span>{en ? 'Health lost' : '扣血伤害'} <b>{fmt(target.total - shield)}</b></span>
-      <span>{en ? 'To shields' : '打盾伤害'} <b>{fmt(shield)}</b></span>
-      <span>{en ? 'Hits' : '受击次数'} <b>{fmt(target.hits)}</b></span>
-    </div>
-    <div className="rs-grid rs-labels">
-      <span>{en ? 'Attacker' : '伤害来源'}</span>
-      <span>{en ? 'Share' : '占比'}</span>
-      <span>{en ? 'Incl. pets' : '其中宠物'}</span>
-      <span>{en ? 'Damage' : '伤害量'}</span>
-    </div>
-    {data.rows.filter(({ actor }) => hits.has(actor.id)).map((row) => (
-      <details className="rs-expand" key={row.actor.id}>
-        <summary className="rs-grid">
-          <span><ChevronRight /><Person r={r} actor={row.actor} /></span>
-          <span>{percent(row.total, target.total)}</span>
-          <span>{row.pet ? fmt(row.pet) : '—'}</span>
-          <b>{fmt(row.total)}</b>
-          <i style={{ width: percent(row.total, target.total), background: barColor(row.actor) }} />
-        </summary>
-        {[...hits.get(row.actor.id)!.values()].sort((a, b) => b.amount - a.amount).map((s) =>
-          <div className="rs-grid rs-log" key={s.id || s.spell}>
-            <span title={abilityName(s.spell, s.id)}><AbilityIcon id={s.id} name={s.spell} kind="damage" /><span>{abilityName(s.spell, s.id)}</span></span>
-            <span>{fmt(s.hits)} ×</span>
-            <TimeLink time={s.first} seek={seek} follow={row.actor} />
-            <b>{fmt(s.amount)}</b>
-          </div>)}
-      </details>
-    ))}
-  </section>
-}
-export function EnemyReport({ f, r, seek, focus }: ReportProps & { focus: (key: string) => void }) {
-  const en = language()
-  const [individual, split] = useState(false)
-  const [chronological, sortByTime] = useState(false)
-  const [selected, select] = useState('')
-  const grouped = useMemo(() => monsterTargets(f, r), [f, r])
-  const { groups: byDamage, total } = useMemo(() => individual ? monsterTargets(f, r, true) : grouped, [f, r, individual, grouped])
-  const groups = useMemo(() => chronological ? [...byDamage].sort((a,b) => a.first - b.first) : byDamage,
-    [byDamage, chronological])
-  const target = groups.find((g) => g.key === selected) ?? groups[0]
-  const repeated = grouped.groups.some((g) => g.ids.size > 1)
-  return <div className="rs-report rs-enemies">
-    <div className="rs-head">
-      <h2><Target />{en ? 'Enemy damage taken' : '怪物承伤'}</h2>
-      <strong>{fmt(total)}</strong>
-      <span>{en ? 'Includes shields and pet damage. Excludes overkill.' : '含打盾和宠物伤害，扣除过量伤害。'}</span>
-      {repeated && <label>
-        <input type="checkbox" checked={individual} onChange={() => {
-          const first = target.ids.values().next().value!
-          select(individual ? grouped.groups.find((g) => g.ids.has(first))!.key : first)
-          split(!individual)
-        }} />
-        {en ? 'Separate spawns' : '同种怪物逐只查看'}
-      </label>}
-      {groups.length > 1 && <label>
-        <input type="checkbox" checked={chronological} onChange={() => {
-          select(target.key)
-          sortByTime(!chronological)
-        }} />
-        {en ? 'Order by first hit' : '按首次受击排序'}
-      </label>}
-    </div>
-    {target ? <div className="rs-columns">
-      <section className="rs-card">
-        <div className="rs-labels rs-left"><span>{en ? 'Enemy' : '怪物'}</span><span>{en ? 'Damage' : '承伤量'}</span><span>{en ? 'Share' : '占比'}</span></div>
-        <div className="rs-rows">
-          {groups.map((g, i) =>
-            <Rank key={g.key} index={i + 1} active={g === target} choose={() => select(g.key)}
-              amount={g.total} total={byDamage[0].total} note={percent(g.total, total)}>
-              <span className="rs-portrait"><EnemyPortrait actor={r.actors.get(g.ids.values().next().value!)} /></span>
-              <span title={g.name}>{g.name}</span>
-              {g.ids.size > 1 && <small>×{g.ids.size}</small>}
-            </Rank>)}
-        </div>
-      </section>
-      <Attackers key={target.key} f={f} r={r} seek={seek} target={target}
-        focus={individual ? undefined : () => focus(target.key)} />
-    </div> : <p className="rs-empty">{en ? 'No damage to enemies was recorded in this fight.' : '本场没有记录到团队对怪物造成的伤害。'}</p>}
-  </div>
-}
 
 // The choice outlives a change of the fight.
 let healersOnly = false

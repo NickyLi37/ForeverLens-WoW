@@ -398,3 +398,37 @@ export function loneLog() {
   log.pull(nightPulls[2], 1, 22)
   return log.text()
 }
+
+/** One boss, two summoned waves with the same NPC ID, a namesake of a
+ * different type, a ranged attacker untouched by the raid and a passive target. */
+export function enemyLog() {
+  const raw = raidLog(20, false).split(/\r?\n/)
+  const lines = [...raw.slice(0, 2), ...raw.slice(raw.map((s) => s.includes(' ENCOUNTER_START,')).lastIndexOf(true))]
+  const added: string[] = []
+  const mage = unit('Player-9001-00000001', '同名-测试甲-PvP-CN', '0x511')
+  const hunter = unit('Player-9002-00000002', '同名-测试乙-PvP-CN', '0x514')
+  const pet = unit(petId, '模拟宠物', '0x1111')
+  const mob = (npc: number, key: number, name = '守卫') =>
+    unit('Creature-0-9000-9901-10001-' + npc + '-00000000A' + key, name, '0xa48')
+  const one = mob(70001, 1)
+  const two = mob(70001, 2)
+  const other = mob(70002, 3)
+  const hit = (src: string, dst: string, amount: number, id = 99009, spell = '猛击') => {
+    const when = '01/02/2026 00:00:50.' + String(200 + added.length * 40) + '8  '
+    added.push(when + 'SPELL_DAMAGE,' + src + ',' + dst + ',' + id + ',"' + spell +
+      '",0x1,' + amount + ',' + amount + ',-1,1,0,0,0,nil,nil,nil,ST')
+  }
+  hit(one, mage, 100)
+  hit(mage, one, 1000, 133, '火球术')
+  hit(hunter, one, 250, 75, '自动射击')
+  hit(pet, one, 250, 17253, '撕咬')
+  hit(one, hunter, 320, 116, '寒冰箭')
+  hit(hunter, two, 500, 75, '自动射击')
+  hit(two, mage, 780)
+  hit(other, mage, 200)
+  hit(mage, other, 800, 133, '火球术')
+  hit(mob(70003, 4, '远处的弓手'), hunter, 755, 75, '自动射击')
+  hit(mage, mob(70004, 5, '图腾'), 280, 133, '火球术')
+  lines.splice(lines.findIndex((s) => s.includes(' 00:00:51.')), 0, ...added)
+  return lines.join('\r\n')
+}

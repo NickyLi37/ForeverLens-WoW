@@ -4737,10 +4737,10 @@ local alarm=F.sections.Overview.frame.layouts.party.alarms[1]
 assert(F.current.id=="kept1" and alarm.shown and words(alarm.line)=="炎爆术" and words(alarm.note)=="没有断住")
 click(alarm)
 assert(F.sections.Actions.frame.Interrupts.card.shown)
--- Nobody else's spells were asked for, so nothing is made up about them.
+-- Both sides of the enemy view were saved, including other members' hits.
 tab("DamageTaken")
 local d=F.sections.Ranking.frame.detail
-assert(words(d.who)=="Test1" and not d.rows[1].shown and d.empty.text=="无明细")
+assert(words(d.who)=="Test1" and d.rows[1].shown and d.rows[1].name.text=="星辰坠落" and not d.rows[3].shown)
 click(F.sections.Ranking.frame.rows[2])
 assert(words(d.who)=="Test2 我" and d.rows[3].name.text=="Spell 17274")
 
@@ -7823,7 +7823,7 @@ local v=F.sections.Ranking.frame
 assert(F.tab=="EnemyDamageTaken" and v.shown and v.rows[1].name.text=="Boss" and requests==1)
 assert(v.rows[1].cells[1].text=="71.4%" and v.rows[2].cells[2].text=="400")
 local d=v.detail
-assert(not d.rest.shown and d.column.text=="来源" and v.heading.text=="怪物承伤  ·  1,400")
+assert(not d.rest.shown and d.members.shown and d.skills.shown and d.column.text=="输出成员" and v.heading.text=="怪物承伤  ·  1,400")
 assert(d.rows[1].name.text=="Test1" and d.rows[1].total.text=="500")
 assert(d.rows[2].name.text=="Test2" and d.rows[3].total.text=="170")
 assert(d.rows[4].total.text=="50" and d.rows[4].name.text=="其他")

@@ -135,6 +135,20 @@ local function report(tag)
                 wheel(layouts.kill,20)
                 collect(tag.." overview end")
             end
+        elseif key=="EnemyDamageTaken" then
+            local v=sections.Ranking.frame
+            for _,button in ipairs({v.split,v.toTeam}) do
+                if button==v.toTeam or v.canSplit then click(button) end
+                collect(tag.." enemies")
+                for _,b in ipairs(v.rows) do
+                    if b.shown then
+                        click(b)
+                        if v.detail.members.shown then click(v.detail.members) end
+                        collect(tag.." enemy members")
+                        if v.detail.skills.shown then click(v.detail.skills); collect(tag.." enemy abilities") end
+                    end
+                end
+            end
         elseif key=="Actions" then
             local v=sections.Actions.frame
             wheel(v.Interrupts.zone,20)
@@ -225,6 +239,21 @@ click(ui.best.styles[2])
 collect("talents pvp")
 F.open("Overview")
 report("demo")
+F.open("enemyImport")
+collect("enemy import")
+local imported=F.pages.enemyImport.frame
+imported.input:SetText("FLE1,Test boss,00:00:45,31,1;E,Guard #2,70001,1,5400,500,780;N,2,2;P,1482,Amber,500,0;P,1485,Teal,0,780;S,75,Auto Shot,500,0;S,99009,Slam,0,780;END")
+collect("enemy pasted")
+click(imported.load)
+collect("enemy imported")
+click(imported.taken.skills)
+collect("enemy skills")
+click(imported.remove)
+imported.input:SetText("oops")
+click(imported.load)
+collect("enemy retry")
+click(imported.back)
+
 open("mana")
 local mana=F.pages.mana.frame
 assert(mana.mine.veiled.shown)

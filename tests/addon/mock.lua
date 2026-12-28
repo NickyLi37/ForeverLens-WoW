@@ -459,7 +459,7 @@ function feed(sid,name,s,factor)
                 local spells,total={},0
                 for n,e in ipairs(row.entries) do
                     known[e.spell]=e.name
-                    spells[n]={spellID=e.spell==6603 and 0 or e.spell,totalAmount=times(e.amount)}
+                    spells[n]={spellID=e.spell==6603 and 0 or e.spell,totalAmount=times(e.amount),creatureName=e.enemyName}
                     total=total+times(e.amount)
                 end
                 src.totalAmount,src.amountPerSecond=total,total/s.duration
@@ -471,8 +471,8 @@ function feed(sid,name,s,factor)
     end
     Data[sid][10],Details[sid][10]={combatSources={}},{}
     for i,row in ipairs(s.stats.EnemyDamageTaken.rows) do
-        local id=i==1 and 249787 or 250000+i
-        local who,hits,total="Creature-0-1-1-1-"..id.."-0A",{},0
+        local id=row.npc or (i==1 and 249787 or 250000+i)
+        local who,hits,total=row.guid or "Creature-0-1-1-1-"..id.."-0A",{},0
         for n,e in ipairs(row.entries) do
             local amount=times(e.amount)
             hits[n],total={spellID=133,totalAmount=amount,combatSpellDetails={unitName=e.name,amount=amount,unitClassFilename=e.class}},total+amount

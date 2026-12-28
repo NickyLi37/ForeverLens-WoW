@@ -220,7 +220,9 @@ local commands = {
         update(true)
         F.open("Overview")
     end},
-    {"enemies 怪物承伤 怪物承傷 targets", T("怪物承伤","Enemies"), run=function()
+    {"enemies 敌人明细 敵人明細 怪物承伤 怪物承傷 targets", T("敌人明细","Enemies"), takes="[import]", run=function(rest)
+        if rest == "import" or rest == "导入" or rest == "匯入" then F.open("enemyImport"); return end
+        if rest ~= "" then return false end
         update()
         F.open("EnemyDamageTaken")
     end},

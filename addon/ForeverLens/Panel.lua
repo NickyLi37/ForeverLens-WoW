@@ -19,6 +19,8 @@ function F.resetPages(bookmark)
     ui.offset, ui.selected, ui.offsetR = 0, 1, bookmark and bookmark.detail or 0
     ui.focus = bookmark and bookmark.focus or nil
     ui.overviewOffset, ui.actionOffset = 0, {}
+    ui.enemyTaken, ui.enemySplit, ui.enemySkills = nil, false, false
+    ui.enemyReturn = nil
 end
 F.resetPages()
 
@@ -244,7 +246,7 @@ local function render()
     end
     -- The mana page is a tab of the fight. A fight without numbers has the start page in its place.
     local fight = current == "report" or current == "mana"
-    if current == "mana" or current == "intro" then current = "report" end
+    if current == "mana" or current == "enemyImport" or current == "intro" then current = "report" end
     local headed = fight and F.current ~= nil
     local page = F.pages[ui.view]
     if ui.view == "report" and not (F.current and F.current.stats) then page = F.pages.start end
@@ -324,7 +326,7 @@ F.folded = {
 }
 local menus = {settings="settings", desktop="desktop", logs="desktop"}
 -- The home page, the page of raids and the menu of fights became the page of the evening.
-local views = {evening="evening", picker="evening", home="evening", raids="evening", mana="mana", lab="lab"}
+local views = {evening="evening", picker="evening", home="evening", raids="evening", enemyImport="enemyImport", mana="mana", lab="lab"}
 F.build = create
 function F.open(tab)
     create()

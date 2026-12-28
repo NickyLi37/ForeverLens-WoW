@@ -241,6 +241,8 @@ local function contributors(s, row, raw)
             entry.amount = entry.amount + amount
         end
     end
+    -- The two totals answer different questions. Never add one to the other.
+    if #grouped > 0 and #skills > 0 then row.skills = skills end
     local entries = #grouped > 0 and grouped or skills
     row.byUnit = #grouped > 0
     table.sort(entries, function(a,b)
@@ -256,10 +258,30 @@ local function contributors(s, row, raw)
     if sum > 0 and sum < row.amount then row.spellSubtotal = sum end
     return entries
 end
+-- A spell can describe just one of several attackers. Only charge the
+-- amount actually named by the meter. It supplies no spawn GUID here.
+local function attacker(s, e, unit, total, victim)
+    local mob, pet = read(unit, "isMob"), read(unit, "isPet")
+    local creature, name = str(read(e, "creatureName")), str(read(unit, "unitName"))
+    if pet then return end
+    -- Some details describe the victim. Trust the spell's separate
+    -- creature label only for an exact victim and a known enemy.
+    if name and name == victim and mob ~= true and creature and s.enemyNames and s.enemyNames[creature] then
+        name = nil
+    elseif mob ~= true and str(read(unit, "unitClassFilename")) then return end
+    if creature and name and creature ~= name then return end
+    local label = creature or (mob == true and name)
+    if not label and name and s.enemyNames and s.enemyNames[name] then label = name end
+    if not label or label:match("^%s*$") or (s.member and s.member[bareName(label)]) then return end
+    local value = num(read(unit, "amount"))
+    if value and (value > total or value == 0) then return end
+    if not value and name and not creature then return end
+    return label, value or total
+end
 local function spells(snap, key, row)
     local result, sum = {}, 0
     local api = C_DamageMeter
-    if not api or not (row.guid or row.cid) then return result end
+    if not api or row.ambiguous or not (row.guid or row.cid) then return result end
     if not meterType(key) then return result end
     local detail
     if snap.currentType then
@@ -277,8 +299,14 @@ local function spells(snap, key, row)
             -- A pet's spell names the pet, a hit taken names the attacker.
             local unit = read(e, "combatSpellDetails")
             local by = str(read(e, "creatureName")) or str(read(unit, "unitName"))
+            local enemyName, attributed
+            if key == "DamageTaken" then
+                enemyName, attributed = attacker(snap, e, unit, amount, row.name)
+                if not enemyName or attributed ~= amount then row.unnamed = true end
+            end
             result[#result+1] = {
                 spell = id, name = name, icon = icon, amount = amount, by = by,
+                enemyName = enemyName, attributed = attributed,
                 player = str(read(unit, "unitClassFilename")) and read(unit, "isPet") ~= true and read(unit, "isMob") ~= true or nil,
                 rate = num(read(e, "amountPerSecond")),
                 avoidable = read(e, "isAvoidable") == true, deadly = read(e, "isDeadly") == true,
@@ -295,30 +323,44 @@ local function spells(snap, key, row)
     if sum>0 and sum<row.amount then row.spellSubtotal=sum end
     return result
 end
-function F.details(snap, key, row)
-    -- Spell breakdowns for a raid can be costly. Read only the selected row.
-    if row.entries then return row.entries end
-    if F.locked() or snap.demo or not (snap.id or snap.currentType) or snap.expired then return {} end
+function F.details(snap, key, row, ahead)
+    -- Unnamed attackers can be filled in between the snapshot and the
+    -- first explicit inspection. Never discard a usable saved breakdown.
+    if row.entries and (ahead or not row.pendingDetail) then return row.entries end
+    if F.locked() or snap.demo or not (snap.id or snap.currentType) or snap.expired then return row.entries or {} end
+    local previous, subtotal, conflict = row.entries, row.spellSubtotal, row.conflictingSpells
+    row.spellSubtotal, row.unnamed = nil, nil
     row.entries = spells(snap, key, row)
+    row.pendingDetail = ahead and key == "DamageTaken" and row.unnamed and not row.mine
+    if previous and #row.entries == 0 then
+        row.entries, row.spellSubtotal, row.conflictingSpells, row.unnamed = previous, subtotal, conflict, true
+    elseif previous then snap.enemyIncoming = nil end
     return row.entries
 end
 
--- What the client forgets with the segment is read with the fight: what hit each member that
--- could have been avoided, and who dealt damage to the largest targets of a boss fight. A later
--- read of the same fight asks only for the rows that have changed.
+-- Read both sides of boss fights before the game evicts the session. The
+-- same 250-source cap applies as on the meter. Ordinary fights stay lazy.
 local function readAhead(s, kept)
-    for key, most in pairs({AvoidableDamageTaken=250, EnemyDamageTaken=(s.boss or s.result) and 3 or 0}) do
+    local boss = (s.boss or s.result) and not s.currentType
+    for key, most in pairs({AvoidableDamageTaken=250, EnemyDamageTaken=boss and 250 or 0,
+            DamageTaken=boss and 250 or 0}) do
         local known = {}
         for _, row in ipairs(kept and kept.stats[key] and kept.stats[key].rows or {}) do
-            if row.person and row.entries then known[row.person] = row end
+            if row.person and row.entries and not row.ambiguous then
+                if known[row.person] == nil then known[row.person] = row else known[row.person] = false end
+            end
         end
         for i, row in ipairs(s.stats[key].rows) do
             local prior = row.person and known[row.person]
             if i > most then break end
-            if prior and prior.amount == row.amount and #prior.entries > 0 then
-                row.entries, row.byUnit = prior.entries, prior.byUnit
+            -- Own hits prove interruptions. An attacker or spell can arrive
+            -- late, even when the damage total has not changed.
+            if prior and not row.ambiguous and prior.amount == row.amount and prior.name == row.name
+                and not (key == "DamageTaken" and (row.mine or prior.unnamed))
+                and not prior.partial and not prior.conflictingSpells and not prior.spellSubtotal and #prior.entries > 0 then
+                row.entries, row.byUnit, row.skills = prior.entries, prior.byUnit, prior.skills
                 row.conflictingSpells, row.spellSubtotal = prior.conflictingSpells, prior.spellSubtotal
-            else F.details(s, key, row) end
+            else F.details(s, key, row, true) end
         end
     end
 end
@@ -504,7 +546,7 @@ local function enemies(s)
             portraits[#portraits+1] = {id=npc, name=name, amount=amount, icon=icon}
             if amount and amount > 0 and (name or npc) then
                 local row = {name=name or ("NPC #"..npc), amount=amount, enemy=true,
-                    guid=guid, cid=id, order=i, person=guid or (id and "npc:"..id) or name,
+                    guid=guid, cid=id, npc=npc, order=i, person=guid or (id and "npc:"..id) or name,
                     icon=icon or F.creatureIcons[npc] or 132337}
                 stats.rows[#stats.rows+1] = row
                 stats.total = stats.total + amount
@@ -620,6 +662,18 @@ function F.snapshot(info)
             s.stats.DamageDone.total == kept.stats.DamageDone.total and s.name == kept.name then
             s.stats.EnemyDamageTaken = prior
         end
+        -- Repeated lookup keys cannot identify different combat sources.
+        s.enemyNames = {}
+        local unique = {}
+        for _, row in ipairs(s.stats.EnemyDamageTaken.rows) do
+            s.enemyNames[row.name] = true
+            local priorRow = unique[row.person]
+            if priorRow then
+                row.ambiguous, priorRow.ambiguous = true, true
+                s.stats.EnemyDamageTaken.partial = true
+            end
+            unique[row.person] = row
+        end
         readAhead(s, kept)
     end
     if not F.bossFor(s) then
@@ -670,7 +724,7 @@ end
 
 function F.displayName(s, row)
     if not row then return "—" end
-    if row.enemy then return row.name end
+    if row.enemy then return row.label or row.name end
     if row.check then return row.label end
     if row.mine and (F.db.hideNames or not row.name) then return F.me end
     if row.name and not F.db.hideNames then return row.name end

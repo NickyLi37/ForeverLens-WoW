@@ -1,5 +1,4 @@
--- Ranking pages: the whole roster on the left, one member's breakdown on the right. Spell details
--- are read from the client for the chosen member only.
+-- Ranking pages: one list on the left, the selected member or enemy on the right.
 local _, F = ...
 if not F.active then return end
 local T, K, ui, fmt = F.T, F.kit, F.ui, F.fmt
@@ -14,6 +13,7 @@ local ranked = {DamageDone=true, HealingDone=true, Absorbs=true}
 
 local function choose(b)
     if not b.row then return end
+    if ui.enemyTaken and ui.selected ~= b.index then ui.enemyReturn = nil end
     ui.selected, ui.offsetR = b.index, 0
     K.remember(b.row)
     F.draw()
@@ -47,6 +47,14 @@ local function part(d)
     fit(b, 27)
     return b
 end
+local function mark(b, active)
+    K.fill(b.bg, active and "accent" or "surface")
+    K.ink(b.caption, active and "onAccent" or "secondary")
+end
+local function bySkill(d, on)
+    d.state.enemySkills, d.state.offsetR = on, 0
+    F.draw()
+end
 -- The same member in the other tables, each figure a way to its page.
 local figures = {{"DamageDone", "HealingDone"}, {"Interrupts", "Dispels"}, {"DamageTaken"}, {"AvoidableDamageTaken"}, {"Deaths"}}
 local function figure(d, key, x, y, w)
@@ -60,11 +68,14 @@ local function figure(d, key, x, y, w)
     b.tipSide = "ANCHOR_LEFT"
     return b
 end
-local function card(v)
-    local d = K.card(v, K.width-side, 0, side, K.desk, "panel", "hair")
+local function card(v, x, state)
+    local d = K.card(v, x or K.width-side, x and 36 or 0, side, x and K.desk-36 or K.desk, "panel", "hair")
+    d.state = state or ui
     d.who = K.flow(d, 12, 12, inner, 24, 2, 1)
     d.sum = K.flow(d, 12, 12, inner, 24, 6, 0, "RIGHT")
     d.column = K.text(d, 12, 44, 206, 24, "", 12, "muted")
+    d.members = K.button(d, 12, 42, 104, 23, "", function() bySkill(d, false) end)
+    d.skills = K.button(d, 120, 42, 92, 23, T("技能构成","Abilities"), function() bySkill(d, true) end)
     K.text(d, 220, 44, 72, 24, T("占比","Share"), 12, "muted", "RIGHT")
     K.text(d, 292, 44, 56, 24, T("总量","Total"), 12, "muted", "RIGHT")
     K.line(d, 12, 68, inner, false, "line")
@@ -73,22 +84,60 @@ local function card(v)
     d.thumb = K.thumb(d, side-9, first, 27)
     d.empty = K.text(d, 12, first+4, inner, 24, "", 12, "muted")
     d.answer = K.answer(d, 12, inner)
-    d.rest = K.frame("Frame", d, 0, foot-24*#figures-4, side, 24*#figures+4)
-    K.line(d.rest, 12, 0, inner)
-    d.figures = {}
-    for line, keys in ipairs(figures) do
-        for i, key in ipairs(keys) do
-            local w = #keys > 1 and (inner-16)/2+8 or inner+8
-            d.figures[key] = figure(d.rest, key, 8+(i-1)*(w+8), 4+(line-1)*24, w)
+    if not x then
+        d.rest = K.frame("Frame", d, 0, foot-24*#figures-4, side, 24*#figures+4)
+        K.line(d.rest, 12, 0, inner)
+        d.figures = {}
+        for line, keys in ipairs(figures) do
+            for i, key in ipairs(keys) do
+                local w = #keys > 1 and (inner-16)/2+8 or inner+8
+                d.figures[key] = figure(d.rest, key, 8+(i-1)*(w+8), 4+(line-1)*24, w)
+            end
         end
     end
     K.wheel(d, function(delta)
-        local target = K.clamp(ui.offsetR+delta*2, d.visible or spellRows, d.total or 0)
-        if target == ui.offsetR then return end
-        ui.offsetR = target
+        local target = K.clamp(d.state.offsetR+delta*2, d.visible or spellRows, d.total or 0)
+        if target == d.state.offsetR then return end
+        d.state.offsetR = target
         F.draw()
     end)
     return d
+end
+-- Keep the selected NPC as the direction changes. A name-only view can
+-- never identify one of two different NPC types that share the same name.
+local function mode(v, taken, split)
+    local old = v.selectedEnemy
+    -- Incoming damage collapses all spawns of the same name. Return
+    -- to the exact selection unless a different attacker was chosen.
+    local back = ui.enemyReturn
+    ui.enemyReturn = nil
+    if taken and old then
+        ui.enemyReturn = {snapshot=F.current, person=old.person, split=ui.enemySplit}
+    elseif ui.enemyTaken and back and back.snapshot == F.current then
+        split, old = back.split, back
+    end
+    local rows = F.enemyView(F.current, taken, split).rows
+    local match
+    if old then
+        for _, row in ipairs(rows) do
+            if row.person == old.person or row.person == old.group then match = row; break end
+            if row.group == old.person then match = match or row
+            elseif row.name == old.name and not row.unknown and not old.unknown and (taken or not old.npc) then
+                if match then match = nil; break end
+                match = row
+            end
+        end
+    end
+    ui.enemyTaken, ui.enemySplit = taken, split
+    ui.offset, ui.offsetR, ui.selected, ui.revealing = 0, 0, 1, true
+    K.remember(match)
+    F.draw()
+end
+local function viewEnemies()
+    local taken = K.metricKey() == "DamageTaken"
+    F.resetPages()
+    F.tab, ui.enemyTaken = "EnemyDamageTaken", taken
+    F.draw()
 end
 function ranking.create(parent)
     local v = K.frame("Frame", parent, 0, 0, K.width, K.desk)
@@ -96,6 +145,18 @@ function ranking.create(parent)
     v.share = K.text(v, 286, 0, 50, 22, T("占比","Share"), 12, "faint", "RIGHT")
     v.total = K.text(v, 336, 0, 54, 22, T("总量","Total"), 12, "faint", "RIGHT")
     v.per = K.text(v, 390, 0, 46, 22, "", 12, "faint", "RIGHT")
+    v.openEnemies = K.link(v, 135, 0, 22, T("按敌人查看","View by enemy"), viewEnemies)
+    v.importEnemy = K.link(v, 234, 30, 22, T("桌面导入","Import"), function() F.show("enemyImport") end,
+        T("查看桌面端复制的敌人双向明细。","View both directions for an enemy copied from desktop."))
+    v.toEnemy = K.button(v, 0, 0, 136, 26, T("团队 → 敌人","Team → Enemies"), function()
+        if ui.enemyTaken then mode(v, false, false) end
+    end)
+    v.toTeam = K.button(v, 142, 0, 136, 26, T("敌人 → 团队","Enemies → Team"), function()
+        if not ui.enemyTaken then mode(v, true, false) end
+    end)
+    v.split = K.button(v, 284, 0, 156, 26, "", function()
+        if v.canSplit then mode(v, false, not ui.enemySplit) end
+    end)
     v.rows = {}
     for i = 1, pool do
         v.rows[i] = K.memberRow(v, 0, top+(i-1)*20, wide, 20, {{290, 46, "secondary"}, {340, 50}, {394, 42}}, choose)
@@ -104,7 +165,7 @@ function ranking.create(parent)
     v.thumb = K.thumb(v, 446, top, pool*20)
     v.empty = K.text(v, 0, 0, wide, 22, "", 12, "muted")
     K.wheel(v, function(delta)
-        local target = K.clamp(ui.offset+delta*3, v.visible, #K.rows(F.current, K.metricKey()))
+        local target = K.clamp(ui.offset+delta*3, v.visible, v.count or 0)
         if target == ui.offset then return end
         ui.offset = target
         F.draw()
@@ -114,13 +175,15 @@ function ranking.create(parent)
 end
 
 -- Without a rate the other columns stand at the right edge and the bars get its room.
-local function columns(v, rate)
+local function columns(v, rate, y)
     local shift = rate and 0 or 46
     v.per:SetText(rate or "")
-    if v.shift == shift then return end
-    v.shift = shift
-    K.put(v.share, v, 286+shift, 0)
-    K.put(v.total, v, 336+shift, 0)
+    if v.shift == shift and v.columnY == y then return end
+    v.shift, v.columnY = shift, y
+    K.put(v.heading, v, 22, y, y > 0 and 208 or 108, 22)
+    K.put(v.share, v, 286+shift, y)
+    K.put(v.total, v, 336+shift, y)
+    K.put(v.empty, v, 0, y > 0 and y+top or y)
     for _, b in ipairs(v.rows) do
         K.put(b.cells[1], b, 290+shift, 0)
         K.put(b.cells[2], b, 340+shift, 0)
@@ -153,8 +216,8 @@ local function amount(s, key, row, current)
     return found and (value or 0) > 0 and found or nil, {parts}, rate
 end
 local function elsewhere(d, s, key, row)
-    d.rest:SetShown(not row.enemy)
-    if row.enemy then return foot end
+    if d.rest then d.rest:SetShown(not row.enemy) end
+    if row.enemy then return d:GetHeight()-12 end
     for target, b in pairs(d.figures) do
         local current, found, groups, rate = key == target, nil, nil, nil
         if target == "Deaths" then found, groups = fallen(s, row)
@@ -181,18 +244,34 @@ local function detail(d, s, key, row, total, rate)
     sum[#sum+1] = rate and {{rate, "faint"}, {K.pace(row.rate), "text", 16, gap=5}} or {{fmt(row.amount), "text", 16}}
     local who = {{unit=row, size=22}, {F.displayName(s, row), nil, 16, class=row, gap=8, cut=true}}
     if row.enemy then who[2].class, who[2][2] = nil, "text" end
+    if d.state ~= ui then who = {{row.name, d.state.enemyTaken and "red" or "gold", 16, cut=true}} end
     if row.mine and not F.db.hideNames then who[3] = {F.me, "gold", gap=6} end
     -- The name keeps at least half of the line.
     local used = d.sum:Set(sum, math.max(inner/2, inner-K.span({who})-12))
     d.who:Set({who}, inner-used-12)
-    local boss = row.enemy and row.name == s.name and F.bossFor(s)
+    local boss = d.state == ui and row.enemy and row.name == s.name and F.bossFor(s)
     if boss then d.who.icons[1]:Face(boss) end
 
-    local list, bottom = F.details(s, key, row), elsewhere(d, s, key, row)
+    local list, conflict, both, people
+    if row.enemy then
+        local part
+        part, people, both = F.enemyParts(s, row, d.state.enemySkills)
+        list, conflict = part.rows, part.conflict
+    else list, conflict = F.details(s, key, row), row.conflictingSpells end
+    local bottom = elsewhere(d, s, key, row)
     bottom = d.answer:Set(s, key == "AvoidableDamageTaken" and F.advice(s, list[1] and list[1].spell) or nil, false, bottom)
-    local kind = row.enemy and row.byUnit and T("来源","Source") or T("技能","Ability")
-    if row.partial or row.conflictingSpells then kind = kind .. "  ·  " .. T("部分数据","Partial") end
+    local members = d.state.enemyTaken and T("承伤成员","Players hit") or T("输出成员","Attackers")
+    local kind = people and members or T("技能","Ability")
+    if row.partial or conflict then kind = kind .. "  ·  " .. T("部分数据","Partial") end
     d.column:SetText(#list > 0 and kind or "")
+    d.column:SetShown(not both)
+    d.members:SetShown(both or false)
+    d.skills:SetShown(both or false)
+    if both then
+        d.members.caption:SetText(members)
+        mark(d.members, people)
+        mark(d.skills, not people)
+    end
     -- What the listed spells leave open gets a line of its own, so the shares add up.
     if row.spellSubtotal then
         local shown = {}
@@ -203,9 +282,9 @@ local function detail(d, s, key, row, total, rate)
     local tall = #list <= 5 and #list*36 <= bottom-first and 36 or 27
     local visible = math.min(spellRows, math.floor((bottom-first)/tall))
     d.visible, d.total = visible, #list
-    ui.offsetR = K.clamp(ui.offsetR, visible, #list)
+    d.state.offsetR = K.clamp(d.state.offsetR, visible, #list)
     for i, b in ipairs(d.rows) do
-        local e = i <= visible and list[ui.offsetR+i] or nil
+        local e = i <= visible and list[d.state.offsetR+i] or nil
         b:SetShown(e ~= nil)
         if e then
             K.put(b, d, 12, first+(i-1)*tall)
@@ -213,11 +292,11 @@ local function detail(d, s, key, row, total, rate)
             b.icon:SetShown(not e.rest)
             if e.contributor then b.icon:Unit(e) elseif not e.rest then b.icon:File(e.icon) end
             K.say(b.name, F.spellLabel(s, e), e.rest and "muted" or "text")
-            local measured = not row.conflictingSpells and row.amount > 0 and e.amount and e.amount > 0 or false
+            local measured = not conflict and row.amount > 0 and e.amount and e.amount > 0 or false
             b.track:SetShown(measured)
             b.bar:SetShown(measured)
             if measured then
-                K.fill(b.bar, e.rest and "line" or tones[key] or "power")
+                K.fill(b.bar, e.rest and "line" or row.enemy and d.state.enemyTaken and "red" or tones[key] or "power")
                 b.bar:SetWidth(math.max(1, b.wide*math.min(1, e.amount/row.amount)))
             end
             b.share:SetText(measured and string.format("%.1f%%", e.amount/row.amount*100) or "")
@@ -226,23 +305,59 @@ local function detail(d, s, key, row, total, rate)
         end
     end
     d.thumb.h = visible*tall
-    K.slide(d.thumb, ui.offsetR, visible, #list)
+    K.slide(d.thumb, d.state.offsetR, visible, #list)
     d.empty:SetText(#list > 0 and "" or (F.locked() and T("脱战后更新","Updates after combat") or T("无明细","No details")))
+end
+-- Desktop imports have their own scroll and dimension in each column.
+function K.enemyCard(parent, x, taken)
+    local d = card(parent, x, {offsetR=0, enemyTaken=taken})
+    function d:Report(snapshot, row)
+        if self.snapshot ~= snapshot then
+            self.snapshot, self.state.offsetR, self.state.enemySkills = snapshot, 0, false
+        end
+        detail(self, snapshot, "EnemyDamageTaken", row)
+    end
+    return d
 end
 function ranking.render(v, s)
     local key = K.metricKey()
     local meta, data = F.metric[key], s.stats[key]
-    local rows, room = data.rows, K.desk-top
+    local enemies = key == "EnemyDamageTaken"
+    local shift = enemies and 30 or 0
+    v.openEnemies:SetShown(key == "DamageDone" or key == "DamageTaken")
+    v.importEnemy:SetShown(enemies)
+    v.toEnemy:SetShown(enemies)
+    v.toTeam:SetShown(enemies)
+    v.split:SetShown(enemies)
+    if enemies then
+        if ui.enemyTaken == nil then ui.enemyTaken = #data.rows == 0 and #s.stats.DamageTaken.rows > 0 end
+        data = F.enemyView(s, ui.enemyTaken, ui.enemySplit)
+        mark(v.toEnemy, not ui.enemyTaken)
+        mark(v.toTeam, ui.enemyTaken)
+        v.canSplit = data.canSplit
+        v.split.caption:SetText(ui.enemyTaken and T("同名合计","By name")
+            or not v.canSplit and T("游戏提供的合计","Client totals")
+            or ui.enemySplit and T("返回同类合计","Group by type") or T("逐只查看","Separate spawns"))
+        v.split.tip = ui.enemyTaken and T("游戏只提供攻击者名称，同名敌人合计显示。","The game only identifies attackers by name. Enemies sharing a name are combined.")
+            or not v.canSplit and T("游戏未提供可区分的同种个体。","The game did not distinguish individual spawns.")
+            or T("编号区分同种敌人，不表示出现先后。","Numbers distinguish spawns, not their order of appearance.")
+        v.split:SetAlpha(v.canSplit and 1 or .8)
+        K.ink(v.split.caption, v.canSplit and "accent" or "muted")
+    end
+    local rows, room = data.rows, K.desk-top-shift
     local tall = K.pitch(#rows, room)
     local visible = math.min(pool, math.floor(room/tall))
-    v.visible = visible
-    K.restore(rows)
+    v.visible, v.count = visible, #rows
+    v.thumb.y, v.thumb.h = top+shift, room
+    if #rows > 0 then K.restore(rows) end
     K.reveal(visible, #rows)
-    local total, rate = K.total(s, key), K.rate(key, data)
-    if key == "EnemyDamageTaken" then
-        v.heading:SetText(meta.label .. (total and "  ·  " .. fmt(total) or data.partial and "  ·  " .. T("部分数据","Partial") or ""))
+    local label = enemies and ui.enemyTaken and T("团队承伤","Team damage taken") or meta.label
+    local total, rate = K.total(s, enemies and ui.enemyTaken and "DamageTaken" or key), K.rate(key, data)
+    v.selectedEnemy = enemies and rows[ui.selected] or nil
+    if enemies then
+        v.heading:SetText(label .. (total and "  ·  " .. fmt(total) or data.partial and "  ·  " .. T("部分数据","Partial") or ""))
     else v.heading:SetText(T("成员","Member")) end
-    columns(v, rate)
+    columns(v, rate, shift)
     for _, label in ipairs({v.heading, v.share, v.total, v.per}) do label:SetShown(#rows > 0) end
     local most, names = 0, K.nameRoom(s, rows, tall >= 30 and 13 or 12)
     for _, row in ipairs(rows) do most = math.max(most, K.value(row, rate) or 0) end
@@ -253,18 +368,19 @@ function ranking.render(v, s)
         b.row, b.index = row, n
         b:SetShown(row ~= nil)
         if row then
-            K.put(b, v, 0, top+(i-1)*tall)
+            K.put(b, v, 0, top+shift+(i-1)*tall)
             b:Fit(tall, names)
             K.paintMember(b, s, row, ranked[key] and n, K.value(row, rate), most, n == ui.selected)
             if boss and row.name == s.name then b.icon:Face(boss) end
             b.cells[1]:SetText(total and total > 0 and string.format("%.1f%%", 100*row.amount/total) or "—")
             b.cells[2]:SetText(fmt(row.amount))
             b.cells[3]:SetText(rate and K.pace(row.rate) or "")
-            b.tip = F.displayName(s, row) .. "\n" .. meta.label .. "  " .. F.whole(row.amount)
+            b.tip = F.displayName(s, row) .. (row.npc and "  NPC "..row.npc or "") .. "\n" .. label .. "  " .. F.whole(row.amount)
+            if row.unknown then b.tip = b.tip.."\n"..T("游戏没有提供可核对的攻击者。","The game did not identify a reliable attacker.") end
         end
     end
     K.slide(v.thumb, ui.offset, visible, #rows)
-    v.empty:SetText(#rows > 0 and "" or key == "EnemyDamageTaken"
+    v.empty:SetText(#rows > 0 and "" or enemies and ui.enemyTaken and K.nothing(data) or enemies
         and T("游戏未提供这场的怪物承伤。","No enemy damage data for this fight.") or K.nothing(data))
     detail(v.detail, s, key, rows[ui.selected], total, rate)
 end

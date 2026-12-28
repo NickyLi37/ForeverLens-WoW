@@ -5,7 +5,7 @@ if not F.active then return end
 local T, K, ui, fmt = F.T, F.kit, F.ui, F.fmt
 local page, sections = {}, {}
 F.pages.report, F.sections = page, sections
-local labels = {Overview = T("概览","Overview"), Actions = T("打断与驱散","Interrupts & dispels")}
+local labels = {EnemyDamageTaken=T("敌人明细","Enemies"), Overview = T("概览","Overview"), Actions = T("打断与驱散","Interrupts & dispels")}
 local tabIndex = {}
 for i, key in ipairs(F.tabs) do tabIndex[key] = i end
 function K.tabLabel(key) return labels[key] or F.metric[key].label end

@@ -360,7 +360,7 @@ try {
     if (docs && theme === 'dark') {
       if (scene === 'overview')
         copyFileSync(dir + '/' + name + '.png', 'docs/screenshots/addon-' + lang + '.png')
-      const picture = { intro: 'start', evening: 'fights', personal: 'mana', deaths: scene, guide: scene, loot: scene, best: scene, talents: scene }[scene]
+      const picture = { intro: 'start', evening: 'fights', personal: 'mana', spawns: 'enemies', deaths: scene, guide: scene, loot: scene, best: scene, talents: scene }[scene]
       if (picture) {
         await label(lang, width, height)
         await page.screenshot({ path: `docs/screenshots/addon-${picture}-${lang}.png`, clip })

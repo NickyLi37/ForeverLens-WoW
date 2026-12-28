@@ -392,7 +392,7 @@
 | 治疗 | Healing | 有效治疗，不含过量 |
 | 承伤 | Taken | 桌面端的页签写「承受伤害」 |
 | 承受伤害 | Damage taken | |
-| 怪物承伤 | Enemies | 打在哪些目标上 |
+| 敌人明细 | Enemies | 按首领或小怪看双向伤害构成 |
 | 可躲避 | Avoidable | 能躲开的伤害 |
 | 吸收 | Absorbs · Absorb | |
 | 打断 | Interrupts | |

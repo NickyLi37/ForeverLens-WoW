@@ -3,7 +3,8 @@ import { memberMatches } from './playerNames.ts'
 import { SonyaDesk } from './SonyaDesk.tsx'
 import { SONYA } from './sonya.ts'
 import { Supplies } from './Supplies.tsx'
-import { EnemyReport, ManaPanel } from './Resources.tsx'
+import { EnemyReport } from './EnemyReport.tsx'
+import { ManaPanel } from './Resources.tsx'
 import { CastTimelinePanel } from './CastTimeline.tsx'
 import { LoadoutPanel } from './Loadout.tsx'
 import { GuideCard } from './Strategy.tsx'
@@ -440,6 +441,7 @@ function Overview({
   select,
   journal,
   deaths,
+  enemies,
 }: {
   f: Fight
   r: Roster
@@ -451,6 +453,7 @@ function Overview({
   select: (key: string) => void
   journal: (zone?: string) => void
   deaths: () => void
+  enemies: () => void
 }) {
   const scope = useMemo(
     () =>
@@ -470,6 +473,7 @@ function Overview({
         table={table}
         data={data}
         target={target?.name}
+        enemies={enemies}
         choose={choose}
         focus={
           scope &&
@@ -519,6 +523,7 @@ function Standings({
   table,
   data,
   target,
+  enemies,
   choose,
   focus,
 }: {
@@ -529,6 +534,7 @@ function Standings({
   data: Profile
   /** The name of the enemy the figures are limited to. */
   target?: string
+  enemies: () => void
   choose: (id: string) => void
   /** What narrows the ranking down. It calls back to sort it by rate again. */
   focus?: (sorted: () => void) => ReactNode
@@ -627,6 +633,9 @@ function Standings({
           </small>
           {heal && <small>{en ? 'HPS without shields' : '秒疗不含护盾'}</small>}
         </h2>
+        {!heal && <button className="enemy-link" onClick={enemies}>
+          <Target />{en ? 'By enemy' : '按敌人查看'}
+        </button>}
         <label className="roster-search">
           <Search />
           <input
@@ -835,12 +844,17 @@ export const RaidHome = memo(
             seek={seek}
             journal={(zone) => props.journal(zone || raidName(f))}
             deaths={() => open('death')}
+            enemies={() => open('enemies')}
           />
         )}
         {section === 'enemies' && (
           <EnemyReport
             key={f.id}
-            f={f} r={r} seek={seek}
+            f={f} r={r} demo={props.demo} seek={seek} find={find}
+            initial={{
+              direction: m === 'taken' ? 'taken' : 'damage',
+              key: m === 'damage' && aimed?.f === f ? aimed.key : undefined,
+            }}
             focus={(key) => {
               target(key)
               open('damage')

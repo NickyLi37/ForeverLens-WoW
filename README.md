@@ -10,7 +10,7 @@ Enter a dungeon or raid and the addon starts logging automatically. After a wipe
 
 [**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Setup-1.5.2-x64.exe) · [In-game Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Addon-1.5.2.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Offline-1.5.2.zip) · [1.5.2 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.2) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**New in 1.5.2** · Trace mana gains for all seven mana classes. Switch from buffs to **All gains** for one player to see potions, set bonuses, talents and mana from teammates. The cast timeline now includes periodic gains. Fully wasted procs stay visible. The in-game report covers more set bonuses, trinkets and potions.
+**New in 1.5.2** · Trace mana gains for all seven mana classes. Switch from buffs to **All gains** for one player to see potions, set bonuses, talents and mana from teammates. The cast timeline now includes periodic gains. Fully wasted procs stay visible. The in-game report covers more set bonuses, trinkets and potions. Inspect damage in either direction for bosses and adds. Replay keeps stacked icons steady at the zoom limits.
 
 > **Upgrading from 1.0.x or 1.3.x?** `ForeverLens-Addon-1.5.2.zip` now ships three folders side by side (`ForeverLens`, `ForeverLens_Journal`, and `ForeverLens_BiS`, all enabled by default and tagged for patch 1.60.2 / Interface `16002`). Replace your old `ForeverLens` folder and keep your `WTF` settings. On Windows, install desktop 1.5.2 manually once to get built-in **Desktop updates** for future releases.
 
@@ -59,7 +59,7 @@ Type `/fl demo` outside combat to explore the interface with built-in sample dat
 - **Glance card**: Pops up beside your screen after a boss with the result and first deaths. Stays after a wipe until you close it or pull again; closes after 15 seconds on a kill.
 - **Fight list** (`/fl home`): Full-page evening view lining up every attempt at each boss side by side—survives `/reload` and compares each pull against the previous one by when deaths began.
 - **My mana** (`/fl mana`): Built into the report as a tab, tracking your potions, runes, set procs, and buffs per boss fight. Draws a mana curve with lowest mana and total rises when the client allows reading mana, or counts, times, and theoretical amounts otherwise (cleared on reload/logout). To compare the whole raid in game, use **Copy to addon** on desktop and paste into `/fl mana team`.
-- **Enemies** (`/fl enemies`): Damage taken by each boss and add, with attackers or abilities from the game meter.
+- Open **Enemies** (`/fl enemies`) and switch between **Team → Enemies** and **Enemies → Team**. Select a boss or add to see the players and abilities reported by the game. The meter identifies attackers by name, so incoming damage is grouped by name.
 - **Guides** (`/fl guide`): Pull reminders plus Tank, Damage, and Healer notes. Copy a one-line briefing or send it to party or raid chat with a click.
 - **Loot** (`/fl loot`): Boss drops with estimated per-kill drop chances, plus trash, rare, and chest tables. Search by name or Shift-click an item into the box, hover for native tooltips, and Shift-click drops to link them in chat.
 - **Best in Slot** (`/fl bis`): Full Phase 1 gear and drop/token routes for all 28 specs. Out of combat, previews the complete set on your character—drag to rotate, scroll to zoom, and toggle Idle or Combat stances.
@@ -82,6 +82,8 @@ Type `/fl demo` outside combat to explore the interface with built-in sample dat
 ![Every attempt of the evening in the fight list](docs/screenshots/addon-fights-en.png)
 
 ![Death recap](docs/screenshots/addon-deaths-en.png)
+
+![Separate spawns and inspect the abilities that hit one add](docs/screenshots/addon-enemies-en.png)
 
 ![My mana](docs/screenshots/addon-mana-en.png)
 
@@ -107,6 +109,8 @@ Type `/fl demo` outside combat to explore the interface with built-in sample dat
 
 Pick any pull to inspect the raid DPS curve, death clusters, effective damage (including damage into enemy shields), and player breakdowns with target switches, item level, talents, enchants, and set bonuses. Wipes show the lowest boss HP reached (or remaining council bosses) and highlight your closest pull. Characters use WoW Forever’s `First-Last` format and are searchable by either half. Click anywhere on the curve or cast timeline to open 2D movement replay—clicking a death marker starts 6 seconds early and follows that player, while clustered deaths merge into a numbered marker.
 
+- Open **Overview → Enemies**, select **Adds** and use the total row or search by name or NPC ID. Pick one spawn by first contact time, switch directions and expand a player or ability. Click a timestamp for replay or open events for that spawn.
+- To carry both directions into the game, press **Copy to addon**. After combat, type `/fl enemies import`, paste and press Enter. Names are hidden by default. Imported data stays separate from the game meter.
 - **Cast timeline**: Every cast of a player or boss on a time axis, distinguishing cast time, cancelled and interrupted casts, and overhealing. Under **Healing gaps**, surface windows where a player stayed below 70% health with no teammate heal cast for 3 seconds (both thresholds adjustable), filter by **Ended in death** to step from the earliest death onward, inspect every healer’s casts meanwhile, and jump 2 seconds earlier into replay.
 - In **Supplies & mana → Mana**, select a player and expand any source to see each gain and its overflow. Show small gains on the curve to check minor procs. Buff windows, gear MP5 and cost reductions are listed separately.
 - In **Events**, switch from buffs to **All gains** for a recipient to include mana from teammates. Search for a potion, set or talent ID such as `1317006`. Use `#1317007` for the exact Litany of Light event ID.
@@ -116,6 +120,8 @@ Pick any pull to inspect the raid DPS curve, death clusters, effective damage (i
 
 <details>
 <summary>Expand: Player breakdown and movement replay screenshots</summary>
+
+![Damage to players from a group of spirits, with an individual spawn selector](docs/screenshots/enemies-en.png)
 
 ![Player damage breakdown, target switches, and cast log](docs/screenshots/member-en.png)
 

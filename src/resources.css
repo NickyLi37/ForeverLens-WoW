@@ -163,6 +163,122 @@
   .rs-grid b { overflow-wrap: anywhere }
 }
 
+
+/* Enemy roster. Both directions stay visible when one is selected. */
+.rs-enemies[data-direction=taken] { --rs-tone: var(--taken-stroke) }
+.rs-enemies .rs-columns { grid-template-columns: minmax(400px,39fr) minmax(0,61fr) }
+.enemy-actions, .enemy-filters, .enemy-switch, .enemy-spell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.enemy-actions, .enemy-filters {
+  padding: var(--space-4) var(--space-6);
+  flex-wrap: wrap;
+  font-size: var(--type-13);
+  border-bottom: 1px solid var(--hair);
+}
+.enemy-actions > span { color: var(--muted); font-size: var(--type-12) }
+.enemy-switch {
+  background: var(--ground);
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  gap: var(--space-1);
+}
+.enemy-actions .enemy-switch { margin-right: auto }
+.enemy-switch button, .enemy-link {
+  background: transparent;
+  display: inline-flex;
+  gap: var(--space-3);
+  align-items: center;
+  flex-shrink: 0;
+  padding: var(--space-2) var(--space-5);
+  color: var(--secondary);
+  border-radius: var(--radius-sm);
+  min-height: 30px;
+  font-size: var(--type-13);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.enemy-switch button:hover, .enemy-link:hover { color: var(--text); background: var(--wash) }
+.enemy-switch button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent) }
+.enemy-direction { flex-wrap: wrap }
+.enemy-direction button { flex-grow: 1; justify-content: center; min-height: 36px }
+.enemy-direction button[aria-pressed=true] { color: var(--text); background: var(--panel); box-shadow: inset 0 -2px var(--rs-tone) }
+.enemy-direction b { font: 600 15px var(--numeric) }
+.enemy-direction [data-side=damage] b, .rs-enemies .rs-rank b:first-of-type { color: var(--damage-stroke) }
+.enemy-direction [data-side=taken] b, .rs-enemies .rs-rank b:last-of-type { color: var(--taken-stroke) }
+.enemy-link { color: var(--accent); padding-inline: var(--space-3) }
+.enemy-link svg { width: 14px; height: 14px }
+.roster-toolbar .enemy-link { margin-left: auto }
+.enemy-pick {
+  min-width: 0;
+  max-width: min(100%, 280px);
+  font-size: var(--type-13);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  background: var(--ground);
+  min-height: 34px;
+  padding-inline: var(--space-3);
+}
+.enemy-export {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3) var(--space-5);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-6);
+  font-size: var(--type-13);
+  color: var(--secondary);
+  line-height: 1.55;
+}
+.enemy-export textarea, .enemy-export [role=status] { width: 100%; text-align: left }
+.enemy-export textarea { min-height: 74px; resize: vertical }
+.enemy-export b { white-space: nowrap; color: var(--text) }
+.rs-enemies .enemy-combined {
+  border-radius: 0;
+  border-bottom: 1px solid var(--edge);
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--type-13);
+}
+.enemy-combined span { grid-column: 2; text-align: left }
+.rs-enemies .enemy-combined:hover { background: var(--wash) }
+.rs-enemies .enemy-combined[aria-pressed=true] { box-shadow: inset 3px 0 var(--accent); background: var(--accent-soft) }
+.enemy-combined b { font: 600 var(--type-13) var(--numeric); overflow-wrap: anywhere }
+.enemy-combined b:first-of-type { color: var(--damage-stroke) }
+.enemy-combined b:last-of-type { color: var(--taken-stroke) }
+.enemy-filters .roster-search { flex: 1 0 126px }
+.rs-enemies :is(.rs-rank,.rs-left) {
+  grid-template-columns: 23px minmax(0,1fr) 85px 85px;
+  gap: var(--space-3);
+}
+.rs-enemies .rs-rank { min-height: 60px }
+.rs-enemies .rs-rank b { font: 600 var(--type-13) var(--numeric); overflow-wrap: anywhere }
+.rs-enemies .rs-who small { display: block; font-size: var(--type-12); margin-top: var(--space-1) }
+.rs-enemies .rs-who > span:not(.rs-portrait) { padding-block: var(--space-4) var(--space-6) }
+.rs-enemies .rs-grid .enemy-spell { display: flex; gap: var(--space-3) }
+.rs-enemies .rs-grid .enemy-spell > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.rs-enemies .enemy-note { padding: var(--space-6); font-size: var(--type-13); line-height: 1.55; color: var(--muted) }
+.rs-enemies .rs-grid b { overflow-wrap: anywhere }
+@container (max-width: 926px) {
+  .rs-enemies .rs-columns { grid-template-columns: minmax(0,1fr) }
+  .rs-enemies .rs-rows { max-height: 244px }
+  .rs-enemies .rs-head label { margin-left: 0 }
+}
+@container (max-width: 480px) {
+  .rs-enemies :is(.rs-rank,.rs-left) { grid-template-columns: 16px minmax(0,1fr) 65px 65px; gap: var(--space-2) }
+  .rs-enemies .rs-rank b, .rs-enemies .rs-left { font-size: var(--type-12) }
+  .rs-enemies .rs-portrait { display: none }
+  .enemy-filters, .enemy-actions { padding-inline: var(--space-3); gap: var(--space-3) }
+  .enemy-switch button { padding-inline: var(--space-3) }
+  .enemy-direction { width: 100% }
+}
+
 /* The line both pages of 补给与回蓝 begin with. */
 .resource-bar {
   display: flex;

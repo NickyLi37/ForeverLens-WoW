@@ -104,12 +104,16 @@ function F.sample()
         row("AvoidableDamageTaken",hit[1],{star(hit[2])})
     end
     -- One tick of the mark reached all but the two tanks and one rogue.
+    local mirror = T("镜像","Mirror Image")
     local swings, spared = {[2]=44730, [9]=33900, [13]=6160}, {[2]=true, [9]=true, [15]=true}
     for _, i in ipairs({2,9,13,1,3,4,15,7,5,17,12,6,14,8,16,10,11,19,18,20}) do
         local skills = {}
         if swings[i] then skills[1] = melee(swings[i]) end
         if starred[i] then skills[#skills+1] = star(starred[i]) end
         if not spared[i] then skills[#skills+1] = mark(420) end
+        for _, e in ipairs(skills) do
+            e.enemyName, e.attributed = e.spell == 1271351 and mirror or s.name, e.amount
+        end
         row("DamageTaken",i,skills)
     end
     -- What a recap lists, the last hit first: the seconds before the end, the hit and the health
@@ -142,13 +146,21 @@ function F.sample()
     -- Split the demo's existing damage, so totals agree across both tabs.
     local targets = {known=true, total=s.stats.DamageDone.total, rows={}}
     s.stats.EnemyDamageTaken = targets
-    for i, title in ipairs({s.name, T("镜像","Mirror Image")}) do
-        local mob = {person="enemy"..i, name=title, enemy=true, icon=i==1 and F.creatureIcons[249787] or 236168,
-            amount=0, byUnit=true, entries={}}
+    for i, title in ipairs({s.name, mirror, mirror}) do
+        local npc = i==1 and 249787 or 250002
+        local guid = "Creature-0-1-1-1-"..npc.."-0"..i
+        local mob = {person=guid, guid=guid, npc=npc, name=title, enemy=true, icon=i==1 and F.creatureIcons[249787] or 236168,
+            amount=0, byUnit=true, entries={}, skills={}}
         targets.rows[i] = mob
         for n, source in ipairs(s.stats.DamageDone.rows) do
-            local add = math.floor(source.amount*.2)
-            local amount = i==1 and source.amount-add or add
+            local amount = 0
+            for _, e in ipairs(source.entries) do
+                local add = math.floor(e.amount*.2)
+                local share = math.floor(add*(n%2==0 and .7 or .3))
+                local value = i==1 and e.amount-add or i==2 and share or add-share
+                mob.skills[#mob.skills+1] = skill(e.spell, e.name, e.icon, value)
+                amount = amount+value
+            end
             mob.entries[n] = {name=source.name, person=source.person, class=source.class, mine=source.mine,
                 contributor=true, amount=amount}
             mob.amount = mob.amount + amount

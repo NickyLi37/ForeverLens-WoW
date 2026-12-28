@@ -131,22 +131,28 @@ export function instanceDirectory(all: Fight[]) {
 }
 export type DamageTarget = {
   key: string
+  group: string
   name: string
+  npc?: string
   boss: boolean
   ids: Set<string>
+  /** Team damage to the enemy, including damage to shields. */
   total: number
   hits: number
+  /** Damage the team took from this enemy. Never inferred from a matching spell. */
+  incoming: number
+  incomingHits: number
   first: number
+  last: number
 }
 
-/** Group repeated spawns, without merging a boss and an add that share a name. */
+/** The existing damage chart also includes hostile players. It only counts outgoing hits. */
 export function damageTargets(f: Fight, r: Roster, to = f.duration) {
   return targets(f, r, to)
 }
 
-/** Only enemies, never a player under mind control. Spawn order follows the
- * first recorded hit, even if a later spawn ultimately took more damage.
- * Two kinds of creature that share a name share the numbers too. */
+/** One identity across both directions, including enemies that only attacked.
+ * Spawn numbers follow first contact and never change with sorting or filters. */
 export function monsterTargets(f: Fight, r: Roster, individual = false) {
   const ids = new Set(f.actors.filter((a) =>
     (a.kind === 'boss' || a.kind === 'enemy') && !a.id.startsWith('Player-')).map((a) => a.id))
@@ -157,45 +163,150 @@ function targets(f: Fight, r: Roster, to: number, only?: Set<string>, individual
   const groups = new Map<string, DamageTarget>()
   const byId = new Map<string, DamageTarget>()
   const spawns = new Map<string, number>()
-  let total = 0
-  const kinds = new Map<DamageTarget, string>()
+  let total = 0, incoming = 0, other = 0
   for (const e of f.events) {
     if (e.t > to) break
-    // A fully absorbed hit still contributes to the hit/crit denominator.
-    // An instant-kill marker has no damage roll at all.
-    if (!e.damage || e.amount == null || e.extra === '即死' || (only && !only.has(e.dst))) continue
-    let target = byId.get(e.dst)
+    // Zero damage can be a logged hit. Instant kills do not roll damage.
+    if (e.kind !== 'damage' || e.amount == null || e.extra === '即死') continue
+    const taken = !!(only && e.taken)
+    if (!taken && !e.damage) continue
+    const id = taken ? e.src : e.dst
+    if (only && !only.has(id)) {
+      if (taken) other += e.amount
+      continue
+    }
+    let target = byId.get(id)
     if (!target) {
-      const npc = /^(?:Creature|Vehicle)-/.test(e.dst) && e.dst.split('-')[5]
-      const boss = r.isBoss(e.dst)
-      const group = (boss ? 'boss:' : 'add:') + (npc || r.actors.get(e.dst)?.name || e.dst)
-      const key = individual ? e.dst : group
-      const name = r.name(e.dst)
+      const npc = /^(?:Creature|Vehicle)-/.test(id) ? id.split('-')[5] : undefined
+      const boss = r.isBoss(id)
+      const group = (boss ? 'boss:' : 'add:') + (npc || 'name:' + (r.actors.get(id)?.name || id))
+      const key = individual ? id : group
+      const name = r.name(id)
       if (individual) spawns.set(name, (spawns.get(name) ?? 0) + 1)
       target = groups.get(key) || {
-        key,
+        key, group, npc, boss,
         name: name + (individual ? ' #' + spawns.get(name) : ''),
-        boss,
         ids: new Set(),
-        total: 0,
-        hits: 0,
-        first: e.t,
+        total: 0, hits: 0, incoming: 0, incomingHits: 0, first: e.t, last: e.t,
       }
-      target.ids.add(e.dst)
+      target.ids.add(id)
       groups.set(key, target)
-      byId.set(e.dst, target)
-      if (npc) kinds.set(target, npc)
+      byId.set(id, target)
     }
-    target.total += e.amount
-    target.hits++
-    total += e.amount
+    target.last = e.t
+    if (taken) {
+      target.incoming += e.amount
+      target.incomingHits++
+      incoming += e.amount
+    } else {
+      target.total += e.amount
+      target.hits++
+      total += e.amount
+    }
   }
-  const list = [...groups.values()].sort((a, b) => b.total - a.total)
-  const names = list.map((x) => x.name)
-  for (const x of list)
-    if (kinds.has(x) && names.indexOf(x.name) !== names.lastIndexOf(x.name))
-      x.name += ' · NPC ' + kinds.get(x)
-  return { total, groups: list }
+  const list = [...groups.values()].sort((a, b) => b.total - a.total || b.incoming - a.incoming)
+  const names = new Map<string, number>()
+  for (const g of list) names.set(g.name, (names.get(g.name) || 0) + 1)
+  for (const g of list) if (g.npc && names.get(g.name)! > 1) g.name += ' · NPC ' + g.npc
+  return { total, incoming, other, groups: list }
+}
+
+/** Combine only the currently visible disjoint groups, never add a spawn
+ * to its own parent. The selection uses the same event path as one enemy. */
+export function combinedEnemies(groups: DamageTarget[], name: string): DamageTarget | undefined {
+  if (groups.length < 2) return
+  const merged = {
+    key: '@combined', group: '@combined', name, ids: new Set<string>(),
+    boss: groups.every((g) => g.boss), total: 0, hits: 0, incoming: 0, incomingHits: 0,
+    first: Infinity, last: -Infinity,
+  }
+  for (const g of groups) {
+    for (const id of g.ids) {
+      if (merged.ids.has(id)) return
+      merged.ids.add(id)
+    }
+    merged.total += g.total
+    merged.incoming += g.incoming
+    merged.hits += g.hits
+    merged.incomingHits += g.incomingHits
+    merged.first = Math.min(merged.first, g.first)
+    merged.last = Math.max(merged.last, g.last)
+  }
+  return merged
+}
+
+export type EnemyDirection = 'damage' | 'taken'
+type DamagePart = {
+  amount: number
+  hits: number
+  first: number
+  peak: number
+  pet: number
+  shield: number
+}
+type Source = { actor: string; spell: string; id?: number }
+export type EnemyPart = Source & DamagePart
+type EnemyRow = EnemyPart & { parts: EnemyPart[] }
+
+/** Project one member × spell matrix either way. Keep the credited member (including
+ * pet ownership) separate from the creature GUID used to select the enemy. */
+export function enemyBreakdown(f: Fight, target: DamageTarget, direction: EnemyDirection) {
+  const cells = new Map<string, Map<number | string, EnemyPart>>()
+  const incoming = direction === 'taken'
+  for (const e of f.events) {
+    if (e.t > f.duration) break
+    const actor = e[direction]
+    if (!actor || e.kind !== 'damage' || e.amount == null || e.extra === '即死' ||
+      !target.ids.has(incoming ? e.src : e.dst)) continue
+    let skills = cells.get(actor)
+    if (!skills) cells.set(actor, skills = new Map())
+    const key = e.spellId || e.spell
+    const cell = skills.get(key) ?? {
+      actor, id: e.spellId, spell: e.spell, first: e.t,
+      hits: 0, amount: 0, peak: 0, pet: 0, shield: 0,
+    }
+    cell.hits++
+    cell.amount += e.amount
+    cell.peak = Math.max(cell.peak, e.amount)
+    if (!incoming) {
+      cell.shield += e.shield || 0
+      if (actor !== e.src) cell.pet += e.amount
+    }
+    skills.set(key, cell)
+  }
+  const members = new Map<string, EnemyRow>()
+  const spells = new Map<number | string, EnemyRow>()
+  const empty = (part: EnemyPart): EnemyRow => ({
+    ...part, hits: 0, amount: 0, peak: 0, pet: 0, shield: 0, parts: [],
+  })
+  let shield = 0, pet = 0, peak = 0
+  for (const [actor, skills] of cells) {
+    for (const [key, cell] of skills) {
+      const member = members.get(actor) ?? empty(cell)
+      const spell = spells.get(key) ?? empty(cell)
+      for (const row of [member, spell]) {
+        row.first = Math.min(row.first, cell.first)
+        row.hits += cell.hits
+        row.amount += cell.amount
+        row.peak = Math.max(row.peak, cell.peak)
+        row.pet += cell.pet
+        row.shield += cell.shield
+        row.parts.push(cell)
+      }
+      members.set(actor, member)
+      spells.set(key, spell)
+      shield += cell.shield
+      pet += cell.pet
+      peak = Math.max(peak, cell.peak)
+    }
+  }
+  const byAmount = (a: EnemyPart, b: EnemyPart) => b.amount - a.amount || a.first - b.first
+  const ranked = (rows: Iterable<EnemyRow>) => {
+    const list = [...rows].sort(byAmount)
+    for (const row of list) row.parts.sort(byAmount)
+    return list
+  }
+  return { members: ranked(members.values()), spells: ranked(spells.values()), shield, pet, peak }
 }
 
 /** Effective healing received by the boss can be attributed to a player in the log.
@@ -303,7 +414,7 @@ export function teamProfile(f: Fight, r: Roster, m: Metric, target?: DamageTarge
     }
     const id = e[m]
     if (!id) continue
-    if (m === 'damage' && target && !target.ids.has(e.dst)) continue
+    if (target && m !== 'heal' && !target.ids.has(m === 'taken' ? e.src : e.dst)) continue
     const row = byId.get(id)
     if (!row) continue
     const value = e.amount || 0
