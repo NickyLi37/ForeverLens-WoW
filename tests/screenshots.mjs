@@ -112,6 +112,9 @@ try {
     await at('.raid-member').waitFor()
     await click('.record-tabs .supplies')
     await shoot('supplies', '.su-track i')
+    await click('.resource-switch .mana')
+    await at('.mana-member .line').waitFor({ state: 'attached' })
+    await shoot('mana', '.mana-sources button[title*="#450554"]')
     await click('header nav [data-page=night]')
     assert.equal(await at('header nav [data-page=night]').getAttribute('title'),
       lang === 'en' ? 'Daily summary' : tw ? '今日總結' : '今日总结')

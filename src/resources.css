@@ -456,7 +456,8 @@
 .mana-member dd b { font-size: var(--type-16); font-weight: var(--heavy); color: var(--text) }
 
 .mana-chart { padding: 0 var(--space-9) }
-.mana-chart > header { display: flex; align-items: center; gap: var(--space-4); min-height: 28px; font-size: var(--type-12); color: var(--muted) }
+.mana-chart > header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); min-height: 28px; font-size: var(--type-12); color: var(--muted) }
+.mana-chart > header label + label { margin-left: 0 }
 .mana-chart h4 { font-size: var(--type-13); font-weight: var(--strong); color: var(--text) }
 .mana-chart > header i { width: 5px; height: 5px; border-radius: 50%; background: var(--gold) }
 .mana-plot { position: relative; margin-bottom: var(--space-4) }
@@ -551,6 +552,53 @@
 .mana-member tr:has(> th > button) { cursor: pointer }
 .mana-member tr:has(> th > button):hover { background: var(--wash) }
 .mana-member tbody[data-on] > tr:first-child { background: var(--pick) }
+.mana-member .mana-kind {
+  flex: 0 1 auto;
+  font-size: var(--type-12);
+  font-weight: 400;
+  color: var(--muted);
+}
+.mana-origin, .mana-evidence {
+  font-size: var(--type-13);
+  line-height: 1.6;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--secondary);
+  text-align: left;
+}
+.mana-origin {
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--hair);
+}
+.mana-origin > span {
+  display: inline-block;
+  margin-left: var(--space-6);
+  color: var(--muted);
+  font-size: var(--type-12);
+}
+.mana-evidence { margin: var(--space-8) var(--space-9) var(--space-4) }
+.mana-evidence h4, .mana-evidence strong, .mana-origin strong { color: var(--text); font-weight: var(--strong) }
+.mana-evidence h4 { margin-bottom: var(--space-3) }
+.mana-evidence summary { margin-top: var(--space-4); color: var(--accent); cursor: pointer }
+.mana-evidence ul { margin: var(--space-4) 0 0; padding: 0; list-style: none }
+.mana-evidence li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--hair);
+}
+.mana-evidence li > div:last-child { text-align: end; flex: none; max-width: 40% }
+.mana-evidence small { font-size: var(--type-12); color: var(--muted) }
+.mana-evidence strong + small { display: inline-block; margin-left: var(--space-4) }
+.mana-evidence .mana-time { display: inline-flex; margin-left: var(--space-3) }
+@container (max-width: 660px) {
+  .mana-member:lang(en) .mana-kind { display: none }
+  .mana-evidence { margin-inline: var(--space-6) }
+}
+@container (max-width: 495px) {
+  .mana-member .mana-kind { display: none }
+}
 .mana-member th > button, .mana-gear th > span {
   display: flex;
   justify-content: flex-start;

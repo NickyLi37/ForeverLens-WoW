@@ -54,16 +54,13 @@ export const prepSeconds = (id: number) => (isFlask(id) ? flaskSeconds : 30)
 // The log, inventory and player shorthand may use different names. These
 // are search terms only. Identification always uses the combat spell ID.
 export const supplyAliases: Record<number, string[]> = {
+  438: ['次级法力恢复', 'Lesser mana recovery'],
+  17530: ['超强法力恢复', 'Superior mana recovery'],
   17627: ['萃取智慧'],
   17628: ['至高能量'],
   17629: ['多彩抗性'],
   1293741: ['自然轻功合剂', '自然轻攻合剂', '自然侵功合剂', '自然輕功合劑', '自然侵攻合劑'],
   1293743: ['自然迅捷合剂', '自然精准合剂 · 急速'],
-}
-for (const key of Object.keys(index)) {
-  const id = Number(key)
-  const label = spellLabels(id)[1]
-  if (label) (supplyAliases[id] ??= []).push(label)
 }
 export function canUseItem(id: number | undefined) {
   const label = supplyInfo(id)
@@ -72,10 +69,18 @@ export function canUseItem(id: number | undefined) {
   )
 }
 // Filed under other kinds, yet used for their mana: roots, drinks and one robe.
-const alsoMana = new Set([15701, 18385, 18832, 19199, 29236, 1295688])
+export const periodicManaItems = new Map([[21955, 10], [15822, 12], [24360, 12]])
+const alsoMana = new Set([15701, 18385, 18832, 19199, 21955, 29236, 1295688])
 /** What a player uses himself to get mana back. */
 export const isManaItem = (id: number) =>
   ['mana', 'both', 'gem', 'rune'].includes(supplyInfo(id)?.[0] ?? '') || alsoMana.has(id)
+for (const key of Object.keys(index)) {
+  const id = Number(key)
+  const label = spellLabels(id)[1]
+  if (label) (supplyAliases[id] ??= []).push(label)
+  // CAST_SUCCESS and ENERGIZE often both say only "Restore Mana".
+  if (isManaItem(id)) (supplyAliases[id] ??= []).push(...index[id].slice(1))
+}
 export function supplyName(id: number, en: boolean) {
   return supplyInfo(id)?.[en ? 2 : 1] || '#' + id
 }

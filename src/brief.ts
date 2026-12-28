@@ -10,6 +10,7 @@ import { attemptsOf, besideAttempt, earlierTonight, straysName } from './night.t
 import { progressOf, progressText, type Progress } from './progress.ts'
 import { contribution, teamProfile } from './summary.ts'
 import { manaGearName, manaIcon, manaName, manaReport } from './mana.ts'
+import { evidenceName, evidenceStatus } from './manaEvidence.ts'
 import { manaShare } from './manaCurve.ts'
 
 export function briefData(
@@ -71,13 +72,14 @@ export function briefData(
       member: r.team.indexOf(row.actor),
       amount: row.amount, waste: row.waste, observed: row.observed,
       low: row.low && manaShare(row.low),
+      mechanisms: row.mechanisms.map((e) => ({ name: evidenceName(e), status: evidenceStatus(e), count: e.times?.length })),
       gear: row.gear.map((g) => ({ id: g.id, name: manaGearName(g, en), mp5: g.mp5, slot: g.slot })),
       sources: row.sources.map((s) => ({
         id: s.id, name: manaName(s, row.actor), count: s.events.length,
         amount: s.amount, waste: s.waste, at: s.events[0].t,
       })),
       buffs: row.buffs.map((b) => ({
-        id: b.id, name: manaName(b), seconds: b.seconds, incomplete: b.incomplete, observed: b.observed,
+        id: b.id, name: manaName(b, row.actor), seconds: b.seconds, incomplete: b.incomplete, observed: b.observed,
       })),
     })),
   }

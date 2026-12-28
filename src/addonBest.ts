@@ -6,7 +6,10 @@ import { classes } from './analysis.ts'
 import { best, bestClasses, bestItems, bestLabel, bestSlots, readyStance, routeFor, routeText, slotLabel, sourceLabel, specLabel } from './best.ts'
 import { equipmentPreview } from './gearPreview.ts'
 import { item } from './loadout.ts'
-import { gearFacts, wornFacts } from './lootDetails.ts'
+import { gearFacts, gearSet, wornFacts } from './lootDetails.ts'
+import { effects, extraGearMp5, manaItems, regenDuration, setMp5, setProcs } from './manaCatalog.ts'
+import { supplyName } from './supplyCatalog.ts'
+import { traditional } from './traditional.ts'
 import itemData from './gear/items.json' with { type: 'json' }
 import trees from './gear/talents.json' with { type: 'json' }
 import tips from './gear/talentTips.json' with { type: 'json' }
@@ -36,13 +39,6 @@ export function stamped(folder: string, version: string, lua: string) {
   if (!lua.includes(guard)) throw Error('Missing guard in the first file of ' + folder)
   return lua.replace(guard, guard + 'F.built.' + folder + ' = ' + q(version) + '\n')
 }
-const extraGearMp5 = new Map<number, number>([
-  [22632, 11],
-  [271903, 5],
-  [272061, 5],
-  [271905, 3],
-  [272059, 3],
-])
 export function bestLua() {
   const lines = [
     ...subHeader,
@@ -97,6 +93,40 @@ export function manaGearLua() {
   for (const id of [...worn].sort((a, b) => a - b)) {
     const mp5 = gearFacts(id)?.stats?.[43] || extraGearMp5.get(id)
     if (mp5 && mp5 > 0) lines.push('    [' + id + ']=' + mp5 + ',')
+  }
+  const sets = new Set([...setMp5, ...setProcs].map((s) => s.set))
+  lines.push('}', 'F.manaSets = {')
+  for (const row of itemData.items) {
+    const set = Number(row[7])
+    if (sets.has(set)) lines.push('    [' + row[0] + ']=' + set + ',')
+  }
+  lines.push('}', 'local function word(cn,en,tw)',
+    '    if F.locale == "zhCN" then return cn elseif F.locale == "zhTW" then return tw else return en end',
+    'end', 'F.manaBonuses = {')
+  for (const id of sets) {
+    const mp5 = setMp5.find((p) => p.set === id)
+    const proc = setProcs.find((p) => p.set === id)
+    const fallback = itemData.sets.find((row) => row[0] === id)!
+    const [cn, en, tw] = gearSet(id)?.name ?? [String(fallback[1]), String(fallback[2]), '']
+    const label = (count: number) => words((l) => l === 'en' ? en + ' ' + count + 'pc'
+      : (l === 'zh-TW' ? tw || traditional(cn) : cn) + ' ' + count + ' 件')
+    const rules = [
+      mp5 && 'minimum=' + mp5.pieces + ',mp5=' + mp5.mp5 + ',fixed=' + label(mp5.pieces),
+      proc && 'pieces=' + proc.pieces + ',gain=' + proc.gain + ',bonus=' + label(proc.pieces),
+    ].filter(Boolean)
+    lines.push('    [' + id + ']={' + rules.join(',') + '},')
+  }
+  lines.push('}', 'F.manaDurations = {')
+  for (const [id, duration] of regenDuration) lines.push('    [' + id + ']=' + duration + ',')
+  lines.push('}', 'F.manaNames = {')
+  for (const id of manaItems.keys()) {
+    if (effects.has(id)) continue
+    const name = words((l) => l === 'zh-TW' ? traditional(supplyName(id, false)) : supplyName(id, l === 'en'))
+    lines.push('    [' + id + ']=' + name + ',')
+  }
+  for (const [id, { title: [cn, en, tw] }] of effects) {
+    const name = words((l) => l === 'en' ? en : l === 'zh-TW' ? tw || traditional(cn) : cn)
+    lines.push('    [' + id + ']=' + name + ',')
   }
   lines.push('}')
   return lines.join('\n') + '\n'

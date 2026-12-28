@@ -68,6 +68,7 @@ export function caption(u: ItemUse, en: boolean) {
         (en ? resourceName(u.power, en).toLowerCase() : resourceName(u.power, en)),
     )
   if (u.waste) effects.push(fmt(u.waste) + (en ? ' wasted' : ' 溢出'))
+  if (u.ticks) effects.push(u.ticks + (en ? ' mana ticks' : ' 跳回蓝'))
   if (u.heal != null) effects.push('+' + fmt(u.heal) + (en ? ' HP' : ' 生命'))
   if (u.overheal) effects.push(fmt(u.overheal) + (en ? ' overheal' : ' 过量'))
   if (u.cost) effects.push('−' + fmt(u.cost) + (en ? ' HP' : ' 生命'))

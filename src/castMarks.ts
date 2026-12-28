@@ -1,4 +1,6 @@
 import { abilityName } from './abilityNames.ts'
+import { effectName } from './manaEvidence.ts'
+import { isManaItem } from './supplyCatalog.ts'
 import { isCast, landed, landing, within, type CastSpan } from './castTimeline.ts'
 import { guideFor } from './guidebook.ts'
 import type { PatientCare } from './healingGaps.ts'
@@ -196,7 +198,8 @@ export type SpellLane = {
   /** What the lanes are opened for, or what goes on by itself all the time. */
   tone?: 'main' | 'quiet'
 }
-export const spellName = (s: CastSpan) => abilityName(s.spell, s.spellId)
+export const spellName = (s: CastSpan) =>
+  s.spellId && (s.status === 'mana' || isManaItem(s.spellId)) ? effectName(s.spellId, s.spell) : abilityName(s.spell, s.spellId)
 function bySpell(spans: CastSpan[]) {
   const lanes = new Map<string, SpellLane>()
   for (const s of spans) {
@@ -224,7 +227,7 @@ export function memberLanes(spans: CastSpan[], aim?: Aim) {
   const lanes = bySpell(spans)
   for (const lane of lanes) {
     const gains = lane.spans.filter((s) => s.status === 'mana')
-    const together = (a: CastSpan, b: CastSpan) => Math.abs(a.end - b.end) < 0.5
+    const together = (a: CastSpan, b: CastSpan) => !b.periodic && Math.abs(a.end - b.end) < 0.5
     if (lane.first.status === 'auto') lane.tone = 'quiet'
     else if (!gains.length) lane.tone = 'main'
     for (const s of lane.spans) {

@@ -209,12 +209,12 @@ export function summarize(f: Fight, start = 0, end = f.duration) {
   }
   return { rows, total }
 }
-export function describe(e: LogEvent, r: Roster) {
+export function describe(e: LogEvent, r: Roster, label?: string) {
   if (e.kind === 'death') return r.name(e.dst) + (language() ? ' died' : ' 阵亡')
   return [
     r.origin(e),
     t(kinds[e.kind]),
-    abilityName(e.spell, e.spellId),
+    label ?? abilityName(e.spell, e.spellId),
     e.extra ? abilityName(e.extra, e.extraId) : '',
     e.dst && r.name(e.dst) !== '—' ? '→ ' + r.name(e.dst) : '',
     e.amount != null ? fmt(e.amount) : '',
@@ -222,11 +222,6 @@ export function describe(e: LogEvent, r: Roster) {
     .filter(Boolean)
     .join(' ')
 }
-/** Whether the page 回蓝 has something to show about this member. */
-export const usesMana = (f: Fight, a: Actor) =>
-  !!f.mana?.some((gain) => gain.dst === a.id) ||
-  a.samples.some((s) => s.resource === 0 && !!s.cap)
-
 export const atOrBefore = <T extends { t: number }>(points: T[], t: number) => {
   let lo = -1,
     hi = points.length

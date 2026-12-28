@@ -334,7 +334,7 @@ function Row({
         <Stamp at={landing(s)} />
       </th>
       <td>
-        <Spell spell={s.spell} spellId={s.spellId} />
+        <Spell spell={s.spell} spellId={s.spellId} label={spellName(s)} />
       </td>
       <td>{s.dst ? <Who r={r} id={s.dst} more={others(s)} /> : none}</td>
       <td>{bar}</td>

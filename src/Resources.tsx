@@ -183,7 +183,7 @@ export function ManaPanel({ f, r, seek, demo, hidden, initial, open, back }: Rep
   const report = useMemo(() => manaReport(f), [f])
   const [who, choose] = useState(initial || f.recorder)
   const [spell, filter] = useState(0)
-  const [healing, heal] = useState(healersOnly)
+  const [healing, heal] = useState(!initial && healersOnly)
   const { names, who: written, payload, state, copy } = useManaCopy(f, r, report, demo, hidden)
   const ranks = useMemo(() => manaRanking(report, spell), [report, spell])
   // Whoever healed more than he hit, as in a report without names.
@@ -226,7 +226,7 @@ export function ManaPanel({ f, r, seek, demo, hidden, initial, open, back }: Rep
     {(!!report.sources.length || note || state) && <div className="resource-bar">
       {!!report.sources.length && <SourceFilter report={report} spell={spell} choose={filter} />}
       <p role="status">
-        {note || (!!state && <>
+        {state ? <>
           {state === 'copied' && <Check />}
           <span>
             {state === 'manual'
@@ -238,7 +238,7 @@ export function ManaPanel({ f, r, seek, demo, hidden, initial, open, back }: Rep
             <b>/fl mana team</b>
             {!en && ' 粘贴'}
           </span>
-        </>)}
+        </> : note}
       </p>
       {state === 'manual' && <textarea readOnly aria-label={en ? 'Mana data for the addon' : '插件回蓝数据'}
         value={payload} onFocus={(e) => e.currentTarget.select()} onClick={(e) => e.currentTarget.select()} />}

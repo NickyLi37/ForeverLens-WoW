@@ -5,7 +5,8 @@ import { csvCell } from '../src/finder.ts'
 import { evidence, tips } from '../src/evidence.ts'
 import { taiwan } from '../src/clientNames.ts'
 import { preferences, t } from '../src/locale.ts'
-import { prepLine, suppliesTable } from '../src/supplyReport.ts'
+import { caption, prepLine, suppliesTable } from '../src/supplyReport.ts'
+import { manaReport, manaTable } from '../src/mana.ts'
 import { createParser, parseLog } from '../src/parser.ts'
 import { canUseItem, supplyKinds, supplyName } from '../src/supplyCatalog.ts'
 import {
@@ -51,6 +52,43 @@ function read(lines: string[]) {
   return parseLog(rows.map(stamp).join('\n'), 'synthetic.txt').fights
 }
 const run = (...list: string[]) => read(['10 ' + start, ...list, '30 ' + stop])[0]
+
+test('昏睡药水与块根按次归并周期回蓝，提前移除、外来或孤立的跳数不反推用药次数', () => {
+  for (const id of [15822, 24360, 21955]) {
+    const f = run(
+      use(11, 'CAST_SUCCESS', id),
+      use(11.01, 'AURA_APPLIED', id, ',BUFF'),
+      use(17, 'PERIODIC_ENERGIZE', id, ',300,0,0,3200'),
+      use(18, 'PERIODIC_ENERGIZE', id, ',0,300,0,3200'),
+      use(18.1, 'PERIODIC_ENERGIZE', id, ',150,150,0,3200', b),
+      use(18.2, 'AURA_REMOVED', id, ',BUFF'),
+      use(19, 'PERIODIC_ENERGIZE', id, ',100,200,0,3200'),
+    )
+    const { uses } = teamSupplies(f).find((m) => m.actor.id === 'Player-1')!
+    assert.equal(uses.length, 1)
+    assert.deepEqual([uses[0].ticks, uses[0].resource, uses[0].waste], [2, 300, 300])
+    assert.match(caption(uses[0], false), /300 溢出 · 2 跳回蓝/)
+    const report = manaReport(f)
+    const { sources, mechanisms } = report.members[0]
+    assert.deepEqual([sources[0].amount, sources[0].waste, sources[0].uses], [550, 650, 1])
+    assert.equal(mechanisms.length, 0)
+    assert.deepEqual(manaTable(roster(f, true), report)[1].slice(19, 22), [4, 1, 1])
+    const loose = run(use(13, 'PERIODIC_ENERGIZE', id, ',70,0,0,3200'))
+    assert.equal(teamSupplies(loose)[0].uses.length, 0)
+    assert.equal(manaReport(loose).members[0].sources[0].uses, undefined)
+    const late = run(use(11, 'CAST_SUCCESS', id), use(25, 'PERIODIC_ENERGIZE', id, ',300,0,0,3200'))
+    assert.equal(teamSupplies(late)[0].uses[0].ticks, undefined)
+    assert.equal(manaReport(late).members[0].mechanisms[0].state, 'cast')
+  }
+})
+
+test('法力药水的名称、旧名称和物品分类均可查找', () => {
+  for (const [id, name] of [[438, '次级'], [17530, '超强']] as const) {
+    assert.ok(matchesSupply(id, name + '法力恢复'))
+    assert.ok(matchesSupply(id, name + '法力药水'))
+    assert.ok(matchesSupply(id, '蓝药'))
+  }
+})
 
 test('开战快照与属性食物、经验加成、仅见后续变化分列', () => {
   const f = run(

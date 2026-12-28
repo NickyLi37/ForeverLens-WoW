@@ -81,7 +81,7 @@ const settings = col({ ...PLACE, width: 2 * W, ...POPOVER }, [
   ]),
   // a chevron ends before its box does, so the last link is pulled out to the edge of the controls
   row({ ...ROW, boxShadow: 'inset 0 1px 0 ' + C.hair }, [
-    t('v1.5.1  ·  /fl  /flens', 13, 'faint', { whiteSpace: 'pre' }),
+    t('v1.5.2  ·  /fl  /flens', 13, 'faint', { whiteSpace: 'pre' }),
     link('命令', { marginLeft: 6 }),
     grow(),
     link('日志文件', { marginRight: -2 }),

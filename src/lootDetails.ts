@@ -58,6 +58,27 @@ export function wornFacts(id: number) {
 export function gearFacts(id: number): LootFacts | undefined {
   return lootFacts.items[id] ?? wornFacts(id)
 }
+/** The same localized bonus text as the inspection tooltip, including non-journal sets. */
+export function gearSet(id: number) {
+  return lootFacts.sets[id] ?? worn.sets[id]
+}
+export function setBonusText(id: number, pieces: number) {
+  // A separate six-piece Devout variant is missing from the inspection table.
+  if (id === 1674 && pieces === 6) return currentLocale() === 'en'
+    ? '5% chance to restore 200 mana on spellcast.'
+    : currentLocale() === 'zh-TW' ? '施法時有 5% 機率恢復 200 點法力值。' : '施法时有 5% 的几率恢复 200 点法力值。'
+  const set = gearSet(id)
+  const index = currentLocale() === 'en' ? 2 : currentLocale() === 'zh-TW' ? 3 : 1
+  return set?.bonuses.find(([n]) => n === pieces)?.[index] ?? ''
+}
+/** Source descriptions include restrictions such as terrain and limited target spells. */
+export function gearEffectText(id: number) {
+  const index = currentLocale() === 'en' ? 1 : currentLocale() === 'zh-TW' ? 2 : 0
+  return gearFacts(id)?.effects?.flatMap(([, spell]) => {
+    const words = lootFacts.descriptions[spell] ?? worn.descriptions[spell]
+    return words?.[index] ? [words[index]] : []
+  }).join(' ') ?? ''
+}
 
 // These are client SpellName records, useful for finding a drop even if its
 // ItemSparse label is unavailable. Never substitute them for the item name.

@@ -1,6 +1,6 @@
-# ForeverLens 无限战纪 1.5.1 上架文案
+# ForeverLens 无限战纪 1.5.2 上架文案
 
-以下文案对应正式发布包 `ForeverLens-Addon-1.5.1.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
+以下文案对应正式发布包 `ForeverLens-Addon-1.5.2.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
 
 ## English
 
@@ -46,9 +46,12 @@ Type /fl demo outside combat to explore with built-in sample data.
 
 ### Changelog
 
-1.5.1 (Major update from 1.0.0)
+ForeverLens 1.5.2
+- My mana now shows more set bonuses, trinkets and consumables. Check fixed mana per 5 seconds separately from visible procs.
+- Corrects the mana range for Lily Root and limits buff durations when an end event is missing. Hidden mana amounts stay unknown.
+- Update all three addon folders together. The optional desktop app can show effective mana and overflow from a combat log.
 
-Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.5.1.zip, already tagged for patch 1.60.2 (Interface 16002). The ZIP now includes the core ForeverLens folder plus two native LoadOnDemand sub-addons (ForeverLens_Journal for guides & loot, and ForeverLens_BiS for 3D BiS & talents), all enabled by default. They load only when you open their pages. If you never want them, untick them in WoW's AddOns list. Replace your old ForeverLens folder and keep your WTF settings intact.
+Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.5.2.zip, already tagged for patch 1.60.2 (Interface 16002). The ZIP now includes the core ForeverLens folder plus two native LoadOnDemand sub-addons (ForeverLens_Journal for guides & loot, and ForeverLens_BiS for 3D BiS & talents), all enabled by default. They load only when you open their pages. If you never want them, untick them in WoW's AddOns list. Replace your old ForeverLens folder and keep your WTF settings intact.
 
 New since 1.0.0
 - Redesigned UI and reports: cleaner sidebar navigation, lead-with-what-mattered overview, compact single-table view for 5-man groups, missed key interrupt flags, detailed pre-death hit/heal bars, and fight results that survive /reload.
@@ -59,7 +62,7 @@ New since 1.0.0
 - One-click guide sharing (/fl guide): copy a short briefing or send one clean line to party, raid, or instance chat.
 - Smarter logging & fixes: built-in Advanced Combat Logging switch, 5-minute grace window after leaving an instance, preserved names after teammates leave group, and proper boss matching when the client prefixes boss names.
 
-Latest in 1.5.1
+Earlier improvements
 - First steps: an introduction on the first opening, a start page that says what is still missing before a pull, and the way to the optional desktop app (two addresses to copy, nothing opens by itself).
 - The report leads with the deaths after a wipe and with the rankings after a kill. The fight list became a page with every attempt of the evening. My mana is a tab of the report with a curve where mana can be read.
 - One line of advice against the ability that killed your group, ready to send to the group with one click. It never names a player.
@@ -128,9 +131,12 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 
 ### 版本更新
 
-1.5.1（从 1.0.0 跨版本大更新）
+无限战纪 1.5.2
+- 我的回蓝补充套装、饰品和消耗品。开战时装备每 5 秒回蓝与战斗中实际看到的触发分开显示。
+- 修正百合根的回蓝范围，增益缺少结束记录时按正常持续时间限制覆盖。客户端隐藏的数值保留未知。
+- 请一并更新三个插件目录。需要逐笔查看有效回蓝和溢出时，可把战斗日志导入桌面端。
 
-从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.5.1.zip，并提前标注兼容下个补丁 1.60.2（16002）。压缩包现包含主插件 ForeverLens 及两个 WoW 原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal（首领攻略与掉落图鉴）、ForeverLens_BiS（3D BiS 试穿与推荐天赋），默认全部启用；两个子插件打开对应页面时才加载，用不到就在插件列表取消勾选。退游戏后解压覆盖原 ForeverLens 文件夹即可，WTF 设置完全保留。
+从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.5.2.zip，并提前标注兼容下个补丁 1.60.2（16002）。压缩包现包含主插件 ForeverLens 及两个 WoW 原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal（首领攻略与掉落图鉴）、ForeverLens_BiS（3D BiS 试穿与推荐天赋），默认全部启用；两个子插件打开对应页面时才加载，用不到就在插件列表取消勾选。退游戏后解压覆盖原 ForeverLens 文件夹即可，WTF 设置完全保留。
 
 相比 1.0.0 的核心升级
 - 全新战报与界面：重做侧栏与概览页，未击杀时先看减员经过，五人本自动合并为单表；新增关键读条漏断标示、阵亡前每击血条变化，首领胜负跨 /reload 保留，且队友退组后不再丢名字。
@@ -141,7 +147,7 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 - 攻略一键发队（/fl guide）：开打前可复制简明攻略，或一键发到小队、团队、副本频道。
 - 日志与识别改进：内置高级战斗日志开关，出本 5 分钟后再停不切段，修复客户端首领名前缀导致的胜负匹配问题。
 
-1.5.1 最新打磨
+此前更新
 - 首次打开新增使用介绍，没有战斗记录时首页直接写明还缺哪项开关，并提供可选桌面端的两个可复制网址（NGA 主帖和 GitHub 发布页，不会自动打开网页）。
 - 未击杀先看减员，击杀先看排名；战斗列表改成整页，当晚每个首领的所有尝试一目了然；我的回蓝并入战报页签，蓝量可读时直接画出曲线。
 - 针对打死人最多的技能给出一句话应对建议，点一下就能发到队里，不带任何成员姓名。

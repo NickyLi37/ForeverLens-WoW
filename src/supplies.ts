@@ -4,6 +4,7 @@ import {
   flaskSeconds,
   isFlask,
   isFlaskActivation,
+  periodicManaItems,
   prepSeconds,
   supplyAliases,
   supplyInfo,
@@ -46,6 +47,8 @@ export type ItemUse = {
   overheal?: number
   resource?: number
   power?: number
+  /** Periodic mana receipts linked to this use, including ticks lost to the cap. */
+  ticks?: number
   waste?: number
   cost?: number
   end?: number
@@ -427,6 +430,22 @@ export function teamSupplies(f: Fight): MemberSupplies[] {
     m.buffs.sort(
       (a, b) => Number(b.status === 'opening') - Number(a.status === 'opening') || a.seen - b.seen,
     )
+  }
+  // A tick alone cannot establish that the item was used during this fight. Only link to a
+  // recorded cast or application, within both its normal duration and any earlier removal.
+  for (const g of f.mana ?? []) {
+    if (!g.periodic || (g.src && g.src !== g.dst) || g.t < 0 || g.t > f.duration) continue
+    const duration = periodicManaItems.get(g.spellId)
+    if (!duration) continue
+    let use: ItemUse | undefined
+    for (const u of roster.get(g.dst)?.usesById.get(g.spellId) ?? []) {
+      if (u.t <= g.t && (!use || u.t > use.t)) use = u
+    }
+    if (!use || g.t > use.t + duration + 0.25 || (use.end != null && g.t > use.end)) continue
+    use.power = 0
+    use.ticks = (use.ticks ?? 0) + 1
+    use.resource = (use.resource ?? 0) + g.amount
+    use.waste = (use.waste ?? 0) + g.waste
   }
   const rows = Array.from(roster.values(), ({ actor, uses, buffs }) => ({ actor, uses, buffs }))
   memo.set(f, rows)

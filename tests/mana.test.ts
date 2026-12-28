@@ -53,6 +53,23 @@ test('slim reports keep inventory icons for regen auras and direct mana gains ev
 })
 const wisdom = effect(15, 25894, '20,2,0,3200', b, a, 'PERIODIC_ENERGIZE')
 
+test('吸取法力只记施法者明确获得的法力，目标流失、其他资源和缺失实收均不折算', () => {
+  const f = fight(
+    effect(12, 5138, '100,0,75', a, b, 'LEECH'),
+    effect(13, 11704, '145,0,93', a, boss, 'PERIODIC_LEECH'),
+    effect(14, 11704, '145,0,0', a, boss, 'PERIODIC_LEECH'),
+    effect(15, 11704, '145,3,112', a, boss, 'PERIODIC_LEECH'),
+    effect(16, 11704, '145,0,nil', a, boss, 'LEECH'),
+    effect(17, 8129, '200,0,0', a, b, 'DRAIN'),
+    effect(18, 8129, '200,0,0', a, b, 'PERIODIC_DRAIN'),
+  )
+  const r = roster(f, false)
+  assert.deepEqual(manaAsEvents(f).map((e) => [e.src, e.dst, e.amount, !!e.periodic]),
+    [[who, who, 75, false], [who, who, 93, true]])
+  assert.deepEqual(findEvents(f, r, { kind: 'mana', dst: mage }), [])
+  assert.equal(manaReport(f).amount, 168)
+})
+
 test('回蓝只归受益人，直接与周期事件分列，溢出不再扣减，首尾边界不串场', () => {
   const advanced = [who, '0000000000000000', 1000, 2000, 0, 0, 0, 0, 0, 0, 0, 3000, 3200, 0, 1, 2, 0, 0, 60]
   const f = fight(gain, wisdom, effect(19, 450554, [...advanced, 0, 200, 0, 3200].join(',')),
@@ -153,8 +170,10 @@ test('激活、蓝龙只单列观察窗口与精神估算，期间喝药不归�
   ])
   assert.equal(report.sources.length, 1)
   const table = manaTable(roster(f, true), report)
-  assert.equal(table.length, 4)
-  assert.deepEqual(table[2].slice(3), ['', '', '', 1, 20, 0, undefined, 3000, 3375, undefined, '', undefined])
+  assert.equal(table.length, 5)
+  assert.ok(table.every((r) => r.length === table[0].length))
+  assert.deepEqual(table[2].slice(3, 15), ['', '', '', 1, 20, 0, undefined, 3000, 3375, undefined, '', undefined])
+  assert.deepEqual(table[4].slice(15, 17), ['天赋', '被动效果'])
   assert.ok(!JSON.stringify(table).includes('Heal-Sun'))
 })
 

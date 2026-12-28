@@ -2,8 +2,14 @@ import { abilityMatch, abilityName, abilityQuery } from './abilityNames.ts'
 import { englishTerm, t } from './locale.ts'
 import { eventTextMatcher } from './playerNames.ts'
 import { kinds } from './analysis.ts'
-import { manaEvents } from './mana.ts'
-import type { Fight, LogEvent } from './model.ts'
+import { manaEvents, manaName } from './mana.ts'
+import { effects, manaKind, manaKinds, manaSearchNames, regenDuration, savings, setClassNames, steady } from './manaCatalog.ts'
+import { manaOrigin } from './manaEvidence.ts'
+import { gearSet } from './lootDetails.ts'
+import { traditional } from './traditional.ts'
+import { item } from './loadout.ts'
+import { isManaItem, supplyInfo, supplyKinds } from './supplyCatalog.ts'
+import type { Actor, Fight, LogEvent } from './model.ts'
 import { describe, type Roster } from './analysis.ts'
 export type Query = {
   src?: string
@@ -37,6 +43,50 @@ export function manaAsEvents(f: Fight): LogEvent[] {
   return list
 }
 
+/** The original event stays intact for exact IDs, timestamps, replay and cross-links. */
+export function eventName(e: LogEvent, r: Roster) {
+  return e.kind === 'mana' && e.spellId
+    ? manaName({ id: e.spellId, name: e.spell }, r.actors.get(e.dst))
+    : abilityName(e.spell, e.spellId)
+}
+export function manaAliases(id: number, actor?: Actor) {
+  const effect = effects.get(id)
+  const supply = supplyInfo(id)
+  const { inventory, set, ids } = manaOrigin(id, actor)
+  const piece = inventory && item(inventory)
+  const names = [
+    ...manaKinds[manaKind(id)], ...(effect?.title ?? []), ...(manaSearchNames.get(id) ?? []),
+    ...(supply ? [...supply.slice(1), traditional(supply[1]), ...supplyKinds[supply[0]]] : []),
+    ...(supply?.[0] === 'mana' ? ['法力药水', '法力藥水', '藍藥'] : []),
+    ...(piece ? [piece.zh, piece.en] : []),
+  ]
+  if (set) {
+    const count = String(set.pieces)
+    const numeral = '〇一二三四五六七八九'[set.pieces]
+    names.push(set.en + ' ' + count + 'pc', count + '-piece')
+    const owner = setClassNames.get(set.id)
+    for (const label of new Set([set.zh, traditional(set.zh), gearSet(set.id)?.name[2], owner, owner && traditional(owner)])) {
+      if (!label) continue
+      names.push(label + count + '件套', label + ' ' + count + ' 件')
+      if (numeral) names.push(label + numeral + '件套')
+    }
+  }
+  return { ids, text: names.join(' ').toLowerCase() }
+}
+
+/** A separate action deliberately clears source, time and amount filters to include gifts and full overflow. */
+export const receivedMana = (dst?: string): Query => dst ? { kind: 'mana', dst } : { kind: 'mana' }
+
+// Let the same inventory/enchant ID find the use, the buff and the receipt.
+export function relatedManaEvent(e: LogEvent) {
+  const id = e.spellId
+  if (!id) return false
+  if (e.kind === 'mana') return true
+  if (e.kind === 'cast') return isManaItem(id)
+  return (e.kind === 'buff' || (e.kind === 'remove' && e.aura === 'buff')) &&
+    (regenDuration.has(id) || steady.has(id) || savings.has(id))
+}
+
 function allEvents(f: Fight, includeMana: boolean): LogEvent[] {
   if (!includeMana || !f.mana?.length) return f.events
   const mana = manaAsEvents(f)
@@ -54,6 +104,21 @@ function allEvents(f: Fight, includeMana: boolean): LogEvent[] {
 }
 
 export function findEvents(f: Fight, r: Roster, q: Query) {
+  const aliases = new Map<string, ReturnType<typeof manaAliases>>()
+  function related(e: LogEvent) {
+    const key = e.dst + '|' + e.spellId
+    if (!aliases.has(key)) aliases.set(key, manaAliases(e.spellId!, r.actors.get(e.dst)))
+    return aliases.get(key)!
+  }
+  const matchSpell = (e: LogEvent, word: string) => {
+    if (abilityMatch(e, word)) return true
+    if (!relatedManaEvent(e)) return false
+    const { ids, text } = related(e)
+    // # is an exact log ID. Plain numbers also look up talent, item and set IDs.
+    if (/^#?\d+(?:[\s,]+#?\d+)*$/.test(word))
+      return word.split(/[\s,]+/).some((id) => !id.startsWith('#') && ids.has(+id))
+    return text.includes(word)
+  }
   const tokens = q.free?.trim().toLowerCase().split(/\s+/).filter(Boolean) || []
   const matches = eventTextMatcher(r, tokens)
   const match = q.spell?.trim().toLowerCase()
@@ -81,7 +146,7 @@ export function findEvents(f: Fight, r: Roster, q: Query) {
     )
       return false
     if (q.who && ![e.src, e.dst, e.damage, e.taken, e.heal].includes(q.who)) return false
-    if (match && !abilityMatch(e, match)) return false
+    if (match && !matchSpell(e, match)) return false
     switch (q.kind) {
       case 'boss':
         if (e.stackDown || !r.isBoss(e.src) || !['start', 'cast', 'debuff'].includes(e.kind))
@@ -120,6 +185,7 @@ export function findEvents(f: Fight, r: Roster, q: Query) {
         describe(e, r),
         englishTerm(kinds[e.kind]),
         abilityQuery(e),
+        relatedManaEvent(e) ? related(e).text : '',
         e.crit ? '暴击 crit' : '',
         e.periodic ? '周期 periodic' : '',
         e.taken ? '承伤 taken' : '',
@@ -128,7 +194,8 @@ export function findEvents(f: Fight, r: Roster, q: Query) {
         .join(' ')
         .toLowerCase()
       if (
-        !tokens.every((word) => (/^#\d+$/.test(word) ? abilityMatch(e, word) : matches(text, word)))
+        !tokens.every((word) => /^#\d+$/.test(word) ? abilityMatch(e, word)
+          : matches(text, word) || (/^\d+$/.test(word) && relatedManaEvent(e) && related(e).ids.has(+word)))
       )
         return false
     }
@@ -168,7 +235,7 @@ export function eventTable(list: LogEvent[], r: Roster) {
       '技能 ID',
       '效果',
       '有效值',
-      '过量或过杀',
+      list.length && list.every((e) => e.kind === 'mana') ? '溢出' : '过量或过杀',
       '暴击',
       '周期',
       '格挡',
@@ -180,7 +247,7 @@ export function eventTable(list: LogEvent[], r: Roster) {
       t(kinds[e.kind]),
       r.origin(e),
       r.name(e.dst),
-      abilityName(e.spell, e.spellId),
+      eventName(e, r),
       e.spellId,
       e.extra && abilityName(e.extra, e.extraId),
       e.amount,

@@ -1,5 +1,27 @@
 # Changelog · 更新记录
 
+## 1.5.2 · 2026-12-28 · Mana sources and overflow / 回蓝来源与溢出
+
+**Desktop and offline viewer**
+
+- In **Events**, select the recipient and choose **All gains** to include potions, talents, set bonuses and mana from teammates or totems. This clears the other filters. Search by item, set, talent or effect. For Litany of Light, use `1317006` for the talent or `#1317007` for the exact log event.
+- All seven mana classes get a breakdown of effective mana, overflow, regeneration buffs, fixed mana per 5 seconds and cost reductions. A shared proc names a set only if the opening gear identifies it uniquely. Missing proc records and uncertain estimates stay separate from totals.
+- The cast timeline includes periodic gains. The curve can show small gains. Fully wasted procs retain their time and overflow. CSV exports and local answers use the same recorded amounts.
+
+**In-game addon**
+
+- My mana recognises more set bonuses, trinkets, class effects and consumables when the client exposes them. Buff windows respect normal duration and refreshes. Corrected the mana range for Lily Root. Update all three addon folders together.
+
+**桌面端与离线网页**
+
+- 在「事件查找」选择目标成员，从「增益」点「查看全部回蓝」即可清除其他条件，查看药水、天赋、套装、队友和图腾的回蓝。查圣光连祷可输入天赋编号 `1317006`，精确匹配日志事件可输入 `#1317007`。
+- 七个用蓝职业都能分开查看有效回蓝、溢出、回复增益、固定每 5 秒回蓝与节省法力。坚贞 3 件的固定回复与 4 件的刹那洞见分别列出。多个套装共用触发时，仅在开战装备可唯一确认时标注套装。未见触发的机制和理论值单独显示。
+- 施法时间线补齐周期回蓝，蓝量曲线可显示小额回蓝。完全溢出也保留次数与时间，导出 CSV 和本地问答同步使用日志实收。
+
+**游戏内插件**
+
+- 「我的回蓝」补充客户端可见的套装、饰品、职业效果和消耗品，按持续时间和刷新限制增益时段，修正百合根的回蓝范围。请一起更新三个插件目录。
+
 ## 1.5.1 · 2026-12-28 · Redesigned addon, cast timelines, mana replay, desktop updates & guide audit / 新版插件、施法断疗、回蓝分析、桌面端更新与攻略掉率校对
 
 **In-game addon**

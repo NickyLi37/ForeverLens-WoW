@@ -13,6 +13,7 @@ const starters = [
   '首领在什么时间施放了哪些技能？',
   '开战时，合剂和食物增益分别覆盖了几人？',
   '队员何时使用了爆发药水、蓝药、血药和符文？',
+  '回蓝来源有哪些，实收和溢出各多少？',
 ]
 const blank = { base: '', model: '', hasKey: false, stored: false }
 export function Assistant({

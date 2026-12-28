@@ -38,7 +38,10 @@ export function ManaCurve({ f, row, spell, seek }: { f: Fight; row: ManaMember; 
   const { actor, buffs } = row
   const deaths = useMemo(() => deathTimeline(f).get(actor.id) ?? [], [f, actor])
   const { points, breaks, low } = useMemo(() => manaSeries(f, actor, deaths), [f, actor, deaths])
-  const uses = useMemo(() => (low ? manaUses(row, low.cap, spell) : []), [row, low, spell])
+  const [all, showAll] = useState(false)
+  const visible = useMemo(() => (low ? manaUses(row, low.cap, spell) : []), [row, low, spell])
+  const uses = useMemo(() => (low && all && !spell ? manaUses(row, low.cap, 0, true) : visible), [row, low, spell, visible, all])
+  const hidden = spell ? 0 : row.sources.reduce((n, s) => n + s.events.length, 0) - visible.length
   const [choice, select] = useState<Pick>()
   const [overflow, showOverflow] = useState(false)
   const [width, resize] = useState(560)
@@ -111,6 +114,12 @@ export function ManaCurve({ f, row, spell, seek }: { f: Fight; row: ManaMember; 
         <span>
           {fmt(points.length)} {en ? 'samples' : '个采样点'}
         </span>
+        {hidden > 0 && (
+          <label title={en ? 'Include gains smaller than 3% of maximum mana' : '包含不足蓝量上限 3% 的回蓝'}>
+            <input type="checkbox" checked={all} onChange={(e) => showAll(e.target.checked)} />
+            {(en ? 'Small gains' : '小额回蓝') + ' (' + fmt(hidden) + ')'}
+          </label>
+        )}
         {row.waste > 0 && (
           <label>
             <input type="checkbox" checked={overflow} onChange={(e) => showOverflow(e.target.checked)} />
@@ -207,6 +216,8 @@ export function ManaCurve({ f, row, spell, seek }: { f: Fight; row: ManaMember; 
           </text>
         </svg>
         {bands.map(({ buff, span, from }, i) => {
+          if (i && bands[i - 1].from === from) return null
+          const same = bands.filter((b) => b.from === from)
           const space = room(from)
           const seconds = (span.cut ? '≈' : '') + Math.round(span.last - span.first) + (en ? ' s' : ' 秒')
           return space < 13 ? null : (
@@ -214,10 +225,11 @@ export function ManaCurve({ f, row, spell, seek }: { f: Fight; row: ManaMember; 
               className="mana-band"
               key={i}
               style={{ left: from, maxWidth: space }}
-              title={[manaName(buff), clock(span.first) + '–' + clock(span.last), seconds].join(' · ')}
+              title={same.map((b) => manaName(b.buff, actor) + ' · ' + clock(b.span.first) + '–' + clock(b.span.last)).join('\n')}
             >
               <ManaIcon id={buff.id} name={buff.name} />
-              <b>{manaName(buff)}</b>
+              {same.length > 1 && <small>+{same.length - 1}</small>}
+              <b>{manaName(buff, actor)}</b>
               <small>{seconds}</small>
             </span>
           )

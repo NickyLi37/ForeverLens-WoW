@@ -72,12 +72,12 @@ export function AbilityIcon({ id, name, kind, size }: Props) {
   )
 }
 
-export function EventAbility({ e }: { e: LogEvent }) {
+export function EventAbility({ e, label }: { e: LogEvent; label?: string }) {
   return (
     <span className="fl-inline-spell">
       <AbilityIcon id={e.spellId} name={e.spell} kind={e.aura || e.kind} />
       <span>
-        {abilityName(e.spell, e.spellId)}
+        {label ?? abilityName(e.spell, e.spellId)}
         {e.extra ? (
           <>
             {' · '}

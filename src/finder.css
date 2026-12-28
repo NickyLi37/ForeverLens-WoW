@@ -57,6 +57,41 @@ button.frow:hover,
 .eventCard {
   min-height: 250px;
 }
+.find-mana {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  color: var(--secondary);
+  font-size: var(--type-13);
+}
+.find-mana > span {
+  flex: 1 1 260px;
+}
+.find-mana strong {
+  color: var(--text);
+  font-weight: var(--strong);
+  margin-inline-end: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+.eventCard p:empty { display: none }
+.find-mana button {
+  max-width: 100%;
+  background: var(--wash);
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-5);
+  color: var(--accent);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.find-mana button:first-of-type, .find-mana button:hover {
+  background: var(--pick);
+}
+.find-mana button:hover {
+  border-color: var(--accent);
+}
 .eventCard .panelhead {
   flex-wrap: wrap;
 }

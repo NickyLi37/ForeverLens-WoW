@@ -30,9 +30,55 @@ assert(row(3)=="刹那洞见 · 坚贞 4 件|4|00:19 · 00:50 · 01:13 · 02:12|
 -- What happened while a buff was up is no figure of the buff, and it cannot be matched.
 assert(row(4)=="激活|1|01:17 起 20 秒|期间回升 2,890 · 未归因 1,840|—|—")
 assert(row(5)=="蓝龙光环|1|01:00 起 15 秒|期间回升 472 · 未归因 272|—|—")
-assert(row(6)=="开战装备 · 每 5 秒回蓝|—|共 2 件 · 每 5 秒恢复 12 点法力||—|—" and not d.rows[7].shown)
+assert(row(6)=="开战装备 · 每 5 秒回蓝|—|每 5 秒恢复 20 点法力||—|—" and not d.rows[7].shown)
+assert(d.rows[6].tip:find("坚贞 3 件  +8",1,true))
 assert(d.net.text=="同期净增" and d.last.text=="匹配次数" and F.pages.mana.frame.aside.caption.text=="")
 assert(d.rows[3].tip:find("02:12  没有对得上的回升",1,true) and d.rows[1].tip:find("理论回蓝  2,700–4,500",1,true))
+
+-- CASE Mana distinguishes the druid four-piece effect, fixed set MP5 and unobserved triggers
+local m=manaSurface()
+m.class="DRUID"
+m.gear={[1]=226773,[5]=226776,[6]=226772,[8]=226774}
+setup();start("Hydra");advance(4);finish("Hydra",1);advance(1)
+local record=F.personalMana.latest
+local set=manaRow(27782)
+assert(not record.set and #record.rows==2 and set.count==0 and not set.low and not manaRow(450554))
+assert(F.personalMana.label(set,record)=="自然的慷慨 · 狂野之心 4 件")
+assert(record.rows[2].mp5==8 and record.rows[2].fixed=="狂野之心 3 件")
+start("Hydra");advance(2);manaCast(27782,"gain");advance(1);finish("Hydra",1);advance(1)
+assert(manaRow(27782).count==1 and manaRow(27782).low==200)
+m.gear[8]=226772
+start("Hydra");advance(3);finish("Hydra",1);advance(1)
+assert(not manaRow(27782) and F.personalMana.latest.rows[1].mp5==8)
+
+-- CASE Insight is visible for ten seconds, and a simultaneous Spirit boost blocks both estimates
+local m=manaSurface()
+m.allowBuffs=true
+setup();start("Warden");advance(1)
+m.buffs[1299796]={spellId=1299796,duration=10,expirationTime=Clock+10}
+fire("UNIT_AURA","player")
+advance(10);m.buffs={};fire("UNIT_AURA","player")
+advance(5);finish("Warden",1);advance(1)
+local insight=manaRow(1299796)
+assert(insight.count==1 and insight.seconds==10 and insight.low==0 and insight.high==313 and not insight.net)
+assert(F.personalMana.label(insight,F.personalMana.latest)=="洞察")
+start("Warden");advance(1)
+m.buffs[1299796]={spellId=1299796,duration=10,expirationTime=Clock+10}
+m.buffs[23684]={spellId=23684,duration=15,expirationTime=Clock+15}
+fire("UNIT_AURA","player");advance(16);m.buffs={};fire("UNIT_AURA","player")
+finish("Warden",1);advance(1)
+assert(not manaRow(1299796).low and not manaRow(23684).high)
+
+-- CASE Visible mana talent receipts without a known amount never get a fabricated value
+local m=manaSurface()
+setup();start("Hydra")
+local talents={1317007,1310908,1310925,1311077,408511,1323420,29442,29077}
+for _,id in ipairs(talents) do advance(1);manaCast(id) end
+advance(2);finish("Hydra",1);advance(1)
+for _,id in ipairs(talents) do
+    local s=manaRow(id)
+    assert(s.count==1 and not s.net and not s.low and not s.high)
+end
 
 -- CASE A hidden bar shows what was used and when, and never a zero
 setup();F.showDemo();F.personalMana.openReport("me")
@@ -365,7 +411,8 @@ v.fight.level={{at=0,share=.62}};F.draw()
 assert(not fifty.shown and twenty.shown)
 
 -- CASE Every item that gives mana has a word for its kind, the two herbs too
-local kinds={[17531]="药水",[27869]="符文",[10058]="法力宝石",[15701]="草药",[18832]="草药"}
+local kinds={[17531]="药水",[27869]="符文",[10058]="法力宝石",[15701]="草药",[18832]="草药",
+    [15822]="药水",[24360]="药水",[21955]="草药"}
 for id,kind in pairs(kinds) do
     local word,ours=F.personalMana.short({id=id})
     assert(word==kind and ours==true,tostring(id))
@@ -379,7 +426,27 @@ for _,open in ipairs({true,false}) do
         F.personalMana.openReport("me")
         local v=F.pages.mana.frame.mine
         assert(v:IsVisible() and v.fight.rows[1].id==id)
+        local row=v.fight.rows[1]
+        if id==15701 then assert(row.low==394 and row.high==456)
+        else assert(row.low==900 and row.high==1500) end
     end
+end
+
+-- CASE Periodic consumables record uses, never a lump sum or a second use for the aura
+local m=manaSurface()
+m.gear={[13]=13503}
+m.allowBuffs=true
+setup();start("Warden")
+for _,id in ipairs({15822,24360,21955}) do
+    advance(3);manaCast(id)
+    m.buffs[id]={spellId=id,duration=10,expirationTime=Clock+10}
+    fire("UNIT_AURA","player")
+    advance(2);m.buffs={};fire("UNIT_AURA","player")
+end
+advance(5);finish("Warden",1);advance(1)
+for _,id in ipairs({15822,24360,21955}) do
+    local s=manaRow(id)
+    assert(s.count==1 and not s.net and not s.low and not s.high)
 end
 
 -- CASE English words of the legend stay whole, and a source joins the others before its name is a stump

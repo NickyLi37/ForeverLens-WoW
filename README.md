@@ -8,11 +8,11 @@ A free, open-source **in-game addon and local combat log analyzer** built specif
 
 Enter a dungeon or raid and the addon starts logging automatically. After a wipe, check who dropped first, inspect the hits leading up to their death, or send a quick boss refresher to your group. When you want to replay positioning or compare pulls side by side, open that same log in the desktop app or offline viewer—everything stays local on your machine.
 
-[**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.1/ForeverLens-Setup-1.5.1-x64.exe) · [In-game Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.1/ForeverLens-Addon-1.5.1.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.1/ForeverLens-Offline-1.5.1.zip) · [1.5.1 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.1) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
+[**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Setup-1.5.2-x64.exe) · [In-game Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Addon-1.5.2.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Offline-1.5.2.zip) · [1.5.2 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.2) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**New in 1.5.1** · A redesigned in-game addon window with two load-on-demand sub-addons (`ForeverLens_Journal` and `ForeverLens_BiS`), a first-time introduction, an evening fight list that survives `/reload`, per-pull wipe advice, and a personal mana curve (**My mana**). On desktop and offline: **Cast timeline** & **Healing gaps** (with an **Ended in death** filter), **Daily summary** kill totals & timeline, **Supplies & mana → Mana**, opt-in verified **Desktop updates** on Windows, name-free exports by default, and audited guides and drop rates across all 23 raid bosses and 242 dungeon drop tables.
+**New in 1.5.2** · Trace mana gains for all seven mana classes. Switch from buffs to **All gains** for one player to see potions, set bonuses, talents and mana from teammates. The cast timeline now includes periodic gains. Fully wasted procs stay visible. The in-game report covers more set bonuses, trinkets and potions.
 
-> **Upgrading from 1.0.x or 1.3.x?** `ForeverLens-Addon-1.5.1.zip` now ships three folders side by side (`ForeverLens`, `ForeverLens_Journal`, and `ForeverLens_BiS`, all enabled by default and tagged for patch 1.60.2 / Interface `16002`). Replace your old `ForeverLens` folder and keep your `WTF` settings. On Windows, install desktop 1.5.1 manually once to get built-in **Desktop updates** for future releases.
+> **Upgrading from 1.0.x or 1.3.x?** `ForeverLens-Addon-1.5.2.zip` now ships three folders side by side (`ForeverLens`, `ForeverLens_Journal`, and `ForeverLens_BiS`, all enabled by default and tagged for patch 1.60.2 / Interface `16002`). Replace your old `ForeverLens` folder and keep your `WTF` settings. On Windows, install desktop 1.5.2 manually once to get built-in **Desktop updates** for future releases.
 
 ![Home screen showing The Barrow Deeps, Hyjal Summit, Onyxia’s Lair, and dungeon sections](docs/screenshots/home-en.png)
 
@@ -22,16 +22,16 @@ Enter a dungeon or raid and the addon starts logging automatically. After a wipe
 
 | What you want | Download | Notes |
 | --- | --- | --- |
-| In-game auto-logging, post-fight reports, boss guides, loot, BiS & talents | [`ForeverLens-Addon-1.5.1.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.1/ForeverLens-Addon-1.5.1.zip) | Extract `ForeverLens`, `ForeverLens_Journal`, and `ForeverLens_BiS` to `_forever_\Interface\AddOns\`. Works standalone without the desktop app. |
-| Live log tracking, 2D positioning replay, cast timelines, and multi-pull wipe review | [`ForeverLens-Setup-1.5.1-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.1/ForeverLens-Setup-1.5.1-x64.exe) | Windows x64 app with one-click addon install and opt-in updates. If Smart App Control blocks the unsigned installer, use the offline viewer below for the same reports without installing. |
-| No install: try the demo or drop log files into your browser | [`ForeverLens-Offline-1.5.1.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.1/ForeverLens-Offline-1.5.1.zip) | Extract and open `ForeverLens.html` in Edge or Chrome. |
+| In-game auto-logging, post-fight reports, boss guides, loot, BiS & talents | [`ForeverLens-Addon-1.5.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Addon-1.5.2.zip) | Extract `ForeverLens`, `ForeverLens_Journal`, and `ForeverLens_BiS` to `_forever_\Interface\AddOns\`. Works standalone without the desktop app. |
+| Live log tracking, 2D positioning replay, cast timelines, and multi-pull wipe review | [`ForeverLens-Setup-1.5.2-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Setup-1.5.2-x64.exe) | Windows x64 app with one-click addon install and opt-in updates. If Smart App Control blocks the unsigned installer, use the offline viewer below for the same reports without installing. |
+| No install: try the demo or drop log files into your browser | [`ForeverLens-Offline-1.5.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Offline-1.5.2.zip) | Extract and open `ForeverLens.html` in Edge or Chrome. |
 
 > The Windows installer bundles the exact same addon folders as the standalone ZIP. Upgrading from an older version? Replace your old `ForeverLens` folder and keep your `WTF` settings.
 
 ## Getting Started
 
 1. **Install the desktop app (optional)**
-   Download `ForeverLens-Setup-1.5.1-x64.exe` from [GitHub Releases](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.1) (or [build from source](#build-on-windows)). Because the installer isn’t code-signed yet, Windows SmartScreen may show a warning; check the file against `SHA256SUMS` before running.
+   Download `ForeverLens-Setup-1.5.2-x64.exe` from [GitHub Releases](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.2) (or [build from source](#build-on-windows)). Because the installer isn’t code-signed yet, Windows SmartScreen may show a warning; check the file against `SHA256SUMS` before running.
 2. **Install the addon**
    Close WoW, then install or update from **Settings** in the desktop app (old folders are backed up under `_forever_\Interface\`). To install manually, move any old ForeverLens folders out of `AddOns` and extract all three folders (`ForeverLens`, `ForeverLens_Journal`, `ForeverLens_BiS`) directly into `_forever_\Interface\AddOns\`. Keep your `WTF` settings.
 3. **Turn on Advanced Combat Logging**
@@ -44,7 +44,7 @@ Enter a dungeon or raid and the addon starts logging automatically. After a wipe
 **Languages**: The addon matches your WoW client across 10 locales. The desktop app and offline viewer follow your OS/browser language by default and switch cleanly between English, Simplified Chinese, and Traditional Chinese (see [localization coverage](docs/LOCALIZATION.md)).
 
 **How do I update the desktop app?**
-Installed Windows x64 builds starting with 1.5.1 include **Desktop updates** in the top bar (if you are on an older version, install 1.5.1 manually once). Checks stay manual by default; choose **Check and notify** or **Auto-download** to check GitHub Releases on launch and every 24 hours while running. The app verifies the signed manifest and installer before letting you save your review and click **Restart app and install**, leaving your WoW directory untouched. If GitHub is unreachable, you can continue reviewing offline as usual.
+Installed Windows x64 builds starting with 1.5.1 include **Desktop updates** in the top bar (if you are on an older version, install the latest version manually once). Checks stay manual by default; choose **Check and notify** or **Auto-download** to check GitHub Releases on launch and every 24 hours while running. The app verifies the signed manifest and installer before letting you save your review and click **Restart app and install**, leaving your WoW directory untouched. If GitHub is unreachable, you can continue reviewing offline as usual.
 
 **Desktop says the addon is outdated?**
 Close WoW and click **Update addon** in **Settings** (or update via CurseForge / 新手盒子 if you installed it through an addon manager).
@@ -108,7 +108,8 @@ Type `/fl demo` outside combat to explore the interface with built-in sample dat
 Pick any pull to inspect the raid DPS curve, death clusters, effective damage (including damage into enemy shields), and player breakdowns with target switches, item level, talents, enchants, and set bonuses. Wipes show the lowest boss HP reached (or remaining council bosses) and highlight your closest pull. Characters use WoW Forever’s `First-Last` format and are searchable by either half. Click anywhere on the curve or cast timeline to open 2D movement replay—clicking a death marker starts 6 seconds early and follows that player, while clustered deaths merge into a numbered marker.
 
 - **Cast timeline**: Every cast of a player or boss on a time axis, distinguishing cast time, cancelled and interrupted casts, and overhealing. Under **Healing gaps**, surface windows where a player stayed below 70% health with no teammate heal cast for 3 seconds (both thresholds adjustable), filter by **Ended in death** to step from the earliest death onward, inspect every healer’s casts meanwhile, and jump 2 seconds earlier into replay.
-- **Supplies & mana → Mana**: Effective mana, overflow, and lowest mana for the whole raid side by side, plus a per-player mana curve marking potions, runes, trinkets, and set procs. Rises during buffs stay separate and never count as effective mana.
+- In **Supplies & mana → Mana**, select a player and expand any source to see each gain and its overflow. Show small gains on the curve to check minor procs. Buff windows, gear MP5 and cost reductions are listed separately.
+- In **Events**, switch from buffs to **All gains** for a recipient to include mana from teammates. Search for a potion, set or talent ID such as `1317006`. Use `#1317007` for the exact Litany of Light event ID.
 - **Replay → Exact positions**: Displays names or player codes at recorded coordinates with leader lines where players stack, and flags stale position samples when no new coordinates arrive for over 5 seconds.
 
 ![Fight overview for Del’lynar Songwood with boss list, raid DPS curve, and player breakdown](docs/screenshots/overview-en.png)
@@ -138,6 +139,8 @@ Pick any pull to inspect the raid DPS curve, death clusters, effective damage (i
 **Supplies** separates pre-pull readiness (flasks, elixirs, food, world buffs, raid buffs) from in-combat potions and runes. Flasks trace back up to 2 hours (30 seconds for standard items), marking pre-pull casts as **Inferred** if missing from the pull snapshot. Click any in-combat use to jump 2 seconds earlier in replay, or export the filtered table to CSV. See [data definitions & limits](docs/DATA.md).
 
 ![Team supplies, pre-pull readiness, and in-combat potion timeline](docs/screenshots/supplies-en.png)
+
+![Mana gains, overflow, regeneration buffs and opening gear](docs/screenshots/mana-en.png)
 
 ### 5. Boss Journal & Loot Lookup
 

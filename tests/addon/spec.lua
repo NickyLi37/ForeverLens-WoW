@@ -8101,7 +8101,8 @@ local m=manaSurface()
 m.gear={[1]=226947,[3]=226951,[5]=226945,[7]=226946,[13]=19288}
 setup();start("Warden");advance(6);finish("Warden",0);advance(1)
 local f=F.personalMana.latest
-assert(f.set and #f.rows==2 and manaRow(450554).count==0 and not manaRow(450554).low and not manaRow(23684).low)
+assert(f.set and #f.rows==3 and manaRow(450554).count==0 and not manaRow(450554).low and not manaRow(23684).low)
+assert(f.rows[3].fixed=="坚贞 3 件" and f.rows[3].mp5==8)
 assert(F.personalMana.label(manaRow(450554),f):find("坚贞 4",1,true))
 start("Warden");advance(2)
 manaCast(450554,"same");manaCast(450554,"same")

@@ -40,9 +40,9 @@ import {
   kinds,
   noSource,
   shieldNote,
-  usesMana,
   type Roster,
 } from './analysis.ts'
+import { usesMana } from './mana.ts'
 import type { Query } from './finder.ts'
 import { stepTo } from './stepTo.ts'
 import { watchDeath, type Seek } from './watch.ts'

@@ -523,10 +523,11 @@ test('演示的击杀：一位牧师 30 秒里的施法与设计稿一致', () =
     { ...sum, pause: +sum.pause.toFixed(1) },
     {
       done: 16, failed: 0, interrupted: 0, cut: 0, damage: 0, heal: 11257, overheal: 4076,
-      shield: 1746, gains: 2, mana: 1870, waste: 80, pause: 2,
+      shield: 1746, gains: 8, mana: 2074, waste: 92, pause: 2,
     },
   )
-  assert.equal(priest.spans.filter((s) => within(s, 20, 50)).length, 18)
+  assert.equal(priest.spans.filter((s) => within(s, 20, 50)).length, 24)
+  assert.equal(priest.spans.filter((s) => s.periodic && within(s, 20, 50)).length, 6)
   const foe = f.actors.find((a) => a.kind === 'boss')!
   const fatal = fightCasts(f).units.get(foe.id)!.filter((s) => s.kills)
   assert.deepEqual(fatal.map((s) => [s.spell, s.end, named(f, s.kills![0])]), [['无情推进', 35.5, '星砂-猫薄荷']])

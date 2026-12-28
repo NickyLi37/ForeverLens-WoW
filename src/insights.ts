@@ -5,6 +5,7 @@ import { type Roster, kinds, mechanicEvent, noSource, sourceless } from './analy
 import type { Actor, Fight, LogEvent, Sample } from './model.ts'
 import { buffEvidence, teamSupplies, type SupplyBuff } from './supplies.ts'
 import { isFlask, isFlaskActivation, supplyName } from './supplyCatalog.ts'
+import { regenDuration } from './manaCatalog.ts'
 
 export type InsightMode =
   | 'damage'
@@ -144,6 +145,8 @@ export type Span = {
   missingStart: boolean
   missingEnd: boolean
   updates: number
+  /** Stack changes are updates too, but do not extend a timed regeneration proc. */
+  renewals?: LogEvent[]
   stacks: number
   changes?: { time: number; stacks: number }[]
   // Keep both real endpoint events even if they fall outside the clipped interval.
@@ -277,6 +280,8 @@ export function auraPeriods(f: Fight): Span[] {
     const count = stacks ? +stacks[1] : 1
     if (current) {
       current.updates++
+      if (e.kind === 'buff' && e.spellId && regenDuration.has(e.spellId) && !stacks && !e.stackDown)
+        (current.renewals ??= []).push(e)
       current.stacks = Math.max(count, current.stacks)
       if (stacks) (current.changes ??= []).push({ time: e.t, stacks: count })
     } else {

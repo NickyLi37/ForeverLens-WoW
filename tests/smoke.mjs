@@ -179,7 +179,7 @@ try {
   // The recorder on the thirty seconds around the first death. This log has no cast starts, so
   // nobody can tell how many casts were cancelled.
   const words = (s) => at(s).innerText().then((text) => text.replace(/\s+/g, ' ').trim())
-  assert.match(await words('.ct-sum'), /^00:20–00:50 30 秒 完成 16 取消 — 被打断 0 有效治疗 11,257 过量 26\.6% · 护盾 1,746 回蓝 2 次/)
+  assert.match(await words('.ct-sum'), /^00:20–00:50 30 秒 完成 16 取消 — 被打断 0 有效治疗 11,257 过量 26\.6% · 护盾 1,746 回蓝 8 次/)
   assert.match(await words('.ct-note'), /没有读条开始的记录/)
   assert.equal(await page.locator('.ct-lead:has-text("首领 · 德利纳尔·歌木")').count(), 1)
   // One stop for the keyboard. The arrows walk from cast to cast and take the list along.
@@ -187,6 +187,9 @@ try {
   assert.equal(await page.locator('.ct-lanes [tabindex="0"]').count(), 1)
   assert.equal(await picked(), '00:34.272')
   await at('.ct-reach').focus()
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await picked(), '00:35.941')
+  assert.match(await at('.ct-reach').getAttribute('aria-valuetext'), /强效智慧祝福.*周期回蓝.*有效 36/)
   await page.keyboard.press('ArrowRight')
   assert.equal(await picked(), '00:36.272')
   assert.equal(await words('.ct-list tr[aria-current=true] .ct-stamp'), '00:36.272')
@@ -220,6 +223,12 @@ try {
   assert.equal(await page.locator('.record-tabs .mana').count(), 0)
   assert.ok((await page.locator('.mana-member tbody button > img').count()) > 2)
   assert.match(await at('.mana-member').innerText(), /坚贞 4 件[^]*蓝龙光环[^]*开战装备/)
+  assert.match(await at('.mana-evidence').innerText(), /圣光连祷 2\/2[^]*1317006[^]*1317007[^]*未见对应回蓝事件/)
+  assert.match(await at('.mana-gear').innerText(), /坚贞 3 件\s*\+8/)
+  const smallGains = at('.mana-chart label:has-text("小额回蓝") input')
+  await smallGains.check()
+  await at('.mana-use[title*="强效智慧祝福"]').waitFor()
+  await smallGains.uncheck()
   // The three figures of a member are one sum, wherever they are read.
   const gained = Number((await at('.mana-member > header p b').innerText()).replace(',', ''))
   const [total, natural] = (await page.locator('.mana-member dd').allInnerTexts()).map((s) => Number(s.replace(',', '')))
@@ -255,7 +264,38 @@ try {
   await click('.mana-filter button')
   assert.equal(await team.count(), members)
   console.log('PASS enemy skills, mana, source ranking, Spirit windows and replay return')
+  // A player looking only at their own buffs must be able to recover the potion,
+  // the shared set proc, and the periodic gains from a teammate in one click.
+  await page.keyboard.press('Control+k')
+  await at('#fastsearch').waitFor()
+  const conditions = page.locator('.conditions select')
+  const priest = await conditions.nth(0).locator('option').evaluateAll((options) =>
+    options.find((o) => o.textContent.includes('祈风'))?.value)
+  assert.ok(priest)
+  for (const index of [0, 1, 2]) await conditions.nth(index).selectOption(priest)
+  await conditions.nth(3).selectOption('buff')
+  await click('.find-mana button')
+  assert.equal(await conditions.nth(0).inputValue(), '')
+  assert.equal(await conditions.nth(1).inputValue(), '')
+  assert.equal(await conditions.nth(2).inputValue(), priest)
+  assert.equal(await conditions.nth(3).inputValue(), 'mana')
+  const gains = page.locator('button.frow')
+  await gains.nth(23).waitFor()
+  assert.equal(await gains.count(), 24)
+  assert.match(await at('.find-mana strong').innerText(), /有效回蓝 2,916 · 溢出 154/)
+  for (const [query, label, count] of [
+    ['坚贞四件套', '刹那洞见', 3], ['特效法力药水', '特效法力药水', 1], ['智慧祝福', '强效智慧祝福', 20],
+  ]) {
+    await at('#fastsearch').fill(query)
+    await gains.filter({ hasText: label }).nth(count - 1).waitFor()
+    assert.equal(await gains.count(), count)
+  }
+  await page.locator('.find-mana button').last().click()
+  assert.match(await at('.mana-member h3').innerText(), /祈风/)
+  console.log('PASS self buffs → all mana received → set, potion and group effects → player mana')
   await click('.record-tabs .aura')
+  assert.equal(await at('.fl-unit select').inputValue(), priest)
+  await at('.fl-unit select').selectOption('team')
   await at('.fl-effect-list button').waitFor()
   await at('button.fl-band').waitFor()
   await click('.fl-lane-name:not(:disabled)')
@@ -277,6 +317,8 @@ try {
   assert.equal(await page.locator('.answer .stamp').count(), 4)
   await click('.quickPrompts button:has-text("合剂")')
   assert.match(await at('.answer').innerText(), /合剂 · 7 \/ 10 · 快照 6 · 推定 1/)
+  await click('.quickPrompts button:has-text("回蓝来源")')
+  assert.match(await at('.answer').innerText(), /有效回蓝[^]*强效智慧祝福[^]*特效法力药水[^]*刹那洞见/)
   assert.equal(posts.length, 0)
   await click('.dialogHead button')
   await click('.su-evidence button:has-text("快照确认")')

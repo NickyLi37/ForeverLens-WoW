@@ -181,6 +181,8 @@ SCENES = {
         F.ui.root:Hide()
         local m = manaSurface()
         m.gear={[1]=226947,[3]=226951,[5]=226945,[7]=226946,[13]=19288}
+        -- Virtuous Crown is the first equipped piece on the fixed MP5 row.
+        C_Item.GetItemIconByID = function(id) return id==226947 and 132767 or nil end
         m.buffs[25894]={spellId=25894,duration=3600,expirationTime=Clock+3500}
         fire("UNIT_STATS","player")
         local boss = F.encounters[3341]
@@ -220,7 +222,14 @@ SCENES = {
     "observed": """
         click(F.ui.glance.mana)
         local p=F.pages.mana.frame.mine.fight
-        assert(p.hidden and p.rows[1].count==2 and #p.rows==5 and not p.rows[5].low)
+        assert(p.hidden and p.rows[1].id==17531 and p.rows[1].count==2 and #p.rows==6)
+        local bonus, fixed
+        for _, row in ipairs(p.rows) do
+            if row.id==450554 then bonus=row end
+            if row.fixed then fixed=row end
+        end
+        assert(bonus and bonus.count==0 and not bonus.low)
+        assert(fixed and fixed.mp5==8 and not fixed.low)
     """,
     # The same page when the client lets the addon read the bar.
     "tracked": """
@@ -236,7 +245,9 @@ SCENES = {
     """,
     # Every kind of row, more of them than fit, and a record with gaps.
     "crowded": """
-        C_Item.GetItemIconByID = function(id) return id == 18371 and 132489 or nil end
+        -- Selecting an earlier attempt after this one still needs its set icon.
+        local icons = {[18371]=132489,[226947]=132767}
+        C_Item.GetItemIconByID = function(id) return icons[id] end
         local function gone(from, length) return {from=from, length=length} end
         local many = {}
         for i = 1, 14 do many[i] = 9+i*11.5 end
@@ -278,7 +289,7 @@ SCENES = {
             end
             if long then
                 for n, extra in ipairs({{27869,"黑暗符文","Dark Rune"},{450554,"刹那洞见 · 坚贞 4 件","Sudden Insight · Virtuous 4pc"},{16191,"法力之潮","Mana Tide"},
-                    {10494,"法力之泉","Mana Spring"},{20353,"智慧审判","Judgement of Wisdom"},{12051,"唤醒","Evocation"},{22734,"饮用","Drink"},{17530,"超强法力药水","Superior Mana Potion"},{6117,"法师护甲","Mage Armor"}}) do
+                    {10494,"法力之泉","Mana Spring"},{20353,"智慧审判","Judgement of Wisdom"},{12051,"唤醒","Evocation"},{22734,"饮用","Drink"},{17530,"超强法力药水","Superior Mana Potion"},{6117,"魔甲术","Mage Armor"}}) do
                     text[#text+1] = "S," .. extra[1] .. "," .. F.T(extra[2], extra[3]) .. "," .. 1500-n*140 .. "," .. n*7 .. "," .. n
                 end
                 text[#text+1] = "B,23684," .. F.T("蓝龙光环", "Aura of the Blue Dragon") .. ",41.5,3,1,-,-"

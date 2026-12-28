@@ -28,7 +28,7 @@ import {
   shieldNote,
 } from './analysis.ts'
 import { downloadCsv } from './csv.ts'
-import { eventTable, findEvents, near, type Query } from './finder.ts'
+import { eventName, eventTable, findEvents, manaAliases, manaAsEvents, near, receivedMana, relatedManaEvent, type Query } from './finder.ts'
 import { stepTo } from './stepTo.ts'
 import { watchDeath } from './watch.ts'
 const shortcuts: Record<string, string> = {
@@ -51,7 +51,8 @@ export function Finder({
   setQuery,
   hidden,
   ask,
-}: Replay & { query: Query; setQuery: (p: Query) => void; hidden: boolean; ask?: () => void }) {
+  mana,
+}: Replay & { query: Query; setQuery: (p: Query) => void; hidden: boolean; ask?: () => void; mana: (who?: string) => void }) {
   const names = useKeepNames(hidden)
   const [page, turn] = useState(0),
     [by, order] = useState('time'),
@@ -67,6 +68,20 @@ export function Finder({
     return list
   }, [f, r, query, by])
   const event = picked && found.includes(picked) ? picked : found[0]
+  const en = language()
+  const beneficiary = [query.dst, query.credit, query.who, query.src].find((id) =>
+    id && r.actors.get(id)?.kind === 'player')
+  const links = event?.spellId && relatedManaEvent(event)
+    ? [...manaAliases(event.spellId, r.actors.get(event.dst)).ids] : []
+  const totals = useMemo(() => {
+    if (query.kind !== 'mana' || !found.length) return
+    let amount = 0, waste = 0
+    for (const e of found) {
+      amount += e.amount ?? 0
+      waste += e.excess ?? 0
+    }
+    return { amount, waste }
+  }, [found, query.kind])
   const pages = Math.max(1, Math.ceil(found.length / 75)),
     idx = Math.min(pages - 1, page)
   const actors = f.actors
@@ -199,7 +214,7 @@ export function Finder({
             <select value={query.mode || ''} onChange={(e) => update({ mode: e.target.value })}>
               <option value="">不限</option>
               <option value="crit">暴击</option>
-              <option value="direct">直接伤害 / 治疗</option>
+              <option value="direct">{en ? 'Direct damage / healing / mana' : '直接伤害 / 治疗 / 回蓝'}</option>
               <option value="dot">周期效果</option>
             </select>
           </label>
@@ -207,6 +222,28 @@ export function Finder({
           {number('to', '结束秒数', String(f.duration))}
           {number('amount', '最低有效值', '0')}
         </div>
+        {(query.kind === 'mana' || query.kind === 'buff') && (
+          <div className="find-mana">
+            <span>{!f.mana
+              ? en ? 'Reimport the original log for mana details.' : '旧战报没有回蓝明细，请重新导入原始日志。'
+              : query.kind === 'buff'
+              ? en ? 'Potions and mana procs are recorded as mana gains.' : '药水、套装和天赋的直接回蓝记在「回蓝明细」里。'
+              : en ? 'Search by name or related ID. Use # for the exact log ID.' : '可搜名称或关联编号。加 # 精确匹配日志编号。'}</span>
+            {totals && <strong>{en ? 'Effective mana ' : '有效回蓝 '}{fmt(totals.amount)}
+              {en ? ' · Overflow ' : ' · 溢出 '}{fmt(totals.waste)}</strong>}
+            {f.mana && (beneficiary || query.kind === 'buff') && (
+              <button className="more" onClick={() => update(receivedMana(beneficiary), true)}
+                title={en ? 'Clear other filters and include all sources' : '清除其他条件，包含队友提供的回蓝'}>
+                {beneficiary
+                  ? <>{en ? 'All gains for ' : '查看全部回蓝 · '}<span data-raw="name">{r.name(beneficiary)}</span></>
+                  : en ? 'All mana gains' : '查看全部回蓝'}
+              </button>
+            )}
+            <button className="more" onClick={() => mana(beneficiary)}>
+              {en ? 'Mana analysis' : '回蓝分析'}
+            </button>
+          </div>
+        )}
       </div>
       <div className="resultLayout">
         <div className="panel">
@@ -215,7 +252,7 @@ export function Finder({
               <ListFilter />
               匹配 {fmt(found.length)} 条
             </h2>
-            <small>共 {fmt(f.events.length + (f.mana?.length ?? 0))} 条</small>
+            <small>共 {fmt(f.events.length + manaAsEvents(f).length)} 条</small>
             <span className="grow" />
             <button
               className="more"
@@ -260,14 +297,14 @@ export function Finder({
                   key={i}
                   onClick={() => pick(e)}
                   onDoubleClick={() => play(e)}
-                  title={describe(e, r)}
+                  title={describe(e, r, eventName(e, r))}
                 >
                   <time>{clock(e.t, true)}</time>
                   <span className={'type ' + e.kind}>{kinds[e.kind]}</span>
                   <span style={{ color: a ? nameColor(a) : undefined }}>{r.origin(e)}</span>
                   <ArrowRight />
                   <span style={{ color: b ? nameColor(b) : undefined }}>{r.name(e.dst)}</span>
-                  <EventAbility e={e} />
+                  <EventAbility e={e} label={eventName(e, r)} />
                   <b>
                     {e.crit ? '✦ ' : ''}
                     {e.amount == null ? '—' : fmt(e.amount)}
@@ -323,7 +360,7 @@ export function Finder({
                     name={event.spell}
                     kind={event.aura || event.kind}
                   />
-                  {abilityName(event.spell, event.spellId)}
+                  {eventName(event, r)}
                 </h2>
                 <small>{event.spellId && '#' + event.spellId}</small>
                 {window.lens && !!event.spellId && event.spellId > 0 && (
@@ -340,6 +377,12 @@ export function Finder({
                 )}
               </div>
               <p>{eventText(event)}</p>
+              {relatedManaEvent(event) && (
+                <p>{[
+                  event.spell !== eventName(event, r) && (en ? 'Log name · ' : '日志原名 · ') + event.spell,
+                  !!links.length && (en ? 'Related IDs ' : '关联编号 ') + links.join(' / '),
+                ].filter(Boolean).join(' · ')}</p>
+              )}
               <div className="facts">
                 {[
                   kinds[event.kind],
@@ -383,10 +426,10 @@ export function Finder({
                     key={i}
                     className={e === event ? 'current' : ''}
                     onClick={() => play(e)}
-                    title={describe(e, r)}
+                    title={describe(e, r, eventName(e, r))}
                   >
                     <time>{clock(e.t, true)}</time>
-                    <span>{describe(e, r)}</span>
+                    <span>{describe(e, r, eventName(e, r))}</span>
                   </button>
                 ))}
               </div>

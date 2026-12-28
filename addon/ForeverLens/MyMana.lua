@@ -645,7 +645,7 @@ local function paintRow(b, s, fight, measured, ruled)
         right = right-span-12
     end
     local room, text = right-285, nil
-    if s.items then text = string.format(T("共 %d 件 · 每 5 秒恢复 %d 点法力","%d items · %d mana per 5 s"), #s.items, s.mp5)
+    if s.items and not s.hasSet then text = string.format(T("共 %d 件 · 每 5 秒恢复 %d 点法力","%d items · %d mana per 5 s"), #s.items, s.mp5)
     elseif s.mp5 then text = string.format(T("每 5 秒恢复 %d 点法力","%d mana per 5 s"), s.mp5)
     elseif when then text = fitted(when, room)
     else text = T("未见触发","No proc seen") end

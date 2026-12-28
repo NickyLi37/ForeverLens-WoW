@@ -37,6 +37,7 @@ export type CastSpan = {
   by?: string
   amount?: number
   excess?: number
+  periodic?: true
   /** The amount is healing or a shield, not damage. */
   mends?: true
   crit?: boolean
@@ -326,20 +327,20 @@ export function castTimeline(f: Fight, who: string | string[], casts = fightCast
   let next = -1
   // A rune's self-damage and its mana gain share an ID and a timestamp but must never be added up.
   for (const m of member ? manaEvents(f, units[0]) : [])
-    if (!m.periodic)
-      spans.push({
-        id: next--,
-        src: m.src || units[0],
-        dst: units[0],
-        spell: m.spell,
-        spellId: m.spellId,
-        start: m.t,
-        end: m.t,
-        status: 'mana',
-        amount: m.amount,
-        ...(m.waste ? { excess: m.waste } : {}),
-        effects: [],
-      })
+    spans.push({
+      id: next--,
+      src: m.src,
+      dst: units[0],
+      spell: m.spell,
+      spellId: m.spellId,
+      start: m.t,
+      end: m.t,
+      status: 'mana',
+      amount: m.amount,
+      ...(m.periodic && { periodic: true }),
+      ...(m.waste ? { excess: m.waste } : {}),
+      effects: [],
+    })
   spans.sort((a, b) => a.start - b.start || a.end - b.end || Math.abs(a.id) - Math.abs(b.id))
   const timed = f.events.some((e) => e.kind === 'start' && team.has(e.src) === member)
   return {

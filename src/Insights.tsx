@@ -41,9 +41,9 @@ import {
   shieldNote,
   noSource,
   sourceless,
-  usesMana,
   type Roster,
 } from './analysis.ts'
+import { usesMana } from './mana.ts'
 import { metricInk } from './palette.ts'
 import type { Fight } from './model.ts'
 import {

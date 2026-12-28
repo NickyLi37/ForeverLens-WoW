@@ -34,6 +34,7 @@ import {
   memberLanes,
   openLanes,
   SHORT,
+  spellName,
   xOf,
   type Look,
   type SpellLane,
@@ -638,7 +639,7 @@ function Readout({
   return (
     <div className="ct-readout">
       <Stamp at={landing(s)} />
-      <Spell spell={s.spell} spellId={s.spellId} size={18} />
+      <Spell spell={s.spell} spellId={s.spellId} label={spellName(s)} size={18} />
       {s.dst && (
         <span className="ct-to">
           <ArrowRight aria-label={en ? 'to' : '目标'} />

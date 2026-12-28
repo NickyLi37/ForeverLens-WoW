@@ -7,6 +7,7 @@ import { maskMentions } from './playerNames.ts'
 import { language, t, spellAlias, englishTerm } from './locale.ts'
 import { reviewFight, adviceText } from './reviewRules.ts'
 import { supplyAnswer } from './supplyReport.ts'
+import { manaAnswer } from './manaAnswer.ts'
 import { deathPacket } from './playerStats.ts'
 import type { Roster } from './analysis.ts'
 
@@ -208,7 +209,7 @@ export function evidence(f: Fight, q: Query, question: string, hidden = false) {
   }
   const report = wipeQuestion(question)
     ? wipeReport(f, r)
-    : supplyAnswer(
+    : manaAnswer(f, r, q, question, selected, filter, en) || supplyAnswer(
         f,
         r,
         question,

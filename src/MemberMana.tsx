@@ -3,7 +3,11 @@ import { ChevronRight, Info, Play } from 'lucide-react'
 import { clock, fmt, type Roster } from './analysis.ts'
 import { gameIcon } from './art.ts'
 import { language } from './locale.ts'
-import { manaGearName, manaName, type ManaMember, type ManaSource, type RegenWindow } from './mana.ts'
+import { manaGearName, manaName, spiritBaseline, type ManaMember, type ManaSource, type RegenWindow } from './mana.ts'
+import { manaKind } from './manaCatalog.ts'
+import { evidenceDetail, evidenceName, evidenceStatus, kindLabel, manaOrigin, type ManaEvidence } from './manaEvidence.ts'
+import { gearEffectText, setBonusText } from './lootDetails.ts'
+import { talentPreview } from './gearPreview.ts'
 import { ManaCurve, ManaIcon } from './ManaCurve.tsx'
 import { manaShare } from './manaCurve.ts'
 import { manaTerms, type ManaTerm } from './manaTerms.ts'
@@ -71,8 +75,36 @@ function Opening({ label, title, figures, on, children }: {
   )
 }
 
+function Origin({ source, actor }: { source: ManaSource | RegenWindow; actor: Actor }) {
+  const en = language()
+  const { id, talent } = source
+  const { ids, gear, set, inventory } = manaOrigin(id, actor, talent)
+  const links = [...ids].filter((n) => n !== inventory)
+  const detail = talent ? talentPreview(talent).lines?.[0]?.text : set ? setBonusText(set.id, set.pieces)
+    : gear ? gearEffectText(gear) : evidenceDetail({ id, kind: manaKind(id), state: 'aura' })
+  const ticks = 'events' in source ? source.events.filter((e) => e.periodic).length : 0
+  const lost = 'events' in source ? source.events.filter((e) => !e.amount && e.waste).length : 0
+  return <div className="mana-origin">
+    <strong>{kindLabel(manaKind(id))} {talent && talent.rank + '/' + talent.max}</strong>
+    <span>{(en ? 'Log #' : '日志 #') + id}</span>
+    {inventory && <span>{(en ? 'Item #' : '物品 #') + inventory}</span>}
+    {'events' in source && source.uses && <span>{en ? 'Matched uses ' + source.uses : '匹配到 ' + source.uses + ' 次使用'}</span>}
+    {!!ticks && <span>{en ? 'Mana ticks ' + ticks : '共 ' + ticks + ' 跳周期回蓝'}</span>}
+    {!!lost && <span>{en ? 'Fully wasted ' + lost : '完全溢出 ' + lost + ' 次'}</span>}
+    {!!links.length && <span>{(en ? 'Related IDs ' : '关联编号 ') + links.join(' / ')}</span>}
+    {detail && <div>{detail}</div>}
+    {id === 1317007 && !talent && <div>{en
+      ? 'Changing healing spells returns 5% or 10% of the new spell’s base mana cost. The rank is unknown here.'
+      : '交替施放不同的治疗法术，按等级返还本次基础法力消耗的 5% 或 10%。本场无法确认天赋等级。'}</div>}
+    {(id === 450554 || id === 27782) && !set && <div>{en
+      ? 'Several sets share this effect. The opening gear does not identify a unique set.'
+      : '多套装备共用此效果，开战装备不足以确定具体套装。'}</div>}
+  </div>
+}
+
 function SourceRow({ source, r, actor, seek, on }: Shared & { source: ManaSource; on: boolean }) {
   const name = manaName(source, actor)
+  const en = language()
   return (
     <Opening
       on={on}
@@ -81,26 +113,28 @@ function SourceRow({ source, r, actor, seek, on }: Shared & { source: ManaSource
         <>
           <ManaIcon id={source.id} name={source.name} />
           <span>{name}</span>
+          <small className="mana-kind">{kindLabel(manaKind(source.id))}</small>
         </>
       }
       figures={[fmt(source.events.length), <b>{fmt(source.amount)}</b>, <small>{fmt(source.waste)}</small>]}
     >
-      {() =>
-        source.events.map((e, i) => (
+      {() => <>
+        <Origin source={source} actor={actor} />
+        {source.events.map((e, i) => (
           <p key={i}>
             <Moment time={e.t} actor={actor} seek={seek} />
-            <span data-raw="name">{r.name(e.src)}</span>
+            <span data-raw="name">{r.name(e.src)}{e.periodic && (en ? ' · Tick' : ' · 周期')}</span>
             <span>{fmt(e.amount)}</span>
             <small>{fmt(e.waste)}</small>
           </p>
-        ))
-      }
+        ))}
+      </>}
     </Opening>
   )
 }
 function BuffRow({ buff, r, actor, seek }: Shared & { buff: RegenWindow }) {
   const en = language()
-  const name = manaName(buff)
+  const name = manaName(buff, actor)
   const { observed, estimate, spans } = buff
   const givers = new Set(spans.map((s) => s.begin.src))
   const giver = givers.size === 1 ? r.actors.get(spans[0].begin.src) : undefined
@@ -123,6 +157,7 @@ function BuffRow({ buff, r, actor, seek }: Shared & { buff: RegenWindow }) {
     >
       {() => (
         <>
+          <Origin source={buff} actor={actor} />
           {spans.map((span, i) => (
             <p key={i}>
               <Moment time={span.first} actor={actor} seek={seek} />
@@ -132,7 +167,7 @@ function BuffRow({ buff, r, actor, seek }: Shared & { buff: RegenWindow }) {
             </p>
           ))}
           {estimate && (
-            <p title={en ? 'Worked out from Spirit at the pull and time spent casting, overflow not deducted' : '按开战精神和施法状态推算，未扣溢出'}>
+            <p title={en ? 'From opening Spirit and casting vs idle bounds. Complete windows only, before caps.' : '按开战精神及施法、非施法两种状态推算。只算完整时段，未扣溢出。'}>
               <span>{manaTerms.potential[+en]}</span>
               <span>≈{[...new Set(estimate)].map(fmt).join('–')}</span>
             </p>
@@ -154,6 +189,27 @@ const heads = (...labels: string[]) => (
   </thead>
 )
 
+function Mechanism({ entry: e, actor, seek }: { entry: ManaEvidence; actor: Actor; seek: Seek }) {
+  const en = language()
+  const detail = e.talent ? talentPreview(e.talent).lines?.[0]?.text : evidenceDetail(e)
+  const id = e.talent?.spell ?? e.gear ?? e.set?.id ?? e.enchant
+  const ids = [...new Set([id, e.id].filter(Boolean))].map((n) => '#' + n).join(' · ')
+  return <li>
+    <div>
+      <strong>{evidenceName(e)}</strong>
+      <small>{kindLabel(e.kind)}{ids && ' · ' + ids}</small>
+      {detail && <p>{detail}</p>}
+    </div>
+    <div>
+      <span>{evidenceStatus(e)}</span>
+      {!!e.times?.length && <div>
+        {e.times.length > 1 && <small>{e.times.length + (en ? ' · First' : ' 次 · 首次')}</small>}
+        <Moment time={e.times[0]} actor={actor} seek={seek} />
+      </div>}
+    </div>
+  </li>
+}
+
 /** What one member gained from what, and what his mana bar did meanwhile. */
 export function MemberMana({ f, r, row, spell, seek }: {
   f: Fight
@@ -163,7 +219,10 @@ export function MemberMana({ f, r, row, spell, seek }: {
   seek: Seek
 }) {
   const en = language()
-  const { actor, sources, buffs, gear, observed, last } = row
+  const { actor, sources, buffs, gear, mechanisms, observed, last } = row
+  const spirit = spiritBaseline(actor)
+  const supporting = mechanisms.filter((e) => e.state !== 'saving')
+  const discounts = mechanisms.filter((e) => e.state === 'saving')
   const term = (key: ManaTerm) => manaTerms[key][+en]
   const shared = { r, actor, seek }
   const mp5 = gear.reduce((n, g) => n + g.mp5, 0)
@@ -197,6 +256,10 @@ export function MemberMana({ f, r, row, spell, seek }: {
         </dl>
       )}
       <ManaCurve f={f} row={row} spell={spell} seek={seek} />
+      {!sources.length && <p className="mana-note"><Info /><span>
+        {en ? 'No explicit mana gains for this player. Buffs and equipment alone cannot establish a gain.'
+          : '这名成员没有明确的回蓝事件。仅凭增益或装备无法确认实收。'}
+      </span></p>}
       {!!sources.length && (
         <table className="mana-sources">
           {heads(term('source'), term('count'), term('gained'), term('waste'))}
@@ -225,7 +288,7 @@ export function MemberMana({ f, r, row, spell, seek }: {
           <tbody>
             {gear.map((g) => (
               <tr key={g.slot}>
-                <th scope="row" title={'#' + g.id}>
+                <th scope="row" title={g.set ? setBonusText(g.set.id, g.set.pieces) : '#' + g.id}>
                   <span>
                     {gameIcon(g.icon) && <img src={gameIcon(g.icon)} alt="" />}
                     <span>{manaGearName(g, en)}</span>
@@ -237,7 +300,25 @@ export function MemberMana({ f, r, row, spell, seek }: {
           </tbody>
         </table>
       )}
-      {(!!buffs.length || both) && (
+      {(!!mechanisms.length || spirit) && (
+        <section className="mana-evidence">
+          <h4>{en ? 'Other evidence · excluded from gains' : '其他机制 · 不计入有效回蓝'}</h4>
+          {spirit && <p>
+            {en ? 'Opening Spirit ' : '开战精神 '}<b>{spirit.spirit}</b>
+            {en ? ' · Estimated mana per 5 s from known effects, idle ' : ' · 按已知加成估算每 5 秒回蓝，非施法 '}
+            <b>{spirit.idle}</b>{en ? ', casting ' : '，施法中 '}
+            <b>{spirit.casting}</b>{' (' + spirit.pct + '%)'}
+          </p>}
+          {!!supporting.length && <ul>
+            {supporting.map((entry, i) => <Mechanism key={i} entry={entry} actor={actor} seek={seek} />)}
+          </ul>}
+          {!!discounts.length && <details>
+            <summary>{(en ? 'Mana cost reductions' : '节省法力') + ' (' + discounts.length + ')'}</summary>
+            <ul>{discounts.map((entry, i) => <Mechanism key={i} entry={entry} actor={actor} seek={seek} />)}</ul>
+          </details>}
+        </section>
+      )}
+      {(!!buffs.length || both || !actor.gear || !actor.talents) && (
         <p className="mana-note">
           <Info />
           <span>
@@ -245,7 +326,10 @@ export function MemberMana({ f, r, row, spell, seek }: {
               (en
                 ? 'Rises include other gains in the same time, and spending hides part of them. '
                 : '期间回升含同期的其他回复，耗蓝会抵消部分回升。')}
-            {both && term('apart') + (en ? '.' : '。')}
+            {both && term('apart') + (en ? '. ' : '。')}
+            {(!actor.gear || !actor.talents) && (en
+              ? 'Opening gear or talents are missing. The log can still show gains without identifying the exact set or talent rank.'
+              : '缺少开战装备或天赋快照，可能无法确认具体套装或天赋等级。已记录的回蓝照常统计。')}
           </span>
         </p>
       )}

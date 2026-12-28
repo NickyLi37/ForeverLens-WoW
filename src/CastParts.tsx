@@ -4,7 +4,7 @@ import { AbilityIcon } from './Ability.tsx'
 import { abilityName } from './abilityNames.ts'
 import { clock, fmt, nameColor, type Roster } from './analysis.ts'
 import { classIcon } from './art.ts'
-import type { SpellLane } from './castMarks.ts'
+import { spellName, type SpellLane } from './castMarks.ts'
 import { isCast, landed, landing, type CastSpan, type FightCasts } from './castTimeline.ts'
 import { language, t } from './locale.ts'
 import type { Fight } from './model.ts'
@@ -47,6 +47,7 @@ export function statusWord(s: CastSpan, timed: boolean, en: boolean) {
     case 'summon':
       return en ? 'Summon' : '召唤'
     case 'mana':
+      if (s.periodic) return en ? 'Mana tick' : '周期回蓝'
       return en ? 'Mana' : '回蓝'
     case 'auto':
       return en ? 'Auto Shot' : '自动射击'
@@ -72,7 +73,8 @@ export const others = (s: CastSpan) => (s.targets?.length ?? 1) - 1
 export function sayCast(s: CastSpan, r: Roster, timed: boolean, en: boolean) {
   const more = others(s) ? ' +' + others(s) : ''
   const to = s.dst ? ' → ' + r.name(s.dst) + more : ''
-  const parts = [clock(landing(s), true) + ' ' + abilityName(s.spell, s.spellId) + to]
+  const parts = [clock(landing(s), true) + ' ' + spellName(s) + to]
+  if (s.status === 'mana') parts.push(statusWord(s, timed, en))
   const ran = lasting(s, en)
   if (ran) parts.push((s.status === 'channel' ? (en ? 'channel ' : '引导 ') : en ? 'cast ' : '读条 ') + ran)
   if (isCast(s) && !landed(s))
@@ -118,16 +120,18 @@ export function Who({ r, id, more = 0 }: { r: Roster; id: string; more?: number 
 export function Spell({
   spell,
   spellId,
+  label,
   size = 20,
 }: {
   spell: string
   spellId?: number
+  label?: string
   size?: number
 }) {
   return (
     <span className="ct-spell">
       <AbilityIcon id={spellId} name={spell} size={size} />
-      <span>{abilityName(spell, spellId)}</span>
+      <span>{label ?? abilityName(spell, spellId)}</span>
     </span>
   )
 }
@@ -137,7 +141,7 @@ export function SpellLabel({ lane, count }: { lane: SpellLane; count: number }) 
   return (
     <>
       <span className={'ct-lane-name is-' + (lane.tone ?? 'plain')}>
-        <Spell spell={spell} spellId={spellId} size={18} />
+        <Spell spell={spell} spellId={spellId} label={lane.key} size={18} />
       </span>
       <small>{count || ''}</small>
     </>

@@ -822,10 +822,11 @@ end
 
 -- CASE A sub-addon of another version is not opened, and both versions are named
 setup();F.open()
+local installedSubVersion = F.version
 F.version="1.6.0"
 for command,title in pairs({guide="无限战纪 - 首领攻略与掉落图鉴",talents="无限战纪 - BiS 配装与推荐天赋"}) do
     SlashCmdList.FOREVERLENS(command)
-    assert(Chats[#Chats]:find("「"..title.."」是 1.5.1 版，主插件是 1.6.0 版。请把三个文件夹一起更新，再重启游戏。",1,true))
+    assert(Chats[#Chats]:find("「"..title.."」是 "..installedSubVersion.." 版，主插件是 1.6.0 版。请把三个文件夹一起更新，再重启游戏。",1,true))
     assert(F.ui.view=="report")
 end
 assert(F.moduleState("loot")=="outdated" and F.moduleInstalled("loot") and F.ui.nav.loot.shown)

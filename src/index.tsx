@@ -1447,6 +1447,7 @@ function App({
                 seek={fromOverview}
                 query={query}
                 setQuery={refine}
+                mana={(who) => showSection('mana', who)}
                 hidden={hidden}
                 ask={modules.assistant ? () => show('assistant') : undefined}
               />

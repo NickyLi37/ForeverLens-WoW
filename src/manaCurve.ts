@@ -85,11 +85,11 @@ const inTime = (a: ManaGain, b: ManaGain) => a.t - b.t
 const visible = 0.03
 /** The gains with an icon on the time axis: whatever was used by hand or moves the bar visibly.
  * A chosen source shows every one of its gains. */
-export function manaUses(row: ManaMember, cap: number, spell = 0) {
+export function manaUses(row: ManaMember, cap: number, spell = 0, all = false) {
   return row.sources
     .filter((s) => !spell || s.id === spell)
     .flatMap((s) => s.events.filter((e) =>
-      spell || isManaItem(s.id) || e.amount + e.waste >= visible * cap))
+      all || spell || isManaItem(s.id) || e.amount + e.waste >= visible * cap))
     .sort(inTime)
 }
 export const manaOverflows = (row: ManaMember, spell = 0) =>

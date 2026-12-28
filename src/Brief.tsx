@@ -560,6 +560,20 @@ function Mana({ b, t, label, go }: Tab) {
           ))}
         </details>
       )}
+      {!!row?.mechanisms.length && (
+        <details>
+          <summary>
+            <span className="name">{t('其他机制 · 不计入有效回蓝', 'Other evidence · excluded from gains')}</span>
+            <ChevronDown />
+          </summary>
+          {row.mechanisms.map((m, i) => (
+            <p key={i} title={label(m.name) + ' · ' + m.status}>
+              <span className="name">{label(m.name)}</span>
+              <small>{m.status}{m.count ? ' ×' + m.count : ''}</small>
+            </p>
+          ))}
+        </details>
+      )}
     </main>
   )
 }

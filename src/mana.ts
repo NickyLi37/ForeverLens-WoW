@@ -1,16 +1,20 @@
-import { abilityName } from './abilityNames.ts'
 import { fightName, type Roster } from './analysis.ts'
 import { picture, spellIcon, spellPicture } from './art.ts'
 import { spansFor } from './auras.ts'
 import { covered, type Span } from './insights.ts'
-import { enchantName, gearReport, item, itemName } from './loadout.ts'
+import { enchantName, item, itemName, type TalentNode } from './loadout.ts'
 import { gearFacts } from './lootDetails.ts'
-import { currentLocale, language, t } from './locale.ts'
+import { language, t } from './locale.ts'
+import { extraGearMp5, manaKind, regenDuration, setMp5, sourceItems } from './manaCatalog.ts'
+import {
+  castingRegen, effectName, evidenceName, evidenceStatus, kindLabel, manaEvidence,
+  manaOrigin, manaSets, procSets, setLabel, type ManaEvidence, type ManaSet,
+} from './manaEvidence.ts'
 import { manaSeries, secondsAlive, type ManaPoint } from './manaCurve.ts'
 import { manaTerms, type ManaTerm } from './manaTerms.ts'
 import type { Actor, Fight, ManaGain } from './model.ts'
 import { deathTimeline, type Down } from './scene.ts'
-import { isManaItem, supplyName } from './supplyCatalog.ts'
+import { isManaItem } from './supplyCatalog.ts'
 
 export type ManaSource = {
   id: number
@@ -18,6 +22,9 @@ export type ManaSource = {
   amount: number
   waste: number
   events: ManaGain[]
+  talent?: TalentNode
+  /** Uses with actual linked ticks. An unanchored tick alone does not imply a use. */
+  uses?: number
 }
 /** What the samples of the mana bar say, all sources together. The two figures are left out when
  * the samples cover less than half of the time. */
@@ -39,6 +46,7 @@ export type RegenWindow = {
   /** At least one window is cut. Such a window counts for the uptime and nothing else. */
   incomplete: boolean
   triggers: number
+  talent?: TalentNode
   observed?: ManaObservation
   /** Modelled additional Spirit regeneration before caps, never part of the gains. */
   estimate?: [number, number]
@@ -49,7 +57,8 @@ export type ManaMember = {
   waste: number
   sources: ManaSource[]
   buffs: RegenWindow[]
-  gear: { id: number; slot: number; mp5: number; icon: string; enchant?: number; temp?: number }[]
+  gear: { id: number; slot: number; mp5: number; icon: string; enchant?: number; temp?: number; set?: ManaSet }[]
+  mechanisms: ManaEvidence[]
   /** Seconds of the fight without the time he lay dead. */
   alive: number
   /** The samples with the least mana and the last one. Without any, there is nothing observed. */
@@ -65,64 +74,15 @@ export type ManaReport = {
   tracked: boolean
 }
 
-// A proc is evidence of the spell, not of a specific loadout. Several sets
-// share Sudden Insight. Thresholds below are for the Forever item set IDs.
-const sets = new Map([
-  [1675, 4], [1671, 4], [1667, 4], [1669, 4], [182, 5], [181, 5], [185, 5], [186, 5], [1674, 6],
-])
-const terms = new Map<number, [string, string, string?]>([
-  [450554, ['刹那洞见', 'Sudden Insight', '迅速洞察']],
-  [1317007, ['圣光连祷', 'Litany of Light']],
-  [23684, ['蓝龙光环', 'Aura of the Blue Dragon']],
-  [29166, ['激活', 'Innervate', '啟動']],
-  [12051, ['唤醒', 'Evocation']],
-  [15604, ['复苏之风', 'Second Wind']],
-  [25894, ['强效智慧祝福', 'Greater Blessing of Wisdom']],
-  [25918, ['强效智慧祝福', 'Greater Blessing of Wisdom']],
-  [19742, ['智慧祝福', 'Blessing of Wisdom']],
-  [19850, ['智慧祝福', 'Blessing of Wisdom']],
-  [19852, ['智慧祝福', 'Blessing of Wisdom']],
-  [19853, ['智慧祝福', 'Blessing of Wisdom']],
-  [19854, ['智慧祝福', 'Blessing of Wisdom']],
-  [25290, ['智慧祝福', 'Blessing of Wisdom']],
-  [5677, ['法力之泉', 'Mana Spring']],
-  [10491, ['法力之泉', 'Mana Spring']],
-  [10493, ['法力之泉', 'Mana Spring']],
-  [10494, ['法力之泉', 'Mana Spring']],
-  [16190, ['法力之潮', 'Mana Tide']],
-  [16191, ['法力之潮', 'Mana Tide']],
-  [17354, ['法力之潮', 'Mana Tide']],
-  [17359, ['法力之潮', 'Mana Tide']],
-  [1325257, ['法力之潮', 'Mana Tide']],
-  [20186, ['智慧审判', 'Judgement of Wisdom']],
-  [20352, ['智慧审判', 'Judgement of Wisdom']],
-  [20353, ['智慧审判', 'Judgement of Wisdom']],
-  [20354, ['智慧审判', 'Judgement of Wisdom']],
-  [20355, ['智慧审判', 'Judgement of Wisdom']],
-  [31818, ['生命分流', 'Life Tap']],
-  [408510, ['水之护盾', 'Water Shield']],
-])
-export function manaName(source: Pick<ManaSource, 'id' | 'name'>, actor?: Actor) {
-  const { id, name } = source
-  const en = language()
-  const term = terms.get(id)
-  const label = term
-    ? en ? term[1] : currentLocale() === 'zh-TW' && term[2] ? term[2] : t(term[0])
-    : abilityName(name, id)
-  if (id === 450554 && actor) {
-    const matches = gearReport(actor)?.sets.filter((s) => s.count >= (sets.get(s.id) ?? Infinity))
-    if (matches?.length === 1) {
-      const set = matches[0]
-      const count = sets.get(set.id)!
-      return label + ' · ' + (en ? set.en + ' ' + count + 'pc' : t(set.zh + ' ' + count + ' 件'))
-    }
-  }
-  return isManaItem(id) ? t(supplyName(id, en)) : label
+// A shared proc is evidence for a particular set only with a unique qualifying snapshot.
+export function manaName({ id, name }: Pick<ManaSource, 'id' | 'name'>, actor?: Actor) {
+  const label = effectName(id, name)
+  const sets = actor && procSets(id, actor)
+  return sets?.length === 1 ? label + ' · ' + setLabel(sets[0]) : label
 }
 
 // Use the inventory art for identifiable items. Life Tap's energize event
 // shares a texture with Judgement, so prefer the familiar cast artwork.
-const sourceItems = new Map([[18385, 14152], [15604, 11819], [23684, 19288]])
 export function manaPicture(id: number) {
   if (id === 31818) return spellPicture(1454)
   const gear = sourceItems.get(id)
@@ -134,13 +94,6 @@ export function manaIcon(id: number, name: string) {
   return (key && picture(key)) || spellIcon(id, name)
 }
 
-const extraGearMp5 = new Map<number, number>([
-  [22632, 11],
-  [271903, 5],
-  [272061, 5],
-  [271905, 3],
-  [272059, 3],
-])
 const enchantMp5 = new Map<number, number>([
   [2565, 4],
   [2590, 4],
@@ -170,7 +123,7 @@ const enchantMp5 = new Map<number, number>([
 /** Only the unconditional MP5 stat on gear, enchants and weapon oils at pull time.
  * Conditional procs, Spirit and elapsed time cannot establish an amount received. */
 export function manaGear(actor: Actor): ManaMember['gear'] {
-  return (actor.gear ?? []).flatMap(({ id, enchant, temp }, slot) => {
+  const rows: ManaMember['gear'] = (actor.gear ?? []).flatMap(({ id, enchant, temp }, slot) => {
     const base = (id && (gearFacts(id)?.stats?.[43] || extraGearMp5.get(id))) || 0
     const perm = (enchant && enchantMp5.get(enchant)) || 0
     const oil = (temp && enchantMp5.get(temp)) || 0
@@ -186,9 +139,15 @@ export function manaGear(actor: Actor): ManaMember['gear'] {
         }]
       : []
   })
+  for (const set of manaSets(actor)) for (const { set: id, pieces, mp5 } of setMp5) {
+    if (id !== set.id || pieces > set.count) continue
+    rows.push({ id: set.item, slot: -id, mp5, icon: item(set.item)?.icon ?? '', set: { ...set, pieces } })
+  }
+  return rows
 }
 
-export function manaGearName({ id, slot, enchant, temp }: ManaMember['gear'][number], en: boolean) {
+export function manaGearName({ id, slot, enchant, temp, set }: ManaMember['gear'][number], en: boolean) {
+  if (set) return setLabel(set, en)
   const type = slot === 12 || slot === 13 ? (en ? 'Trinket' : t('饰品'))
     : slot === 15 ? (en ? 'Main hand' : t('主手'))
     : slot === 16 ? (en ? 'Off hand' : t('副手'))
@@ -202,43 +161,33 @@ export function manaGearName({ id, slot, enchant, temp }: ManaMember['gear'][num
 // Verified Forever Spirit curve. Show a range for casting vs idle time, not
 // fabricated ticks. A passive boost can coexist with direct energize events.
 const spiritRate = (spirit: number) => Math.min(spirit / 4, 6.25 + spirit / 8)
-// Rank effects in the bundled Forever talent tips. Reverence has two ranks.
-const meditation = new Map([
-  [105843, [17, 33, 50]], [104920, [17, 33, 50]], [105803, [17, 33, 50]],
-  [104734, [17, 33, 50]], [104963, [25, 50]], [110871, [15, 30]],
-])
-const mageArmor = new Set([6117, 22782, 22783])
-const blue = new Set([23684, 23688, 1213421, 1213422])
-const regen = new Set([...blue, 29166, 12051])
-const duration = (id: number) => id === 29166 ? 20 : blue.has(id) ? 15 : 8
+/** Rates from the opening attributes, before caps or changes of buffs in combat. */
+export function spiritBaseline(actor: Actor) {
+  const spirit = actor.attributes?.spirit
+  if (!spirit || spirit <= 0 || actor.opening?.some((a) => regenDuration.has(a.spell))) return
+  const pct = castingRegen(actor)
+  const idle = spiritRate(spirit) * 5
+  return { spirit, pct, idle: +idle.toFixed(1), casting: +(idle * pct / 100).toFixed(1) }
+}
 /** The windows with both ends. Only they say what happened while the buff was up. */
 const whole = (buff: RegenWindow) => buff.spans.filter((s) => !s.cut)
 function estimate(actor: Actor, buff: RegenWindow, other: Span[]): [number, number] | undefined {
-  const spirit = actor.attributes?.spirit
+  const baseline = spiritBaseline(actor)
   const spans = whole(buff)
-  // 23684 is the +150 Spirit proc. A same-name passive or the casting
-  // regeneration variants 1213421/1213422 must never get that estimate.
-  if (!spirit || spirit <= 0 || !spans.length || (buff.id !== 29166 && buff.id !== 23684)) return
-  // No clean baseline with a temporary Spirit buff already up at the pull,
-  // or when a known multiplier overlaps this interval.
-  if (actor.opening?.some((a) => blue.has(a.spell) || a.spell === 1299796)) return
+  if (!baseline || !spans.length || ![29166, 12051, 23684, 1299796].includes(buff.id)) return
+  // Avoid assigning the same Spirit increase to two overlapping effects.
   if (spans.some((s) => other.some((p) =>
     p.begin.spellId !== buff.id && s.first < p.last && p.first < s.last))) return
-  let casting = 0
-  for (const talent of actor.talents ?? []) {
-    const pct = meditation.get(talent.node)?.[talent.rank - 1]
-    if (pct) casting = Math.max(casting, pct / 100)
+  const { spirit, pct } = baseline
+  const casting = pct / 100, seconds = covered(spans)
+  if (buff.id === 29166 || buff.id === 12051) {
+    const rate = spiritRate(spirit) * seconds
+    const multiplier = buff.id === 29166 ? 5 : 16
+    return [Math.round((multiplier - 1) * rate), Math.round((multiplier - casting) * rate)]
   }
-  if (actor.opening?.some((a) => mageArmor.has(a.spell))) casting += 0.3
-  if (gearReport(actor)?.sets.some((s) => s.id === 490 && s.count >= 3)) casting += 0.15
-  if (actor.spec === 1489 && actor.gear?.some((item) => item.id === 249398)) casting += .08
-  casting = Math.min(1, casting)
-  const seconds = covered(spans)
-  if (buff.id === 29166) {
-    const baseline = spiritRate(spirit) * seconds
-    return [Math.round(4 * baseline), Math.round((5 - casting) * baseline)]
-  }
-  const extra = (spiritRate(spirit + 150) - spiritRate(spirit)) * seconds
+  // Only the actual +150 Spirit proc gets the Blue Dragon estimate. Other same-name IDs differ.
+  const boosted = buff.id === 23684 ? spirit + 150 : spirit * 2
+  const extra = (spiritRate(boosted) - spiritRate(spirit)) * seconds
   return [Math.round(casting * extra), Math.round(extra)]
 }
 const tidy = (n: number) => +n.toFixed(4)
@@ -288,7 +237,7 @@ function regenWindows(f: Fight, team: Map<string, ManaMember>) {
   const observed = new Map<string, Span[]>()
   for (const span of spansFor(f)) {
     const { dst, spellId } = span.begin
-    if (!team.has(dst) || span.aura !== 'buff' || !spellId || !(regen.has(spellId) || spellId === 1299796)) continue
+    if (!team.has(dst) || span.aura !== 'buff' || !spellId || !regenDuration.has(spellId)) continue
     const list = observed.get(dst) ?? []
     list.push(span)
     observed.set(dst, list)
@@ -299,25 +248,34 @@ function regenWindows(f: Fight, team: Map<string, ManaMember>) {
     const capped: Span[] = []
     for (const span of spans) {
       const id = span.begin.spellId!
-      if (!regen.has(id)) {
-        capped.push(span)
-        continue
-      }
       const b = groups.get(id) ?? {
         id, name: span.begin.spell, seconds: 0, triggers: 0, incomplete: false, spans: [] as BuffWindow[],
       }
-      const refreshes = span.updates || 0
-      if (!span.missingStart) b.triggers += 1 + refreshes
-      else if (refreshes) b.triggers += refreshes
-      const count = span.missingStart ? Math.max(1, refreshes + 1) : 1 + refreshes
-      const max = duration(id) * count
-      const cut = span.missingStart || span.missingEnd || span.last - span.first > max + .5
-      b.incomplete ||= cut
-      // A missing removal is not evidence of a buff lasting the whole raid.
-      const first = span.missingStart ? Math.max(span.first, span.last - max) : span.first
-      const bounded = { ...span, cut, first, last: cut ? Math.min(span.last, first + max) : span.last }
-      b.spans.push(bounded)
-      capped.push(bounded)
+      const renewals = span.renewals ?? []
+      const firstRefresh = span.missingStart && span.begin.extra === '刷新'
+      b.triggers += Number(!span.missingStart || firstRefresh) + renewals.length
+      const limit = regenDuration.get(id)!
+      // A missing start can cover at most one proc before the first observed refresh or removal.
+      let begin = span.begin
+      let first = span.missingStart ? Math.max(span.first, begin.t - limit) : span.first
+      let end = (firstRefresh ? begin.t : first) + limit
+      const append = (last: number, cut: boolean) => {
+        b.incomplete ||= cut
+        const bounded = { ...span, begin, cut, first, last }
+        b.spans.push(bounded)
+        capped.push(bounded)
+      }
+      for (const renewal of renewals) {
+        // Don't bridge a gap just because the log missed the previous removal.
+        if (renewal.t > end + .5) {
+          append(end, true)
+          begin = renewal
+          first = begin.t
+        }
+        end = renewal.t + limit
+      }
+      const cut = begin !== span.begin || span.missingStart || span.missingEnd || span.last > end + .5
+      append(cut ? Math.min(span.last, end) : span.last, cut)
       groups.set(id, b)
     }
     for (const b of groups.values()) {
@@ -331,8 +289,9 @@ function regenWindows(f: Fight, team: Map<string, ManaMember>) {
 /** Only self-used items can repeat the same log entry. Keep simultaneous procs. */
 export function* manaEvents(f: Fight, recipient?: string) {
   const items = new Set<string>()
+  const players = new Set(f.actors.filter((a) => a.kind === 'player').map((a) => a.id))
   for (const event of f.mana ?? []) {
-    if ((recipient && event.dst !== recipient) || event.t < 0 || event.t > f.duration) continue
+    if ((recipient && event.dst !== recipient) || !players.has(event.dst) || event.t < 0 || event.t > f.duration) continue
     if (isManaItem(event.spellId) && !event.periodic && (!event.src || event.src === event.dst)) {
       const key = [event.dst, event.t, event.spellId].join('|')
       if (items.has(key)) continue
@@ -361,7 +320,7 @@ export function manaReport(f: Fight): ManaReport {
   let amount = 0, waste = 0
   for (const actor of f.actors) if (actor.kind === 'player') {
     team.set(actor.id, {
-      actor, amount: 0, waste: 0, sources: [], buffs: [], gear: f.mana ? manaGear(actor) : [],
+      actor, amount: 0, waste: 0, sources: [], buffs: [], mechanisms: [], gear: f.mana ? manaGear(actor) : [],
       alive: secondsAlive(f, deaths.get(actor.id) ?? []),
     })
     personal.set(actor.id, new Map())
@@ -381,11 +340,23 @@ export function manaReport(f: Fight): ManaReport {
   for (const [id, row] of team) row.sources = [...personal.get(id)!.values()].sort(byAmount)
   if (f.mana) {
     regenWindows(f, team)
+    manaEvidence(f, team)
     for (const [id, row] of team) measureRises(f, row, deaths.get(id) ?? [], gains.get(id)!)
   }
   // A pull with only spending still has a useful mana trace.
-  const members = [...team.values()].filter((m) => m.sources.length || m.buffs.length || m.low || m.gear.length).sort(byAmount)
+  const members = [...team.values()].filter((m) =>
+    m.sources.length || m.low || (m.actor.spec !== 1488 && m.actor.spec !== 1491 &&
+      (m.buffs.length || m.gear.length || m.mechanisms.length))).sort(byAmount)
   return { members, sources: [...sources.values()].sort(byAmount), amount, waste, tracked: !!f.mana }
+}
+
+/** A passive-only member can still open their detail from the other reports. */
+const membersForFight = new WeakMap<Fight, Set<string>>()
+export function usesMana(f: Fight, actor: Actor) {
+  if (!f.mana || actor.kind !== 'player') return false
+  if (f.mana.some((gain) => gain.dst === actor.id) || actor.samples.some((s) => s.resource === 0 && !!s.cap)) return true
+  if (!membersForFight.has(f)) membersForFight.set(f, new Set(manaReport(f).members.map((m) => m.actor.id)))
+  return membersForFight.get(f)!.has(actor.id)
 }
 
 /** Filter the ranking by spell while preserving the full detail for each player. */
@@ -417,18 +388,38 @@ export function manaTable(r: Roster, report: ManaReport) {
     head('采样覆盖（秒）', 'Sampled (s)'),
     term('total'),
     term('rest'),
+    head('来源类别', 'Category'),
+    head('证据', 'Evidence'),
+    head('固定每 5 秒回蓝', 'Fixed mana per 5 s'),
+    head('关联编号', 'Related ID'),
+    head('周期回蓝跳数', 'Mana ticks'),
+    head('匹配到回蓝跳数的使用次数', 'Uses with matched ticks'),
+    head('完全溢出次数', 'Fully wasted gains'),
+    head('天赋等级', 'Talent rank'),
   ]
   const rows: (string | number | undefined)[][] = [columns]
   const none = (n: number) => Array(n).fill('')
-  for (const { actor, sources, buffs, observed } of report.members) {
+  for (const { actor, sources, buffs, observed, gear, mechanisms } of report.members) {
     const who = r.name(actor.id)
+    const related = (s: ManaSource | RegenWindow) => [...manaOrigin(s.id, actor, s.talent).ids].join(' / ')
     for (const s of sources)
-      rows.push([who, s.id, manaName(s, actor), s.events.length, s.amount, s.waste, ...none(9)])
+      rows.push([who, s.id, manaName(s, actor), s.events.length, s.amount, s.waste, ...none(9),
+        kindLabel(manaKind(s.id)), head('已记录回蓝', 'Logged gain'), '', related(s),
+        s.events.filter((e) => e.periodic).length, s.uses ?? '',
+        s.events.filter((e) => !e.amount && e.waste).length, s.talent?.rank ?? ''])
     for (const b of buffs)
-      rows.push([who, b.id, manaName(b), ...none(3), b.triggers, +b.seconds.toFixed(1), +b.incomplete,
-        b.observed?.total, b.estimate?.[0], b.estimate?.[1], b.observed && +b.observed.seconds.toFixed(3), '', b.observed?.rest])
+      rows.push([who, b.id, manaName(b, actor), ...none(3), b.triggers, +b.seconds.toFixed(1), +b.incomplete,
+        b.observed?.total, b.estimate?.[0], b.estimate?.[1], b.observed && +b.observed.seconds.toFixed(3), '', b.observed?.rest,
+        kindLabel(manaKind(b.id)), head('增益', 'Buff'), '', related(b), ...none(3), b.talent?.rank ?? ''])
+    for (const g of gear)
+      rows.push([who, '', manaGearName(g, en), ...none(12), kindLabel(g.set ? 'set' : 'gear'),
+        head('开战装备', 'At pull'), g.mp5, g.set?.id ?? g.id, ...none(4)])
+    for (const m of mechanisms)
+      rows.push([who, m.id ?? '', evidenceName(m), m.times?.length ?? '', ...none(11),
+        kindLabel(m.kind), evidenceStatus(m), '', m.talent?.spell ?? m.set?.id ?? m.gear ?? m.enchant ?? '',
+        ...none(3), m.talent?.rank ?? ''])
     if (observed)
-      rows.push([who, '', head('整场战斗', 'Whole fight'), ...none(9), +observed.seconds.toFixed(3), observed.total, observed.rest])
+      rows.push([who, '', head('整场战斗', 'Whole fight'), ...none(9), +observed.seconds.toFixed(3), observed.total, observed.rest, ...none(8)])
   }
   return rows
 }
@@ -452,7 +443,7 @@ export function manaTransfer(f: Fight, r: Roster, report: ManaReport, demo = fal
     for (const buff of buffs) {
       // The addon takes no estimate for a buff with a cut window.
       const [low, high] = (!buff.incomplete && buff.estimate) || ['-', '-']
-      output.push(['B', buff.id, field(manaName(buff)), buff.seconds.toFixed(1), buff.triggers,
+      output.push(['B', buff.id, field(manaName(buff, actor)), buff.seconds.toFixed(1), buff.triggers,
         buff.incomplete ? 1 : 0, low, high].join(','))
     }
   }

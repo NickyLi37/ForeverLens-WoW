@@ -8,11 +8,11 @@
 
 进本自动开战斗日志。打完直接在游戏里看什么时候开始减员、谁先倒、倒前吃了哪些技能，顺手把简明攻略发到队里。想回放当时的站位或对比几次尝试，再用桌面端或离线网页打开同一份日志。所有记录都留在自己电脑上。
 
-[**下载 Windows 安装包**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.1/ForeverLens-Setup-1.5.1-x64.exe) · [游戏内插件](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.1/ForeverLens-Addon-1.5.1.zip) · [免安装离线网页版](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.1/ForeverLens-Offline-1.5.1.zip) · [1.5.1 与校验值](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.1) · [问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
+[**下载 Windows 安装包**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Setup-1.5.2-x64.exe) · [游戏内插件](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Addon-1.5.2.zip) · [免安装离线网页版](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Offline-1.5.2.zip) · [1.5.2 与校验值](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.2) · [问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**1.5.1 更新** · 游戏内插件全面重做：新增首次打开「使用介绍」、按晚整理且跨 `/reload` 保留的整页「战斗列表」、一句话团灭应对建议、「我的回蓝」蓝量曲线，并将攻略掉落与配装天赋拆为两个按需加载子插件。桌面端与离线网页同步上线「施法时间线」、「断疗排查」（支持按「以阵亡结束」筛选）、「今日总结」击杀统计与时间线、「补给与回蓝 → 回蓝」、Windows「桌面端更新」以及所有导出默认不含姓名；同时完成全部 23 个团本首领攻略重写与最新掉落/掉率校对。
+**1.5.2 更新** · 七个用蓝职业都能按受益人追查回蓝。在「事件查找」里从「增益」点「查看全部回蓝」，即可一起查看药水、套装、天赋和队友提供的回蓝。施法时间线补齐周期回蓝，完全溢出的触发也保留。游戏内「我的回蓝」补充套装、饰品和药水记录。
 
-> **从 1.0.x 或 1.3.x 升级？** 插件包 `ForeverLens-Addon-1.5.1.zip` 现已整合主插件 `ForeverLens` 以及两个原生按需加载子插件 `ForeverLens_Journal`（首领攻略与掉落图鉴）、`ForeverLens_BiS`（BiS 配装与推荐天赋），默认全部启用并已标注兼容下个补丁 1.60.2（`16002`）。退游戏后替换旧目录即可，保留 `WTF` 个人设置。Windows 桌面端从旧版升级时，先手动装一次 1.5.1，之后就能直接用顶栏的「桌面端更新」。
+> **从 1.0.x 或 1.3.x 升级？** 插件包 `ForeverLens-Addon-1.5.2.zip` 现已整合主插件 `ForeverLens` 以及两个原生按需加载子插件 `ForeverLens_Journal`（首领攻略与掉落图鉴）、`ForeverLens_BiS`（BiS 配装与推荐天赋），默认全部启用并已标注兼容下个补丁 1.60.2（`16002`）。退游戏后替换旧目录即可，保留 `WTF` 个人设置。Windows 桌面端从旧版升级时，先手动装一次 1.5.2，之后就能直接用顶栏的「桌面端更新」。
 
 ![主页界面：深穴、海加尔峰、奥妮克希亚的巢穴与五人地下城](docs/screenshots/home-zh.png)
 
@@ -22,16 +22,16 @@
 
 | 你想怎么用 | 下载哪个 | 说明 |
 | --- | --- | --- |
-| 只在游戏里自动记日志、看战报、回蓝、查攻略掉落和 BiS / 天赋 | [`ForeverLens-Addon-1.5.1.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.1/ForeverLens-Addon-1.5.1.zip) | 解压 `ForeverLens`、`ForeverLens_Journal`、`ForeverLens_BiS` 三个目录到 `_forever_\Interface\AddOns\`，不装桌面端也能单独用 |
-| 实时追踪日志 + 2D 站位回放 + 施法断疗 + 多把开荒对比复盘 | [`ForeverLens-Setup-1.5.1-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.1/ForeverLens-Setup-1.5.1-x64.exe) | Windows x64 桌面端，自带一键装插件与可选应用内更新。如果系统拦截未签名的安装包（智能应用控制），直接用下面的离线网页版，复盘功能完全一样，无需安装 |
-| 不想装软件，先试手感或偶尔拖旧日志看一眼 | [`ForeverLens-Offline-1.5.1.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.1/ForeverLens-Offline-1.5.1.zip) | 解压后用新版 Edge / Chrome 打开 `ForeverLens.html` |
+| 只在游戏里自动记日志、看战报、回蓝、查攻略掉落和 BiS / 天赋 | [`ForeverLens-Addon-1.5.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Addon-1.5.2.zip) | 解压 `ForeverLens`、`ForeverLens_Journal`、`ForeverLens_BiS` 三个目录到 `_forever_\Interface\AddOns\`，不装桌面端也能单独用 |
+| 实时追踪日志 + 2D 站位回放 + 施法断疗 + 多把开荒对比复盘 | [`ForeverLens-Setup-1.5.2-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Setup-1.5.2-x64.exe) | Windows x64 桌面端，自带一键装插件与可选应用内更新。如果系统拦截未签名的安装包（智能应用控制），直接用下面的离线网页版，复盘功能完全一样，无需安装 |
+| 不想装软件，先试手感或偶尔拖旧日志看一眼 | [`ForeverLens-Offline-1.5.2.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.2/ForeverLens-Offline-1.5.2.zip) | 解压后用新版 Edge / Chrome 打开 `ForeverLens.html` |
 
 > Windows 安装包随附的插件与单独下载的插件包完全一致。从旧版升级时，把旧插件目录换成新版三个目录即可，个人设置留在 `WTF` 里不会丢。
 
 ## 安装与上手
 
 1. **安装桌面端（可选）**
-   去 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.1)下载 `ForeverLens-Setup-1.5.1-x64.exe`（或[从源码构建](#windows)）。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前建议对照 `SHA256SUMS` 核对校验值。
+   去 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.2)下载 `ForeverLens-Setup-1.5.2-x64.exe`（或[从源码构建](#windows)）。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前建议对照 `SHA256SUMS` 核对校验值。
 2. **安装游戏内插件**
    先退出游戏，在桌面端「设置」里一键安装或更新插件（旧目录会先备份到 `_forever_\Interface\`）。手动安装时，先移走 `AddOns` 里的旧目录，再把压缩包里的 `ForeverLens`、`ForeverLens_Journal`、`ForeverLens_BiS` 三个目录并列解压到 `_forever_\Interface\AddOns\`。保留 `WTF` 里的个人设置。
 3. **打开「高级战斗日志」**
@@ -44,7 +44,7 @@
 **多语言**：游戏内插件随客户端自动切换，支持简中、繁中、英、德、法、韩、俄、巴葡及两种西语共 10 个地区；桌面端和离线网页默认随系统语言，也可随时在右上角切换简中 / 繁中 / English（见[语言覆盖说明](docs/LOCALIZATION.md)）。
 
 **怎么在应用内更新桌面端？**
-自 1.5.1 起，Windows x64 安装版顶栏自带「桌面端更新」（旧版本需先手动安装一次 1.5.1）。默认仅手动检查，也可选「自动检查并提醒」或「自动检查并下载」，自动模式会在启动时及持续运行期间每 24 小时检查一次 GitHub Releases。下载的完整安装包校验通过后，由你保存复盘并点击「重启桌面端并安装」，不会自动退出，也不碰游戏目录；断网时仍可照常离线使用。
+自 1.5.1 起，Windows x64 安装版顶栏自带「桌面端更新」（旧版本需先手动安装一次最新版）。默认仅手动检查，也可选「自动检查并提醒」或「自动检查并下载」，自动模式会在启动时及持续运行期间每 24 小时检查一次 GitHub Releases。下载的完整安装包校验通过后，由你保存复盘并点击「重启桌面端并安装」，不会自动退出，也不碰游戏目录；断网时仍可照常离线使用。
 
 **桌面端提示插件「版本较旧」怎么办？**
 先退游戏，在桌面端「设置」里点「更新插件」；如果是通过新手盒子、CurseForge 等平台装的，直接在对应平台更新即可。
@@ -108,7 +108,8 @@
 选好副本和首领后，先看整场团队秒伤曲线和阵亡标记（打在敌方护盾上的伤害也会计入输出），点进队员还能看技能构成、目标分布（查转火很顺手）、装等、天赋、附魔和套装件数。每次未击杀都会写明首领最低血量（多首领战写剩余数量），并标出最接近的一次。支持按角色名、姓氏或全名搜索（兼容无限服「名-姓」格式）。点曲线或施法记录直接跳到那一秒回放，点阵亡标记会从 6 秒前开始播放并自动跟随该队员，扎堆阵亡则合并为一个带数字的标记方便选人。
 
 - **施法时间线**：按时间横向列出任意成员或首领的每次施法，读条、取消、被打断与过量治疗一目了然。切到「断疗排查」，找出队友血量低于 70% 且连续 3 秒没有队友施放治疗的时段（两项阈值均可修改），点「以阵亡结束」按阵亡时间从早到晚定位致命断疗，对照当时各治疗在给谁读条，点一下从前 2 秒开始回放。
-- **补给与回蓝 → 回蓝**：全队的有效回蓝、溢出与最低蓝量集中展示，点成员看蓝量曲线，药水、符文、饰品和套装触发直接标在线上；增益期间的回升单列，不并入有效回蓝。
+- 在 **补给与回蓝 → 回蓝** 选择成员，展开药水、符文、天赋或套装来源，核对每次实收和溢出。勾选「小额回蓝」可在曲线上查看小额触发。增益覆盖、开战装备每 5 秒回蓝和节省法力单列。
+- 在 **事件查找** 看「增益」时，点「查看全部回蓝」即可按受益人查找，包含队友提供的回蓝。可以输入 `特效法力药水`、`坚贞四件套` 或天赋编号 `1317006`。加 `#` 精确匹配日志编号，例如 `#1317007`。详见[回蓝统计口径](docs/DATA.md#团队回蓝)。
 - **站位回放 → 真实站位**：默认显示姓名或编号，人群密集时自动用引线连到原始坐标，超过 5 秒未更新坐标时也会直接提示。
 
 ![战斗总览：深穴首领列表、团队曲线与伤害明细](docs/screenshots/overview-zh.png)
@@ -138,6 +139,8 @@
 「消耗品」把开怪前的合剂、药剂、食物、世界增益和团辅，跟战中喝的爆发药、蓝药、血药和符文分开算。合剂最多向前追溯 2 小时（普通药水 30 秒），开战快照没抓到但战前有记录的会标「推定」；点开战中用药记录还能直接跳前 2 秒回放，并支持导出当前筛选为 CSV。统计口径见[数据指南](docs/DATA.md)。
 
 ![消耗品页面：开战准备与战中用药时间线](docs/screenshots/supplies-zh.png)
+
+![个人回蓝来源、溢出、增益覆盖与开战装备](docs/screenshots/mana-zh.png)
 
 ### 5. 首领图鉴与掉落查询
 
