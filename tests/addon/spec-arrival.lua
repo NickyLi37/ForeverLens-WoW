@@ -66,7 +66,7 @@ click(s.arrival.items[2])
 assert(F.db.arrival=="raid" and s.arrival.items[2].bg.shown)
 m.update(1,"Hyjal Summit")
 assert(#m.posts==0)
-advance(1)
+advance(2)
 assert(#m.posts==1 and m.posts[1]=="[ForeverLens] First 首位进入 海加尔峰")
 m.update(2,"Hyjal Summit")
 advance(4)
@@ -85,8 +85,43 @@ advance(11)
 assert(#m.posts==0)
 m.update(1,"深穴")
 fire("CHAT_MSG_RAID","other")
-advance(1)
+advance(2)
 assert(#m.posts==1 and m.posts[1]:find("First",1,true))
+
+-- CASE A delayed echo from the entrant cancels the next speaker before it sends
+local m=formRaid("raid")
+m.mine=1
+m.update(3,"海加尔峰")
+advance(.75)
+assert(#m.posts==0)
+fire("CHAT_MSG_RAID","[ForeverLens] Third was first to enter Hyjal Summit")
+advance(30)
+assert(#m.posts==0)
+
+-- CASE The entrant speaks first even in slot forty and late slots cancel on receipt
+local m=formRaid("raid")
+for i=4,40 do m.names[i]="Guest"..i; m.locations[i]="City" end
+m.mine=40
+m.update(40,"City")
+m.update(40,"海加尔峰")
+advance(.35)
+assert(#m.posts==1 and m.posts[1]=="[ForeverLens] Guest40 首位进入 海加尔峰")
+advance(12)
+m.update(1,"深穴")
+fire("CHAT_MSG_RAID_LEADER","[ForeverLens] First was first to enter The Barrow Deeps")
+advance(30)
+assert(#m.posts==1)
+
+-- CASE An early echo cancels a future announcement even from the last slot
+local m=formRaid("raid")
+for i=4,40 do m.names[i]="Guest"..i; m.locations[i]="City" end
+m.mine=40
+m.update(40,"City")
+fire("CHAT_MSG_RAID","[ForeverLens] Third was first to enter Hyjal Summit")
+advance(1)
+m.update(3,"海加尔峰")
+advance(30)
+assert(#m.posts==0)
 
 -- CASE Switching off cancels the pending post and the roster sampler
 local m=formRaid("raid")

@@ -45,28 +45,32 @@ local function roster()
             byName[name] = z or true
             if me then slot = i end
             -- A tie stays a tie even if a third member follows.
-            if z then first[z] = first[z] == nil and name or false end
+            if z then first[z] = first[z] == nil and {name=name, slot=i} or false end
         end
     end
     return byName, first, slot
 end
-local function notice(name, z, slot)
+local function notice(entrant, z, slot)
+    local name = entrant.name
     local line = name .. " " .. T("首位进入","was first to enter") .. " " .. z.name
     if F.db.hideNames then
         F.say(z.name .. " · " .. T("已有成员进本","A member has entered"))
     elseif F.db.arrival ~= "raid" or not slot then
         F.say(line)
     else
-        -- Earlier slots go first. An echo may even arrive before our next
-        -- location update. Never turn a received chat line into a new one.
+        -- The entrant gets the first turn even at the bottom of the roster.
+        -- Other clients keep their relative order. Leave room for a slow
+        -- chat echo and cancel the whole wait as soon as one arrives.
+        if heard and GetTime()-heard < 10 then return end
+        local turn = slot == entrant.slot and 0 or slot < entrant.slot and slot or slot-1
         local ticket = {}
         pending = ticket
-        C_Timer.After(.25 + .16 * (slot-1), function()
+        C_Timer.After(.25 + .60 * turn, function()
             if pending ~= ticket then return end
             pending = nil
             if not active() or F.db.arrival ~= "raid" or F.db.hideNames or F.locked() then return end
             local members = roster()
-            if not members or members[name] ~= z or (heard and GetTime()-heard < 10) then return end
+            if not members or members[name] ~= z then return end
             if not F.share.send(prefix .. line, "RAID") then F.say(line) end
         end)
     end
@@ -74,7 +78,11 @@ end
 function A.hear(message)
     if not F.db or F.db.arrival ~= "raid" then return end
     message = F.plain(message)
-    if type(message) == "string" and message:sub(1,#prefix) == prefix then heard = GetTime() end
+    if type(message) == "string" and message:sub(1,#prefix) == prefix then
+        -- A later slot may still have a timer when the early-echo window
+        -- expires. Invalidate that ticket now, without retaining chat text.
+        heard, pending = GetTime(), nil
+    end
 end
 function A.pause()
     previous, pending, timer, poll = nil, nil, nil, nil
@@ -88,8 +96,8 @@ local function scan()
     if F.locked() then A.pause(); return end
     local members, first, slot = roster()
     if first then
-        for z, name in pairs(first) do
-            if not seen[z] and name and previous and previous[name] then notice(name, z, slot) end
+        for z, entrant in pairs(first) do
+            if not seen[z] and entrant and previous and previous[entrant.name] then notice(entrant, z, slot) end
             seen[z] = true
         end
     end
