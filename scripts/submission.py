@@ -28,9 +28,9 @@ BUILD_FILES = [
     "addon-catalog.mjs", "scripts/addon-locales.mjs", "src/tokens.css", "art/manifest.json",
     "scripts/loot.mjs", "scripts/loot-sources.json",
     "art/profile.mjs", "art/banners/index.json", "art/maps/sources.json", "art/raid-faces.tga",
-    "desktop/identity.mjs", "desktop/mark.svg", "desktop/addon.cjs",
+    "desktop/identity.mjs", "desktop/emblem.png", "desktop/emblem.mjs", "desktop/linkMarks.mjs", "desktop/mark.svg", "desktop/addon.cjs",
     "tests/addon/run.py", "tests/addon/preview.py", "tests/addon/mock.lua", "tests/addon/spec.lua",
-    "tests/addon/spec-core.lua", "tests/addon/spec-mana.lua", "tests/addon/spec-reports.lua", "tests/addon/spec-start.lua",
+    "tests/addon/spec-arrival.lua", "tests/addon/spec-home.lua", "tests/addon/spec-core.lua", "tests/addon/spec-mana.lua", "tests/addon/spec-reports.lua", "tests/addon/spec-start.lua", "tests/addon/spec-spirits.lua",
     "tests/addonPreview.mjs", "tests/addon/measure.py", "tests/measureAddon.mjs",
 ]
 FORBIDDEN = re.compile(
@@ -45,6 +45,8 @@ CREDITS = re.compile(r"https://(?:github\.com/valcheffnet/DropTables|everloot\.a
 
 def create_stage(stage, previews=False):
     checksums = json.loads((ROOT / "art/checksums.json").read_text(encoding="utf-8"))
+
+    checksums["desktop/emblem.png"] = "904e28439f8be34d55f17bec1882575f1c9087228ff19bdbf835fdbd82fd6873"
 
     def copy(rel):
         src, dst = ROOT / rel, stage / rel
@@ -139,13 +141,12 @@ console.log(JSON.stringify({version, folders: addon.folders}))
     require("## X-ForeverLens-Desktop: " + desktop in (addon / "ForeverLens.toc").read_text(encoding="utf-8").splitlines(),
             "Name desktop version " + desktop + " in the TOC")
     node("--input-type=module", "-e", """
-import { Resvg } from '@resvg/resvg-js'
-import { tile } from './desktop/identity.mjs'
+import { badge } from './desktop/emblem.mjs'
 import { writeFileSync } from 'node:fs'
 for (const n of [400, 512]) {
-  const image = new Resvg(tile(), {font:{loadSystemFonts:false},fitTo:{mode:'width',value:n}}).render()
-  if (image.width !== n || image.height !== n) throw Error('Invalid listing logo dimensions')
-  writeFileSync('ForeverLens-' + n + '.png', image.asPng())
+  const image = badge(n)
+  if (image.readUInt32BE(16) !== n || image.readUInt32BE(20) !== n) throw Error('Invalid listing logo dimensions')
+  writeFileSync('ForeverLens-' + n + '.png', image)
 }
 """)
     return mapping

@@ -12,9 +12,12 @@ local shades, painted, themed = {}, {}, nil
 local function digits(hex)
     return tonumber(hex:sub(1,2),16)/255, tonumber(hex:sub(3,4),16)/255, tonumber(hex:sub(5,6),16)/255
 end
+-- Instance covers keep their dark veil and light lettering in both themes.
+local cover = {artBed="ground", artTitle="text", artNote="secondary", artGold="gold",
+    artTrack="line", artWipe="red", artSeen="muted"}
 local function shade(key)
     local set = F.db and F.db.light and F.palette.light or F.palette.dark
-    local hex = set[key] or F.palette.dark[key]
+    local hex = cover[key] and F.palette.dark[cover[key]] or set[key] or F.palette.dark[key]
     local c = shades[hex]
     if not c then
         c = {digits(hex)}
@@ -747,7 +750,7 @@ function K.paintScene(scene, zone)
     local span = math.min(1, zone.aspect/scene.ratio)
     local top = (1-span)*zone.y
     local inset = (1-math.min(1, scene.ratio/zone.aspect))*.5
-    local a = F.db.light and scene.strength*.75 or scene.strength
+    local a = F.db.light and scene.bed ~= "artBed" and scene.strength*.75 or scene.strength
     for _, cut in ipairs(scene.cuts) do
         local wide = 1-2*inset
         cut.tex:SetTexture(zone.texture)
@@ -791,9 +794,9 @@ K.metricGlyph = {DamageDone=16, HealingDone=17, DamageTaken=18, Absorbs=19, Inte
 K.metricTone = {DamageDone="gold", HealingDone="green", DamageTaken="red", Absorbs="power", Interrupts="accent", Dispels="teal", Deaths="red",
     AvoidableDamageTaken="red", EnemyDamageTaken="gold"}
 K.glyphs = {caret=9, settings=10, check=11, fold=12, prev=13, next=14, search=15, refresh=29, close=30,
-    list=32, library=33, shirt=34, talents=35, sun=36, moon=37, file=38, help=39, rotate=40, unseen=55,
+    list=32, library=33, shirt=34, talents=35, sun=36, moon=37, file=38, help=39, rotate=40, unseen=55, nga=56, github=57,
     blocked=41, undo=42, home=43, slots=44, eye=45, save=46, crate=47, mana=48,
-    copy=49, monitor=50, info=51, alert=52, pause=53, gem=54, swords=16, skull=22, crown=27, ban=59, arrow=60, target=61, horn=62, bulb=63}
+    copy=49, monitor=50, info=51, alert=52, pause=53, gem=54, swords=16, skull=22, book=26, crown=27, ban=59, arrow=60, target=61, horn=62, bulb=63}
 function K.reglyph(tex, name)
     local index = K.glyphs[name] or name
     local column, line = index%16, math.floor(index/16)
@@ -805,7 +808,7 @@ function K.glyph(parent, name, x, y, size, key)
     tex:SetSize(size, size)
     tex:SetTexture(F.art .. "Glyphs")
     K.reglyph(tex, name)
-    K.tint(tex, key or "muted")
+    if name ~= "nga" then K.tint(tex, key or "muted") end
     return tex
 end
 

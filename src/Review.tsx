@@ -7,6 +7,8 @@ import {
   useRef,
   type CSSProperties,
 } from 'react'
+import { WildSpirits } from './WildSpirits.tsx'
+import { WILD_KING } from './wildSpirits.ts'
 import { SonyaDesk } from './SonyaDesk.tsx'
 import { useForgetName } from './KeepNames.tsx'
 import { memberMatches } from './playerNames.ts'
@@ -251,6 +253,9 @@ export const Review = memo(
     }
     return (
       <section className="rv" data-review="">
+        {f.encounter === WILD_KING && (
+          <WildSpirits key={f.id} f={f} r={r} all={props.all} seek={seek} pick={props.openPull} review />
+        )}
         {f.encounter === SONYA && (
           <SonyaDesk f={f} r={r} all={props.all} seek={seek} pick={props.openPull} review />
         )}

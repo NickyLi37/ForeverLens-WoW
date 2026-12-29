@@ -16,7 +16,7 @@ const sha = createHash('sha256').update(readFileSync(new URL(zip, folder))).dige
 const material = readdirSync(folder).filter((name) => name !== 'SHA256SUMS').sort()
 assert.ok(material.includes('SUBMISSION.md') && material.includes('Start.html'))
 const previews = material.filter((file) => file.startsWith('Preview-'))
-assert.equal(previews.length, 30)
+assert.equal(previews.length, 42)
 for (const file of previews) assert.match(file, /^Preview-(zh|zhTW|en)-dark-[a-z]+\.png$/)
 const expectedSums = material.map((name) => {
   const hash = createHash('sha256').update(readFileSync(new URL(name, folder))).digest('hex')
@@ -48,7 +48,7 @@ try {
   }))
   await page.goto(start.href)
   assert.equal(await page.locator('html').getAttribute('data-art-profile'), 'full')
-  assert.equal(await page.locator('#scenes button').count(), 10)
+  assert.equal(await page.locator('#scenes button').count(), 14)
   assert.doesNotMatch(await page.locator('body').innerText(), /示意图标|illustrative icons/i)
   assert.equal(await page.locator('#package').getAttribute('href'), zip)
   assert.equal(await page.locator('#hash').innerText(), sha)
@@ -71,7 +71,7 @@ try {
       if (i && lang === 1) assert.match(fields[0], /你好/)
       await page.locator('.field button').first().click()
       assert.equal(await page.evaluate(() => window.copied), fields[0])
-      for (let scene = 0; scene < 10; scene++) {
+      for (let scene = 0; scene < 14; scene++) {
         await select('scenes', scene)
         const picture = page.locator('#picture')
         const image = await picture.getAttribute('src')
@@ -92,10 +92,14 @@ try {
   assert.match(await page.locator('#large').getAttribute('src'), /dark-best\.png$/)
   await page.keyboard.press('ArrowRight')
   assert.match(await page.locator('#large').getAttribute('src'), /dark-talents\.png$/)
+  for (const name of ['home', 'listempty', 'spirits', 'settings']) {
+    await page.keyboard.press('ArrowRight')
+    assert.ok((await page.locator('#large').getAttribute('src')).endsWith('dark-' + name + '.png'))
+  }
   await page.keyboard.press('ArrowRight')
   assert.match(await page.locator('#large').getAttribute('src'), /dark-overview\.png$/)
   await page.keyboard.press('ArrowLeft')
-  assert.equal(await page.locator('#count').innerText(), '10 / 10')
+  assert.equal(await page.locator('#count').innerText(), '14 / 14')
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#photo').isVisible(), false)
   assert.equal(await page.evaluate(() => document.activeElement.id), 'zoom')
@@ -177,7 +181,7 @@ try {
     }
   }
   assert.deepEqual(errors, [])
-  console.log('PASS offline publishing kit, 4 platforms, 3 languages, 30 images,', tooltips, 'gear tooltips, 9 widths, copy and blocked fallback')
+  console.log('PASS offline publishing kit, 4 platforms, 3 languages, 42 images,', tooltips, 'gear tooltips, 9 widths, copy and blocked fallback')
 } finally {
   await browser.close()
 }

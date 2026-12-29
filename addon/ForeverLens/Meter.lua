@@ -638,7 +638,7 @@ function F.snapshot(info)
     local s = {
         id = info.id, name = info.name, boss = info.boss, result = info.result, encounter = info.encounter, currentType=info.currentType,
         duration = info.duration and info.duration>0 and info.duration or nil,
-        size = info.size, pull = info.pull, stats = {}, alias = {}, member = {}, people = 0,
+        size = info.size, pull = info.pull, kind = info.kind, map = info.map, stats = {}, alias = {}, member = {}, people = 0,
     }
     for _, meta in ipairs(F.metrics) do readMetric(s, meta) end
     for _, meta in ipairs(F.metrics) do rank(s,meta) end
@@ -651,6 +651,7 @@ function F.snapshot(info)
     if lost or kept and kept.named > s.named and s.hidden > kept.hidden
         and s.stats.DamageDone.total <= kept.stats.DamageDone.total then
         kept.result, kept.encounter, kept.size, kept.pull = info.result, info.encounter, info.size, info.pull
+        kept.kind, kept.map = info.kind, info.map
         kept.dirty, kept.expired = nil, nil
         s = kept
     end

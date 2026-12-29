@@ -8,9 +8,13 @@ The same suites run on an Apple silicon Mac. See [macOS (Apple silicon)](#macos-
 
 ## Standard sequence · 常规测试顺序
 
+**1.6.0.** `tests/wildSpirits.test.ts` sends a synthetic two-pull log through the parser. `tests/spirits.mjs` checks both entry points, filters, name privacy, copy fallback, attempt navigation and replay. The Lua suite checks FLW1 decoding, the meter drill-down, first-arrival detection and opt-in raid chat. No live chat is sent.
+
+实机时，先点左上角标志回首页，核对五人本、团本和无记录时的引导。进入副本后分别检查独立小怪、首领战和首领战内召唤物。组团且所有人都在外面时测试首位进本提示，依次试仅自己、团队和关闭。请事先征得队友同意再测试团队通报。另测多人同时进入、重载、多端安装和隐藏姓名。海加尔峰荒野之王结束后，核对战报「荒野之灵」本场承伤，导入本场日志的凝视明细，再逐条比对原始记录和回放。
+
 Starting with 1.5.1, `tests/mana.test.ts` checks mana accounting, Spirit estimates, encounter boundaries, anonymization, archive upgrades and per-spawn damage. The addon suite simulates personal tracking with and without public mana, buffs or a meter. It checks item cooldowns, competing uses, clipped buffs, self vs. outgoing Innervate, unknown procs, a 40-pull history and isolation from imports. Desktop smoke exercises a real clipboard round trip with the sample and restores the clipboard. All fixtures are synthetic.
 
-实机验收时，分别用新角色和保留旧设置的角色测试小地图按钮、收纳栏和 `/fl icon on`。打完一波海山小怪或首领后，将 `/fl enemies` 的总量和明细与同分段游戏统计对照。回蓝还需以下实机检查。
+实机验收时，分别用新角色和保留旧设置的角色测试小地图按钮、收纳栏和 `/fl icon on`。打完一场带有召唤物的海山首领战后，将 `/fl enemies` 的总量和明细与同分段游戏统计对照。回蓝还需以下实机检查。
 
 1. 不开桌面端，用有蓝条的角色打一场首领，中途喝大蓝。脱战后点速览卡「我的回蓝」，核对使用时间与次数。关掉速览后再试 `/fl mana`。不应要求粘贴或开战斗日志。
 2. 连续打两场同名首领，分别试符文、法力宝石、自用激活和给他人激活。核对记录分场，后者不应算给自己。蓝量可读时，检查法力回升总计等于各来源同期净增加未归因。满蓝和施法同刻测试时，检查是否误加耗蓝。蓝量受限时只显示时间、次数和依据，理论回蓝单独一列。看不到蓝龙或坚贞 4 件的触发时，应标「已装备」并留空。
@@ -95,7 +99,7 @@ npm.cmd run test:addon:layout
 
 The harness builds the addon and runs [`tests/addon/spec.lua`](tests/addon/spec.lua) under both Lua 5.1 and Lua 5.4, testing the client/project gate, mock frames, login inside an instance, log ownership across UI reloads, throttling, minimap drawers and delayed libraries, the six report pages, the fight list, the glance card and its three modes, loot paging and the gated chat link, the desktop link, combat lockdown rules, encounter matching, themes, guides/alerts, post-combat stats, incomplete death recaps, and rejection of three unsupported project IDs. It forces `LC_CTYPE=C` so Lua's `%c` pattern operates byte-wise instead of tripping over UTF-8 Chinese characters on macOS. Keep in mind that mocked APIs cannot replace testing Blizzard's protected fields, font rendering, or live client event ordering in game.
 
-The [addon preview](tests/addonPreview.mjs) collects real Lua frame positions from the [mock client](tests/addon/preview.py), reads the generated TGA files, and renders 60 scenes in Simplified Chinese and English in both themes, or 1,200 views across ten locales with `--locales`, under `test-results/addon/`. Set `PYTHON` to the interpreter containing Lupa and `FL_BROWSER` to your local Chromium executable if needed. The optional `--docs` flag refreshes the 20 addon pictures of the guides, as `npm run screenshots` does with the 28 of the desktop app. All use synthetic fixtures. Real WoW typography, protected APIs, minimap drawers and combat behavior require in-game checks.
+The [addon preview](tests/addonPreview.mjs) collects real Lua frame positions from the [mock client](tests/addon/preview.py), reads the generated TGA files, and renders 71 scenes in Simplified Chinese and English in both themes, or 1,420 views across ten locales with `--locales`, under `test-results/addon/`. Set `PYTHON` to the interpreter containing Lupa and `FL_BROWSER` to your local Chromium executable if needed. The optional `--docs` flag refreshes the 28 addon pictures of the guides, as `npm run screenshots` does with the 30 of the desktop app. All use synthetic fixtures. Real WoW typography, protected APIs, minimap drawers and combat behavior require in-game checks.
 
 ## Submission kit · 上架材料
 

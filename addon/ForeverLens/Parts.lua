@@ -347,7 +347,7 @@ function K.toll(s)
     -- A record that waits may be a death, so nobody says "none" beside it.
     if fell > 0 or not data.pending then
         groups[1] = {{tostring(fell), fell > 0 and "red" or "muted"}}
-        if people then groups[1][2] = {string.format(T("/ %d 人","/ %d"), people), "muted", gap=4} end
+        if people then groups[1][2] = {string.format(T("/ %d 人","/ %d"), people), "muted", gap=4, drop=1} end
     end
     if data.pending then groups[#groups+1] = {{data.pending .. T(" 待核实"," unconfirmed"), "gold"}} end
     return groups

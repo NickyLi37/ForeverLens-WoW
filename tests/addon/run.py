@@ -170,11 +170,13 @@ def localized(runtime):
             F.open("DamageDone")
             assert(F.demo and F.sections.Ranking.frame.shown and ui.report.tabs.DamageDone.caption.text==F.metric.DamageDone.label)
             cmd("home")
+            assert(ui.view=="home" and not ui.menu and not F.demo)
+            cmd("fights")
             assert(ui.view=="evening" and not ui.menu)
             cmd("settings")
-            assert(ui.menu=="settings")
+            assert(ui.view=="settings")
             cmd("logs")
-            assert(ui.menu=="desktop" and ui.desktop.catcher.shown and not ui.settings.catcher.shown)
+            assert(ui.menu=="desktop" and ui.desktop.catcher.shown and ui.settings:IsVisible())
             -- The note names the file. Its fields hold the only addresses, one of them for Chinese readers.
             local found, fields = nil, {}
             for _, row in ipairs(ui.desktop.links) do fields[row.edit] = row.link.url end

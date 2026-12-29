@@ -6,5 +6,10 @@
   "Shriek": "Chillido",
   "Stay on the flank before Bellowing Roar. Flame Breath can start during fear.": "Ponte en un flanco antes de Rugido bramante. Aliento de llamas puede empezar durante el miedo.",
   "Assign a primary and a backup kick for Shriek. The backup gets ready at half cast.": "Asigna un corte principal y otro de reserva para Chillido. El de reserva se prepara a mitad del lanzamiento.",
-  "Take Chaos Brand to the edge and stay off the fresh fire.": "Lleva la Enseña del caos al borde y evita el fuego que deja."
+  "Take Chaos Brand to the edge and stay off the fresh fire.": "Lleva la Enseña del caos al borde y evita el fuego que deja.",
+  "After a dungeon or raid boss fight, leave combat to see your report.": "Al salir de combate tras luchar con un jefe de calabozo o banda verás el informe aquí.",
+  "No dungeon fights yet": "Aún no hay combates de calabozo",
+  "Fight a dungeon or raid boss": "Enfréntate a un jefe de calabozo o banda",
+  "Only dungeons are logged automatically. Boss reports appear here after combat.": "Solo se registran las calabozos automáticamente. Los informes de jefes aparecen aquí tras el combate.",
+  "Raids and dungeons are logged automatically. Boss reports appear here after combat.": "Las bandas y calabozos se registran automáticamente. Los informes de jefes aparecen aquí tras el combate."
 }

@@ -25,6 +25,10 @@ Use [Report a vulnerability](https://github.com/NickyLi37/ForeverLens-WoW/securi
 
 In the addon, clicking **Send** in a boss guide or beside the advice in a fight report puts one prepared line into your group, raid or instance chat. It says what to do against a mechanic and names no player. Copy only selects the text locally. The addon shows two web addresses, the project's releases on GitHub and, on Chinese clients, its forum thread. It cannot open them. You copy them yourself.
 
+The separate **First raid arrival** option defaults to **Just me** for each character. It observes changes in raid roster locations outside combat. **Raid** permits an automatic line naming the first observed entrant and the raid in ordinary raid chat. **Off** disables this check. Hiding names keeps notices private even in Raid mode. The addon does not save entrant names or received chat. Pasted Wild Spirit reports stay in memory until cleared or the UI is reloaded.
+
+「团本首位进本通报」每个角色默认仅自己可见。插件脱战后观察团队成员所在区域的变化。选择「团队」后，插件会向普通团队频道自动发送首位进本者和副本名称。隐藏成员名时仅作本地提示，选择「关闭」会停止监测。插件不保存进本者的姓名或收到的聊天消息。粘贴的荒野之灵明细只在内存中保留，可手动清除，重载界面后也会清空。
+
 Windows desktop update checks are opt-in. Checking manually or enabling automatic checks contacts the project's GitHub Releases via HTTPS and the system proxy. GitHub and its release asset host receive normal connection metadata such as the IP address and the requested asset name. The isolated session omits credentials. No logs, character data, profile identifiers, model settings or API keys are attached. The release manifest contains a version, platform, product, length, SHA-256 digest and an Ed25519 signature verified against the public key in the app. The app only runs a newer full installer after rechecking its bytes and receiving an explicit restart request. This signature is separate from Windows Authenticode. The installer remains unsigned by Windows code signing.
 
 Windows 桌面端默认仅手动检查更新。手动检查或开启自动模式后，应用通过系统代理设置连接 GitHub 发布页及其附件服务。对方会看到 IP 地址、请求的文件名等连接信息。更新请求不附带战斗日志、角色信息、账号、模型配置或 API 密钥。安装前会校验发布者签名和安装包，等你确认才重启。更新清单签名与 Windows 代码签名独立，安装包暂未做 Windows 代码签名。

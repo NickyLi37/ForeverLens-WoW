@@ -4,6 +4,8 @@
 
 1.5.1 重做的页面都在这里，按实际尺寸画，深色主题。规则和数值见[设计规范](../docs/DESIGN.md)。画板和产品不一致时以产品为准。
 
+1.6.0 的[插件首页](../docs/screenshots/addon-home-zh.png)、[整页设置](../docs/screenshots/addon-settings-zh.png)、[插件荒野之灵](../docs/screenshots/addon-spirits-zh.png)和[桌面端凝视明细](../docs/screenshots/spirits-zh.png)可直接查看程序渲染图。下方画板保留设计当时的版本。
+
 ## 全部画板
 
 点图看原图。状态一列写的是和 1.5.1 的产品差在哪里。

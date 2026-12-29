@@ -415,7 +415,7 @@ assert(text:find("星辰坠落",1,true) and not own)
 local x,y,asked=0,500,0
 function GetCursorPosition() asked=asked+1;return x,y end
 setup()
-session(1,"Boss",60,40)
+raidSession(1,60,40)
 F.refresh(true)
 F.open("DamageDone")
 local v=F.sections.Ranking.frame
@@ -440,7 +440,7 @@ down(t.grip,"LeftButton");t.grip.scripts.OnHide(t.grip);assert(not t.grip.script
 -- What cannot scroll has no handle. A client that hides the pointer changes nothing.
 GetCursorPosition=function() return SECRET,SECRET end
 down(t.grip,"LeftButton");assert(not t.grip.scripts.OnUpdate)
-session(2,"Boss",60,12)
+raidSession(2,60,12)
 F.refresh(true);F.select(1);F.open("DamageDone")
 assert(not t.grip.shown and not t.bar.shown)
 
@@ -449,7 +449,7 @@ setup()
 Enum.DamageMeterType.EnemyDamageTaken=10
 local guid="Creature-0-1-1-1-10184-01"
 local function hit(name,amount) return {spellID=133,totalAmount=amount,combatSpellDetails={unitName=name,amount=amount,unitClassFilename="MAGE"}} end
-session(1,"Boss",60,3)
+raidSession(1,60,3)
 local rows=Data[1][0].combatSources
 rows[1].name,rows[2].name,rows[3].name="Bob","Ann","Ann-East"
 Data[1][10]={totalAmount=300,combatSources={{name="Boss",sourceGUID=guid,sourceCreatureID=10184,totalAmount=300}}}
@@ -462,7 +462,7 @@ F.db.hideNames=true
 assert(F.displayName(F.current,list[1])==F.displayName(F.current,F.current.stats.DamageDone.rows[2]))
 F.db.hideNames=nil
 -- Both hit it: each has the exact name.
-session(2,"Boss",60,3)
+raidSession(2,60,3)
 rows=Data[2][0].combatSources
 rows[1].name,rows[2].name,rows[3].name="Bob","Ann","Ann-East"
 Data[2][10]={totalAmount=300,combatSources={{name="Boss",sourceGUID=guid,sourceCreatureID=10184,totalAmount=300}}}
@@ -502,8 +502,8 @@ assert(asked[10]==5 and asked[8]==21)
 Sessions,Data[1],Details[1]={},nil,nil
 session(2,"Trash",30,5);foes(2,3)
 F.refresh(true)
-assert(asked[10]==5 and #F.history==2)
-F.select(2)
+assert(asked[10]==5 and #F.history==1 and not F.cache[2])
+F.select(1)
 local s=F.current
 assert(s.name==name)
 local enemies=s.stats.EnemyDamageTaken.rows
@@ -511,15 +511,15 @@ for i=1,5 do assert(F.details(s,"EnemyDamageTaken",enemies[i])[1].name=="Test1")
 assert(asked[7]>=20 and #F.details(s,"DamageTaken",s.stats.DamageTaken.rows[20])==2)
 local list=F.hazards(s)
 assert(#list==3 and list[1].people==20 and list[3].name=="其他" and list[3].amount==5)
--- A fight on the way is read when somebody looks at it.
+-- Opening the boss report still uses the cached targets. The trash segment is never read.
 F.select(1)
 assert(asked[10]==5)
 F.open("EnemyDamageTaken")
-assert(asked[10]==6)
+assert(asked[10]==5 and F.current.name==name)
 
 -- CASE What could be avoided is told by ability, with the members it hit and what no ability accounts for
 setup()
-session(1,"Boss",60,5)
+raidSession(1,60,5)
 local function hits(who,...)
     local list={}
     for i,one in ipairs({...}) do list[i]={spellID=one[1],totalAmount=one[2]} end
@@ -650,7 +650,7 @@ end
 assert(shown>=2 and shown<=6 and k.more.shown and k.more.caption.text==string.format("还有 %d 条",11-shown))
 click(k.more);assert(F.tab=="Deaths")
 -- A fight without a result.
-session(5,"Somebody",60,9)
+raidSession(5,60,9)
 F.refresh(true);F.select(1);F.open("Overview")
 assert(F.current.result==nil and v.which=="kill" and k.shown)
 
@@ -828,9 +828,11 @@ for _,b in ipairs(v.rows) do if b.shown then last=b end end
 assert(last.fight.r.n==1 and last.y+last.h<=v.card.h)
 -- Looking around makes nothing new, once every page has been seen.
 click(F.ui.nav.report);F.open("evening")
+for i=1,4 do click(v.filter.items[i]) end
+click(v.filter.items[1])
 local made=#UIObjects
 for _,b in ipairs(v.bosses) do if b.shown then click(b) end end
-for i=1,3 do click(v.filter.items[i]);wheel(v.list,-1);wheel(v.list,1) end
+for i=1,4 do click(v.filter.items[i]);wheel(v.list,-1);wheel(v.list,1) end
 click(F.ui.nav.report);F.open("evening")
 assert(#UIObjects==made and Violations==0)
 
@@ -874,7 +876,7 @@ local tall=0
 for i,mark in ipairs(v.lane.marks) do if mark.shown and mark.h>14 then tall=tall+1;assert(i==7) end end
 assert(tall==1 and rows[7].cap.shown and not rows[6].cap.shown)
 -- A hunter's record that may be a trick: the player's own, with every word the line can have.
-session(2,"Boss",90,9)
+raidSession(2,90,9)
 local row=Data[2][9].combatSources[2]
 row.classFilename="HUNTER"
 Recaps[2][1].currentHP,Recaps[2][1].overkill=400,-1
@@ -886,6 +888,7 @@ assert(words(v.detail.who)=="Test2 我 01:04 待核实 · 可能是假死",words
 setup()
 Enum.DamageMeterType.EnemyDamageTaken=10
 local s=F.sample()
+Zone,InstanceID="raid",2981
 feed(1,"月蚀女祭司",s)
 F.refresh(true);F.open("DamageDone")
 local v
@@ -902,7 +905,7 @@ assert(ranks("Absorbs")=="1 2")
 for _,key in ipairs({"DamageTaken","AvoidableDamageTaken","EnemyDamageTaken"}) do assert(ranks(key)=="",key) end
 -- Every row stays in its place and every part of it in the row, however tall it is.
 for count=1,20 do
-    session(1+count,"Boss",60,count)
+    raidSession(1+count,60,count)
     F.refresh(true);F.select(1);ranks("DamageDone")
     local last=v.rows[count]
     assert(last.shown and last.y+last.h<=v.h and last.tall>=20,count)
@@ -1208,7 +1211,7 @@ assert(heads()=="- - - - | - - -",heads())
 -- CASE Enemy view distinguishes adds by NPC and stable GUID, remembers the group and sums just one dimension
 setup()
 Enum.DamageMeterType.EnemyDamageTaken=10
-session(1,"Boss",100,3)
+raidSession(1,100,3)
 local sources={}
 Data[1][10]={combatSources=sources,totalAmount=1760}
 Details[1][10]={}
@@ -1261,7 +1264,7 @@ assert(not v.openEnemies.shown and not v.toEnemy.shown and not v.split.shown and
 
 -- CASE Enemy view aggregates hostile names and conserves victims without inventing spawn identities
 setup()
-session(1,"Boss",45,3)
+raidSession(1,45,3)
 Enum.DamageMeterType.EnemyDamageTaken=10
 Data[1][10]={combatSources={{name="Elite",sourceCreatureID=100,totalAmount=100}}}
 local function hit(id,name,n,part,flags)

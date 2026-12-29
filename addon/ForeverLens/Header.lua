@@ -42,6 +42,9 @@ function head.create(root)
     p.badge = K.pill(p, 0, 13, 20)
     p.flag = K.pill(p, 0, 13, 20, true)
     p.sub = K.elide(K.text(p, nameX, 37, 400, 18, "", 12, "secondary"))
+    p.spirits = K.link(p, 0, 36, 22, T("荒野之灵","Wild Spirits"), function()
+        F.pages.spirits.open(false)
+    end)
     -- Newest fight at the right end, as time runs.
     local all = T("全部场次","All fights")
     local w = K.measure(all, 12)+28
@@ -135,13 +138,22 @@ function head.render(p, locked)
     p.flag:SetShown(gaps ~= nil)
     local tag = result ~= "" and K.paintPill(p.badge, result, tone)+6 or 0
     local mark = gaps and K.paintPill(p.flag, T("数据不全","Incomplete"), "gold")+6 or 0
-    local span = math.min(K.measure(s.name or F.title, 19)+4, ui.artRoom+16-nameX-10-tag-mark)
+    local title = F.fightName(s)
+    local span = math.min(K.measure(title, 19)+4, ui.artRoom+16-nameX-10-tag-mark)
     K.put(p.name, p, nameX, 10, span, 26)
-    p.name:SetText(s.name or F.title)
+    p.name:SetText(title)
     K.put(p.badge, p, nameX+span+6, 13)
     K.put(p.flag, p, nameX+span+6+tag, 13)
     p.flag.tip = gaps
-    K.put(p.sub, p, nameX, 37, edge-nameX-10, 18)
+    local boss = F.bossFor(s)
+    local spirits = boss and boss.encounter == 3349 and not demo
+    p.spirits:SetShown(spirits and true or false)
+    local room = edge-nameX-10
+    if spirits then
+        room = room - p.spirits:GetWidth()-14
+        K.put(p.spirits, p, nameX+room+14, 36)
+    end
+    K.put(p.sub, p, nameX, 37, room, 18)
     p.sub:SetText(facts(s, zone))
     p.older:SetShown(paged)
     p.newer:SetShown(paged)

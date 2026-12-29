@@ -1,5 +1,7 @@
 import { useForgetName } from './KeepNames.tsx'
 import { memberMatches } from './playerNames.ts'
+import { WildSpirits } from './WildSpirits.tsx'
+import { WILD_KING } from './wildSpirits.ts'
 import { SonyaDesk } from './SonyaDesk.tsx'
 import { SONYA } from './sonya.ts'
 import { Supplies } from './Supplies.tsx'
@@ -801,10 +803,10 @@ export const RaidHome = memo(
     const loadout = section === 'loadout'
     const mana = section === 'mana'
     const utility = aura || supply || loadout || mana || section === 'enemies' || section === 'casts'
-    const [sonyaOpen, setSonyaOpen] = useState(false)
+    const [mechanicOpen, setMechanicOpen] = useState(false)
     const kind = section === 'death' || section === 'interrupt' || section === 'dispel' ? section : undefined
     const overview = !actor && !kind && !utility
-    const holding = sonyaOpen || !overview
+    const holding = mechanicOpen || !overview
     useEffect(() => {
       props.onHold(holding)
       return () => props.onHold(false)
@@ -828,8 +830,11 @@ export const RaidHome = memo(
         role="tabpanel"
         aria-labelledby={'tab-' + (mana ? 'supplies' : section)}
       >
+        {overview && f.encounter === WILD_KING && (
+          <WildSpirits key={f.id} f={f} r={r} all={props.all} pick={props.pick} seek={seek} hold={setMechanicOpen} />
+        )}
         {overview && f.encounter === SONYA && (
-          <SonyaDesk key={f.id} f={f} r={r} all={props.all} pick={props.pick} seek={seek} hold={setSonyaOpen} />
+          <SonyaDesk key={f.id} f={f} r={r} all={props.all} pick={props.pick} seek={seek} hold={setMechanicOpen} />
         )}
         {overview && (
           <Overview

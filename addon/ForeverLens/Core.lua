@@ -4,7 +4,7 @@ if WOW_PROJECT_ID ~= (WOW_PROJECT_CAMELOT or 18) then return end
 F.active = true
 _G.ForeverLensCore = F
 F.addon = addon
-F.version = "1.5.3"
+F.version = "1.6.0"
 local T = F.T
 F.title = T("无限战纪", "ForeverLens")
 F.art = "Interface\\AddOns\\ForeverLens\\"
@@ -318,6 +318,8 @@ function F.setup(db, account)
     for key, default in pairs(switches) do
         if type(d[key]) ~= "boolean" then d[key] = default end
     end
+    -- Sending to the raid is an explicit choice on this character only.
+    if d.arrival ~= "raid" and d.arrival ~= "off" then d.arrival = "private" end
     -- 0.13 replaced "open the review after a wipe" with the glance card after every boss.
     d.popup = nil
     if d.glance ~= "wipe" and d.glance ~= "off" then d.glance = "boss" end
@@ -331,7 +333,8 @@ function F.setup(db, account)
         if type(f) == "table" and type(f.id) == "number" and type(f.name) == "string"
             and (f.result == "kill" or f.result == "wipe") and type(f.encounter) == "number" then
             fights[#fights+1] = {id=f.id, name=f.name, result=f.result, encounter=f.encounter, length=F.number(f.length),
-                size=F.number(f.size), at=type(f.at) == "string" and f.at or nil, when=F.number(f.when), pull=F.number(f.pull)}
+                size=F.number(f.size), at=type(f.at) == "string" and f.at or nil, when=F.number(f.when), pull=F.number(f.pull),
+                map=F.number(f.map), kind=(f.kind == "party" or f.kind == "raid") and f.kind or nil}
         end
     end
     d.fights = fights

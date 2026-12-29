@@ -34,7 +34,8 @@ local function known(r)
     if r.result ~= "kill" and r.result ~= "wipe" then return end
     local record = {n=r.n, encounter=r.encounter, name=F.text(r.name), result=r.result, map=F.number(r.map),
         length=F.number(r.length), when=F.number(r.when), at=type(r.at) == "string" and r.at:match("^%d%d:%d%d$") or nil,
-        size=F.number(r.size), reset=r.reset == true or nil, skipped=F.number(r.skipped)}
+        size=F.number(r.size), reset=r.reset == true or nil, skipped=F.number(r.skipped),
+        kind=(r.kind == "party" or r.kind == "raid") and r.kind or nil}
     for _, key in ipairs(facts) do record[key] = F.number(r[key]) end
     -- "3 to Starfall" needs both.
     if not record.cause or not record.hits then record.cause, record.hits = nil, nil end
@@ -64,10 +65,9 @@ local short = 15
 function P.add(p)
     local list = F.db.pulls
     local last = list[#list]
-    local _, _, map = F.zone()
     -- A meter that was emptied on the way counts from there. The pull began earlier.
     local skipped = p.length and p.duration and p.duration-p.length or 0
-    local record = {n=(last and last.n or 0)+1, encounter=p.encounter, result=p.result, map=map, size=p.size,
+    local record = {n=(last and last.n or 0)+1, encounter=p.encounter, result=p.result, map=p.map, kind=p.kind, size=p.size,
         length=p.duration, when=now(), at=p.at, name=not F.encounters[p.encounter] and p.name or nil,
         reset=p.result == "wipe" and p.duration and p.duration < short or nil, skipped=skipped > 2 and skipped or nil}
     list[#list+1] = record
@@ -111,22 +111,39 @@ function P.note(s)
 end
 
 -- The pulls of one evening, oldest first. "from" is the index of its last pull.
+local function sameNight(a, b)
+    return a and a.when and b.when and math.abs(a.when-b.when) < pause
+end
 local function evening(from)
-    local list, out = F.db.pulls, {}
-    for i = from, 1, -1 do
-        local r, later = list[i], out[1]
-        -- A clock that was wrong and set right again can put the earlier pull into the future.
-        if later and not (r.when and later.when and math.abs(later.when-r.when) < pause) then break end
-        table.insert(out, 1, r)
-    end
+    local list, out, first = F.db.pulls, {}, from
+    while sameNight(list[first-1], list[first]) do first = first-1 end
+    for i = first, from do out[#out+1] = list[i] end
     return out
 end
+-- Both the directory and the fight list need all visible attempt numbers.
+-- Walk the saved pulls once instead of reconstructing a night for each row.
+function P.index()
+    local records, counts, nights, totals, first = {}, {}, {}, {}, nil
+    for i, r in ipairs(F.db.pulls) do
+        if not sameNight(F.db.pulls[i-1], r) then first, totals = r.n, {} end
+        records[r.n], nights[r.n] = r, first
+        if not r.reset then
+            totals[r.encounter] = (totals[r.encounter] or 0)+1
+            counts[r.n] = totals[r.encounter]
+        end
+    end
+    return records, counts, nights
+end
 -- The newest evening, and whether it is still going on.
-function P.tonight()
+function P.tonight(instancesOnly)
     local list = F.db.pulls
-    local last, today = list[#list], now()
+    local at, today = #list, now()
+    -- An old world boss or an empty reset on a later day must not hide
+    -- the most recent playable night. Keep the saved records intact.
+    while instancesOnly and at > 0 and (list[at].reset or not F.instanceKind(list[at])) do at = at-1 end
+    local last = list[at]
     if not last then return {}, false end
-    return evening(#list), today ~= nil and last.when ~= nil and math.abs(today-last.when) < pause
+    return evening(at), today ~= nil and last.when ~= nil and math.abs(today-last.when) < pause
 end
 -- Which attempt at this boss a pull was that evening, the one before it, its own record, and the
 -- number of the evening's first pull. The sample is nobody's pull: in place of a number it brings
@@ -159,7 +176,7 @@ function P.compare(n)
 end
 function P.boss(r)
     local boss = F.encounters[r.encounter]
-    return boss, boss and boss.name or r.name or F.T("首领", "Boss")
+    return boss, boss and boss.name or not F.unnamed(r.name) and r.name or F.T("首领", "Boss")
 end
 -- The bosses of an evening, the newest first. The pulls of each stay in the order they were made.
 function P.bosses(list)

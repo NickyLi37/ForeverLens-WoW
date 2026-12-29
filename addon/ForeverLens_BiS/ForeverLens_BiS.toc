@@ -22,7 +22,7 @@
 ## Notes-ptBR: Equipamento BiS, provador 3D e talentos para o ForeverLens. Carrega ao abrir a janela. Desmarque se você usa só os relatórios e o registro.
 ## Notes-ruRU: Экипировка BiS, 3D-примерка и таланты для ForeverLens. Загружается при открытии окна. Снимите галочку, если нужны только отчёты и журнал боя.
 ## Author: ForeverLens contributors
-## Version: 1.5.3
+## Version: 1.6.0
 ## Dependencies: ForeverLens
 ## LoadOnDemand: 1
 ## IconTexture: Interface\AddOns\ForeverLens\Mark

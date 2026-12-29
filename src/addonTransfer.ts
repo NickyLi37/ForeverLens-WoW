@@ -1,8 +1,39 @@
 import { fightName, type Roster } from './analysis.ts'
 import { abilityName } from './abilityNames.ts'
 import { t } from './locale.ts'
+import { spiritReport } from './wildSpirits.ts'
 import type { Fight } from './model.ts'
 import type { DamageTarget, enemyBreakdown } from './summary.ts'
+
+/** One Wild King attempt, never an archive or a list of GUIDs. The name
+ * policy belongs to the export roster, exactly as for the enemy transfer. */
+export function spiritTransfer(f: Fight, r: Roster) {
+  const report = spiritReport(f)
+  const time = f.started.slice(11, 19)
+  if (!report?.blasts.length || report.blasts.length > 128 || report.observed > 1000 || !Number.isFinite(f.duration) ||
+      !/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(time) || f.duration > 86400 || f.duration <= 0) return
+  const people = new Map<string, number>()
+  const member = (id: string) => {
+    if (!people.has(id)) people.set(id, people.size + 1)
+    return people.get(id)!
+  }
+  const rows: number[][] = []
+  const seconds = Math.ceil(f.duration)
+  for (const b of report.blasts) {
+    if (b.misses.length > 80 || b.t > seconds) return
+    rows.push([b.number, Math.round(b.t * 1000), b.target ? member(b.target.who) : 0,
+      b.target?.applied ? 1 : 0, b.hits.length, b.misses.length])
+    for (const h of b.hits) rows.push([member(h.who), h.amount, h.lethal ? 1 : 0])
+  }
+  if (people.size > 80 || rows.some((row) => row.some((n) =>
+    !Number.isSafeInteger(n) || n < 0 || n > 2147483647))) return
+  const data = [
+    ['FLW1', f.encounter, time, seconds, report.observed, report.blasts.length, people.size],
+    ...[...people.keys()].map((id) => ['P', field(r.name(id))]),
+    ...rows.map((row) => [row.length === 6 ? 'B' : 'H', ...row]),
+  ].map((row) => row.join(',')).join(';') + ';END'
+  if (new TextEncoder().encode(data).length <= 32000) return data
+}
 
 // The addon accepts delimited, plain UTF-8. No identifiers of characters,
 // realms, instances or spawns are needed to reconnect the two directions.

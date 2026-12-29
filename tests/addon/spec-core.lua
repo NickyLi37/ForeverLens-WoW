@@ -188,7 +188,7 @@ ForeverLensDB={autoRaid=false,autoParty=false}
 Zone,InstanceID="raid",2981
 setup()
 SlashCmdList.FOREVERLENS("log on")
-assert(F.db.auto and F.ui.root.shown and F.ui.menu=="settings" and not Logging)
+assert(F.db.auto and F.ui.root.shown and F.ui.view=="settings" and not Logging)
 assert(Chats[#Chats]:find("团队副本和五人副本都没有勾选，请选择要记录的类型。",1,true))
 click(F.ui.settings.switches.autoRaid)
 assert(Logging and F.ownLog)
@@ -204,24 +204,24 @@ local function lines(typed)
     return out,table.concat(out,"\n").."\n"
 end
 local list,text=lines("help")
-for _,line in ipairs({"/fl 或 /flens 打开和关闭窗口","/fl home  战斗列表","/fl review  最近一场的概览","/fl enemies [import]  敌人明细",
+for _,line in ipairs({"/fl 或 /flens 打开和关闭窗口","/fl home  首页","/fl fights  首领战记录","/fl review  最近一场的概览","/fl enemies [import]  敌人明细", "/fl spirits  荒野之灵",
     "/fl mana me/team  我的回蓝、团队导入","/fl guide [首领]  首领攻略","/fl loot [首领或物品]  掉落图鉴","/fl bis  BiS 配装","/fl talents  推荐天赋",
     "/fl log on/off  副本自动记录","/fl logs  日志文件和桌面端","/fl status  版本和日志状态","/fl demo  示例战报","/fl settings  设置",
     "/fl icon on/off  小地图按钮","/fl theme  深色或浅色","/fl reset  窗口复位","/fl lab  实机验证页","/fl help  全部命令"}) do
     assert(text:find(line.."\n",1,true),line)
 end
-assert(#list==19 and not F.ui.root)
+assert(#list==21 and not F.ui.root)
 -- A pipe starts an escape in the client's chat.
 for _,line in ipairs(list) do assert(not line:find("|",1,true),line) end
-for _,name in ipairs({"帮助","幫助","?","HELP"}) do assert(#lines(name)==19) end
+for _,name in ipairs({"帮助","幫助","?","HELP"}) do assert(#lines(name)==21) end
 -- A word it does not know is named first.
 local wrong=lines("hlep me|r")
-assert(#wrong==20 and wrong[1]:find("没有命令 /fl hlep mer。",1,true))
-assert(#lines("home now")==20 and #lines("log")==20 and #lines("icon maybe")==20 and #lines("mana all")==20)
+assert(#wrong==22 and wrong[1]:find("没有命令 /fl hlep mer。",1,true))
+assert(#lines("home now")==22 and #lines("log")==22 and #lines("icon maybe")==22 and #lines("mana all")==22)
 F.db.guide,F.db.talents=false,false
 DisabledAddOns.ForeverLens_BiS=true
 list,text=lines("help")
-assert(#list==16 and not text:find("/fl guide",1,true) and text:find("/fl loot",1,true) and not text:find("/fl bis",1,true) and not text:find("/fl talents",1,true))
+assert(#list==18 and not text:find("/fl guide",1,true) and text:find("/fl loot",1,true) and not text:find("/fl bis",1,true) and not text:find("/fl talents",1,true))
 
 -- CASE Every command answers to its Chinese names, with the spaces a player types
 local m=manaSurface()
@@ -236,12 +236,13 @@ local function fights()
 end
 for typed,check in pairs({
     ["场次"]=fights, ["团本"]=fights,
+    ["荒野之靈"]=function() return u.view=="spirits" and F.pages.spirits.frame.imported end,
     ["概览"]=function() return F.tab=="Overview" and u.view=="report" end, ["敌人明细"]=function() return F.tab=="EnemyDamageTaken" end,
     ["  攻略   3349 "]=function() return u.view=="guide" and u.book.boss.encounter==3349 end,
     ["掉落 巢母腰带"]=function() return u.view=="loot" and u.book.query~="" end,
     ["配装"]=function() return u.view=="best" and F.bestMode()=="best" end, ["gear"]=function() return u.view=="best" end,
     ["天赋"]=function() return u.view=="best" and F.bestMode()=="talents" end,
-    ["桌面端"]=function() return u.menu=="desktop" end, ["设置"]=function() return u.menu=="settings" end,
+    ["桌面端"]=function() return u.menu=="desktop" end, ["设置"]=function() return u.view=="settings" end,
     ["回蓝 我的"]=function() return u.view=="mana" and F.personalMana.auto==true end,
     ["回蓝  团队"]=function() return u.view=="mana" and F.personalMana.auto==false end,
     ["mana   team"]=function() return u.view=="mana" and F.personalMana.auto==false end,
@@ -319,8 +320,8 @@ assert(not text:find("[\228-\233]"))
 Pulled["Hydra"]=true
 session(101,"Hydra",120,20);session(102,"小怪",30,10);session(103,"Hydra",95,20)
 ForeverLensDB={fights={
-    {id=101,name="Hydra",length=120,result="wipe",encounter=9001,pull=1},
-    {id=103,name="Hydra",length=95,result="kill",encounter=9001,pull=2}}}
+    {id=101,name="Hydra",length=120,result="wipe",kind="raid",encounter=9001,pull=1},
+    {id=103,name="Hydra",length=95,result="kill",kind="raid",encounter=9001,pull=2}}}
 ForeverLensAccount={seen=true}
 fire("ADDON_LOADED","ForeverLens");fire("PLAYER_LOGIN");fire("PLAYER_ENTERING_WORLD",false,true)
 -- One fight a second, and nothing while the player fights.
@@ -345,12 +346,14 @@ assert(F.current.stats and #F.current.stats.DamageDone.rows==20 and F.current.re
 Pulled["Hydra"]=true
 session(101,"Hydra",120,20);session(102,"小怪",30,10)
 Data[101]={}
-ForeverLensDB={fights={{id=101,name="Hydra",length=120,result="wipe",encounter=9001}}}
+ForeverLensDB={fights={{id=101,name="Hydra",length=120,result="wipe",kind="raid",encounter=9001}}}
 fire("ADDON_LOADED","ForeverLens");fire("PLAYER_LOGIN");fire("PLAYER_ENTERING_WORLD",true,false);advance(8)
 local calls=ApiCalls;advance(60)
 assert(ApiCalls==calls and not F.cache[101])
 
 -- CASE Others who fight on do not rebuild the page that is open
+-- Keep the periodic logging status check separate from meter redraws.
+ForeverLensDB={auto=false}
 setup()
 start("Hydra");advance(60);session(1,"Hydra",60,20);finish("Hydra",0);advance(4)
 local draws,draw=0,F.draw
@@ -373,14 +376,14 @@ fight(14);draws=0
 local calls=ApiCalls
 fight(60)
 assert(F.current.id==1 and draws==0 and ApiCalls-calls<=100)
--- The end of their fight brings a new line, and a list shows how long each fight is.
+-- An unrelated fight cannot add a row or redraw the fight list.
 session(3,"野怪",0,5);fight(1)
-assert(draws==1 and #F.history==3)
+assert(draws==0 and #F.history==1)
 F.open("picker");draws=0
 Sessions[3].durationSeconds=7;fire("DAMAGE_METER_CURRENT_SESSION_UPDATED");advance(1)
-assert(draws==1)
+assert(draws==0)
 fire("DAMAGE_METER_CURRENT_SESSION_UPDATED");advance(1)
-assert(draws==1)
+assert(draws==0)
 
 -- CASE A page that was drawn during a restriction shows the fight as soon as that is lifted
 setup()
@@ -436,7 +439,7 @@ click(u.nav.report);click(u.nav.loot);assert(u.book.boss.encounter==3337)
 -- The trash on the way is no boss.
 segment=segment+1;Combat=true;fire("PLAYER_REGEN_DISABLED");advance(20);session(segment,"小怪",20,20)
 Combat=false;fire("PLAYER_REGEN_ENABLED");advance(3)
-assert(F.current.id==segment)
+assert(F.current.id==segment-1)
 opens(3338);opens(3337,"loot")
 -- Out of order: the last boss falls, then the list begins again with the ones that were left out.
 pull(3349,1);opens(3338)
@@ -651,9 +654,9 @@ assert(F.ui.mini==icons.button and not native.shown and kept==F.db.minimap and k
 setup()
 local u=F.ui
 for _,press in ipairs({function(mouse) click(u.mini,mouse) end,function(mouse) ForeverLens_CompartmentClick("ForeverLens",mouse) end}) do
-    press("LeftButton");assert(u.root.shown and u.view=="report" and not u.menu)
+    press("LeftButton");assert(u.root.shown and u.view=="home" and not u.menu)
     press("LeftButton");assert(not u.root.shown)
-    press("RightButton");assert(u.root.shown and u.menu=="settings")
+    press("RightButton");assert(u.root.shown and u.view=="settings")
     press("LeftButton");assert(not u.root.shown)
 end
 u.mini.scripts.OnEnter(u.mini)
@@ -732,7 +735,7 @@ assert(#Chats==said and ApiCalls==calls)
 C_AddOns.DoesAddOnExist=function(name) return name~="ForeverLens_Journal" end
 AddOnTitles.ForeverLens_Journal=nil
 DisabledAddOns.ForeverLens_BiS=true
-setup();F.open()
+setup();F.open("report")
 assert(F.moduleState("guide")=="missing" and F.moduleState("loot")=="missing" and F.moduleState("best")=="disabled")
 assert(F.moduleInstalled("guide")==false and F.moduleInstalled("talents")==false)
 assert(not F.ui.nav.guide.shown and not F.ui.nav.talents.shown)
@@ -757,7 +760,7 @@ assert(F.moduleTitle("loot")=="Guides & Loot")
 C_AddOns={LoadAddOn=C_AddOns.LoadAddOn,GetAddOnEnableState=function(name,who) assert(who==nil,"bad argument #2");return 2 end}
 IsAddOnLoaded,GetAddOnEnableState,LoadAddOn=nil,nil,nil
 UnitName=function() return "Caster" end
-setup();F.open()
+setup();F.open("report")
 assert(F.moduleState("guide")==nil and F.moduleInstalled("best")==nil)
 local nav=F.ui.nav
 assert(nav.guide.shown and nav.loot.shown and nav.best.shown and nav.talents.shown and F.sections.Start.frame.guide.shown)
@@ -789,7 +792,7 @@ assert(F.ui.view=="guide" and #Chats==said)
 
 -- CASE A folder with files missing says so in one sentence and leaves the report alone: guides and gear lists
 MissingFiles={["Guides.lua"]=true,["BestData.lua"]=true}
-setup();F.open()
+setup();F.open("report")
 for command,line in pairs({guide="「无限战纪 - 首领攻略与掉落图鉴」（ForeverLens_Journal）缺少文件。请重新安装三个文件夹，再重启游戏。",
     bis="「无限战纪 - BiS 配装与推荐天赋」（ForeverLens_BiS）缺少文件。请重新安装三个文件夹，再重启游戏。"}) do
     local said=#Chats
@@ -803,7 +806,7 @@ assert(F.ui.nav.guide.shown and F.ui.nav.best.shown)
 
 -- CASE A folder with files missing says so in one sentence and leaves the report alone: loot and talents
 MissingFiles={["Loot.lua"]=true,["TalentData.lua"]=true}
-setup();F.open()
+setup();F.open("report")
 for _,command in ipairs({"guide 3341","loot","talents"}) do
     SlashCmdList.FOREVERLENS(command)
     assert(Chats[#Chats]:find("缺少文件",1,true) and F.ui.view=="report")
@@ -814,19 +817,19 @@ assert(F.tab=="Deaths" and F.moduleState("guide")=="incomplete")
 
 -- CASE A folder with files missing says so in one sentence and leaves the report alone: the pages themselves
 MissingFiles={["Journal.lua"]=true,["Best.lua"]=true}
-setup();F.open()
+setup();F.open("report")
 for _,command in ipairs({"guide","bis"}) do
     SlashCmdList.FOREVERLENS(command)
     assert(Chats[#Chats]:find("缺少文件",1,true) and F.ui.view=="report")
 end
 
 -- CASE A sub-addon of another version is not opened, and both versions are named
-setup();F.open()
+setup();F.open("report")
 local installedSubVersion = F.version
-F.version="1.6.0"
+F.version=installedSubVersion..".1"
 for command,title in pairs({guide="无限战纪 - 首领攻略与掉落图鉴",talents="无限战纪 - BiS 配装与推荐天赋"}) do
     SlashCmdList.FOREVERLENS(command)
-    assert(Chats[#Chats]:find("「"..title.."」是 "..installedSubVersion.." 版，主插件是 1.6.0 版。请把三个文件夹一起更新，再重启游戏。",1,true))
+    assert(Chats[#Chats]:find("「"..title.."」是 "..installedSubVersion.." 版，主插件是 "..F.version.." 版。请把三个文件夹一起更新，再重启游戏。",1,true))
     assert(F.ui.view=="report")
 end
 assert(F.moduleState("loot")=="outdated" and F.moduleInstalled("loot") and F.ui.nav.loot.shown)

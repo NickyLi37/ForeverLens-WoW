@@ -18,6 +18,7 @@ PREVIEW_SCENES = {
     "dark-overview": "概览", "dark-damage": "伤害", "dark-deaths": "阵亡", "dark-evening": "战斗列表",
     "dark-personal": "回蓝", "dark-guide": "攻略", "dark-loot": "掉落", "dark-logs": "日志与桌面端",
     "dark-best": "BiS 配装", "dark-talents": "天赋",
+    "dark-home": "首页", "dark-listempty": "首次使用", "dark-spirits": "荒野之灵", "dark-settings": "设置",
 }
 
 

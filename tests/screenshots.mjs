@@ -1,4 +1,5 @@
 // README previews are taken from the installed artwork profile, using the synthetic demo only.
+import { execFileSync } from 'node:child_process'
 import { chromium } from 'playwright-core'
 import { mkdir, readFile } from 'node:fs/promises'
 import { gunzipSync } from 'node:zlib'
@@ -168,3 +169,4 @@ try {
 } finally {
   await browser.close()
 }
+if (!tw) execFileSync(process.execPath, ['--experimental-strip-types', 'tests/spirits.mjs', '--docs'], { stdio: 'inherit' })

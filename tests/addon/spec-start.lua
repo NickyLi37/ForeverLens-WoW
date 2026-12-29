@@ -35,19 +35,19 @@ setup()
 local u=F.ui
 F.open()
 local v=F.pages.intro.frame
-assert(u.view=="intro" and v:IsVisible() and u.pageTitle.text=="战报" and u.pageSub.text=="使用介绍")
-assert(v.eyebrow.text=="第一次使用" and v.headline.text=="打完一场，战报就在这里" and v.done.caption.text=="知道了")
+assert(u.view=="intro" and v:IsVisible() and u.pageTitle.text=="使用介绍" and not u.pageSub.shown and u.nav.home.here.shown)
+assert(v.eyebrow.text=="第一次使用" and v.headline.text=="从第一场首领战开始" and v.done.caption.text=="进入首页")
 -- What to do, where to look, and both ways to the desktop app. No sentence about anything else.
-assert(v.steps[1].body.text:find("/fl",1,true) and v.steps[1].body.text:find("小地图按钮",1,true) and v.steps[2].title.text=="首领战后弹出速览卡")
+assert(v.steps[1].body.text:find("五人本和团本",1,true) and v.steps[2].body.text:find("/fl",1,true) and v.steps[2].body.text:find("小地图按钮",1,true) and v.steps[2].title.text=="脱战后查看战报")
 assert(v.app.text=="桌面端" and v.optional.text=="·  可选" and v.offer.offered.text=="获取桌面端" and v.offer.offer.nga.shown and v.offer.offer.releases.shown)
 assert(not F.account.seen)
 click(v.done)
-assert(F.account.seen and u.view=="report" and not v.shown and F.sections.Start.frame:IsVisible())
+assert(F.account.seen and u.view=="home" and not v.shown and F.pages.home.frame:IsVisible())
 click(u.close);F.open()
-assert(u.view=="report" and not v.shown)
+assert(u.view=="home" and not v.shown)
 -- The next character of this account goes straight to the page.
 F.setup(nil,F.account);click(u.close);F.open()
-assert(u.view=="report")
+assert(u.view=="home")
 
 -- CASE Every button of the introduction leads somewhere, and every way out counts as read
 Newcomer,Advanced=true,"0"
@@ -64,7 +64,7 @@ assert(press(v,again)==[[
 NGA 主帖 > desktop
 GitHub 发布页 > desktop
 开启 > intro
-知道了 > -
+进入首页 > home
 看示例战报 > sample
 首领攻略 > guide
 掉落图鉴 > loot
@@ -82,11 +82,11 @@ for _,way in ipairs({
     way()
     assert(F.account.seen and not v:IsVisible())
 end
--- An address and the settings open over the page. Whoever closes them goes on reading.
+-- Addresses are overlays. Settings leaves the introduction like other full pages.
 again()
 click(v.offer.offer.nga);assert(u.menu=="desktop" and u.view=="intro" and v.shown and not F.account.seen)
 click(u.desktop.catcher);assert(not u.menu and v:IsVisible())
-click(u.nav.settings);assert(u.menu=="settings" and v.shown and not F.account.seen)
+click(u.nav.settings);assert(u.view=="settings" and not v.shown and F.account.seen)
 
 -- CASE The introduction waits for a plain opening out of combat
 Newcomer=true
@@ -95,14 +95,15 @@ local u,cmd=F.ui,SlashCmdList.FOREVERLENS
 -- Whoever asks for something gets it.
 for _,name in ipairs({"review","settings","logs","demo"}) do
     cmd(name)
-    assert(u.root.shown and u.view=="report" and not F.account.seen,name)
+    local view=name=="settings" and "settings" or name=="logs" and "home" or "report"
+    assert(u.root.shown and u.view==view and not F.account.seen,name)
     F.leaveDemo();u.root:Hide()
 end
 cmd("guide");assert(u.view=="guide" and not F.account.seen)
 u.root:Hide()
 -- In a fight the page says why there are no numbers, and nothing else.
 start("月蚀女祭司");F.open()
-assert(u.view=="report" and F.sections.Start.frame.caption.text=="战斗中" and not F.account.seen)
+assert(u.view=="home" and F.pages.home.frame.hero.title.text=="战斗中" and not F.account.seen)
 u.root:Hide()
 advance(60);session(1,"月蚀女祭司",60,5);finish("月蚀女祭司",0);advance(3)
 -- The card leads to its report, not away from it.
@@ -120,13 +121,13 @@ click(u.settings.intro)
 local v=F.pages.intro.frame
 assert(u.view=="intro" and not u.menu and v.eyebrow.text=="使用介绍" and v.done.caption.text=="关闭")
 click(v.done)
-assert(u.view=="guide" and u.book.boss==boss and u.journal.shown)
+assert(u.view=="settings" and u.book.boss==boss and not u.journal.shown)
 -- The row does the same as its button. Read twice in a row, it still knows the way back.
 F.open("settings");click(u.settings.intro);F.open("settings");click(u.settings.intro)
-assert(u.view=="intro");click(v.done);assert(u.view=="guide")
--- With the window closed meanwhile it opens on the report like any other day.
+assert(u.view=="intro");click(v.done);assert(u.view=="settings")
+-- With the window closed meanwhile it opens on the home page like any other day.
 F.open("settings");click(u.settings.intro);click(u.close);F.open()
-assert(u.view=="report" and not v.shown)
+assert(u.view=="home" and not v.shown)
 
 -- CASE The introduction offers the setting a replay needs, and only while it is off
 Newcomer,Advanced=true,"0"
@@ -198,21 +199,21 @@ assert(best.badge.tex.shown and talents.badge.tex.shown and not best.class.shown
 F.db.guide=false;F.draw()
 assert(best.class.shown and talents.class.text=="Mage" and talents.class.x+talents.class.w<=talents.arrow.x)
 F.db.guide=true;F.draw()
-assert(v.eyebrow.text=="First time here" and v.headline.text=="Your fight reports live here" and v.done.caption.text=="Got it")
+assert(v.eyebrow.text=="First time here" and v.headline.text=="Your first boss fight" and v.done.caption.text=="Go to home")
 assert(v.offer.offer.releases.caption.text=="GitHub releases" and not v.offer.offer.nga)
 for _,region in ipairs(UIObjects) do
     if region.text and region:IsVisible() then assert(not region.text:find("[\228-\233][\128-\191][\128-\191]"),region.text) end
 end
 
 -- CASE The page without fights says what is recorded and leads to what can be read before the first pull
-setup();F.open()
+setup();F.open("report")
 local u,v=F.ui,F.sections.Start.frame
 local function again() F.leaveDemo();F.current=nil;F.refresh(true);F.open("Overview") end
-assert(u.pageTitle.text=="战报" and u.pageSub.text=="还没有战斗记录")
+assert(u.pageTitle.text=="战报" and u.pageSub.text=="还没有首领战记录")
 assert(started()==[[
 (green check)
 已就绪
-进团队副本和五人副本自动记录，打完一场战报在这里
+五人本和团本自动写入日志。脱战后可查看首领战报。
 > 看示例战报 / 回蓝记录 / 首领攻略
 伤害统计: 已开启
 副本自动记录: 等待进本
@@ -245,7 +246,8 @@ F.draw();F.draw()
 assert(#UIObjects==made and Violations==0)
 
 -- CASE In a fight the start page has no numbers and reads none
-setup();start("Test");F.open()
+Zone,InstanceID="raid",2981
+setup();start("Test");F.open("report")
 local v,reads=F.sections.Start.frame,ApiCalls
 assert(started()==[[
 (gold swords)
@@ -253,7 +255,7 @@ assert(started()==[[
 战斗中没有数字，脱战后更新
 > 回蓝记录 / 首领攻略
 伤害统计: 已开启
-副本自动记录: 等待进本
+副本自动记录: 记录中
 高级战斗日志: 已开启]])
 assert(press(v.hero,function() F.open("Overview") end)=="回蓝记录 > mana\n首领攻略 > guide")
 assert(ApiCalls==reads and Violations==0)
@@ -261,7 +263,7 @@ assert(ApiCalls==reads and Violations==0)
 -- CASE A meter that cannot be read is gold, says why and offers another try
 local reads,list=0,C_DamageMeter.GetAvailableCombatSessions
 C_DamageMeter.GetAvailableCombatSessions=function() reads=reads+1 end
-setup();F.open()
+setup();F.open("report")
 local v=F.sections.Start.frame
 assert(started()==[[
 (gold alert)
@@ -282,73 +284,72 @@ Available=false
 start("月蚀女祭司");advance(60);finish("月蚀女祭司",0);advance(12)
 assert(F.ui.report.name.text=="月蚀女祭司" and started():find("(gold alert)\n读不到伤害统计\nUnavailable\n> \n伤害统计: 不可用 > 刷新统计\n",1,true))
 
--- CASE A fight without a segment is not gold, and leads to all fights
+-- CASE A fight without a segment never offers an unrelated fight of similar length
 setup()
 local boss=F.encounters[3341]
 start(boss.name);advance(104)
 session(1,"Unknown",41,20);session(2,"Unknown",38,20)
 finish(boss.name,0);advance(12)
-F.open()
+F.open("report")
 local u,v,s=F.ui,F.sections.Start.frame,F.current
 assert(started()==[[
 (muted help)
 这一场没有统计
 没有匹配到这一场的统计。
-> 全部场次 / 刷新统计
+> 刷新统计
 伤害统计: 已开启
-副本自动记录: 等待进本
+副本自动记录: 记录中
 高级战斗日志: 已开启]])
 assert(u.report.name.text==boss.name and u.report.badge.caption.text=="未击杀" and v.y==0)
-assert(press(v.hero,function() F.current=s;F.open("Overview") end)=="全部场次 > evening\n刷新统计 > -")
+assert(press(v.hero,function() F.current=s;F.open("Overview") end)=="刷新统计 > -")
 click(u.close)
--- A segment that may be the one is offered at once, while the search for a better one goes on.
+-- No amount of waiting makes an unnamed, unmarked segment a boss fight.
 start(boss.name);advance(60);session(3,"Unknown",60,5);Data[3]={}
-finish(boss.name,0);advance(1);F.open()
-assert(F.pending and started():find("(muted help)\n这一场没有统计\n有一段 01:00 的统计，可能是这一场。\n> 查看分段 / 刷新统计\n",1,true))
-advance(12);F.open()
-assert(not F.pending and started():find("> 查看分段 / 刷新统计\n",1,true))
-click(v.segment);assert(F.current.id==3 and not F.current.result)
+finish(boss.name,0);advance(1);F.open("report")
+assert(F.pending and not v.segment.shown and not F.cache[3])
+advance(12);F.open("report")
+assert(not F.pending and not v.segment.shown and not F.unlinked.candidate)
 click(u.close)
 -- Until something turns up the page only waits, and there is nothing to choose.
-start(boss.name);advance(90);finish(boss.name,0);advance(1);F.open()
+start(boss.name);advance(90);finish(boss.name,0);advance(1);F.open("report")
 assert(started():find("(muted refresh)\n正在读取统计…\n> 刷新统计\n",1,true))
 
 -- CASE Only raids or only dungeons: the page says which, and the place decides what is waited for
 ForeverLensDB={autoParty=false}
-setup();F.open()
+setup();F.open("report")
 local v=F.sections.Start.frame
 assert(started()==[[
 (green check)
 已就绪
-只在团队副本自动记录，打完一场战报在这里
+仅团本自动写入日志。脱战后可查看首领战报。
 > 看示例战报 / 回蓝记录 / 首领攻略
 伤害统计: 已开启
 副本自动记录  ·  仅团本: 等待进本
 高级战斗日志: 已开启]])
 F.db.autoRaid,F.db.autoParty=false,true;F.draw()
-assert(v.note.text=="只在五人副本自动记录，打完一场战报在这里" and v.checks[2].title.text=="副本自动记录  ·  仅五人本")
+assert(v.note.text=="仅五人本自动写入日志。脱战后可查看首领战报。" and v.checks[2].title.text=="副本自动记录  ·  仅五人本")
 -- In the other kind of instance nothing is wrong. The choice is the player's, and a click leads to it.
 F.db.autoRaid,F.db.autoParty=true,false
 Zone,InstanceID="party",36;fire("ZONE_CHANGED_NEW_AREA");advance(1)
 assert(started()==[[
 (green check)
 已就绪
-只在团队副本自动记录，打完一场战报在这里
+仅团本自动写入日志。脱战后可查看首领战报。
 > 日志文件 / 回蓝记录
 伤害统计: 已开启
 副本自动记录  ·  仅团本: 当前五人本未记录 > 设置
 高级战斗日志: 已开启]])
-click(v.checks[2].fix);assert(F.ui.menu=="settings" and not Logging and #LogWrites==0)
+click(v.checks[2].fix);assert(F.ui.view=="settings" and not Logging and #LogWrites==0)
 
 -- CASE In a raid the page is green while it is recorded and lists the bosses there
 Zone,InstanceID="raid",2981
-setup();F.open()
+setup();F.open("report")
 local u,v=F.ui,F.sections.Start.frame
 assert(u.pageSub.text=="海加尔峰" and v.title.text=="海加尔峰的首领" and not v.desktop.shown and not v.best.shown)
 assert(started()==[[
 (green dot)
 记录中
-打完一场，战报在这里
+脱战后可在这里查看首领战报。
 > 日志文件 / 回蓝记录
 伤害统计: 已开启
 副本自动记录: 记录中
@@ -374,7 +375,7 @@ face.scripts.OnEnter(face);assert(marked(face.icon.edge,"accent line")=="line" a
 
 -- CASE A log without positions is gold, and turning the setting on starts a new file at once
 Zone,InstanceID,Advanced="raid",2981,"0"
-setup();F.open()
+setup();F.open("report")
 local v=F.sections.Start.frame
 assert(started()==[[
 (gold alert)
@@ -392,7 +393,7 @@ assert(started():find("(green dot)\n记录中\n",1,true) and not v.checks[3].fix
 
 -- CASE A log the player started without positions says how to get them, and is left alone
 Logging,LogFormat=true,"0"
-setup();F.open()
+setup();F.open("report")
 local v=F.sections.Start.frame
 assert(started()==[[
 (gold dot)
@@ -406,7 +407,7 @@ assert(Logging and #LogWrites==0)
 
 -- CASE Automatic logging switched off is a choice: green, no warning, and one click turns it on
 ForeverLensDB={auto=false}
-setup();F.open()
+setup();F.open("report")
 local v=F.sections.Start.frame
 assert(started()==[[
 (green check)
@@ -417,21 +418,21 @@ assert(started()==[[
 副本自动记录  ·  已关闭: 未在记录 > 开启
 高级战斗日志: 已开启]])
 click(v.checks[2].fix)
-assert(F.db.auto and v.note.text:find("自动记录",1,true) and v.checks[2].value.text=="等待进本" and not v.checks[2].fix.shown)
+assert(F.db.auto and v.note.text:find("自动写入日志",1,true) and v.checks[2].value.text=="等待进本" and not v.checks[2].fix.shown)
 -- With both kinds of instances switched off there is nothing to turn on here, so the settings open.
 F.db.autoRaid,F.db.autoParty=false,false;F.draw()
 assert(v.checks[2].fix.caption.text=="设置")
-click(v.checks[2].fix);assert(F.ui.menu=="settings")
+click(v.checks[2].fix);assert(F.ui.view=="settings")
 
 -- CASE A log the player started runs although automatic logging is off, and nothing beside it says turn on
 ForeverLensDB={auto=false}
 Logging,LogFormat=true,"1"
-setup();F.open()
+setup();F.open("report")
 local v=F.sections.Start.frame
 assert(started()==[[
 (green dot)
 记录中 · 手动
-打完一场，战报在这里
+脱战后可在这里查看首领战报。
 > 看示例战报 / 回蓝记录 / 首领攻略
 伤害统计: 已开启
 副本自动记录  ·  已关闭: 记录中 · 手动
@@ -440,7 +441,7 @@ assert(marked(v.checks[2].dot,"green gold faint")=="green")
 
 -- CASE A log stopped in the instance is gold and goes on with one click
 Zone,InstanceID="raid",2981
-setup();Logging=false;advance(2);SlashCmdList.FOREVERLENS("status");F.open()
+setup();Logging=false;advance(2);SlashCmdList.FOREVERLENS("status");F.open("report")
 local v=F.sections.Start.frame
 assert(started()==[[
 (gold pause)
@@ -455,7 +456,7 @@ assert(Logging and v.caption.text=="记录中")
 
 -- CASE A battleground is grey, because nothing is missing there
 Zone,InstanceID="pvp",489
-setup();F.open()
+setup();F.open("report")
 assert(started()==[[
 (muted ban)
 战场和竞技场
@@ -477,7 +478,7 @@ for i,one in ipairs({{3337,"kill"},{3338,"wipe"},{3338,"kill"},{3341,"wipe"},{33
 end
 ForeverLensDB={pulls=pulls}
 Zone,InstanceID="raid",2981
-setup();F.open()
+setup();F.open("report")
 local v=F.sections.Start.frame
 local day=os.date("!*t",pulls[1].when)
 assert(v.last.text=="上次 "..day.month.." 月 "..day.day.." 日：击杀 2，月蚀女祭司 3 次未击杀",v.last.text)
@@ -504,7 +505,7 @@ function time() return now end
 function date(form,at) return at and os.date("!"..form,at) or WallClock end
 ForeverLensDB={pulls={{n=1,encounter=3341,result="wipe",map=2981,length=200,when=now-86400,size=20}}}
 Zone,InstanceID,Advanced="raid",2981,"0"
-setup();F.open()
+setup();F.open("report")
 local v=F.sections.Start.frame
 local day=os.date("!*t",now-86400)
 assert(v.last.text=="Last visit "..day.month.."/"..day.day..": no kills, wipes on Priestess of the Eclipse: 1",v.last.text)
@@ -524,7 +525,7 @@ for _,region in ipairs(UIObjects) do
 end
 
 -- CASE Escape closes a popover before the window, and one entry in the client's list is enough for both
-setup();F.open()
+setup();F.open("report")
 local u=F.ui
 -- The client hides every shown frame of its list and stops there.
 local function escape()
@@ -535,43 +536,42 @@ local function escape()
     end
     return hidden
 end
-for _,name in ipairs({"settings","desktop","best"}) do
-    F.open("guide")
-    if name=="best" then F.bestMode("best");click(u.nav.settings) else F.open(name) end
-    local view,menu=u.view,u.menu
-    assert(menu and #UISpecialFrames==1)
+for _,name in ipairs({"settings","report","best"}) do
+    F.open(name)
+    local view=u.view
+    assert(not u.menu and #UISpecialFrames==1)
+    F.open("desktop")
     assert(escape() and u.root:IsShown() and not u.menu and u.view==view)
     assert(#UISpecialFrames==1 and escape() and not u.root:IsShown())
     assert(not escape())
 end
--- Opened, closed by a click and opened again, the order stays.
-F.open("settings");click(u.settings.catcher);F.open("desktop");click(u.nav.settings)
-assert(u.menu=="settings" and #UISpecialFrames==1)
-escape();assert(u.root:IsShown() and not u.menu)
--- A window that closes with its popover open begins without it.
-F.open("settings");click(u.close);F.open()
-assert(not u.menu and not u.settings.catcher.shown);escape();assert(not u.root:IsShown())
+-- Opening Settings from Logs dismisses its overlay. Escape closes the page directly.
+F.open("settings");F.open("desktop");click(u.nav.settings)
+assert(u.view=="settings" and not u.menu and #UISpecialFrames==1)
+escape();assert(not u.root:IsShown())
+F.open("settings");click(u.close);F.open("report")
+assert(not u.menu and not u.settings:IsVisible());escape();assert(not u.root:IsShown())
 
 -- CASE A click beside a popover only closes it, and the very next one reaches the page
-setup();F.open()
+setup();F.open("report")
 local u,v=F.ui,F.sections.Start.frame
 -- What the pointer rested on is covered, so its tooltip goes.
 u.nav.guide.scripts.OnEnter(u.nav.guide);assert(GameTooltip:IsShown())
-F.open("settings");assert(not GameTooltip:IsShown())
-local catcher=u.settings.catcher
+F.open("desktop");assert(not GameTooltip:IsShown())
+local catcher=u.desktop.catcher
 -- It covers the whole window, so nothing below can be hit by accident.
 assert(catcher.shown and catcher.w==u.root.w and catcher.h==u.root.h and catcher.level>u.root:GetFrameLevel()+20)
 click(catcher)
 assert(not u.menu and not catcher.shown and not catcher:IsVisible())
 click(v.guide);assert(u.view=="guide")
--- A second popover takes the place of the first.
+-- Logs can open over Settings, too.
 click(u.nav.settings);click(u.nav.desktop)
-assert(u.menu=="desktop" and u.desktop.catcher.shown and not catcher.shown)
+assert(u.menu=="desktop" and u.desktop.catcher.shown and u.settings:IsVisible())
 -- The same entry opens and closes.
 click(u.nav.desktop);assert(not u.menu)
 
 -- CASE The rail marks one page as current and an open popover in another way
-setup();F.open()
+setup();F.open("report")
 local u=F.ui
 local function rail()
     local here,up={},{}
@@ -583,19 +583,19 @@ local function rail()
     return table.concat(here," ").."|"..table.concat(up," ")
 end
 assert(rail()=="report|")
-click(u.nav.settings);assert(rail()=="report|settings")
-click(u.nav.desktop);assert(rail()=="report|desktop")
-click(u.desktop.catcher);assert(rail()=="report|")
+click(u.nav.settings);assert(rail()=="settings|")
+click(u.nav.desktop);assert(rail()=="settings|desktop")
+click(u.desktop.catcher);assert(rail()=="settings|")
 for _,key in ipairs({"evening","guide","loot","best","talents"}) do
     click(u.nav[key]);assert(rail()==key.."|",rail())
-    click(u.nav.settings);assert(rail()==key.."|settings");click(u.nav.settings)
+    click(u.nav.settings);assert(rail()=="settings|");click(u.nav[key])
 end
--- The mana page and the introduction belong to the report.
+-- Mana belongs to the report. The introduction belongs to the home page.
 F.personalMana.openReport();assert(rail()=="report|")
-F.pages.intro.open(true);assert(rail()=="report|")
+F.pages.intro.open(true);assert(rail()=="home|" and u.nav.home.here.shown)
 
 -- CASE An address button opens the note with that address selected, ready for the keys of the system
-setup();F.open()
+setup();F.open("report")
 local u,v=F.ui,F.sections.Start.frame
 click(v.desktop.offer.nga)
 local box=u.desktop
@@ -620,7 +620,7 @@ assert(box.hint.y>=git.field.y+git.field.h and box.hint.y+box.hint.h<=box.h)
 git.edit.scripts.OnEscapePressed(git.edit)
 assert(not u.menu and u.root.shown and not git.edit:HasFocus())
 -- So does everything else that closes it.
-for _,close in ipairs({function() click(box.catcher) end,function() click(box.close) end,function() click(u.close);F.open() end}) do
+for _,close in ipairs({function() click(box.catcher) end,function() click(box.close) end,function() click(u.close);F.open("report") end}) do
     click(v.desktop.offer.releases);assert(git.edit:HasFocus() and git.edit.selected)
     close();assert(not git.edit:HasFocus() and not u.menu)
 end
@@ -633,7 +633,7 @@ assert(not nga.edit:HasFocus() and not git.edit:HasFocus() and not box.hint.show
 assert(Violations==0)
 
 -- CASE In a fight the keys belong to the game, so an address waits for a click
-setup();F.open()
+setup();F.open("report")
 local u,v=F.ui,F.sections.Start.frame
 start("Test")
 click(v.desktop.offer.nga)
@@ -774,7 +774,7 @@ click(box.theme.items[2]);assert(F.db.light);click(box.theme.items[1]);assert(no
 click(box.faces.items[2]);assert(F.db.iconsOnly);click(box.faces.items[1]);assert(not F.db.iconsOnly)
 local said=#Chats
 click(box.help)
-assert(#Chats>said+5 and u.menu=="settings")
+assert(#Chats>said+5 and u.view=="settings")
 click(box.more);assert(u.menu=="desktop")
 F.open("settings");click(box.offer.nga)
 assert(u.menu=="desktop" and u.desktop.links[1].edit:HasFocus())

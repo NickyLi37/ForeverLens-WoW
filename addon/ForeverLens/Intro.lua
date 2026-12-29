@@ -4,12 +4,12 @@ local _, F = ...
 if not F.active then return end
 local T, K, ui = F.T, F.kit, F.ui
 local start = F.sections.Start
-local page = {title=T("战报","Report"), subtitle=function() return T("使用介绍","Introduction") end}
+local page = {title=T("使用介绍","Introduction")}
 F.pages.intro = page
 local wide, tall, edge = 484, 400, 20
 
 function page.open(again)
-    if ui.view ~= "intro" then page.back = again and ui.view or "report" end
+    if ui.view ~= "intro" then page.back = again and ui.view or "home" end
     page.again, ui.view = again, "intro"
     if again then
         F.closeMenu()
@@ -21,8 +21,8 @@ function page.hide() F.account.seen = true end
 
 local function step(v, i, title, text)
     local s = {text=text}
-    s.disc = K.round(v, edge, 0, 22, 22, "surface", "BORDER", 1, "dot")
-    s.number = K.text(v, edge, 0, 22, 22, tostring(i), 12, "secondary", "CENTER")
+    s.disc = K.round(v, edge, 0, 22, 22, "accent", "BORDER", .17, "dot")
+    s.number = K.text(v, edge, 0, 22, 22, tostring(i), 12, "accent", "CENTER")
     s.title = K.text(v, edge+34, 0, wide-2*edge-34, 18, title, 14)
     s.body = K.text(v, edge+34, 0, wide-2*edge-34, 18, "", 12, "muted", "LEFT", true)
     return s
@@ -36,12 +36,12 @@ function page.create(parent)
     v.eyebrow = K.text(left, edge, edge, 260, 18, "", 12, "gold")
     v.headline = K.text(left, edge, 40, wide-2*edge, 34, "", 26)
     v.steps = {
-        step(left, 1, T("打完一场战斗","Finish a fight"),
-            T("脱战后战报出现在这个窗口，小怪也算。用 /fl 或小地图按钮打开","After combat the report is in this window, trash included. Open it with /fl or the minimap icon.")),
-        step(left, 2, T("首领战后弹出速览卡","A glance card pops up after each boss"),
-            T("在屏幕右侧，点它进完整战报","On the right of the screen. Click it for the full report.")),
+        step(left, 1, T("挑战副本首领","Fight a dungeon or raid boss"),
+            T("五人本和团本只列首领战。每次尝试都会标明击杀或未击杀。","The list includes both kills and wipes. Each pull gets its own entry.")),
+        step(left, 2, T("脱战后查看战报","Review the fight after combat"),
+            T("点速览卡看详情。用 /fl 或小地图按钮回首页，再点副本看历次尝试。","Click the glance card for details. Use /fl or the minimap icon to go home and pick an instance.")),
     }
-    v.link = K.block(left, edge+10, 0, 2, 10, "line", "ARTWORK")
+    v.link = K.block(left, edge+10, 0, 2, 10, "accent", "ARTWORK", .30)
     v.rule = K.line(left, edge, 0, wide-2*edge)
     -- Not a step: the report in the game works without it.
     local app = T("桌面端","Desktop app")
@@ -88,8 +88,8 @@ end
 -- Texts can need a second line in another language. Then the room between the parts shrinks, never
 -- the text. Returns where the last part ends.
 local function arrange(v, warned, near)
-    local gap = near and 8 or 12
-    local y = 90
+    local gap = near and 6 or 12
+    local y = near and 82 or 90
     for i, s in ipairs(v.steps) do
         local h = math.max(18, K.fit(s.body, F.typed(s.text), wide-2*edge-34, 12))
         K.put(s.disc, v.left, edge, y)
@@ -99,12 +99,12 @@ local function arrange(v, warned, near)
         if i == 1 then K.put(v.link, v.left, edge+10, y+26, 2, h+gap-8) end
         y = y+22+h+gap
     end
-    y = y-gap+(near and 10 or 16)
+    y = y-gap+(near and 8 or 16)
     K.put(v.rule, v.left, edge, y)
-    y = y+(near and 10 or 16)
+    y = y+(near and 8 or 16)
     K.put(v.app, v.left, edge, y)
     K.put(v.optional, v.left, edge+v.app:GetWidth()+2, y)
-    local why = T("进副本会自动写战斗日志，桌面端用它看时间轴、站位回放、多次尝试对比","Instances are logged automatically. The desktop app turns the log into timelines, position replay and comparisons.")
+    local why = T("导入游戏写下的战斗日志，回放站位、查看时间轴、对比多次尝试。","Import your combat log to replay positions, inspect the timeline and compare pulls.")
     local h = math.max(18, K.fit(v.why, why, wide-2*edge, 12))
     K.put(v.why, v.left, edge, y+20, wide-2*edge, h)
     y = y+20+h
@@ -120,14 +120,14 @@ local function arrange(v, warned, near)
     return y
 end
 function page.render(v, locked)
-    K.paintScene(v.scene, F.instFor({encounter=3341}))
+    K.paintScene(v.scene, F.zones["3052"])
     v.eyebrow:SetText(page.again and T("使用介绍","Introduction") or T("第一次使用","First time here"))
-    local headline = T("打完一场，战报就在这里","Your fight reports live here")
+    local headline = T("从第一场首领战开始","Your first boss fight")
     K.font(v.headline, K.measure(headline, 26) > wide-2*edge and 19 or 26)
     v.headline:SetText(headline)
     local warned = not F.advancedOn()
     if arrange(v, warned) > tall-60 then arrange(v, warned, true) end
-    local label = page.again and T("关闭","Close") or T("知道了","Got it")
+    local label = page.again and T("关闭","Close") or T("进入首页","Go to home")
     local w = K.measure(label, 12)+36
     v.done.caption:SetText(label)
     K.resize(v.done, w, 28)

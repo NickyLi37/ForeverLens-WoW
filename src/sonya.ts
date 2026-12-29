@@ -1,5 +1,5 @@
 import type { Fight, LogEvent } from './model.ts'
-import { atOrBefore } from './analysis.ts'
+import { atOrBefore, encounterPulls } from './analysis.ts'
 
 // Sonya Darkhallow, Forever 1.60. An NPC entry identifies a family. Only a
 // full source GUID distinguishes two spirits shooting at the same instant.
@@ -649,16 +649,7 @@ export function sonyaReport(f: Fight) {
 
 /** Her pulls on the evening of f, whichever log holds them. Four hours without a fight end it. */
 export function sonyaPulls(all: Fight[], f: Fight) {
-  const evenings: Fight[][] = []
-  let last = -Infinity
-  for (const a of [...all].sort((a, b) => a.started.localeCompare(b.started))) {
-    const start = Date.parse(a.started + 'Z')
-    if (start - last > 4 * 3600000) evenings.push([])
-    evenings.at(-1)!.push(a)
-    last = start
-  }
-  const evening = evenings.find((list) => list.includes(f)) ?? []
-  return evening.filter((a) => a.encounter === SONYA && a.difficulty === f.difficulty)
+  return encounterPulls(all, f)
 }
 
 // Keep the denominator at one player per round. Two marks on the same

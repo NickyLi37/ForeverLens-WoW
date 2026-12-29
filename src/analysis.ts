@@ -33,6 +33,21 @@ export function dayOf(started: string, from = 0) {
   const n = (Date.parse(started.slice(0, 10)) - dayOne) / 86400000 + 1
   return language() ? 'Day ' + n : '第 ' + n + ' 天'
 }
+/** Attempts at one encounter and difficulty during the same raid night.
+ * Keep cross-file pulls together until there is a four-hour break. */
+export function encounterPulls(all: Fight[], f: Fight) {
+  const ordered = [...all].sort((a, b) => a.started.localeCompare(b.started))
+  const i = ordered.findIndex((pull) => pull === f || pull.id === f.id)
+  if (i < 0) return [f]
+  const near = (index: number) => Date.parse(ordered[index].started + 'Z') -
+    Date.parse(ordered[index - 1].started + 'Z') <= 4 * 3600000
+  let first = i, last = i
+  while (first && near(first)) first--
+  while (last + 1 < ordered.length && near(last + 1)) last++
+  return ordered.slice(first, last + 1)
+    .filter((a) => a.encounter === f.encounter && a.difficulty === f.difficulty)
+}
+
 export const labels = { damage: '伤害输出', heal: '有效治疗', taken: '承受伤害' }
 export const units = { damage: '秒伤', heal: '秒疗', taken: '每秒承伤' }
 /** The share of a damage figure that enemy shields took. Leave it out at zero. */

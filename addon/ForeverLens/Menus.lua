@@ -1,31 +1,31 @@
--- Popovers over the panel: the settings and the note on where the full log goes.
--- Each closes on Esc or a click anywhere else.
+-- Character settings occupy a full page. Log files and copyable addresses
+-- still open over the current page so closing them preserves the selection.
 local _, F = ...
 if not F.active then return end
 local T, K, ui = F.T, F.kit, F.ui
 
 -- Settings. Saved per character; nothing here touches the log file itself.
-local settings = {}
-F.menus.settings = settings
--- Key, label, row and column. "sub" switches only count while the one above them is on.
+local settings = {title=T("设置","Settings")}
+F.pages.settings = settings
+-- Key, label, row and panel. The child switches depend on auto logging.
 local switches = {
     {"auto", T("副本自动记录","Auto logging"), 2},
     {"autoRaid", T("团队副本","Raids"), 3, sub=true},
     {"autoParty", T("五人副本","Dungeons"), 4, sub=true},
     {"advanced", T("高级战斗日志","Advanced combat logging"), 5},
-    {"guide", T("首领攻略","Boss guides"), 8},
-    {"loot", T("掉落图鉴","Loot journal"), 9},
-    {"best", T("BiS 配装与试穿","BiS gear and dressing room"), 10},
-    {"talents", T("推荐天赋","Talent builds"), 11},
-    {"notify", T("聊天提示","Chat notices"), 2, right=true},
-    {"hideNames", T("隐藏成员名","Hide names"), 3, right=true},
-    {"button", T("小地图按钮","Minimap icon"), 4, right=true},
+    {"guide", T("首领攻略","Boss guides"), 2, panel="modules"},
+    {"loot", T("掉落图鉴","Loot journal"), 3, panel="modules"},
+    {"best", T("BiS 配装与试穿","BiS gear and dressing room"), 4, panel="modules"},
+    {"talents", T("推荐天赋","Talent builds"), 5, panel="modules"},
+    {"notify", T("聊天提示","Chat notices"), 3, panel="notices"},
+    {"hideNames", T("隐藏成员名","Hide names"), 5, panel="notices"},
+    {"button", T("小地图按钮","Minimap icon"), 6, panel="notices"},
 }
 local glanceNames = {boss=T("首领战后弹出","After boss fights"), wipe=T("仅未击杀时弹出","After wipes only"), off=T("不弹出","Off")}
 -- A folder of the addon that is not there, or not ticked in the client's list, has no switch.
 local locks = {missing=T("未安装","Not installed"), disabled=T("角色界面已禁用","Disabled in AddOns")}
-local wide, edge = 340, 12
-local function at(n) return 6+(n-1)*30 end
+local wide, edge = (K.width-12)/2, 16
+local function at(n) return n == 1 and 5 or 43+(n-2)*32 end
 local function row(box, n, label, indent)
     local b = K.button(box, 4, at(n), wide-8, 30, "", nil, nil, "plain")
     K.elide(b.caption)
@@ -44,7 +44,13 @@ end
 local function room(line, left)
     K.put(line.caption, line, line.from, 0, left-12-line.from, 30)
 end
-local function heading(box, n, label) return K.text(box, edge, at(n), K.measure(label, 12)+2, 30, label, 12, "faint") end
+local function card(parent, x, y, height, icon, title)
+    local c = K.card(parent, x, y, wide, height, "panel", "hair")
+    K.glyph(c, icon, edge, 12, 16, "gold")
+    K.text(c, edge+23, 5, K.measure(title, 14)+3, 30, title, 14)
+    K.line(c, edge, 38, wide-2*edge, false, "line")
+    return c
+end
 -- A button at the right edge of a row, at least as wide as the pickers of its column.
 local function control(box, n, least, labels, run)
     local w = least
@@ -52,24 +58,20 @@ local function control(box, n, least, labels, run)
     return K.button(box, wide-edge-w, at(n)+4, w, 22, "", run, nil, "control"), wide-edge-w
 end
 function settings.create(root)
-    local offered = #F.links > 0
-    local tall = offered and 402 or 371
-    local box = K.popover(root, K.width-2*wide, 70, 2*wide, tall, F.closeMenu)
-    local right = K.frame("Frame", box, wide, 0, wide, tall-30)
-    K.line(box, wide, 1, tall-31, true)
-    K.line(box, edge, 186, wide-2*edge)
-    K.line(right, edge, 186, wide-2*edge)
-    heading(box, 1, T("战斗日志","Combat log"))
-    heading(box, 7, T("显示模块","Visible modules"))
-    heading(right, 1, T("常规","General"))
-    heading(right, 7, T("外观","Appearance"))
-    K.text(box, edge, at(6), wide-2*edge, 30, T("战场和竞技场不自动记录","No auto logging in battlegrounds or arenas"), 12, "muted")
+    local box = K.frame("Frame", root, 0, 0, K.width, K.stage)
+    local log = card(box, 0, 0, 211, "file", T("战斗日志","Combat log"))
+    local right = card(box, wide+12, 0, 211, "horn", T("提醒与隐私","Notices and privacy"))
+    local modules = card(box, 0, 223, 177, "slots", T("显示模块","Visible modules"))
+    local appearance = card(box, wide+12, 223, 177, "sun", T("外观","Appearance"))
+    local panels = {notices=right, modules=modules}
+    K.text(log, edge, at(6), wide-2*edge, 30, T("战场和竞技场不自动记录","No auto logging in battlegrounds or arenas"), 12, "muted")
     ui.settings = box
+    box.log, box.notices, box.modules, box.appearance = log, right, modules, appearance
     box.switches = {}
-    box.dot = K.round(box, 0, at(1)+12, 6, 6, "faint", "ARTWORK", 1, "dot")
-    box.state = K.text(box, 0, at(1), 10, 30, "", 12, "muted", "RIGHT")
+    box.dot = K.round(log, 0, at(1)+12, 6, 6, "faint", "ARTWORK", 1, "dot")
+    box.state = K.text(log, 0, at(1), 10, 30, "", 12, "muted", "RIGHT")
     local resume = T("恢复记录","Resume log")
-    box.resume = K.primary(control(box, 1, 0, {resume}, function()
+    box.resume = K.primary(control(log, 1, 0, {resume}, function()
         if not K.resumable() then return end
         F.syncLog(true)
         F.checkInstance()
@@ -77,7 +79,7 @@ function settings.create(root)
     end))
     box.resume.caption:SetText(resume)
     -- One line ties the two kinds of instance to the switch above them.
-    K.line(box, 18, at(3)+4, 52, true, "line")
+    K.line(log, 18, at(3)+4, 52, true, "line")
     local line, y
     for _, def in ipairs(switches) do
         local key = def[1]
@@ -98,17 +100,34 @@ function settings.create(root)
             if key == "button" then F.db.iconHinted=true; F.minimap() end
             F.draw()
         end
-        local parent = def.right and right or box
+        local parent = panels[def.panel] or log
         line, y = row(parent, def[3], def[2], def.sub and 36)
         line:SetScript("OnClick", flip)
         room(line, wide-edge-30)
         local b = K.switch(parent, wide-edge-30, y+7, flip)
         b.row, b.sub, b.top = line, def.sub, y
         if F.subAddons[key] then b.lock = K.text(parent, edge, y, 10, 30, "", 12, "muted", "RIGHT") end
+        b.panel = parent
         box.switches[key] = b
     end
     local from
-    line = row(right, 5, T("战后速览卡","Glance card"))
+    line = row(right, 2, T("团本首位进本通报","First in the raid"))
+    still(line)
+    local modes = {"private", "raid", "off"}
+    box.arrival = K.segment(right, 0, at(2)+3, 24,
+        {T("仅自己","Just me"), T("团队","Raid"), T("关闭","Off")}, function(i)
+            F.arrival.set(modes[i])
+            F.draw()
+        end, 18)
+    K.put(box.arrival, right, wide-edge-box.arrival.width, at(2)+3)
+    room(line, wide-edge-box.arrival.width)
+    local tips = {
+        T("只在本地提示首位进入团本的成员。","Show the first raid arrival only in your chat."),
+        T("自动发到团队频道。隐藏姓名时仅自己可见。","Post to raid chat automatically. Private when names are hidden."),
+        T("不监测谁先进入团本。","Do not track the first raid arrival."),
+    }
+    for i,b in ipairs(box.arrival.items) do b.tip = tips[i] end
+    line = row(right, 4, T("战后速览卡","Glance card"))
     local function cycle()
         local mode = F.db.glance
         F.db.glance = mode == "boss" and "wipe" or (mode == "wipe" and "off" or "boss")
@@ -116,17 +135,11 @@ function settings.create(root)
         F.draw()
     end
     -- No arrow: a click takes the next value, no list opens.
-    box.glance, from = control(right, 5, 108, glanceNames, cycle)
+    box.glance, from = control(right, 4, 108, glanceNames, cycle)
     line:SetScript("OnClick", cycle)
     room(line, from)
-    local show = T("打开","Open")
-    line = row(right, 6, T("使用介绍","Introduction"))
-    local function again() F.pages.intro.open(true) end
-    box.intro, from = control(right, 6, 0, {show}, again)
-    box.intro.caption:SetText(show)
-    line:SetScript("OnClick", again)
-    room(line, from)
-    line, y = row(right, 8, T("窗口缩放","Scale"))
+    right = appearance
+    line, y = row(right, 2, T("窗口缩放","Scale"))
     still(line)
     local function resize(by)
         F.db.scale = math.max(.7, math.min(K.fitScale(), ui.root:GetScale()+by))
@@ -150,39 +163,37 @@ function settings.create(root)
         room(named, wide-edge-list.width)
         return list
     end
-    box.theme = picker(9, T("配色","Theme"), {T("深色","Dark"), T("浅色","Light")}, function(i)
+    box.theme = picker(3, T("配色","Theme"), {T("深色","Dark"), T("浅色","Light")}, function(i)
         local light = i == 2
         if F.db.light == light then return end
         F.db.light = light
         F.draw()
     end)
-    box.faces = picker(10, T("首领和小怪头像","Enemy portraits"), {"3D", "2D"}, function(i)
+    box.faces = picker(4, T("首领和小怪头像","Enemy portraits"), {"3D", "2D"}, function(i)
         F.db.iconsOnly = i == 2
         F.draw()
     end)
     local reset = T("重置位置与缩放","Reset position and scale")
-    line = row(right, 11, T("窗口位置","Window position"))
+    line = row(right, 5, T("窗口位置","Window position"))
     still(line)
-    box.reset, from = control(right, 11, 108, {reset}, function()
+    box.reset, from = control(right, 5, 108, {reset}, function()
         F.position(true)
         F.draw()
     end)
     box.reset.caption:SetText(reset)
     room(line, from)
-    if offered then
-        K.line(right, edge, at(12), wide-2*edge)
-        line, y = row(right, 12, T("获取桌面端","Get the desktop app"))
-        still(line)
-        box.offer = F.copy.buttons(right)
-        from = wide-edge-box.offer:GetWidth()
-        K.put(box.offer, right, from, y+4)
-        room(line, from)
+    local foot = K.card(box, 0, 412, K.width, 75, "panel", "hair")
+    local actions = K.frame("Frame", foot, wide+12, 0, wide, 75)
+    box.version = K.text(foot, edge, 9, wide-2*edge, 24, "", 12, "muted")
+    box.intro = K.link(foot, edge, 40, 22, T("使用介绍","Introduction"), function() F.pages.intro.open(true) end)
+    box.help = K.link(foot, edge+box.intro:GetWidth()+22, 40, 22, T("命令","Commands"), function() F.help() end, T("在聊天框列出全部命令","Lists every command in the chat"))
+    box.more = K.link(actions, edge, #F.links > 0 and 8 or 26, 22, F.copy.tool, function() F.open("desktop") end)
+    if #F.links > 0 then
+        box.offer = F.copy.buttons(actions)
+        local room = wide-2*edge-box.offer:GetWidth()-8
+        K.elide(K.text(actions, edge, 39, room, 24, T("获取桌面端","Get the desktop app"), 12, "muted"))
+        K.put(box.offer, actions, wide-edge-box.offer:GetWidth(), 40)
     end
-    K.line(box, 1, tall-30, 2*wide-2)
-    box.version = K.text(box, edge, tall-26, 200, 22, "", 12, "faint")
-    box.help = K.link(box, 0, tall-26, 22, T("命令","Commands"), function() F.help() end, T("在聊天框列出全部命令","Lists every command in the chat"))
-    box.more = K.link(box, 0, tall-26, 22, F.copy.tool, function() F.open("desktop") end)
-    K.put(box.more, box, 2*wide-10-box.more:GetWidth(), tall-26)
     return box
 end
 function settings.opened()
@@ -195,9 +206,9 @@ function settings.render(box, locked)
     box.dot:SetShown(not resume)
     local label = resume and "" or F.logLabel()
     local span = K.measure(label, 12)+2
-    K.put(box.state, box, wide-edge-span, at(1), span, 30)
+    K.put(box.state, box.log, wide-edge-span, at(1), span, 30)
     K.say(box.state, label, tone)
-    K.put(box.dot, box, wide-edge-span-12, at(1)+12)
+    K.put(box.dot, box.log, wide-edge-span-12, at(1)+12)
     K.fill(box.dot, tone == "muted" and "faint" or tone)
     for key, b in pairs(box.switches) do
         if b.lock then
@@ -208,7 +219,7 @@ function settings.render(box, locked)
             b.locked = lock ~= nil
             b:SetShown(not lock)
             b.lock:SetText(lock or "")
-            K.put(b.lock, box, from, b.top, wide-edge-from, 30)
+            K.put(b.lock, b.panel, from, b.top, wide-edge-from, 30)
             b.row.tip = lock and F.moduleNote(key) or nil
             b.row.hover:SetAlpha(lock and 0 or .07)
             K.ink(b.row.caption, lock and "muted" or "text")
@@ -229,7 +240,7 @@ function settings.render(box, locked)
     local long = K.measure(version, 12)+2
     box.version:SetText(version)
     box.version:SetWidth(long)
-    K.put(box.help, box, edge+long+12, box:GetHeight()-26)
+    K.choose(box.arrival, F.db.arrival == "raid" and 2 or F.db.arrival == "off" and 3 or 1)
     local scale, limit = ui.root:GetScale(), K.fitScale()
     box.zoom:SetText(math.floor(scale*100+.5) .. "%")
     K.can(box.smaller, scale > .7001)

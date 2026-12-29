@@ -182,27 +182,28 @@ Zone,InstanceID="raid",2981
 setup()
 -- The addon says what the log lacks and changes nothing by itself.
 assert(Logging and F.ownLog and #LogWrites==1 and Chats[#Chats]:find("不含站位") and F.logLabel()=="记录中 · 无站位")
-F.open("settings")
+F.open("report");F.open("settings")
 local ui=F.ui
 local switch,check=ui.settings.switches.advanced,F.sections.Start.frame.checks[3]
 assert(not switch.on and switch.enabled and check.value.text=="未开启" and check.fix.shown)
 Combat=true;fire("PLAYER_REGEN_DISABLED")
-assert(not switch.enabled and not switch.row.enabled and not check.fix.enabled)
+assert(not switch.enabled and not switch.row.enabled)
+click(ui.nav.report);assert(not check.fix.enabled);click(ui.nav.settings)
 for _,b in ipairs({switch,switch.row,check.fix}) do b.scripts.OnClick(b,"LeftButton") end
 assert(sets==0 and #LogWrites==1)
 Combat=false;fire("PLAYER_REGEN_ENABLED");advance(100);SlashCmdList.FOREVERLENS("status")
 assert(sets==0 and Advanced=="0" and #LogWrites==1)
 -- A file keeps the format it was started with, so ours begins again.
-click(switch)
+click(switch);click(ui.nav.report)
 assert(sets==1 and Advanced=="1" and switch.on and check.value.text=="已开启" and not check.fix.shown)
 assert(Logging and F.ownLog and #LogWrites==3 and not LogWrites[2] and F.logLabel()=="记录中")
 assert(Chats[#Chats]:find("战斗日志已开启") and not Chats[#Chats]:find("站位"))
 -- Switched off in the game's own options, then on again here: this file has positions all along.
-Advanced="0";F.draw()
+Advanced="0";F.draw();click(ui.nav.settings);click(ui.nav.report)
 assert(not switch.on and check.fix.shown and F.advanced())
 click(check.fix)
 assert(sets==2 and Advanced=="1" and Logging and #LogWrites==3 and not check.fix.shown)
-click(switch.row)
+click(ui.nav.settings);click(switch.row)
 assert(Advanced=="0" and not switch.on and Logging and F.ownLog and #LogWrites==5 and F.logLabel()=="记录中 · 无站位")
 -- Outside there is nothing to begin again. The next instance starts a file with positions.
 Zone,InstanceID="none",0
@@ -217,7 +218,7 @@ Advanced="0"
 LoggingCombat(true)
 Zone,InstanceID="raid",2981
 setup()
-F.open()
+F.open("report")
 local check=F.sections.Start.frame.checks[3]
 assert(not F.ownLog and F.logLabel()=="记录中 · 无站位" and check.fix.shown)
 click(check.fix)
@@ -258,25 +259,26 @@ assert(r.rows[3].name.text=="雾行")
 click(r.rows[3])
 assert(r.detail.rows[1].icon.tex.iconID==132223 and r.detail.rows[1].name.text=="近战攻击")
 click(ui.nav.settings)
-assert(ui.menu=="settings" and ui.settings.catcher.shown)
+assert(ui.view=="settings" and ui.settings:IsVisible())
 click(ui.settings.switches.hideNames); click(ui.settings.switches.button)
 assert(not ui.mini.shown and F.db.iconHinted)
 click(ui.settings.switches.button)
 assert(ui.mini.shown and F.db.hideNames and ui.settings.switches.hideNames.on)
-click(ui.nav.settings)
-assert(not ui.menu and not ui.settings.catcher.shown)
+click(ui.nav.report)
+assert(not ui.menu and not ui.settings:IsVisible())
 assert(not r.rows[3].name.text:find("雾行") and not r.rows[3].tip:find("雾行"))
 assert(not words(r.detail.who):find("雾行"))
 click(ui.mini,"RightButton")
-assert(ui.menu=="settings" and ui.root.shown)
+assert(ui.view=="settings" and ui.root.shown)
+click(ui.nav.report)
 tab("Overview")
 cmd("reset"); assert(ui.root.scale==1)
 cmd("demo")
 assert(not F.demo and not F.current and #F.history==0)
-assert(F.sections.Start.frame.shown and not o:IsVisible() and not r:IsVisible() and not ui.report.shown)
+assert(F.ui.view=="home" and F.pages.home.frame:IsVisible() and not o:IsVisible() and not r:IsVisible() and not ui.report.shown)
 cmd("");assert(not ui.root.shown)
 ForeverLens_CompartmentClick(nil,"RightButton")
-assert(ui.root.shown and ui.menu=="settings")
+assert(ui.root.shown and ui.view=="settings")
 assert(not ForeverLensDB.history and not ForeverLensDB.cache and not ForeverLensDB.current)
 -- The sample is a wipe, but nobody fought it. It never enters the saved results.
 assert(#ForeverLensDB.fights==0 and not next(F.results))
@@ -313,7 +315,7 @@ assert(words(F.sections.Overview.frame.layouts.wipe.strip.line)=="01:17–01:21 
 tab("Deaths")
 assert(F.sections.Deaths.frame.detail.answer.advice.text:find("Starfall"))
 SlashCmdList.FOREVERLENS("settings")
-assert(ui.menu=="settings" and ui.settings.state.text=="Waiting for instance")
+assert(ui.view=="settings" and ui.settings.state.text=="Waiting for instance")
 SlashCmdList.FOREVERLENS("help"); SlashCmdList.FOREVERLENS("status")
 assert(Chats[#Chats]:find("Segments: 0",1,true))
 
@@ -356,15 +358,15 @@ click(F.ui.report.older); assert(F.current.id==0 and F.current.result=="wipe")
 click(F.ui.report.newer); assert(F.current.id==1 and F.current.result=="kill")
 
 -- CASE Same-boss stale segment, ambiguous pair, changed name and duration mismatch
-session(12,"Eclipse",104,10)
+raidSession(12,104,10)
 setup()
 assert(F.current.id==12)
-start("Eclipse"); advance(104); finish("Eclipse",0); advance(8)
+start(F.encounters[3341].name); advance(104); finish(F.encounters[3341].name,0); advance(8)
 assert(F.current.result=="wipe" and not F.current.id and not F.current.stats)
-F.open(); click(F.ui.report.all)
--- The unmatched result is an attempt at its boss. The stale segment is not.
-assert(F.ui.view=="evening" and listed()=="月蚀女祭司 未击杀 W\n>1")
-click(F.pages.evening.frame.small[1]); pick(2)
+F.open("report"); click(F.ui.report.all)
+-- Two attempts at the same boss. Only the new attempt has a result.
+assert(F.ui.view=="evening" and listed()=="月蚀女祭司 未击杀 XW")
+pick(2)
 assert(F.current.id==12 and not F.current.result and F.ui.view=="report")
 local p={name="Eclipse",duration=104,before={[12]=true}}
 assert(not F.correlate(p,{{id=1,name="Other",duration=104}}))
@@ -408,7 +410,7 @@ assert(ApiCalls==calls and not F.pending and F.encounter)
 
 -- CASE Hidden and missing fields, unavailable API, partial rows, digest safety
 setup()
-session(1,"Boss",104,3)
+raidSession(1,104,3)
 local person=Data[1][0].combatSources[1]
 person.totalAmount,person.name,person.sourceGUID=SECRET,SECRET,SECRET
 local d=Data[1][9].combatSources[1]
@@ -436,7 +438,7 @@ local flag=F.ui.report.flag
 assert(flag.shown and flag.caption.text=="数据不全")
 assert(flag.tip=="伤害  ·  部分数据\n驱散  ·  无数据\n阵亡  ·  部分数据")
 -- A larger group has a column for each metric.
-session(2,"Boss",104,9)
+raidSession(2,104,9)
 Data[2][0].combatSources[1].totalAmount=SECRET
 F.refresh(true)
 assert(F.current.id==2 and not party:IsVisible() and flag.shown)
@@ -454,18 +456,18 @@ assert(Chats[#Chats]:find("读不到伤害统计"))
 
 -- CASE The party table never gives a member somebody else's figure
 setup()
-session(1,"Boss",100,5)
+raidSession(1,100,5)
 -- Two rows of damage taken carry the first member's identity. The larger one is not theirs for certain.
 Data[1][7].combatSources[4].sourceGUID="A1"
 Data[1][7].combatSources[4].totalAmount=9000
-F.refresh(true);F.open()
+F.refresh(true);F.open("report")
 local t=F.sections.Overview.frame.layouts.party.table
 local function cell(row,n) return t.rows[row].cells[n].text.text end
 assert(t:IsVisible() and t.rows[1].name.text=="Test1" and cell(1,1)=="50" and cell(1,3)=="—" and cell(2,3)=="4,000")
 tab("DamageDone")
 assert(words(F.sections.Ranking.frame.detail.figures.DamageTaken.value)=="—")
 -- Somebody left before this fight was read. Nothing ties their figures together any more.
-session(2,"Boss",100,5);leave("A3")
+raidSession(2,100,5);leave("A3")
 F.refresh(true);tab("Overview")
 assert(t.rows[3].name.text=="身份未提供" and cell(3,1)=="30" and cell(3,2)=="—" and cell(3,7)=="—" and not t.rows[6].shown)
 assert(cell(4,1)=="20" and cell(4,7)=="0" and t.rows[2].me.shown)
@@ -491,7 +493,7 @@ s.encounter=3341
 assert(F.advice(s,1294728) and not F.advice(s,1269546))
 
 -- CASE Forty-person roster scrolls, long spell list and reset clearing data
-session(11,"Raid",150,40)
+raidSession(11,150,40)
 for i=1,15 do Details[11][0].A1.combatSpells[i]={spellID=1234+i,totalAmount=200-i} end
 setup(); F.open("DamageDone")
 assert(#F.current.stats.DamageDone.rows==40)
@@ -517,27 +519,27 @@ assert(F.ui.offset==17 and r.rows[20].name.text=="Test37" and not r.rows[20].cho
 -- Nobody marked this fight as a boss. A reset of the meter takes it away.
 Sessions={};fire("DAMAGE_METER_RESET");advance(7)
 assert(not F.current and not next(F.cache) and #F.history==0 and not r:IsVisible() and F.sections.Start.frame.shown)
-session(11,"Other",120,5)
+raidSession(11,120,5)
 F.refresh()
-assert(F.current.name=="Other" and not F.current.result and #F.current.stats.DamageDone.rows==5)
+assert(F.current.name==F.encounters[3341].name and not F.current.result and #F.current.stats.DamageDone.rows==5)
 assert(r.shown and r.rows[5].shown and not r.rows[6].shown)
 
 -- CASE Many historical sessions and repeated UI opening
-for i=1,35 do session(i,"Fight "..i,90,2) end
-setup();F.open()
+for i=1,35 do raidSession(i,90,2) end
+setup();F.open("report")
 assert(#F.history==30 and F.current.id==35)
 click(F.ui.report.all)
 local v=F.pages.evening.frame
--- None of these is a boss pull. They are the list then, and need no line to fold them under.
-assert(listed():find("^Fight 35 01:30\nFight 34 01:30\n") and v.count.text=="共 30 场" and v.thumb.bar.shown)
-for i=1,9 do wheel(v.list,-1) end
-assert(listed():find("Fight 6 01:30$") and v.small[1].line.index==17)
+-- One boss with thirty attempts. The table reaches attempts that no longer fit in the left row.
+assert(listed()=="月蚀女祭司 — +18XXXXXXXXXXXX" and v.count.text=="共 30 场" and v.scroll.bar.shown)
+for i=1,32 do wheel(v.card,-1) end
 pick(30)
 assert(F.current.id==6 and F.ui.view=="report" and F.ui.report.count.text:find("1 / 30"))
+F.open("home")
 local objects=#UIObjects
 for i=1,35 do F.toggle(); F.toggle(); F.refresh() end
-assert(#UIObjects==objects and #UISpecialFrames==1 and F.current.id==6)
-click(F.ui.report.all); click(F.ui.nav.report)
+assert(F.ui.view=="home" and #UIObjects==objects and #UISpecialFrames==1 and F.current.id==6)
+click(F.ui.nav.report);click(F.ui.report.all);click(F.ui.nav.report)
 assert(#UIObjects==objects and F.ui.view=="report")
 
 -- CASE A key cast raises an alarm only with evidence, and member labels stay anonymous
@@ -605,7 +607,7 @@ assert(kicks.card.shown)
 
 -- CASE Missing death recap IDs, duplicated rows and missing timestamps
 setup()
-session(13,"Boss",104,5)
+raidSession(13,104,5)
 local list=Data[13][9].combatSources
 list[1].deathRecapID=0
 list[2].deathRecapID=nil
@@ -633,7 +635,7 @@ assert(marks==2)
 assert(not words(v.strip.line):find("最先"))
 
 -- CASE Debounced refresh and lazy per-member spell fetches
-session(0,"Boss",120,40)
+raidSession(0,120,40)
 setup()
 local before=ApiCalls
 for i=1,100 do fire("DAMAGE_METER_CURRENT_SESSION_UPDATED") end
@@ -642,6 +644,8 @@ advance(1)
 assert(ApiCalls-before<=2 and F.current.dirty)
 assert(not F.current.stats and not next(F.cache))
 SlashCmdList.FOREVERLENS("")
+assert(F.ui.view=="home" and not F.current.stats and not next(F.cache))
+click(F.ui.nav.report)
 assert(F.current.stats.DamageDone.rows[1].amount==444000 and not F.current.dirty)
 -- What could have been avoided is read with the fight, for everyone. Any other spells wait for a click.
 for _,row in ipairs(F.current.stats.AvoidableDamageTaken.rows) do assert(#row.entries==2) end
@@ -675,7 +679,7 @@ fire("DAMAGE_METER_COMBAT_SESSION_UPDATED");advance(1)
 assert(F.current.dirty)
 local held=Data[0]
 Data[0]={}
-F.open()
+F.open("report")
 assert(F.current.result=="wipe" and #F.current.stats.DamageDone.rows==8 and F.current.stats.DamageDone.total==36000)
 click(F.ui.report.reload)
 assert(#F.current.stats.DamageDone.rows==8 and #F.current.stats.Deaths.rows==3 and not F.ui.report.flag.shown)
@@ -689,7 +693,7 @@ assert(F.current.stats.DamageDone.rows[1].amount==444000 and F.current.stats.Dam
 setup()
 local u=F.ui
 assert(not u.root and not u.glance)
-F.open()
+F.open("report")
 local first=F.sections.Start.frame
 assert(first.shown and u.report and not u.journal and not u.settings and not F.pages.evening.frame and not u.desktop)
 assert(not u.zones and not u.loot and not u.tactics and not u.lab)
@@ -730,7 +734,7 @@ click(u.nav.report)
 local n=#UIObjects
 for i=1,4 do
     F.openGuide("3341");click(u.journal.zones);click(u.zones.items[i]);click(u.nav.loot);click(u.nav.report)
-    click(first.try);click(u.state);click(u.nav.settings);click(u.nav.settings);click(u.close);F.open()
+    click(first.try);click(u.state);click(u.nav.settings);click(u.nav.settings);click(u.close);F.open("report")
 end
 assert(n==#UIObjects and #UISpecialFrames==1)
 
@@ -739,17 +743,17 @@ local metrics,deaths=0,0
 local get,recap=C_DamageMeter.GetCombatSessionFromID,C_DeathRecap.GetRecapEvents
 C_DamageMeter.GetCombatSessionFromID=function(...) metrics=metrics+1;return get(...) end
 C_DeathRecap.GetRecapEvents=function(...) deaths=deaths+1;return recap(...) end
-session(1,"Boss",90,40)
+raidSession(1,90,40)
 setup()
 F.openGuide("3341");F.openJournal("loot");F.toggleMenu("zones")
 assert(metrics==0 and deaths==0 and F.current.dirty and not F.current.stats)
-session(2,"Boss",120,40)
+raidSession(2,120,40)
 fire("DAMAGE_METER_COMBAT_SESSION_UPDATED");advance(1)
 assert(F.current.id==2 and metrics==0 and deaths==0)
 Combat=true;fire("PLAYER_REGEN_DISABLED")
 click(F.ui.nav.report)
 local first=F.sections.Start.frame
-assert(first.shown and F.ui.report.name.text=="Boss" and first.caption.text=="战斗中" and first.note.text=="战斗中没有数字，脱战后更新")
+assert(first.shown and F.ui.report.name.text==F.encounters[3341].name and first.caption.text=="战斗中" and first.note.text=="战斗中没有数字，脱战后更新")
 assert(metrics==0 and deaths==0)
 Combat=false;fire("PLAYER_REGEN_ENABLED");advance(.6)
 assert(metrics==8 and deaths==3 and F.current.stats and not F.current.dirty and not first.shown)
@@ -761,13 +765,15 @@ click(F.ui.nav.report)
 assert(metrics==16 and deaths==6 and F.current.stats.DamageDone.rows[1].amount==444000)
 for i=1,15 do F.draw();F.toggle();F.toggle() end
 assert(metrics==16 and deaths==6 and not F.current.dirty)
--- Settings open over the report, so a closed panel reads the report first.
+-- Opening settings over the home page does not pay for a hidden report.
 F.toggle()
 Data[2][0].combatSources[1].totalAmount=555000
 fire("DAMAGE_METER_COMBAT_SESSION_UPDATED");advance(1)
 assert(metrics==16 and F.current.dirty)
 F.open("settings")
-assert(metrics==24 and F.ui.menu=="settings" and F.current.stats.DamageDone.rows[1].amount==555000)
+assert(metrics==16 and F.ui.view=="settings" and F.ui.settings:IsVisible() and F.current.dirty)
+click(F.ui.nav.settings);click(F.ui.nav.report)
+assert(metrics==24 and F.current.stats.DamageDone.rows[1].amount==555000)
 F.open("desktop");F.open("picker");F.open("settings")
 assert(metrics==24 and deaths==9)
 
@@ -842,7 +848,7 @@ Zone,InstanceID="raid",2981
 session(1,"Raid",60,5)
 setup()
 assert(logCalls==2 and Logging and F.logging())
-F.open()
+F.open("report")
 for i=1,80 do
     F.draw(); F.logLabel()
     tab("HealingDone"); tab("DamageDone")
@@ -907,7 +913,7 @@ C_ChatInfo=nil
 Advanced="0"
 Zone,InstanceID="raid",2981
 setup()
-F.open()
+F.open("report")
 local check=F.sections.Start.frame.checks[3]
 assert(Logging and F.ownLog and F.logLabel()=="记录中 · 无站位" and check.fix.shown)
 -- Switched on in the game's own options. The file that is already running stays as it was.
@@ -956,7 +962,7 @@ local ui,cmd=F.ui,SlashCmdList.FOREVERLENS
 cmd("raids")
 local v=F.pages.evening.frame
 assert(ui.root.shown and ui.view=="evening" and not ui.menu)
-assert(v.empty.text=="还没有战斗记录" and v.demo.shown and listed()=="" and not v.card.shown and not ui.settings)
+assert(v.blank.title.text=="还没有首领战记录" and v.blank.main:IsVisible() and listed()=="" and not v.card.shown and not ui.settings)
 cmd("攻略")
 local j=ui.journal
 assert(j.shown and not ui.menu and ui.book.zone==F.zones["2981"] and #j.raids==#F.raids)
@@ -1040,8 +1046,8 @@ assert(ui.report.count.text:find("2 / 2") and ui.report.older.enabled and not ui
 click(ui.report.all)
 start(name);advance(29);session(2,name,29,20);finish(name,0);advance(7)
 assert(F.current.id==2 and #F.history==3 and listed()==name.." 击杀 01:40 WKW" and v.count.text=="共 3 场")
-click(v.filter.items[3])
-assert(listed()==name.." 击杀 01:40 WW" and v.bosses[1].tries.text=="未击杀 2 次" and v.count.text=="共 2 场")
+click(v.filter.items[4])
+assert(listed()==name.." 未击杀 WW" and v.bosses[1].tries.text=="未击杀 2 次" and v.count.text=="共 2 场")
 click(v.filter.items[2])
 assert(listed()==name.." 击杀 01:40 WKW")
 pick(2)
@@ -1050,10 +1056,10 @@ assert(ui.report.sub.text:find(F.zones["2981"].name,1,true) and ui.report.sub.te
 click(ui.report.all)
 -- Only the outcome of a pull is saved: no member and none of their numbers.
 assert(#F.db.fights==3 and F.db.fights[2].result=="kill" and F.db.fights[2].length==100)
-local saved={id=true,name=true,length=true,result=true,encounter=true,size=true,at=true,when=true,pull=true}
+local saved={id=true,name=true,length=true,result=true,map=true,kind=true,encounter=true,size=true,at=true,when=true,pull=true}
 for _,f in ipairs(F.db.fights) do for key in pairs(f) do assert(saved[key],key) end end
 -- The evening's list of pulls holds numbers and outcomes. The name is there for unknown bosses only.
-saved={n=true,encounter=true,result=true,map=true,size=true,length=true,when=true,at=true,name=true,fell=true,first=true,spell=true,deaths=true,
+saved={n=true,encounter=true,result=true,map=true,kind=true,size=true,length=true,when=true,at=true,name=true,fell=true,first=true,spell=true,deaths=true,
     till=true,group=true,cause=true,hits=true,before=true}
 assert(#F.db.pulls==3)
 for _,f in ipairs(F.db.pulls) do for key,value in pairs(f) do assert(saved[key],key);assert(key~="name" or not F.encounters[f.encounter]);assert(type(value)~="string" or not value:find("Test")) end end
@@ -1095,11 +1101,11 @@ session(1,"Trash",30,5);F.refresh(true)
 WallClock="21:50"
 start("月蚀女祭司");advance(90);session(2,"月蚀女祭司",90,10);finish("月蚀女祭司",1);advance(7)
 session(3,"More trash",25,5);F.refresh(true)
-F.open()
+F.open("report")
 local ui=F.ui
 local head=ui.report
-assert(#F.history==4 and F.current.id==3 and head.name.text=="More trash")
--- The client empties its list when a new instance begins. The report moves to the last boss.
+assert(#F.history==2 and F.current.id==2 and head.name.text=="月蚀女祭司" and not F.cache[1] and not F.cache[3])
+-- The client empties its list when a new instance begins. The report stays on the last boss.
 Sessions,Data,Details={},{},{}
 fire("DAMAGE_METER_RESET");advance(7)
 assert(#F.history==2 and F.history[1].id=="kept2" and F.history[2].id=="kept1" and F.current.id=="kept2")
@@ -1121,15 +1127,15 @@ assert(ApiCalls==calls and F.current.id=="kept1" and words(F.sections.Ranking.fr
 -- A refresh and more fights leave it open and unchanged.
 click(head.reload)
 session(1,"Trash",30,5);F.refresh(true,true)
-assert(F.current.id=="kept1" and #F.history==4 and F.index==4 and head.count.text=="第 1 / 4 场" and #F.current.stats.DamageDone.rows==8)
+assert(F.current.id=="kept1" and #F.history==3 and F.index==3 and head.count.text=="第 1 / 3 场" and #F.current.stats.DamageDone.rows==8)
 click(head.all)
 local v=F.pages.evening.frame
-assert(listed()=="月蚀女祭司 击杀 01:44 WKK\n>1" and v.count.text=="共 4 场")
+assert(listed()=="月蚀女祭司 击杀 01:44 WKK" and v.count.text=="共 3 场")
 assert(v.rows[1].cells[2].text=="22:10" and v.rows[2].cells[2].text=="21:50" and v.rows[3].cells[2].text=="21:42" and v.rows[3].chosen.shown)
-click(v.filter.items[3])
-assert(listed()=="月蚀女祭司 击杀 01:44 W")
+click(v.filter.items[4])
+assert(listed()=="月蚀女祭司 未击杀 W")
 -- Another reset puts the newer fight on top of the older ones.
-pick(4)
+pick(3)
 Sessions,Data,Details={},{},{}
 fire("DAMAGE_METER_RESET");advance(7)
 assert(#F.history==3 and F.history[1].id=="kept3" and F.history[1].result=="kill" and F.history[3].id=="kept1")
@@ -1177,6 +1183,7 @@ setup()
 local name="月蚀女祭司"
 -- A boss fight that was read, but nobody saw how it ended.
 Pulled[name]=true
+Zone,InstanceID="raid",2981
 session(0,name,104,8);F.refresh(true)
 Sessions,Data,Details={},{},{}
 fire("DAMAGE_METER_RESET");advance(7)
@@ -1185,17 +1192,17 @@ assert(#F.history==1 and F.history[1].id=="kept1" and not F.history[1].result an
 start(name);advance(104);finish(name,0);advance(7)
 assert(F.current==F.unlinked and F.current.result=="wipe" and not F.unlinked.candidate and not F.unlinked.preview)
 assert(#F.history==2 and F.history[2].id=="kept1" and not F.history[2].result)
--- A new segment under another name is the only one that may be this pull.
+-- An unmarked, unidentified segment cannot stand in for it either.
 start(name);advance(104);session(0,"Unknown",104,10);finish(name,0);advance(7)
-assert(F.unlinked.candidate and F.unlinked.candidate.id==0 and #F.unlinked.preview.stats.DamageDone.rows==10)
+assert(not F.unlinked.candidate and not F.unlinked.preview and not F.cache[0])
 click(F.ui.glance.open)
-assert(F.current.id==0 and not F.current.result and F.history[3].id=="kept1" and not F.history[3].result)
+assert(F.current==F.unlinked and not F.current.stats and F.history[2].id=="kept1" and not F.history[2].result)
 
 -- CASE A reset in the middle of a pull keeps the open report and the result of that pull
 setup()
 start("Eclipse");advance(104);session(0,"Eclipse",104,8);finish("Eclipse",0);advance(7)
 start("Eclipse");advance(80);session(1,"Eclipse",80,9);finish("Eclipse",0);advance(7)
-F.open();click(F.ui.report.older)
+F.open("report");click(F.ui.report.older)
 assert(F.current.id==0 and F.index==2)
 start("Eclipse");advance(30)
 local calls=ApiCalls
@@ -1219,7 +1226,7 @@ fire("DAMAGE_METER_RESET");advance(7)
 assert(not F.unlinked and #F.history==3 and F.current.id=="kept3" and F.current.result=="kill")
 
 -- CASE A reset right after a pull takes its numbers but not its result
-ForeverLensAccount={seen=true}
+ForeverLensAccount={seen=true,settings={auto=false}}
 setup()
 start("Eclipse");advance(104);session(0,"Eclipse",104,8);finish("Eclipse",0);advance(7)
 start("Eclipse");advance(80);session(1,"Eclipse",80,9)
@@ -1257,12 +1264,12 @@ assert(F.current.id==0 and F.current.result=="wipe" and F.seen[0]=="22:10" and #
 assert(#F.history==2 and F.history[2].id=="kept1" and F.history[2].result=="kill" and F.seen.kept1=="21:42")
 
 -- CASE The header shows when a fight was, not when its numbers were read
-session(0,"Eclipse",104,8)
+raidSession(0,104,8)
 setup()
-F.open()
+F.open("report")
 local head=F.ui.report
 -- Nobody knows when a fight from before the login was. The list leaves its time out, and so does the header.
-assert(F.current.id==0 and not F.seen[0] and head.sub.text=="用时 01:44")
+assert(F.current.id==0 and not F.seen[0] and head.sub.text=="海加尔峰  ·  用时 01:44")
 WallClock="21:50"
 start("Eclipse");advance(80);session(1,"Eclipse",80,9);finish("Eclipse",0);advance(7)
 assert(F.current.id==1 and head.sub.text=="海加尔峰  ·  20 人  ·  用时 01:20  ·  21:50  ·  第 1 次")
@@ -1281,7 +1288,7 @@ fire("ENCOUNTER_END",3341,"Eclipse",242,20,1)
 WallClock="21:49"
 advance(420);session(1,"Trash",424,8)
 Combat=false;fire("PLAYER_REGEN_ENABLED");advance(7)
-assert(F.history[2].id==0 and F.history[2].result=="kill" and F.seen[0]=="21:42" and F.db.fights[1].at=="21:42")
+assert(F.history[1].id==0 and F.history[1].result=="kill" and F.seen[0]=="21:42" and F.db.fights[1].at=="21:42")
 -- The same for a segment that is listed late.
 WallClock="22:05"
 start("Eclipse");advance(60);fire("ENCOUNTER_END",3341,"Eclipse",242,20,0)
@@ -1328,7 +1335,7 @@ local name="月蚀女祭司"
 Pulled[name]=true
 session(0,name,104,8)
 ForeverLensDB={fights={{id=0,name=name,length=104,result="wipe",encounter=3341,size=20,at="21:30"}}}
-Combat=true
+Zone,InstanceID,Combat="raid",2981,true
 fire("ADDON_LOADED","ForeverLens");fire("PLAYER_LOGIN");fire("PLAYER_ENTERING_WORLD",false,true)
 advance(50)
 -- The client lists this pull only after its end. The one before still has its own result.
@@ -1346,7 +1353,7 @@ local name="月蚀女祭司"
 Pulled[name]=true
 session(0,name,104,8)
 ForeverLensDB={fights={{id=0,name=name,length=104,result="wipe",encounter=3341,size=20,at="21:30"}}}
-Combat=true
+Zone,InstanceID,Combat="raid",2981,true
 fire("ADDON_LOADED","ForeverLens");fire("PLAYER_LOGIN");fire("PLAYER_ENTERING_WORLD",false,true)
 advance(50);session(1,name,120,9)
 fire("ENCOUNTER_END",3341,name,242,20,1)
@@ -1359,13 +1366,13 @@ local name="月蚀女祭司"
 -- A boss the catalogue does not list, and nobody saw how that fight ended.
 Pulled["Unlisted boss"]=true
 session(0,"Unlisted boss",130,8)
-Combat=true
+Zone,InstanceID,Combat="raid",2981,true
 fire("ADDON_LOADED","ForeverLens");fire("PLAYER_LOGIN");fire("PLAYER_ENTERING_WORLD",false,true)
 advance(50);fire("ENCOUNTER_END",3341,name,242,20,0)
 Pulled[name]=true;session(1,name,120,9)
 Combat=false;fire("PLAYER_REGEN_ENABLED");advance(7)
-assert(F.history[1].result=="wipe" and not F.history[1].id and #F.history==3)
-assert(F.history[2].id==1 and not F.history[2].result and F.history[3].id==0 and not F.history[3].result and #F.db.fights==0)
+assert(F.history[1].result=="wipe" and not F.history[1].id and #F.history==2)
+assert(F.history[2].id==1 and not F.history[2].result and not F.cache[0] and #F.db.fights==0)
 
 -- CASE The client's limit of thirty segments drops no boss fight that was read, up to forty
 setup()
@@ -1383,7 +1390,7 @@ local held=0
 for _ in pairs(F.cache) do held=held+1 end
 for _ in pairs(F.seen) do held=held+1 end
 assert(held==140 and #F.db.fights==40)
-F.open();F.select(70)
+F.open("report");F.select(70)
 assert(F.current.duration==26 and F.ui.report.count.text=="第 1 / 70 场")
 -- The open one is the next to go. The report moves on to the newest.
 start("Eclipse");advance(20);session(76,"Eclipse",96,2);finish("Eclipse",0);advance(7)
@@ -1417,6 +1424,7 @@ assert(not F.history[2].result)
 assert(Logging and #LogWrites==1)
 
 -- CASE English unconfirmed segment, instance from the name and unrecognized sessions
+Zone,InstanceID="raid",2981
 setup()
 local cmd,ui=SlashCmdList.FOREVERLENS,F.ui
 session(100,"Priestess of the Eclipse (3)",104,20)
@@ -1427,11 +1435,12 @@ pick(1);assert(F.current.id==100 and F.tab=="Overview" and not F.current.result)
 local head=ui.report
 assert(not head.badge.shown and head.sub.text:find("Hyjal Summit",1,true))
 assert(head.face.tex.iconID:find("RaidFaces",1,true) and not head.sub.text:find("player"))
+Zone,InstanceID="party",329
 session(101,"Hearthsinger Forresten",48,5);F.refresh(true)
 assert(F.current.id==101 and head.sub.text:find(F.zones["329"].name,1,true) and head.face.tex.iconID:find("DungeonFaces",1,true))
 session(102,"Other",48,5);F.refresh(true)
--- Nothing is known about this one but its length and the time it was read.
-assert(F.current.id==102 and head.face.tex.iconID==F.icon and head.sub.text=="Length 00:48  ·  21:42")
+-- Nothing identifies the new segment as a boss. Leave the last boss selected.
+assert(F.current.id==101 and #F.history==2 and not F.cache[102])
 assert(F.bossFor({name="Anara Chillwind"}).encounter==3341)
 assert(not F.bossFor({name="Elune"}))
 -- An unknown encounter is not given to a boss that merely shares its name.
@@ -1493,8 +1502,8 @@ end
 pick(3)
 assert(F.current.id==3 and F.current.result=="wipe" and F.tab=="Overview" and ui.report.count.text:find("3 / 5"))
 assert(ui.report.sub.text:find(F.zones["249"].name,1,true) and ui.report.sub.text:find("40 人"))
-click(ui.report.all);click(v.filter.items[3])
-assert(listed()=="奥妮克希亚 击杀 00:55 WWWW" and v.fight.index==3)
+click(ui.report.all);click(v.filter.items[4])
+assert(listed()=="奥妮克希亚 未击杀 WWWW" and v.fight.index==3)
 pick(5)
 assert(F.current.id==1 and ui.report.count.text:find("1 / 5") and not ui.report.older.enabled)
 click(ui.report.newer);click(ui.report.newer);click(ui.report.newer);click(ui.report.newer)
@@ -1509,38 +1518,42 @@ local lines=#Chats
 cmd("nonsense")
 assert(Chats[lines+1]:find("没有命令 /fl nonsense。",1,true) and #Chats>lines+15 and not ui.root)
 cmd("")
-local first=F.sections.Start.frame
-assert(ui.root.shown and ui.view=="report" and first.shown and F.tab=="Overview")
-assert(ui.mark.tip:find("无限战纪",1,true) and ui.pageSub.text=="还没有战斗记录")
+local home=F.pages.home.frame
+assert(ui.root.shown and ui.view=="home" and home.shown and F.tab=="Overview")
+assert(ui.mark.tip:find("无限战纪",1,true) and ui.nav.home.line.shown and not ui.pageSub.shown)
 local marks=0
 for _,o in ipairs(UIObjects) do
-    if o.parent==ui.root and o.iconID==F.art.."Skin" and o==ui.brand then marks=marks+1 end
+    if o.parent==ui.mark and o.iconID==F.art.."Skin" and o==ui.brand then marks=marks+1 end
 end
 assert(marks==1 and not F.current and #F.history==0)
-assert(ui.nav.report.line.shown and not ui.nav.loot.line.shown and not ui.nav.guide.line.shown)
--- Without a fight there is no head of one, only the title of the page.
-assert(not ui.report.shown and ui.pageTitle.shown and ui.pageTitle.text=="战报" and not ui.recent.shown)
-for _,word in ipairs({"  HoMe   ","团本","主页","raids","场次","fights"}) do
+assert(not ui.nav.report.line.shown and not ui.nav.loot.line.shown and not ui.nav.guide.line.shown)
+assert(not ui.report.shown and ui.pageTitle.shown and ui.pageTitle.text=="首页" and not ui.recent.shown)
+for _,word in ipairs({"  HoMe   ","主页","首页","主頁","首頁"}) do
     cmd(word)
-    assert(ui.view=="evening" and ui.nav.evening.line.shown and not ui.menu and F.pages.evening.frame.empty.text=="还没有战斗记录")
-    click(ui.nav.report)
-    assert(ui.view=="report" and first:IsVisible() and not F.pages.evening.frame:IsVisible())
+    assert(ui.view=="home" and home:IsVisible() and ui.nav.home.line.shown and not ui.menu)
 end
+for _,word in ipairs({"团本","列表","raids","场次","fights"}) do
+    cmd(word)
+    assert(ui.view=="evening" and ui.nav.evening.line.shown and not ui.menu and F.pages.evening.frame.blank.title.text=="还没有首领战记录")
+    click(ui.nav.report)
+    assert(ui.view=="report" and F.sections.Start.frame:IsVisible() and not F.pages.evening.frame:IsVisible())
+end
+local first=F.sections.Start.frame
 click(ui.nav.guide)
 assert(ui.view=="guide" and ui.journal.shown and ui.tactics.shown and not ui.report.shown and ui.nav.guide.line.shown)
 click(ui.nav.loot)
 assert(ui.view=="loot" and ui.loot.shown and not ui.tactics.shown)
 -- Settings open over whichever page is showing and leave it in place.
 click(ui.nav.settings)
-assert(ui.menu=="settings" and ui.view=="loot" and ui.journal.shown)
-click(ui.settings.theme.items[2]);click(ui.settings.catcher)
+assert(ui.view=="settings" and not ui.journal.shown)
+click(ui.settings.theme.items[2]);click(ui.nav.loot)
 assert(F.db.light and not ui.menu and ui.journal.name.color[1]<.2)
 cmd("home")
-assert(ui.view=="evening" and not ui.menu and not first:IsVisible() and not ui.journal.shown)
+assert(ui.view=="home" and not ui.menu and not first:IsVisible() and not ui.journal.shown)
 cmd("掉落");assert(ui.view=="loot" and not ui.menu)
 cmd("loot");assert(ui.view=="loot" and ui.root.shown)
 cmd("");assert(not ui.root.shown)
-cmd("");assert(ui.root.shown and ui.view=="report" and first.shown)
+cmd("");assert(ui.root.shown and ui.view=="home" and home.shown)
 cmd("settings");cmd("logs");cmd("settings")
 local objects=#UIObjects
 for i=1,15 do
@@ -1560,31 +1573,29 @@ session(3,"月蚀女祭司",102,20)
 session(4,"瑞文戴尔男爵",82,5)
 session(5,"Baron Rivendare (2)",71,5)
 session(6,"盖斯",53,5)
-F.results[6]={encounter=99900,result="kill"}
+F.results[6]={encounter=99900,result="kill",kind="party",map=229}
 Sessions[#Sessions+1]={sessionID=7,name=SECRET,durationSeconds=SECRET}
 Sessions[#Sessions+1]={sessionID=SECRET,name="盖斯",durationSeconds=2}
 F.refresh(true)
 local ui,cmd=F.ui,SlashCmdList.FOREVERLENS
-cmd("home")
+cmd("fights")
 local v,reads=F.pages.evening.frame,ApiCalls
-assert(#F.history==8 and F.history[1].id==7 and F.history[8].id==0)
+assert(#F.history==6 and F.history[1].id==6 and F.history[6].id==0 and not F.cache[7] and not F.cache[2])
 -- The kill reported an encounter the catalogue does not list. It is a boss pull, but nobody's by name.
 local bosses="[其他首领战]\n盖斯 击杀 00:53 K\n[斯坦索姆]\n瑞文戴尔男爵 — XX\n[海加尔峰]\n月蚀女祭司 — X\n[黑石塔下层]\n欧莫克大王 — X"
-assert(listed()==bosses and v.bosses[1].face.tex.iconID==F.icon and v.fight.index==2 and v.thumb.bar.shown)
-assert(entry(2) and entry(3) and entry(4) and entry(5) and entry(7) and not entry(8))
+assert(listed()==bosses and v.bosses[1].face.tex.iconID==F.icon and v.fight.index==1 and v.thumb.bar.shown)
+assert(entry(1) and entry(2) and entry(3) and entry(4) and entry(5) and not entry(6))
 wheel(v.list,-1)
-assert(listed()==bosses:gsub("^.-\n.-\n","").."\n[黑石塔上层]\n大酋长雷德·黑手 — X\n>2" and v.small[5].name.text:find("2 场"))
-local lower,upper=v.bosses[3].face.tex.uv,v.bosses[4].face.tex.uv
+assert(listed()==bosses:gsub("^.-\n","").."\n[黑石塔上层]\n大酋长雷德·黑手 — X",listed())
+local lower,upper=v.bosses[4].face.tex.uv,v.bosses[5].face.tex.uv
 assert(lower[1]~=upper[1] or lower[3]~=upper[3])
-click(v.small[5])
-for i=1,3 do wheel(v.list,-1) end
--- A segment without a readable name or length is still listed, and so is everything that is no boss.
-assert(listed():find("\n>2\n战斗 — 21:42\n未知小怪 00:12 21:42$"),listed())
 click(v.filter.items[2])
+assert(listed()=="月蚀女祭司 — X" and v.count.text=="共 1 场")
+click(v.filter.items[3])
 for i=1,3 do wheel(v.list,-1) end
-assert(listed():find("%[黑石塔上层%]\n大酋长雷德·黑手 — X$") and v.count.text=="共 6 场")
+assert(listed():find("%[黑石塔上层%]\n大酋长雷德·黑手 — X$") and v.count.text=="共 5 场")
 assert(ApiCalls==reads and ui.view=="evening")
-pick(8)
+pick(6)
 assert(F.current.id==0 and F.current.stats and F.current.stats.DamageDone.known and ui.view=="report")
 assert(ui.report.sub.text:find(F.zones["229-upper"].name,1,true))
 assert(not F.db.home and not F.db.history and not F.db.cache)
@@ -1601,7 +1612,7 @@ for i=1,3 do
     Combat=false;fire("PLAYER_REGEN_ENABLED");advance(8)
 end
 local ui=F.ui
-SlashCmdList.FOREVERLENS("home")
+SlashCmdList.FOREVERLENS("fights")
 local v=F.pages.evening.frame
 assert(#F.history==3 and not F.history[1].id and not F.current.id)
 assert(listed()==name.." 击杀 00:54 KWW" and v.fight.index==1)
@@ -1620,9 +1631,10 @@ assert(ui.report.face.tex.iconID:find("DungeonFaces",1,true))
 
 -- CASE The list scrolls a fixed pool and keeps the selected fight through refresh
 setup()
+Zone,InstanceID="party",329
 for id,name in ipairs({"重拳先生","黑暗院长加丁","盖斯","欧莫克大王"}) do session(id,name,50,5) end
 for i=5,19 do session(i,"巴纳扎尔 ("..i..")",42+i,5) end
-F.refresh(true);F.open("home")
+F.refresh(true);F.open("evening")
 local v,reads=F.pages.evening.frame,ApiCalls
 assert(v.count.text=="共 19 场" and v.thumb.bar.shown and v.fight.index==1 and v.rows[1].chosen.shown)
 -- Fifteen looks at one boss are one row. The newest twelve have a block, the rest a number.
@@ -1635,44 +1647,46 @@ assert(F.current.id==4 and F.index==16 and F.ui.view=="report")
 session(21,"安娜科德拉",95,5);F.refresh()
 assert(F.current.id==4 and F.index==17 and F.history[1].id==21)
 click(F.ui.report.all)
+click(v.filter.items[4]);click(v.filter.items[1])
 local objects=#UIObjects
 -- The page opens where the open fight stands.
 assert(v.fight.index==17 and v.boss.name=="欧莫克大王" and entry(17) and v.count.text=="共 20 场")
-for i=1,12 do wheel(v.list,1);wheel(v.list,-1);click(v.filter.items[i%3+1]) end
+for i=1,12 do wheel(v.list,1);wheel(v.list,-1);click(v.filter.items[i%4+1]) end
 click(F.ui.nav.report);click(F.ui.report.all)
 assert(objects==#UIObjects)
 Sessions={};fire("DAMAGE_METER_RESET")
-assert(v.empty.text=="还没有战斗记录" and not v.thumb.bar.shown and listed()=="" and #F.history==0)
+assert(v.blank.title.text=="还没有首领战记录" and not v.thumb.bar.shown and listed()=="" and #F.history==0)
 
--- CASE The list of fights tells apart no fights, no boss fights and no wipes
+-- CASE Empty results offer context, a sample and a way to clear a filter
 setup()
 F.open("picker")
 local v=F.pages.evening.frame
 local function said(n,text)
     click(v.filter.items[n])
-    assert(v.empty.text==text and listed()=="" and not v.thumb.bar.shown and not v.card.shown and v.count.text=="")
+    assert(v.blank:IsVisible() and v.blank.title.text==text and listed()=="" and not v.thumb.bar.shown and not v.card.shown and not v.count.shown)
 end
-for n=1,3 do said(n,"还没有战斗记录") end
+said(1,"还没有首领战记录")
 session(1,"小怪",12,5);F.refresh()
-said(2,"没有首领战");said(3,"没有未击杀的场次")
+said(2,"还没有团本记录");said(3,"还没有五人本记录");said(4,"没有未击杀的场次")
 click(v.filter.items[1])
-assert(v.empty.text=="" and listed()=="小怪 00:12 21:42" and v.note.text=="没有首领战" and not v.table.shown)
+assert(v.blank.main.caption.text=="看示例战报" and not F.current and not F.cache[1])
 local name="月蚀女祭司"
 start(name);advance(51);session(2,name,51,5);finish(name,1);advance(8)
 F.open("picker")
-said(3,"没有未击杀的场次")
-click(v.filter.items[2])
-assert(v.empty.text=="" and listed()==name.." 击杀 00:51 K")
+said(4,"没有未击杀的场次")
+assert(v.blank.main.caption.text=="显示全部")
+click(v.blank.main)
+assert(not v.blank.shown and listed()==name.." 击杀 00:51 K")
 start(name);advance(51);session(3,name,51,5);finish(name,0);advance(8)
-F.open("picker");click(v.filter.items[3])
-assert(listed()==name.." 击杀 00:51 W" and v.count.text=="共 1 场")
+F.open("picker");click(v.filter.items[4])
+assert(listed()==name.." 未击杀 W" and v.count.text=="共 1 场")
 
 -- CASE Boss fights stay when the client drops them, trash does not, and the pager and the list open them
 setup()
 local name="月蚀女祭司"
 WallClock="20:05";start(name);advance(51);session(1,name,51,20);finish(name,0);advance(8)
 WallClock="20:20";start(name);advance(61);session(2,name,61,20);finish(name,1);advance(8)
-F.open();F.select(2,"DamageDone")
+F.open("report");F.select(2,"DamageDone")
 local ui=F.ui
 local rep,r=ui.report,F.sections.Ranking.frame
 WallClock="22:30";click(rep.reload)
@@ -1683,33 +1697,32 @@ assert(words(r.detail.who)=="Test3" and r.detail.rows[1].shown)
 for id=3,31 do session(id,"小怪",12,5) end
 F.refresh()
 -- The client keeps 30 segments and dropped the wipe. The open report did not move.
-assert(#Sessions==30 and Sessions[1].sessionID==2 and #F.history==31 and F.index==31 and F.current.result=="wipe")
-assert(rep.count.text=="第 1 / 31 场" and not rep.older.enabled and rep.name.text==name and rep.badge.caption.text=="未击杀")
+assert(#Sessions==30 and Sessions[1].sessionID==2 and #F.history==2 and F.index==2 and F.current.result=="wipe")
+assert(rep.count.text=="第 1 / 2 场" and not rep.older.enabled and rep.name.text==name and rep.badge.caption.text=="未击杀")
 assert(rep.sub.text=="海加尔峰  ·  20 人  ·  用时 00:51  ·  20:05  ·  第 1 次" and r.rows[1].name.text=="Test1" and r.rows[1].cells[2].text=="20.0k")
 -- Spells are read one member at a time. Those that were read stay, the others went with the segment.
 assert(words(r.detail.who)=="Test3" and r.detail.rows[1].shown and r.detail.empty.text=="")
 click(r.rows[2])
 assert(not r.detail.rows[1].shown and r.detail.empty.text=="无明细")
-F.select(29)
-assert(F.current.id==3 and F.current.name=="小怪")
+F.select(1)
+assert(F.current.id==2 and F.current.name==name)
 session(32,"小怪",12,5);session(33,"小怪",12,5);F.refresh()
--- The kill is kept too. The trash fight that was open is not, so the newest one takes its place.
-assert(#F.history==32 and F.history[30].id==4 and F.current.id==33 and F.index==1)
-assert(F.history[31].result=="kill" and F.history[32].result=="wipe")
+-- Only both cached boss fights remain. The intervening thirty-one pulls never entered the pager.
+assert(#F.history==2 and F.current.id=="kept2" and F.index==1)
+assert(F.history[1].result=="kill" and F.history[2].result=="wipe")
 local calls=ApiCalls
 click(rep.all)
 local v=F.pages.evening.frame
-assert(v.count.text=="共 32 场")
+assert(v.count.text=="共 2 场")
 click(v.filter.items[2])
-assert(listed()==name.." 击杀 01:01 WK" and entry(31).tip=="第 2 次  ·  20:20\n击杀  ·  01:01" and entry(32).tip=="第 1 次  ·  20:05\n未击杀  ·  00:51")
-pick(32)
-assert(ui.view=="report" and F.index==32 and F.current.result=="wipe" and #F.current.stats.DamageDone.rows==20 and not rep.older.enabled)
+assert(listed()==name.." 击杀 01:01 WK" and entry(1).tip=="第 2 次  ·  20:20\n击杀  ·  01:01" and entry(2).tip=="第 1 次  ·  20:05\n未击杀  ·  00:51")
+pick(2)
+assert(ui.view=="report" and F.index==2 and F.current.result=="wipe" and #F.current.stats.DamageDone.rows==20 and not rep.older.enabled)
 click(rep.newer)
-assert(F.index==31 and rep.badge.caption.text=="击杀" and ApiCalls==calls)
+assert(F.index==1 and rep.badge.caption.text=="击杀" and ApiCalls==calls)
 click(rep.reload)
-assert(F.index==31 and rep.badge.caption.text=="击杀" and #F.current.stats.DamageDone.rows==20 and rep.sub.text:find("20:20"))
-click(rep.newer)
-assert(F.current.id==4 and rep.count.text=="第 3 / 32 场")
+assert(F.index==1 and rep.badge.caption.text=="击杀" and #F.current.stats.DamageDone.rows==20 and rep.sub.text:find("20:20"))
+assert(not rep.newer.enabled and F.current.id=="kept2" and rep.count.text=="第 2 / 2 场")
 
 -- CASE At most 40 dropped boss fights stay, newest first, and each of them opens with its own numbers
 setup()
@@ -1721,7 +1734,7 @@ assert(#Sessions==30 and #F.history==70 and F.history[1].id==75 and F.history[30
 local kept=0
 for _ in pairs(F.cache) do kept=kept+1 end
 assert(kept==70)
-F.open()
+F.open("report")
 local rep=F.ui.report
 local function same(id)
     local rows=F.current.stats.DamageDone.rows
@@ -1749,9 +1762,9 @@ setup()
 local name="月蚀女祭司"
 start(name);advance(51);session(1,name,51,20);finish(name,1);advance(8)
 session(2,"小怪",12,5);F.refresh()
-F.open();click(F.ui.report.older)
+F.open("report")
 local rep=F.ui.report
-assert(F.current.id==1 and F.index==2 and F.current.stats.DamageDone.total==210000)
+assert(F.current.id==1 and F.index==1 and not F.ui.report.older.enabled and F.current.stats.DamageDone.total==210000)
 Sessions={};fire("DAMAGE_METER_RESET")
 assert(#F.history==1 and F.index==1 and rep.name.text==name and rep.badge.caption.text=="击杀" and not rep.count.shown)
 advance(8)
@@ -1778,7 +1791,7 @@ setup()
 local name="月蚀女祭司"
 WallClock="20:05";start(name);advance(51);session(1,name,51,20);finish(name,0);advance(8)
 WallClock="20:20";start(name);advance(61);session(2,name,61,20);finish(name,1);advance(8)
-F.open();click(F.ui.report.older)
+F.open("report");click(F.ui.report.older)
 local list=Sessions
 Sessions={};F.refresh(true)
 assert(#F.history==2 and F.index==2 and F.current.result=="wipe" and F.current.duration==51)
@@ -1808,7 +1821,7 @@ local name="月蚀女祭司"
 start(name);advance(51);session(1,name,51,20);finish(name,1);advance(8)
 -- The client listed this pull but gave no numbers for it, then or later.
 start(name);advance(61);session(2,name,61,20);Data[2]=nil;finish(name,0);advance(8)
-F.open()
+F.open("report")
 assert(F.current.id==2 and F.current.result=="wipe" and F.ui.report.flag.shown)
 click(F.ui.report.older)
 F.showDemo()
@@ -1816,7 +1829,7 @@ for id=3,32 do session(id,"小怪",12,5) end
 F.refresh()
 -- Leaving the sample returns to the fight that was open, even though its segment went away meanwhile.
 F.leaveDemo()
-assert(#F.history==31 and F.index==31 and F.current.result=="kill" and F.current.duration==51)
+assert(#F.history==1 and F.index==1 and F.current.result=="kill" and F.current.duration==51)
 Available=false
 start(name);advance(70);finish(name,0);advance(8)
 assert(#F.history==2 and not F.current.id and F.current.result=="wipe" and F.hint=="Unavailable")
@@ -1829,26 +1842,25 @@ assert(v.fight.r.result=="wipe" and v.gone.shown and not v.open.shown and not v.
 pick(2)
 assert(F.current.result=="kill" and #F.current.stats.DamageDone.rows==20 and F.ui.view=="report")
 
--- CASE An older fight without a result does not hide the segment that may be a new pull
+-- CASE An unmarked unknown target cannot be linked to a boss by duration
 local name="月蚀女祭司"
 Pulled[name]=true
 session(1,name,90,20)
-setup();F.open()
+setup();F.open("report")
 for id=2,31 do session(id,"小怪",12,5) end
 F.refresh()
-assert(#F.history==31 and F.history[31].name==name and not F.history[31].result)
+assert(#F.history==1 and F.history[1].name==name and not F.history[1].result)
 start(name);advance(91);session(40,"未知目标",91,20);finish(name,0);advance(8)
 local v=F.sections.Start.frame
-assert(not F.current.id and F.current.candidate.id==40 and v.segment.shown and v.note.text:find("01:31"))
-click(v.segment)
-assert(F.current.id==40 and not F.current.result and F.history[1].result=="wipe")
+assert(not F.current.id and not F.current.candidate and not v.segment.shown and not F.cache[40])
+assert(F.history[1].result=="wipe" and F.history[2].name==name and #F.history==2)
 
 -- CASE A reload in the middle of a pull never gives its result to the pull before
 local name="月蚀女祭司"
 Pulled[name]=true
 session(5,name,90,20)
 ForeverLensDB={fights={{id=5,name=name,result="wipe",encounter=3341,length=90,size=20,at="21:30"}}}
-Combat=true
+Zone,InstanceID,Combat="raid",2981,true
 setup()
 advance(40)
 -- The client lists the new segment only after the fight.
@@ -1866,30 +1878,30 @@ session(10,"Hearthsinger Forresten",48,5)
 session(11,"Timmy the Cruel",51,5)
 setup()
 local ui,cmd=F.ui,SlashCmdList.FOREVERLENS
-cmd("home")
+cmd("fights")
 local v=F.pages.evening.frame
 local both="Timmy the Cruel — X\nHearthsinger Forresten — X"
 assert(listed()==both and v.fight.index==1 and v.count.text=="Fights: 2" and ui.mark.tip:find("ForeverLens",1,true) and not F.cache[11] and not F.cache[10])
 click(v.open)
 assert(ui.view=="report" and F.cache[11] and not F.cache[10])
-cmd("home")
+cmd("fights")
 local calls=ApiCalls
 Combat=true;fire("PLAYER_REGEN_DISABLED")
-cmd("home");cmd("theme")
+cmd("fights");cmd("theme")
 assert(ui.view=="evening" and listed()==both and not v.open.enabled and not v.deaths.enabled)
 assert(not v.reload.enabled and ui.lock.text:find("In combat"))
 -- Another fight can be looked at. Nothing is read for it and nothing opens.
 pick(2);v.open.scripts.OnClick(v.open,"LeftButton")
 assert(v.fight.index==2 and ui.view=="evening" and F.current.id==11 and ApiCalls==calls)
 Combat=false;Restriction=true;fire("PLAYER_REGEN_ENABLED");advance(7)
-cmd("home");assert(ApiCalls==calls and not v.open.enabled)
+cmd("fights");assert(ApiCalls==calls and not v.open.enabled)
 Restriction=false;fire("ADDON_RESTRICTION_STATE_CHANGED");advance(2)
 assert(v.open.enabled and v.reload.enabled)
 cmd("demo")
 assert(F.demo and ui.view=="report" and not ui.report.all.shown and ui.lock.text=="Sample data")
-cmd("home")
+cmd("fights")
 assert(F.demo and listed()==both and not v.demo.shown)
-cmd("demo");cmd("home");assert(not F.demo and F.current.id==11 and v.fight.index==1)
+cmd("demo");cmd("fights");assert(not F.demo and F.current.id==11 and v.fight.index==1)
 Available=false;F.refresh(true)
 -- What was already read can still be opened. The rest waits for the meter.
 assert(F.hint=="Unavailable" and v.count.text=="Unavailable" and v.open.enabled)
@@ -1903,9 +1915,10 @@ click(v.open);assert(F.current.id==10 and ui.view=="report")
 session(2,"盖斯",35,5)
 session(3,"巴纳扎尔",37,5)
 session(4,"黑暗院长加丁",41,5)
+Zone,InstanceID="party",329
 setup()
 local ui,cmd=F.ui,SlashCmdList.FOREVERLENS
-cmd("home")
+cmd("fights")
 local v=F.pages.evening.frame
 assert(entry(2) and F.history[2].id==3 and not F.cache[3] and F.current.id==4)
 local backup=Data[3]
@@ -1925,9 +1938,10 @@ assert(ui.report.sub.text:find(F.zones["329"].name,1,true))
 -- CASE A fight with one missing table still opens and later pulls reuse the rows
 session(0,"瑞文戴尔男爵",45,5)
 Data[0][0]=nil
+Zone,InstanceID="party",329
 setup()
 local ui,cmd=F.ui,SlashCmdList.FOREVERLENS
-cmd("home")
+cmd("fights")
 local v=F.pages.evening.frame
 local frames=#UIObjects
 assert(listed()=="瑞文戴尔男爵 — X" and v.fight.index==1 and v.open.enabled)
@@ -1948,10 +1962,10 @@ tab("DamageDone")
 local r=F.sections.Ranking.frame
 assert(not r.rows[1].shown and r.empty.text=="无数据" and not r.detail.shown)
 session(1,"瑞文戴尔男爵 (2)",51,5)
-cmd("home");assert(listed()=="瑞文戴尔男爵 — XX" and F.current.id==1)
+cmd("fights");assert(listed()=="瑞文戴尔男爵 — XX" and F.current.id==1)
 pick(1);tab("DamageDone");assert(F.current.id==1 and r.rows[1].shown and r.empty.text=="" and not flag.shown and not flag.tip)
 frames=#UIObjects
-session(2,"盖斯",89,5);cmd("home")
+session(2,"盖斯",89,5);cmd("fights")
 assert(listed()=="[黑石塔上层]\n大酋长雷德·黑手 — X\n[斯坦索姆]\n瑞文戴尔男爵 — XX")
 assert(frames==#UIObjects)
 
@@ -1966,7 +1980,7 @@ for id,b in pairs(F.encounters) do
     end
 end
 assert(#keys==29 and first[F.zones["229"]] and first[F.zones["229-upper"]])
-setup();SlashCmdList.FOREVERLENS("home")
+setup();SlashCmdList.FOREVERLENS("fights")
 local v=F.pages.evening.frame
 assert(v.count.text=="Fights: 29")
 local seen,heads,count={},{},0
@@ -2448,6 +2462,7 @@ assert(j.none.shown and box.text=="寒冰箭" and book.boss.encounter==3341)
 cmd("loot 荒野之王")
 assert(book.boss.encounter==3349 and box.text=="" and not j.none.shown and not book.items and #Chats==said)
 -- Coming from a report, it opens the boss that was just fought.
+Zone,InstanceID="raid",2981
 session(4,"奥妮克希亚",200,20);F.refresh(true)
 click(ui.nav.report);cmd("loot")
 assert(book.boss.encounter==1084 and p.title.text=="奥妮克希亚" and p.empty.shown)
@@ -3389,8 +3404,9 @@ setup()
 F.showDemo()
 local p=F.ui.report
 assert(F.ui.state.shown and not p.reload.shown)
+Zone,InstanceID="raid",2981
 session(1,"月蚀女祭司",100,5)
-F.leaveDemo();F.refresh(true);F.open()
+F.leaveDemo();F.refresh(true);F.open("report")
 assert(not F.ui.state.shown and p.reload.shown and not p.count.shown)
 assert(p.reload.x==p.single and p.reload.x+26==p.all.x)
 session(2,"月蚀女祭司",90,5)
@@ -4151,9 +4167,9 @@ fire("PLAYER_LOGIN");fire("PLAYER_ENTERING_WORLD");advance(7);F.minimap()
 assert(not b.shown and shows==1 and b.parent==drawer)
 clickable=b.scripts.OnClick
 clickable(b,"LeftButton")
-assert(F.ui.root.shown and F.ui.view=="report")
+assert(F.ui.root.shown and F.ui.view=="home")
 clickable(b,"RightButton")
-assert(F.ui.menu=="settings" and F.ui.root.shown)
+assert(F.ui.view=="settings" and F.ui.root.shown)
 b.scripts.OnEnter(b)
 assert(GameTooltip:IsOwned(b) and GameTooltip.text:find("无限战纪"))
 b.scripts.OnLeave(b)
@@ -4194,13 +4210,13 @@ assert(registrations==1 and shows==0 and not icon.button.shown)
 SlashCmdList.FOREVERLENS("icon");assert(hides==1 and F.db.minimap.hide)
 SlashCmdList.FOREVERLENS("icon");assert(shows==1 and not F.db.minimap.hide)
 click(icon.button,"RightButton")
-assert(F.ui.root.shown and F.ui.menu=="settings")
+assert(F.ui.root.shown and F.ui.view=="settings")
 click(icon.button,"LeftButton")
 assert(not F.ui.root.shown)
 -- The settings switch drives the same launcher.
 SlashCmdList.FOREVERLENS("settings")
 local switch=F.ui.settings.switches.button
-assert(switch.on and F.ui.menu=="settings")
+assert(switch.on and F.ui.view=="settings")
 click(switch)
 assert(not F.db.button and hides==2 and not switch.on and not icon.button.shown)
 click(switch)
@@ -4354,7 +4370,7 @@ assert(ui.offset==14)
 -- A late update that changes nothing keeps the member, not the position.
 F.refresh(true)
 assert(ui.selected==37 and words(d.who)=="Test37")
-click(ui.nav.settings);click(ui.settings.switches.hideNames);click(ui.nav.settings)
+click(ui.nav.settings);click(ui.settings.switches.hideNames);click(ui.nav.report)
 assert(words(d.who)=="成员 37")
 for _,b in ipairs(r.rows) do assert(not b.name.text:find("Test") and not b.tip:find("Test") and not b.me.shown) end
 for i=1,10 do wheel(r,1) end
@@ -4405,7 +4421,7 @@ tab("Overview");click(k.falls[2])
 local dd=F.sections.Deaths.frame
 assert(F.tab=="Deaths" and ui.selected==2 and dd.roll.rows[2].chosen.shown and words(dd.detail.who):find("^我 "))
 assert(head.tabs.Deaths.count.text=="3" and head.tabs.Deaths.w>head.tabs.Deaths.words+2*head.pad+2)
-click(ui.nav.settings);click(ui.settings.switches.hideNames);click(ui.nav.settings)
+click(ui.nav.settings);click(ui.settings.switches.hideNames);click(ui.nav.report)
 assert(words(dd.detail.who):find("^Test2 我 ") and words(dd.strip.line)=="01:02 · 最先阵亡 · Test1 · Starfall" and dd.lane.to.text=="01:40")
 
 -- CASE Two pets and two attackers with the same spell keep their own lines, and hidden names stay hidden there
@@ -4592,6 +4608,7 @@ for i=2,30 do list[i].totalAmount=1 end
 F.refresh(true)
 assert(b.name.text=="Test1" and b.cells[1].text=="7" and words(b.with)=="3 · 2 · 1 · +1" and b.with.x+b.with.total<=b.start)
 -- A small group has taller rows. One spell has its name there and needs no number of its own.
+Zone,InstanceID="raid",2981
 session(4,"月蚀女祭司",100,4)
 Details[4][5].A3.combatSpells={{spellID=2139,totalAmount=2000}}
 F.refresh(true);F.select(1);F.open("Actions")
@@ -4718,6 +4735,7 @@ for i,size in ipairs({40,5,6}) do
 end
 
 -- CASE The proof of a key cast is read while the client still has the fight, not when somebody looks
+Zone,InstanceID="party",329
 setup()
 local name=F.encounters[477].name
 Combat=true;fire("PLAYER_REGEN_DISABLED")
@@ -4746,7 +4764,7 @@ assert(words(d.who)=="Test2 我" and d.rows[3].name.text=="Spell 17274")
 
 -- CASE Partial or absent data never becomes a fabricated figure, bar, timestamp or member name
 setup()
-session(1,"Unknown",100,5)
+raidSession(1,100,5)
 Data[1][0].combatSources[4].totalAmount=SECRET
 Data[1][9].combatSources[1].deathTimeSeconds=SECRET
 Data[1][9].combatSources[2].deathRecapID=nil
@@ -4760,7 +4778,7 @@ assert(r.rows[1].cells[1].text=="—" and r.rows[1].cells[2].text=="5,000" and w
 -- One mark in the header says that something is missing. Its tooltip says what.
 local head=u.report
 assert(head.flag.shown and head.flag.caption.text=="数据不全" and head.flag.tip=="伤害  ·  部分数据\n治疗  ·  无数据\n阵亡  ·  部分数据" and head.flag.x>=head.name.x+head.name.w)
-assert(not head.badge.shown and head.face.tex.iconID==F.icon and not head.sub.text:find("人"))
+assert(not head.badge.shown and head.face.tex.iconID:find("RaidFaces") and not head.sub.text:find("人"))
 head.flag.scripts.OnEnter(head.flag)
 assert(GameTooltip.owner==head.flag and GameTooltip.shown and GameTooltip.text==head.flag.tip)
 head.flag.scripts.OnLeave(head.flag)
@@ -4806,7 +4824,7 @@ F.refresh(true)
 count,tone,when,who=told()
 assert(#F.current.stats.Deaths.rows==1 and count=="阵亡记录不完整" and tone=="gold" and not when and not who)
 -- The columns of a raid follow the same rule, and an empty list tells unknown from none.
-session(2,"Unknown",100,9)
+raidSession(2,100,9)
 Data[2][0].combatSources[4].totalAmount=SECRET
 Data[2][9].combatSources[1].deathRecapID=nil
 Data[2][6].combatSources={}
@@ -4818,20 +4836,20 @@ assert(words(k.dispels.head.figures)=="0" and not k.dispels.rows[1].shown and k.
 assert(words(k.head.figures)=="2 / 9 人 · 1 待核实" and k.falls[1].hit.text=="待核实")
 F.current=nil;F.draw()
 local first=F.sections.Start.frame
-assert(first:IsVisible() and u.pageSub.text=="还没有战斗记录" and not o:IsVisible() and not head.shown)
+assert(first:IsVisible() and u.pageSub.text==F.zones["2981"].name and not o:IsVisible() and not head.shown)
 
 -- CASE The log note opens over any page by either command, holds the only two addresses and changes nothing
 setup()
 local u,cmd=F.ui,SlashCmdList.FOREVERLENS
-F.open()
+F.open("report")
 local first=F.sections.Start.frame
 click(first.guide)
 assert(u.view=="guide" and u.journal.shown)
 click(u.nav.settings)
-assert(u.menu=="settings" and u.settings.more.caption.text=="日志文件" and not u.settings.more.tip)
+assert(u.view=="settings" and u.settings.more.caption.text=="日志文件" and not u.settings.more.tip)
 click(u.settings.more)
 local note=u.desktop
-assert(u.menu=="desktop" and note.catcher.shown and u.view=="guide" and u.journal.shown and not u.settings.catcher.shown)
+assert(u.menu=="desktop" and note.catcher.shown and u.view=="settings" and not u.journal.shown and u.settings:IsVisible())
 assert(note.state.text==F.logLabel())
 -- Where the file is, how it starts and stops, whose names are in it, and what can read it.
 local wanted={"_forever_/Logs/WoWCombatLog*.txt","离开 5 分钟后停止","/combatlog 开始，再输一次停止","角色名","站位回放","国内网盘","Windows 安装包"}
@@ -4853,7 +4871,7 @@ for i,link in ipairs(F.links) do
 end
 assert(not note.hint.shown)
 click(note.catcher)
-assert(not u.menu and u.view=="guide")
+assert(not u.menu and u.view=="settings")
 cmd("guide 3349")
 cmd("desktop");cmd("desktop")
 assert(u.menu=="desktop")
@@ -4868,7 +4886,7 @@ cmd("logs")
 click(u.close)
 assert(not u.root.shown and not u.menu)
 cmd("desktop")
-assert(u.root.shown and u.menu=="desktop" and u.view=="report")
+assert(u.root.shown and u.menu=="desktop" and u.view=="home")
 click(note.catcher)
 -- It opens in a fight as well and only repeats the state of the log.
 Combat=true;fire("PLAYER_REGEN_DISABLED")
@@ -4942,7 +4960,7 @@ for _,line in ipairs(Chats) do
 end
 
 -- CASE Header controls keep their places at every fight count and nothing outside the bench is masked
-session(1,"首领",90,15)
+raidSession(1,90,15)
 setup()
 F.openGuide("",true)
 F.open("home")
@@ -4950,7 +4968,7 @@ F.open("raids")
 F.open("settings")
 F.open("desktop")
 F.open("lab")
-F.open()
+F.open("report")
 local u=F.ui
 local head=u.report
 click(head.all)
@@ -4984,7 +5002,7 @@ assert(head.variants.DamageTaken.x+head.variants.DamageTaken.width==head.w-16)
 assert(not head.newer.shown and not head.older.shown and not head.count.shown and head.reload.shown)
 assert(head.all.x+head.all.w==head.w-16 and head.reload.x+head.reload.w+4==head.all.x)
 local room=head.sub.w
-session(2,"首领",90,15)
+raidSession(2,90,15)
 F.refresh(true)
 assert(head.newer.shown and head.older.shown and head.count.text=="第 2 / 2 场" and head.sub.w<room)
 assert(head.reload.x+head.reload.w<head.older.x and head.older.x+head.older.w<=head.count.x)
@@ -5001,7 +5019,7 @@ assert(head.newer.shown and head.older.shown and head.all.shown and not u.state.
 
 -- CASE Consistent duration, reported totals and unreadable middle rows
 setup()
-session(52,"首领",90,5)
+raidSession(52,90,5)
 local metrics=Data[52]
 for _,r in ipairs(metrics[0].combatSources) do r.amountPerSecond=nil end
 metrics[0].durationSeconds=120
@@ -5047,7 +5065,7 @@ for n,b in ipairs(t.heads) do assert((b.caption.color[3]==head.flag.caption.colo
 assert(t.heads[1].caption.text=="秒伤" and t.totals[1].text=="—" and t.heads[2].caption.text=="秒疗" and t.totals[2].text=="167" and head.flag.shown)
 
 -- CASE Sparse source and spell lists keep visible results after a hole
-session(53,"首领",100,6)
+raidSession(53,100,6)
 Data[53][0].combatSources[4]=nil
 local spells=Details[53][0].A1.combatSpells
 for i=1,6 do spells[i]={spellID=i,totalAmount=i*100} end
@@ -5067,7 +5085,7 @@ assert(d.total==6 and not d.rows[7].shown and not d.rows[6].icon.tex.shown and n
 
 -- CASE English no mixed units for rates, late fallback duration or conflicting spells
 setup()
-session(12,"Unknown",90,5)
+raidSession(12,90,5)
 Sessions[1].durationSeconds=nil
 for _,data in pairs(Data[12]) do data.durationSeconds=nil end
 local rows=Data[12][0].combatSources
@@ -5092,7 +5110,7 @@ tab("Overview")
 local o=F.sections.Overview.frame
 local t=o.layouts.party.table
 -- Without a length the team has a total and no rate. Nothing calls one the other.
-assert(t.totals[1].text=="—" and t.totals[2].text=="—" and t.totals[3].text=="15.0k" and ui.report.sub.text=="Length —  ·  21:42")
+assert(t.totals[1].text=="—" and t.totals[2].text=="—" and t.totals[3].text=="15.0k" and ui.report.sub.text=="Hyjal Summit  ·  Length —  ·  21:42")
 assert(t.heads[1].caption.text=="DPS" and t.rows[1].name.text=="Test2" and t.rows[1].cells[1].text.text=="90")
 assert(t.rows[4].name.text=="Test1" and t.rows[4].cells[1].text.text=="—" and not t.rows[4].cells[1].bar.shown)
 tab("DamageDone")
@@ -5107,11 +5125,11 @@ assert(F.current.duration==100 and F.current.stats.DamageDone.rows[1].rate==50)
 assert(r.per.text=="DPS" and r.rows[1].cells[3].text=="50" and words(d.sum)=="33.3% · 5,000 · DPS 50")
 tab("Overview")
 assert(t.totals[1].text=="150" and t.totals[2].text=="150" and t.heads[2].caption.text=="HPS")
-assert(ui.report.sub.text=="Length 01:40  ·  21:42" and t.rows[1].name.text=="Test1" and t.rows[1].cells[1].text.text=="50")
+assert(ui.report.sub.text=="Hyjal Summit  ·  Length 01:40  ·  21:42" and t.rows[1].name.text=="Test1" and t.rows[1].cells[1].text.text=="50")
 
 -- CASE Unconfirmed death rows never inflate confirmed totals
 setup()
-session(14,"Boss",100,10)
+raidSession(14,100,10)
 Data[14][9].combatSources[2].classFilename="HUNTER"
 Recaps[2][1].currentHP,Recaps[2][1].overkill=250,-1
 F.refresh(true);F.open("Deaths")
@@ -5161,13 +5179,14 @@ assert(ui.glance.tiles[3].label.text=="阵亡" and ui.glance.tiles[3].value.text
 
 -- CASE The card of a member reads the same figures as the table of a small group and never calls a feigned death a death
 setup()
+Zone,InstanceID="raid",2981
 session(1,"月蚀女祭司",100,5)
 local list=Data[1][9].combatSources
 -- The hunter feigns at one minute. The recap shows a hit that left health.
 list[3]=nil
 list[1].classFilename="HUNTER"
 Recaps[1][1].overkill,Recaps[1][1].currentHP=-1,250
-F.refresh(true);F.open()
+F.refresh(true);F.open("report")
 local ui=F.ui
 local t=F.sections.Overview.frame.layouts.party.table
 local function table_(i,n) return t.rows[i].cells[n].text.text end
@@ -5215,10 +5234,11 @@ assert(F.current.stats.DamageDone.partial and words(d.sum)=="5,000 · 秒伤 50"
 
 -- CASE An empty list of avoidable damage is unknown, because the game does not track it everywhere
 setup()
+Zone,InstanceID="raid",2981
 session(1,"月蚀女祭司",100,9)
 local empty=Data[1][8].combatSources
 Data[1][8].combatSources={}
-F.refresh(true);F.open()
+F.refresh(true);F.open("report")
 local ui=F.ui
 local o=F.sections.Overview.frame
 local k=o.layouts.kill
@@ -5246,11 +5266,12 @@ assert(ui.glance.shown and ui.glance.tiles[4].label.text=="可躲避" and ui.gla
 
 -- CASE One death is a death, and only among several is there a first
 setup()
+Zone,InstanceID="raid",2981
 session(1,"月蚀女祭司",100,9)
 local list=Data[1][9].combatSources
 local second=table.remove(list,2)
 table.remove(list,2)
-F.refresh(true);F.open()
+F.refresh(true);F.open("report")
 local k=F.sections.Overview.frame.layouts.kill
 local function told() local r=F.verdict(F.current);return r.when.." "..r.count.." "..r.who.name.." "..r.hit.name end
 assert(told()=="01:02 1 人阵亡 Test1 Starfall")
@@ -5265,10 +5286,11 @@ assert(told()=="01:02 最先阵亡 Test1 Starfall" and words(k.head.figures)=="2
 
 -- CASE English counts of one read as well as counts of many
 setup()
+Zone,InstanceID="raid",2981
 session(1,"Priestess of the Eclipse",100,9)
 local list=Data[1][9].combatSources
 list[2],list[3]=nil,nil
-F.refresh(true);F.open()
+F.refresh(true);F.open("report")
 local k=F.sections.Overview.frame.layouts.kill
 local r=F.verdict(F.current)
 assert(r.when=="01:02" and r.count=="1 died" and words(k.head.figures)=="1 / 9")
@@ -5281,7 +5303,7 @@ assert(Chats[#Chats]:find("Segments: 1",1,true))
 -- CASE Resuming a paused log requires a deliberate action outside combat
 Zone,InstanceID,Advanced="raid",2981,"0"
 setup()
-F.open()
+F.open("report")
 local ui=F.ui
 assert(Logging and F.ownLog and #LogWrites==1)
 assert(ui.log.text=="记录中 · 无站位")
@@ -5296,10 +5318,11 @@ assert(F.suppressed and not Logging and #LogWrites==1)
 assert(ui.log.text=="已暂停记录" and auto.value.text=="已暂停记录" and auto.fix.shown and first.caption.text=="已暂停记录")
 click(ui.logButton)
 local box=ui.settings
-assert(ui.menu=="settings" and box.resume.shown and box.state.text=="" and box.switches.auto.on)
+assert(ui.view=="settings" and box.resume.shown and box.state.text=="" and box.switches.auto.on)
 assert(not box.dot.shown and box.resume.y<box.switches.auto.y and box.resume.x+box.resume.w==box.switches.auto.x+box.switches.auto.w)
 Combat=true; fire("PLAYER_REGEN_DISABLED")
-assert(not box.resume.shown and box.state.text=="已暂停记录" and ui.menu=="settings" and not auto.fix.enabled and not advanced.fix.enabled)
+assert(not box.resume.shown and box.state.text=="已暂停记录" and ui.view=="settings")
+click(ui.nav.report);assert(not auto.fix.enabled and not advanced.fix.enabled);click(ui.nav.settings)
 box.resume.scripts.OnClick(box.resume)
 assert(not Logging and #LogWrites==1)
 Combat=false; fire("PLAYER_REGEN_ENABLED");advance(2)
@@ -5308,6 +5331,7 @@ Advanced="1"
 click(box.resume)
 assert(Logging and F.ownLog and not F.suppressed and #LogWrites==2)
 assert(not box.resume.shown and ui.log.text=="记录中" and box.state.text=="记录中")
+click(ui.nav.report)
 assert(auto.value.text=="记录中" and advanced.value.text=="已开启" and not auto.fix.shown and not advanced.fix.shown and first.caption.text=="记录中")
 -- Outside, the log waits five minutes for a corpse run and then stops.
 Zone="none";fire("ZONE_CHANGED_NEW_AREA")
@@ -5475,9 +5499,10 @@ assert(book.offset==6 and book.boss==depths[10])
 
 -- CASE Fight list in combat, a window that fits any screen and the scale controls
 setup()
+Zone,InstanceID="raid",2981
 for id=1,14 do session(id,id%2==0 and "巴纳扎尔" or "荒野之王",90,12) end
 F.refresh(true)
-F.open("home")
+F.open("evening")
 local ui=F.ui
 local v,head=F.pages.evening.frame,ui.report
 local all="[斯坦索姆]\n巴纳扎尔 — XXXXXXX\n[海加尔峰]\n荒野之王 — XXXXXXX"
@@ -5493,7 +5518,7 @@ click(v.open)
 assert(F.current.id==12 and ui.view=="report" and head.count.text=="第 12 / 14 场" and head.older.enabled and head.all.enabled)
 click(ui.logButton)
 local set=ui.settings
-assert(ui.menu=="settings" and set.zoom.text=="100%" and set.larger.enabled and set.smaller.enabled)
+assert(ui.view=="settings" and set.zoom.text=="100%" and set.larger.enabled and set.smaller.enabled)
 F.db.x,F.db.y=270,-170
 UIParent:SetSize(512,310)
 fire("DISPLAY_SIZE_CHANGED")
@@ -5512,29 +5537,30 @@ assert(not set.smaller.enabled and math.abs(ui.root.scale-.7)<.0001 and set.zoom
 click(set.reset)
 assert(ui.root.scale==1 and set.larger.enabled and set.smaller.enabled and ui.root.x==0 and ui.root.y==0 and not F.db.x)
 click(set.theme.items[2])
-assert(F.db.light and set.theme.items[2].bg.shown and ui.menu=="settings")
+assert(F.db.light and set.theme.items[2].bg.shown and ui.view=="settings")
 click(set.theme.items[1])
 assert(not F.db.light and set.version.text:find("v"..F.version,1,true) and set.version.text:find("/flens",1,true))
 -- A row that only names a control leaves the pointer to it. A row that does what its control does keeps it.
 local taking,resting=0,0
 for _,obj in ipairs(UIObjects) do
-    if (obj.parent==set or obj.parent and obj.parent.parent==set) and obj.kind=="Button" and obj.w==332 then
+    if (obj.parent==set or obj.parent and obj.parent.parent==set) and obj.kind=="Button" and obj.w==set.log.w-8 then
         assert(not obj.tip)
         if obj.mouseEnabled==false then resting=resting+1; assert(not obj.enabled and not obj.scripts.OnClick)
         else taking=taking+1; assert(obj.enabled and obj.scripts.OnClick) end
     end
 end
-assert(resting==5 and taking==13)
--- A click outside the popover closes it and draws again, so the gear lets go of its accent.
+assert(resting==5 and taking==12, resting.." "..taking)
+-- Like any page, Settings gives up its highlight when the user leaves.
 local accent=ui.nav.settings.glyph.vertex[1]
-click(set.catcher)
-assert(not ui.menu and not set.catcher.shown and ui.nav.settings.glyph.vertex[1]~=accent)
+click(ui.nav.report)
+assert(not ui.menu and not set:IsVisible() and ui.nav.settings.glyph.vertex[1]~=accent)
 click(ui.nav.settings)
-assert(ui.menu=="settings" and ui.nav.settings.glyph.vertex[1]==accent)
-click(head.all)
+assert(ui.view=="settings" and ui.nav.settings.glyph.vertex[1]==accent)
+click(ui.nav.report);click(head.all)
 assert(ui.view=="evening" and not ui.menu and ui.nav.settings.glyph.vertex[1]~=accent and ui.nav.evening.line.shown)
 
 -- CASE English member shortcuts preserve identity after ranking changes and across the demo
+Zone,InstanceID="raid",2981
 session(0,"Priestess of the Eclipse",120,20)
 session(1,"The Wild King",90,20)
 setup();F.open("DamageDone")
@@ -5574,7 +5600,7 @@ assert(not F.current and F.sections.Start.frame.shown and not r:IsVisible() and 
 assert(not F.db.focus and not F.db.selected and not F.db.demoReturn)
 
 -- CASE Clear unavailable rows without presenting an ambiguous player shortcut
-session(4,"首领",100,10)
+raidSession(4,100,10)
 setup()
 F.open("DamageDone")
 local ui=F.ui
@@ -5603,12 +5629,13 @@ assert(ui.selected==1 and not ui.focus)
 -- CASE A party shares one table: alone, with three, five and six people, and a seventh brings the lists back
 setup()
 local function group(id,size)
+Zone,InstanceID="raid",2981
     session(id,"月蚀女祭司",100,size)
     local fallen=Data[id][9].combatSources
     for i=#fallen,size,-1 do table.remove(fallen) end
     F.refresh(true)
 end
-group(1,1);F.open()
+group(1,1);F.open("report")
 local ui=F.ui
 local o=F.sections.Overview.frame
 local party=o.layouts.party
@@ -5649,6 +5676,7 @@ assert(party.shown and not k.shown and t.rows[1].name.text=="成员 1" and t.row
 
 -- CASE The party table leaves unknown figures open and never turns them into zero
 setup()
+Zone,InstanceID="raid",2981
 session(1,"月蚀女祭司",100,5)
 local d=Data[1]
 -- One member did not heal and the client says so. Another one's damage cannot be read. Dispels are missing altogether.
@@ -5656,7 +5684,7 @@ table.remove(d[2].combatSources,5)
 d[0].combatSources[4]=SECRET
 d[7].totalAmount=99000
 d[6]=nil
-F.refresh(true);F.open()
+F.refresh(true);F.open("report")
 local ui=F.ui
 local o=F.sections.Overview.frame
 local t=o.layouts.party.table
@@ -5706,6 +5734,7 @@ assert(t.heads[2].caption.text=="治疗" and t.totals[2].text=="14.0k" and said(
 
 -- CASE A click in the party table opens that very member on the page of their main work
 setup()
+Zone,InstanceID="raid",2981
 session(1,"月蚀女祭司",100,5)
 local d=Data[1]
 local function only(k,...)
@@ -5716,7 +5745,7 @@ end
 -- Two deal damage, one of them heals more. The tank only took hits, one only stopped casts, one only died.
 only(0,1,2);only(2,2);only(7,4);only(8);only(5,5);only(6);only(9,3)
 d[2].combatSources[1].totalAmount,d[2].combatSources[1].amountPerSecond=9000,90
-F.refresh(true);F.open()
+F.refresh(true);F.open("report")
 local ui=F.ui
 local o=F.sections.Overview.frame
 local t=o.layouts.party.table
@@ -5760,7 +5789,7 @@ for i=1,5 do
 end
 
 -- CASE Reused rows refresh hover data after scrolling and respect privacy
-session(4,"首领",100,22)
+raidSession(4,100,22)
 setup()
 F.open("DamageDone")
 local ui=F.ui
@@ -5773,8 +5802,8 @@ assert(ui.offset==2 and GameTooltip.text:find("Test3") and not GameTooltip.text:
 F.db.hideNames=true;F.draw()
 assert(not GameTooltip.text:find("Test") and GameTooltip.text:find("成员 3"))
 click(ui.nav.settings)
-assert(not GameTooltip.shown and not b.hover.shown and ui.menu=="settings")
-click(ui.nav.settings)
+assert(not GameTooltip.shown and not b.hover.shown and ui.view=="settings")
+click(ui.nav.report)
 b.scripts.OnEnter(b)
 assert(GameTooltip:IsOwned(b))
 GameTooltip:SetOwner(Minimap)
@@ -5882,6 +5911,7 @@ assert(F.kit.px()==1.25 and F.kit.snapped and ui.root.edges[1].h==1.25 and ui.ro
 assert(p.lineNote.text:find("1.250",1,true) and p.taken.text=="—" and p.recap.text=="—" and p.listNote.text=="战斗分段 0")
 assert(ApiCalls==calls and #LogWrites==writes)
 -- Segments keep their raw names here, so the client's own mark on a boss fight can be seen.
+Zone,InstanceID="raid",2981
 session(5,"小怪",80,10);Pulled["月蚀女祭司"]=true;session(6,"月蚀女祭司",90,10)
 F.refresh(true);F.draw()
 assert(p.listNote.text=="战斗分段 2" and p.list[1].id.text=="#6" and p.list[1].name.text=="(!) 月蚀女祭司" and p.list[1].length.text=="01:30")
@@ -5901,9 +5931,9 @@ click(ui.nav.report)
 assert(ui.view=="report" and not p.shown and ui.report.shown and ui.report.face.tex.x==ui.report.face.x+1.25)
 cmd("lab");cmd("")
 assert(not ui.root.shown)
--- The bench is a detour. Opening the panel again starts on the report.
+-- The bench is a detour. Opening the panel again starts on the home page.
 cmd("")
-assert(ui.root.shown and ui.view=="report" and not p.shown)
+assert(ui.root.shown and ui.view=="home" and not p.shown)
 
 -- CASE Text uses one font family for all five alphabets and falls back to a single file
 local made={}
@@ -6113,7 +6143,7 @@ local ui=F.ui
 Combat=true;fire("PLAYER_REGEN_DISABLED");advance(20)
 session(1,"小怪",20,5)
 Combat=false;fire("PLAYER_REGEN_ENABLED");advance(8)
-assert(not ui.glance and #F.history==1 and not ui.root)
+assert(not ui.glance and #F.history==0 and not F.cache[1] and not ui.root)
 F.db.glance="wipe"
 start("月蚀女祭司");advance(60);session(2,"月蚀女祭司",60,20);finish("月蚀女祭司",1);advance(8)
 assert(not ui.glance and F.history[1].result=="kill" and Chats[#Chats]:find("击杀 01:00"))
@@ -6161,7 +6191,7 @@ assert(not card.shown and ui.root.shown and F.demo)
 SlashCmdList.FOREVERLENS("reset")
 assert(not F.db.glanceX and not F.db.glanceY and card.x==464 and card.y==-40)
 
--- CASE The glance card tells reading, no match, a similar segment and a meter that is off apart
+-- CASE The glance card distinguishes reading, an absent boss segment and a meter that is off
 setup()
 local ui=F.ui
 local name="月蚀女祭司"
@@ -6186,23 +6216,21 @@ click(card.open)
 local first=F.sections.Start.frame
 assert(not card.shown and first.shown and ui.report.name.text==name and first.caption.text=="这一场没有统计" and first.note.text=="没有匹配到这一场的统计。" and not ui.menu)
 click(ui.close)
--- With other fights in the list the button opens that list instead.
+-- Trash leaves the list of available boss reports empty.
 session(1,"小怪",20,5);F.refresh(true)
 start(name);advance(80);finish(name,0);advance(8)
 bare("未击杀","01:20  ·  第 2 次","这一场没有统计","没有匹配到这一场的统计。")
 click(card.open)
-assert(ui.view=="evening" and listed()=="小怪 00:20 21:42" and not card.shown)
+assert(ui.view=="report" and not card.shown and not first.browse.shown and not F.cache[1])
 click(ui.close)
--- A similar segment lends its rows, never its name or a result.
+-- Unmarked fights are never offered, even if they match the elapsed time exactly.
 start(name);advance(70);session(2,"没见过",70,5);finish(name,1);advance(1)
-assert(card.shown and card.name.text=="未对上的分段" and not card.result.shown and card.facts.text=="01:10  ·  第 3 次")
-assert(card.rows[1].shown and card.modes.shown and card.tiles[3].value.text=="3" and not card.waiting.shown and not card.loot.shown)
+bare("击杀","01:10  ·  第 3 次","正在读取统计…")
 assert(F.unlinked.result=="kill" and not F.results[2] and ForeverLensDB.fights[1]==nil)
--- One whose tables are empty is only offered. The button opens it as it is.
-start(name);advance(60);session(3,"没见过",60,5);Data[3]={};finish(name,0);advance(1)
-bare("未击杀","01:00  ·  第 4 次","这一场没有统计","有一段 01:00 的统计，可能是这一场。")
+start(name);advance(60);session(3,"没见过",60,5);Data[3]={};finish(name,0);advance(8)
+bare("未击杀","01:00  ·  第 4 次","这一场没有统计","没有匹配到这一场的统计。")
 click(card.open)
-assert(ui.root.shown and F.current.id==3 and not F.current.result and not F.results[3] and not card.shown)
+assert(ui.root.shown and not F.current.id and F.current.result=="wipe" and not F.cache[3] and not card.shown)
 click(ui.close)
 -- The meter is off: the card says why there is nothing, and neither reads nor searches for it.
 Available=false
@@ -6236,11 +6264,14 @@ assert(status():find("01:30 · 正在读取统计…",1,true))
 advance(8)
 assert(status():find("01:30 · 没有匹配到这一场的统计。",1,true))
 start(name);advance(60);session(3,"别的",60,5);Data[3]={};finish(name,0);advance(1)
-assert(status():find("01:00 · 有一段 01:00 的统计，可能是这一场。",1,true))
+assert(status():find("01:00 · 正在读取统计…",1,true))
+advance(8)
+assert(status():find("01:00 · 没有匹配到这一场的统计。",1,true) and not F.unlinked.candidate)
 
 -- CASE A late named meter segment restores a previously blank wipe without attaching the old pull
 local name="索尼娅·暗影之谷"
 session(20,name,345,10)
+Zone,InstanceID="raid",3052
 setup()
 fire("ENCOUNTER_START",3490,name,243,10)
 advance(345)
@@ -6253,58 +6284,54 @@ assert(F.current.id==21 and F.current.result=="wipe" and F.current.encounter==34
 assert(not F.results[20] and F.current.stats.DamageDone.total>0 and not F.unlinked)
 assert(F.ui.glance.shown and F.ui.glance.falls.shown and F.ui.glance.name.text=="索尼娅暗影之谷 [5]")
 
--- CASE Only a unique new similar segment has an unlinked preview and never receives a kill credit
+-- CASE Unknown targets cannot lend their data to an observed boss or appear in the picker
 setup()
 start("Eclipse");advance(311);session(7,"Unlabelled fight",310,10);finish("Eclipse",0)
 advance(8)
-assert(F.ui.glance.shown and F.ui.glance.name.text=="未对上的分段" and F.ui.glance.rows[1].shown)
-assert(F.current.preview.id==7 and not F.current.preview.result and not F.current.preview.encounter)
-F.open()
+assert(F.ui.glance.shown and not F.ui.glance.rows[1].shown)
+assert(not F.current.preview and not F.current.candidate and not F.results[7])
+F.open("report")
 local v=F.sections.Start.frame
-assert(v.segment.shown and not v.try.shown and v.caption.text=="这一场没有统计" and v.note.text=="有一段 05:10 的统计，可能是这一场。")
-click(v.segment)
-assert(F.current.id==7 and F.current.stats.DamageDone.total>0 and not F.current.result and not F.results[7])
+assert(not v.segment.shown and not v.try.shown and v.caption.text=="这一场没有统计" and not v.browse.shown)
 assert(F.history[1].result=="wipe" and not F.history[1].id)
 start("Eclipse");advance(311);session(8,"A",310,10);session(9,"B",311,10);finish("Eclipse",0)
 advance(7)
-assert(not F.unlinked.candidate and not v.segment.shown)
-assert(v.browse.shown and not v.try.shown)
-click(v.browse)
--- Every segment of the client, newest first, whatever the filter hides.
-local page=F.pages.evening.frame
-assert(F.ui.view=="evening" and page.title.text=="Eclipse" and page.note.text:find("05:11"))
-assert(listed()=="B 05:11 21:42\nA 05:10 21:42\nUnlabelled fight 05:10 21:42")
-pick(3)
-assert(F.current.id==8 and not F.current.result and F.current.stats.DamageDone.total>0)
+assert(not F.unlinked.candidate and not v.segment.shown and not v.browse.shown)
 F.open("evening")
-assert(page.title.text~="Eclipse" or not page.note.text:find("05:11"))
+assert(listed()=="月蚀女祭司 未击杀 wW" and not next(F.cache))
 
--- CASE A previous wipes-only filter never hides the latest native segments in an ambiguous glance
+-- CASE A previous filter cannot hide the last verified boss when a later attempt is unmatched
 setup()
+local name=F.encounters[3341].name
+start(name);advance(83);session(1,name,83,10);finish(name,1);advance(8)
 F.open("evening")
 click(F.pages.evening.frame.filter.items[3])
+assert(F.pages.evening.frame.blank.shown)
 F.ui.root:Hide()
-start("Eclipse");advance(345);session(13,"A",345,10);session(14,"B",345,10);finish("Eclipse",0);advance(2.5)
+start(name);advance(345);session(13,"A",345,10);session(14,"B",345,10);finish(name,0);advance(2.5)
 assert(F.pending and words(F.ui.glance.box.head)=="正在读取统计…")
 click(F.ui.glance.open)
-assert(F.ui.view=="evening" and listed()=="B 05:45 21:42\nA 05:45 21:42")
+assert(F.ui.view=="evening" and listed()==name.." 击杀 01:23 KW")
 pick(2);advance(12)
-assert(F.current.id==14 and F.current.stats and not F.current.result and not next(F.results))
+assert(F.current.id==1 and F.current.stats and F.current.result=="kill" and not F.results[13] and not F.results[14])
 
--- CASE A member on the unlinked card opens that exact native session, not the previous boss
+-- CASE A late replacement of the placeholder leaves its original encounter on the card
 setup()
-start("Eclipse");advance(310);session(51,"Unknown",310,10);finish("Eclipse",0);advance(2.5)
+start("Eclipse");advance(310);session(51,"Unknown",310,10);finish("Eclipse",1);advance(2.5)
+assert(F.ui.glance.shown and not F.ui.glance.rows[1].shown and not F.cache[51])
+Sessions[1].name="(!) Eclipse"
+advance(5)
 assert(F.ui.glance.shown and F.ui.glance.rows[1].shown)
 click(F.ui.glance.rows[1])
-assert(F.current.id==51 and F.tab=="DamageDone" and not F.current.result)
-assert(F.ui.focus and not F.results[51])
+assert(F.current.id==51 and F.tab=="DamageDone" and F.current.result=="kill")
+assert(F.ui.focus and F.results[51])
 advance(10)
-assert(F.current.id==51 and not F.current.result)
+assert(F.current.id==51 and F.current.result=="kill")
 
 -- CASE A late refresh recovers a renamed segment but never crosses into another combat
 setup()
 start("Eclipse");advance(108);session(1,"Unknown",108,10);finish("Eclipse",0);advance(12)
-assert(F.unlinked.candidate.id==1)
+assert(not F.unlinked.candidate and not F.cache[1])
 Sessions[1].name="Eclipse #3"
 F.refresh(true)
 assert(F.current.id==1 and F.current.result=="wipe")
@@ -6369,9 +6396,9 @@ start("月蚀女祭司");advance(90);session(1,"月蚀女祭司",90,20);finish("
 assert(F.current.id==1 and F.current.result=="kill" and F.bossFor(F.current)==F.encounters[3341] and F.ui.glance.loot.shown)
 session(2,"Restless Shade",31,5)
 F.refresh();F.open("picker")
-assert(listed()=="月蚀女祭司 击杀 01:30 WK\n>1")
-click(F.pages.evening.frame.filter.items[3])
-assert(listed()=="月蚀女祭司 击杀 01:30 W" and F.pages.evening.frame.fight.index==3)
+assert(listed()=="月蚀女祭司 击杀 01:30 WK")
+click(F.pages.evening.frame.filter.items[4])
+assert(listed()=="月蚀女祭司 未击杀 W" and F.pages.evening.frame.fight.index==2)
 
 -- CASE A marked fight under an unlisted name takes the result, a marked boss of another name does not
 setup()
@@ -6386,10 +6413,10 @@ assert(not F.correlate(p,{{id=6,name="荒野之王",duration=60,boss=true}}))
 assert(not F.correlate(p,{{id=6,name="Someone Else",duration=60}}))
 assert(not F.correlate(p,{{id=6,name="Someone Else",duration=90,boss=true}}))
 assert(not F.correlate(p,{{id=6,name="Someone Else",duration=60,boss=true},{id=7,name="Another",duration=61,boss=true}}))
--- A boss the catalogue does not list is still a boss fight, with or without a result.
-F.resetSessions();Sessions={{sessionID=9,name="(!) Azuregos",durationSeconds=200}}
+-- An unlisted boss marked by the client inside a raid belongs to that map.
+F.resetSessions();Sessions={{sessionID=9,name="(!) Unlisted",durationSeconds=200}}
 F.refresh();F.open("picker")
-assert(listed():find("^%[其他首领战%]\nAzuregos — X\n"))
+assert(listed():find("^%[海加尔峰%]\nUnlisted — X\n"))
 
 -- CASE A result keeps its segment when the next boss is pulled at once
 setup()
@@ -6412,10 +6439,11 @@ assert(F.seen[1]=="21:42" and F.seen[2]=="21:50")
 start("Eclipse");advance(60);session(3,"Eclipse",60,10);finish("Eclipse",1);advance(.2)
 Combat=true;fire("PLAYER_REGEN_DISABLED");advance(40);session(4,"小怪",40,10)
 Combat=false;fire("PLAYER_REGEN_ENABLED");advance(1)
-assert(F.current.id==3 and F.current.result=="kill" and F.index==2 and not F.history[1].result)
+assert(F.current.id==3 and F.current.result=="kill" and F.index==1 and #F.history==3 and not F.cache[4])
 assert(F.ui.glance.shown and F.ui.glance.name.text=="Eclipse" and Chats[#Chats]:find("Eclipse · 击杀 01:00",1,true))
 
 -- CASE A boss pulled out of a running trash fight keeps the segment that ran on
+Zone,InstanceID="raid",2981
 setup()
 -- The others have fought for ten seconds when this player joins in, and the boss comes with the trash.
 session(1,"小怪",10,10)
@@ -6494,39 +6522,39 @@ local function reload()
     ForeverLensDB=F.setup(ForeverLensDB)
     fire("PLAYER_ENTERING_WORLD",false,true)
 end
-start("Eclipse");advance(100);session(1,"Eclipse",100,10);finish("Eclipse",0);advance(8)
-start("Eclipse");advance(50);reload();advance(30)
+start("月蚀女祭司");advance(100);session(1,"月蚀女祭司",100,10);finish("月蚀女祭司",0);advance(8)
+start("月蚀女祭司");advance(50);reload();advance(30)
 assert(#F.history==0 and not F.encounter and not next(F.results))
 WallClock="21:50"
-session(2,"Eclipse",80,10);finish("Eclipse",1)
+session(2,"月蚀女祭司",80,10);finish("月蚀女祭司",1)
 assert(F.pending.segment==2 and not F.pending.duration)
 advance(7)
 assert(F.current.id==2 and F.current.result=="kill" and F.current.encounter==3341 and F.history[2].result=="wipe")
 -- Nobody saw this pull begin, so its length is that of the segment.
 assert(Chats[#Chats]:find("击杀 01:20") and F.seen[1]=="21:42" and F.seen[2]=="21:50")
 -- Its own segment is late, and the newest one listed is a wipe with an outcome of its own.
-start("Eclipse");advance(60);session(3,"Eclipse",60,10);finish("Eclipse",0);advance(8)
-start("Eclipse");advance(50);reload();advance(10);finish("Eclipse",1)
+start("月蚀女祭司");advance(60);session(3,"月蚀女祭司",60,10);finish("月蚀女祭司",0);advance(8)
+start("月蚀女祭司");advance(50);reload();advance(10);finish("月蚀女祭司",1)
 assert(not F.pending.segment)
-session(4,"Eclipse",60,10);advance(8)
+session(4,"月蚀女祭司",60,10);advance(8)
 assert(F.current==F.unlinked and F.current.result=="kill" and not F.current.stats)
 assert(F.history[2].id==4 and not F.history[2].result and F.history[3].id==3 and F.history[3].result=="wipe")
 for _,f in ipairs(ForeverLensDB.fights) do assert((f.result=="kill")==(f.id==2)) end
 -- Number 4 has no outcome at all. It has not grown since the interface loaded, so it is over too.
-start("Eclipse");advance(50);reload();advance(10);finish("Eclipse",1)
+start("月蚀女祭司");advance(50);reload();advance(10);finish("月蚀女祭司",1)
 assert(not F.pending.segment and not F.results[4])
 advance(8)
 -- A client that lists the running fight shows it growing.
-start("Eclipse");advance(50);session(5,"Eclipse",50,10);reload();advance(20)
+start("月蚀女祭司");advance(50);session(5,"月蚀女祭司",50,10);reload();advance(20)
 Sessions[#Sessions].durationSeconds=70
-finish("Eclipse",1)
+finish("月蚀女祭司",1)
 assert(F.pending.segment==5 and F.results[5].result=="kill" and not F.results[4])
 
 -- CASE A meter reset in the middle of a boss fight keeps the result and the fights already read
 setup()
 start("Eclipse");advance(100);session(1,"Eclipse",100,10);finish("Eclipse",0);advance(8)
 session(2,"小怪",30,10);F.refresh(true)
-F.open();click(F.ui.report.older)
+F.open("report");assert(not F.ui.report.older.enabled and #F.history==1)
 assert(F.current.id==1)
 start("Eclipse");advance(60)
 Sessions,Data,Details={},{},{}
@@ -6574,23 +6602,23 @@ assert(F.current.id==6 and F.current.result=="wipe" and not F.results[5] and not
 
 -- CASE Saved results return after a reload only for the same segment and name no player
 ForeverLensDB={fights={
-    {id=1,name="Eclipse",length=100,result="wipe",encounter=3341,size=20,at="20:15"},
-    {id=2,name="Eclipse",length=100,result="kill",encounter=3341,size=20,at="20:20"},
-    {id=3,name="月蚀女祭司",length=80,result="kill",encounter=3341,size=20,at="20:30"},
-    {id=9,name="Eclipse",length=70,result="kill",encounter=3341,size=20,at="20:40"},
+    {id=1,name="月蚀女祭司",length=100,result="wipe",encounter=3341,size=20,at="20:15"},
+    {id=2,name="月蚀女祭司",length=100,result="kill",encounter=3341,size=20,at="20:20"},
+    {id=3,name="Other",length=80,result="kill",encounter=3341,size=20,at="20:30"},
+    {id=9,name="月蚀女祭司",length=70,result="kill",encounter=3341,size=20,at="20:40"},
 }}
-Pulled["Eclipse"],Pulled["月蚀女祭司"]=true,true
-session(1,"Eclipse",100.8,10)
-session(2,"Eclipse",101.2,10)
-session(3,"Eclipse",80,10)
-session(4,"Eclipse",70,10)
+Pulled["月蚀女祭司"]=true
+session(1,"月蚀女祭司",100.8,10)
+session(2,"月蚀女祭司",101.2,10)
+session(3,"月蚀女祭司",80,10)
+session(4,"月蚀女祭司",70,10)
 setup()
 -- Only the first one is the same segment. The others differ in length, in name or in number.
 assert(#F.history==4 and F.history[4].result=="wipe" and F.history[4].encounter==3341 and F.history[4].size==20 and F.seen[1]=="20:15")
 for i=1,3 do assert(F.history[i].boss and not F.history[i].result and not F.seen[F.history[i].id]) end
 assert(not next(F.results,next(F.results)))
 F.open("picker")
-assert(listed()=="[其他首领战]\nEclipse — XXX\n[海加尔峰]\n月蚀女祭司 未击杀 W")
+assert(listed()=="月蚀女祭司 未击杀 WXXX")
 assert(entry(3).tip=="\n—  ·  01:41" and entry(4).tip=="20:15\n未击杀  ·  01:40")
 pick(4)
 assert(F.current.result=="wipe" and F.ui.report.badge.caption.text=="未击杀" and #F.current.review.group==3)
@@ -6604,7 +6632,7 @@ F.refresh(true);F.refresh(true)
 assert(#list==40 and list[40].id==55 and list[40].length==105)
 -- The members of those fights are on screen and nowhere in the saved table.
 assert(F.current.stats.DamageDone.rows[1].name=="Test1")
-local fields={id=1,name=1,length=1,result=1,encounter=1,size=1,at=1,when=1,pull=1}
+local fields={id=1,name=1,length=1,result=1,encounter=1,size=1,at=1,when=1,pull=1,map=1,kind=1}
 for _,f in ipairs(list) do
     for key in pairs(f) do assert(fields[key], key) end
 end
@@ -6624,17 +6652,17 @@ assert(#list==2 and list[1].id==54 and list[2].id==55 and list[2].result=="kill"
 
 -- CASE Damaged saved results are dropped and never break the list
 ForeverLensDB={fights={
-    {id=1,name="Eclipse",length=100,result="wipe",encounter=3341,size=20,at="20:15",player="Test1"},
-    {id="1",name="Eclipse",length=100,result="wipe",encounter=3341},
+    {id=1,name="月蚀女祭司",length=100,result="wipe",encounter=3341,size=20,at="20:15",player="Test1"},
+    {id="1",name="月蚀女祭司",length=100,result="wipe",encounter=3341},
     {id=2,name=7,length=100,result="wipe",encounter=3341},
-    {id=3,name="Eclipse",length=100,result="draw",encounter=3341},
-    {id=4,name="Eclipse",length=100,result="kill"},
-    "Eclipse",
-    {id=5,name="Eclipse",length="100",result="kill",encounter=3341,size=-5,at=2015},
-    {id=6,name="Eclipse",length=0/0,result="kill",encounter=3341},
+    {id=3,name="月蚀女祭司",length=100,result="draw",encounter=3341},
+    {id=4,name="月蚀女祭司",length=100,result="kill"},
+    "月蚀女祭司",
+    {id=5,name="月蚀女祭司",length="100",result="kill",encounter=3341,size=-5,at=2015},
+    {id=6,name="月蚀女祭司",length=0/0,result="kill",encounter=3341},
 }}
-Pulled["Eclipse"]=true
-for id=1,6 do session(id,"Eclipse",100,5) end
+Pulled["月蚀女祭司"]=true
+for id=1,6 do session(id,"月蚀女祭司",100,5) end
 setup()
 local list=ForeverLensDB.fights
 assert(#list==3 and list[1].id==1 and list[2].id==5 and list[3].id==6)
@@ -6643,7 +6671,7 @@ assert(not list[1].player and not list[2].length and not list[2].size and not li
 assert(#F.history==6 and F.history[6].result=="wipe")
 for i=1,5 do assert(not F.history[i].result) end
 F.open("picker")
-assert(listed()=="[其他首领战]\nEclipse — XXXXX\n[海加尔峰]\n月蚀女祭司 未击杀 W")
+assert(listed()=="月蚀女祭司 未击杀 WXXXXX")
 start("Eclipse");advance(60);session(7,"Eclipse",60,5);finish("Eclipse",1);advance(7)
 assert(#list==4 and list[4].id==7 and F.current.result=="kill")
 for _,odd in ipairs({"none",5,true,{a=1},{[3]={id=1}}}) do
@@ -6675,7 +6703,7 @@ assert(r.rows[1].name.text=="Test1" and r.rows[3].name.text=="Test3" and r.rows[
 tab("Deaths")
 assert(words(F.sections.Deaths.frame.detail.who):find("^Test1 "))
 -- A fight that was never read shows the numbers without inventing names.
-session(1,"Trash",30,3);leave("A2")
+raidSession(1,30,3);leave("A2")
 F.refresh(true);F.select(1);F.open("DamageDone")
 assert(F.current.id==1 and r.rows[2].name.text=="我")
 click(F.ui.report.older)
@@ -6739,6 +6767,7 @@ for _,o in ipairs(UIObjects) do assert(not (o.tip or ""):find("Smitecrust") and 
 setup()
 local function by(name,kind,unit) return {event="SWING_DAMAGE",timestamp=100-#name/100,amount=5,overkill=-1,currentHP=50,sourceName=name,
     sourceGUID="Creature-0-1-1-1-"..kind.."-"..unit} end
+Zone,InstanceID="raid",2981
 session(3,"月蚀女祭司",200,5)
 Recaps[1]={by("熔火元素 甲乙",11321,"A"),by("Snow Leopard Nub",1201,"B"),by("Snow Leopard Nub",1201,"B"),by("Shield Guard",888,"C"),
     by("Molten Elemental",777,"D"),by("Kathris Shade Nub",901,"E"),by("月蚀女祭司 丙",250000,"F"),{event="SWING_DAMAGE",timestamp=1,amount=5,sourceName="Fluffy Moss",sourceGUID="Player-1-0A"},
@@ -6757,6 +6786,7 @@ assert(got["555"]=="影牙督军" and got["444"]=="Night-Elf Ghoul" and got["250
 
 -- CASE A member is never named as the dealer, so hidden names stay hidden
 setup()
+Zone,InstanceID="raid",2981
 session(3,"月蚀女祭司",200,5)
 Recaps[1]={{event="SPELL_DAMAGE",timestamp=100,spellId=1258971,spellName="Mycosis",amount=900,overkill=20,currentHP=880,sourceName="Test1",sourceGUID="Player-1-0A"},
     {event="SWING_DAMAGE",timestamp=99,amount=300,overkill=-1,currentHP=1180,sourceName="Test4",sourceGUID="Player-1-0B"},
@@ -6770,16 +6800,16 @@ assert(not seen() and words(d.rows[2].what)=="近战攻击" and words(d.rows[3].
 
 -- CASE A report that keeps its names gives way once the fight went on
 setup()
-session(1,"Trash",20,5)
+raidSession(1,20,5)
 F.refresh(true);F.open("DamageDone")
 assert(F.current.stats.DamageDone.total==15000)
 F.ui.root:Hide()
-session(1,"Trash",50,5);table.remove(Sessions,1)
+raidSession(1,50,5);table.remove(Sessions,1)
 for _,src in ipairs(Data[1][0].combatSources) do src.totalAmount=src.totalAmount*2 end
 leave("A4");F.refresh(true)
 assert(F.current.stats.DamageDone.total==30000 and F.current.duration==50)
 -- The length alone may still be corrected after the end. Names are kept then.
-session(2,"More",20,5);F.refresh(true);leave("A5")
+raidSession(2,20,5);F.refresh(true);leave("A5")
 Sessions[#Sessions].durationSeconds=22;F.refresh(true)
 assert(F.current.id==2 and F.current.stats.DamageDone.rows[5].name=="Test5")
 
@@ -6789,7 +6819,7 @@ start("Eclipse");advance(60);session(0,"Eclipse",60,2);finish("Eclipse",1);advan
 assert(#F.cache[0].stats.DamageDone.rows==2)
 Combat=true;fire("PLAYER_REGEN_DISABLED");session(0,"Eclipse",60,20);table.remove(Sessions,1)
 advance(35);session(1,"Trash",35,20);Combat=false;fire("PLAYER_REGEN_ENABLED");advance(8)
-assert(#F.cache[0].stats.DamageDone.rows==20 and F.cache[0].result=="kill" and F.current.id==1)
+assert(#F.cache[0].stats.DamageDone.rows==20 and F.cache[0].result=="kill" and F.current.id==0 and #F.history==1)
 local calls=ApiCalls
 advance(40)
 assert(ApiCalls==calls)
@@ -6889,6 +6919,7 @@ finish("Eclipse",1);advance(7)
 assert(F.results[2] and F.results[2].result=="kill")
 
 -- CASE A boss dragged into the others' trash fight keeps its result for a player who was not in combat
+Zone,InstanceID="raid",2981
 setup()
 session(1,"小怪",10,10);fire("DAMAGE_METER_COMBAT_SESSION_UPDATED",0,1);advance(1)
 Pulled["Eclipse"]=true;Sessions[1].name,Sessions[1].durationSeconds="(!) Eclipse",12
@@ -6899,6 +6930,7 @@ finish("Eclipse",1);advance(7)
 assert(F.results[1] and F.results[1].result=="kill")
 
 -- CASE The next pull does not take over a kill that found no segment
+Zone,InstanceID="raid",2981
 setup()
 session(1,"Eclipse",0,10);fire("DAMAGE_METER_COMBAT_SESSION_UPDATED",0,1);advance(1)
 fire("ENCOUNTER_START",3341,"Eclipse",242,20);Combat=true;fire("PLAYER_REGEN_DISABLED")
@@ -6935,27 +6967,28 @@ assert(card.shown and card.name.text=="Eclipse" and card.loot.shown)
 -- The same with the report. Opening it, the refresh button and a command stay with the kill.
 for _=1,5 do blow() end
 SlashCmdList.FOREVERLENS("")
-assert(F.ui.root.shown and F.current.id==1 and #F.history==2)
+assert(F.ui.root.shown and F.ui.view=="home" and F.current.id==1 and #F.history==1)
+click(F.ui.nav.report)
 click(F.ui.report.reload);SlashCmdList.FOREVERLENS("status");SlashCmdList.FOREVERLENS("review")
 assert(F.current.id==1)
 -- What is over is not read again for every blow of the others.
 local calls=ApiCalls
 for _=1,20 do blow() end
 assert(F.current.id==1 and ApiCalls-calls<=20)
--- The player's own next fight is followed, and a click on the others' fight opens it.
+-- Even the player's own trash fight cannot replace the selected report.
 Combat=true;fire("PLAYER_REGEN_DISABLED");advance(20)
 session(3,"小怪",20,5);Combat=false;fire("PLAYER_REGEN_ENABLED");advance(3)
-assert(F.current.id==3 and F.index==1)
+assert(F.current.id==1 and F.index==1 and #F.history==1)
 F.select(2)
-assert(F.current.id==2)
+assert(F.current.id==1 and not F.cache[2] and not F.cache[3])
 
 -- CASE After a reload the others' fight does not replace the report either
-Pulled["Eclipse"]=true;session(1,"Eclipse",60,10)
+Pulled["月蚀女祭司"]=true;session(1,"月蚀女祭司",60,10)
 setup()
 F.open("Overview")
 assert(F.current.id==1)
 session(2,"老鼠",3,2);fire("DAMAGE_METER_COMBAT_SESSION_UPDATED",0,2);advance(1)
-assert(F.current.id==1 and #F.history==2)
+assert(F.current.id==1 and #F.history==1 and not F.cache[2])
 
 -- CASE Logging out inside an instance stops our log, a reload does not
 Zone,InstanceID="raid",2959
@@ -7021,12 +7054,12 @@ session(1,"Eclipse",60,5);session(3,"Eclipse",40,5);session(4,"小怪",20,5)
 fire("DAMAGE_METER_COMBAT_SESSION_UPDATED",0,4);advance(5)
 local fights=ForeverLensDB.fights
 assert(#fights==2 and fights[1].id==1 and fights[2].id==3)
-assert(F.history[3].result=="wipe" and F.history[2].result=="wipe")
+assert(#F.history==2 and F.history[1].result=="wipe" and F.history[2].result=="wipe")
 -- The time of another evening would read as tonight's.
 assert(F.seen[1]=="20:15" and F.seen[3]~="20:31")
 -- Others pull the same boss while this player is outside. It runs past the length of an old kill.
 session(7,"Eclipse",50,5);fire("DAMAGE_METER_COMBAT_SESSION_UPDATED",0,7);advance(1)
-assert(F.history[1].id==7 and not F.history[1].result)
+assert(#F.history==2 and F.history[1].id==3 and not F.results[7] and not F.cache[7])
 
 -- CASE A pull without an announced end does not keep the addon in combat
 setup()
@@ -7788,7 +7821,7 @@ assert(not Subscriptions.COMBAT_LOG_EVENT_UNFILTERED)
 
 -- CASE Enemy damage has an independent denominator and lazily shows contributors once
 setup()
-session(7,"Hyjal",75,5)
+raidSession(7,75,5)
 Enum.DamageMeterType.EnemyDamageTaken=10
 local mob="Creature-0-1-2-3-90001-0001"
 Data[7][10]={totalAmount=1400,combatSources={
@@ -8556,10 +8589,10 @@ local auto=F.sections.Start.frame.checks[2]
 local cmd=SlashCmdList.FOREVERLENS
 assert(auto.title.text:find("仅团本",1,true) and auto.value.text=="当前五人本未记录")
 assert(auto.fix.shown and auto.fix.caption.text=="设置")
-click(auto.fix);assert(F.ui.menu=="settings" and not Logging)
+click(auto.fix);assert(F.ui.view=="settings" and not Logging)
 cmd("log on")
 assert(Chats[#Chats]:find("仅团本 · 当前五人本未记录",1,true) and #LogWrites==0)
-cmd("logs")
+F.open("report");cmd("logs")
 local note=F.ui.desktop
 assert(note.auto.text=="进入团队副本时开始，离开 5 分钟后停止" and note.state.text=="当前五人本未记录")
 LoggingCombat(true);advance(2)
@@ -8573,7 +8606,7 @@ Logging=false;advance(2);cmd("logs")
 assert(note.state.text=="当前五人本未记录" and #LogWrites==2)
 cmd("settings")
 click(F.ui.settings.switches.autoRaid);cmd("log on")
-assert(Chats[#Chats]:find("团队副本和五人副本都没有勾选",1,true) and F.ui.menu=="settings" and #LogWrites==2)
+assert(Chats[#Chats]:find("团队副本和五人副本都没有勾选",1,true) and F.ui.view=="settings" and #LogWrites==2)
 Zone,InstanceID="raid",3052;fire("ZONE_CHANGED_NEW_AREA")
 cmd("settings");click(F.ui.settings.switches.autoParty);cmd("logs")
 assert(note.auto.text=="进入五人副本时开始，离开 5 分钟后停止" and note.state.text=="当前团本未记录" and #LogWrites==2)
@@ -8620,35 +8653,36 @@ local u=F.ui
 click(u.nav.settings)
 local switches=u.settings.switches
 click(switches.guide)
-assert(u.view=="report" and u.menu=="settings" and not u.nav.guide.shown and u.nav.loot.y==155)
+assert(u.settings:IsVisible() and u.view=="settings" and not u.nav.guide.shown and u.nav.loot.y==201)
 click(switches.loot);click(switches.best);click(switches.talents)
 assert(not u.booksLine.shown and not u.buildsLine.shown and not u.nav.talents.shown)
-assert(not F.sections.Start.frame.guide.shown and u.nav.report.shown and u.nav.settings.shown)
+click(u.nav.home)
+assert(not F.pages.home.frame.raids[1].enabled and u.nav.report.shown and u.nav.settings.shown)
 for _,name in ipairs({"guide","loot","bis","talents"}) do
     SlashCmdList.FOREVERLENS(name)
-    assert(u.menu=="settings" and u.view=="report")
+    assert(u.view=="settings" and u.settings:IsVisible())
 end
 click(switches.talents);click(u.nav.settings);click(u.nav.talents)
-assert(u.view=="best" and F.bestMode()=="talents" and u.nav.talents.y==155)
+assert(u.view=="best" and F.bestMode()=="talents" and u.nav.talents.y==201)
 click(u.nav.settings);click(switches.talents)
-assert(u.view=="report" and u.menu=="settings")
+assert(u.settings:IsVisible() and u.view=="settings")
 
--- CASE Hidden loot searches exit before creating a journal or editing the active guide query
+-- CASE Hidden loot opens Settings without loading a journal or replacing the selected boss
 setup()
 local u,cmd=F.ui,SlashCmdList.FOREVERLENS
 cmd("settings");click(u.settings.switches.loot)
 local queries={"loot","loot #19364","loot 雷霆之怒","loot |Hitem:19364|h[Item]|h","loot 1084"}
 for _,query in ipairs(queries) do
     cmd(query)
-    assert(u.menu=="settings" and not u.journal)
+    assert(u.view=="settings" and not u.journal)
 end
 cmd("guide 1084")
 u.journal.search.search:SetText("奥妮克希亚")
-local original=u.book.query
-assert(original~="")
+local original=u.book.boss
+assert(u.book.query~="")
 for _,query in ipairs(queries) do
     cmd(query)
-    assert(u.menu=="settings" and u.view=="guide" and u.book.query==original)
+    assert(u.view=="settings" and not u.journal.shown and u.book.query=="" and u.book.boss==original)
 end
 
 -- CASE Battle report opens only its linked mana record and shows item icons
@@ -8725,7 +8759,7 @@ DisabledAddOns = { ForeverLens_Journal = true, ForeverLens_BiS = true }
 Zone, InstanceID = "raid", 2981
 setup()
 assert(Logging and F.ownLog)
-F.open()
+F.open("report")
 local u = F.ui
 assert(not u.nav.guide.shown and not u.nav.loot.shown and not u.nav.best.shown and not u.nav.talents.shown)
 assert(not u.booksLine.shown and not u.buildsLine.shown and not F.sections.Start.frame.guide.shown)
@@ -8770,7 +8804,7 @@ DisabledAddOns.ForeverLens_BiS=nil
 F.draw()
 assert(u.nav.loot.shown and u.nav.talents.shown and not u.nav.guide.shown and not u.nav.best.shown)
 cmd("bis");cmd("guide 3341")
-assert(calls==0 and u.menu=="settings")
+assert(calls==0 and u.view=="settings")
 cmd("talents");cmd("loot 1084")
 assert(calls==2 and u.view=="loot" and u.book.boss.encounter==1084)
 
@@ -8851,7 +8885,7 @@ setup()
 start("Warden"); advance(.001); finish("Warden",0)
 assert(not F.pending and not F.unlinked)
 Enum.DamageMeterType.EnemyDamageTaken = 10
-session(50,"Boss",60,2)
+raidSession(50,60,2)
 Data[50][10] = {totalAmount=500, combatSources={{name="Boss", sourceCreatureID=10184, totalAmount=500}}}
 Details[50][10] = {["Creature-0-1-1-1-10184-01"] = nil}
 Data[50][10].combatSources[1].sourceGUID = "Creature-0-1-1-1-10184-01"
@@ -8869,7 +8903,7 @@ setup()
 Enum.DamageMeterType.EnemyDamageTaken=10
 local guid="Creature-0-1-1-1-10184-01"
 for i,roster in ipairs({"Test1","Test1-East","Other"}) do
-    session(i,"Boss",60,2)
+    raidSession(i,60,2)
     Data[i][0].combatSources[1].name=roster
     Data[i][10]={totalAmount=500,combatSources={{name="Boss",sourceGUID=guid,sourceCreatureID=10184,totalAmount=500}}}
     Details[i][10]={[guid]={combatSpells={
@@ -8905,10 +8939,10 @@ assert(tabs()==#F.tabs and head.mana.line.shown)
 Combat=true;fire("PLAYER_REGEN_DISABLED");advance(20)
 session(2,"哨兵",20,20)
 Combat=false;fire("PLAYER_REGEN_ENABLED");advance(30)
-assert(F.current.id==2 and F.current.stats and tabs()==#F.tabs and F.ui.view=="mana")
+assert(F.current.id==1 and not F.cache[2] and F.current.stats and tabs()==#F.tabs and F.ui.view=="mana")
 click(F.ui.close)
 Combat=true;fire("PLAYER_REGEN_DISABLED");advance(20)
 session(3,"哨兵",20,20)
 Combat=false;fire("PLAYER_REGEN_ENABLED");advance(30)
 SlashCmdList.FOREVERLENS("mana")
-assert(F.current.id==3 and F.current.stats and tabs()==#F.tabs and F.ui.view=="mana")
+assert(F.current.id==1 and not F.cache[3] and F.current.stats and tabs()==#F.tabs and F.ui.view=="mana")

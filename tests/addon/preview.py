@@ -179,7 +179,7 @@ SCENES = {
     "lab": 'F.open("lab")',
     "settings": 'F.open("Overview"); F.open("settings")',
     "desktop": 'F.open("desktop")',
-    "empty": 'F.leaveDemo(); F.open()',
+    "empty": 'F.leaveDemo(); F.open("report")',
     "glance": ROSTER + """
         F.ui.root:Hide()
         local m = manaSurface()
@@ -371,7 +371,10 @@ SCENES = {
 # These run in a client of their own.
 REPORTS = {
     "wipe": EVENING + 'F.open("Overview")',
+    "recent": 'F.open("home")',
     "evening": 'F.show("evening")',
+    "emptydungeon": 'click(F.pages.evening.frame.filter.items[3])',
+    "raidlist": 'F.showFights(F.zones["2981"])',
     # The card that comes after that pull, with the record of a mage.
     "wipecard": """
         F.ui.root:Hide()
@@ -399,26 +402,71 @@ ForeverLensDB = {pulls=pulls}
 FRESH = {
     "intro": 'Advanced, Newcomer = "0", true; setup(); F.open()',
     "introagain": 'setup(); F.open(); F.pages.intro.open(true)',
-    "again": 'setup(); F.open()',
-    "zone": VISIT + 'setup(); F.open()',
-    "statecombat": 'setup(); start("Test"); F.open()',
-    "statemeter": 'C_DamageMeter.GetAvailableCombatSessions = function() end; setup(); F.open()',
+    "again": 'setup(); F.open("report")',
+    "oneboss": RAID + """
+        setup()
+        local boss = F.encounters[3341]
+        local s = F.sample()
+        local fell = s.stats.Deaths.rows[2]
+        s.duration, fell.time, s.stats.Deaths.rows = 206, 66, {fell}
+        start(boss.name); advance(s.duration); feed(1,boss.name,s,206/104); finish(boss.name,1); advance(8)
+        F.open("evening")
+    """,
+    "partylist": """
+        Zone, InstanceID = "party", 329; setup()
+        local boss = F.encounters[478]
+        local s = F.sample()
+        -- Keep three damage dealers, a tank and a healer. The kill is clean.
+        for _, meta in ipairs(F.metrics) do
+            local rows = s.stats[meta.key].rows
+            for j=#rows,1,-1 do
+                if s.alias[rows[j].person]>5 then table.remove(rows,j) end
+            end
+        end
+        for _, row in ipairs(s.stats.Deaths.rows) do
+            for _, hit in ipairs(row.entries) do hit.by, hit.melee = boss.name, true end
+        end
+        s.stats.EnemyDamageTaken.rows = {}
+        for i, seconds in ipairs({104,78}) do
+            WallClock, s.duration = i==1 and "21:39" or "21:42", seconds
+            if i==2 then s.stats.Deaths.rows = {} end
+            Combat=true; fire("PLAYER_REGEN_DISABLED"); fire("ENCOUNTER_START",478,boss.name,1,5)
+            advance(seconds); feed(i,boss.name,s,seconds/104); fire("ENCOUNTER_END",478,boss.name,1,5,i-1)
+            Combat=false; fire("PLAYER_REGEN_ENABLED"); advance(8)
+        end
+        F.open("evening")
+    """,
+    "spirits": 'setup(); SlashCmdList.FOREVERLENS("spirits"); local p=F.pages.spirits.frame; p.input:SetText(spiritExample()); click(p.load)',
+    "spiritmeter": """
+setup()
+session(8,"荒野之王",100,10)
+F.results[8]={encounter=3349,result="kill",size=10}
+for i=1,6 do Details[8][7]["A"..i].combatSpells={{spellID=1269508,totalAmount=(11-i)*1000}} end
+F.refresh(true); F.open("Overview"); click(F.ui.report.spirits)
+""",
+    "home": 'setup(); F.open("home")',
+    "homelast": 'setup(); F.open("home"); for i=1,4 do click(F.pages.home.frame.next) end',
+    "listempty": 'for i=1,30 do session(i, "Unknown", 23, 2) end; setup(); F.open("evening")',
+    "homezone": RAID + 'setup(); F.open("home")',
+    "zone": VISIT + 'setup(); F.open("report")',
+    "statecombat": 'setup(); start("Test"); F.open("report")',
+    "statemeter": 'C_DamageMeter.GetAvailableCombatSessions = function() end; setup(); F.open("report")',
     "stateunmatched": """
         setup()
         local boss = F.encounters[3341]
         start(boss.name); advance(104)
         session(1, "Unknown", 41, 20); session(2, "Unknown", 38, 20)
         finish(boss.name, 0); advance(12)
-        F.open()
+        F.open("report")
     """,
-    "stateraids": 'ForeverLensDB = {autoParty=false}; setup(); F.open()',
-    "staterecording": RAID + 'setup(); F.open()',
-    "stateadvanced": 'Advanced = "0"\n' + RAID + 'setup(); F.open()',
-    "statepositions": 'Logging, LogFormat = true, "0"; setup(); F.open()',
-    "stateoff": 'ForeverLensDB = {auto=false}; setup(); F.open()',
-    "statekind": 'ForeverLensDB = {autoParty=false}; Zone, InstanceID = "party", 36; setup(); F.open()',
-    "statepaused": RAID + 'setup(); Logging = false; advance(2); SlashCmdList.FOREVERLENS("status"); F.open()',
-    "statepvp": 'Zone, InstanceID = "pvp", 489; setup(); F.open()',
+    "stateraids": 'ForeverLensDB = {autoParty=false}; setup(); F.open("report")',
+    "staterecording": RAID + 'setup(); F.open("report")',
+    "stateadvanced": 'Advanced = "0"\n' + RAID + 'setup(); F.open("report")',
+    "statepositions": 'Logging, LogFormat = true, "0"; setup(); F.open("report")',
+    "stateoff": 'ForeverLensDB = {auto=false}; setup(); F.open("report")',
+    "statekind": 'ForeverLensDB = {autoParty=false}; Zone, InstanceID = "party", 36; setup(); F.open("report")',
+    "statepaused": RAID + 'setup(); Logging = false; advance(2); SlashCmdList.FOREVERLENS("status"); F.open("report")',
+    "statepvp": 'Zone, InstanceID = "pvp", 489; setup(); F.open("report")',
     "linkbox": 'setup(); F.open(); F.copy.show(F.links[1].key)',
     "linkboxmac": 'function IsMacClient() return true end; setup(); F.open(); F.copy.show("releases")',
     "logbox": 'setup(); F.open(); F.toggleMenu("desktop")',
@@ -480,26 +528,39 @@ def show(g, name, scene):
 
 
 def main():
+    wanted = set(filter(None, os.getenv("FL_PREVIEW_SCENES", "").split(",")))
     codes = os.getenv("FL_PREVIEW_LOCALES", "zhCN,enUS").split(",")
     widths = json.loads(os.getenv("FL_PREVIEW_WIDTHS", "{}"))
     for lang in codes:
         tag = {"zhCN": "zh", "enUS": "en"}.get(lang, lang)
         for theme in ("dark", "light"):
+            prefix = tag + "-" + theme
+            def selected(scene):
+                return not wanted or prefix + "-" + scene in wanted
             for scenes in (SCENES, REPORTS):
+                # Actions in each series share a window, so run the setup through the last requested scene.
+                names = [scene for scene in scenes if selected(scene)]
+                if not names:
+                    continue
                 lua = client(lang, widths)
                 lua.execute(CLIENT)
                 g = lua.globals()
                 g.F.db.light = theme == "light"
                 for scene, action in scenes.items():
                     lua.execute(action)
-                    show(g, tag + "-" + theme, scene)
+                    if selected(scene):
+                        show(g, prefix, scene)
+                    if scene == names[-1]:
+                        break
             for scene, action in FRESH.items():
+                if not selected(scene):
+                    continue
                 lua = client(lang, widths)
                 g = lua.globals()
                 lua.execute(MAGE + action)
                 g.F.db.light = theme == "light"
                 g.F.draw()
-                show(g, tag + "-" + theme, scene)
+                show(g, prefix, scene)
 
 
 if __name__ == '__main__':

@@ -310,8 +310,7 @@ function listed()
     end
     for _,b in ipairs(v.small) do
         if b.shown then
-            local line=b.line.heading and "["..b.name.text.."]" or b.line.fold and ">"..b.line.fold
-                or (b.enabled and "" or "!")..b.name.text.." "..b.length.text.." "..b.clock.text
+            local line="["..b.name.text.."]"
             rows[#rows+1]={b.y,line}
         end
     end
@@ -325,7 +324,6 @@ function entry(index)
     for _,b in ipairs(v.bosses) do
         for _,m in ipairs(b.shown and b.blocks or {}) do if m.shown and m.fight.index==index then return m end end
     end
-    for _,b in ipairs(v.small) do if b.shown and b.line.index==index then return b end end
     for _,b in ipairs(v.rows) do if b.shown and b.fight.index==index then return b end end
 end
 -- Opens it as a player does. An attempt is shown by the first click and opened by the next one.
@@ -400,6 +398,45 @@ function setup()
     fire("PLAYER_LOGIN")
     fire("PLAYER_ENTERING_WORLD")
     advance(7)
+end
+-- Only arrival tests install the optional group API.
+function formRaid(mode, inside)
+    local m={locations={"City",inside or "City","Road"},names={"First","Else-Realm","Third"},
+        mine=3, posts={}, active=true, checks=0}
+    IsInRaid=function() return m.active end
+    GetNumGroupMembers=function() return #m.names end
+    UnitIsUnit=function(unit,who) assert(who=="player");return unit=="raid"..m.mine end
+    GetRaidRosterInfo=function(i)
+        assert(not Combat and not Restriction)
+        m.checks=m.checks+1
+        return m.names[i],0,1,60,"Mage","MAGE",m.locations[i],true
+    end
+    C_ChatInfo.SendChatMessage=function(line,channel)
+        assert(F.db.arrival=="raid" and channel=="RAID" and not Combat and not F.db.hideNames)
+        m.posts[#m.posts+1]=line
+    end
+    function m.update(i,zone)
+        m.locations[i]=zone
+        fire("GROUP_ROSTER_UPDATE")
+        advance(.2)
+    end
+    ForeverLensDB={arrival=mode}
+    setup()
+    return m
+end
+-- Fictional players shared by the decoder tests, offline previews and layout checks.
+function spiritExample()
+    local names = GetLocale()=="zhCN" and "P,星落;P,海棠;P,云岫;P,晚风;P,秋水;P,青岚;"
+        or "P,Star;P,Blaze;P,Fern;P,Leaf;P,Amber;P,Storm;"
+    return "FLW1,3349,20:16:38,238,34,8,6;"..names..
+        "B,1,22100,1,1,1,0;H,1,1389,0;"..
+        "B,6,56200,3,1,4,1;H,2,2901,0;H,4,2365,1;H,5,1204,0;H,3,989,0;"..
+        "B,12,98200,0,0,0,2;"..
+        "B,18,139000,6,1,2,1;H,6,2408,0;H,3,1329,0;"..
+        "B,21,150700,2,0,1,0;H,2,1845,0;"..
+        "B,22,151300,4,1,1,0;H,4,1031,0;"..
+        "B,26,201000,5,1,1,0;H,1,2405,0;"..
+        "B,31,223400,1,1,2,0;H,1,2412,0;H,3,1308,0;END"
 end
 function session(sid,name,duration,size)
     Sessions[#Sessions+1]={sessionID=sid,name=(Pulled[name] and "(!) " or "")..name,durationSeconds=duration}
@@ -493,7 +530,14 @@ function leave(...)
         end
     end
 end
+-- Named encounter helpers simulate a raid pull. World/PvP tests drive the
+-- raw events directly, so the observed zone is always explicit there.
+function raidSession(sid,duration,size)
+    Zone,InstanceID="raid",2981
+    session(sid,F.encounters[3341].name,duration,size)
+end
 function start(name)
+    if Zone=="none" and InstanceID==0 then Zone,InstanceID="raid",2981 end
     Combat=true
     fire("PLAYER_REGEN_DISABLED")
     fire("ENCOUNTER_START",3341,name,242,20)

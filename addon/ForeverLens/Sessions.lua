@@ -16,6 +16,10 @@ local waiting = 0
 -- The segments and lengths from when the interface was loaded. In the middle of
 -- a fight only the running segment still grows.
 local listed = {}
+-- The meter is a mixed list of up to 30 segments. Keep its IDs for matching
+-- late results, but never read player rows merely because a segment exists.
+-- A segment first seen after login keeps its original scope across zone changes.
+local origins = {}
 function F.markSegments()
     listed = {}
     for _, item in ipairs(F.segments() or {}) do listed[item.id] = item.duration end
@@ -37,7 +41,7 @@ local function shelve(ids)
             snap.id, snap.dirty = id, nil
             F.cache[id], F.seen[id] = snap, F.seen[sid]
             table.insert(shelf, 1, {id=id, from=sid, name=snap.name, result=snap.result, encounter=snap.encounter, pull=snap.pull,
-                size=snap.size, duration=snap.duration, boss=true})
+                size=snap.size, duration=snap.duration, boss=true, map=snap.map, kind=snap.kind})
             if F.selected == sid then F.selected = id end
             if demoReturn and demoReturn.id == sid then demoReturn.id = id end
             local last = shelf[room+1]
@@ -70,7 +74,8 @@ local function settle(item, p)
     -- The end of this pull was seen, so its time is known.
     F.seen[item.id] = p.at or F.seen[item.id]
     local record = {id=item.id, name=item.name, length=item.duration, result=p.result,
-        encounter=p.encounter, size=p.size, at=F.seen[item.id], when=F.number(F.call(time)), pull=p.pull}
+        encounter=p.encounter, size=p.size, at=F.seen[item.id], when=F.number(F.call(time)), pull=p.pull,
+        map=p.map, kind=p.kind}
     local list = F.db.fights
     for i = #list, 1, -1 do
         if list[i].id == item.id then table.remove(list, i) end
@@ -118,7 +123,7 @@ function F.resetSessions()
     F.cache, F.seen, F.kept, F.known, F.results = cache, seen, {}, {}, {}
     local p = F.pending
     F.pending, F.demo, F.hint, F.unlinked, F.fight = nil, nil, nil, nil, nil
-    waiting, listed = 0, {}
+    waiting, listed, origins = 0, {}, {}
     -- A pull that just ended loses its numbers. Its result is still to be told.
     if p and not p.announced then F.pending, p.before, p.segment = p, nil, nil end
     -- The numbers start again. A saved result whose segment is gone would find a different
@@ -171,7 +176,19 @@ local function claim(p)
         end
     end
 end
+-- A world boss, a scenario and PvP can all send encounter events too. If the
+-- zone APIs are still settling, only an encounter in the PvE catalogue suffices.
+local ignored
+local function scope(id)
+    local inside, kind, map = F.zone()
+    if inside then return kind, map end
+    local boss = inside == nil and F.encounters[id]
+    if boss then return boss.zone.raid and "raid" or "party", tonumber(boss.zone.key:match("^%d+")) end
+end
 function F.startEncounter(id, name, _, size)
+    local kind, map = scope(F.number(id))
+    ignored = not kind and F.number(id) or nil
+    if not kind then return end
     local before, late = nil, waiting
     if F.baseline then
         before = {}
@@ -191,7 +208,7 @@ function F.startEncounter(id, name, _, size)
     end
     F.encounter = {
         encounter = F.number(id), name = F.text(name) or T("首领", "Boss"),
-        size = F.number(size), started = GetTime(), before = before, late = math.max(0, late),
+        size = F.number(size), started = GetTime(), before = before, late = math.max(0, late), kind=kind, map=map,
     }
     F.pending, F.unlinked = nil, nil
     F.personalMana.begin(F.encounter)
@@ -203,15 +220,20 @@ function F.endEncounter(id, name, _, size, success)
     local old = F.encounter
     F.encounter = nil
     id, success = F.number(id), F.number(success)
-    if not id or (success ~= 0 and success ~= 1) then F.personalMana.cancel(); return end
+    local skip = ignored and id == ignored
+    ignored = nil
+    if skip or not id or (success ~= 0 and success ~= 1) then F.personalMana.cancel(); return end
     local paired = old and old.encounter == id
+    local kind, map
+    if paired then kind, map = old.kind, old.map else kind, map = scope(id) end
+    if not kind then F.personalMana.cancel(); return end
     local p = {
         encounter = id, name = F.text(name) or (paired and old.name) or T("首领", "Boss"),
         result = success == 1 and "kill" or "wipe", size = F.number(size) or (paired and old.size),
         duration = paired and math.max(0,GetTime()-old.started) or nil,
         length = paired and old.emptied and GetTime()-old.emptied or nil,
         before = paired and old.before or nil, late = paired and old.late or 0,
-        finished = GetTime(), at = F.text(F.call(date, "%H:%M")),
+        finished = GetTime(), at = F.text(F.call(date, "%H:%M")), kind=kind, map=map,
     }
     p.pull = F.pulls.add(p).n
     p.segment = claim(p)
@@ -271,7 +293,7 @@ local function preview(p, list)
     local found
     for _,s in ipairs(list) do
         local boss = F.bossFor(s)
-        if not older(s, p) and not s.result and not F.results[s.id] and s.duration and s.duration>0
+        if live(s) and not older(s, p) and not s.result and not F.results[s.id] and s.duration and s.duration>0
             and (not boss or boss.encounter==p.encounter)
             and math.abs(s.duration-(p.length or p.duration))<=math.max(3,p.duration*.03) then
             if found then return end
@@ -373,29 +395,35 @@ function F.readListed()
     C_Timer.After(1, step)
 end
 function F.showDemo()
-    if not F.demo and F.current then
-        demoReturn={id=F.current.id,tab=F.tab,focus=F.ui.focus,detail=F.ui.offsetR}
+    if not F.demo then
+        local view = F.ui.root and F.ui.root:IsShown() and F.ui.view or "home"
+        if view == "intro" then view = "home" end
+        demoReturn={id=F.current and F.current.id,tab=F.tab,focus=F.ui.focus,detail=F.ui.offsetR,view=view}
     end
     F.demo, F.index, F.selected, F.current, F.tab = true, nil, nil, F.sample(), "Overview"
     F.resetPages()
-    F.open()
+    F.open("Overview")
 end
-function F.leaveDemo()
+function F.leaveDemo(view)
+    if not F.demo then return end
     local bookmark=demoReturn
     demoReturn=nil
     F.demo, F.current, F.selected, F.index = nil, nil, nil, nil
     F.tab = "Overview"
     F.resetPages()
+    view = view or bookmark and bookmark.view or "home"
+    F.ui.view = view
+    local defer = view ~= "report" and view ~= "mana" or F.locked()
     if bookmark and bookmark.id then
         for i,item in ipairs(F.history) do
             if item.id==bookmark.id then
-                F.select(i,bookmark.tab,bookmark)
-                if F.current then return end
+                selectSession(i,bookmark.tab,bookmark,defer)
+                if F.current then F.draw(); return end
                 break
             end
         end
     end
-    F.select(1)
+    selectSession(1, nil, nil, defer)
     F.draw()
 end
 -- Whether a fight began after this player's last one, so that he had no part in it.
@@ -414,6 +442,38 @@ local function listing()
     end
     return table.concat(parts, " ")
 end
+-- A linked encounter is authoritative, even when the meter used a generic
+-- title. With no result, use a unique catalogue name, or the client's boss
+-- marker on a segment observed inside a dungeon or raid. Never infer a zone
+-- for an unidentified segment that was already present at login.
+local function include(item, result)
+    if result then
+        local kind = F.instanceKind(result)
+        if not kind and result.pull then
+            local r = F.pulls.find(result.pull)
+            if r and r.encounter == result.encounter then
+                kind, result.map = F.instanceKind(r), r.map
+            end
+        end
+        if not kind then return false end
+        item.encounter, item.result, item.size, item.pull = result.encounter, result.result, result.size, result.pull
+        item.map, item.kind = result.map, kind
+        result.length = item.duration or result.length
+    else
+        local origin = origins[item.id]
+        if origin == false then return false end
+        local boss = F.bossFor(item)
+        if not boss and not (item.boss and origin and not F.unnamed(item.name)) then return false end
+        item.encounter = boss and boss.encounter
+        item.kind = boss and (boss.zone.raid and "raid" or "party") or origin.kind
+        item.map = origin and origin.map or nil
+    end
+    -- A unique name is enough to browse. Only a marked encounter or
+    -- linked result warrants background detail reads and a retained copy.
+    item.boss = item.boss or result and true
+    return true
+end
+
 -- "event" is a refresh that the meter asked for. It asks with every blow of others who fight on, so
 -- a fight that is over is read for it every third second. Returns true when that is still to come.
 function F.refresh(force, fromTimer, event)
@@ -438,16 +498,19 @@ function F.refresh(force, fromTimer, event)
         unshelve(available)
         keepListed(available)
         local ids = {}
+        local inside, kind, map = F.zone()
         -- The meter has no wall clock. A segment that appears while we are
         -- watching gets the time it was first seen; older ones stay undated.
         local clock = F.baseline and F.text(F.call(date, "%H:%M"))
         for _, item in ipairs(available) do
             ids[item.id] = true
-            if clock and not F.known[item.id] and not F.seen[item.id] then F.seen[item.id] = clock end
+            if F.baseline and not F.known[item.id] and not listed[item.id] and inside ~= nil then
+                origins[item.id] = inside and {kind=kind, map=map} or false
+            end
         end
         shelve(ids)
+        for sid in pairs(origins) do if not ids[sid] then origins[sid] = nil end end
         for sid in pairs(F.seen) do if type(sid)=="number" and not ids[sid] then F.seen[sid] = nil end end
-        F.known, F.baseline = ids, true
         for sid in pairs(F.kept) do if not ids[sid] then F.kept[sid] = nil end end
         for sid in pairs(F.results) do if not ids[sid] then F.results[sid] = nil end end
         if p then
@@ -465,17 +528,12 @@ function F.refresh(force, fromTimer, event)
         local nextList = {}
         for _, item in ipairs(available) do
             local result = F.results[item.id] or recall(item)
-            if result then
-                item.encounter, item.result, item.size, item.pull = result.encounter, result.result, result.size, result.pull
-                -- The length is final only after combat.
-                result.length = item.duration or result.length
-            elseif item.boss then
-                -- Without a result the name alone still finds the advice for this boss.
-                local boss = F.bossFor(item)
-                item.encounter = boss and boss.encounter
+            if #nextList < 30 and include(item, result) then
+                if clock and not F.known[item.id] and not F.seen[item.id] then F.seen[item.id] = clock end
+                nextList[#nextList+1] = item
             end
-            if #nextList < 30 then nextList[#nextList+1] = item end
         end
+        F.known, F.baseline = ids, true
         for _, item in ipairs(shelf) do nextList[#nextList+1] = item end
         F.history = nextList
         -- Read a finished boss fight in full although nothing shows it yet, and
@@ -496,7 +554,7 @@ function F.refresh(force, fromTimer, event)
             F.unlinked = nil
         elseif p then
             F.unlinked = {name=p.name, result=p.result, duration=p.duration, encounter=p.encounter,
-                size=p.size, pull=p.pull, retry=p, candidate=preview(p,available)}
+                size=p.size, pull=p.pull, kind=p.kind, map=p.map, retry=p, candidate=preview(p,nextList)}
         elseif F.unlinked and F.history[1] and not F.unlinked.beforeID then
             F.unlinked.beforeID = F.history[1].id
         end
@@ -513,7 +571,7 @@ function F.refresh(force, fromTimer, event)
                     -- title instead of leaving the member list empty.
                     local snap=s.candidate and F.snapshot(s.candidate)
                     if F.hasMeterRows(snap) then s.preview=snap
-                    else s.preview=F.peekCurrent(attempt) end
+                    elseif #available == 0 then s.preview=F.peekCurrent(attempt) end
                 end
                 table.insert(F.history, 1, F.unlinked)
             else
@@ -521,10 +579,11 @@ function F.refresh(force, fromTimer, event)
             end
         end
         local target = 1
-        -- Others may hit something while this player reads, loots or runs back. Their fight is
-        -- listed, but it does not take the place of the report or the card on screen.
+        -- A newer trash segment helps us tell that a boss fight is over. It
+        -- must never change which report is selected or become a page itself.
         local top = available[1]
-        local hold = top and F.selected and F.selected ~= top.id and others(top)
+        local first = nextList[1]
+        local hold = first and live(first) and F.selected and F.selected ~= first.id and others(first)
         local preserve = not p and F.index and (hold or F.index > 1 and not F.held) and F.selected
         F.held = hold and (F.held or F.index == 1) or nil
         for i, item in ipairs(F.history) do
@@ -541,7 +600,7 @@ function F.refresh(force, fromTimer, event)
                     and F.current.stats and not F.current.dirty
                 -- A fight with a newer one behind it is over. Once its late rows are in, the others'
                 -- next fight is no reason to read it again, with one recap for every death.
-                local done = known and item.id ~= top.id and ((top.duration or 0) > 12 or available[2].id ~= item.id)
+                local done = known and item.id ~= top.id and ((top.duration or 0) > 12 or not available[2] or available[2].id ~= item.id)
                 if fresh and fresh.id==item.id then
                     if not changed then F.current = fresh end
                 elseif done then
@@ -570,7 +629,7 @@ function F.refresh(force, fromTimer, event)
         end
     elseif p then
         demoReturn=nil
-        F.unlinked = {name=p.name, result=p.result, duration=p.duration, encounter=p.encounter, size=p.size, pull=p.pull, retry=p}
+        F.unlinked = {name=p.name, result=p.result, duration=p.duration, encounter=p.encounter, size=p.size, pull=p.pull, kind=p.kind, map=p.map, retry=p}
         -- What was read before needs no meter. It stays in the list.
         local list = {F.unlinked}
         for _, item in ipairs(F.history) do

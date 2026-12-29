@@ -2,6 +2,10 @@
 
 The MIT license covers the project's code, original illustrations and original writing. It does not grant rights to third-party works, names, game data or trademarks. This independent fan project is unaffiliated with Blizzard Entertainment, Warcraft Logs and the sites cited in the journal. The repository and Full Art builds include game imagery and synthetic screenshots. World of Warcraft, Warcraft and the associated artwork and marks belong to Blizzard Entertainment, Inc. Other artwork and data belong to their respective rights holders. This project's MIT license does not relicense those materials. Consult the sources below before reusing them.
 
+## Identity and navigation · 标志与导航
+
+The frameless gold ribbon in `desktop/mark.svg` uses a blue lens in both themes. The original blue glass badge in `desktop/emblem.png` was made with generative image assistance for ForeverLens. It supplies the launchers, minimap and store icons. Navigation glyphs use [Lucide](https://lucide.dev/), with its license in the [addon notice](../addon/ForeverLens/NOTICE). The [NGA site icon](https://bbs.nga.cn/favicon.ico) and [GitHub Invertocat](https://brand.github.com/foundations/logo) identify their respective copyable links. Their owners retain their rights. These marks do not imply sponsorship.
+
 ## Addon and regional names · 插件与地区名称
 
 The addon ZIP and the copy inside the desktop app are the same files, LICENSE and NOTICE included. The offline previews are rendered using the extracted addon, demo data and the matching item and spell icons. The desktop installer, source archive, offline report and author materials are separate artifacts.

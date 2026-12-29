@@ -98,12 +98,13 @@ test('当前暂存的文件通得过发布检查', (t) => {
 
 test('正式发布不能留下测试版的下载链接、标记和未发布条目，没打标签的测试版可以', (t) => {
   if (!existsSync('.git')) return t.skip('No Git checkout')
-  const { version, addonVersion } = JSON.parse(readFileSync('package.json', 'utf8'))
   const repo = repository(t)
   repo.copy()
-  // Whatever state the documents are in, these copies are fit for a release.
+  // Build the fixture from one snapshot. An edited README can refer to a
+  // screenshot that has not joined the staged release yet.
+  const { version, addonVersion } = JSON.parse(repo.git('show', ':package.json'))
   const ready = (file) =>
-    readFileSync(file, 'utf8')
+    repo.git('show', ':' + file)
       .replace(/releases\/(\w+)\/v\d+\.\d+\.\d+/g, 'releases/$1/v' + version)
       .replace(/ForeverLens-(\w+)-\d+\.\d+\.\d+/g, (_, kind) =>
         'ForeverLens-' + kind + '-' + (kind === 'Addon' ? addonVersion : version))

@@ -1,6 +1,6 @@
-# ForeverLens 无限战纪 1.5.3 上架文案
+# ForeverLens 无限战纪 1.6.0 上架文案
 
-以下文案对应正式发布包 `ForeverLens-Addon-1.5.3.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
+以下文案对应正式发布包 `ForeverLens-Addon-1.6.0.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
 
 ## English
 
@@ -17,10 +17,12 @@ Auto combat logging, post-fight reports, death recaps, boss guides, loot drop ra
 ForeverLens is a free, standalone addon built for World of Warcraft: Forever (1.60.1).
 
 After a pull
-- Fight reports (/fl): damage, healing, damage taken, interrupts, dispels and deaths for every pull. A wipe opens with when people started to die, what killed them and what to do about it. A kill opens with the rankings. Groups of up to six get one table with every number.
+- Home (/fl home) opens your latest boss report and the instance directory. Use the gold icon at the top left to return.
+- Fight reports (/fl review) cover dungeon and raid bosses. A wipe opens with the first deaths and advice on what to do about them. A kill opens with the rankings. Groups of up to six get one table.
 - Death recaps: who dropped first, the last hits with the health left before each, and the healing in between.
 - Glance card: the result and the first deaths beside your screen after a boss. After a wipe it stays until you close it or pull again.
-- Fight list (/fl home): every boss of the evening with all attempts side by side, still there after a /reload.
+- Boss fights (/fl fights) groups attempts by boss. Filter by raid, dungeon or wipe. Separate trash fights are skipped. You can still review adds in the boss report.
+- Wild Spirits (/fl spirits) shows the final fixate and actual players hit for each detonation imported from the desktop or offline viewer. A Wild King report also shows the in-game damage breakdown without an import.
 - My mana (/fl mana): your own potions, runes, set procs and buffs per boss fight. Where the client lets addons read mana, you also see the curve, the lowest point and how much came back.
 - Enemies (/fl enemies): switch between Team → Enemies and Enemies → Team to check who hit a boss or add and who took its damage, by player or ability. Import an exact spawn from the desktop app via /fl enemies import.
 - Team import (/fl mana team): paste one fight from the desktop app or the offline viewer to compare the group's mana gains in game.
@@ -33,25 +35,28 @@ Before you pull
 
 In the background
 - Choose automatic logging separately for raids and dungeons. Both default to on. The addon waits five minutes after ordinary exits and skips battlegrounds and arenas. Advanced Combat Logging changes only when you toggle it.
+- Full-page settings (/fl settings) include first raid arrival alerts. Only you see the alert by default. Choose Raid for an automatic raid chat line with the entrant and raid name, or Off to stop monitoring. Hiding names keeps the alert private.
 - Remembers the boss pulls of the last three weeks per character: boss, result, length and when people started to die. No player names.
 
 Good to know
-- Fight lists and the journal match bosses and mobs to 3D portraits. Click any boss portrait in Guide or Loot to open a larger interactive 3D view (drag to rotate, scroll to zoom, right-click to reset), or switch to 2D icons in settings.
+- Boss fights and the journal show 3D portraits. Click any boss portrait in Guide or Loot to open a larger interactive 3D view (drag to rotate, scroll to zoom, right-click to reset), or switch to 2D icons in settings.
 - Supports light/dark themes, 70%–135% window scaling, name hiding, and optional minimap icon.
 - Follows your game locale across 10 languages: English, Chinese (Simplified & Traditional), German, French, Spanish, Portuguese, Russian, and Korean.
 - Zero required libraries. No account, no network calls, and no player scoring.
-- A first look around: the introduction shows what happens after a pull, checks the three switches the report needs and says where the optional desktop app is.
+- The introduction includes a sample glance card and a link to the optional desktop app.
 
 Type /fl demo outside combat to explore with built-in sample data.
 
 ### Changelog
 
-ForeverLens 1.5.3
-- Polished Chinese UI labels, tooltips, and import prompts across Enemies (/fl enemies and /fl enemies import) and My mana.
-- Includes all 1.5.2 updates: bidirectional Enemies breakdown (Team → Enemies and Enemies → Team by player or ability, spawn splitting when distinguished by the game meter, and desktop import via /fl enemies import), broader My mana recognition (sets, trinkets, class effects, consumables, separate opening-gear MP5), fixed Lily Root mana range (900–1,500), and capped buff windows when an end event is missing.
+ForeverLens 1.6.0
+- Home and boss attempts. Open the addon to find your last report or browse raid and dungeon guides. Trash packs no longer appear as separate reports.
+- The Wild King. Check detonation damage in game and import each spirit's final fixate and players hit with /fl spirits. The transfer is anonymous by default.
+- First raid arrival notices are private by default. Choose Raid or Off on the new full-page Settings screen.
+- A new metal and blue glass icon, a matching lens on the gold ribbon and shared navigation symbols. Both themes retain the familiar purple controls.
 - Update all three addon folders together.
 
-Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.5.3.zip, already tagged for patch 1.60.2 (Interface 16002). The ZIP now includes the core ForeverLens folder plus two native LoadOnDemand sub-addons (ForeverLens_Journal for guides & loot, and ForeverLens_BiS for 3D BiS & talents), all enabled by default. They load only when you open their pages. If you never want them, untick them in WoW's AddOns list. Replace your old ForeverLens folder and keep your WTF settings intact.
+Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.6.0.zip, already tagged for patch 1.60.2 (Interface 16002). The ZIP now includes the core ForeverLens folder plus two native LoadOnDemand sub-addons (ForeverLens_Journal for guides & loot, and ForeverLens_BiS for 3D BiS & talents), all enabled by default. They load only when you open their pages. If you never want them, untick them in WoW's AddOns list. Replace your old ForeverLens folder and keep your WTF settings intact.
 
 New since 1.0.0
 - Redesigned UI and reports: cleaner sidebar navigation, lead-with-what-mattered overview, compact single-table view for 5-man groups, missed key interrupt flags, detailed pre-death hit/heal bars, and fight results that survive /reload.
@@ -102,10 +107,12 @@ ForeverLens 无限战纪 - 战斗日志复盘工具
 ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造的免费独立插件，不装桌面端也能直接用。
 
 打完首领
-- 战报（/fl）：伤害、治疗、承伤、打断、驱散、阵亡都在一页。未击杀时先看什么时候开始减员、死于哪个技能、该怎么处理；击杀时先看排名。六人以内的小队换成一张总表。
+- 首页（/fl home）可以打开最近一次首领战报，或从副本封面进攻略和历次尝试。左上角的金色标志随时带你回首页。
+- 战报（/fl review）汇总五人本和团本首领战的伤害、治疗、承伤、打断、驱散和阵亡。未击杀时先看减员和处理建议，击杀时先看排名。六人以内的小队使用一张总表。
 - 阵亡经过：谁先倒、最后几下各打掉多少、受击前还剩多少血、期间被治疗了多少。
 - 战后速览卡：首领战结束后在屏幕右侧弹出结果和最先阵亡的人。未击杀时一直留着，直到关掉或下一次开怪。
-- 战斗列表（/fl home）：今晚每个首领的所有尝试并排放在一起，/reload 后还在。
+- 首领战记录（/fl fights）按首领整理每次尝试，支持按团本、五人本和未击杀筛选。单独的小怪战斗会跳过，首领战内的召唤物和小怪仍能在敌人明细里查看。
+- 荒野之王战报可以直接查看引爆伤害。要查每只荒野之灵引爆前最后追谁、炸到哪些人，在桌面端或离线网页的「机制复盘」里点「复制到插件」，脱战后输入 /fl spirits 粘贴。默认匿名。
 - 我的回蓝（/fl mana）：每场首领战自动记录自己的药水、符文、套装触发和增益；客户端允许读取蓝量时，还能看蓝量曲线、最低蓝量和法力回升总计。
 - 敌人明细（/fl enemies）：在「团队 → 敌人」和「敌人 → 团队」间一键切换，查清谁转火了首领或小怪、哪只怪在打人以及对应技能；也可用 /fl enemies import 导入桌面端选中的单只怪物双向明细。
 - 团队导入（/fl mana team）：粘贴桌面端或离线网页的单场回蓝汇总，在游戏里对比全队的有效回蓝和溢出。
@@ -120,23 +127,27 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 - 团本和五人本可分别选择是否自动记录，默认都开。普通出本后保留 5 分钟。战场、竞技场不自动记录，不会误关玩家或其他插件开的日志。
 - 按角色保存最近三周的首领战：首领、胜负、时长、开始减员的时间，不存任何角色姓名。
 
+- 整页设置（/fl settings）可选首位进团本的提示方式。默认仅自己可见，选「团队」会自动发一条进本者和副本名到团队频道，选「关闭」停止监测。隐藏姓名时仅在本地提示。
+
 其他特性
-- 战斗列表和图鉴自动匹配 3D 首领与小怪头像；在攻略或掉落页点首领头像可放大旋转、缩放查看（右键复位），喜欢静态图标可在设置里切回 2D。
+- 首领战记录和图鉴自动匹配 3D 头像。在攻略或掉落页点首领头像可放大旋转、缩放查看（右键复位），喜欢静态图标可在设置里切回 2D。
 - 支持深浅主题、70%–135% 窗口缩放、隐藏队员姓名与小地图按钮开关。
 - 跟随游戏语言，支持简中、繁中、英、德、法、西、葡、俄、韩共 10 个客户端地区。
-- 首次打开有使用介绍：打完一场会看到什么、战报需要的三个开关是否就绪、可选的桌面端去哪里拿。
+- 首次打开有使用介绍，可查看示例速览卡、日志设置和桌面端下载入口。
 - 零前置库依赖，不联网，不给玩家打分。
 
 脱战后输入 /fl demo 即可用内置示例战报先体验一圈。
 
 ### 版本更新
 
-无限战纪 1.5.3
-- 全面润色敌人明细与桌面导入页的中文按钮、提示与引导文案，更贴合魔兽玩家日常习惯；统计口径与核心功能和 1.5.2 一致。
-- 同步包含 1.5.2 全部特性：敌人明细双向查看（/fl enemies，支持成员/技能拆看、逐只查看及 /fl enemies import 桌面导入）、「我的回蓝」补充更多套装/饰品/职业效果与消耗品识别（开战装备 5 回与战中实见触发分列）、修正百合根回蓝区间（900–1,500）及缺结束事件的增益时段限制。
-- 升级时请将三个插件目录一并覆盖；如需逐笔核对全部七个用蓝职业的有效回蓝和溢出，把战斗日志拖进配套桌面端或离线网页即可。
+无限战纪 1.6.0
+- 新首页能直接回到最近一场首领战，或按副本查看攻略。战斗列表聚焦五人本和团本，独立小怪不再占据列表。
+- 荒野之王新增「荒野之灵」明细，可查引爆承伤，用 /fl spirits 从桌面端导入每次引爆的最后凝视目标和实际受伤成员。
+- 首位进团本默认仅自己可见，可在整页设置中切换为团队通报或关闭。
+- 应用与小地图使用金属蓝镜片图标，窗口内沿用金色飘带，镜片改蓝。导航图形与桌面端统一，界面沿用紫色强调。
+- 升级时请一起更新三个插件目录，保留 WTF 中的个人设置。
 
-从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.5.3.zip，并提前标注兼容下个补丁 1.60.2（16002）。压缩包现包含主插件 ForeverLens 及两个 WoW 原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal（首领攻略与掉落图鉴）、ForeverLens_BiS（3D BiS 试穿与推荐天赋），默认全部启用；两个子插件打开对应页面时才加载，用不到就在插件列表取消勾选。退游戏后解压覆盖原 ForeverLens 文件夹即可，WTF 设置完全保留。
+从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.6.0.zip，并提前标注兼容下个补丁 1.60.2（16002）。压缩包现包含主插件 ForeverLens 及两个 WoW 原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal（首领攻略与掉落图鉴）、ForeverLens_BiS（3D BiS 试穿与推荐天赋），默认全部启用；两个子插件打开对应页面时才加载，用不到就在插件列表取消勾选。退游戏后解压覆盖原 ForeverLens 文件夹即可，WTF 设置完全保留。
 
 相比 1.0.0 的核心升级
 - 全新战报与界面：重做侧栏与概览页，未击杀时先看减员经过，五人本自动合并为单表；新增关键读条漏断标示、阵亡前每击血条变化，首领胜负跨 /reload 保留，且队友退组后不再丢名字。
@@ -185,10 +196,13 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 
 專為《魔獸世界：無限》（1.60.1）打造的免費獨立插件，不裝桌面版也能單獨使用。
 
-- 戰報（/fl）：傷害、治療、承傷、中斷、驅散與陣亡都在一頁。未擊殺時先看何時開始減員、死於哪個技能、該怎麼處理；擊殺時先看排名。六人以內的隊伍改用單一總表。
+- 首頁（/fl home）可開啟最近一次首領戰報，或從副本封面查看攻略與歷次嘗試。點左上角的金色標誌即可回到首頁。
+- 戰報（/fl review）彙整五人副本和團隊副本首領戰的傷害、治療、承傷、中斷、驅散與陣亡。未擊殺時先看減員和應對建議，擊殺時先看排名。六人以內的隊伍使用單一總表。
 - 陣亡經過：誰先倒下、最後幾下各打掉多少、受擊前還剩多少生命力、期間得到多少治療。
 - 戰後速覽卡：首領戰結束後在畫面右側顯示結果與最先陣亡的人。未擊殺時會留著，直到關閉或下一次開怪。
-- 戰鬥列表（/fl home）：今晚每個首領的所有嘗試並排顯示，/reload 後仍在。
+- 首領戰紀錄（/fl fights）依首領整理每次嘗試，可依副本類型或未擊殺篩選。獨立的小怪戰鬥會略過，首領戰中的召喚物和小怪仍可在敵人明細查看。
+- 荒野之王戰報可直接檢視引爆傷害。在桌面版或離線網頁複製荒野之靈明細，脫離戰鬥後輸入 /fl spirits 貼上，即可逐次查看最後凝視的目標和實際受傷的成員。預設不含姓名。
+- 在整頁設定（/fl settings）可調整首位進入團隊副本的通知。預設僅自己可見，選擇團隊時會自動在團隊頻道發出成員和副本名稱，也可關閉。隱藏姓名時只在本機提示。
 - 我的回藍（/fl mana）：每場首領戰中自己的藥水、符文、套裝觸發與增益。用戶端允許讀取法力時，還能看曲線、最低法力與法力回升總計。
 - 敵人明細（/fl enemies）：在「團隊 → 敵人」與「敵人 → 團隊」間切換，看清誰轉火了首領或小怪、哪隻怪在打人與對應技能；同名攻擊者合併顯示，想查單隻怪物的雙向資料可從桌面版複製，脫戰後敲 /fl enemies import 貼上。
 - 團隊匯入（/fl mana team）：貼上桌面版或離線網頁的單場回藍統計，在遊戲裡比較全隊的有效回藍與溢出。小地圖按鈕可用 /fl icon on 恢復。
@@ -198,7 +212,7 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 - 首領攻略（/fl guide）：開打前重點加坦克、傷害輸出、治療分職責說明，簡明攻略可複製或按一下傳送至隊伍／團隊頻道。
 - 團隊副本與地城可分別設定自動記錄，預設都開啟。戰場與競技場不自動記錄。攻略／掉落（ForeverLens_Journal）與 BiS／天賦（ForeverLens_BiS）採用原生按需載入子插件，預設全部啟用，開啟對應頁面時才載入，用不到可在插件清單取消勾選。
 - 首次開啟有使用介紹，並附上可選桌面版的可複製網址，不會自動開啟網頁。從桌面版複製到插件的回藍統計預設不含姓名。
-- 3D 頭像與大圖預覽：戰鬥列表與圖鑑預設顯示 3D 模型，點攻略或掉落頁的首領頭像可放大旋轉縮放（右鍵重設），偏好靜態圖示可隨時切回 2D。支援深淺主題、70%–135% 縮放與隱藏隊員姓名。
+- 3D 頭像與大圖預覽：首領戰紀錄與圖鑑預設顯示 3D 模型，點攻略或掉落頁的首領頭像可放大旋轉縮放（右鍵重設），偏好靜態圖示可隨時切回 2D。支援深淺主題、70%–135% 縮放與隱藏隊員姓名。
 
 不需前置插件，不連線，不替玩家評分。脫離戰鬥後輸入 /fl demo 即可先看範例戰報。
 
@@ -208,13 +222,13 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 
 Standalone addon for WoW Forever 1.60.1 (Interface 16001 and 16002). Extract the ZIP into _forever_\Interface\AddOns\. It contains the core ForeverLens folder plus two native LoadOnDemand sub-addons (ForeverLens_Journal for guides/loot and ForeverLens_BiS for BiS/talents), all enabled by default with readable Lua, TGA textures, LICENSE, and NOTICE.
 
-To test outside combat, run /fl demo, /fl guide 3349, /fl loot, /fl bis, or /fl talents. The guide only sends one short group message when the player clicks Send; Copy simply opens a selectable text box.
+Outside combat, try /fl home, /fl demo, /fl settings, /fl spirits, /fl guide 3349, /fl loot, /fl bis or /fl talents. A click on Send shares one short, nameless guide or report tip. Copy only selects text. First raid arrival is private by default on each character. Only the Raid setting enables an automatic raid chat line with the member's name and destination. Off stops checking the roster. Ties and existing occupants are skipped. Imported fixates are kept in memory only.
 
 No required dependencies (LibStub, LibDataBroker-1.1, and LibDBIcon-1.0 are optional). No binaries. The introduction, the settings and the /fl logs note lead to two addresses for the player to copy, the project's release page and, on Chinese clients, its forum thread (Links.lua); the addon opens nothing. WoW writes the combat log itself—the addon only toggles it on/off and only changes Advanced Combat Logging when clicked by the user. SavedVariables store settings and recent boss pulls with no player names. Apart from a guide line, the only other message is one line of advice against an ability, also sent only when the player clicks Send. Drop chances are estimated from public loot records credited in NOTICE. AI tools assisted with parts of the code, translations, icon draft, and extended background art. Blizzard game assets and trademarks belong to their respective owners.
 
 ### 中文审核备注
 
-适配《魔兽世界：无限》1.60.1（Interface 16001、16002）的独立插件，解压后包含主插件 ForeverLens 与两个原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal、ForeverLens_BiS（默认全部启用，可按需在插件列表单独禁用），内含可读 Lua 源码、TGA 贴图及许可文件。脱战后输入 /fl demo 看示例战报，/fl guide 3349 看攻略，/fl loot 看掉落与掉率，/fl bis 与 /fl talents 看配装与天赋，/fl logs 看日志位置。无必装前置库，不含可执行文件。使用介绍、设置页和 /fl logs 里有两个可复制的网址：项目的 GitHub 发布页和 NGA 主帖（在 Links.lua，仅中文客户端显示 NGA），插件不会打开网页。战斗日志由客户端自行写入，插件只负责开关，高级战斗日志仅在玩家手动点击时切换；SavedVariables 只存个人设置和首领战结果，不含角色名。掉落几率基于公开拾取记录估算，出处见 NOTICE。部分代码、翻译、图标初稿和背景延展使用了 AI 辅助，游戏素材与商标归各自权利人所有。简明攻略和针对技能的处理建议仅在点击发送时发出一条队伍消息，不带成员姓名，点复制只选中文字不发言。
+适配《魔兽世界：无限》1.60.1（Interface 16001、16002）的独立插件，解压后包含主插件 ForeverLens 与两个原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal、ForeverLens_BiS（默认全部启用，可按需在插件列表单独禁用），内含可读 Lua 源码、TGA 贴图及许可文件。脱战后输入 /fl demo 看示例战报，/fl guide 3349 看攻略，/fl loot 看掉落与掉率，/fl bis 与 /fl talents 看配装与天赋，/fl logs 看日志位置。无必装前置库，不含可执行文件。使用介绍、设置页和 /fl logs 里有两个可复制的网址：项目的 GitHub 发布页和 NGA 主帖（在 Links.lua，仅中文客户端显示 NGA），插件不会打开网页。战斗日志由客户端自行写入，插件只负责开关，高级战斗日志仅在玩家手动点击时切换；SavedVariables 只存个人设置和首领战结果，不含角色名。掉落几率基于公开拾取记录估算，出处见 NOTICE。部分代码、翻译、图标初稿和背景延展使用了 AI 辅助，游戏素材与商标归各自权利人所有。简明攻略和针对技能的处理建议仅在点击发送时发出一条队伍消息，不带成员姓名，点复制只选中文字不发言。 首位进团本默认仅自己可见。仅当玩家在设置中选择「团队」且没有隐藏成员名时，插件会自动发出一条进本者姓名和团本名。选「关闭」停止监测。荒野之灵导入明细只放在内存中。
 
 ### 问题反馈模板
 

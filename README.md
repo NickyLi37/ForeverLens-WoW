@@ -8,11 +8,11 @@ A free, open-source **in-game addon and local combat log analyzer** built specif
 
 Enter a dungeon or raid and the addon starts logging automatically. After a wipe, check who dropped first, inspect the hits leading up to their death, or send a quick boss refresher to your group. When you want to replay positioning or compare pulls side by side, open that same log in the desktop app or offline viewer—everything stays local on your machine.
 
-[**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Setup-1.5.3-x64.exe) · [In-game Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Addon-1.5.3.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Offline-1.5.3.zip) · [1.5.3 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.3) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
+[**Windows Installer**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.6.0/ForeverLens-Setup-1.6.0-x64.exe) · [In-game Addon](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.6.0/ForeverLens-Addon-1.6.0.zip) · [Offline Web Viewer](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.6.0/ForeverLens-Offline-1.6.0.zip) · [1.6.0 & Checksums](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.6.0) · [Report a Bug](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**New in 1.5.3** · Polished Chinese UI wording, tooltips, and documentation across all 1.5.2 features—bidirectional **Enemies** breakdowns (with spawn splitting and `/fl enemies import`), expanded mana analysis for all seven mana classes (with **All gains** in Events, periodic mana ticks on the cast timeline, full-overflow tracking, and broader in-game **My mana** detection), and rock-steady replay icons in crowded stacks at every zoom level.
+**New in 1.6.0** · The addon opens on Home, with raid and dungeon boss attempts in the fight list. Check the Wild King's **Wild Spirits** by final fixate and damage, then jump to the replay. Open the new Settings page to choose who sees the first raid arrival. Only you see it by default.
 
-> **Upgrading from 1.0.x or 1.3.x?** `ForeverLens-Addon-1.5.3.zip` now ships three folders side by side (`ForeverLens`, `ForeverLens_Journal`, and `ForeverLens_BiS`, all enabled by default and tagged for patch 1.60.2 / Interface `16002`). Replace your old `ForeverLens` folder and keep your `WTF` settings. On Windows, install desktop 1.5.3 manually once to get built-in **Desktop updates** for future releases (1.5.1+ users can update in-app).
+> **Upgrading from 1.0.x or 1.3.x?** `ForeverLens-Addon-1.6.0.zip` now ships three folders side by side (`ForeverLens`, `ForeverLens_Journal`, and `ForeverLens_BiS`, all enabled by default and tagged for patch 1.60.2 / Interface `16002`). Replace your old `ForeverLens` folder and keep your `WTF` settings. On Windows, install desktop 1.6.0 manually once to get built-in **Desktop updates** for future releases (1.5.1+ users can update in-app).
 
 ![Home screen showing The Barrow Deeps, Hyjal Summit, Onyxia’s Lair, and dungeon sections](docs/screenshots/home-en.png)
 
@@ -22,16 +22,16 @@ Enter a dungeon or raid and the addon starts logging automatically. After a wipe
 
 | What you want | Download | Notes |
 | --- | --- | --- |
-| In-game auto-logging, post-fight reports, boss guides, loot, BiS & talents | [`ForeverLens-Addon-1.5.3.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Addon-1.5.3.zip) | Extract `ForeverLens`, `ForeverLens_Journal`, and `ForeverLens_BiS` to `_forever_\Interface\AddOns\`. Works standalone without the desktop app. |
-| Live log tracking, 2D positioning replay, cast timelines, and multi-pull wipe review | [`ForeverLens-Setup-1.5.3-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Setup-1.5.3-x64.exe) | Windows x64 app with one-click addon install and opt-in updates. If Smart App Control blocks the unsigned installer, use the offline viewer below for the same reports without installing. |
-| No install: try the demo or drop log files into your browser | [`ForeverLens-Offline-1.5.3.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Offline-1.5.3.zip) | Extract and open `ForeverLens.html` in Edge or Chrome. |
+| In-game auto-logging, post-fight reports, boss guides, loot, BiS & talents | [`ForeverLens-Addon-1.6.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.6.0/ForeverLens-Addon-1.6.0.zip) | Extract `ForeverLens`, `ForeverLens_Journal`, and `ForeverLens_BiS` to `_forever_\Interface\AddOns\`. Works standalone without the desktop app. |
+| Live log tracking, 2D positioning replay, cast timelines, and multi-pull wipe review | [`ForeverLens-Setup-1.6.0-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.6.0/ForeverLens-Setup-1.6.0-x64.exe) | Windows x64 app with one-click addon install and opt-in updates. If Smart App Control blocks the unsigned installer, use the offline viewer below for the same reports without installing. |
+| No install: try the demo or drop log files into your browser | [`ForeverLens-Offline-1.6.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.6.0/ForeverLens-Offline-1.6.0.zip) | Extract and open `ForeverLens.html` in Edge or Chrome. |
 
 > The Windows installer bundles the exact same addon folders as the standalone ZIP. Upgrading from an older version? Replace your old `ForeverLens` folder and keep your `WTF` settings.
 
 ## Getting Started
 
 1. **Install the desktop app (optional)**
-   Download `ForeverLens-Setup-1.5.3-x64.exe` from [GitHub Releases](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.3) (or [build from source](#build-on-windows)). Because the installer isn’t code-signed yet, Windows SmartScreen may show a warning; check the file against `SHA256SUMS` before running.
+   Download `ForeverLens-Setup-1.6.0-x64.exe` from [GitHub Releases](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.6.0) (or [build from source](#build-on-windows)). Because the installer isn’t code-signed yet, Windows SmartScreen may show a warning; check the file against `SHA256SUMS` before running.
 2. **Install the addon**
    Close WoW, then install or update from **Settings** in the desktop app (old folders are backed up under `_forever_\Interface\`). To install manually, move any old ForeverLens folders out of `AddOns` and extract all three folders (`ForeverLens`, `ForeverLens_Journal`, `ForeverLens_BiS`) directly into `_forever_\Interface\AddOns\`. Keep your `WTF` settings.
 3. **Turn on Advanced Combat Logging**
@@ -53,11 +53,13 @@ Close WoW and click **Update addon** in **Settings** (or update via CurseForge /
 
 Type `/fl demo` outside combat to explore the interface with built-in sample data (run `/fl demo` again to exit).
 
-- **First opening & start page**: First launch opens an introduction showing what appears after a pull, a sample glance card, whether logging captures positions, and copyable links to the optional desktop app. Empty pages always explain what is missing and what to toggle next.
-- **Fight reports** (`/fl`): After a wipe the report leads with deaths—when people started to drop, what killed them, and one line of advice against the deadliest spell (**Send to raid** posts it without any player name). After a kill it leads with damage and healing rankings. **Avoidable** summarizes hits by ability, and groups of up to six get one compact table.
+- **Home** (`/fl home`) shows your latest boss fight and the raid and dungeon directory. Click the gold mark at the top left to return. The first time you open the addon, a short introduction shows how to try a sample and review a fight.
+- **Settings** (`/fl settings`) keeps logging, privacy, modules and appearance together. The first raid arrival is private by default. Choose **Raid** to announce a member's name and destination or **Off** to disable monitoring. Ties, existing occupants and incomplete rosters are skipped.
+- **Wild Spirits** shows detonation damage on the Wild King report. For fixate history, open **Review** on desktop and use **Copy to addon**. Paste into `/fl spirits` out of combat. Names are omitted by default.
+- **Fight reports** (`/fl review`) open the overview. After a wipe the report leads with deaths—when people started to drop, what killed them, and one line of advice against the deadliest spell (**Send to raid** posts it without any player name). After a kill it leads with damage and healing rankings. **Avoidable** summarizes hits by ability, and groups of up to six get one compact table.
 - **Deaths**: Draws each hit and heal before a death with the health left before every hit and overkill amounts.
 - **Glance card**: Pops up beside your screen after a boss with the result and first deaths. Stays after a wipe until you close it or pull again; closes after 15 seconds on a kill.
-- **Fight list** (`/fl home`): Full-page evening view lining up every attempt at each boss side by side—survives `/reload` and compares each pull against the previous one by when deaths began.
+- **Boss fights** (`/fl fights`) groups dungeon and raid attempts by boss. Filter by instance type or show only wipes. The addon skips separate trash fights and keeps adds within boss encounters available in **Enemies**.
 - **My mana** (`/fl mana`): Built into the report as a tab, tracking your potions, runes, set procs, and buffs per boss fight. Draws a mana curve with lowest mana and total rises when the client allows reading mana, or counts, times, and theoretical amounts otherwise (cleared on reload/logout). To compare the whole raid in game, use **Copy to addon** on desktop and paste into `/fl mana team`.
 - **Enemies** (`/fl enemies`): Switch between **Team → Enemies** and **Enemies → Team** to inspect attackers, victims, and abilities for any boss or add. Separates spawns when the meter distinguishes them (incoming attackers group by name), and accepts exact two-way selections pasted from desktop via `/fl enemies import`.
 - **Guides** (`/fl guide`): Pull reminders plus Tank, Damage, and Healer notes. Copy a one-line briefing or send it to party or raid chat with a click.
@@ -77,9 +79,17 @@ Type `/fl demo` outside combat to explore the interface with built-in sample dat
 <details>
 <summary>More addon previews</summary>
 
+![Home and the instance directory](docs/screenshots/addon-home-en.png)
+
 ![The introduction on the first opening](docs/screenshots/addon-start-en.png)
 
-![Every attempt of the evening in the fight list](docs/screenshots/addon-fights-en.png)
+![Guides and a sample report before the first boss fight](docs/screenshots/addon-empty-en.png)
+
+![Dungeon and raid attempts grouped by boss](docs/screenshots/addon-fights-en.png)
+
+![Wild Spirit fixates and players hit, imported from the desktop app](docs/screenshots/addon-spirits-en.png)
+
+![Full-page addon settings and the private first-arrival option](docs/screenshots/addon-settings-en.png)
 
 ![Death recap](docs/screenshots/addon-deaths-en.png)
 
@@ -138,6 +148,10 @@ Pick any pull to inspect the raid DPS curve, death clusters, effective damage (i
 - **Raid Lead Plan**: Surfaces up to three 6-second raid damage spikes and builds copy-only reminders (never auto-posted to WoW chat). See [review rules & thresholds](docs/REVIEW.md).
 
 ![Review showing repeated mechanic hits and linked replay timestamps](docs/screenshots/review-en.png)
+
+**The Wild King · Wild Spirits** groups simultaneous explosions by the creature that caused them. Search a member, compare attempts, filter hits on multiple players and check when a spirit switched targets. Use **Replay** to start five seconds before detonation. A missing target stays unknown. The last fixate alone does not establish fault.
+
+![Final fixates, target changes and actual detonation damage](docs/screenshots/spirits-en.png)
 
 ### 4. Consumables & Pre-Pull Checks
 

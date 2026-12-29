@@ -326,7 +326,7 @@ local function paint(c, s, number, record)
     local held = live and record and #record.rows > 0 or false
     local listed = held and not ranked
     local own = held and K.measure(c.mana.label:GetText(), 12)+2 or 0
-    head(c, s, preview and T("未对上的分段","Unmatched segment") or s.name or "", number, held and ranked and own+30 or 0)
+    head(c, s, preview and T("未对上的分段","Unmatched segment") or F.fightName(s), number, held and ranked and own+30 or 0)
     local compared = wipe and number and F.pulls.compare(number)
     compared = compared and compared.fell and compared.before and compared
     c.since:Set(compared and {{{T("集中减员","Death cluster"), "muted"}, {compared.fell}},

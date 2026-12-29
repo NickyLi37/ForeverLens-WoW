@@ -6,16 +6,15 @@ local _, F = ...
 if not F.active then return end
 local T, K, ui = F.T, F.kit, F.ui
 -- A page that lists the fights is drawn again when their names and lengths change.
-local page = {title=T("战斗列表","Fight list"), lists=true}
+local page = {title=T("首领战记录","Boss fights"), lists=true}
 F.pages.evening = page
-local modes = {T("全部","All"), T("只看首领","Bosses"), T("只看未击杀","Wipes")}
-local empty = {T("还没有战斗记录","No fights yet"), T("没有首领战","No boss fights"), T("没有未击杀的场次","No wipes")}
+local modes = {T("全部","All"), T("团本","Raids"), T("五人本","Dungeons"), T("未击杀","Wipes")}
 local gone = T("游戏已清掉这一场的统计，战报打不开了。","The game has cleared the numbers of this fight.")
 local other = T("其他首领战","Other boss fights")
 -- The list and the panel beside it. Rows begin ten units before the edge of the text.
 local top, tall, wide, foot = 36, 417, 412, 458
 local side, room, line = 416, 404, 35
-local blocks, bossRows, smallRows, fightRows = 12, 7, 15, 7
+local blocks, bossRows, smallRows, fightRows = 12, 7, 5, 7
 -- What the reader chose. Everything but the filter begins anew when the page is opened.
 local state = {mode=1}
 
@@ -43,65 +42,87 @@ local function read(item)
     return true
 end
 -- While the meter is unavailable, only what was already read can be opened.
+function F.canOpenFight(item)
+    return item and not item.unreadable and (not item.id or not F.hint or fresh(item) ~= nil)
+end
 local function open(index, tab)
     local item = index and F.history[index]
-    if not item or F.locked() or item.unreadable or item.id and F.hint and not fresh(item) then return end
-    if item.id and not read(item) then F.draw(); return end
+    if F.locked() or not F.canOpenFight(item) then return end
+    if item.id and not read(item) then
+        if ui.view == "home" then F.showFights(F.instFor(item)) else F.draw() end
+        return
+    end
     ui.view = "report"
     F.select(index, tab or "Overview")
 end
+F.openFight = open
 
--- The evening's bosses, newest first, each with its attempts in the order they were made, and what
--- else the client lists. A boss fight without a saved pull stands among them without a number.
+-- The home page and the list use the same attempts. A meter entry without
+-- a saved result has no attempt number and never counts as a kill.
 local function unsaved(item)
     local boss, snap = F.bossFor(item), fresh(item)
     local r = snap and F.pulls.facts(snap) or {}
-    r.result, r.length, r.at, r.name = item.result, item.duration, item.id and F.seen[item.id] or nil, item.name
+    r.result, r.length, r.at, r.name = item.result, item.duration, item.id and F.seen[item.id] or nil, F.fightName(item)
     r.encounter = boss and boss.encounter or item.encounter
+    r.map, r.kind = item.map, item.kind
     return r
 end
-local function gather()
-    local tonight, bosses, others, groups, at, done = F.pulls.tonight(), {}, {}, {}, {}, {}
+function F.bossGroups()
+    local tonight, bosses, groups, at, done = F.pulls.tonight(true), {}, {}, {}, {}
+    local records, counts, nights = F.pulls.index()
     local night = tonight[1] and tonight[1].n or 0
     for i, item in ipairs(F.history) do if item.pull then at[item.pull] = at[item.pull] or i end end
     local function add(r, index)
         if done[r] then return end
         done[r] = true
-        if r.reset then others[#others+1] = index; return end
-        local count, _, _, first = F.pulls.attempt(r.n)
+        local kind = F.instanceKind(r)
+        if r.reset or not kind then return end
+        local count, first = counts[r.n], nights[r.n]
         night = first or night
         local boss, name = F.pulls.boss(r)
-        local key = night .. "/" .. (r.encounter or F.segmentKey(name))
+        local zone = F.instFor(r)
+        local key = night .. "/" .. (zone and zone.key or kind) .. "/" .. (r.encounter or F.segmentKey(name))
         local b = groups[key]
         if not b then
-            b = {key=key, boss=boss, name=name, fights={}}
+            b = {key=key, boss=boss, zone=zone, kind=kind, name=name, fights={}}
             groups[key], bosses[#bosses+1] = b, b
         end
         if r.result == "kill" then b.kill = b.kill or r elseif r.result == "wipe" then b.wiped = true end
         b.item = b.item or index and F.history[index]
-        table.insert(b.fights, 1, {r=r, id=r.n or index and tostring(F.history[index].id), index=index, count=count})
+        b.fights[#b.fights+1] = {r=r, id=r.n or index and tostring(F.history[index].id), index=index, count=count}
     end
     local last = #tonight
     for index, item in ipairs(F.history) do
-        local r = F.pulls.find(item.pull)
+        local r = records[item.pull]
         if r then
             -- What the client has lost between this fight and the newer one.
             while last > 0 and tonight[last].n >= r.n do add(tonight[last], at[tonight[last].n]); last = last-1 end
             add(r, index)
-        elseif F.bossFor(item) or item.result or item.boss then add(unsaved(item), index)
-        else others[#others+1] = index end
+        else add(unsaved(item), index) end
     end
     while last > 0 do add(tonight[last], at[tonight[last].n]); last = last-1 end
-    return bosses, others
+    for _, b in ipairs(bosses) do
+        local a = b.fights
+        for i = 1, math.floor(#a/2) do a[i], a[#a+1-i] = a[#a+1-i], a[i] end
+    end
+    return bosses
 end
-local function place(b) return b.boss and b.boss.zone.name or other end
+local function place(b) return b.zone and b.zone.name or other end
 -- What the filter leaves, as the lines of the list. Names of instances stand over their bosses
 -- only when there is more than one, or a boss that nobody can place.
-local function lineup(bosses, others)
+local function matches(kind, zone)
+    if state.zone and zone ~= state.zone then return false end
+    if state.mode == 2 then return kind == "raid" end
+    if state.mode == 3 then return kind == "party" end
+    return true
+end
+local function lineup(bosses)
     local shown, lines, total, several, zone = {}, {}, 0, false, nil
-    for _, b in ipairs(state.native and {} or bosses) do
+    for _, b in ipairs(bosses) do
         b.shown = b.fights
-        if state.mode == 3 then
+        if not matches(b.kind, b.zone) then
+            b.shown = {}
+        elseif state.mode == 4 then
             b.shown = {}
             for _, a in ipairs(b.fights) do if a.r.result == "wipe" then b.shown[#b.shown+1] = a end end
         end
@@ -115,13 +136,7 @@ local function lineup(bosses, others)
         end
         lines[#lines+1], total = {tall=58, boss=b}, total+#b.shown
     end
-    local rest = {}
-    -- Real segments in their own order, whatever the filter hid and whether or not they have a name.
-    if state.native then for i, item in ipairs(F.history) do if item.id then rest[#rest+1] = i end end
-    elseif state.mode == 1 then rest = others end
-    if #rest > 0 and #shown > 0 then lines[#lines+1] = {tall=40, fold=#rest} end
-    for _, index in ipairs((state.unfolded or #shown == 0) and rest or {}) do lines[#lines+1] = {tall=28, index=index} end
-    return shown, lines, total+#rest
+    return shown, lines, total
 end
 -- What was clicked, else the fight in the report, else the newest one.
 local function chosen(shown)
@@ -158,21 +173,25 @@ end
 local function summary(v, bosses)
     local killed, alive, pulls, seconds, parts = 0, 0, 0, 0, {}
     for _, b in ipairs(bosses) do
-        if b.kill then killed = killed+1 elseif b.wiped then alive = alive+1 end
-        pulls = pulls+#b.fights
-        for _, a in ipairs(b.fights) do seconds = seconds+(a.r.length or 0) end
+        if state.mode ~= 4 and b.kill then killed = killed+1 elseif b.wiped then alive = alive+1 end
+        pulls = pulls+#b.shown
+        for _, a in ipairs(b.shown) do seconds = seconds+(a.r.length or 0) end
     end
     if pulls > 0 then
-        parts[1] = {T("首领","Bosses"), "muted", sink=2, drop=1}
+        parts[1] = {T("首领","Bosses"), "muted", sink=2, drop=2}
         figure(parts, T("已击杀 %d","Killed: %d"), killed, killed > 0 and "green" or "muted", 8)
         parts[#parts+1] = {"·", "faint", sink=2, gap=8}
         figure(parts, T("未击杀 %d","Not killed: %d"), alive, alive > 0 and "red" or "muted", 8)
-        figure(parts, T("开怪 %d 次","Attempts: %d"), pulls, "text", 24)
+        -- On narrow localized headings, drop duration first, then the boss
+        -- prefix and finally attempts. The count remains visible below.
         local from = #parts+1
+        figure(parts, T("开怪 %d 次","Attempts: %d"), pulls, "text", 24)
+        for i = from, #parts do parts[i].drop = 1 end
+        from = #parts+1
         figure(parts, T("首领战 %d 分钟","Boss fights: %d min"), math.max(1, math.floor(seconds/60+.5)), "text", 24)
-        for i = from, #parts do parts[i].drop = 2 end
+        for i = from, #parts do parts[i].drop = 3 end
     end
-    v.summary:Set({parts}, v.reload.left-12)
+    v.summary:Set({parts}, v.reload.left-12-(state.zone and v.scope:GetWidth()+12 or 0))
 end
 
 local function named(a)
@@ -213,15 +232,16 @@ local function paintBoss(v, b, boss)
     b.chosen:SetShown(here)
     K.tint(b.arrow, here and "accent" or "faint")
     b.face:Boss(boss.boss, boss.item)
-    local result, tone = said(boss.kill or boss.wiped and {result="wipe"} or {})
+    local kill = state.mode ~= 4 and boss.kill or nil
+    local result, tone = said(kill or boss.wiped and {result="wipe"} or {})
     local parts = {{result, tone}}
-    if boss.kill then parts[2] = {F.time(boss.kill.length), "secondary", gap=5} end
+    if kill then parts[2] = {F.time(kill.length), "secondary", gap=5} end
     local used = b.outcome:Set({parts})
-    b.check:SetShown(boss.kill ~= nil)
+    b.check:SetShown(kill ~= nil)
     K.put(b.check, b, 378-used-16, 11)
-    K.put(b.name, b, 58, 6, 378-used-(boss.kill and 26 or 10)-58, 22)
+    K.put(b.name, b, 58, 6, 378-used-(kill and 26 or 10)-58, 22)
     b.name:SetText(boss.name)
-    local tries = string.format(state.mode == 3 and T("未击杀 %d 次","Wipes: %d") or T("开怪 %d 次","Attempts: %d"), #shown)
+    local tries = string.format(state.mode == 4 and T("未击杀 %d 次","Wipes: %d") or T("开怪 %d 次","Attempts: %d"), #shown)
     local span = K.measure(tries, 12)+2
     K.put(b.tries, b, 378-span, 28, span, 22)
     b.tries:SetText(tries)
@@ -253,43 +273,11 @@ local function paintBoss(v, b, boss)
         end
     end
 end
--- The low rows: the name of an instance, the line that folds the other fights, and those fights.
+-- Only instance headings separate boss rows. No individual trash pulls.
 local function smallRow(v, i)
-    local b
-    b = K.button(v.list, 0, 0, wide, 28, "", function()
-        if b.line.index then open(b.line.index)
-        elseif b.line.fold then state.unfolded = not state.unfolded; F.draw() end
-    end, nil, "plain")
-    b.chosen = K.round(b, 0, 0, wide, 28, "pick")
-    b.face = K.icon(b, 19, 4, 20)
-    b.swords = K.glyph(b, "swords", 21, 12, 16, "faint")
-    b.name = K.elide(K.text(b, 58, 0, 200, 28, "", 12))
-    b.length = K.text(b, 268, 0, 50, 28, "", 12, "muted", "RIGHT")
-    b.clock = K.text(b, 326, 0, 52, 28, "", 12, "faint", "RIGHT")
-    b.arrow = K.glyph(b, "next", 388, 13, 14, "faint")
+    local b = K.frame("Frame", v.list, 0, 0, wide, 26)
+    b.name = K.elide(K.text(b, 10, 0, wide-20, 26, "", 12, "gold"))
     v.small[i] = b
-end
-local function paintSmall(b, line, locked)
-    local item = line.index and F.history[line.index]
-    b.line = line
-    K.resize(b, wide, line.tall)
-    b.face:SetShown(item ~= nil)
-    b.swords:SetShown(line.fold ~= nil)
-    b.arrow:SetShown(line.fold ~= nil)
-    b.chosen:SetShown(item ~= nil and line.index == F.index and not F.demo)
-    K.put(b.name, b, line.heading and 10 or 58, 0, item and 200 or 318, line.tall)
-    K.say(b.name, item and item.name or line.heading or string.format(T("小怪与其他战斗 · %d 场","Trash and other fights · %d"), line.fold),
-        line.heading and "faint" or "secondary")
-    b.length:SetText(item and F.time(item.duration) or "")
-    b.clock:SetText(item and F.seen[item.id] or "")
-    if item then
-        b.face:Boss(F.bossFor(item), item)
-        K.can(b, not locked and not item.unreadable and (not item.id or not F.hint or fresh(item) ~= nil))
-    else
-        b:SetEnabled(line.fold ~= nil)
-        b:SetAlpha(1)
-        K.reglyph(b.arrow, state.unfolded and "caret" or "next")
-    end
 end
 -- How far down the list goes until its last line stands at the bottom.
 local function reach(lines)
@@ -300,7 +288,7 @@ local function reach(lines)
     end
     return 0
 end
-local function list(v, lines, locked)
+local function list(v, lines)
     local most = reach(lines)
     if not state.offset then
         -- Opened: the chosen boss is in the window.
@@ -324,7 +312,8 @@ local function list(v, lines, locked)
         else
             small = small+1
             b = v.small[small]
-            paintSmall(b, line, locked)
+            b.line = line
+            b.name:SetText(line.heading)
         end
         K.put(b, v.list, 0, y)
         b:Show()
@@ -333,6 +322,7 @@ local function list(v, lines, locked)
     for i = bosses+1, bossRows do v.bosses[i]:Hide() end
     for i = small+1, smallRows do v.small[i]:Hide() end
     K.slide(v.thumb, state.offset, #lines-most, #lines)
+    return tall-y
 end
 
 -- The attempts at one boss, the newest on top. A column is as wide as its widest word.
@@ -367,12 +357,37 @@ local function paintFight(v, b, a, last)
     if r.first then
         local name, icon
         if r.spell then name, icon = F.spell(r.spell, nil, r.spell == 6603) end
-        b.first:Set({{{F.time(r.first), "secondary"}}, name and {{icon=icon, gap=5}, {name, "secondary", gap=5, cut=true}} or {}})
+        -- Keep the full name ahead of its icon. When even the name alone
+        -- cannot fit, use the icon and keep the full cause in the row tooltip.
+        local label = name and {name, "secondary", gap=5, cut=true}
+        local first = {{{F.time(r.first), "secondary"}}, {label}}
+        if icon and label then
+            if K.span(first) <= b.first.w then first[2] = {{icon=icon, gap=5, drop=1}, label}
+            else first[2] = {{icon=icon, gap=5}} end
+        end
+        b.first:Set(first)
         b.tip = T("最先阵亡","First death") .. "\n" .. F.time(r.first) .. (name and "  ·  " .. name or "")
     else b.first:Set({{{"—", "faint"}}}) end
 end
 local function attempts(v, height)
-    local fights, shown = v.boss.shown, math.floor((height-12-69)/line)
+    local fights = v.boss.shown
+    -- Use the spare rows of a short history for the instance illustration.
+    -- A longer history keeps the entire table and its original scroll range.
+    local extra = math.max(0, height-81-#fights*line)
+    local y = 69+extra
+    local shown = math.min(fightRows, math.floor((height-12-y)/line))
+    K.fitScene(v.scene, 56+extra)
+    K.paintScene(v.scene, v.boss.zone)
+    K.put(v.title, v.card, 20, 11+extra)
+    v.area:SetShown(extra >= 32)
+    if extra >= 32 then
+        local zone, size = v.boss.zone, v.fight.r.size
+        local title = zone and zone.name or (v.boss.kind == "raid" and modes[2] or modes[3])
+        v.area:SetText(title .. (size and "  ·  " .. string.format(T("%d 人","%d-player"),size) or ""))
+        K.put(v.area, v.card, 20, extra-10)
+    end
+    K.put(v.table, v.card, 0, y-27)
+    v.scroll.y = y
     -- An attempt that was chosen by its block is brought into view.
     if v.seen ~= v.fight.id then
         v.seen = v.fight.id
@@ -385,7 +400,10 @@ local function attempts(v, height)
     for i, b in ipairs(v.rows) do
         local a = i <= shown and fights[#fights-v.below-i+1] or nil
         b:SetShown(a ~= nil)
-        if a then paintFight(v, b, a, i == shown or i == #fights-v.below) end
+        if a then
+            K.put(b, v.card, 12, y+(i-1)*line)
+            paintFight(v, b, a, i == shown or i == #fights-v.below)
+        end
     end
     v.scroll.h = shown*line
     K.slide(v.scroll, v.below, shown, #fights)
@@ -412,40 +430,23 @@ local function verdict(v, a)
 end
 local function detail(v, locked)
     local a = v.fight
-    for _, part in ipairs({v.box, v.open, v.deaths, v.gone, v.table, v.note}) do part:SetShown(false) end
-    v.title:SetText(state.native and F.unlinked.name or v.boss and v.boss.name or "")
-    for _, b in ipairs(v.rows) do b:SetShown(a ~= nil) end
-    local height = foot+28-top
-    if a then
-        v.table:Show()
-        v.box:Show()
-        height = verdict(v, a)-10-top
-        attempts(v, height)
-        local item = a.index and F.history[a.index]
-        v.gone:SetShown(not item)
-        v.open:SetShown(item ~= nil)
-        if item then
-            local can = not locked and not item.unreadable and (not item.id or not F.hint or fresh(item) ~= nil)
-            -- Who died is a page of the report. Nobody did, or there is no report: then there is one way.
-            local two = item.id and (a.r.deaths ~= 0 or a.r.pending)
-            v.deaths:SetShown(two or false)
-            v.open.caption:SetText(a.count and string.format(T("查看第 %d 次的战报","Open attempt %d"), a.count) or T("查看这一场的战报","Open this report"))
-            local w = room-(two and v.deaths:GetWidth()+8 or 0)
-            K.resize(v.open, w, 28)
-            v.open.caption:SetWidth(w-8)
-            K.can(v.open, can)
-            K.can(v.deaths, can)
-        end
-    else
-        K.slide(v.scroll, 0, 1, 1)
-        v.note:Show()
-        if state.native then
-            local s = F.unlinked
-            v.note:SetText(table.concat({F.outcome(s), string.format(T("用时 %s","Length %s"), F.time(s.duration))}, "  ·  ")
-                .. "\n" .. T("没有匹配到这一场的统计。","No meter segment matches this fight."))
-        else v.note:SetText(empty[2]) end
-        K.put(v.note, v.card, 20, state.native and 40 or 0, room-40, state.native and 50 or height)
-        v.note:SetJustifyH(state.native and "LEFT" or "CENTER")
+    v.title:SetText(v.boss.name)
+    v.box:Show()
+    local height = verdict(v, a)-10-top
+    attempts(v, height)
+    local item = a.index and F.history[a.index]
+    v.gone:SetShown(not item)
+    v.open:SetShown(item ~= nil)
+    local two = item and item.id and (a.r.deaths ~= 0 or a.r.pending)
+    v.deaths:SetShown(two or false)
+    if item then
+        local can = not locked and F.canOpenFight(item)
+        v.open.caption:SetText(a.count and string.format(T("查看第 %d 次的战报","Open attempt %d"), a.count) or T("查看这一场的战报","Open this report"))
+        local w = room-(two and v.deaths:GetWidth()+8 or 0)
+        K.resize(v.open, w, 28)
+        v.open.caption:SetWidth(w-8)
+        K.can(v.open, can)
+        K.can(v.deaths, can)
     end
     K.resize(v.card, room, height)
 end
@@ -454,7 +455,7 @@ function page.create(parent)
     local v = K.frame("Frame", parent, 0, 0, K.width, K.stage)
     v.summary = K.flow(v, 0, 0, K.width, 24, 14, 0)
     v.filter = K.segment(v, 0, 0, 22, modes, function(i)
-        if state.mode == i and not state.native then return end
+        if state.mode == i and not state.zone then return end
         page.hide()
         state.mode = i
         F.draw()
@@ -476,11 +477,23 @@ function page.create(parent)
     v.rule = K.line(v, 0, top+tall, 392)
     v.count = K.text(v, 0, foot, 392, 28, "", 12, "muted", "LEFT", true)
     v.demo = K.link(v, 0, foot, 28, T("看示例战报","See a sample report"), function() F.showDemo() end)
-    v.empty = K.text(v, 0, 180, K.width, 28, "", 14, "muted", "CENTER")
+    v.scope = K.link(v, 0, 0, 24, "", function() F.showFights() end, T("全部场次","All fights"))
+    K.reglyph(v.scope.glyph, "close")
+    K.elide(v.scope.caption)
 
     v.card = K.card(v, side, top, room, 100, "panel", "hair")
-    v.title = K.elide(K.text(v.card, 20, 12, room-40, 24, "", 16))
-    v.note = K.text(v.card, 20, 40, room-40, 50, "", 12, "muted", "LEFT", true)
+    v.title = K.elide(K.text(v.card, 20, 11, room-40, 26, "", 17))
+    v.area = K.elide(K.text(v.card, 20, 0, room-40, 19, "", 12, "gold"))
+    v.scene = K.scene(v.card, 1, 1, room-2, 56, 1, true, "panel", {{0, .48}, {1, 1}})
+    v.preview = F.sections.Overview.preview(v, 392, function(key, row)
+        if F.locked() or not v.fight then return end
+        open(v.fight.index, key)
+        if row and ui.view == "report" then K.visit(key, row) end
+    end)
+    v.guide = F.sections.Start.entry(v, "library", T("首领攻略","Boss guides"), nil,
+        function() F.browse("guide", v.boss.boss, v.boss.zone) end)
+    v.loot = F.sections.Start.entry(v, "crate", T("掉落图鉴","Loot journal"), nil,
+        function() F.browse("loot", v.boss.boss, v.boss.zone) end)
     v.table = K.frame("Frame", v.card, 0, 42, room, 27)
     local x = 20
     for i, h in ipairs(heads) do
@@ -512,47 +525,83 @@ function page.create(parent)
     return v
 end
 function page.render(v, locked)
-    local bosses, others = gather()
-    local native = state.native and F.unlinked and F.current == F.unlinked
-    state.native = native or nil
-    local shown, lines, total = lineup(bosses, others)
+    local bosses = F.bossGroups()
+    local shown, lines, total = lineup(bosses)
     v.boss, v.fight = chosen(shown)
-    K.choose(v.filter, state.native and 0 or state.mode)
+    K.choose(v.filter, state.zone and 0 or state.mode)
     K.can(v.reload, not locked and not F.demo)
-    summary(v, bosses)
-    list(v, lines, locked)
+    v.scope:SetShown(state.zone ~= nil)
+    if state.zone then
+        v.scope.tip = state.zone.name .. "\n" .. T("全部场次","All fights")
+        local w = K.relabel(v.scope, state.zone.name, 208)
+        K.put(v.scope, v, v.reload.left-12-w, 0)
+    end
+    summary(v, shown)
+    local free = list(v, lines)
+    local item = not locked and v.fight and v.fight.index and F.history[v.fight.index]
+    local snap = item and not item.unreadable and fresh(item)
+    local used = snap and snap.stats and free >= 108 and F.sections.Overview.previewHeight(v.preview, snap, free-12) or 0
+    v.preview:SetShown(used > 0)
+    if used > 0 then K.put(v.preview, v, 0, top+tall-used, 392, used) end
+    -- Give short lists another destination, even after the meter has
+    -- discarded a report. Leave all the space to the attempts on long lists.
+    local links = free-used >= 60 and v.boss and v.boss.zone ~= nil or false
+    local guide, loot = links and F.moduleEnabled("guide"), links and F.moduleEnabled("loot")
+    v.guide:SetShown(guide)
+    v.loot:SetShown(loot)
+    local w, y = guide and loot and 192 or 392, top+tall-free+10
+    if guide then F.sections.Start.paintEntry(v.guide, 0, y, w, 40) end
+    if loot then F.sections.Start.paintEntry(v.loot, 392-w, y, w, 40) end
     local some = #lines > 0
     v.card:SetShown(some)
     v.rule:SetShown(some)
-    v.empty:SetText(some and "" or empty[#bosses+#others == 0 and 1 or state.mode])
-    if some then detail(v, locked)
-    else for _, part in ipairs({v.box, v.open, v.deaths, v.gone}) do part:Hide() end end
+    v.list:SetShown(some)
+    if some then
+        if v.blank then v.blank:Hide() end
+        detail(v, locked)
+    else
+        for _, part in ipairs({v.box, v.open, v.deaths, v.gone, v.demo, v.count}) do part:Hide() end
+        if not v.blank then v.blank = F.pages.home.empty(v) end
+        v.blank:Show()
+        F.pages.home.paintEmpty(v.blank, bosses, state.mode, locked)
+        return
+    end
+    v.count:Show()
     -- A refresh builds a new list, and with it the notice goes.
     local stale = false
     for _, item in ipairs(F.history) do stale = stale or item.unreadable or false end
-    state.warning = state.warning and stale or nil
+    state.warning = (state.warning or item and item.unreadable) and stale or nil
     local note = not locked and (state.warning and T("这一场暂时读不出来，请刷新统计后再试。","This fight cannot be read right now. Refresh and try again.") or F.hint) or nil
     -- A notice may need the whole width, or two lines of it. The sample waits while it does.
     local text, beside = note or some and string.format(T("共 %d 场","Fights: %d"), total) or "", 392-v.demo:GetWidth()-8
     local alone = K.fit(v.count, text, beside, 12) > 20
     local double = alone and K.fit(v.count, text, 392, 12) > 20
     v.demo:SetShown(not F.demo and not alone)
+    K.can(v.demo, not locked)
     K.put(v.count, v, 0, double and foot-4 or foot, alone and 392 or beside, double and 36 or 28)
     K.ink(v.count, note and "gold" or "muted")
-    K.put(v.demo, v, some and 392-v.demo:GetWidth() or (K.width-v.demo:GetWidth())/2, some and foot or 214)
+    K.put(v.demo, v, 392-v.demo:GetWidth(), foot)
 end
 function page.hide()
-    state.boss, state.fight, state.offset, state.unfolded, state.native, state.warning = nil, nil, nil, nil, nil, nil
-    if page.frame then page.frame.below = 0 end
+    state = {mode=1}
+    if page.frame then page.frame.below, page.frame.seen = 0, nil end
 end
 function page.subtitle()
-    local night = F.pulls.tonight()
+    local night = F.pulls.tonight(true)
+    local visible = {}
+    for _, r in ipairs(night) do
+        local kind = F.instanceKind(r)
+        if not r.reset and kind and matches(kind, F.instFor(r)) and (state.mode ~= 4 or r.result == "wipe") then
+            visible[#visible+1] = r
+        end
+    end
+    night = visible
     local first = night[1]
     if not first then return end
     local parts, zone, size = {first.when and F.pulls.day(first.when)}, nil, first.size
     for i, r in ipairs(night) do
-        local boss = F.pulls.boss(r)
-        local name = boss and boss.zone.name or false
+        local instance = F.instFor(r)
+        local name = instance and instance.name or false
         if i == 1 then zone = name elseif zone ~= name then zone = false end
         if r.size ~= size then size = nil end
     end
@@ -562,10 +611,14 @@ function page.subtitle()
     end
     return #parts > 0 and table.concat(parts, "  ·  ") or nil
 end
--- Open the client's own segments in their order, for a fight that none of them could be matched to.
+-- A home tile can narrow the list to one instance. All other entries start unfiltered.
+function F.showFights(zone)
+    page.hide()
+    state.zone = zone
+    F.show("evening")
+end
 function F.findSegments()
     if F.locked() or F.hint or not F.unlinked or F.current ~= F.unlinked then return end
+    page.hide()
     F.open("evening")
-    state.native = true
-    F.draw()
 end

@@ -120,6 +120,7 @@ events:SetScript("OnEvent",function(_, event, ...)
         F.personalMana.prepare()
         F.adoptLog(F.plain(fresh)==true, F.plain(reloading)==true)
         arrive()
+        F.arrival.watch()
         F.markSegments()
         if not F.locked() then F.refresh(false,true) end
         afterCombat()
@@ -130,6 +131,7 @@ events:SetScript("OnEvent",function(_, event, ...)
         F.leaving = nil
     elseif event == "PLAYER_LOGOUT" then
         F.personalMana.cancel()
+        F.arrival.clear()
         F.remember()
         F.endLog()
     elseif event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then
@@ -137,7 +139,14 @@ events:SetScript("OnEvent",function(_, event, ...)
         F.draw()
     elseif event == "ZONE_CHANGED_NEW_AREA" or event == "LOADING_SCREEN_DISABLED" then
         arrive()
+        F.arrival.watch()
         afterCombat()
+    elseif event == "GROUP_ROSTER_UPDATE" then
+        F.arrival.watch()
+    elseif event == "GROUP_LEFT" then
+        F.arrival.clear()
+    elseif event == "CHAT_MSG_RAID" or event == "CHAT_MSG_RAID_LEADER" then
+        F.arrival.hear(...)
     elseif event == "PLAYER_REGEN_DISABLED" then
         epoch = epoch + 1
         if F.unlinked then
@@ -146,10 +155,12 @@ events:SetScript("OnEvent",function(_, event, ...)
         end
         -- A claimed result waits for the end of this fight. A guess would go stale.
         if F.pending and not F.pending.segment then F.pending=nil end
+        F.arrival.pause()
         F.inCombat = GetTime()
         F.draw()
     elseif event == "PLAYER_REGEN_ENABLED" then
         F.inCombat, F.fought = nil, GetTime()
+        F.arrival.watch()
         F.personalMana.prepare()
         F.checkInstance()
         if F.iconPending then F.minimap() end
@@ -186,6 +197,7 @@ for _, name in ipairs({
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "ENCOUNTER_START","ENCOUNTER_END",
     "DAMAGE_METER_COMBAT_SESSION_UPDATED", "DAMAGE_METER_CURRENT_SESSION_UPDATED",
     "DAMAGE_METER_RESET", "ADDON_RESTRICTION_STATE_CHANGED",
+    "GROUP_ROSTER_UPDATE", "GROUP_LEFT", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",
     "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED", "CHAT_LOGGING_CHANGED",
 }) do
     pcall(events.RegisterEvent,events,name)
@@ -197,7 +209,7 @@ function F.launch(mouse)
     if mouse == "RightButton" then F.open("settings"); return end
     if not F.locked() and not F.demo and not (F.ui.root and F.ui.root:IsShown()) then
         F.syncLog(false,false,true)
-        F.refresh()
+        F.refresh(false, true)
     end
     F.toggle()
 end
@@ -211,9 +223,12 @@ local sides = {me="me", ["我的"]="me", team="team", ["团队"]="team", ["團�
 -- What can be typed behind /fl. The first name is the one /fl help shows, with what may follow it.
 -- A page that is switched off is left out there. "run" returns false for a word it does not know.
 local commands = {
-    {"home 场次 場次 主页 主頁 fights raids 团本 團本", T("战斗列表","Fight list"), run=function()
-        -- The home and raid pages became the fight list.
-        update()
+    {"home 首页 首頁 主页 主頁", T("首页","Home"), run=function()
+        if not F.demo then F.refresh(false, true) end
+        F.open("home")
+    end},
+    {"fights 场次 場次 列表 raids 团本 團本", T("首领战记录","Boss fights"), run=function()
+        if not F.demo then F.refresh(false, true) end
         F.open("picker")
     end},
     {"review 概览 概覽 机制复盘 機制複盤", T("最近一场的概览","Overview of the latest fight"), run=function()
@@ -231,6 +246,7 @@ local commands = {
         if rest ~= "" and not side then return false end
         F.personalMana.openReport(side)
     end},
+    {"spirits 荒野之灵 荒野之靈", T("荒野之灵","Wild Spirits"), run=function() F.pages.spirits.open(true) end},
     {"guide 攻略", T("首领攻略","Boss guides"), module="guide", takes="["..T("首领","boss").."]", run=function(rest)
         F.openGuide(rest ~= "" and rest or nil)
     end},
@@ -267,7 +283,7 @@ local commands = {
         end
     end},
     {"demo 示例 範例", T("示例战报","Sample report"), run=function()
-        if F.demo then F.leaveDemo(); F.open() else F.showDemo() end
+        if F.demo then F.leaveDemo(); if not F.ui.root:IsShown() then F.open() end else F.showDemo() end
     end},
     {"settings 设置 設定", T("设置","Settings"), run=function() F.open("settings") end},
     {"icon 图标 圖示", T("小地图按钮","Minimap icon"), takes="on/off", run=function(rest)
@@ -283,7 +299,7 @@ local commands = {
         if F.ui.root and F.ui.root:IsShown() then F.draw() else F.open() end
     end},
     {"reset 重置", T("窗口复位","Reset window"), run=function()
-        F.open()
+        if not F.ui.root or not F.ui.root:IsShown() then F.open() end
         F.position(true)
         F.draw()
     end},

@@ -1,5 +1,5 @@
--- One click, one line into the chat of the player's own group. The report and the guides send
--- through this file, so the channel, the pause and the checks are the same everywhere.
+-- One line into the player's own group. Manual shares and the opt-in raid arrival
+-- notice share the same channel checks, combat restrictions and cooldown.
 local _, F = ...
 if not F.active then return end
 local T = F.T
@@ -23,8 +23,7 @@ end
 function S.ready(text)
     return text and #text <= 255 and S.channel() and type(sender()) == "function" and not S.resting and not F.locked() or false
 end
--- Direct hardware click only. The caller passes the channel its button named. Never retry,
--- queue a line or fall back to local chat: false leaves the text to be copied by hand.
+-- Never change channels or retry. A failed manual share can be copied by hand.
 function S.send(text, channel, rested)
     local target = S.channel()
     if not S.ready(text) or not target or target ~= channel then return false end

@@ -5,7 +5,8 @@ import './addon-icon.mjs'
 import './icon.mjs'
 import './addon-faces.mjs'
 import { profile } from './art/profile.mjs'
-import { mark, dayMark, tile, svgURL } from './desktop/identity.mjs'
+import { mark, dayMark, svgURL } from './desktop/identity.mjs'
+import { badge } from './desktop/emblem.mjs'
 import { build } from 'esbuild'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -158,6 +159,7 @@ const sheets = await Promise.all([
   compile('src/coaching.css'),
   compile('src/strategy.css'),
   compile('src/sonya.css'),
+  compile('src/wildSpirits.css'),
   compile('src/night.css'),
   compile('src/workspace.css'),
 ])
@@ -190,7 +192,7 @@ const html = `<!doctype html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; worker-src blob:; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <title>无限战纪 · ForeverLens</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('foreverlens.theme')==='light'?'light':'dark'}catch{}</script>
-<link rel="icon" type="image/svg+xml" href="${svgURL(tile(true))}">
+<link rel="icon" type="image/png" href="data:image/png;base64,${badge(32).toString('base64')}">
 <style>${css}</style>
 </head><body>
 <div id="app">正在读取本地战斗数据…</div>

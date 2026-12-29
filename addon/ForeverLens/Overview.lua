@@ -8,14 +8,15 @@ local overview = {}
 F.sections.Overview = overview
 local gap, column = 12, 236
 
-local function list(v, x, w, count, cols, key)
+local function list(v, x, w, count, cols, key, visit)
+    visit = visit or K.visit
     local c = {v=v, x=x, w=w, key=key, rows={}}
-    c.head = K.heading(v, x, 0, w, key, function() K.visit(key) end)
+    c.head = K.heading(v, x, 0, w, key, function() visit(key) end)
     for i = 1, count do
-        c.rows[i] = K.memberRow(v, x, 0, w, 20, cols, function(b) K.visit(key, b.row) end)
+        c.rows[i] = K.memberRow(v, x, 0, w, 20, cols, function(b) visit(key, b.row) end)
     end
     c.note = K.text(v, x+20, 0, w-26, 20, "", 12, "faint", "LEFT", true)
-    c.more = K.more(v, x+28, 0, function() K.visit(key) end)
+    c.more = K.more(v, x+28, 0, function() visit(key) end)
     c.more:Hide()
     return c
 end
@@ -70,6 +71,31 @@ local function members(c, s, y, shown, offset, ranked)
         end
     end
     return at+(tall > 0 and tall or 20*math.min(shown, #rows))
+end
+-- A short list of bosses leaves room for a look at the selected attempt.
+-- Reuse the report's privacy, ranking, totals and per-second calculations.
+function overview.preview(parent, w, visit)
+    local v = K.frame("Frame", parent, 0, 0, w, 1)
+    v.rule = K.line(v, 0, 0, w)
+    for _, key in ipairs({"DamageDone", "HealingDone"}) do
+        v[key] = list(v, 0, w, 5, {{w-122, 62, "muted"}, {w-52, 46}}, key, visit)
+    end
+    return v
+end
+function overview.previewHeight(v, s, room)
+    local rows = {}
+    for _, key in ipairs({"DamageDone", "HealingDone"}) do
+        local c, data = v[key], s.stats[key]
+        if data.known and #data.rows > 0 and (K.total(s, key) or 0) > 0 then rows[#rows+1] = c end
+        c.head:Hide()
+        c.note:SetText("")
+        for _, b in ipairs(c.rows) do b:Hide() end
+    end
+    local n = math.min(#rows, math.floor(room/96))
+    if n == 0 then return 0 end
+    local count, y = math.min(5, math.floor((room/n-36)/20)), 10
+    for i = 1, n do y = members(rows[i], s, y, count, 0, true)+12 end
+    return y-2
 end
 -- Where the damage went: the three enemies that took most of it, with their share.
 local function enemies(c, s, y)

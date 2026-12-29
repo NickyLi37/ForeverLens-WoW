@@ -1,5 +1,33 @@
 # Changelog · 更新记录
 
+## 1.6.0 · 2026-12-29 · Boss reports and Wild Spirits / 副本首页与荒野之灵复盘
+
+**In-game addon**
+
+- Click the gold ribbon or use `/fl home` to get back to your last boss report, dungeon directory and guides. A new introduction and empty state include a sample report.
+- Dungeon and raid bosses have a grouped attempt list. Outdoor fights and separate trash pulls no longer fill the addon list. Adds within a boss attempt still appear in Enemies.
+- The new Settings page puts logging, privacy, modules and appearance together. First raid arrival notices default to **Just me** per character. **Raid** permits one automatic line with the entrant and raid name. **Off** stops monitoring. An incomplete roster, a tie or a raid already occupied on joining does not establish who arrived first.
+- The Wild King report lists detonation damage by member. Paste a desktop breakdown with `/fl spirits` after combat to see the last fixates and players hit. Pasted details stay in memory.
+- New blue lens application icon, matching navigation symbols and site icons for the NGA and GitHub links. The original gold ribbon now has a blue lens. Both themes keep the earlier violet accent and backgrounds.
+
+**Desktop and offline viewer**
+
+- Open **Wild Spirits** from the Wild King's Overview or Review. Compare attempts, search members, filter multi-hit detonations and rewind five seconds. Each spawn has its own fixate history, damage, fatal hits and misses. Unknown targets remain unknown. Copying to the addon omits names by default.
+- Use all three addon folders from the same version when updating. Keep your existing `WTF` settings.
+
+**游戏内插件**
+
+- 点左上角金色飘带或输入 `/fl home` 回到首页。首页可以回看最近的首领战、浏览副本及攻略。首次使用和没有记录时都能直接看示例战报。
+- 战斗列表按五人本和团本首领整理尝试，跳过野外战斗和独立小怪。首领战内的召唤物和小怪仍可在「敌人明细」查看。
+- 设置改为整页。首位进团本默认「仅自己」，选「团队」会向团队频道自动发送成员名和副本名，选「关闭」停止监测。入团时已有人进本、多人同时进入或信息不全时不推测先后。
+- 荒野之王战报可查看引爆伤害。脱战后输入 `/fl spirits` 粘贴桌面端明细，逐次查看荒野之灵最后凝视和实际受伤成员。导入内容只在内存中保留。
+- 桌面端和插件统一导航图形。应用和小地图使用金属蓝镜片徽章，窗口内沿用原版金色飘带，镜片改成蓝色。两端保留原有紫色强调和底色。NGA 和 GitHub 链接各自带有站点标志。
+
+**桌面端与离线网页**
+
+- 在荒野之王「战斗总览」或「机制复盘」打开「荒野之灵」，按成员搜索、筛选多人受伤的引爆、对比不同尝试或回放引爆前 5 秒。每只灵独立显示换目标、伤害、致命一击和未命中记录。缺少目标证据时标「未确认」。复制到插件默认不含姓名。
+- 更新时请一起替换三个插件目录，保留 `WTF` 中的个人设置。
+
 ## 1.5.3 · 2026-12-28 · Chinese UI & documentation copy polish / 中文界面与文档文案润色
 
 **In-game addon, desktop app & docs**

@@ -18,6 +18,22 @@ const guides = [
   ['CHANGELOG.md', newest()],
 ]
 
+test('插件首页、引导、记录、荒野之灵和设置各有独立的中英文预览', () => {
+  const previews = []
+  for (const [lang, file] of [['zh', 'README.zh-CN.md'], ['en', 'README.md']]) {
+    const doc = read(file)
+    for (const view of ['home', 'start', 'empty', 'fights', 'settings', 'spirits']) {
+      const path = 'docs/screenshots/addon-' + view + '-' + lang + '.png'
+      assert.ok(doc.includes('](' + path + ')'), path)
+      const png = readFileSync(path)
+      assert.equal(png.readUInt32BE(16), 1356, path)
+      assert.equal(png.readUInt32BE(20), 903, path)
+      assert.ok(!previews.some((other) => png.equals(other)), path)
+      previews.push(png)
+    }
+  }
+})
+
 test('文档和界面用同一套词', () => {
   const retired = [
     [/灭团|灭完团/, '未击杀 or 团灭'],

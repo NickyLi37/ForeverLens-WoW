@@ -11,7 +11,7 @@ K.width, K.height, K.stage = 820, height, 489
 K.inset, K.top, K.rail = rail+16, 68, rail
 K.deskTop, K.desk = 114, 442
 F.pages, F.menus = {}, {}
-ui.variant, ui.view = {}, "report"
+ui.variant, ui.view = {}, "home"
 
 -- Late meter updates can reorder a table, so a list position is never an
 -- identity. A bookmark carries the member or death record instead.
@@ -84,6 +84,7 @@ end
 -- Only the pages of a fight need its numbers.
 function F.show(view)
     closeMenu()
+    if view == "home" and F.demo then F.leaveDemo("home") end
     if (view == "report" or view == "mana") and ui.view ~= view then F.loadReport() end
     ui.view = view
     F.draw()
@@ -141,9 +142,10 @@ local function create()
     K.block(panel, 0, 0, rail, height, "rail", "BORDER")
     K.line(panel, rail-1, 0, height, true, "hair", "ARTWORK")
     K.edge(panel, width, height, "line", "ARTWORK")
-    ui.brand = K.block(panel, 11, 18, 30, 18, nil, "ARTWORK")
-    ui.mark = K.button(panel, 4, 8, 44, 38, "", nil, F.title .. "\n" .. (F.title == "ForeverLens" and "WoW Forever" or "ForeverLens") .. " " .. F.version, "plain")
-    ui.mark.hover = nil
+    ui.mark = K.button(panel, 4, 6, 44, 42, "", function() F.show("home") end,
+        T("首页","Home") .. "\n" .. F.title .. "  " .. F.version, "plain")
+    ui.mark.tipSide = "ANCHOR_BOTTOMRIGHT"
+    ui.brand = K.block(ui.mark, 7, 12, 30, 18, nil, "OVERLAY")
     ui.nav = {}
     -- An icon over one short word. The tooltip has the full name and opens below, clear of
     -- the title of the page.
@@ -159,14 +161,15 @@ local function create()
         K.elide(b.caption)
         ui.nav[name] = b
     end
-    entry("evening", 52, "list", T("列表","Fights"), T("战斗列表","Fight list"), function() F.show("evening") end)
-    entry("report", 98, "swords", T("战报","Report"), T("战报","Report"), function() F.show("report") end)
-    ui.booksLine = K.line(panel, 14, 148, 24, false, "line", "ARTWORK")
-    entry("guide", 155, "library", T("攻略","Guides"), T("首领攻略","Boss guides"), function() F.browse("guide") end)
-    entry("loot", 201, "crate", T("掉落","Loot"), T("掉落图鉴","Loot journal"), function() F.browse("loot") end)
-    ui.buildsLine = K.line(panel, 14, 251, 24, false, "line", "ARTWORK")
-    entry("best", 258, "crown", T("配装","BiS"), T("BiS 配装","BiS gear"), function() F.bestMode("best") end)
-    entry("talents", 304, "talents", T("天赋","Talents"), T("推荐天赋","Talent builds"), function() F.bestMode("talents") end)
+    entry("home", 52, "home", T("首页","Home"), T("首页","Home"), function() F.show("home") end)
+    entry("evening", 98, "list", T("列表","Fights"), T("首领战记录","Boss fights"), function() F.showFights() end)
+    entry("report", 144, "book", T("战报","Report"), T("战报","Report"), function() F.show("report") end)
+    ui.booksLine = K.line(panel, 14, 194, 24, false, "line", "ARTWORK")
+    entry("guide", 201, "library", T("攻略","Guides"), T("首领攻略","Boss guides"), function() F.browse("guide") end)
+    entry("loot", 247, "crate", T("掉落","Loot"), T("掉落图鉴","Loot journal"), function() F.browse("loot") end)
+    ui.buildsLine = K.line(panel, 14, 297, 24, false, "line", "ARTWORK")
+    entry("best", 304, "crown", T("配装","BiS"), T("BiS 配装","BiS gear"), function() F.bestMode("best") end)
+    entry("talents", 350, "talents", T("天赋","Talents"), T("推荐天赋","Talent builds"), function() F.bestMode("talents") end)
     -- The fight the report holds, on pages that are not the report. It leads back there.
     ui.recent = K.button(panel, 10, 430, 32, 32, "", function() F.show("report") end, nil, "plain")
     ui.portrait = K.icon(ui.recent, 0, 0, 32)
@@ -177,10 +180,11 @@ local function create()
         ui.recent.dot:SetDrawLayer("OVERLAY", 3)
     end
     entry("desktop", 470, "file", T("日志","Logs"), F.copy.title(), function() F.toggleMenu("desktop") end)
-    entry("settings", 516, "settings", T("设置","Options"), T("设置","Settings"), function() F.toggleMenu("settings") end)
+    entry("settings", 516, "settings", T("设置","Options"), T("设置","Settings"), function() F.open("settings") end)
     ui.pageTitle = K.elide(K.text(panel, K.inset, 0, 420, 56, "", 16))
     ui.pageSub = K.elide(K.text(panel, K.inset, 29, 520, 18, "", 12, "muted"))
     ui.pageRule = K.line(panel, rail, 56, width-rail, false, "hair", "ARTWORK")
+    ui.intro = K.link(panel, 0, 9, 22, T("使用介绍","Introduction"), function() F.pages.intro.open(true) end, nil, "muted")
     ui.report = F.head.create(panel)
     -- Over the head of a fight, whose picture reaches below them.
     local top = panel:GetFrameLevel()+3
@@ -189,7 +193,7 @@ local function create()
         F.db.light = not F.db.light
         F.draw()
     end)
-    ui.logButton = K.button(panel, 0, 9, 100, 22, "", function() F.toggleMenu("settings") end, nil, "plain")
+    ui.logButton = K.button(panel, 0, 9, 100, 22, "", function() F.open("settings") end, nil, "plain")
     ui.logButton.paint = K.capsule(ui.logButton, 22)
     ui.logDot = K.round(ui.logButton, 9, 8, 6, 6, "green", "ARTWORK", 1, "dot")
     ui.log = ui.logButton.caption
@@ -238,15 +242,15 @@ local function render()
     K.retheme()
     local locked = F.locked()
     -- Loot and guides are real even while the sample report is open.
-    modules(ui.buildsLine,modules(ui.booksLine,144,"guide","loot"),"best","talents")
+    modules(ui.buildsLine,modules(ui.booksLine,190,"guide","loot"),"best","talents")
     local current = ui.view == "best" and F.bestMode() or ui.view
     if not F.moduleEnabled(current) or not F.pages[ui.view] then
-        ui.view, current = "report", "report"
-        F.loadReport()
+        ui.view, current = "home", "home"
     end
     -- The mana page is a tab of the fight. A fight without numbers has the start page in its place.
     local fight = current == "report" or current == "mana"
-    if current == "mana" or current == "enemyImport" or current == "intro" then current = "report" end
+    if current == "mana" or current == "enemyImport" or current == "spirits" then current = "report" end
+    if current == "intro" then current = "home" end
     local headed = fight and F.current ~= nil
     local page = F.pages[ui.view]
     if ui.view == "report" and not (F.current and F.current.stats) then page = F.pages.start end
@@ -263,6 +267,8 @@ local function render()
         ui.state.tip = demo and T("退出示例","Close sample") or nil
     end
     ui.artRoom = left-14-K.inset
+    ui.intro:SetShown(ui.view == "home")
+    if ui.view == "home" then K.put(ui.intro, ui.root, left-14-ui.intro:GetWidth(), 9) end
     K.brand(ui.brand)
     K.reglyph(ui.theme.glyph, F.db.light and "moon" or "sun")
     ui.theme.tip = F.db.light and T("深色","Dark") or T("浅色","Light")
@@ -297,7 +303,7 @@ local function render()
     ui.recent:SetShown(last ~= nil)
     if last then
         ui.portrait:Boss(F.bossFor(last), last)
-        ui.recent.tip = (last.name or F.title) .. "  ·  " .. (F.demo and T("示例数据","Sample data") or F.time(last.duration))
+        ui.recent.tip = F.fightName(last) .. "  ·  " .. (F.demo and T("示例数据","Sample data") or F.time(last.duration))
         K.fill(ui.recent.dot, last.result == "kill" and "green" or last.result == "wipe" and "red" or "muted")
     end
     for _, other in pairs(F.pages) do
@@ -324,9 +330,8 @@ F.folded = {
     Review="Overview", Interrupts="Actions", Dispels="Actions",
     Absorbs="HealingDone", AvoidableDamageTaken="DamageTaken",
 }
-local menus = {settings="settings", desktop="desktop", logs="desktop"}
--- The home page, the page of raids and the menu of fights became the page of the evening.
-local views = {evening="evening", picker="evening", home="evening", raids="evening", enemyImport="enemyImport", mana="mana", lab="lab"}
+local menus = {desktop="desktop", logs="desktop"}
+local views = {settings="settings", evening="evening", picker="evening", home="home", raids="evening", enemyImport="enemyImport", spirits="spirits", mana="mana", lab="lab"}
 F.build = create
 function F.open(tab)
     create()
@@ -334,16 +339,21 @@ function F.open(tab)
     local shown = ui.root:IsShown()
     closeMenu()
     if views[tab] then
+        if tab == "settings" and F.pages.settings.opened then F.pages.settings.opened() end
+        if tab == "home" and F.demo then F.leaveDemo("home") end
         -- The tabs above the mana page need the numbers of the fight as well.
         if tab == "mana" and (ui.view ~= tab or not shown) then F.loadReport() end
         ui.view = views[tab]
-    -- Opened for nothing in particular, the window first says what it is for, once for an account.
+    -- Direct links (a glance card, a report tab) bypass onboarding and the home page.
     elseif not tab and not F.account.seen and not F.demo and not F.locked() then F.pages.intro.open()
+    elseif not tab or menu and not shown then
+        if F.demo then F.leaveDemo("home") end
+        ui.view = "home"
     elseif tab == "best" then
         if not F.loadModule("best") then return end
         ui.view = "best"
-    elseif not menu or not shown then
-        -- Settings and the log guide open over whatever page is showing.
+    elseif not menu then
+        -- The log guide opens over the current page.
         if ui.view ~= "report" or not shown then F.loadReport() end
         ui.view = "report"
     end

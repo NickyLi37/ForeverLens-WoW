@@ -8,11 +8,11 @@
 
 进本自动开战斗日志。打完直接在游戏里看什么时候开始减员、谁先倒、倒前吃了哪些技能，顺手把简明攻略发到队里。想回放当时的站位或对比几次尝试，再用桌面端或离线网页打开同一份日志。所有记录都留在自己电脑上。
 
-[**下载 Windows 安装包**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Setup-1.5.3-x64.exe) · [游戏内插件](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Addon-1.5.3.zip) · [免安装离线网页版](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Offline-1.5.3.zip) · [1.5.3 与校验值](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.3) · [问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
+[**下载 Windows 安装包**](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.6.0/ForeverLens-Setup-1.6.0-x64.exe) · [游戏内插件](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.6.0/ForeverLens-Addon-1.6.0.zip) · [免安装离线网页版](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.6.0/ForeverLens-Offline-1.6.0.zip) · [1.6.0 与校验值](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.6.0) · [问题反馈](https://github.com/NickyLi37/ForeverLens-WoW/issues/new/choose)
 
-**1.5.3 更新** · 全面打磨 1.5.2 新增的双端中文界面与说明文案（贴合魔兽玩家日常习惯）：包含双向「敌人明细」（同时查谁转火了哪只怪、哪只怪在打人，支持逐只拆分与桌面导入插件）、全七个用蓝职业**回蓝分析**（「事件查找」新增「查看全部回蓝」一键汇总大蓝、套装、天赋与队友回蓝，施法时间线补齐周期回蓝并保留完全溢出记录）、游戏内「我的回蓝」识别扩充，以及站位回放密集职业图标防抖修复。
+**1.6.0 更新** · 打开插件先到首页，战斗列表只收五人本和团本首领战。荒野之王新增「荒野之灵」明细，能查最后凝视、实际伤害并回看引爆前的站位。首位进团本的提醒默认仅自己可见，可在新版设置页切换到团队或关闭。
 
-> **从 1.0.x 或 1.3.x 升级？** 插件包 `ForeverLens-Addon-1.5.3.zip` 现已整合主插件 `ForeverLens` 以及两个原生按需加载子插件 `ForeverLens_Journal`（首领攻略与掉落图鉴）、`ForeverLens_BiS`（BiS 配装与推荐天赋），默认全部启用并已标注兼容下个补丁 1.60.2（`16002`）。退游戏后替换旧目录即可，保留 `WTF` 个人设置。Windows 桌面端 1.5.1 / 1.5.2 用户可直接在顶栏「桌面端更新」升级，更早版本先手动装一次 1.5.3。
+> **从 1.0.x 或 1.3.x 升级？** 插件包 `ForeverLens-Addon-1.6.0.zip` 现已整合主插件 `ForeverLens` 以及两个原生按需加载子插件 `ForeverLens_Journal`（首领攻略与掉落图鉴）、`ForeverLens_BiS`（BiS 配装与推荐天赋），默认全部启用并已标注兼容下个补丁 1.60.2（`16002`）。退游戏后替换旧目录即可，保留 `WTF` 个人设置。Windows 桌面端 1.5.1 及以上版本的用户可直接在顶栏「桌面端更新」升级，更早版本先手动装一次 1.6.0。
 
 ![主页界面：深穴、海加尔峰、奥妮克希亚的巢穴与五人地下城](docs/screenshots/home-zh.png)
 
@@ -22,16 +22,16 @@
 
 | 你想怎么用 | 下载哪个 | 说明 |
 | --- | --- | --- |
-| 只在游戏里自动记日志、看战报、回蓝、查攻略掉落和 BiS / 天赋 | [`ForeverLens-Addon-1.5.3.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Addon-1.5.3.zip) | 解压 `ForeverLens`、`ForeverLens_Journal`、`ForeverLens_BiS` 三个目录到 `_forever_\Interface\AddOns\`，不装桌面端也能单独用 |
-| 实时追踪日志 + 2D 站位回放 + 施法断疗 + 多把开荒对比复盘 | [`ForeverLens-Setup-1.5.3-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Setup-1.5.3-x64.exe) | Windows x64 桌面端，自带一键装插件与可选应用内更新。如果系统拦截未签名的安装包（智能应用控制），直接用下面的离线网页版，复盘功能完全一样，无需安装 |
-| 不想装软件，先试手感或偶尔拖旧日志看一眼 | [`ForeverLens-Offline-1.5.3.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.5.3/ForeverLens-Offline-1.5.3.zip) | 解压后用新版 Edge / Chrome 打开 `ForeverLens.html` |
+| 只在游戏里自动记日志、看战报、回蓝、查攻略掉落和 BiS / 天赋 | [`ForeverLens-Addon-1.6.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.6.0/ForeverLens-Addon-1.6.0.zip) | 解压 `ForeverLens`、`ForeverLens_Journal`、`ForeverLens_BiS` 三个目录到 `_forever_\Interface\AddOns\`，不装桌面端也能单独用 |
+| 实时追踪日志 + 2D 站位回放 + 施法断疗 + 多把开荒对比复盘 | [`ForeverLens-Setup-1.6.0-x64.exe`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.6.0/ForeverLens-Setup-1.6.0-x64.exe) | Windows x64 桌面端，自带一键装插件与可选应用内更新。如果系统拦截未签名的安装包（智能应用控制），直接用下面的离线网页版，复盘功能完全一样，无需安装 |
+| 不想装软件，先试手感或偶尔拖旧日志看一眼 | [`ForeverLens-Offline-1.6.0.zip`](https://github.com/NickyLi37/ForeverLens-WoW/releases/download/v1.6.0/ForeverLens-Offline-1.6.0.zip) | 解压后用新版 Edge / Chrome 打开 `ForeverLens.html` |
 
 > Windows 安装包随附的插件与单独下载的插件包完全一致。从旧版升级时，把旧插件目录换成新版三个目录即可，个人设置留在 `WTF` 里不会丢。
 
 ## 安装与上手
 
 1. **安装桌面端（可选）**
-   去 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.5.3)下载 `ForeverLens-Setup-1.5.3-x64.exe`（或[从源码构建](#windows)）。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前建议对照 `SHA256SUMS` 核对校验值。
+   去 [Releases 页面](https://github.com/NickyLi37/ForeverLens-WoW/releases/tag/v1.6.0)下载 `ForeverLens-Setup-1.6.0-x64.exe`（或[从源码构建](#windows)）。安装包暂未做代码签名，Windows 可能会弹安全提示，运行前建议对照 `SHA256SUMS` 核对校验值。
 2. **安装游戏内插件**
    先退出游戏，在桌面端「设置」里一键安装或更新插件（旧目录会先备份到 `_forever_\Interface\`）。手动安装时，先移走 `AddOns` 里的旧目录，再把压缩包里的 `ForeverLens`、`ForeverLens_Journal`、`ForeverLens_BiS` 三个目录并列解压到 `_forever_\Interface\AddOns\`。保留 `WTF` 里的个人设置。
 3. **打开「高级战斗日志」**
@@ -53,11 +53,13 @@
 
 装好后在脱战状态敲 `/fl demo`，可以用内置示例先逛一圈（再输一次退出）。
 
-- **首次上手与首页**：第一次打开会展示「使用介绍」，说清打完一场能看到什么、速览卡样式、高级战斗日志状态，并提供桌面端的「NGA 主帖」与「GitHub 发布页」一键选中复制；平时没有战斗记录时，首页直接标明还缺哪项开关。
-- **战报**（`/fl`）：未击杀时先看减员——什么时候开始连着倒人、死于哪个技能、针对该技能的一句话应对建议（点「发到团队」即可发到频道，不带成员姓名）；击杀时先看伤害和治疗排名，「可躲避」按技能汇总，六人以内小队自动合并为一张总表。
+- **首页**（`/fl home`）第一次打开面板先看「使用介绍」。之后输入 `/fl` 或左键点小地图按钮就能看到最近的首领战和副本目录。点左上角标志随时回首页，没打过的副本可以先看攻略。
+- **设置**（`/fl settings`）将日志、隐私、显示模块和外观放在一页。首位进团本默认仅自己可见，选「团队」会在团队频道自动发出成员名和副本名，选「关闭」停止监测。入团时已有人在本内、多人同时进入或信息不足时跳过。
+- **荒野之灵** 在荒野之王战报中列出引爆伤害。要查每只灵最后追谁，在桌面端「机制复盘」里点「复制到插件」，脱战后输入 `/fl spirits` 粘贴。默认匿名。
+- **战报**（`/fl review`）未击杀时先看减员——什么时候开始连着倒人、死于哪个技能、针对该技能的一句话应对建议（点「发到团队」即可发到频道，不带成员姓名）。击杀时先看伤害和治疗排名，「可躲避」按技能汇总，六人以内小队自动合并为一张总表。
 - **阵亡**：逐下画出每个人倒地前的血量变化、过量伤害与期间治疗，看清最后一击打掉多少、受击前还剩多少血。
 - **战后速览卡**：首领战结束后在屏幕右侧弹出结果与最先阵亡名单；未击杀时常驻直到关掉或下次开怪，击杀后 15 秒自动收起，点一下直达完整战报。
-- **战斗列表**（`/fl home`）：整页按晚整理，自动匹配首领和小怪 3D 头像；当晚每个首领的所有尝试排成一行且跨 `/reload` 保留，点任意一格即可查看集中减员起点。
+- **首领战记录**（`/fl fights`）只列五人本和团本的首领尝试，可按副本类型或「未击杀」筛选。单独的小怪战斗会跳过，首领战中的小怪仍能在「敌人明细」查看。
 - **我的回蓝**（`/fl mana`）：并入战报页签，自动记录自己每场首领战的药水、符文、套装触发和增益；客户端允许读蓝量时画出蓝量曲线与最低蓝量，隐藏蓝量时改列次数、时间点和理论回蓝（重载或下线后清除）。想在游戏里对比全队，可在桌面端点「复制到插件」再粘贴到 `/fl mana team`。
 - **敌人明细**（`/fl enemies`）：在「团队 → 敌人」与「敌人 → 团队」间一键切换，点选首领或小怪即可查看成员与技能构成；客户端能区分单只时支持逐只查对敌伤害，承伤来源按同名合并，也可从桌面端复制单只双向明细并用 `/fl enemies import` 粘贴回游戏查看。
 - **首领攻略**（`/fl guide`）：全面校对全部 23 个团本首领与五人本攻略，分坦克、输出、治疗写清要点，开怪前可复制一句话攻略或一键发到小队、团队频道。
@@ -77,9 +79,17 @@
 <details>
 <summary>更多插件截图</summary>
 
+![首页和副本目录](docs/screenshots/addon-home-zh.png)
+
 ![第一次打开时的使用介绍](docs/screenshots/addon-start-zh.png)
 
-![战斗列表中的所有尝试](docs/screenshots/addon-fights-zh.png)
+![没有首领战记录时的示例和攻略入口](docs/screenshots/addon-empty-zh.png)
+
+![按首领分组的五人本和团本记录](docs/screenshots/addon-fights-zh.png)
+
+![从桌面端导入荒野之灵的最后凝视与受伤成员](docs/screenshots/addon-spirits-zh.png)
+
+![整页设置和默认仅自己可见的首位进本通报](docs/screenshots/addon-settings-zh.png)
 
 ![阵亡经过](docs/screenshots/addon-deaths-zh.png)
 
@@ -138,6 +148,10 @@
 - **团长计划**：自动挑出最多 3 个 6 秒集中掉血窗口，生成简短文字提醒（只复制到剪贴板，绝不自动往游戏聊天刷屏）。判定口径见[机制复盘说明](docs/REVIEW.md)。
 
 ![机制复盘：跨场重复中招与原始证据](docs/screenshots/review-zh.png)
+
+**荒野之王 · 荒野之灵** 会把同时引爆的几只灵分开列出。可按成员搜索、筛选多人受伤的引爆、切换尝试，或回到引爆前 5 秒查看换目标和走位。缺少凝视记录会标「未确认」，只凭最后凝视不能判定团灭责任。
+
+![荒野之灵的最后凝视、换目标与实际引爆伤害](docs/screenshots/spirits-zh.png)
 
 ### 4. 消耗品与开战准备
 

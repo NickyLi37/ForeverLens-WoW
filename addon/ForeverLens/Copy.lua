@@ -21,7 +21,7 @@ function copy.buttons(parent)
     for _, link in ipairs(F.links) do
         local span = K.measure(link.name, 12)+2
         local b = K.button(box, at, 0, 34+span, 22, link.name, function() copy.show(link.key) end, nil, "control")
-        K.glyph(b, "copy", 8, 5, 12, "accent")
+        b.logo = K.glyph(b, link.key == "nga" and "nga" or "github", 6, 4, 14, "text")
         K.put(b.caption, b, 26, 0, span, 22)
         b.caption:SetJustifyH("LEFT")
         box[link.key] = b

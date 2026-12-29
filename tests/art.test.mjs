@@ -103,12 +103,23 @@ test('插件安装清单覆盖 32 组场景、全部肖像与指标图标，每�
     assert.ok(art.some((v, j) => j % 4 === 3 && v === 0))
   }
   const icons = texture('Glyphs', 512, 128)
-  for (let i = 0; i < 49; i++) checkCell(icons, i, 32)
+  for (let i = 0; i < 64; i++) if (i !== 58) checkCell(icons, i, 32)
   const skin = texture('Skin', 512, 256)
   for (const x of [4, 132]) {
     let pixels = 0
     for (let y = 168; y < 238; y++)
       for (let i = x; i < x + 120; i++) if (skin[(y * 512 + i) * 4 + 3]) pixels++
     assert.ok(pixels > 900)
+  }
+  const mark = texture('Mark', 128, 128)
+  assert.equal(mark[3], 0)
+  assert.ok(mark[(64 * 128 + 64) * 4 + 3] >= 250)
+  const { emblem } = await import('../desktop/emblem.mjs')
+  const source = emblem(128)
+  for (let i = 0; i < mark.length; i += 4) {
+    assert.equal(mark[i], source.data[i + 2])
+    assert.equal(mark[i + 1], source.data[i + 1])
+    assert.equal(mark[i + 2], source.data[i])
+    assert.equal(mark[i + 3], source.data[i + 3])
   }
 })

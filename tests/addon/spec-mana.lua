@@ -488,13 +488,12 @@ F.open("Overview");click(F.ui.report.mana)
 local v,older=F.pages.mana.frame.mine,F.ui.report.older
 assert(F.current.id==3 and v.fight.name=="Hydra" and v.sheet.shown and not v.none.shown)
 click(older)
-assert(F.current.id==2 and not v.fight and not v.sheet.shown and not v.veiled.shown and v.none.text=="只记录首领战的回蓝。")
-click(older)
+assert(#F.history==2 and not F.cache[2] and not older.enabled)
 assert(F.current.id==1 and v.fight.name=="Warden" and v.sheet.rows[1].name.text=="特效法力药水" and v.veiled.shown)
 -- After a reload the meter may still have the fight. The record is gone.
 table.remove(F.personalMana.fights,2);F.draw()
 assert(not v.fight and v.none.text:find("^没有这一场的回蓝记录。") and F.ui.report.mana.line.shown)
-click(F.ui.report.newer);click(F.ui.report.newer)
+click(F.ui.report.newer)
 assert(v.fight.name=="Hydra")
 
 -- CASE Every way in opens the half the player chose last, until a new record or another wish

@@ -1,7 +1,7 @@
 {
   "name": "foreverlens",
-  "version": "1.5.3",
-  "addonVersion": "1.5.3",
+  "version": "1.6.0",
+  "addonVersion": "1.6.0",
   "private": true,
   "repository": {
     "type": "git",
@@ -28,7 +28,7 @@
     "reconcile": "node --experimental-strip-types scripts/reconcile.mjs",
     "pretest": "npm run addon",
     "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs",
-    "appearance": "node tests/appearance.mjs && node tests/appearance.mjs --en --dark && node --experimental-strip-types tests/settings.mjs",
+    "appearance": "node tests/appearance.mjs && node tests/appearance.mjs --en --dark && node --experimental-strip-types tests/settings.mjs && node --experimental-strip-types tests/spirits.mjs",
     "screenshots": "node tests/screenshots.mjs",
     "desktop": "electron .",
     "smoke": "node --experimental-strip-types tests/smoke.mjs",

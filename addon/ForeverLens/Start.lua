@@ -145,7 +145,7 @@ local function read(s, locked, ready)
         return "plain", "help", T("这一场没有统计","No numbers for this fight"),
             other and F.previewNote(other) or T("没有匹配到这一场的统计。","No meter segment matches this fight.")
     end
-    local here = T("打完一场，战报在这里","Reports appear here after a fight.")
+    local here = T("脱战后可在这里查看首领战报。","Boss reports appear here after combat.")
     if logging and ready and not F.advanced() then
         return "gold", "dot", F.logLabel(), T("这份日志是手动开始的，停止后重新开始才有站位","This log was started by hand. Stop it and start it again to get positions.")
     elseif logging and ready then return "green", "dot", F.logLabel(), here
@@ -161,9 +161,9 @@ local function read(s, locked, ready)
             logging and F.ownLog and T("开启后另起一份日志","Turning it on starts a new log file.") or nil
     end
     return "green", "check", T("已就绪","All set"), logging == nil and here
-        or not F.db.autoParty and T("只在团队副本自动记录，打完一场战报在这里","Only raids are logged automatically. Reports appear here after a fight.")
-        or not F.db.autoRaid and T("只在五人副本自动记录，打完一场战报在这里","Only dungeons are logged automatically. Reports appear here after a fight.")
-        or T("进团队副本和五人副本自动记录，打完一场战报在这里","Raids and dungeons are logged automatically. Reports appear here after a fight.")
+        or not F.db.autoParty and T("仅团本自动写入日志。脱战后可查看首领战报。","Only raids are logged automatically. Boss reports appear here after combat.")
+        or not F.db.autoRaid and T("仅五人本自动写入日志。脱战后可查看首领战报。","Only dungeons are logged automatically. Boss reports appear here after combat.")
+        or T("五人本和团本自动写入日志。脱战后可查看首领战报。","Raids and dungeons are logged automatically. Boss reports appear here after combat.")
 end
 
 -- The bosses of an instance in the order they are met. A mark under a face says what the last
@@ -265,7 +265,7 @@ function start.create(parent)
     v.segment = action(hero, T("查看分段","View segment"), F.openSegment, true)
     v.browse = action(hero, T("全部场次","All fights"), F.findSegments, true)
     v.reload = action(hero, T("刷新统计","Refresh"), F.head.reload)
-    v.try = action(hero, T("看示例战报","See a sample report"), F.showDemo)
+    v.try = action(hero, T("看示例战报","See a sample report"), F.showDemo, true)
     v.logs = K.link(hero, 0, 0, 22, F.copy.tool, log)
     v.mana = K.link(hero, 0, 0, 22, T("回蓝记录","Mana history"), mana)
     v.guide = K.link(hero, 0, 0, 22, T("首领攻略","Boss guides"), guides)
@@ -423,7 +423,7 @@ end
 function page.subtitle()
     if F.hint and not F.locked() then return end
     local zone = F.instFor()
-    return zone and zone.name or T("还没有战斗记录","No fights yet")
+    return zone and zone.name or T("还没有首领战记录","No boss fights yet")
 end
 function page.create(parent)
     start.frame = start.create(parent)

@@ -189,21 +189,26 @@ local function menus(tag)
     F.closeMenu()
     F.draw()
 end
--- The evening: every filter, every boss with each of its attempts, and the fights that are no boss.
-local function evening(tag)
+-- Every directory page, instance filter, boss and attempt.
+local function home(tag)
     F.open("home")
+    local v=F.pages.home.frame
+    assert(v.shown and ui.view=="home")
+    collect(tag.." home")
+    for i=1,4 do click(v.next); collect(tag.." dungeons "..i) end
+    for i=1,4 do click(v.prev) end
+end
+local function evening(tag)
+    F.open("evening")
     local v=F.pages.evening.frame
     assert(v.shown and ui.view=="evening")
     collect(tag.." evening")
-    for i=2,3 do click(v.filter.items[i]); collect(tag.." evening filter") end
+    for i=2,4 do click(v.filter.items[i]); collect(tag.." evening filter "..i) end
     click(v.filter.items[1])
     for _,b in ipairs(v.bosses) do
         for _,m in ipairs(b.shown and b.blocks or {}) do
             if m.shown and m.fight.id~=v.fight.id then click(m); collect(tag.." evening attempt") end
         end
-    end
-    for _,b in ipairs(v.small) do
-        if b.shown and b.line.fold then click(b); break end
     end
     wheel(v.list,20)
     collect(tag.." evening end")
@@ -254,6 +259,18 @@ click(imported.load)
 collect("enemy retry")
 click(imported.back)
 
+SlashCmdList.FOREVERLENS("spirits")
+local spirits=F.pages.spirits.frame
+collect("spirit import")
+spirits.input:SetText(spiritExample())
+click(spirits.load)
+collect("spirit details")
+click(spirits.left.rows[3])
+collect("spirit unknown")
+click(spirits.remove)
+click(spirits.tabs.items[1])
+collect("spirit meter")
+click(spirits.back)
 open("mana")
 local mana=F.pages.mana.frame
 assert(mana.mine.veiled.shown)
@@ -285,6 +302,7 @@ collect("team pasted")
 F.db.hideNames=nil
 open("empty")
 menus("empty")
+home("empty")
 evening("empty")
 F.db.auto=false
 F.draw()
@@ -337,14 +355,15 @@ session(17,"Trash",12,5)
 F.refresh(true)
 F.open("Overview")
 report("raid")
+home("raid")
 evening("raid")
 menus("raid")
 
 -- Missing and partial data keep their own wording.
-Data[17][9].combatSources[1].classFilename="HUNTER"
-Data[17][9].combatSources[1].deathRecapID=nil
+Data[15][9].combatSources[1].classFilename="HUNTER"
+Data[15][9].combatSources[1].deathRecapID=nil
 Recaps[1][2].currentHP=400
-Data[17][0].combatSources[3]=nil
+Data[15][0].combatSources[3]=nil
 BrokenMetric=5
 F.refresh(true)
 F.open("Overview")
@@ -481,6 +500,8 @@ for _,zone in ipairs(F.guideZones) do
     end
     F.refresh(true)
     F.open("home")
+    collect("home "..zone.key)
+    F.showFights(zone)
     collect("fights "..zone.key)
     wheel(F.pages.evening.frame.list,20)
     collect("fights "..zone.key)
@@ -491,8 +512,7 @@ for _,zone in ipairs(F.guideZones) do
     end
 end
 
--- A pull without numbers says why, on the card and on the page: no segment, one
--- that may be the pull, and a meter that cannot be read.
+-- A pull without numbers, a trash segment of the same length and an unavailable meter.
 F.resetSessions()
 Sessions,Data,Details={},{},{}
 local function pull(view,id)
@@ -508,7 +528,7 @@ local function pull(view,id)
 end
 pull("no segment")
 pull("similar segment",41)
-assert(sections.Start.frame.segment.shown)
+assert(not sections.Start.frame.segment.shown and not F.cache[41])
 Available=false
 pull("no meter after a pull")
 assert(sections.Start.frame.note.text=="Unavailable")

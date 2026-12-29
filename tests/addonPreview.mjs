@@ -35,6 +35,8 @@ process.env.FL_PREVIEW_WIDTHS = await page.evaluate((fonts) => {
     for (let i = from; i <= to; i++) letters.push(String.fromCharCode(i))
   return JSON.stringify(Object.fromEntries(letters.map((c) => [c, ctx.measureText(c).width / 100])))
 }, fonts)
+const selected = process.argv.slice(2).filter((n) => !n.startsWith('--'))
+process.env.FL_PREVIEW_SCENES = selected.join(',')
 const scenes = execFileSync(process.env.PYTHON || 'python', ['tests/addon/preview.py'], {
   encoding: 'utf8',
   maxBuffer: 80 * 1024 * 1024,
@@ -44,7 +46,6 @@ const scenes = execFileSync(process.env.PYTHON || 'python', ['tests/addon/previe
   .map((line) => JSON.parse(line))
 const listing = process.argv.includes('--listing')
 const docs = process.argv.includes('--docs')
-const selected = process.argv.slice(2).filter((n) => !n.startsWith('--'))
 if (docs) assert.ok(!selected.length && !locales, 'Use the complete Full Art demo for docs')
 const dir = 'test-results/addon'
 mkdirSync(dir, { recursive: true })
@@ -360,7 +361,7 @@ try {
     if (docs && theme === 'dark') {
       if (scene === 'overview')
         copyFileSync(dir + '/' + name + '.png', 'docs/screenshots/addon-' + lang + '.png')
-      const picture = { intro: 'start', evening: 'fights', personal: 'mana', spawns: 'enemies', deaths: scene, guide: scene, loot: scene, best: scene, talents: scene }[scene]
+      const picture = { intro: 'start', home: 'home', listempty: 'empty', settings: scene, spirits: scene, evening: 'fights', personal: 'mana', spawns: 'enemies', deaths: scene, guide: scene, loot: scene, best: scene, talents: scene }[scene]
       if (picture) {
         await label(lang, width, height)
         await page.screenshot({ path: `docs/screenshots/addon-${picture}-${lang}.png`, clip })
