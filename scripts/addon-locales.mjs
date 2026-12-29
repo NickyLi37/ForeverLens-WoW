@@ -52,7 +52,7 @@ function clientNames(mechanics) {
 function validate(locale, key, value) {
   const shape = (s) => [
     s.match(/^\s*/)[0], s.match(/\s*$/)[0], s.split('\n').length,
-    ...(s.match(/\/(?:fl(?:ens)?(?: (?:review|demo|settings|guide|home|loot|enemies|mana(?: (?:me|team))?|bis|talents|icon(?: (?:on|off))?|theme|logs|status|reset|help|log (?:on|off)))?|combatlog)\b|%[.\d]*[dsf]|\|/g) || []),
+    ...(s.match(/\/(?:fl(?:ens)?(?: (?:review|demo|settings|guide|home|fights|loot|enemies(?: import)?|spirits|mana(?: (?:me|team))?|bis|talents|icon(?: (?:on|off))?|theme|logs|status|reset|help|log (?:on|off)))?|combatlog)\b|%[.\d]*[dsf]|\|/g) || []),
   ]
   if (typeof value !== 'string' || !value || /[\0-\x09\x0b-\x1f]/.test(value) || q(shape(key)) !== q(shape(value)))
     throw Error(locale + ' invalid label for ' + q(key) + ' → ' + q(value))

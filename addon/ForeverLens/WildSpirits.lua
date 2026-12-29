@@ -142,10 +142,10 @@ function page.create(parent)
     v.intro = intro
     local cover = K.scene(intro, 10, 0, wide-22, 112, .96, true, "panel", {{0, 1}, {1, 1}}, 72)
     K.paintScene(cover, F.zones["2981"])
-    K.text(intro, 16, 123, wide-32, 88, T("在桌面端打开荒野之王的「机制复盘」，展开「荒野之灵」。点击「复制到插件」，脱战后把内容粘贴到此页。","Open the Wild King in Review on desktop. Expand Wild Spirits, choose Copy to addon and paste here after combat."), 13, "secondary", "LEFT", true)
+    K.text(intro, 16, 123, wide-32, 88, T("在桌面端打开荒野之王的「机制复盘」（或「战斗总览」），展开「荒野之灵」并点「复制到插件」，脱战后粘贴到此页。","Open the Wild King in Review on desktop. Expand Wild Spirits, choose Copy to addon and paste here after combat."), 13, "secondary", "LEFT", true)
     v.guide = K.link(intro, 16, 225, 30, T("首领攻略","Boss guides"), function() F.openGuide("3349") end)
     v.imported = page.startImport or not current()
-    transfer.input(v, F.parseSpirits, T("在此粘贴荒野之灵记录","Paste Wild Spirit details"), function(data)
+    transfer.input(v, F.parseSpirits, T("在此粘贴荒野之灵明细","Paste Wild Spirit details"), function(data)
         reset(v)
         if data then
             for i,b in ipairs(data.rows) do if #b.hits > #data.rows[v.selected].hits then v.selected=i end end
@@ -233,7 +233,7 @@ function page.render(v, locked)
     left.note:SetText(F.zones["2981"].name .. "   ·   " .. T("荒野之灵","Wild Spirits"))
     showRows(left,{},nil)
     if imported then
-        v.note:SetText(T("每只荒野之灵单独追踪。导入内容仅在本次游戏中显示，不会写入战报或发送到聊天频道。",
+        v.note:SetText(T("每只荒野之灵单独追踪。导入明细仅在当前会话保留，重载界面后清空，不会写入战报或发送到聊天频道。",
             "Each spirit is tracked separately. Imported details stay in memory only and are never written to a report or sent to chat."))
         right.title:SetText(T("最后凝视","Last fixate"))
         right.note:SetText(T("桌面端","Desktop app") .. "  ·  /fl spirits")
@@ -246,6 +246,6 @@ function page.render(v, locked)
         right.title:SetText(T("本场承伤","Damage taken") .. "  ·  " .. (pull and F.time(pull.duration) or "—"))
         right.note:SetText(T("引爆伤害","Damage") .. "  " .. (#rows > 0 and F.fmt(total) or "—"))
         people(right,pull,rows,pull and T("本场统计没有可读取的引爆伤害。","No readable detonation damage in this pull.")
-            or T("在战斗列表选择荒野之王，或直接导入桌面战报。","Select a Wild King pull or import a desktop report."),false)
+            or T("在「首领战记录」选择荒野之王，或直接导入桌面端明细。","Select a Wild King pull or import a desktop report."),false)
     end
 end

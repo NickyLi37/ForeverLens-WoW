@@ -104,7 +104,7 @@ local function arrange(v, warned, near)
     y = y+(near and 8 or 16)
     K.put(v.app, v.left, edge, y)
     K.put(v.optional, v.left, edge+v.app:GetWidth()+2, y)
-    local why = T("导入游戏写下的战斗日志，回放站位、查看时间轴、对比多次尝试。","Import your combat log to replay positions, inspect the timeline and compare pulls.")
+    local why = T("导入游戏记录的战斗日志，查看时间轴、站位回放和多次尝试对比。","Import your combat log to replay positions, inspect the timeline and compare pulls.")
     local h = math.max(18, K.fit(v.why, why, wide-2*edge, 12))
     K.put(v.why, v.left, edge, y+20, wide-2*edge, h)
     y = y+20+h

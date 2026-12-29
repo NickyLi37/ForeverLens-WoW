@@ -54,7 +54,7 @@ function CopySpirits({ f, r }: Pick<Props, 'f' | 'r'>) {
             : names.keep ? t('已复制，含姓名。', 'Copied with names. ') : t('已复制，不含姓名。', 'Copied without names. ')}
           {t('脱战后输入 ', 'After combat, open ')}<b>/fl spirits</b>{t('，粘贴后按回车。', ', paste and press Enter.')}
         </span>
-        {saved.manual && <textarea readOnly aria-label={t('荒野之灵导入数据', 'Wild Spirit import')}
+        {saved.manual && <textarea readOnly aria-label={en ? 'Wild Spirit import' : translate('荒野之灵导入数据')}
           value={value} onFocus={(e) => e.currentTarget.select()} onClick={(e) => e.currentTarget.select()} />}
       </>}
     </div>
@@ -76,7 +76,7 @@ function Explosion({ b, r, seek, open, toggle }: Pick<Props, 'r' | 'seek'> & {
           <small>#{b.number}</small>
           <span className="ws-member">
             <Member r={r} id={camera} />
-            {b.target && !b.target.applied && <small>{t('仅施法', 'Cast only')}</small>}
+            {b.target && !b.target.applied && <small title={t('日志仅记录到凝视施法，未记录到减益生效', 'Only the fixate cast was logged without the debuff application')}>{t('仅施法', 'Cast only')}</small>}
           </span>
           <span className={b.hits.length > 1 ? 'ws-warn' : ''}>{b.hits.length}{t(' 人受伤', ' hit')}</span>
           <span className="ws-damage">{fmt(b.damage)}</span>

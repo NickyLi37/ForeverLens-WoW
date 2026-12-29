@@ -122,8 +122,8 @@ function settings.create(root)
     K.put(box.arrival, right, wide-edge-box.arrival.width, at(2)+3)
     room(line, wide-edge-box.arrival.width)
     local tips = {
-        T("只在本地提示首位进入团本的成员。","Show the first raid arrival only in your chat."),
-        T("自动发到团队频道。隐藏姓名时仅自己可见。","Post to raid chat automatically. Private when names are hidden."),
+        T("只在自己聊天框提示首位进入团本的成员。","Show the first raid arrival only in your chat."),
+        T("自动发送到团队频道；开启「隐藏成员名」时仅自己可见。","Post to raid chat automatically. Private when names are hidden."),
         T("不监测谁先进入团本。","Do not track the first raid arrival."),
     }
     for i,b in ipairs(box.arrival.items) do b.tip = tips[i] end

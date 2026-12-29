@@ -287,7 +287,7 @@ function page.paintEmpty(v, bosses, mode, locked)
     local primary, run, enabled = sample, F.showDemo, not locked
     local secondary, more = T("使用介绍","Introduction"), intro
     if filtered then
-        note = T("切换到全部，查看其他首领战。","Switch to All to see your other boss fights.")
+        note = T("切换到「全部」，查看其他首领战。","Switch to All to see your other boss fights.")
         primary, run, enabled = T("显示全部","Show all"), fights, true
     elseif locked then
         note = T("战斗中没有数字，脱战后更新","No numbers during combat. They update right after.")

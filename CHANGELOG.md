@@ -1,5 +1,21 @@
 # Changelog · 更新记录
 
+## 1.6.1 · 2026-12-29 · 1.6.0 copy, Traditional Chinese & documentation polish / 1.6.0 界面文案、繁体本地化与文档润色
+
+**In-game addon, desktop app & docs**
+
+- **UI wording & tooltip polish** — Unified addon empty-state and import copy in **Wild Spirits** (`/fl spirits`), **Introduction**, **Home**, and **First in the raid** tooltips under **Settings** (`/fl settings`); added an explanatory tooltip to the desktop **Cast only** badge in **Wild Spirits** and preserved Traditional Chinese `aria-label` text on the manual-copy field.
+- **Traditional Chinese & locale validation** — Fixed `zhTW` conversions for `按 Enter`, `單隻`, and `標誌`, and extended slash-command validation in `scripts/addon-locales.mjs` to cover `/fl fights`, `/fl spirits`, and `/fl enemies import`.
+- **Documentation & screenshots** — Added the **Wild Spirits** (`FLW1`) data specification to `docs/DATA.md`, aligned terminology and bullet formatting across `README.md`, `README.zh-CN.md`, `docs/ADDON.md`, `docs/LISTING.md`, `docs/CHINA.md`, `docs/SUBMISSION.md`, and `SECURITY.md`, and refreshed all dark screenshots to `v1.6.1`.
+- **Same analysis core as 1.6.0** — Includes the new **Home** directory, boss-focused **Boss fights** list, **Wild Spirits** detonation and fixate review with `/fl spirits` import, full-page **Settings** with opt-in **First in the raid** notices (private by default), and the deep-sapphire brushed-gold icon.
+
+**游戏内插件、桌面端与文档**
+
+- **界面文案与提示语润色**　统一插件「荒野之灵」（`/fl spirits`）、「使用介绍」、「首页」空状态及「设置 → 团本首位进本通报」悬停提示的中文表述（修正旧称「战斗列表」为「首领战记录」）；为桌面端「荒野之灵」的「仅施法」标签补充悬停解释，并修正手动复制框在繁体中文下的无障碍标签。
+- **繁体本地化与命令校验加固**　修正繁体中文词表中的「按 Enter」「單隻」「標誌」转换，并在多语言构建校验中补齐 `/fl fights`、`/fl spirits` 与 `/fl enemies import` 的命令保护。
+- **文档补齐与新版截图刷新**　在 `docs/DATA.md` 补充「荒野之灵」与 `FLW1` 桌面导入的完整统计口径；润色并统一 `README.md`、`README.zh-CN.md`、`docs/ADDON.md`、`docs/LISTING.md`、`docs/CHINA.md`、`docs/SUBMISSION.md` 与 `SECURITY.md` 的术语、日期与排版，并同步刷新全套深色截图至 `v1.6.1`。
+- **完整包含 1.6.0 全部核心能力**　全新插件「首页」与聚焦副本首领的「首领战记录」、荒野之王「荒野之灵」引爆与凝视复盘及 `/fl spirits` 导入、整页「设置」与默认「仅自己」的「团本首位进本通报」，以及深蓝宝石底拉丝金环新图标；Windows 1.5.1 及以上用户可直接在「桌面端更新」中升级。
+
 ## 1.6.0 · 2026-12-29 · Boss reports and Wild Spirits / 副本首页与荒野之灵复盘
 
 **In-game addon**
