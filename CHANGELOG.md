@@ -8,7 +8,7 @@
 - Dungeon and raid bosses have a grouped attempt list. Outdoor fights and separate trash pulls no longer fill the addon list. Adds within a boss attempt still appear in Enemies.
 - The new Settings page puts logging, privacy, modules and appearance together. First raid arrival notices default to **Just me** per character. **Raid** permits one automatic line with the entrant and raid name. **Off** stops monitoring. An incomplete roster, a tie or a raid already occupied on joining does not establish who arrived first.
 - The Wild King report lists detonation damage by member. Paste a desktop breakdown with `/fl spirits` after combat to see the last fixates and players hit. Pasted details stay in memory.
-- The new icon pairs brushed gold and a blue lens with a purple gemstone. Navigation symbols match across the addon and desktop. The NGA and GitHub links show their site icons. The original gold ribbon now has a blue lens. Both themes keep the earlier violet accent and backgrounds.
+- The new icon pairs brushed gold and a blue lens with a deep blue sapphire base. Navigation symbols match across the addon and desktop. The NGA and GitHub links show their site icons. The original gold ribbon now has a blue lens. Both themes keep the earlier violet accent and backgrounds.
 
 **Desktop and offline viewer**
 
@@ -21,7 +21,7 @@
 - 战斗列表按五人本和团本首领整理尝试，跳过野外战斗和独立小怪。首领战内的召唤物和小怪仍可在「敌人明细」查看。
 - 设置改为整页。首位进团本默认「仅自己」，选「团队」会向团队频道自动发送成员名和副本名，选「关闭」停止监测。入团时已有人进本、多人同时进入或信息不全时不推测先后。
 - 荒野之王战报可查看引爆伤害。脱战后输入 `/fl spirits` 粘贴桌面端明细，逐次查看荒野之灵最后凝视和实际受伤成员。导入内容只在内存中保留。
-- 桌面端和插件统一导航图形。应用和小地图使用紫晶底、拉丝金环和蓝镜片的圆形徽章，窗口内沿用原版金色飘带，镜片改成蓝色。两端保留原有紫色强调和底色。NGA 和 GitHub 链接各自带有站点标志。
+- 桌面端和插件统一导航图形。应用和小地图使用深蓝宝石底、拉丝金环和亮蓝镜片的圆形徽章，窗口内沿用原版金色飘带，镜片改成蓝色。两端保留原有紫色强调和底色。NGA 和 GitHub 链接各自带有站点标志。
 
 **桌面端与离线网页**
 

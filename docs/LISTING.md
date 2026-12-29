@@ -53,7 +53,7 @@ ForeverLens 1.6.0
 - Home and boss attempts. Open the addon to find your last report or browse raid and dungeon guides. Trash packs no longer appear as separate reports.
 - The Wild King. Check detonation damage in game and import each spirit's final fixate and players hit with /fl spirits. The transfer is anonymous by default.
 - First raid arrival notices are private by default. Choose Raid or Off on the new full-page Settings screen.
-- A new brushed gold icon with an amethyst base and a blue lens, a matching lens on the gold ribbon and shared navigation symbols. Both themes retain the familiar purple controls.
+- A new brushed gold icon with a deep blue sapphire base and a blue lens, a matching lens on the gold ribbon and shared navigation symbols. Both themes retain the familiar purple controls.
 - Update all three addon folders together.
 
 Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.6.0.zip, already tagged for patch 1.60.2 (Interface 16002). The ZIP now includes the core ForeverLens folder plus two native LoadOnDemand sub-addons (ForeverLens_Journal for guides & loot, and ForeverLens_BiS for 3D BiS & talents), all enabled by default. They load only when you open their pages. If you never want them, untick them in WoW's AddOns list. Replace your old ForeverLens folder and keep your WTF settings intact.
@@ -144,7 +144,7 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 - 新首页能直接回到最近一场首领战，或按副本查看攻略。战斗列表聚焦五人本和团本，独立小怪不再占据列表。
 - 荒野之王新增「荒野之灵」明细，可查引爆承伤，用 /fl spirits 从桌面端导入每次引爆的最后凝视目标和实际受伤成员。
 - 首位进团本默认仅自己可见，可在整页设置中切换为团队通报或关闭。
-- 应用与小地图使用紫晶底、金色无限环和蓝镜片的圆形图标，窗口内沿用金色飘带，镜片改蓝。导航图形与桌面端统一，界面沿用紫色强调。
+- 应用与小地图使用深蓝宝石底、金色无限环和亮蓝镜片的圆形图标，窗口内沿用金色飘带，镜片改蓝。导航图形与桌面端统一，界面沿用紫色强调。
 - 升级时请一起更新三个插件目录，保留 WTF 中的个人设置。
 
 从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.6.0.zip，并提前标注兼容下个补丁 1.60.2（16002）。压缩包现包含主插件 ForeverLens 及两个 WoW 原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal（首领攻略与掉落图鉴）、ForeverLens_BiS（3D BiS 试穿与推荐天赋），默认全部启用；两个子插件打开对应页面时才加载，用不到就在插件列表取消勾选。退游戏后解压覆盖原 ForeverLens 文件夹即可，WTF 设置完全保留。

@@ -46,7 +46,7 @@ CREDITS = re.compile(r"https://(?:github\.com/valcheffnet/DropTables|everloot\.a
 def create_stage(stage, previews=False):
     checksums = json.loads((ROOT / "art/checksums.json").read_text(encoding="utf-8"))
 
-    checksums["desktop/emblem.png"] = "b904a16a3e1a45614804b0242eb1dd41533a60810a96fac2c4049fdf4d48a8f2"
+    checksums["desktop/emblem.png"] = "6396f023793db73c62c5818b6e96052c3f4edc657924a4506e24db4d843ce462"
 
     def copy(rel):
         src, dst = ROOT / rel, stage / rel
