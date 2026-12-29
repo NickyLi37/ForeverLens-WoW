@@ -53,7 +53,7 @@ ForeverLens 1.6.0
 - Home and boss attempts. Open the addon to find your last report or browse raid and dungeon guides. Trash packs no longer appear as separate reports.
 - The Wild King. Check detonation damage in game and import each spirit's final fixate and players hit with /fl spirits. The transfer is anonymous by default.
 - First raid arrival notices are private by default. Choose Raid or Off on the new full-page Settings screen.
-- A new metal and blue glass icon, a matching lens on the gold ribbon and shared navigation symbols. Both themes retain the familiar purple controls.
+- A new brushed gold icon with an amethyst base and a blue lens, a matching lens on the gold ribbon and shared navigation symbols. Both themes retain the familiar purple controls.
 - Update all three addon folders together.
 
 Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.6.0.zip, already tagged for patch 1.60.2 (Interface 16002). The ZIP now includes the core ForeverLens folder plus two native LoadOnDemand sub-addons (ForeverLens_Journal for guides & loot, and ForeverLens_BiS for 3D BiS & talents), all enabled by default. They load only when you open their pages. If you never want them, untick them in WoW's AddOns list. Replace your old ForeverLens folder and keep your WTF settings intact.
@@ -144,7 +144,7 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 - 新首页能直接回到最近一场首领战，或按副本查看攻略。战斗列表聚焦五人本和团本，独立小怪不再占据列表。
 - 荒野之王新增「荒野之灵」明细，可查引爆承伤，用 /fl spirits 从桌面端导入每次引爆的最后凝视目标和实际受伤成员。
 - 首位进团本默认仅自己可见，可在整页设置中切换为团队通报或关闭。
-- 应用与小地图使用金属蓝镜片图标，窗口内沿用金色飘带，镜片改蓝。导航图形与桌面端统一，界面沿用紫色强调。
+- 应用与小地图使用紫晶底、金色无限环和蓝镜片的圆形图标，窗口内沿用金色飘带，镜片改蓝。导航图形与桌面端统一，界面沿用紫色强调。
 - 升级时请一起更新三个插件目录，保留 WTF 中的个人设置。
 
 从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.6.0.zip，并提前标注兼容下个补丁 1.60.2（16002）。压缩包现包含主插件 ForeverLens 及两个 WoW 原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal（首领攻略与掉落图鉴）、ForeverLens_BiS（3D BiS 试穿与推荐天赋），默认全部启用；两个子插件打开对应页面时才加载，用不到就在插件列表取消勾选。退游戏后解压覆盖原 ForeverLens 文件夹即可，WTF 设置完全保留。
@@ -224,11 +224,11 @@ Standalone addon for WoW Forever 1.60.1 (Interface 16001 and 16002). Extract the
 
 Outside combat, try /fl home, /fl demo, /fl settings, /fl spirits, /fl guide 3349, /fl loot, /fl bis or /fl talents. A click on Send shares one short, nameless guide or report tip. Copy only selects text. First raid arrival is private by default on each character. Only the Raid setting enables an automatic raid chat line with the member's name and destination. Off stops checking the roster. Ties and existing occupants are skipped. Imported fixates are kept in memory only.
 
-No required dependencies (LibStub, LibDataBroker-1.1, and LibDBIcon-1.0 are optional). No binaries. The introduction, the settings and the /fl logs note lead to two addresses for the player to copy, the project's release page and, on Chinese clients, its forum thread (Links.lua); the addon opens nothing. WoW writes the combat log itself—the addon only toggles it on/off and only changes Advanced Combat Logging when clicked by the user. SavedVariables store settings and recent boss pulls with no player names. Apart from a guide line, the only other message is one line of advice against an ability, also sent only when the player clicks Send. Drop chances are estimated from public loot records credited in NOTICE. AI tools assisted with parts of the code, translations, icon draft, and extended background art. Blizzard game assets and trademarks belong to their respective owners.
+No required dependencies (LibStub, LibDataBroker-1.1, and LibDBIcon-1.0 are optional). No binaries. The introduction, the settings and the /fl logs note lead to two addresses for the player to copy, the project's release page and, on Chinese clients, its forum thread (Links.lua); the addon opens nothing. WoW writes the combat log itself—the addon only toggles it on/off and only changes Advanced Combat Logging when clicked by the user. SavedVariables store settings and recent boss pulls with no player names. Guide and ability tips are sent only when the player clicks Send. The optional arrival notice stays private when member names are hidden. Drop chances are estimated from public loot records credited in NOTICE. AI tools assisted with parts of the code, translations, icon draft, and extended background art. Blizzard game assets and trademarks belong to their respective owners.
 
 ### 中文审核备注
 
-适配《魔兽世界：无限》1.60.1（Interface 16001、16002）的独立插件，解压后包含主插件 ForeverLens 与两个原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal、ForeverLens_BiS（默认全部启用，可按需在插件列表单独禁用），内含可读 Lua 源码、TGA 贴图及许可文件。脱战后输入 /fl demo 看示例战报，/fl guide 3349 看攻略，/fl loot 看掉落与掉率，/fl bis 与 /fl talents 看配装与天赋，/fl logs 看日志位置。无必装前置库，不含可执行文件。使用介绍、设置页和 /fl logs 里有两个可复制的网址：项目的 GitHub 发布页和 NGA 主帖（在 Links.lua，仅中文客户端显示 NGA），插件不会打开网页。战斗日志由客户端自行写入，插件只负责开关，高级战斗日志仅在玩家手动点击时切换；SavedVariables 只存个人设置和首领战结果，不含角色名。掉落几率基于公开拾取记录估算，出处见 NOTICE。部分代码、翻译、图标初稿和背景延展使用了 AI 辅助，游戏素材与商标归各自权利人所有。简明攻略和针对技能的处理建议仅在点击发送时发出一条队伍消息，不带成员姓名，点复制只选中文字不发言。 首位进团本默认仅自己可见。仅当玩家在设置中选择「团队」且没有隐藏成员名时，插件会自动发出一条进本者姓名和团本名。选「关闭」停止监测。荒野之灵导入明细只放在内存中。
+适配《魔兽世界：无限》1.60.1（Interface 16001、16002）的独立插件，解压后包含主插件 ForeverLens 与两个原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal、ForeverLens_BiS（默认全部启用，可按需在插件列表单独禁用），内含可读 Lua 源码、TGA 贴图及许可文件。脱战后输入 /fl demo 看示例战报，/fl guide 3349 看攻略，/fl loot 看掉落与掉率，/fl bis 与 /fl talents 看配装与天赋，/fl logs 看日志位置。无必装前置库，不含可执行文件。使用介绍、设置页和 /fl logs 里有两个可复制的网址：项目的 GitHub 发布页和 NGA 主帖（在 Links.lua，仅中文客户端显示 NGA），插件不会打开网页。战斗日志由客户端自行写入，插件只负责开关，高级战斗日志仅在玩家手动点击时切换；SavedVariables 只存个人设置和首领战结果，不含角色名。掉落几率基于公开拾取记录估算，出处见 NOTICE。部分代码、翻译、图标初稿和背景延展使用了 AI 辅助，游戏素材与商标归各自权利人所有。简明攻略和针对技能的处理建议仅在点击发送时发出一条队伍消息，不带成员姓名，点复制只选中文字不发言。首位进团本默认仅自己可见。仅当玩家在设置中选择「团队」且没有隐藏成员名时，插件会自动发出一条进本者姓名和团本名。选「关闭」停止监测。荒野之灵导入明细只放在内存中。
 
 ### 问题反馈模板
 

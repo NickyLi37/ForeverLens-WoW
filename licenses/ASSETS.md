@@ -4,7 +4,7 @@ The MIT license covers the project's code, original illustrations and original w
 
 ## Identity and navigation · 标志与导航
 
-The frameless gold ribbon in `desktop/mark.svg` uses a blue lens in both themes. The original blue glass badge in `desktop/emblem.png` was made with generative image assistance for ForeverLens. It supplies the launchers, minimap and store icons. Navigation glyphs use [Lucide](https://lucide.dev/), with its license in the [addon notice](../addon/ForeverLens/NOTICE). The [NGA site icon](https://bbs.nga.cn/favicon.ico) and [GitHub Invertocat](https://brand.github.com/foundations/logo) identify their respective copyable links. Their owners retain their rights. These marks do not imply sponsorship.
+The frameless gold ribbon in `desktop/mark.svg` uses a blue lens in both themes. The original amethyst badge with a gold infinity symbol and a blue lens in `desktop/emblem.png` was made with generative image assistance for ForeverLens. It supplies the launchers, minimap and store icons. Navigation glyphs use [Lucide](https://lucide.dev/), with its license in the [addon notice](../addon/ForeverLens/NOTICE). The [NGA site icon](https://bbs.nga.cn/favicon.ico) and [GitHub Invertocat](https://brand.github.com/foundations/logo) identify their respective copyable links. Their owners retain their rights. These marks do not imply sponsorship.
 
 ## Addon and regional names · 插件与地区名称
 
