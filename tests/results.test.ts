@@ -130,6 +130,12 @@ test('时钟差得再多也按先载入的那份算晚上，几份日志的先�
   for (const logs of [[own, morning], [own, late, morning], [late, own, morning]])
     assert.deepEqual(told(logs), [['2026-12-24', 3, '20.0%']])
   assert.deepEqual(told([morning, own]), [['2026-12-25', 3, '20.0%']])
+  // A clock that is off by just the distance of two pulls that are alike.
+  const slipped = [0, 7].map((ahead) => resultsOf(
+    [[10, 300, 0.2], [17, 300.2, 0.202], [24, 180, 0.5]].map(([minute, duration, low]) =>
+      pull(`2026-12-24T20:${minute + ahead}:00.000`, { [sonya]: [1, low] }, { duration })),
+  ))
+  assert.deepEqual(told(slipped), [['2026-12-24', 3, '20.0%']])
 })
 
 test('几个首领一起打写还剩几个，加拉里斯倒下后写卡斯里斯的血量', (t) => {

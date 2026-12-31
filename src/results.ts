@@ -71,10 +71,10 @@ function clockLag(known: Placed[], log: Placed[]) {
       const others = log.filter((p) => !alike.has(p) && p.from - lag < stop && p.to - lag > start)
       // A single pull says it only where another time zone explains the distance.
       const holds = alike.size > 1 ? alike.size * 2 > others.length : isZone(lag) && !others.length
-      return { lag, votes: sure ? Infinity : holds ? alike.size : 0 }
+      return { lag, votes: sure || holds ? alike.size : 0 }
     })
     .filter(({ votes }) => votes)
-    .sort((a, b) => (a.votes === b.votes ? Math.abs(a.lag) - Math.abs(b.lag) : b.votes - a.votes))
+    .sort((a, b) => b.votes - a.votes || Math.abs(a.lag) - Math.abs(b.lag))
   return best?.lag ?? 0
 }
 /** Every pull once, by the clock of the first log. */

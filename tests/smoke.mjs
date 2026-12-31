@@ -1178,6 +1178,14 @@ try {
     await page.evaluate(() => scrollTo(0, 0))
     await back()
     await seen()
+    // Back leads to the old place on the page, and to that row where the two differ.
+    await page.evaluate(() => new Promise((moved) => {
+      addEventListener('scroll', moved, { once: true })
+      scrollTo(0, scrollY > 9 ? 9 : 10)
+    }))
+    await open(last)
+    await page.evaluate(() => history.back())
+    await seen()
     await resize(...normal)
     await sized(normal[1])
     assert.deepEqual(problems, [])

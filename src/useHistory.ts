@@ -81,9 +81,10 @@ export function useHistory(here: Place, visit: (page: string, open: string) => v
       }
       arrived.current = true
       arrive()
-      go.current(page, open)
+      // First the old place on the page. Then `visit` can bring into view what the way back is about.
       const top = offsets.current.get(page + open)
       if (top) requestAnimationFrame(() => window.scrollTo(0, top))
+      go.current(page, open)
     }
     window.addEventListener('scroll', scrolled, { passive: true })
     window.addEventListener('popstate', pop)
