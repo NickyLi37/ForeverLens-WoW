@@ -811,7 +811,10 @@
 .raid-member [data-zero] strong {
   color: var(--faint);
 }
+/* The way back from a member scrolls to their row. It stops short of the edge of the window, so
+   that the ring around it is whole. */
 .raider {
+  scroll-margin-block: var(--space-3);
   display: flex;
   align-items: center;
   justify-content: flex-start;

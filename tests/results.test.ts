@@ -111,6 +111,27 @@ test('同一份日志里的两次再像也算两次，两个人的日志先对�
   assert.deepEqual(told([resultsOf(kills)], 484), [['2026-12-24', 2, 'kill']])
 })
 
+test('重开游戏接着刷同一个副本，每一趟都算', () => {
+  // Runs of half an hour. The first kills of both logs are alike and an hour apart, as if the other
+  // log came from another time zone. The second ones say that it does not.
+  const runs = Object.entries({ '20:00:00': 41.2, '20:31:00': 44, '21:00:05': 41.4, '21:31:30': 38 })
+    .map(([time, duration]) =>
+      pull('2026-12-24T' + time + '.000', { 1: [1, 0] }, { encounter: 484, result: 'kill', duration }))
+  assert.deepEqual(told([runs.slice(0, 2), runs.slice(2)].map(resultsOf), 484), [['2026-12-24', 4, 'kill']])
+})
+
+test('时钟差得再多也按先载入的那份算晚上，几份日志的先后不影响次数', () => {
+  const night = (ahead: number, count = 3) => resultsOf([1, 2, 3].slice(-count).map((n) => {
+    const started = new Date(Date.UTC(2026, 11, 24, 20, 10 * n) + ahead * 1000).toISOString().slice(0, -1)
+    return pull(started, { [sonya]: [1, 0.2 * n - ahead / 1e9] }, { duration: 80 * n })
+  }))
+  // By the clock of the second player it is the next morning. A third one only came for the last pull.
+  const [own, morning, late] = [night(0), night(11 * 3600), night(30, 1)]
+  for (const logs of [[own, morning], [own, late, morning], [late, own, morning]])
+    assert.deepEqual(told(logs), [['2026-12-24', 3, '20.0%']])
+  assert.deepEqual(told([morning, own]), [['2026-12-25', 3, '20.0%']])
+})
+
 test('几个首领一起打写还剩几个，加拉里斯倒下后写卡斯里斯的血量', (t) => {
   const council = (started: string, a: number, b: number, c: number) =>
     pull(started, { 1: [1, a], 2: [1, b], 3: [1, c] }, { encounter: 3339 })

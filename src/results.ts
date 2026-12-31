@@ -48,22 +48,34 @@ const isAlike = (a: Result, b: Result) =>
   Math.abs(a.duration - b.duration) < 0.5 &&
   Math.abs(lowest(a) - lowest(b)) < 0.005
 type Placed = { r: Result; from: number; to: number }
+/** Two attempts on one boss never overlap, so two records that do are of one pull. */
+const overlap = (a: Placed, b: Placed) =>
+  a.r.encounter === b.r.encounter && a.from < b.to && b.from < a.to
 const nearby = 12 * 3600000
 const halfHour = 1800000
-/** How far the clock of another player runs ahead. Two pulls of one player can be alike as well,
- * so a single pair says it only where the clocks agree or show another time zone. */
+/** How far the clock of another player runs ahead. A player who starts the game again has several
+ * logs of one evening as well, and kills in a dungeon are often alike. So the pulls that are
+ * alike at one distance have to outvote the others from the time when both logs were written. */
 function clockLag(known: Placed[], log: Placed[]) {
-  const lags = log.flatMap(({ r, from }) =>
+  const pairs = log.flatMap((p) =>
     known
-      .filter((k) => Math.abs(from - k.from) < nearby && isAlike(k.r, r))
-      .map((k) => from - k.from),
+      .filter((k) => Math.abs(p.from - k.from) < nearby && isAlike(k.r, p.r))
+      .map((k) => ({ p, lag: p.from - k.from, sure: overlap(k, p) })),
   )
-  const support = (lag: number) => lags.filter((x) => Math.abs(x - lag) < 2000).length
+  const start = Math.min(...known.map((k) => k.from))
+  const stop = Math.max(...known.map((k) => k.to))
   const isZone = (lag: number) => Math.abs(lag - Math.round(lag / halfHour) * halfHour) < 10000
-  const [best = 0] = lags
-    .filter((lag) => support(lag) > 1 || isZone(lag))
-    .sort((a, b) => support(b) - support(a) || Math.abs(a) - Math.abs(b))
-  return best
+  const [best] = pairs
+    .map(({ lag, sure }) => {
+      const alike = new Set(pairs.filter((x) => Math.abs(x.lag - lag) < 2000).map((x) => x.p))
+      const others = log.filter((p) => !alike.has(p) && p.from - lag < stop && p.to - lag > start)
+      // A single pull says it only where another time zone explains the distance.
+      const holds = alike.size > 1 ? alike.size * 2 > others.length : isZone(lag) && !others.length
+      return { lag, votes: sure ? Infinity : holds ? alike.size : 0 }
+    })
+    .filter(({ votes }) => votes)
+    .sort((a, b) => (a.votes === b.votes ? Math.abs(a.lag) - Math.abs(b.lag) : b.votes - a.votes))
+  return best?.lag ?? 0
 }
 /** Every pull once, by the clock of the first log. */
 function distinct(logs: readonly (readonly Result[])[]) {
@@ -79,11 +91,12 @@ function distinct(logs: readonly (readonly Result[])[]) {
     for (const p of placed) {
       const [from, to] = [p.from - lag, p.to - lag]
       const r = { ...p.r, started: new Date(from).toISOString().slice(0, -1) }
-      const twin = known.find((k) => k.r.encounter === r.encounter && k.from < to && from < k.to)
-      if (!twin) kept.push({ r, from, to })
+      const own = { r, from, to }
+      const twin = known.find((k) => overlap(k, own))
+      if (!twin) kept.push(own)
       // The record that got further is the more complete one.
       else if (twin.r.result !== 'kill' && (r.result === 'kill' || lowest(r) < lowest(twin.r)))
-        Object.assign(twin, { r, from, to })
+        Object.assign(twin, own)
     }
   }
   return kept.map(({ r }) => r)
