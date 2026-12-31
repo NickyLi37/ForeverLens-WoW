@@ -19,7 +19,7 @@ import { foldPulls, previousAttempt } from './attempts.ts'
 import { hasRuling } from './reviewMetrics.ts'
 import {
   fillResults, forget, inOrder, isHeld, keepResults, openSaved, remember, restore, savedEvenings, savedLogs,
-  savedResults, type SavedLog,
+  previousImports, savedResults, type SavedLog,
 } from './vault.ts'
 import type { Result } from './results.ts'
 import { MoreSaved, SavedLogs } from './SavedLogs.tsx'
@@ -27,7 +27,7 @@ import { Boundary, LeftOut, setback, Stopped, unreadable } from './Rescue.tsx'
 import { useHistory } from './useHistory.ts'
 import { pending, useUnsaved } from './useUnsaved.ts'
 import { carryDecisions } from './reviewArchive.ts'
-import { same } from './sameLog.ts'
+import { assignImports } from './sameLog.ts'
 import { reason } from './reason.ts'
 import { ArrowLeft, GitCompareArrows } from 'lucide-react'
 import { Insights } from './Insights.tsx'
@@ -599,7 +599,6 @@ function App({
       try {
         const book = await readFile(file, progress)
         batch.push(book)
-        if (!leftOut) await reopen(book.file)
         if (book.warnings.includes(logProblems.clock))
           lines.push({ file: file.name, text: logProblems.clock })
       } catch (e) {
@@ -607,18 +606,17 @@ function App({
         lines.push({ file: file.name, text })
       }
     }
-    working('')
-    showReading(undefined)
     let bosses = 0
     if (batch.length) {
+      const names = new Set(batch.map((b) => b.file))
+      const previous = leftOut ? [] : await previousImports(names)
+      for (const { file, source } of previous)
+        if (names.has(source ?? file)) await reopen(file)
       if (example) forgetMembers()
       const { books, watched } = now.current
       const combined = new Map(books.map((b) => [b.file, b]))
-      // The fights of an open log that has not changed stay, so that it still counts as saved.
-      const opened = batch.map((b) => {
-        const old = combined.get(b.file)
-        return old && same(old.fights, b.fights) ? { ...b, fights: old.fights } : b
-      })
+      const onDisk = new Map(desktop.logs.map((log) => [log.file, log.size]))
+      const opened = assignImports(books, batch, previous, onDisk)
       for (const b of opened) {
         carryDecisions(combined.get(b.file), b)
         combined.set(b.file, b)
@@ -628,7 +626,7 @@ function App({
       work.imported(opened.filter((b) => b.file !== watched || !isOpen(b)))
       // What was known of the others came from another reading.
       desktop.forget(opened.map((b) => b.file).filter((file) => file !== watched))
-      const next = first(batch)
+      const next = first(opened)
       showExample(false)
       previousPage.current = 'summary'
       desktop.reset()
@@ -639,8 +637,10 @@ function App({
       setT(initialTime(next))
       mark('')
       changePeriod('now')
-      bosses = fold(batch).fights.filter(isPull).length
+      bosses = fold(opened).fights.filter(isPull).length
     }
+    working('')
+    showReading(undefined)
     if (lines.length) publish({ logs: batch.length, pulls: bosses, lines })
     else say(loaded(batch.length, bosses, en))
   }
@@ -1252,7 +1252,7 @@ function App({
             )
           }
           logs={
-            rows.length > 0 && (
+            rows.length > 0 ? (
               <RecentLogs
                 rows={rows}
                 quiet={starting ? undefined : quietLog(rows)}
@@ -1268,7 +1268,7 @@ function App({
                 en={en}
                 hidden={hidden}
               />
-            )
+            ) : moreSaved
           }
           demo={example}
           current={f}

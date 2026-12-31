@@ -5,6 +5,7 @@ import { pack, unpack } from './pack.ts'
 import type { Book } from './storage.ts'
 import { packDecisions, restoreDecisions } from './reviewArchive.ts'
 import { resultsOf, type Result } from './results.ts'
+import type { PreviousLog } from './sameLog.ts'
 
 // The archive is one object store. Every log has an entry and every fight a value of its own,
 // so removing one leaves the rest alone and no string has to hold them all. Unpacked they take
@@ -34,7 +35,7 @@ type Entry = Omit<SavedLog, 'unread' | 'read' | 'saved'> & {
 type Session = { date: string; fight: string }
 /** How far each boss pull of a log got, without a name. It is kept for every log that was read,
  * also when the log itself is not saved. `form` changes with what a result holds. */
-type Results = { file: string; form: 1; pulls: Result[] }
+type Results = Pick<Book, 'file' | 'source'> & { form: 1; pulls: Result[] }
 const resultKey = (file: string) => ['result', file]
 const everyResult = () => IDBKeyRange.bound(['result'], ['result', []])
 const everyLog = () => IDBKeyRange.bound(['log'], ['log', []])
@@ -172,8 +173,9 @@ async function write(
   if (merged) old = undefined
 }
 
-const resultsFrom = ({ file, fights }: Pick<Book, 'file' | 'fights'>): Results => ({
+const resultsFrom = ({ file, source, fights }: Book): Results => ({
   file,
+  source,
   form: 1,
   pulls: resultsOf(fights),
 })
@@ -207,6 +209,26 @@ export async function savedResults(): Promise<Map<string, Result[]>> {
   const all = await use('readonly', (store) => answer<Results[]>(store.getAll(everyResult())))
   return new Map(all.filter((x) => x.form === 1).map(({ file, pulls }) => [file, pulls]))
 }
+
+/** Even a closed archive or a log kept only as progress owns its filename. */
+export async function previousImports(names: ReadonlySet<string>): Promise<PreviousLog[]> {
+  if (!window.lens) return []
+  const logs = new Map<string, PreviousLog>(index.map(({ file, head }) => [file, { file, source: head?.source }]))
+  // Keep unrelated results on disk. Only an exact match or a numbered copy can
+  // own a name needed by this import. An empty progress list reserves nothing.
+  await use('readonly', async (store) => {
+    const keys = await answer<IDBValidKey[]>(store.getAllKeys(everyResult()))
+    await Promise.all(keys.map(async (key) => {
+      const file = Array.isArray(key) && key[1]
+      if (typeof file !== 'string' || logs.has(file)) return
+      if (!names.has(file) && !names.has(file.replace(/ \(\d+\)(?=\.[^.]*$|$)/, ''))) return
+      const entry = await answer<Results | undefined>(store.get(key))
+      if (entry?.form !== 1 || !Array.isArray(entry.pulls)) logs.set(file, { file })
+      else if (entry.pulls.length) logs.set(file, entry)
+    }))
+  }).catch(() => undefined)
+  return [...logs.values()]
+}
 /** Logs that were saved before there were results. One fight at a time is unpacked for them. */
 async function fill(file: string) {
   const entry = index.find((e) => e.file === file)
@@ -225,7 +247,7 @@ async function fill(file: string) {
     // It may have been removed, saved again or read again in the meantime.
     const still = await answer(store.getKey(['log', file]))
     const newer = await answer(store.getKey(resultKey(file)))
-    if (still && !newer) store.put({ file, form: 1, pulls } satisfies Results, resultKey(file))
+    if (still && !newer) store.put({ file, source: entry.head.source, form: 1, pulls } satisfies Results, resultKey(file))
   })
 }
 let filling: Promise<void> | undefined

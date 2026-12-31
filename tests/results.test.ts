@@ -23,6 +23,7 @@ function pull(started: string, bosses: Record<number, number[]>, change: Partial
     ...base,
     id: started,
     encounter: 3490,
+    mapId: 2981,
     name: '索尼娅·暗影之谷',
     result: 'wipe' as const,
     started,
@@ -36,10 +37,11 @@ const sonya = 252437
 const told = (logs: Result[][], encounter = 3490, en = false) =>
   eveningsOf(logs, encounter, en).map((e) => [e.date, e.pulls, e.won ?? e.left])
 
-test('存下的结果只有首领、时间、结果和血量，不含任何名字', () => {
+test('存下的结果只有首领、副本编号、时间、结果和血量，不含任何名字或完整 GUID', () => {
   const [kept] = resultsOf([pull('2026-12-24T20:10:00.000', { [sonya]: [1, 0.202] })])
   assert.deepEqual(kept, {
     encounter: 3490,
+    copy: '2981-10001',
     started: '2026-12-24T20:10:00.000',
     duration: 100,
     result: 'wipe',
@@ -118,6 +120,29 @@ test('重开游戏接着刷同一个副本，每一趟都算', () => {
     .map(([time, duration]) =>
       pull('2026-12-24T' + time + '.000', { 1: [1, 0] }, { encounter: 484, result: 'kill', duration }))
   assert.deepEqual(told([runs.slice(0, 2), runs.slice(2)].map(resultsOf), 484), [['2026-12-24', 4, 'kill']])
+})
+
+test('不同副本编号不能合并，同一场的跨时区视角只算一次，旧进度没有编号时保留独立击杀', () => {
+  const [a] = resultsOf([pull('2026-12-24T20:00:00.000', { [sonya]: [1, 0] }, { result: 'kill' })])
+  assert.equal(a.copy, '2981-10001')
+  for (const minutes of [0, 30, 60, 90]) {
+    const started = new Date(Date.parse(a.started + 'Z') + 60000 * minutes).toISOString().slice(0, -1)
+    const b = { ...a, duration: a.duration + 0.2, started }
+    const another = { ...b, copy: '2981-10002' }
+    for (const logs of [[[a], [another]], [[another], [a]]])
+      assert.deepEqual(told(logs), [['2026-12-24', 2, 'kill']])
+    assert.deepEqual(told([[a], [b]]), [['2026-12-24', 1, 'kill']])
+    assert.deepEqual(told([[a], [{ ...b, copy: undefined }]]), [['2026-12-24', minutes ? 2 : 1, 'kill']])
+  }
+})
+
+test('同一场的明确击杀优先于推定击杀，先后顺序和第三份旧进度不影响结果', () => {
+  const [win] = resultsOf([pull('2026-12-24T20:10:00.000', { [sonya]: [1, 0] }, { result: 'kill' })])
+  const guess = { ...win, inferred: true as const }
+  const legacy = { ...win, copy: undefined }
+  for (const logs of [[[guess], [win]], [[win], [guess]], [[guess], [legacy], [win]]])
+    assert.deepEqual(told(logs), [['2026-12-24', 1, 'kill']])
+  assert.deepEqual(told([[guess], [legacy], [{ ...win, copy: '2981-10002' }]]), [['2026-12-24', 2, 'kill']])
 })
 
 test('时钟差得再多也按先载入的那份算晚上，几份日志的先后不影响次数', () => {

@@ -1,7 +1,7 @@
 import { abilityName } from './abilityNames.ts'
 import { clock, dayOne, fmt, roster } from './analysis.ts'
 import { raidName } from './art.ts'
-import { foldPulls, suspectedReset } from './attempts.ts'
+import { copyOf, foldPulls, suspectedReset } from './attempts.ts'
 import { catalog, raidZones, type CatalogEntry } from './catalog.ts'
 import { isCounted, type Choices } from './counted.ts'
 import { rescue, unaided } from './defensives.ts'
@@ -185,24 +185,6 @@ export const earlierTonight = (f: Fight, all: Fight[]) =>
 /** A dungeon from entering to leaving it. */
 type Run = { copy?: string; fights: Fight[] }
 const inRaid = (f: Fight) => raidZones.includes(raidName(f))
-const copies = new WeakMap<Fight, { copy?: string }>()
-/** The copy of the instance that a fight took place in. The server numbers it, and every creature
- * in it carries that number. A log without names does not. */
-function copyOf(f: Fight) {
-  const known = copies.get(f)
-  if (known) return known.copy
-  const found = new Map<string, number>()
-  for (const { id, kind } of f.actors) {
-    if (kind !== 'enemy' && kind !== 'boss') continue
-    const [, map = '0', copy = '0'] = /^(?:Creature|Vehicle)-\d+-\d+-(\d+)-(\d+)-/.exec(id) ?? []
-    // Some creatures come along from outside, where the maps are 0 and 1.
-    if (!+copy || (f.mapId ? +map !== f.mapId : +map < 2)) continue
-    found.set(map + '-' + copy, (found.get(map + '-' + copy) ?? 0) + 1)
-  }
-  const [copy] = [...found].sort((a, b) => b[1] - a[1])[0] ?? []
-  copies.set(f, { copy })
-  return copy
-}
 /** The runs through dungeons in the fights of one evening. The same dungeon a second time is
  * another run. Without its number that shows by a boss who is back after his death. */
 function runsOf(fights: Fight[]) {

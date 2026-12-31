@@ -122,6 +122,14 @@ test('打断和驱散：两份日志里同时记下的一次只算一次', () =>
   // The later of the two has nothing of its own, so that the rows still add up to the evening.
   assert.deepEqual(counts([late(150), fights[0]]), [[0, 0], [1, 1]])
   assert.deepEqual(counts([fights[0], late(900)]), [[1, 1], [1, 1]])
+  assert.deepEqual(counts([late(100), fights[0], late(150), late(200)]), [[0, 0], [1, 1], [0, 0], [0, 0]])
+  const twice = (ms: number) => ({
+    ...late(ms),
+    events: fights[0].events.flatMap((e) =>
+      e.kind === 'interrupt' || e.kind === 'dispel' ? [e, { ...e }] : [e]),
+  })
+  assert.deepEqual(counts([twice(0), twice(20), twice(30)]), [[2, 2], [0, 0], [0, 0]])
+  assert.deepEqual(counts([fights[0], twice(20), twice(30)]), [[1, 1], [1, 1], [0, 0]])
 })
 
 const [fallen] = read(fallenLog()).fights

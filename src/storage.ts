@@ -9,6 +9,8 @@ declare const WORKER_JS: string
 /** `nameless` marks a report exported without names. Its times count from the first pull. */
 export type Book = Parsed & {
   file: string
+  /** Original basename when two independent imports needed different archive keys. */
+  source?: string
   nameless?: true
   /** How many bytes of the log were read. */
   read?: number
@@ -63,7 +65,7 @@ function* rows(books: Book[], names: boolean) {
     ? { head: (b: object) => b, fight: ({ recorder: _recorder, ...f }: Fight) => f }
     : nameless(books)
   const choices = readChoices()
-  for (const { fights, read: _read, saved: _saved, ...book } of books) {
+  for (const { fights, read: _read, saved: _saved, source: _source, ...book } of books) {
     yield { ...copy.head(book), fights: fights.length }
     for (const f of fights) yield withChoice(f, copy.fight(f), choices)
   }

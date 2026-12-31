@@ -148,7 +148,7 @@ export function nameless(books: Book[]) {
     return out as T
   }
   return {
-    head: (book: Omit<Book, 'fights'>) => ({ ...copy(book), nameless: true as const }),
+    head: ({ source: _source, ...book }: Omit<Book, 'fights'>) => ({ ...copy(book), nameless: true as const }),
     fight(f: Fight) {
       const out = copy(f)
       delete out.recorder

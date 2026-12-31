@@ -22,19 +22,23 @@ export function supportOf(pulls: Fight[]) {
   for (const f of [...pulls].sort((a, b) => a.started.localeCompare(b.started))) {
     const r = roster(f, true)
     const count: Support = { interrupt: 0, dispel: 0 }
-    const own: [string, number][] = []
+    // A cast may be present once in each of several overlapping pulls. Matching it in this
+    // pull must not consume it for the next, or hide a second cast in this same pull.
+    const available = new Map<string, number[]>()
     for (const kind of kinds)
       for (const e of supportEvents(r, kind)) {
         const ms = moment(f.started) + Math.round((e.loggedAt ?? e.t) * 1000)
         const key = [kind, e.src, e.dst, e.spellId, e.extraId || e.extra].join('|')
         const known = before.get(key) ?? []
-        const same = known.findIndex((at) => Math.abs(at - ms) <= 200)
+        let remaining = available.get(key)
+        if (!remaining) available.set(key, (remaining = known.slice()))
+        const same = remaining.findIndex((at) => Math.abs(at - ms) <= 200)
         if (same < 0) {
-          own.push([key, ms])
+          known.push(ms)
+          before.set(key, known)
           count[kind]++
-        } else known.splice(same, 1)
+        } else remaining.splice(same, 1)
       }
-    for (const [key, ms] of own) before.set(key, [...(before.get(key) ?? []), ms])
     counts.set(f, count)
   }
   return (some: Fight[], kind: keyof Support) => some.reduce((sum, f) => sum + (counts.get(f)?.[kind] ?? 0), 0)

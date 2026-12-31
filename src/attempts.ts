@@ -10,6 +10,28 @@ export function isAttempt(f: Fight) {
   return f.result !== 'pack' && Number.isFinite(f.duration) && f.duration > 0 && f.events.length > 0
 }
 
+const copies = new WeakMap<Fight, { copy?: string }>()
+/** The copy of the instance that a fight took place in. The server numbers it, and every creature
+ * in it carries that number. A log without names does not. */
+export function copyOf(f: Fight) {
+  const known = copies.get(f)
+  if (known) return known.copy
+  const found = new Map<string, number>()
+  for (const { id, kind } of f.actors) {
+    if (kind !== 'enemy' && kind !== 'boss') continue
+    const [, map = '0', copy = '0'] = /^(?:Creature|Vehicle)-\d+-\d+-(\d+)-(\d+)-/.exec(id) ?? []
+    // Some creatures come along from outside, where the maps are 0 and 1.
+    if (!+copy || (f.mapId ? +map !== f.mapId : +map < 2)) continue
+    found.set(map + '-' + copy, (found.get(map + '-' + copy) ?? 0) + 1)
+  }
+  const [copy] = [...found].sort((a, b) => b[1] - a[1])[0] ?? []
+  copies.set(f, { copy })
+  return copy
+}
+function separate(a: Fight, b: Fight) {
+  const x = copyOf(a), y = copyOf(b)
+  return x && y && x !== y
+}
 function sameBoss(a: Fight, b: Fight) {
   if (a.result === 'pack' || b.result === 'pack') return false
   if (a.encounter && b.encounter) return a.encounter === b.encounter
@@ -76,6 +98,7 @@ function fits(a: Fight, b: Fight) {
  */
 export function duplicate(a: Fight, b: Fight, ahead?: number) {
   if (a.id === b.id) return true
+  if (separate(a, b)) return false
   const trash = [a, b].filter((f) => f.result === 'pack').length
   // A log that was begun during a boss pull holds the rest of it as trash.
   if (trash === 1 ? a.file === b.file || !shares(a, b, foes) : !trash && !sameBoss(a, b))
@@ -132,7 +155,7 @@ function meetings(logs: Log[]) {
   for (const list of buckets.values())
     for (const [i, a] of list.entries())
       for (const b of list.slice(i + 1))
-        if (a.file !== b.file) met.set(a, (met.get(a) ?? new Set()).add(b))
+        if (a.file !== b.file && !separate(a, b)) met.set(a, (met.get(a) ?? new Set()).add(b))
   return [...met].flatMap(([a, list]) => [...list].map((b): Pair => [a, b]))
 }
 /** How far the clock of the second log runs ahead, by what both logs saw, and how sure that is. */
