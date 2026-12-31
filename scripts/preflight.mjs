@@ -82,7 +82,7 @@ const allow = [
   /^src\/(?:desktop\.d\.ts|[A-Za-z][A-Za-z0-9_-]*\.(?:tsx?|mjs|css)|(?:abilities|consumables|content|dispellable|en|links|spellVariants)\.json|guides\/(?:raids|dungeons|sources|hotfixes|trash)\.json|gear\/(?:items|enchants|talents|loot|lootLocales|lootDetails|odds|worn|talentTips|best|plans|units)\.json)$/,
   /^src\/locales\/(?:(?:raids-|dungeons-)?(?:deDE|esES|esMX|frFR|koKR|ptBR|ruRU)|zhTW|encounters|spells|trash|guide-esMX|guide-spells-esMX)\.json$/,
   /^tests\/(?:[A-Za-z][\w-]*(?:\.test)?\.(?:ts|mjs)|addon\/(?:(?:run|preview|measure|probe)\.py|(?:mock|spec(?:-[a-z]+)?)\.lua))$/,
-  /^scripts\/(?:addon-(?:data|locales)\.mjs|content-pack\.mjs|release-key\.mjs|data-check\.mjs|gear-sources\.json|locales\.mjs|loot\.mjs|loot-review\.mjs|loot-sources\.json|odds\.mjs|odds-counts\.(?:mjs|json)|submission\.py|listing\.html|artwork\.mjs|gamedata\.mjs|gear-icons\.json|media\.mjs|preflight\.mjs|python\.mjs|reconcile\.mjs|signing\.mjs|verify-package\.mjs|release\.py)$/,
+  /^scripts\/(?:addon-(?:data|locales)\.mjs|content-pack\.mjs|release-key\.mjs|data-check\.mjs|gear-sources\.json|locales\.mjs|loot\.mjs|loot-review\.mjs|world-drops\.mjs|loot-sources\.json|odds\.mjs|odds-counts\.(?:mjs|json)|submission\.py|listing\.html|artwork\.mjs|gamedata\.mjs|gear-icons\.json|media\.mjs|preflight\.mjs|python\.mjs|reconcile\.mjs|signing\.mjs|verify-package\.mjs|release\.py)$/,
   /^desktop\/(?:[\w-]+\.(?:ts|cjs|mjs)|installer\.nsh|mark\.svg|emblem\.png)$/,
   /^addon\/ForeverLens\/(?:[A-Z][A-Za-z]*\.lua|ForeverLens\.toc|LICENSE|NOTICE)$/,
   /^addon\/ForeverLens_Journal\/(?:[A-Z][A-Za-z]*\.lua|ForeverLens_Journal\.toc)$/,

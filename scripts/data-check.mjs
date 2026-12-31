@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { setTimeout as pause } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { clientCatalog, hiddenFromJournal } from '../src/catalog.ts'
+import { worldDrops } from './world-drops.mjs'
 
 const builds = 'https://wago.tools/api/builds/wowf/latest'
 // One running topic. Its first post holds every update.
@@ -114,7 +115,7 @@ export function unlisted(records, bosses, quality) {
       const boss = byNpc.get(npc) ?? byEncounter.get(encounter)
       const unit = boss ? 'e' + boss.encounter : npc
       if (unit) spread.set(item, (spread.get(item) ?? new Set()).add(unit))
-      if (!boss || boss.items.includes(item)) continue
+      if (!boss || boss.items.includes(item) || worldDrops.has(item)) continue
       const key = boss.encounter + ':' + item
       const entry = found.get(key) ?? { encounter: boss.encounter, item, seen: {} }
       entry.seen[source] = (entry.seen[source] ?? 0) + drops

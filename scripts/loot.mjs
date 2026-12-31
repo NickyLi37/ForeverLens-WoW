@@ -10,6 +10,7 @@ import { best, roleNumber, wantedBy } from '../src/best.ts'
 import languages from '../src/gear/lootLocales.json' with { type: 'json' }
 import worn from '../src/gear/items.json' with { type: 'json' }
 import sources from './loot-sources.json' with { type: 'json' }
+import { worldDrops } from './world-drops.mjs'
 
 const q = JSON.stringify
 const keys = (obj) => Object.keys(obj).map(Number).sort((a, b) => a - b)
@@ -20,9 +21,6 @@ const positive = (id) => Number.isSafeInteger(id) && id > 0
 const vendor = [[251360, 251364], [251375, 251384], [252777, 252782], [252798, 252803], [252820, 252825],
   // A belt from Pix Xizzix in Booty Bay. AllTheThings files it under Ancient of Decay.
   [272403, 272403]]
-// They drop from creatures all over the world, whatever a database files them under.
-const world = new Set([1447, 4062, 7495, 7556, 8144, 8157, 9973, 10110, 10167, 10193, 12728, 12978, 12992, 14270,
-  14448, 14660, 14666, 14787, 14794, 14840, 14904, 14907, 14922, 14948, 14960, 15166, 15373, 15637, 15642, 15964, 287070])
 const categories = new Set(['token', 'tribute', 'event', 'companion', 'chest', 'quest', 'alliance', 'horde',
   'hunter', 'hordeOnly', 'hunterBook', 'shard', 'mount', 'blueprint', 'recipe', 'book', 'key', 'other'])
 const evidence = /^[FWRMCSQDETA]+$/
@@ -52,7 +50,7 @@ export function validateLoot(data = lootData, refs = sources, localized = langua
     assert.ok(positive(id) && id > prev, 'Unsorted or duplicate item ' + id)
     prev = id
     assert.ok(!vendor.some(([from, to]) => id >= from && id <= to), 'Sold by a vendor ' + id)
-    assert.ok(!world.has(id), 'World drop ' + id)
+    assert.ok(!worldDrops.has(id), 'World drop ' + id)
     assert.equal(row.length, 11)
     assert.equal(refs.items[id]?.length, 3, 'Missing language references ' + id)
     for (const [i, text] of [zh, en, tw].entries()) {

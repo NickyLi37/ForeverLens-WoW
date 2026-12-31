@@ -62,6 +62,13 @@ test('公开掉落记录只列出清单里没有的首领掉落，不列世界�
   assert.deepEqual(unlisted(eg, bosses, () => 2), [])
 })
 
+test('已知世界掉落集中出现在同一首领名下时，仍保留其他候选物品', () => {
+  const items = [2564, 13006, 13008, 13013, 13053, 13066, 13118, 13130, 300001]
+  const records = { tables: items.map((item) => ({ encounter: 1084, item, drops: 4 })) }
+  const bosses = [{ encounter: 1084, npcs: [], items: [] }]
+  assert.deepEqual(unlisted(records, bosses, () => 3), [{ encounter: 1084, item: 300001, seen: { tables: 4 } }])
+})
+
 test('联网部分用虚构的回应走一遍：同一次掉落的拾取和掷骰不相加，不同版本的记录相加', () => {
   const boss = clientCatalog.find((b) => b.npc && !hiddenFromJournal(b.encounter))
   const items = (...ids) => ({ items: Object.fromEntries(ids.map((id) => [id, { drops: 1 }])) })
