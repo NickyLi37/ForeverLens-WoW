@@ -2,37 +2,12 @@ const { app, BrowserWindow, dialog } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const { writePrivateFile } = require('./preferences.cjs')
+const { describe, safeRecord } = require('./error-text.cjs')
 
 // The last errors stay on this computer, in a text file that the player can read and copy.
 // Nothing sends it anywhere.
 const record = () => path.join(app.getPath('userData'), 'errors.txt')
 const kept = 20
-// A message may quote a line of a log, a member or a folder. The program's own words are enough.
-function plain(message) {
-  return String(message ?? '')
-    .replace(/["'`“”‘’「」《》].*["'`“”‘’「」《》]/s, '…')
-    .replace(/(?:["`“‘「《]|(?<!\w)').*$/s, '…')
-    .split('\n')[0]
-    .replace(/(?:file:|\b[a-z]:[\\/]|[\\/]{2}|(?<![\w.])\/|[^\s\\]*\\|\b(?:users|home)\/).*$/i, '…')
-    .replace(/\b(?:Player|Pet|Creature|Vehicle|GameObject|Item|Cast)-[\w-]+/g, '…')
-    .replace(/[^\x20-\x7e]+/g, '…')
-    .trim()
-    .slice(0, 300)
-}
-// Of a file only its name is left, and only when it is one of the program's own.
-function place(line) {
-  const [, call = '', file, at] = /^\s*at (?:(.*?) \()?(.*?)(:\d+:\d+)\)?$/.exec(line) ?? []
-  if (!file) return /^\s*at [\w$.<> ]+(?: \(<anonymous>\))?$/.test(line) ? '    ' + line.trim() : ''
-  const name = file.startsWith('node:') ? file : file.split(/[\\/]/).at(-1)
-  const own = /^(?:node:[\w/]+|[\w.-]+\.(?:[cm]?js|html))$/.test(name) ? name : '…'
-  return '    at ' + (/^[\w$.<>[\] ]+$/.test(call) ? call + ' (' + own + at + ')' : own + at)
-}
-function describe(error) {
-  const name = /^\w{1,60}$/.test(error?.name ?? '') ? error.name : 'Error'
-  const message = plain(typeof error === 'string' ? error : error?.message)
-  const stack = String(error?.stack ?? '').split('\n').map(place).filter(Boolean).slice(0, 12)
-  return [name + (message && ': ' + message), ...stack].join('\n')
-}
 function errors() {
   try {
     return fs.readFileSync(record(), 'utf8').slice(0, 256 * 1024)
@@ -44,7 +19,7 @@ const day = /^\d{4}-\d\d-\d\d \d\d:\d\d/
 const each = (text) =>
   text.split(/\n\n(?=\d{4}-\d\d-\d\d )/).map((x) => x.trim()).filter((x) => day.test(x))
 /** The last few errors of the file, the newest first. */
-const newest = (count) => each(errors()).slice(0, count).join('\n\n')
+const newest = (count) => safeRecord(each(errors()).slice(0, count).join('\n\n'))
 let latest
 /** When the newest error in the file happened, or empty. */
 const lastError = () => (latest ??= day.exec(errors())?.[0] ?? '')

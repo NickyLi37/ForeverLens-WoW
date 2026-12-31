@@ -161,6 +161,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
       'content-updates',
       'crash',
       'download',
+      'error-text',
       'guide-links',
       'leave',
       'lua-data',

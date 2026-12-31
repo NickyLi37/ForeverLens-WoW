@@ -93,6 +93,22 @@ function ClearArchive({ en, clear }: { en: boolean; clear: () => void }) {
     </button>
   )
 }
+async function diagnosticText() {
+  const api = window.lens!
+  const look = {
+    locale: currentLocale(),
+    light: theme(),
+    masked: localStorage.getItem('foreverlens.masked') === 'true',
+    width: innerWidth,
+    height: innerHeight,
+    ratio: devicePixelRatio,
+  }
+  const [host, computer, update] = await Promise.all([
+    api.desktop(), api.diagnostics(), api.updateStatus(),
+  ])
+  return diagnostics(host, computer, update, look)
+}
+
 /** What a problem report needs, for the clipboard. Nothing sends it anywhere. */
 export function Diagnostics(props: {
   en: boolean
@@ -103,21 +119,23 @@ export function Diagnostics(props: {
 }) {
   const { en, last, fail, children } = props
   const [copied, mark] = useState(false)
+  const [preview, show] = useState<string>()
+  const [opened, expand] = useState(false)
+  const locale = currentLocale()
+  useEffect(() => {
+    if (!opened) return
+    let here = true
+    show(undefined)
+    diagnosticText().then(
+      (text) => here && show(text),
+      () => here && show(''),
+    )
+    return () => { here = false }
+  }, [opened, locale])
   const copy = async () => {
-    const api = window.lens!
     try {
-      const look = {
-        locale: currentLocale(),
-        light: theme(),
-        masked: localStorage.getItem('foreverlens.masked') === 'true',
-        width: innerWidth,
-        height: innerHeight,
-        ratio: devicePixelRatio,
-      }
-      const [host, computer, update] = await Promise.all([
-        api.desktop(), api.diagnostics(), api.updateStatus(),
-      ])
-      await navigator.clipboard.writeText(diagnostics(host, computer, update, look))
+      // An error can arrive while the player is reading. Copy exactly what was previewed.
+      await navigator.clipboard.writeText(opened && preview ? preview : await diagnosticText())
       mark(true)
       setTimeout(() => mark(false), 2100)
     } catch {
@@ -131,7 +149,7 @@ export function Diagnostics(props: {
         {en ? 'Diagnostics hold no names and no log lines.' : '诊断信息不含角色名和日志内容。'}
       </p>
       <div className="project-links">
-        <button className="detect-path" onClick={copy}>
+        <button className="detect-path" disabled={opened && !preview} onClick={copy}>
           {copied ? <Check /> : <ClipboardCopy />}
           {copied ? (en ? 'Copied' : '已复制') : en ? 'Copy diagnostics' : '复制诊断信息'}
         </button>
@@ -145,6 +163,12 @@ export function Diagnostics(props: {
           </button>
         )}
       </div>
+      <details onToggle={(e) => expand(e.currentTarget.open)}>
+        <summary>{en ? 'Preview diagnostics' : '预览诊断信息'}</summary>
+        {opened && (
+          <pre tabIndex={0}>{preview === '' ? (en ? 'Could not load preview.' : '无法预览。') : preview ?? '…'}</pre>
+        )}
+      </details>
     </div>
   )
 }

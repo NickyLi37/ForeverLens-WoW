@@ -1386,6 +1386,29 @@ dialog::backdrop {
   flex-direction: column;
   align-items: center;
 }
+.diagnostics details {
+  margin-block-start: var(--space-8);
+  max-inline-size: 100%;
+  font-size: var(--type-12);
+}
+.diagnostics summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.diagnostics pre {
+  max-block-size: min(28vh, 240px);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: start;
+  font: var(--type-12)/1.5 var(--mono);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-8);
+  margin: var(--space-5) 0 0;
+  user-select: text;
+}
 .stopped p {
   min-height: 1.5em;
   color: var(--secondary);

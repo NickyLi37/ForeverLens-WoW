@@ -93,7 +93,9 @@ test('路径里的用户名、角色名和日志内容进不了诊断信息，�
   const users = ['Grimwald', '李小明', 'Zoë Ö.', 'anna.k', me]
   const home = (user: string) => ['C:', 'Users', user].join('\\')
   const logs = fs.mkdtempSync(path.join(os.tmpdir(), 'Grimwald-李小明-'))
-  t.after(() => fs.rmSync(logs, { recursive: true, force: true }))
+  // This directory is intentionally empty. Keep the Unicode path in the test without
+  // invoking the native recursive tree walker on Windows.
+  t.after(() => fs.rmdirSync(logs))
   const { api, app, failing } = host(t, { prefs: { directory: path.join(logs, '_forever_', 'Logs') } })
   t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 31, 12) })
   let seen = ''
@@ -147,13 +149,40 @@ test('路径里的用户名、角色名和日志内容进不了诊断信息，�
   }
   assert.match(seen, /EBUSY|EPERM/)
   assert.match(seen, /host\.cjs:1:2/)
-  for (const url of ['en', 'zh-CN', 'zh-TW'].map((locale) => siteURL('issues:' + locale, app.getVersion())))
-    seen += decodeURIComponent(url)
+  for (const locale of ['en', 'zh-CN', 'zh-TW']) {
+    const url = new URL(siteURL('issues:' + locale, app.getVersion()))
+    // A local username can be a substring of the fixed repository owner. Verify the
+    // complete destination, then inspect everything the app supplied to the form.
+    assert.equal(url.origin + url.pathname, links.sites.issues)
+    assert.equal(url.username + url.password + url.hash, '')
+    seen += url.search + JSON.stringify([...url.searchParams])
+  }
   const secrets = [...users.flatMap((user) => [user, encodeURI(user)]), os.homedir(), logs, 'Player-9001', 'WoWCombatLog']
   // On a computer whose user is called like a word of the program, the word may of course stand there.
   const own = /^(?:x64|arm64|error|page|program|node|test|user|admin|root|runner|desktop|reader)$/i
   for (const secret of secrets.filter((s) => !own.test(s)))
     assert.ok(!seen.toLowerCase().includes(secret.toLowerCase()), 'Found: ' + secret.length + ' characters of a secret')
+})
+
+test('复制前重新过滤旧错误，不带英文名、跨服名、任意文件名或栈里的自定义名称', (t) => {
+  const { api, profile } = host(t)
+  const head = '2026-12-27 18:05:35 · ForeverLens 1.6.1 · win32 x64 · page'
+  const errors = [
+    head + '\nError: Missing member Gladefern\n    at Gladefern (host.cjs:8:2)',
+    head + '\nNorthwind: Cannot open log for Northwind-Frostmoon\n    at Northwind (Springfall.html:7:3)',
+    head + '\nTypeError: Cannot read WoWCombatLog-Springfall.txt',
+    head + '\nError: Player-9001-0ABCDEF1',
+    head + ' Gladefern\nError: Northwind',
+  ].join('\n\n')
+  fs.writeFileSync(path.join(profile, 'errors.txt'), errors)
+  const clean = api.diagnostics().errors
+  assert.match(clean, /at host\.cjs:8:2/)
+  assert.doesNotMatch(clean, /Gladefern|Northwind|Frostmoon|Springfall|WoWCombatLog|Player-9001/)
+  for (const locale of ['en', 'zh-CN', 'zh-TW'] as const) {
+    const copy = diagnostics(state(), { ...computer, errors }, null, { ...look, locale })
+    assert.match(copy, /host\.cjs:8:2/)
+    assert.doesNotMatch(copy, /Gladefern|Northwind|Frostmoon|Springfall|WoWCombatLog|Player-9001/)
+  }
 })
 
 test('「反馈问题」打开玩家语言的空表单，只带版本和系统，Windows 也打得开', () => {

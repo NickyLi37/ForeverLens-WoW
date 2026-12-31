@@ -1,3 +1,6 @@
+declare module '*/error-text.cjs' {
+  export function safeRecord(text: string): string
+}
 type Provider = { base: string; model: string; hasKey: boolean; stored: boolean }
 type UpdateState = {
   current: string

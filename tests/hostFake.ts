@@ -268,7 +268,8 @@ export function host(
     Object.defineProperty(process, 'arch', { ...machine, value: 'x64' })
     const resources = path.join(profile, 'resources')
     fs.mkdirSync(resources)
-    fs.symlinkSync(path.resolve('addon'), path.join(resources, 'AddOns'), 'junction')
+    // Removing the temporary profile must never traverse a junction into the checkout.
+    fs.cpSync(path.resolve('addon'), path.join(resources, 'AddOns'), { recursive: true })
     Object.assign(process, { resourcesPath: resources })
     const look = fs.lstatSync
     t.mock.method(fs, 'lstatSync', ((file: string, ...more: []) =>

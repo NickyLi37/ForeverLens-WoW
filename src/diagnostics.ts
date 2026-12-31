@@ -1,4 +1,5 @@
 import type { DesktopOptions, DesktopState, LiveInfo } from './feed.ts'
+import { safeRecord } from '../desktop/error-text.cjs'
 import { guideData } from './guideData.ts'
 import { traditional } from './traditional.ts'
 import { shortcutLabel } from './platform.ts'
@@ -128,7 +129,8 @@ export function diagnostics(
     t('无限战纪 ', 'ForeverLens ') + [version, system, memory + ' GB'].join(' · '),
     ...rows.map(([name, parts]) => name + t('：', ': ') + parts.filter(Boolean).join(t('，', ', '))),
   ].join('\n')
-  const list = errors ? t('错误记录', 'Errors') + '\n' + errors : t('没有错误记录', 'No errors')
+  const safe = safeRecord(errors)
+  const list = safe ? t('错误记录', 'Errors') + '\n' + safe : t('没有错误记录', 'No errors')
   const whole = text + '\n\n' + list + '\n'
   return look.locale === 'zh-TW' ? traditional(whole) : whole
 }

@@ -2,7 +2,7 @@
 // watched log, archives of 1.0.2, damaged ones, and pages that crash. Invented data only.
 import electronPath from 'electron'
 import { _electron } from 'playwright-core'
-import { raidLog } from './fixture.ts'
+import { loneLog, raidLog, volleyLog } from './fixture.ts'
 import { exampleBattle } from '../demo.mjs'
 import { roster } from '../src/analysis.ts'
 import { parseLog } from '../src/parser.ts'
@@ -180,6 +180,54 @@ const stored = books.reduce((n, b) => n + 2 + b.fights.length, 1)
 const kept = async () => (await store()).filter(({ key }) => key[0] === 'result')
 
 try {
+  // Two different evenings with the same basename. Only the most recent one is open
+  // after restart, but both must survive a second import in the opposite order.
+  const collision = path.join(temp, 'same-name')
+  const pair = [loneLog(), volleyLog()].map((text) => ({
+    name: '团本.txt', mimeType: 'text/plain', buffer: Buffer.from(text),
+  }))
+  const readPair = async (files) => {
+    await at('input[type=file]').setInputFiles(files)
+    await at('.message:has-text("已读取 2 份日志，2 次首领战")').waitFor()
+    await click('.message')
+    await update('已保存到本机')
+    const logs = (await store()).filter(({ key }) => key[0] === 'log')
+    assert.deepEqual(logs.map(({ value }) => [value.file, value.started.slice(0, 10)]).sort(), [
+      ['团本 (2).txt', '2026-01-18'], ['团本.txt', '2026-01-14'],
+    ])
+    assert.equal((await kept()).length, 2)
+  }
+  await start(collision)
+  await at('.lang-btn').selectOption('zh-CN')
+  await readPair(pair)
+  await quit(cancel)
+  await start(collision)
+  // Startup only unpacks the selected evening. The other one is reachable even
+  // without a watched Logs folder, and its archive key survives either order.
+  await at('.home-meta:text-is("1 份日志 · 1 次首领战")').waitFor()
+  await click('.home-page .more-saved:text-is("另有 1 份存档")')
+  await rows(2)
+  await openSaved('2026-01-14')
+  await at('.app[data-view=summary]:has-text("悲伤之井")').waitFor()
+  assert.deepEqual((await openLogs()).sort(), ['团本 (2).txt', '团本.txt'])
+  await page.keyboard.press('Escape')
+  await reload()
+  await readPair(pair.reverse())
+  // Removing the logs while keeping their progress must not reserve two
+  // additional names the next time they are read.
+  await settings()
+  await at('.saved-logs input[role=switch]').check()
+  await remove('2026-01-14')
+  await rows(1)
+  await remove('2026-01-18')
+  await rows(0)
+  assert.equal((await kept()).length, 2)
+  await page.keyboard.press('Escape')
+  await reload()
+  await readPair(pair)
+  await quit(cancel)
+  console.log('PASS distinct same-name logs keep both archive entries and their progress after restart and reread')
+
   await mkdir(profile)
   await start()
   await at('.lang-btn').selectOption('zh-CN')
@@ -196,7 +244,7 @@ try {
   // The failure is on record with its place, and without the folders it happened in.
   await at('.stopped .diagnostics').waitFor()
   const record = await readFile(path.join(profile, 'errors.txt'), 'utf8')
-  assert.match(record, /^[\d-]{10} [\d:]{8} · ForeverLens [\d.]+ · \w+ \w+ · page\nError: test\n    at /)
+  assert.match(record, /^[\d-]{10} [\d:]{8} · ForeverLens [\d.]+ · \w+ \w+ · page\nError: …\n    at /)
   for (const folder of [temp, tmpdir(), process.cwd(), homedir()]) assert.ok(!record.includes(folder), record)
   await click('.stopped .gold')
   await at('.home-page:has-text("演示")').waitFor()
