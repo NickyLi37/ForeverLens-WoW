@@ -29,7 +29,9 @@
 - **Guides** cover the dangerous trash of Barrow Deeps, Hyjal Summit and Onyxia's Lair, how the prison fights begin, and five more abilities that kill. **Gear lists**: Arms, Fury and Protection warriors and Protection paladins change three pieces each, Survival hunters six.
 - **Updates** continue where a slow or broken download stopped, and an installer from another source can be picked. Its signature is checked either way. Guides, drops, gear lists and talents can now be updated on their own, without a new version of the app, and set back to the built-in ones.
 - **Quick review** opens for warriors and rogues too. One setting instead of two: after boss fights, after wipes only, off.
-- The review assistant waits up to ten minutes, shows the answer while it is written and can be stopped at any time. **Settings → About** has **Copy diagnostics** for a bug report, with versions and settings and without names or folders. Chinese players are led to the NGA thread and 新手盒子 as well as to GitHub.
+- Two different logs with the same filename now keep separate archive entries. A longer copy of the same log updates its entry. The journal keeps separate runs of a dungeon even when both kills took the same time. A recorded kill takes precedence over an inferred one.
+- Pictures of an evening count each interrupt and dispel once across overlapping logs, including evenings with only one boss.
+- The review assistant waits up to ten minutes, shows the answer while it is written and can be stopped at any time. Under **Settings → About**, you can preview the exact diagnostics you copy. Errors show their type and where they happened in the app. Names, paths and lines from a log stay out of the copy. Chinese players are led to the NGA thread and 新手盒子 as well as to GitHub.
 - Filters, chosen rows, switches and links look the same on every page. In a small window every page shows data on its first screen, and every list of members marks who recorded the log.
 
 **Corrected numbers**
@@ -68,7 +70,9 @@
 - **攻略**写了深穴、海加尔峰和奥妮克希亚的巢穴里的危险小怪，监狱的几场怎么开，又补上 5 个致死技能的打法。**配装**跟着攻略换了 18 件：武器、狂怒、防护战和防骑各 3 件，生存猎 6 件。
 - **更新**会接着上次断开的地方下载，也可以选用从别处下好的安装包，两种都会核对签名。攻略、掉落、配装和天赋以后可以单独更新，不用再下整个程序，也能改回自带的。
 - **战后速览**对战士和盗贼也会自动弹出。两个开关合成一个：首领战后、仅未击杀后、关闭。
-- **复盘助手**最多等 10 分钟，边写边显示，随时可以停。「设置 → 关于」能复制诊断信息，里面只有版本和设置，没有姓名和路径。下载和反馈除了 GitHub，也能去 NGA 主帖和新手盒子。
+- 两份内容不同的同名日志可以分开存档。同一份日志续写后再读会更新原记录。即便两趟副本的击杀用时相同，图鉴也会分别记录。队友记到明确击杀时，优先采用明确结果。
+- 导出今日总结图片时，几份日志都记到的同一次打断或驱散只算一次，只打了一场也一样。
+- **复盘助手**最多等 10 分钟，边写边显示，随时可以停。「设置 → 关于」能预览要复制的诊断信息。错误保留类型和程序内的位置，复制内容会去掉姓名、路径和日志原文。下载和反馈除了 GitHub，也能去 NGA 主帖和新手盒子。
 - 筛选、选中行、开关和链接在每一页都是同一种样子。小窗口里每页第一屏就能看到数据，每张成员表都标出谁是记录者。
 
 **改正的数字**
