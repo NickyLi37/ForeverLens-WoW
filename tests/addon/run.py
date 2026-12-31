@@ -221,10 +221,11 @@ class Evening:
     """One raid with the addon on several computers. What one of them sends, each of them hears after a
     delay of its own, and no two look at the raid in the same moment. "walk" says who goes through the
     door when: (second, slot, seconds of loading)."""
-    def __init__(self, runtime, size, slots, languages=('zhCN',), radio=True, door=False, seed=0, delay=(.1, .6)):
+    def __init__(self, runtime, size, slots, languages=('zhCN',), radio=True, door=False, seed=0, delay=(.1, .6), loss=0):
         self.runtime, self.languages, self.radio, self.random, self.delay = runtime, languages, radio, random.Random(seed), delay
+        self.loss, self.drops = loss, random.Random(seed+707)
         self.clock, self.queue, self.lines, self.size, self.door = 0, [], [], size, door
-        self.clients = {}
+        self.clients, self.votes = {}, {}
         for slot in slots:
             self.start(slot)
     def start(self, slot, entered=None):
@@ -248,7 +249,7 @@ class Evening:
             F.db.entered, F.arrival.joined = entered, nil
             fire("GROUP_ROSTER_UPDATE")
             advance(3+later)
-        """, self.size, slot, self.radio, self.door, self.random.random(), entered and lua.table_from(entered))
+        """, self.size, slot, self.radio, self.door, self.random.random(), lua.table_from(entered) if entered else None)
     def reload(self, slot):
         lua = self.clients.pop(slot)
         lua.execute('fire("PLAYER_LEAVING_WORLD") fire("PLAYER_LOGOUT")')
@@ -261,8 +262,13 @@ class Evening:
         for lua in self.clients.values():
             lua.execute('Combat = ... fire(Combat and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")', on)
     def send(self, event, args):
+        if event == 'CHAT_MSG_ADDON' and args[1].startswith('A1 2981 1 '):
+            self.votes[args[-1]] = self.votes.get(args[-1], 0) + 1
         for slot in self.clients:
-            self.queue.append((self.clock+self.random.uniform(*self.delay), event, args, slot))
+            at = self.clock+self.random.uniform(*self.delay)
+            if event == 'CHAT_MSG_ADDON' and self.loss and self.drops.random() < self.loss:
+                continue
+            self.queue.append((at, event, args, slot))
     def said(self, slot, text):
         self.lines.append((self.clock, slot, text))
         self.send('CHAT_MSG_RAID', (text, f'Guest{slot}'))
@@ -334,6 +340,32 @@ def together(runtime):
             expect(f'languages, radio {radio}, slot {slot}', raid.run(walk, seconds), 8)
         # Two arrive in the same moment.
         expect(f'two, radio {radio}', Evening(runtime, 20, [1, 2, 20], radio=radio).run([(1, 7, 4), (1.4, 12, 4), (9, 3, 4)], seconds), 7, 12)
+    # The two entrants both have the addon. Even asymmetric loss of their anonymous
+    # messages must leave one voice. Ordinary raid chat still reaches everybody.
+    for size in (10, 20, 40):
+        for loss in (0, .3, .6, 1):
+            raid = Evening(runtime, size, [8, 9, 4], languages, seed=size, loss=loss)
+            expect(f'tie, size {size}, loss {loss}', raid.run([(1, 8, 3), (1, 9, 3)], 62), 8, 9)
+    for radio in (True, False):
+        for slots in ([5, 6, 7], [3, 13, 16]):
+            raid = Evening(runtime, 20, slots, languages, delay=(2.1, 2.4), radio=radio, seed=1)
+            expect(f'late echo, radio {radio}, slots {slots}', raid.run([(1, 8, 3)], 62), 8)
+    for loss in (.1, .3, .6):
+        raid = Evening(runtime, 20, [3, 7, 5], languages, loss=loss)
+        expect(f'observers, loss {loss}', raid.run([(1, 8, 3)], 62), 8)
+    # Some clients hear only their own vote, others miss their own vote or the
+    # eventual winner's. The receipt of the ordinary line can take another 2 s.
+    for size, slots, guest, seed, delay, loss in (
+        (10, [1, 6, 8], 9, 733, (2.1, 2.4), .6),
+        (20, [9, 12, 18], 11, 1728, (.1, .6), .6),
+        (20, [2, 7], 20, 1793, (2.1, 2.4), .3),
+        (20, [15, 14, 5, 8, 4], 13, 779, (1.1, 1.5), .6),
+        (40, [6, 21, 9, 30], 8, 846, (1.1, 1.5), .3),
+    ):
+        raid = Evening(runtime, size, slots, languages, seed=seed, delay=delay, loss=loss)
+        expect(f'slow with loss, size {size}', raid.run([(1, guest, 3)], 65), guest)
+        # One vote per observer, up to three retries and a single relay.
+        assert len(raid.votes) == len(slots) and max(raid.votes.values()) <= 5, raid.votes
     # Slow connections, and then a fight at the door that begins and ends for all of them at once.
     for seed in range(8):
         slots = random.Random(seed).sample([i for i in everybody if i != 8], 3)

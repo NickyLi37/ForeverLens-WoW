@@ -326,6 +326,16 @@ m.locations[5]="奥妮克希亚的巢穴";m.wait(75)
 Held[5]=nil;m.wait(20)
 assert(#m.posts==2 and F.arrival.last.why=="late" and m.told("奥妮克希亚的巢穴")==0)
 
+-- CASE A loading screen outlasts the minute for a pending line
+local m=formRaid("raid",nil,20)
+m.update(2,"海加尔峰")
+advance(.6)
+fire("PLAYER_LEAVING_WORLD")
+m.wait(65)
+fire("PLAYER_ENTERING_WORLD",false,false)
+advance(8)
+assert(#m.posts==0 and F.arrival.last.why=="late")
+
 -- CASE What raid chat turns down the player still sees
 local m=formRaid("raid",nil,20)
 local send=C_ChatInfo.SendChatMessage
@@ -740,7 +750,9 @@ for i=21,26 do m.names[i],m.locations[i]="Late"..i,"深穴" end
 fire("GROUP_ROSTER_UPDATE");advance(1)
 assert(row(110)=="21:42  深穴 · 6 人已在里面，不知道谁先",row(110))
 assert(row(122)=="1 次 · 其中 0 次有事件",row(122))
-assert(row(130)=="发 2 · 收到自己的 2，最慢 0.4 秒 · 收到别人的 0",row(130))
+-- One query, the vote and the lone observer's check. Just one public line.
+assert(#m.posts==1 and m.mail[2]==m.mail[3] and #m.mail==3)
+assert(row(130)=="发 3 · 收到自己的 3，最慢 0.4 秒 · 收到别人的 0",row(130))
 Held[5]=true
 assert(row(100):find("现在发不了 · 生效的限制：聊天",1,true))
 F.arrival.set("off")

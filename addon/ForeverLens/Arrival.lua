@@ -22,7 +22,7 @@ local counts = {moved=0, told=0, sent=0, back=0, others=0, slowest=0}
 local watchFor, ownFor, together, holdFor = 2, 1, 1, 60
 -- How long a client waits after its word to the others, for a message may take a second each way, and
 -- how far apart those speak who come one after the other.
-local waitFor, apart = 2, 1.2
+local waitFor, apart, tieGap = 2, 1.25, 3
 -- How long a raid stands empty until the next one in is the first again, and when a line that never
 -- showed in raid chat is given up. Where this client cannot tell, somebody else has that long to say it.
 local empties, lost, patience = 1800, 5, 10
@@ -96,9 +96,10 @@ end
 local function sure(r)
     return r.said or r.done and r.done ~= "tonight" and GetTime()-r.since > 2*holdFor
 end
+local company
 local function forget()
     wipeAll(raids, place, fallen, met)
-    strange, A.looked = nil, nil
+    strange, A.looked, company = nil, nil, nil
 end
 
 local function sentence(group, z)
@@ -123,25 +124,110 @@ local function ask(map, grade, several)
     if word(map, grade, number) then counts.sent = counts.sent+1 end
     return tonumber(number)
 end
--- When this client may speak. Its word and those of the others cross on the way, so it waits for
--- both. Whoever went in speaks first, then those who watched, one after the other. Without an answer
--- on the addon channel the order of the roster decides.
-local function turn(r, slot, now)
-    if not r.echo then return r.claimed+waitFor+(r.grade == 2 and 0 or (slot or 40)*apart) end
-    local at, before = r.claimed, 0
+-- Without addon messages, rotate through every third seat to separate neighbours.
+-- Give the first few observers time for a very slow chat echo. Fit even the last
+-- observer of a full raid into the minute before an announcement goes stale.
+local function fallback(slot, count)
+    if not slot then return holdFor-3, holdFor-2 end
+    local rows, column = math.ceil(count/3), (slot-1)%3
+    local row = math.floor((slot-1)/3)
+    local ahead = column*rows+(column == 1 and rows-1-row or row)
+    local last = 3*rows-1
+    local reserve = (last-ahead)*math.min(1.8, 44/last)
+    -- With conflicting votes let an uncontested winner finish first. Take
+    -- one seat from each party in turn, spreading neighbours across the minute.
+    local parties = math.ceil(count/5)
+    local order = (slot-1)%5*parties+math.floor((slot-1)/5)
+    return 4+math.min(3.4*ahead, 52-reserve), 18+order*math.min(3.4, (holdFor-20)/(5*parties-1))
+end
+-- Whoever went in speaks first, then those who watched, one after the other.
+local function turn(z, r, now, slot)
+    -- Two loading screens can end together. Each entrant sees themselves first. Use the same
+    -- roster order even if the addon channel only reaches some of them.
+    if r.ahead then
+        if r.ahead > 0 and r.retries == 0 and now-r.claimed >= ownFor then
+            r.retries = 1
+            ask(z.key, r.grade)
+        end
+        return r.claimed+waitFor+r.ahead*tieGap
+    end
+    local at, before, witness = r.claimed, 0, company
+    local best, contender, challenge
     for other, c in pairs(r.claims) do
-        if now-c.at < holdFor and (c.grade > r.grade or c.grade == r.grade and tonumber(other) < r.number) then
-            at, before = math.max(at, c.at), before+1
+        if now-c.at >= holdFor then
+            r.claims[other] = nil
+        else
+            if c.grade == 1 then
+                witness = true
+                local number = tonumber(other)
+                best = math.min(best or number, number)
+                if c.repeated then
+                    contender = math.max(contender or 0, number)
+                    challenge = math.max(challenge or 0, c.at)
+                end
+            end
+            if c.grade > r.grade or c.grade == r.grade and tonumber(other) < r.number then
+                at, before = math.max(at, c.at), before+1
+            end
         end
     end
-    return at+waitFor+before*apart
+    -- Only a potential leader repeats a lost vote. Space the retries out and
+    -- stop at three, even if the channel remains silent. Never repeat raid chat.
+    if r.grade == 1 and before == 0 and (witness or not r.echo) and
+        r.retries < 3 and now-r.claimed >= waitFor+r.retries then
+        r.retries = r.retries+1
+        ask(z.key, r.grade)
+    end
+    if not r.echo and not next(r.claims) then
+        local later = math.min(holdFor-2, r.wait+(r.group-1)*tieGap)
+        return r.claimed+(r.grade == 2 and waitFor or later)
+    end
+    -- Leave time for a later observer's word, and for the winning line to travel back over
+    -- a slow connection. An entrant with no tie keeps the fast path.
+    local delay = r.echo and math.min(r.echo-r.claimed, 3) or 1
+    local ready = r.grade == 2 and r.claimed or r.claimed+delay+1.5
+    if r.grade == 1 and before == 0 then
+        -- On a slow channel a second vote can still be in flight. Another
+        -- leading observer may be about to post if it cannot hear this one.
+        ready = math.max(ready, r.claimed+1+2*delay)
+        if not witness and delay > 1 then ready = math.max(ready, r.claimed+waitFor+2*delay) end
+        if not r.echo or delay >= 3 and not next(r.claims) then
+            ready = math.max(ready, r.claimed+r.backup)
+        elseif challenge or delay >= 3 then
+            -- A slow vote can leave more than one apparent winner. Let those
+            -- with an echo take three turns before any runner-up takes over.
+            ready = math.max(ready, r.claimed+8+((slot or 1)-1)%3*tieGap)
+        end
+    end
+    if r.grade == 1 and witness then
+        -- Order the leaders' three-second window by the same number as the vote.
+        -- If the winner stays silent, use distinct roster turns. Two witnesses can
+        -- have heard just the winner and both think they are next.
+        if before > 0 then
+            -- Two other observers may both be bidding because they cannot hear
+            -- each other. Pass along the lower anonymous number only once.
+            if not r.relayed and contender and best < contender and best < r.number then
+                r.relayed = true
+                if word(z.key, 1, best) then counts.sent = counts.sent+1 end
+            end
+            if challenge or not r.echo or delay > 1 then return r.claimed+r.backup end
+            return math.max(at+3, r.claimed+5)+(slot or 40)+2*delay
+        end
+        ready = math.max(ready, r.claimed+3+2*math.max(0, delay-.5)+(r.number-100000)/300000)
+    end
+    if r.grade == 1 and r.group > 1 then
+        local later = (witness or next(r.claims)) and (r.group-1)*tieGap+delay+1 or tieGap
+        ready = math.max(ready, r.start+waitFor+later)
+    end
+    return math.max(ready, at+waitFor)+before*math.max(apart, delay+1)
 end
 -- One raid that somebody just entered. Called with every look until it is settled.
-local function step(z, r, now, slot)
+local function step(z, r, now, slot, count)
     for i = #r.list, 1, -1 do
         if place[r.list[i].name] ~= z then table.remove(r.list, i) end
     end
     if #r.list == 0 then r.list, r.text, r.claimed = nil, nil, nil; return end
+    if now-r.start > holdFor then finish(z, "late"); return end
     if strange and math.abs(r.start-strange) < 30 then known(z, 0, "heard"); return end
     local first = r.list[1]
     if not r.text then
@@ -157,7 +243,15 @@ local function step(z, r, now, slot)
             return
         end
         r.several = first.blind and #group > 1
-        if now-r.start >= (first.me and ownFor or watchFor) then r.text = sentence(group, z) end
+        if now-r.start >= (first.me and ownFor or watchFor) then
+            r.text, r.ahead, r.group = sentence(group, z), nil, #group
+            if first.me and #group > 1 then
+                r.ahead = 0
+                for _, c in ipairs(group) do
+                    if c.slot < first.slot and c.sight-first.sight <= .75 then r.ahead = r.ahead+1 end
+                end
+            end
+        end
     end
     -- Never in a fight, never while the client refuses chat, and not within three seconds of a line
     -- sent by hand. A minute later nobody wants to know. The word to the others is void by then, for
@@ -165,13 +259,21 @@ local function step(z, r, now, slot)
     local public = F.db.arrival == "raid" and not F.db.hideNames
     if F.locked() or F.share.locked() or public and F.share.resting then
         r.claimed = nil
-        if now-r.start > holdFor then finish(z, "late") end
         return
     end
     -- It goes out at the first sight, so that the time to watch is also the time to wait.
     if public and not r.claimed then
         r.grade, r.claimed, r.echo = first.me and 2 or first.blind and 0 or 1, now, nil
+        r.wait, r.backup = fallback(slot, count)
+        r.retries, r.relayed = 0, nil
         r.number = ask(z.key, r.grade, r.several)
+    end
+    -- Two isolated observers can each hear only their own echo. Check once
+    -- during the observation window, before either can use the solo path.
+    if public and not r.text and r.grade == 1 and r.retries == 0 and not company and
+        not next(r.claims) and now-r.claimed >= apart then
+        r.retries = 1
+        ask(z.key, r.grade)
     end
     if not r.text then return end
     if F.db.hideNames then
@@ -181,7 +283,7 @@ local function step(z, r, now, slot)
         F.say(r.text)
         finish(z, "own")
     else
-        if now < turn(r, slot, now) then return end
+        if now < turn(z, r, now, slot) then return end
         local text = r.text
         local refused = function() F.say(text); finish(z, "refused") end
         if F.share.send(prefix .. text, "RAID", function() F.draw() end, refused) then finish(z, "sent") else refused() end
@@ -256,7 +358,7 @@ local function look(now)
                         if poked then counts.told = counts.told+1 end
                     end
                     if at ~= true then
-                        news[#news+1] = {zone=at, name=name, me=me, sight=now, blind=not me and (blind or at == veil), known=was ~= nil, corpse=fallen[name]}
+                        news[#news+1] = {zone=at, name=name, me=me, slot=i, sight=now, blind=not me and (blind or at == veil), known=was ~= nil, corpse=fallen[name]}
                     end
                 end
                 place[name] = at
@@ -296,7 +398,7 @@ local function look(now)
     local busy, open = false, false
     for _, z in ipairs(F.raids) do
         local r = state(z)
-        if r.list then step(z, r, now, mine) end
+        if r.list then step(z, r, now, mine, count) end
         -- Silence would look like a fault. Somebody who saw more may have said it by now.
         if r.crowd and now-r.since > patience then
             if not r.said then
@@ -423,14 +525,19 @@ function A.word(from, text, channel)
         return
     end
     local mine = rank and (value == rank or value == "1" .. rank)
+    if not mine and not one then company = true end
     local side = mine and "back" or "others"
     counts[side] = counts[side]+1
     if mine and asked[map] then counts.slowest = math.max(counts.slowest, GetTime()-asked[map]) end
     for _, z in ipairs(one and {one} or F.raids) do
         local r = state(z)
-        if mine then r.echo = r.echo or one ~= nil
+        if mine then
+            if one and r.claimed then r.echo = r.echo or GetTime() end
         elseif sure(r) then word(z.key, 3, math.floor(GetTime()-r.last))
-        elseif one then r.claims[value] = {grade=tonumber(digit), at=GetTime()} end
+        elseif one then
+            local old = r.claims[value]
+            r.claims[value] = {grade=tonumber(digit), at=GetTime(), repeated=old and GetTime()-old.at < 4}
+        end
     end
 end
 F.call(C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix, tag)
