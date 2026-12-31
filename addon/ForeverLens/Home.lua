@@ -198,14 +198,15 @@ local function banner(h, newest, here, view, label, locked)
         else
             primary, run, enabled = all, details, true
             if item and not locked then
-                secondary, more = T("刷新统计","Refresh"), F.head.reload
+                secondary, more = F.remedy(item)
             else
                 secondary, more = T("日志与桌面端","Logs and desktop app"), desktop
             end
         end
     elseif F.hint and not locked then
-        title, note = T("读不到伤害统计","Damage meter unavailable"), F.hint
-        primary, run, secondary, more = T("刷新统计","Refresh"), F.head.reload, sample, F.showDemo
+        title = T("读不到伤害统计","Damage meter unavailable")
+        note, secondary, more = F.unread(nil, title) or "", sample, F.showDemo
+        primary, run = F.remedy()
     elseif here then
         title, scene = here.name, here
         if view then
@@ -292,8 +293,9 @@ function page.paintEmpty(v, bosses, mode, locked)
     elseif locked then
         note = T("战斗中没有数字，脱战后更新","No numbers during combat. They update right after.")
     elseif F.hint then
-        title, note = T("读不到伤害统计","Damage meter unavailable"), F.hint
-        primary, run, secondary, more = T("刷新统计","Refresh"), F.head.reload, sample, F.showDemo
+        title = T("读不到伤害统计","Damage meter unavailable")
+        note, secondary, more = F.unread(nil, title) or "", sample, F.showDemo
+        primary, run = F.remedy()
     end
     v.title:SetText(title)
     v.note:SetText(note)

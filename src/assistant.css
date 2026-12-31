@@ -4,13 +4,13 @@
 }
 .answer b {
   display: block;
-  font-weight: 600;
+  font-weight: var(--strong);
   color: light-dark(#1f558c, #87b9eb);
   font-size: 12px;
   margin-bottom: var(--space-4);
 }
 .assistant .warn,
-.assistant textarea + .providerRow {
+.assistant :is(textarea, details) + .providerRow {
   margin: var(--space-6) 0 0;
 }
 @media (max-width: 900px) {
@@ -19,6 +19,11 @@
   }
 }
 
+.assistant .elapsed {
+  color: var(--muted);
+  font-size: var(--type-12);
+  font-variant-numeric: tabular-nums;
+}
 .assistant .send-review {
   margin: var(--space-4) 0;
   padding: 12px 14px;

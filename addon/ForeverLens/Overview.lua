@@ -54,6 +54,8 @@ local function members(c, s, y, shown, offset, ranked)
     local whole = c.key == "Interrupts" or c.key == "Dispels"
     local top, names = 0, K.nameRoom(s, rows)
     for _, row in ipairs(rows) do top = math.max(top, K.value(row, rate) or 0) end
+    -- A bar of a few units says nothing. Names that leave no more than that have its room as well.
+    local bars = not c.brief or names <= c.rows[1].edge-56-24
     local at, tall = begin(c, y, F.metric[c.key].label, figures(s, c.key, whole), #rows > 0 and "" or K.nothing(data, true))
     for i, b in ipairs(c.rows) do
         local n = offset+i
@@ -64,13 +66,20 @@ local function members(c, s, y, shown, offset, ranked)
             K.put(b, c.v, c.x, at+(i-1)*20)
             if whole then b:Count(top, 12) end
             b:Fit(20, names)
-            K.paintMember(b, s, row, ranked and n, K.value(row, rate), top)
-            b.cells[1]:SetText(whole and F.whole(row.amount) or fmt(row.amount))
+            K.paintMember(b, s, row, ranked and n, bars and K.value(row, rate) or nil, top)
+            b.cells[1]:SetText(whole and F.whole(row.amount) or c.brief and rate and K.pace(row.rate) or fmt(row.amount))
             if b.cells[2] then b.cells[2]:SetText(rate and K.pace(row.rate) or "") end
             b.tip = F.displayName(s, row) .. "\n" .. F.metric[c.key].label .. "  " .. F.whole(row.amount)
         end
     end
     return at+(tall > 0 and tall or 20*math.min(shown, #rows))
+end
+-- The healers and, below them, the way to all of them. One more row is no taller than the line that
+-- would only say that there is one more.
+local function healed(v, s, y, shown)
+    local total = #s.stats.HealingDone.rows
+    if total == shown+1 then shown = total end
+    return rest(v.healing, members(v.healing, s, y, shown, 0, true), shown, total)
 end
 -- A short list of bosses leaves room for a look at the selected attempt.
 -- Reuse the report's privacy, ranking, totals and per-second calculations.
@@ -127,8 +136,8 @@ local function avoidable(c, s, y, shown, abilities)
         b:SetShown(e ~= nil)
         if e then
             local amount, name, people = e.amount, e.name, e.people
-            -- The last line takes in everything that has no line of its own.
-            if i == shown and #abilities > shown then
+            -- The last line takes in everything that has no line of its own. A single line names the worst.
+            if i == shown and shown > 1 and #abilities > shown then
                 name, people = T("其他","Other"), nil
                 for n = i+1, #abilities do amount = amount+abilities[n].amount end
             end
@@ -186,7 +195,15 @@ overview.alarmRows = alarmRows
 
 -- After a failed pull: what happened, who fell in which order, and small rankings beside it.
 local wipe = {}
-local orderWide, falls = 306, 9
+-- The order of the deaths, and two narrower columns beside it. A member's total is in the tooltip
+-- there: beside a name of a real player it leaves no room for either.
+local orderWide, falls, narrow = 340, 9, 219
+local middle, right = orderWide+21, K.width-narrow
+local function ranked(c, x, count, key)
+    local l = list(c, x, narrow, count, {{narrow-44, 38}}, key)
+    l.brief = true
+    return l
+end
 function wipe.create(parent)
     local v = K.frame("Frame", parent, 0, 0, K.width, K.desk)
     v.strip = K.strip(v, K.width)
@@ -195,21 +212,24 @@ function wipe.create(parent)
     v.head = K.heading(c, 0, 0, orderWide, "Deaths", function() K.jump("Deaths") end, 14, 14)
     v.lane = K.lane(c, 14, 24, orderWide-28)
     local hit, before = T("最后一击","Last hit"), T("受击前生命","HP before")
-    local span, free = K.measure(before, 12)+4, 292-164
-    v.before = K.text(c, 292-span, 48, span, 20, before, 12, "faint", "RIGHT")
+    local from, edge = 196, orderWide-16
+    local span = K.measure(before, 12)+4
+    local free = edge-from
+    v.before = K.text(c, edge+2-span, 48, span, 20, before, 12, "faint", "RIGHT")
     -- An icon and a name say what a hit is. The percentage needs its word more.
-    if K.measure(hit, 12)+2 <= free-span then K.text(c, 164, 48, free-span, 20, hit, 12, "faint") end
-    v.roll = K.roll(c, 0, orderWide, 28, falls, {time=12, unit=54, name=76, hit=162, share=290}, function(b) K.jump("Deaths", b.row) end)
+    if K.measure(hit, 12)+2 <= free-span then K.text(c, from+2, 48, free-span, 20, hit, 12, "faint") end
+    v.roll = K.roll(c, 0, orderWide, 28, falls, {time=12, unit=54, name=76, hit=from, share=edge}, function(b) K.jump("Deaths", b.row) end)
     v.more = K.more(c, 56, 0, function() K.jump("Deaths") end)
-    v.rules = {K.line(c, 316, 0, K.desk-80, true), K.line(c, 573, 0, K.desk-80, true)}
-    v.damage = list(c, 327, column, falls, {{140, 46, "muted"}, {192, 38}}, "DamageDone")
-    v.enemies = list(c, 327, column, 3, {{140, 46, "muted"}, {192, 38}}, "EnemyDamageTaken")
-    v.healing = list(c, 584, column, 8, {{140, 46, "muted"}, {192, 38}}, "HealingDone")
-    v.avoid = list(c, 584, column, 4, {{140, 38, "muted"}, {184, 46}}, "AvoidableDamageTaken")
-    v.alarms = alarmRows(c, 584, column)
+    v.rules = {K.line(c, orderWide+10, 0, K.desk-80, true), K.line(c, right-11, 0, K.desk-80, true)}
+    v.damage = ranked(c, middle, falls, "DamageDone")
+    v.enemies = list(c, middle, narrow, 3, {{narrow-96, 46, "muted"}, {narrow-44, 38}}, "EnemyDamageTaken")
+    v.mine = K.mine(c, right, narrow, 20)
+    v.healing = ranked(c, right, 9, "HealingDone")
+    v.avoid = list(c, right, narrow, 4, {{narrow-96, 38, "muted"}, {narrow-52, 46}}, "AvoidableDamageTaken")
+    v.alarms = alarmRows(c, right, narrow)
     v.tallies = {}
     for i, key in ipairs({"Interrupts", "Dispels"}) do
-        local head = K.heading(c, 584, 0, column, key, function() K.jump("Actions") end)
+        local head = K.heading(c, right, 0, narrow, key, function() K.jump("Actions") end)
         head.line = K.flow(head, 0, 0, 10, 24, 14, 0)
         head.key = key
         v.tallies[i] = head
@@ -242,9 +262,9 @@ end
 local function tally(v, head, s, y)
     local data = s.stats[head.key]
     local total = K.total(s, head.key)
-    K.put(head, v.cols, 584, y)
+    K.put(head, v.cols, right, y)
     head:Set(F.metric[head.key].label, {{{total and F.whole(total) or data.known and "—" or T("无数据","No data"), "muted"}}})
-    local room, groups = column-6-head.after-(head.figures.total+10), {}
+    local room, groups = narrow-6-head.after-(head.figures.total+10), {}
     for n = math.min(4, #data.rows), 1, -1 do
         groups = {}
         for i = 1, n do
@@ -270,15 +290,18 @@ function wipe.render(v, s, alarms)
     local y = members(v.damage, s, 0, shown, 0, true)
     y = rest(v.damage, y, shown, #damage)
     enemies(v.enemies, s, y+gap)
-    local healing, abilities = {4, math.min(8, #s.stats.HealingDone.rows)}, F.hazards(s)
-    local avoid = {2, math.min(4, #abilities)}
+    -- The player's own lines come first. The healers give way to them, never the way to all of them.
+    local at = v.mine:Set(s, 0)
+    if at > 0 then at = at+gap end
+    local healers, abilities = #s.stats.HealingDone.rows, F.hazards(s)
     -- An empty list may need the line that says why.
-    local fixed = 4*24+2*gap+24+28*#alarms
-        +(#abilities == 0 and 20 or 0)+(healing[2] == 0 and 20 or 0)
-    share(K.desk-top-fixed, {healing, avoid})
-    y = members(v.healing, s, 0, healing.rows, 0, true)
-    y = rest(v.healing, y, healing.rows, #s.stats.HealingDone.rows)
-    y = avoidable(v.avoid, s, y+gap, avoid.rows, abilities)
+    local fixed = at+4*24+2*gap+24+28*#alarms+(#abilities == 0 and 20 or 0)+(healers == 0 and 20 or 0)
+    local room = math.floor((K.desk-top-fixed)/20)
+    local avoid = math.min(#abilities, room >= 5 and 2 or 1)
+    local healing = math.min(healers, 8, math.max(0, room-avoid))
+    avoid = math.min(#abilities, 4, math.max(avoid, room-healing))
+    y = healed(v, s, at, healing)
+    y = avoidable(v.avoid, s, y+gap, avoid, abilities)
     y = v.alarms.Set(alarms, y+gap)
     for _, head in ipairs(v.tallies) do
         tally(v, head, s, y)
@@ -294,7 +317,7 @@ function kill.create(parent)
     v.damage = list(v, 0, 296, damageRows, {{200, 46, "muted"}, {252, 38}}, "DamageDone")
     v.thumb = K.thumb(v, 297, 24, damageRows*20)
     v.rules = {K.line(v, 306, 0, K.desk-2, true), K.line(v, 563, 0, K.desk-2, true)}
-    v.healing = list(v, 317, column, 14, {{140, 46, "muted"}, {192, 38}}, "HealingDone")
+    v.healing = list(v, 317, column, 15, {{140, 46, "muted"}, {192, 38}}, "HealingDone")
     v.absorbs = list(v, 317, column, 6, {{184, 46}}, "Absorbs")
     v.enemies = list(v, 317, column, 3, {{140, 46, "muted"}, {192, 38}}, "EnemyDamageTaken")
     local x, w = 574, 246
@@ -356,8 +379,7 @@ function kill.render(v, s, alarms)
     local shielded = #shields.rows > 0
     local fixed = 24+gap+24+20*math.max(2, math.min(3, foes))+24+(shielded and gap+24 or 0)
     share(tall-fixed, {healing, absorbs})
-    local y = members(v.healing, s, 0, healing.rows, 0, true)
-    y = rest(v.healing, y, healing.rows, #s.stats.HealingDone.rows)+gap
+    local y = healed(v, s, 0, healing.rows)+gap
     if shielded then
         y = members(v.absorbs, s, y, absorbs.rows, 0, true)+gap
     else

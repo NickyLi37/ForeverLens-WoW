@@ -1,6 +1,11 @@
 import { useModules } from './Modules.tsx'
 import { EnemyPortrait, JournalPortrait, PortraitSetting } from './EnemyPortrait.tsx'
 import { Strategy } from './Strategy.tsx'
+import { BossBook } from './BossBook.tsx'
+import { isStranger, strangers } from './bossBook.ts'
+import { wantedBy } from './best.ts'
+import { ownList } from './ownGear.ts'
+import { TrashNotes, trashTitle } from './TrashNotes.tsx'
 import { JournalPanels, ZonePanel, type JournalTab } from './JournalLoot.tsx'
 import {
   bossLoot,
@@ -18,6 +23,7 @@ import { useNavStrip } from './NavStrip.tsx'
 import { currentLocale, t } from './locale.ts'
 import { traditional } from './traditional.ts'
 import { guideTerms, type Role } from './guidebook.ts'
+import { trashIcon, trashPages, trashTerms } from './trash.ts'
 import { mapForEncounter } from './maps.ts'
 import { Modal } from './Details.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -39,8 +45,11 @@ import { bossNames, zoneNames } from './clientNames.ts'
 import { catalog, hiddenJournalName, identifyBoss, zoneArtKey } from './catalog.ts'
 import { gameIcon, zoneFocus, zoneIcon } from './art.ts'
 import { InstanceArt } from './InstanceBook.tsx'
-import { clock, dayOf, fightLength, resultName } from './analysis.ts'
+import { clock, dayOf, fightLength } from './analysis.ts'
+import { isReset, outcomeName } from './counted.ts'
 import { chooseDefault } from './summary.ts'
+import { BossProgress } from './BossProgress.tsx'
+import { eveningsOf, resultsOf, type Result } from './results.ts'
 import type { Fight } from './model.ts'
 
 type Entry = (typeof catalog)[number]
@@ -51,19 +60,38 @@ type Props = {
   initialCard?: number
   initialItem?: number
   all: Fight[]
+  /** Pulls of logs that are not open. */
+  past: Result[][]
   demo: boolean
   current?: Fight
   en: boolean
   pick: (key: string, p?: 'summary' | 'review' | 'battle') => void
   inspect: (key: string, spell: number | number[]) => void
+  /** Opens the replay of a pull. The way back leads to this boss. */
+  watch: (key: string, time: number, zone: string, encounter: number) => void
   importLog: () => void
 }
-const zones = [...new Set(catalog.map((b) => b.zone))]
+type Zone = Entry & { bosses: Entry[] }
+const zones: Zone[] = [...new Set(catalog.map((b) => b.zone))]
   .map((zone) => {
     const bosses = catalog.filter((b) => b.zone === zone)
     return { ...bosses[0], bosses }
   })
   .sort((a, b) => Number(b.raid) - Number(a.raid))
+/** Bosses that only the log knows stand behind those of their instance. One that is new itself
+ * comes first, with the kind it belongs to. */
+function withStrangers(found: Entry[]): Zone[] {
+  if (!found.length) return zones
+  const fresh = [...new Set(found.map((b) => b.zone))].filter((z) => !zones.some((x) => x.zone === z))
+  const list = [
+    ...fresh.map((zone) => found.filter((b) => b.zone === zone)).map((bosses) => ({ ...bosses[0], bosses })),
+    ...zones.map((z) => {
+      const more = found.filter((b) => b.zone === z.zone)
+      return more.length ? { ...z, bosses: [...z.bosses, ...more] } : z
+    }),
+  ]
+  return list.sort((a, b) => Number(b.raid) - Number(a.raid))
+}
 const clean = (q: string) =>
   q
     .normalize('NFKC')
@@ -113,16 +141,33 @@ const guides = index((b) => {
   const words = guideTerms(b.encounter)
   return words + ' ' + traditional(words)
 })
-// What no encounter of an instance drops. The entry follows the bosses.
+// What no encounter of an instance does or drops. The entry follows the bosses.
 const extra = ['小怪、稀有与宝箱', 'Trash, rares and chests']
-const extras = zones.filter((z) => zoneLootCount(z.zone))
+const trashOf = (zone: string) => trashPages[zoneArtKey(zone) ?? '']
+const extras = (guide: boolean, drops: boolean) =>
+  zones.filter((z) => (drops && zoneLootCount(z.zone)) || (guide && trashOf(z.zone)))
+// A creature is found by its name like a boss, and by the words of its note like a mechanic.
+const trashNames = index((z) => {
+  const names = (trashOf(z.zone)?.rows || []).flatMap((row) => row.name).join('|')
+  return names + '|' + traditional(names)
+})
+const trashIndex = index((z) => {
+  const words = trashTerms(zoneArtKey(z.zone) ?? '')
+  return words + ' ' + traditional(words)
+})
 const zoneTitles = index((z) => {
   const names = aliases[z.zone] || ''
   return [z.zone, z.zoneEn, names, traditional(names), ...zoneNames(zoneArtKey(z.zone)!)].join('|')
 })
 let zoneItems = index((z) => zoneLootTerms(z.zone))
 
-function searchJournal(query: string, guide: boolean, drops: boolean, recorded?: Map<number, Fight[]>) {
+function searchJournal(
+  query: string,
+  guide: boolean,
+  drops: boolean,
+  book: Zone[],
+  recorded?: Map<number, Fight[]>,
+) {
   if (drops && indexedNames !== nameRevision()) {
     indexedNames = nameRevision()
     loot = index((b) => lootTerms(b.encounter))
@@ -134,8 +179,9 @@ function searchJournal(query: string, guide: boolean, drops: boolean, recorded?:
   const phrase = raw.replace(itemPrefix, '').replace(/^#\s*(?=\d)/, '')
   const tokens = phrase.split(/\s+/).map(clean).filter(Boolean)
   const number = /^\d+$/.test(phrase) ? Number(phrase) : undefined
-  const candidates = recorded ? catalog.filter((b) => recorded.has(b.encounter)) : catalog
-  const instances = recorded || !drops ? [] : extras
+  const every = book.flatMap((z) => z.bosses)
+  const candidates = recorded ? every.filter((b) => recorded.has(b.encounter)) : every
+  const instances = recorded ? [] : extras(guide, drops)
   let results = candidates
   let groups = instances
   // Where items match, and what has exactly the searched name.
@@ -147,6 +193,7 @@ function searchJournal(query: string, guide: boolean, drops: boolean, recorded?:
   let suggest: JournalTab | undefined
   if (tokens.length) {
     const matches = (text: string) => tokens.every((token) => text.includes(token))
+    const groupTitles = (z: Entry) => zoneTitles(z) + (guide ? trashNames(z) : '')
     const whole = '|' + clean(phrase) + '|'
     const named = (boss: (b: Entry) => string, group: (z: Entry) => string) => {
       for (const b of candidates) if (boss(b).includes(whole)) exact.add(b.encounter)
@@ -158,17 +205,17 @@ function searchJournal(query: string, guide: boolean, drops: boolean, recorded?:
       : candidates.filter((b) =>
           number !== undefined ? b.encounter === number : matches(titles(b)),
         )
-    groups = itemOnly || number !== undefined ? [] : instances.filter((z) => matches(zoneTitles(z)))
+    groups = itemOnly || number !== undefined ? [] : instances.filter((z) => matches(groupTitles(z)))
     // Preserve explicit encounter and instance searches even when their names
     // occur in item names, unless an item or a creature has exactly this name.
     // An "item:" query can always override the title match.
-    const title = !itemOnly && named(titles, zoneTitles)
+    const title = !itemOnly && named(titles, groupTitles)
     if ((drops && !title && named(loot, zoneItems)) || !results.length) {
       // All words must match the same item, not unrelated rows of a loot table.
       for (const b of candidates)
         if (drops && matches(loot(b)) && bossLoot(b.encounter).some(hit)) matched.add(b.encounter)
       for (const z of instances)
-        if (matches(zoneItems(z)) && groupItems(zoneLoot(z.zone)).some(hit)) matched.add(z.zone)
+        if (drops && matches(zoneItems(z)) && groupItems(zoneLoot(z.zone)).some(hit)) matched.add(z.zone)
       if (matched.size) {
         results = candidates.filter((b) => matched.has(b.encounter) || results.includes(b))
         groups = instances.filter((z) => matched.has(z.zone) || groups.includes(z))
@@ -177,12 +224,15 @@ function searchJournal(query: string, guide: boolean, drops: boolean, recorded?:
         results = candidates.filter((b) =>
           tokens.every((token) => titles(b).includes(token) || guides(b).includes(token)),
         )
+        groups = instances.filter((z) =>
+          tokens.every((token) => zoneTitles(z).includes(token) || trashIndex(z).includes(token)),
+        )
         suggest = 'guide'
       }
     }
   }
   const found = new Set(results)
-  const shown = zones
+  const shown = book
     .map((z) => ({
       ...z,
       filtered: z.bosses.filter((b) => found.has(b)),
@@ -201,6 +251,10 @@ const realm = (b: Entry) =>
 
 const dropCount = (n: number, en: boolean) =>
   en ? n + (n === 1 ? ' drop' : ' drops') : n + ' 件掉落'
+const trashCount = (n: number, en: boolean, alone: boolean) =>
+  en
+    ? n + (alone ? '' : ' dangerous') + (n === 1 ? ' creature' : ' creatures')
+    : n + (alone ? ' 种' : ' 种危险小怪')
 function bossSummary(attempts: number, drops: number | undefined, en: boolean) {
   const history = en
     ? attempts
@@ -215,20 +269,24 @@ function bossSummary(attempts: number, drops: number | undefined, en: boolean) {
 
 export function Journal({
   all,
+  past,
   demo,
   current,
   en,
   pick,
   inspect,
+  watch,
   importLog,
   initialZone,
   initialEncounter,
   initialCard,
   initialItem,
 }: Props) {
-  const { guide, loot: drops } = useModules()
+  const { guide, loot: drops, best: gear } = useModules()
   const [role, selectRole] = useState<Role>()
-  const first = current && identifyBoss(current)
+  const unlisted = useMemo(() => strangers(all), [all])
+  const first =
+    current && (identifyBoss(current) ?? unlisted.find((b) => b.encounter === current.encounter))
   const [zone, select] = useState(initialZone || first?.zone || zones[0]?.zone)
   const [filter, search] = useState(drops && initialItem ? 'item:' + initialItem : '')
   const field = useRef<HTMLInputElement>(null)
@@ -249,17 +307,17 @@ export function Journal({
     const map = new Map<number, Fight[]>()
     for (const f of all) {
       if (f.result === 'pack') continue
-      const b = identifyBoss(f)
-      if (!b) continue
-      const entries = map.get(b.encounter) || []
+      const encounter = identifyBoss(f)?.encounter ?? (isStranger(f) ? f.encounter : undefined)
+      if (encounter === undefined) continue
+      const entries = map.get(encounter) || []
       entries.push(f)
-      map.set(b.encounter, entries)
+      map.set(encounter, entries)
     }
     return map
   }, [all])
   const { shown, matched, hit, leads, suggest, count } = useMemo(
-    () => searchJournal(filter, guide, drops, mine ? fights : undefined),
-    [filter, mine, fights, names, guide, drops],
+    () => searchJournal(filter, guide, drops, withStrangers(unlisted), mine ? fights : undefined),
+    [filter, mine, fights, unlisted, names, guide, drops],
   )
   // What has exactly the searched name opens first, until something else is picked.
   const lead =
@@ -277,9 +335,21 @@ export function Journal({
   const otherNames = detail?.aliases?.filter((name) => en === /^[a-z]/i.test(name))
   const items = useMemo(() => (detail ? bossLoot(detail.encounter) : []), [detail, locale, names])
   const groups = useMemo(
-    () => (here && onExtra ? zoneLoot(here.zone) : []),
-    [here, onExtra, locale, names],
+    () => (here && onExtra && drops ? zoneLoot(here.zone) : []),
+    [here, onExtra, drops, locale, names],
   )
+  const wanted = useMemo(() => {
+    const list = gear && drops ? ownList(all, current) : undefined
+    return list && wantedBy(list)
+  }, [all, current, gear, drops])
+  const found = here && onExtra && matched.has(here.zone) ? hit : undefined
+  const notes = here?.extra && guide ? trashOf(here.zone) : undefined
+  const stock = here?.extra && drops ? zoneLootCount(here.zone) : 0
+  const extraTitle = (stock ? extra : trashTitle)[+en]
+  const extraArt = stock ? extraIcon : trashIcon
+  const extraNote = [notes && trashCount(notes.rows.length, en, !stock), stock && dropCount(stock, en)]
+    .filter(Boolean)
+    .join(' · ')
   const tab = !guide ? 'loot' : !drops ? 'guide' : manual ?? (detail && matched.has(detail.encounter) ? 'loot' : suggest) ?? preferred
   const navigation = [filter, mine, locale, here?.zone].join('/')
   const zoneNav = useNavStrip<HTMLElement>(navigation, true)
@@ -304,6 +374,12 @@ export function Journal({
     }[map.kind]
   const log = detail ? fights.get(detail.encounter) || [] : []
   const selected = log.find((f) => f.id === pull) || chooseDefault(log)
+  // The open logs are one list here: a pull that several of them hold is in it once.
+  const results = useMemo(() => [...(demo ? [] : [resultsOf(all)]), ...past], [demo, all, past])
+  const evenings = useMemo(
+    () => (detail ? eveningsOf(results, detail.encounter, en) : []),
+    [results, detail, en],
+  )
   const enter = (z: string, entry?: number | string) => {
     select(z)
     setActive(entry)
@@ -317,9 +393,61 @@ export function Journal({
     prefer('loot')
     changeFilter('')
   }
+  /** No guide and no loot, only what the log says. */
+  const stranger = !!detail && unlisted.includes(detail)
   const wins = (b: Entry) => fights.get(b.encounter)?.some((x) => x.result === 'kill')
   const zoneLabel = (z: Entry) => (en ? z.zoneEn : z.zone)
   const title = (b: Entry) => (en ? b.nameEn : b.name)
+  const history = (
+    <>
+      {/* The only evening of an open log is told by its pulls. */}
+      {evenings.length > (selected && !demo ? 1 : 0) && <BossProgress evenings={evenings} en={en} />}
+      {selected && (
+        <div className="journal-pulls">
+          <h3>
+            {demo
+              ? en
+                ? 'Demo attempts'
+                : '演示尝试'
+              : en
+                ? 'Recorded pulls'
+                : '战斗记录'}{' '}
+            <small>{log.length}</small>
+          </h3>
+          <div className="journal-history">
+            {log.map((f) => (
+              <button
+                key={f.id}
+                className="fl-row"
+                aria-pressed={f === selected}
+                onClick={() => choose(f.id)}
+              >
+                <span>
+                  {dayOf(f.started, 5)}　{f.started.slice(11, 19)}
+                </span>
+                <span className={isReset(f) ? undefined : f.result}>{outcomeName(f)}</span>
+                <time title={clock(f.duration, true)}>{fightLength(f.duration)}</time>
+              </button>
+            ))}
+          </div>
+          <div className="journal-actions">
+            <button className="gold" onClick={() => pick(selected.id, 'summary')}>
+              <BookOpen />
+              {en ? 'Overview' : '战斗总览'}
+            </button>
+            <button onClick={() => pick(selected.id, 'battle')}>
+              <ScanLine />
+              {en ? 'Replay' : '站位回放'}
+            </button>
+            <button onClick={() => pick(selected.id, 'review')}>
+              <ShieldAlert />
+              {en ? 'Review' : '机制复盘'}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  )
   return (
     <div className="journal">
       <div className="journal-top">
@@ -389,7 +517,7 @@ export function Journal({
                 {group.map((z) => (
                   <button
                     key={z.zone}
-                    className="journal-zone"
+                    className="journal-zone fl-row"
                     aria-pressed={here?.zone === z.zone}
                     onClick={() => enter(z.zone)}
                   >
@@ -445,17 +573,21 @@ export function Journal({
                 aria-label={en ? 'Encounters' : '首领列表'}
               >
                 {here.filtered.map((b) => {
-                  const count = fights.get(b.encounter)?.length || 0
-                  const summary = bossSummary(count, drops ? lootCount(b.encounter) : undefined, en)
+                  const count = fights.get(b.encounter)?.filter((f) => !isReset(f)).length || 0
+                  const own = unlisted.includes(b)
+                  const summary = bossSummary(count, drops && !own ? lootCount(b.encounter) : undefined, en)
                   return (
                     <button
-                      className={'journal-pick journal-boss' + (!count && b.raid ? ' untried' : '')}
+                      className={'journal-pick journal-boss fl-row' + (!count && b.raid ? ' untried' : '')}
                       title={t(title(b)) + ' #' + b.encounter + ' · ' + summary}
                       key={b.encounter}
                       aria-pressed={b === detail}
                       onClick={() => enter(here.zone, b.encounter)}
                     >
-                      <EnemyPortrait encounter={b.encounter} />
+                      <EnemyPortrait
+                        encounter={own ? undefined : b.encounter}
+                        fight={own ? fights.get(b.encounter)?.[0] : undefined}
+                      />
                       <span>
                         <strong>{title(b)}</strong>
                         <small>{summary}</small>
@@ -467,14 +599,14 @@ export function Journal({
                 })}
                 {here.extra && (
                   <button
-                    className="journal-pick journal-extra"
+                    className="journal-pick journal-extra fl-row"
                     aria-pressed={onExtra}
                     onClick={() => enter(here.zone, here.zone)}
                   >
-                    <img src={gameIcon(extraIcon)} alt="" decoding="async" />
+                    <img src={gameIcon(extraArt)} alt="" decoding="async" />
                     <span>
-                      <strong>{extra[+en]}</strong>
-                      <small>{dropCount(zoneLootCount(here.zone), en)}</small>
+                      <strong>{extraTitle}</strong>
+                      <small>{extraNote}</small>
                     </span>
                     <ChevronRight />
                   </button>
@@ -483,25 +615,38 @@ export function Journal({
               {onExtra && (
                 <div className="journal-info" key={here.zone}>
                   <div className="journal-id">
-                    <img src={gameIcon(extraIcon)} alt="" />
+                    <img src={gameIcon(extraArt)} alt="" />
                     <div>
-                      <h2>{extra[+en]}</h2>
-                      <small>{dropCount(zoneLootCount(here.zone), en)}</small>
+                      <h2>{extraTitle}</h2>
+                      <small>{extraNote}</small>
                     </div>
                   </div>
-                  <ZonePanel
-                    en={en}
-                    refresh={() => refreshNames(nameRevision())}
-                    groups={groups}
-                    matched={matched.has(here.zone) ? hit : undefined}
-                    places={count}
-                    showAll={showAll}
-                  />
+                  {stock ? (
+                    <ZonePanel
+                      en={en}
+                      refresh={() => refreshNames(nameRevision())}
+                      groups={groups}
+                      matched={found}
+                      places={count}
+                      showAll={showAll}
+                      wanted={wanted}
+                    >
+                      {notes && !found && <TrashNotes page={notes} en={en} titled />}
+                    </ZonePanel>
+                  ) : (
+                    <div className="journal-pane" tabIndex={0} role="region" aria-label={extraTitle}>
+                      {notes && <TrashNotes page={notes} en={en} />}
+                    </div>
+                  )}
                 </div>
               )}
               {detail && <div className="journal-info" key={detail.encounter}>
                 <div className="journal-id">
-                  <JournalPortrait encounter={detail.encounter} title={t(title(detail))} en={en} />
+                  {stranger ? (
+                    <EnemyPortrait fight={log[0]} />
+                  ) : (
+                    <JournalPortrait encounter={detail.encounter} title={t(title(detail))} en={en} />
+                  )}
                   <div>
                     <h2>{title(detail)}</h2>
                     <small>
@@ -512,6 +657,17 @@ export function Journal({
                     </small>
                   </div>
                 </div>
+                {stranger && selected ? (
+                  <>
+                    {history}
+                    <BossBook
+                      pulls={log}
+                      selected={selected}
+                      en={en}
+                      watch={(f, time) => watch(f.id, time, detail.zone, detail.encounter)}
+                    />
+                  </>
+                ) : (
                 <JournalPanels
                   en={en}
                   refresh={() => refreshNames(nameRevision())}
@@ -521,54 +677,13 @@ export function Journal({
                   matched={matched.has(detail.encounter) ? hit : undefined}
                   places={count}
                   showAll={showAll}
+                  wanted={wanted}
                   change={(next) => {
                     prefer(next)
                     override(next)
                   }}
                 >
-                  {selected && (
-                    <div className="journal-pulls">
-                      <h3>
-                        {demo
-                          ? en
-                            ? 'Demo attempts'
-                            : '演示尝试'
-                          : en
-                            ? 'Recorded pulls'
-                            : '战斗记录'}{' '}
-                        <small>{log.length}</small>
-                      </h3>
-                      <div className="journal-history">
-                        {log.map((f) => (
-                          <button
-                            key={f.id}
-                            aria-pressed={f === selected}
-                            onClick={() => choose(f.id)}
-                          >
-                            <span>
-                              {dayOf(f.started, 5)}　{f.started.slice(11, 19)}
-                            </span>
-                            <span className={f.result}>{resultName(f)}</span>
-                            <time title={clock(f.duration, true)}>{fightLength(f.duration)}</time>
-                          </button>
-                        ))}
-                      </div>
-                      <div className="journal-actions">
-                        <button className="gold" onClick={() => pick(selected.id, 'summary')}>
-                          <BookOpen />
-                          {en ? 'Overview' : '战斗总览'}
-                        </button>
-                        <button onClick={() => pick(selected.id, 'battle')}>
-                          <ScanLine />
-                          {en ? 'Replay' : '站位回放'}
-                        </button>
-                        <button onClick={() => pick(selected.id, 'review')}>
-                          <ShieldAlert />
-                          {en ? 'Review' : '机制复盘'}
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                  {history}
                   {guide && <Strategy
                     id={detail.encounter}
                     boss={title(detail)}
@@ -653,6 +768,7 @@ export function Journal({
                     </div>
                   )}
                 </JournalPanels>
+                )}
               </div>}
             </div>
           </section>

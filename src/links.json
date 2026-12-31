@@ -1,0 +1,36 @@
+{
+  "sites": {
+    "releases": "https://github.com/NickyLi37/ForeverLens-WoW/releases",
+    "issues": "https://github.com/NickyLi37/ForeverLens-WoW/issues/new",
+    "nga": "https://bbs.nga.cn/read.php?tid=48155549",
+    "wclbox": "https://www.wclbox.com/games/1/PluginItem/48755?version=9",
+    "curseforge": "https://www.curseforge.com/wow/addons/foreverlens",
+    "wowhead": "https://www.wowhead.com/forever",
+    "wow:en": "https://worldofwarcraft.blizzard.com/en-us/forever",
+    "wow:zh-CN": "https://wow.blizzard.cn/",
+    "wow:zh-TW": "https://worldofwarcraft.blizzard.com/zh-tw/forever"
+  },
+  "report": {
+    "en": {
+      "desktop": "Desktop app",
+      "page": "Offline viewer",
+      "browser": "Browser: ",
+      "body": "<!-- Please attach no combat log, and cover character names in screenshots. -->\n\n### Version\n{program}\n\n### Steps\n1. \n\n### What happens, and what should happen\n\n",
+      "diagnostics": "\n### Diagnostics\n```text\nCopy them in Settings → About with “Copy diagnostics” and paste them here\n```\n"
+    },
+    "zh-CN": {
+      "desktop": "桌面端",
+      "page": "离线网页",
+      "browser": "浏览器：",
+      "body": "<!-- 请不要上传战斗日志，截图先遮住角色名。 -->\n\n### 版本\n{program}\n\n### 怎么出现的\n1. \n\n### 现在是什么样，应该是什么样\n\n",
+      "diagnostics": "\n### 诊断信息\n```text\n在「设置 → 关于」点「复制诊断信息」，贴到这里\n```\n"
+    },
+    "zh-TW": {
+      "desktop": "桌面版",
+      "page": "離線網頁",
+      "browser": "瀏覽器：",
+      "body": "<!-- 請不要上傳戰鬥紀錄，截圖先遮住角色名。 -->\n\n### 版本\n{program}\n\n### 怎麼出現的\n1. \n\n### 現在是什麼樣，應該是什麼樣\n\n",
+      "diagnostics": "\n### 診斷資訊\n```text\n在「設定 → 關於」點「複製診斷資訊」，貼到這裡\n```\n"
+    }
+  }
+}

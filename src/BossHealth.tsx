@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowRight, HeartPulse } from 'lucide-react'
 import { clock, fmt } from './analysis.ts'
 import { language } from './locale.ts'
+import { TimeScale } from './TimeScale.tsx'
 import { bossReading, bossTrace, tracePath, type PullSnapshot } from './attempts.ts'
 
 const width = 500
@@ -193,11 +194,7 @@ export function BossHealth({
           />
         </svg>
       </div>
-      <div className="at-hp-ticks">
-        {marks.map((v) => (
-          <span key={v}>{clock(v * end, end < 5)}</span>
-        ))}
-      </div>
+      <TimeScale duration={end} />
       <input
         type="range"
         min="0"

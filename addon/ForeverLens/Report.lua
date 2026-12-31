@@ -9,10 +9,11 @@ local labels = {EnemyDamageTaken=T("敌人明细","Enemies"), Overview = T("概�
 local tabIndex = {}
 for i, key in ipairs(F.tabs) do tabIndex[key] = i end
 function K.tabLabel(key) return labels[key] or F.metric[key].label end
--- Won or lost. A fight without a known result says nothing.
+-- Won or lost. A fight without a known result says nothing. A few bosses never report their end, and
+-- the kill follows from a group that left the fight alive.
 function F.outcome(s)
     if s.result == "wipe" then return T("未击杀","Wipe"), "red" end
-    if s.result == "kill" then return T("击杀","Kill"), "green" end
+    if s.result == "kill" then return s.inferred and T("击杀（推定）","Kill (inferred)") or T("击杀","Kill"), "green" end
     return "", "muted"
 end
 
@@ -76,6 +77,24 @@ function K.reveal(visible, total)
     end
     ui.offset = K.clamp(ui.offset, visible, total)
 end
+-- The same for a list of members. The player's own line never lies below the window: it takes the
+-- last place there until the list has come down to it. Returns its number as long as it does. A row
+-- that was asked for keeps its place.
+function K.ownLine(visible, rows)
+    local asked = ui.revealing
+    K.reveal(visible, #rows)
+    local function below()
+        for n = ui.offset+1, #rows do
+            if rows[n].mine then return n > ui.offset+visible and n or nil end
+        end
+    end
+    local own = below()
+    if own and asked and ui.selected == ui.offset+visible then
+        ui.offset = ui.offset+1
+        own = below()
+    end
+    return own
+end
 function K.jump(tab, row, variant)
     F.closeMenu()
     F.tab = tab
@@ -122,6 +141,16 @@ function K.primary(b)
     if b.rim then K.fill(b.rim, "accent") end
     K.ink(b.caption, "onAccent")
     return b
+end
+-- Other words on a button, which stays as wide as they need. Says whether anything changed.
+function K.rename(b, label)
+    if b.label == label then return end
+    b.label = label
+    local w = K.measure(label, 12)+28
+    b.caption:SetText(label)
+    K.resize(b, w, b:GetHeight())
+    K.put(b.caption, b, 4, 0, w-8, b:GetHeight())
+    return true
 end
 
 page.desk = true

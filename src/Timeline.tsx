@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, useRef, useLayoutEffect } from 'react'
 import {
   Activity,
-  List,
+  ChevronRight,
   Wind,
   Zap,
   Eye,
@@ -17,6 +17,7 @@ import { spellIcon } from './art.ts'
 import type { Replay } from './Battle.tsx'
 import type { Fight, LogEvent, Metric } from './model.ts'
 import { fmt, metrics, clock, labels, describe, statZero, type Roster } from './analysis.ts'
+import { timeScale } from './scale.ts'
 import { language } from './locale.ts'
 import { fightPhases } from './phases.ts'
 import { abilityName } from './abilityNames.ts'
@@ -152,15 +153,8 @@ export function Timeline({
     observer.observe(axis.current!)
     return () => observer.disconnect()
   }, [])
-  // Label density follows the available plot, including when the rail is
-  // expanded. Reserve room for the true end time even on short attempts.
-  const intervals = Math.max(1, Math.min(11, Math.floor(axisWidth / 66)))
-  const spacing =
-    [1, 2, 3, 5, 10, 15, 20, 30, 60, 120, 300].find((n) => dur / n <= intervals) ||
-    Math.ceil(dur / intervals)
-  const ticks = Array.from({ length: Math.ceil(dur / spacing) }, (_, i) => i * spacing)
-    .filter((n) => !n || ((dur - n) * axisWidth) / dur >= 60)
-    .concat(dur)
+  // As many times as fit, also when the rail is folded away.
+  const ticks = timeScale(dur, axisWidth / 66)
   const when = (e: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect()
     return dur * Math.max(0, Math.min(1, (e.clientX - box.left) / box.width))
@@ -238,9 +232,8 @@ export function Timeline({
           ))}
         </div>
         <div className="grow" />
-        <button className="more" onClick={details}>
-          <List />
-          事件明细
+        <button className="more fl-link" onClick={details}>
+          事件明细 <ChevronRight />
         </button>
       </div>
       <div className="axisGrid">

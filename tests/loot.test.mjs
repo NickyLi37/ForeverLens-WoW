@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { epicsWithoutSource, lootLua, validateDetails, validateLoot } from '../scripts/loot.mjs'
+import { dataMark } from '../scripts/addon-data.mjs'
 import sources from '../scripts/loot-sources.json' with { type: 'json' }
 import { lootDetails, lootFacts } from '../src/lootDetails.ts'
 import { lootData, lootRow } from '../src/lootData.ts'
@@ -123,7 +124,7 @@ test('图鉴、客户端版本、来源表和打包的 Lua 数据完全一致', 
   assert.deepEqual(validateLoot(), {
     items: 2038, icons: 843, links: 3745, encounters: 267, groups: 29, grouped: 397, recipes: 341,
   })
-  assert.equal(readFileSync('addon/ForeverLens_Journal/Loot.lua', 'utf8'), lootLua())
+  assert.equal(readFileSync('addon/ForeverLens_Journal/Loot.lua', 'utf8'), dataMark + lootLua())
   assert.deepEqual(catalog.filter((b) => !lootCount(b.encounter)).map((b) => b.encounter), [])
   assert.equal(catalog.filter((b) => b.raid && lootCount(b.encounter)).length, 23)
   assert.equal(lootCount(3312), 0)

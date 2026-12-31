@@ -187,6 +187,123 @@ test('仅核对通过的本次请求会发送，清除配置阻止已取消请�
   await assert.rejects(query, /Request stopped/)
   assert.equal(mock.mock.callCount(), 1)
 })
+/** A service that sends these bytes, one piece after the other, and then does as told. */
+const sends = (pieces: (string | Uint8Array)[], then: 'ends' | 'waits' | 'breaks' = 'ends', init: ResponseInit = {}) =>
+  new Response(new ReadableStream({
+    async start(c) {
+      for (const piece of pieces) {
+        c.enqueue(typeof piece === 'string' ? new TextEncoder().encode(piece) : piece)
+        await new Promise((resolve) => setTimeout(resolve, 2))
+      }
+      if (then === 'ends') c.close()
+      if (then === 'breaks') c.error(new TypeError('terminated'))
+    },
+  }), init)
+const said = (content: string) => 'data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\n'
+async function talkTo(t: TestContext, answer: (init: RequestInit) => Response | Promise<Response>) {
+  const asked: RequestInit[] = []
+  const api = assistant(temporary(t), storage, async (_url: string, init: RequestInit) => {
+    asked.push(init)
+    return answer(init)
+  })
+  const { base, model } = await api.configure(sample)
+  const heard: string[] = []
+  const ask = (locale = 'zh-CN') =>
+    api.query({ base, model, locale, text: 'synthetic', reviewed: true }, (text: string) => heard.push(text))
+  return { api, ask, asked, heard, streams: () => asked.map(({ body }) => JSON.parse(String(body)).stream) }
+}
+test('回答边写边显示，切在哪个字节都不乱，说完就断开', async (t) => {
+  const whole = '01:23.500 坦克先倒，治疗在换位。'
+  const bytes = new TextEncoder().encode(
+    ': keep-alive\r\n\r\n\nevent: message\nid: 1\n' +
+      'data: {"choices":[{"delta":{"role":"assistant","content":null}}]}\r\n\r\n' +
+      'data: {"choices":[{"delta":{"reasoning_content":"不显示"}}]}\n\n' +
+      [...whole].map(said).join('') +
+      'data: {"choices":[],"usage":{"total_tokens":9}}\n\ndata: [DONE]\n\n',
+  )
+  // One byte at a time would take long. Odd pieces cut letters and lines just as well.
+  const pieces = Array.from({ length: Math.ceil(bytes.length / 37) }, (_, i) => bytes.slice(i * 37, i * 37 + 37))
+  // The service keeps the line open afterwards.
+  const { ask, asked, heard, streams } = await talkTo(t, () => sends(pieces, 'waits'))
+  assert.equal(await ask(), whole)
+  assert.ok(asked[0].signal!.aborted)
+  // The page hears of it ten times a second at most, and of all of it.
+  assert.ok(heard.length > 1 && heard.length < whole.length, String(heard.length))
+  assert.equal(heard.at(-1), whole)
+  for (const [i, text] of heard.entries()) assert.ok(whole.startsWith(text) && text.length > (heard[i - 1]?.length ?? 0))
+  assert.deepEqual(streams(), [true])
+})
+test('不分段的服务照常用：一次给完的收下，说不支持的只改用一次给完再问', async (t) => {
+  const reply = { choices: [{ message: { content: '一次给完' } }] }
+  // While the model works, some services send empty lines.
+  const plain = await talkTo(t, () => sends(['\n', '\n\n', JSON.stringify(reply).slice(0, 20), JSON.stringify(reply).slice(20)]))
+  assert.equal(await plain.ask(), '一次给完')
+  assert.deepEqual([plain.heard, plain.streams()], [[], [true]])
+
+  const refusal = (param: string) => JSON.stringify({ error: { message: 'Not allowed to use this.', param } })
+  for (const status of [400, 403, 422]) {
+    const strict = await talkTo(t, ({ body }) =>
+      JSON.parse(String(body)).stream ? sends([refusal('stream')], 'ends', { status }) : Response.json(reply))
+    assert.equal(await strict.ask(), '一次给完')
+    assert.deepEqual(strict.streams(), [true, false])
+    assert.ok(strict.asked[0].signal!.aborted)
+    assert.ok(!strict.asked[1].signal!.aborted)
+  }
+  // Refused for another reason, it is not asked again.
+  const other = await talkTo(t, () => sends([refusal('model')], 'ends', { status: 400 }))
+  await assert.rejects(other.ask(), /返回 HTTP 400/)
+  assert.deepEqual(other.streams(), [true])
+})
+test('最多等十分钟，随时能停，断在半路的回答留得住', async (t) => {
+  const limits: number[] = []
+  let late = new AbortController()
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+    limits.push(ms)
+    return (late = new AbortController()).signal
+  })
+  // Once a reply has begun, Electron ends it with an AbortError, whatever the reason of the signal.
+  const hangs = (init: RequestInit) =>
+    new Response(new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(said('写了一半')))
+        init.signal!.addEventListener('abort', () => c.error(new DOMException('', 'AbortError')))
+      },
+    }))
+  const { api, ask, asked, heard } = await talkTo(t, hangs)
+  const until = async (count: number) => {
+    while (heard.length < count) await new Promise((resolve) => setTimeout(resolve, 2))
+  }
+  for (const [i, [locale, stop, message]] of ([
+    ['zh-CN', () => late.abort(new DOMException('', 'TimeoutError')), /^等了 10 分钟，模型还没有答完。$/],
+    ['en', () => late.abort(new DOMException('', 'TimeoutError')), /^The model did not finish within 10 minutes\.$/],
+    ['zh-CN', () => api.cancel(), /^已停止请求。$/],
+  ] as const).entries()) {
+    const query = assert.rejects(ask(locale), ({ message: text }: Error) => message.test(text))
+    await until(i + 1)
+    stop()
+    await query
+    assert.equal(heard.at(-1), '写了一半')
+    assert.ok(asked.at(-1)!.signal!.aborted)
+  }
+  assert.deepEqual(limits, [600000, 600000, 600000])
+  // Before that the request itself fails, with the reason.
+  const silent = await talkTo(t, (init) => new Promise((_, reject) => {
+    init.signal!.addEventListener('abort', () => reject(init.signal!.reason))
+  }))
+  const query = assert.rejects(silent.ask(), /^Error: 等了 10 分钟，模型还没有答完。$/)
+  late.abort(new DOMException('', 'TimeoutError'))
+  await query
+  // Each time the next question is free to go.
+  const broken = await talkTo(t, () => sends([said('前半句')], 'breaks'))
+  await assert.rejects(broken.ask(), /连接模型失败/)
+  assert.deepEqual(broken.heard, ['前半句'])
+  const failed = await talkTo(t, () => sends([said('前半句') + 'data: {"error":{"message":"overloaded"}}\n\n'], 'waits'))
+  await assert.rejects(failed.ask(), /^Error: 模型服务中途报错/)
+  assert.deepEqual(failed.heard, ['前半句'])
+  await assert.rejects(failed.ask('en'), /broke off with an error/)
+  const chatty = await talkTo(t, () => sends([said('长'.repeat(20000)), said('长'.repeat(20000))], 'waits'))
+  assert.equal((await chatty.ask()).length, 26000)
+})
 test('模型服务出错时说明原因，不等没有结尾的回复', async (t) => {
   // The rest of these replies never comes.
   const endless = (status: number, bytes: number) =>
@@ -203,6 +320,8 @@ test('模型服务出错时说明原因，不等没有结尾的回复', async (t
     [() => endless(200, 2000001), /回复过长/, /too long/],
     [() => Response.json({ choices: [] }), /未收到文本回答/, /has no text/],
     [() => new Response('<html>'), /核对服务地址/, /service address/],
+    [() => new Response('<html>\n<p>\n'), /核对服务地址/, /service address/],
+    [() => sends(['data: {"choices":[]}\n\n', 'data: [DONE]\n\n']), /未收到文本回答/, /has no text/],
     [fails('net::ERR_CONNECTION_REFUSED'), /连接模型失败/, /Could not connect/],
     [fails("Attempted to redirect, but redirect policy was 'error'"), /连接模型失败/, /Could not connect/],
     [fails('net::ERR_PROXY_CONNECTION_FAILED'), /^系统代理没有连上/, /^The system proxy/],

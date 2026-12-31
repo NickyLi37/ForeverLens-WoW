@@ -1,7 +1,8 @@
 """Serialize the synthetic /fl demo and a few mock fights, drawn by the real Lua frame code."""
 import json
 import os
-from run import launch
+import sys
+from run import LANGUAGES, launch
 
 # The demo roster for pictures of real fights. Mock members are Test1..TestN.
 ROSTER = """
@@ -77,6 +78,83 @@ F.db.pulls[22] = {n=22, encounter=boss.encounter, result="kill", map=2981, size=
 F.refresh(true)
 F.select(1)
 """
+# The fifth pull falls apart slowly: the first deaths have nothing in common, and a paladin gives his
+# life for a healer.
+CAUSE = """
+local s = F.sample()
+local rows, melee = s.stats.Deaths.rows, F.sample().stats.Deaths.rows[17].entries
+local mark
+for _, e in ipairs(rows[1].entries) do if e.spell == 1271351 then mark = e end end
+for i, at in ipairs({41,44,47,52,63,74,85,96,107,118,126,129,132,135,138,141,143}) do rows[i].time = at end
+mark.amount, mark.over, mark.delta, mark.hp = 420, 310, 0, 110
+rows[1].entries, rows[2].entries = {mark}, melee
+local gift = {spell=19752, name=F.T("神圣干涉","Divine Intervention"), delta=0}
+rows[4].entries = {gift, rows[4].entries[2]}
+gift.delta, rows[4].entries[2].delta = 0, 2.4
+for _, meta in ipairs(F.metrics) do
+    for _, row in ipairs(s.stats[meta.key].rows) do if row.person == rows[4].person then row.class = "PALADIN" end end
+end
+s.duration = 147
+local boss = F.zones["2981"].guide[5]
+feed(31, boss.name, s, 147/104)
+F.seen[31] = "20:42"
+F.results[31] = {result="wipe", size=20, encounter=boss.encounter, pull=23}
+F.db.pulls[23] = {n=23, encounter=boss.encounter, result="wipe", map=2981, size=20, length=147, when=time()+640, at="20:42"}
+F.refresh(true)
+F.select(1)
+"""
+# Names as long as real ones: up to six Chinese characters or twelve letters, some with a realm.
+# All of them are invented. "people" is how many fight, and the player has the 14th place and is
+# not among the first to fall.
+CROWD = """
+local cast = LOCALE == "enUS" and {
+    "Starlit", "Frostwhisper", "Mistwalker", "Ravenhollow-Graylantern", "Emberheart", "Maplethorn", "Stormkettle", "Dawnrunner", "Cindersworth", "Dewdrop",
+    "Larkfeather", "Hazelbrook-Oldharbor", "Flintlocke", "Tidesinger", "Oakenbeard", "Anvilson", "Harvestmoon", "Pinewarden", "Brookhaven", "Willowbark",
+} or {
+    "流光", "凝霜小筑", "雾行者阿七", "渡鸦不渡我-旧灯塔", "余烬未冷", "枫红似火", "惊雷一闪而过", "晨风", "霜火之心", "白露为霜",
+    "云雀高飞", "青岚绕山-晨露湾", "燧石", "远澜听潮声", "橡木老酒", "铁砧与锤", "拾穗人", "林间放歌", "溪声潺潺", "垂柳依依",
+}
+local sample = F.sample
+function F.sample()
+    local s = sample()
+    local people = CrowdSize or 20
+    for _, meta in ipairs(F.metrics) do
+        local rows = s.stats[meta.key].rows
+        if meta.key ~= "EnemyDamageTaken" then
+            local n = #rows
+            for i = 1, meta.key == "Deaths" and people > 20 and 14 or people > 20 and n or 0 do
+                local row = rows[(i-1)%n+1]
+                local twin = {}
+                for key, value in pairs(row) do twin[key] = value end
+                twin.person, twin.amount = row.person .. "b", (row.amount or 0)*.55
+                twin.time = row.time and math.min(s.duration, row.time+7)
+                twin.entries = {}
+                for j, e in ipairs(row.entries or {}) do
+                    local copy = {}
+                    for key, value in pairs(e) do copy[key] = value end
+                    if meta.key ~= "Deaths" then copy.amount = (e.amount or 0)*.55 end
+                    twin.entries[j] = copy
+                end
+                s.alias[twin.person] = s.alias[row.person]+20
+                rows[#rows+1] = twin
+            end
+            for i, row in ipairs(rows) do
+                local n = s.alias[row.person]
+                row.name = cast[(n-1)%20+1]
+                if n > 20 then row.name = LOCALE == "enUS" and row.name:sub(1, 9) .. "ia" or "小" .. row.name end
+                row.mine = n == 14 or nil
+            end
+        end
+    end
+    -- The player falls after the raid has begun to. Whoever was the last has the player's own death.
+    local falls = s.stats.Deaths.rows
+    local last = falls[#falls]
+    for _, row in ipairs(falls) do
+        for _, key in ipairs(row.mine and {"person", "name", "class", "mine"} or {}) do row[key], last[key] = last[key], row[key] end
+    end
+    return s
+end
+"""
 # The client measures a string exactly. With the widths of the font in the picture, whatever stands
 # behind or below a text is as far from it as in the game.
 MEASURE = """
@@ -118,6 +196,20 @@ for k,v in pairs(names) do _G["INVTYPE_"..k]=v end
 setup()
 F.showDemo()
 """
+# The journal and the gear page belong to a hunter with most points in the middle tree. The builds on
+# the talent page must come from the recommendation table alone, so no rank is known.
+HUNTER = """
+function UnitClass() return "Hunter","HUNTER" end
+C_ClassTalents = {GetActiveConfigID=function() return 1 end}
+C_Traits = {
+    GetConfigInfo=function() return {treeIDs={1082}} end,
+    GetGroupDisplayInfoByTreeID=function() return {{groupID=11326},{groupID=11363},{groupID=11362}} end,
+    GetGroupCurrencyInfo=function(_, groups)
+        return {{traitNodeGroupID=groups[1],currencyInfos={{spent=5}}},{traitNodeGroupID=groups[2],currencyInfos={{spent=41}}},
+            {traitNodeGroupID=groups[3],currencyInfos={{spent=5}}}}
+    end,
+}
+"""
 SCENES = {
     "overview": 'F.open("Overview")',
     "damage": 'F.open("DamageDone")',
@@ -131,12 +223,16 @@ SCENES = {
     "avoidable": 'F.open("AvoidableDamageTaken")',
     "actions": 'F.open("Interrupts")',
     "deaths": 'F.open("Deaths")',
-    "guide": 'F.openGuide("3341")',
+    "guide": HUNTER + 'F.openGuide("3341")',
+    "mechanic": 'click(F.ui.tactics.mechs[4])',
     "loot": 'F.openJournal("loot", F.encounters[1084])',
     "loot2": 'F.openJournal("loot", F.encounters[484])',
     "loot4": 'F.openJournal("loot", F.encounters[449])',
     "loot3": 'F.openJournal("loot", F.encounters[3349])',
     "stock": 'local list = F.zones["229"].shelf; F.openJournal("loot", list[#list])',
+    "trash": 'F.openGuide("3491"); local list = F.zones["3052"].pages; F.openJournal("guide", list[#list])',
+    # Only the languages with a text for it have the fifth page, "before the pull".
+    "start": 'F.openGuide("3488"); local before = F.ui.tactics.roles.items[5]; if before then click(before) end',
     "search": 'F.openLoot(F.items[F.loot[1084][2]][F.locale == "zhCN" and 3 or 4])',
     "best": """
         -- Exercise the same equipped frame, labels and pose controls as
@@ -151,16 +247,8 @@ SCENES = {
             end
             return m
         end
-        function UnitClass() return "Hunter","HUNTER" end
         function UnitFactionGroup() return "Alliance" end
         function GetInventoryItemID(_, slot) return ({[3]=280897,[15]=278962,[13]=13965})[slot] end
-        -- Select a hunter by highest branch, without learned ranks. The builds
-        -- on the next page must come from the recommendation table alone.
-        C_SpecializationInfo = {
-            GetSpecializationInfo=function(i)
-                return i, nil, nil, nil, nil, nil, ({5,41,5})[i]
-            end,
-        }
         F.showBest(false)
         F.ui.best.rows[17].scripts.OnClick()
         CreateFrame = create
@@ -383,7 +471,30 @@ REPORTS = {
         F.draw()
     """,
     "kill": KILL + 'F.open("Overview")',
+    "cause": CAUSE + 'F.open("Overview")',
+    "causedeaths": 'F.open("Deaths"); click(F.sections.Deaths.frame.roll.rows[4])',
+    "causeevening": 'F.show("evening")',
+    "causecard": 'F.ui.root:Hide(); F.glance({encounter=F.current.encounter, result="wipe"}); F.draw()',
 }
+# A failed pull of twenty and of forty with names of a real length, each evening in a client of its own.
+def crowd(people):
+    # The game never says what the best of them did, and what he can do about it.
+    silent = """
+        local s = F.current
+        local row = s.stats.DamageDone.rows[1]
+        Details[s.id], row.entries, row.tries = {}, nil, 9
+        click(F.sections.Ranking.frame.rows[1]); F.draw()
+    """
+    return {
+        f"wipe{people}": CROWD + f"CrowdSize = {people}\n" + EVENING + 'F.open("Overview")',
+        f"wipecard{people}": REPORTS["wipecard"],
+        f"deaths{people}": 'F.ui.root:Show(); F.open("Deaths")',
+        f"damage{people}": 'F.open("DamageDone")',
+        f"mine{people}": """
+            for _, b in ipairs(F.sections.Ranking.frame.rows) do if b.row and b.row.mine then click(b); break end end
+        """,
+        f"silent{people}": silent,
+    }
 
 # The pages of a client without a fight to show. Each starts in one of its own before the addon
 # loads: the introduction, a city, an instance before the first pull, and what lies in between.
@@ -398,6 +509,20 @@ for i, one in ipairs({{3337,"kill"},{3338,"kill"},{3339,"kill"},{3340,"kill"},{3
     pulls[i] = {n=i, encounter=one[1], result=one[2], map=2981, length=200, when=now-86400+i*300, size=20}
 end
 ForeverLensDB = {pulls=pulls}
+"""
+# The client never tells how the fight with these two ended.
+INFERRED = """
+Zone, InstanceID = "party", 329; setup()
+local boss = F.encounters[3760]
+local s = F.sample()
+for _, meta in ipairs(F.metrics) do
+    local rows = s.stats[meta.key].rows
+    for j=#rows,1,-1 do if s.alias[rows[j].person]>5 then table.remove(rows,j) end end
+end
+s.stats.EnemyDamageTaken.rows, s.stats.Deaths.rows = {}, {}
+squad(5); engage(3760, boss.name, 5); advance(51)
+s.duration = 54; feed(1, boss.name, s, 54/104)
+combat(false); advance(4)
 """
 FRESH = {
     "intro": 'Advanced, Newcomer = "0", true; setup(); F.open()',
@@ -437,6 +562,10 @@ FRESH = {
         F.open("evening")
     """,
     "spirits": 'setup(); SlashCmdList.FOREVERLENS("spirits"); local p=F.pages.spirits.frame; p.input:SetText(spiritExample()); click(p.load)',
+    "spiritimport": 'setup(); SlashCmdList.FOREVERLENS("spirits")',
+    # What the companion app copied for another page. The button leads there with it.
+    "wrongpaste": 'setup(); SlashCmdList.FOREVERLENS("enemies import"); F.pages.enemyImport.frame.input:SetText(spiritExample())',
+    "wrongmana": 'setup(); SlashCmdList.FOREVERLENS("mana team"); F.pages.mana.frame.team.input:SetText(spiritExample())',
     "spiritmeter": """
 setup()
 session(8,"荒野之王",100,10)
@@ -444,12 +573,15 @@ F.results[8]={encounter=3349,result="kill",size=10}
 for i=1,6 do Details[8][7]["A"..i].combatSpells={{spellID=1269508,totalAmount=(11-i)*1000}} end
 F.refresh(true); F.open("Overview"); click(F.ui.report.spirits)
 """,
+    "inferred": INFERRED + 'F.open("evening")',
+    "inferredcard": INFERRED,
     "home": 'setup(); F.open("home")',
     "homelast": 'setup(); F.open("home"); for i=1,4 do click(F.pages.home.frame.next) end',
     "listempty": 'for i=1,30 do session(i, "Unknown", 23, 2) end; setup(); F.open("evening")',
     "homezone": RAID + 'setup(); F.open("home")',
     "zone": VISIT + 'setup(); F.open("report")',
     "statecombat": 'setup(); start("Test"); F.open("report")',
+    "statemeteroff": 'ForeverLensDB = {gameMeter=false}; MeterOption = "0"; setup(); F.open("report")',
     "statemeter": 'C_DamageMeter.GetAvailableCombatSessions = function() end; setup(); F.open("report")',
     "stateunmatched": """
         setup()
@@ -470,6 +602,25 @@ F.refresh(true); F.open("Overview"); click(F.ui.report.spirits)
     "linkbox": 'setup(); F.open(); F.copy.show(F.links[1].key)',
     "linkboxmac": 'function IsMacClient() return true end; setup(); F.open(); F.copy.show("releases")',
     "logbox": 'setup(); F.open(); F.toggleMenu("desktop")',
+    # Twenty in a raid group, three of them offline, one on a loading screen. The second one went in.
+    "labraid": """
+        local m = formRaid("raid", nil, 20)
+        C_ChatInfo.SendAddonMessage = function(tag, text) fire("CHAT_MSG_ADDON", tag, text, "RAID", "Third") return 0 end
+        C_UnitAuras = {GetBuffDataByIndex=function(unit, n)
+            local i = tonumber(unit:match("%d+"))
+            local id = ({17627, 24799})[i%3 == 0 and n or i%2 == 0 and n+1 or 3]
+            return n < 3 and (id and {spellId=id} or n == 1 and {spellId=465}) or nil
+        end}
+        m.locations[3] = F.T("海加尔山", "Mount Hyjal")
+        GetRealZoneText = function() return m.locations[3] end
+        for i = 8, 10 do m.offline[i] = true end
+        for i = 11, 17 do m.near[i] = true end
+        m.locations[7] = nil
+        m.locations[2] = F.zones["2981"].name
+        fire("CHAT_MSG_ADDON", "ForeverLens", "A1 2981 1 999999", "RAID", "Else")
+        advance(6)
+        F.open("lab")
+    """,
     "locks": 'C_AddOns.DoesAddOnExist = function(name) return name ~= "ForeverLens_Journal" end; DisabledAddOns.ForeverLens_BiS = true; setup(); F.open("settings")',
 }
 
@@ -523,8 +674,23 @@ def client(lang, widths):
 def show(g, name, scene):
     print(json.dumps({
         "name": name + "-" + scene,
-        "objects": collect(g, g.F.ui.glance if scene in ("glance", "wipecard") else g.F.ui.root),
+        "objects": collect(g, g.F.ui.glance if scene == "glance" or scene.endswith("card") or scene.startswith("wipecard") else g.F.ui.root),
     }, ensure_ascii=True, separators=(',', ':')))
+
+
+def check():
+    """Runs the scenes of the open window in every language and draws nothing. The pictures of all ten
+    languages are only made before a release, and a scene can click what only some of them have."""
+    for lang in LANGUAGES:
+        for scenes in (SCENES, REPORTS, crowd(20), crowd(40)):
+            lua = client(lang, None)
+            lua.execute(CLIENT)
+            for scene, action in scenes.items():
+                try:
+                    lua.execute(action)
+                except Exception as error:
+                    raise AssertionError(f"{lang}, scene {scene}: {error}") from None
+    print(f"PASS every scene of the previews runs in {len(LANGUAGES)} languages")
 
 
 def main():
@@ -537,7 +703,7 @@ def main():
             prefix = tag + "-" + theme
             def selected(scene):
                 return not wanted or prefix + "-" + scene in wanted
-            for scenes in (SCENES, REPORTS):
+            for scenes in (SCENES, REPORTS, crowd(20), crowd(40)):
                 # Actions in each series share a window, so run the setup through the last requested scene.
                 names = [scene for scene in scenes if selected(scene)]
                 if not names:
@@ -564,4 +730,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    check() if '--check' in sys.argv else main()

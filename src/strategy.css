@@ -40,8 +40,7 @@
 .st-events,
 .st-refs summary,
 .st-refs > div,
-.st-refs a,
-.st-tabs button {
+.st-refs a {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -51,7 +50,7 @@
 }
 .st-top b {
   font-size: 15px;
-  font-weight: 650;
+  font-weight: var(--strong);
   color: var(--gold);
 }
 .st-top svg,
@@ -88,28 +87,8 @@
   font-size: 12px;
 }
 .st-tabs {
+  display: flex;
   margin-top: var(--space-6);
-  background: var(--ground);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: var(--space-1);
-  gap: var(--space-1);
-}
-.st-tabs button {
-  border-radius: var(--radius-sm);
-  min-width: 0;
-  min-height: 33px;
-  font-size: 13px;
-  color: var(--secondary);
-  font-weight: 600;
-  flex: 1;
-  padding: 0 var(--space-3);
-  justify-content: center;
-}
-.st-tabs button[aria-pressed='true'] {
-  color: var(--text);
-  background: var(--panel);
-  box-shadow: 0 1px 4px #0002;
 }
 .strat [data-role='tank'] {
   --ink: light-dark(#2862a6, #8ac5ff);
@@ -142,7 +121,7 @@
 .st-row b {
   font-size: 13px;
   line-height: 1.6;
-  font-weight: 650;
+  font-weight: var(--strong);
   align-self: start;
   margin-top: 1px;
 }
@@ -161,7 +140,7 @@
 .st-events b {
   width: 100%;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--strong);
   color: var(--muted);
 }
 .st-events button {
@@ -212,7 +191,7 @@
 }
 .st-refs button,
 .st-refs a {
-  color: var(--gold);
+  color: var(--accent);
   font-size: 13px;
   gap: var(--space-2);
   text-decoration: none;
@@ -230,9 +209,8 @@
   text-decoration: underline;
 }
 .strat button:hover {
-  color: var(--gold);
-  border-color: var(--gold);
-  background: var(--spot);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 @container (max-width:439px) {
   .st-tabs button {
@@ -323,7 +301,7 @@
 }
 .st-alerts b {
   font-size: 13px;
-  font-weight: 650;
+  font-weight: var(--strong);
   color: var(--st-warn);
 }
 .st-alerts svg,
@@ -360,13 +338,14 @@
   border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
-  font: 700 11.5px/1 var(--numeric);
+  font: var(--heavy) 11.5px/1 var(--numeric);
   color: light-dark(#fff, #1b1204);
   background: var(--st-warn);
 }
 .st-prep {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  /* The text begins where that of the role lines begins, also behind a longer label. */
+  grid-template-columns: minmax(90px, max-content) minmax(0, 1fr);
   gap: var(--space-3);
   align-items: baseline;
   margin-top: var(--space-1);
@@ -375,7 +354,7 @@
 }
 .st-prep b {
   font-size: 13px;
-  font-weight: 650;
+  font-weight: var(--strong);
   color: var(--secondary);
   white-space: nowrap;
   align-self: start;
@@ -397,7 +376,7 @@
 .st-mechs h4,
 .st-phases h4 {
   margin: 0 0 var(--space-4);
-  font: 650 14.5px/1.4 var(--heading);
+  font: var(--strong) 14.5px/1.4 var(--heading);
   color: var(--gold);
 }
 .st-mechs h4 small {
@@ -410,6 +389,7 @@
   border-radius: var(--radius-lg);
   background: var(--wash);
 }
+.st-top + .st-mech,
 .st-mech + .st-mech {
   margin-top: var(--space-4);
 }
@@ -419,7 +399,7 @@
 }
 .st-mech header > b {
   font-size: 14.5px;
-  font-weight: 650;
+  font-weight: var(--strong);
   color: var(--text);
   margin-right: var(--space-1);
 }
@@ -429,7 +409,7 @@
   border-radius: var(--radius-xs);
   font-size: 11.5px;
   line-height: 1.6;
-  font-weight: 600;
+  font-weight: var(--strong);
   white-space: nowrap;
   color: var(--secondary);
   border: 1px solid var(--edge);
@@ -486,7 +466,7 @@
 .st-mech dt {
   font-size: 12px;
   line-height: 1.85;
-  font-weight: 650;
+  font-weight: var(--strong);
   color: var(--muted);
 }
 .st-mech dd {
@@ -537,7 +517,7 @@
 }
 .st-phases li b {
   font-size: 13.5px;
-  font-weight: 650;
+  font-weight: var(--strong);
   color: var(--text);
 }
 .st-phases .st-when {
@@ -585,14 +565,14 @@
     display: none;
   }
 } /* Recorded pulls sit above the guide now that the guide is long. */
-.journal-pulls {
+:is(.journal-evenings, .journal-pulls) {
   margin-top: var(--space-7);
   padding: var(--space-6) var(--space-7) var(--space-7);
   border: 1px solid var(--hair);
   border-radius: var(--radius-lg);
   background: var(--wash);
 }
-.journal-info .journal-pulls h3 {
+.journal-info :is(.journal-evenings, .journal-pulls) h3 {
   margin: 0 0 var(--space-3);
   font-size: 14px;
 }
@@ -677,4 +657,53 @@
 .guide-card li b {
   font-weight: var(--strong);
   color: var(--text);
+}
+
+/* How far each evening got: the cell of a pull, only larger. */
+.journal-evenings {
+  font-variant-numeric: tabular-nums;
+}
+.journal-evenings > ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.journal-evenings li {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-width: 64px;
+  font-size: var(--type-12);
+  line-height: 1.4;
+  color: var(--secondary);
+}
+.journal-evenings .nt-mark {
+  width: 30px;
+  height: 48px;
+  margin-bottom: var(--space-2);
+}
+.journal-evenings .nt-mark > svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 15px;
+}
+.journal-evenings b {
+  font-size: var(--type-13);
+  font-weight: var(--strong);
+  color: var(--text);
+}
+.journal-evenings b[data-won] {
+  color: var(--green);
+}
+.journal-evenings small {
+  font-size: var(--type-11);
+  color: var(--muted);
+}
+.journal-info .journal-evenings > p {
+  margin: var(--space-5) 0 0;
+  font-size: var(--type-12);
+  color: var(--secondary);
 }

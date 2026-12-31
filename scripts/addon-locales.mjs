@@ -4,8 +4,10 @@ import { catalog, clientCatalog, hiddenFromJournal } from '../src/catalog.ts'
 import { traditional } from '../src/traditional.ts'
 import { guides, roles } from '../src/guidebook.ts'
 import { raidBriefs } from '../src/raidBriefs.ts'
+import { trashPages } from '../src/trash.ts'
 import names from '../src/locales/encounters.json' with { type: 'json' }
 import spells from '../src/locales/spells.json' with { type: 'json' }
+import trashTexts from '../src/locales/trash.json' with { type: 'json' }
 
 const q = JSON.stringify
 const pair = /\bT\(\s*("(?:[^"\\]|\\.)*")\s*,\s*("(?:[^"\\]|\\.)*")\s*\)/g
@@ -49,6 +51,24 @@ function clientNames(mechanics) {
   const own = new Set(rows.map((row) => row[1]))
   return (cn) => traditional(rows.reduce((text, [from, to]) => text.replaceAll(from, to), cn), own)
 }
+// What the addon shows of a guide, and what the main addon says after a fight.
+const shown = (g) => (g.mechanics || []).filter((m) => m.ids?.length)
+const answers = (g) => shown(g).map((m) => m.how)
+const whole = (g, encounter) => [
+  ...roles.map((k) => g[k]), ...(g.alerts || []), raidBriefs[encounter], g.prep, ...(g.start || []),
+  ...shown(g).flatMap((m) => [m.name, m.what, m.how]),
+].filter(Boolean)
+/** The Traditional Chinese of the guides and of the notes on trash, by the Simplified line. */
+export function taiwanGuides(lines = whole) {
+  const words = new Map()
+  const tell = (g, encounter) => {
+    const here = clientNames(g.mechanics || [])
+    for (const [cn] of lines(g, encounter)) words.set(cn, here(cn))
+  }
+  for (const { encounter } of catalog) tell(guides[encounter], encounter)
+  for (const { rows } of Object.values(trashPages)) tell({ mechanics: rows })
+  return words
+}
 function validate(locale, key, value) {
   const shape = (s) => [
     s.match(/^\s*/)[0], s.match(/\s*$/)[0], s.split('\n').length,
@@ -57,7 +77,8 @@ function validate(locale, key, value) {
   if (typeof value !== 'string' || !value || /[\0-\x09\x0b-\x1f]/.test(value) || q(shape(key)) !== q(shape(value)))
     throw Error(locale + ' invalid label for ' + q(key) + ' → ' + q(value))
 }
-const read = async (locale) => JSON.parse(await readFile('src/locales/' + locale + '.json', 'utf8'))
+const read = async (locale) =>
+  JSON.parse(await readFile(new URL('../src/locales/' + locale + '.json', import.meta.url), 'utf8'))
 export async function localeLua() {
   const labels = await phrases()
   const enKeys = new Set(labels.map(([, en]) => en))
@@ -103,14 +124,8 @@ export async function localeLua() {
         })[cn]
         words.set(cn, proc || (cn === '输出' ? '傷害輸出' : /^(Review|Sample)/.test(file) ? anywhere(cn) : traditional(cn)))
       }
-      for (const { encounter } of catalog) {
-        const g = guides[encounter], here = clientNames(g.mechanics || [])
-        const notes = [raidBriefs[encounter], g.prep].filter(Boolean)
-        for (const [cn] of [...roles.map((k) => g[k]), ...(g.alerts || []), ...notes])
-          words.set(cn, here(cn))
-        for (const m of g.mechanics || [])
-          if (m.ids?.length) for (const [cn] of [m.name, m.what, m.how]) words.set(cn, here(cn))
-      }
+      // The answers after a fight. Everything else about a boss comes with Guides.lua.
+      for (const [cn, own] of taiwanGuides(answers)) words.set(cn, own)
     } else {
       const dict = locale === 'esMX' ? { ...await read('esES'), ...await read('esMX') } : await read(locale)
       for (const key of enKeys) {
@@ -127,6 +142,10 @@ export async function localeLua() {
   }
   lines.push(
     'if code ~= "zhCN" and not words then code = "enUS" end',
+    '-- The guides bring their own words, so that they can be updated without this file.',
+    'function F.teach(more)',
+    '    for text, own in pairs(more) do words[text] = own end',
+    'end',
     'F.locale, F.zh = code, code == "zhCN" or code == "zhTW"',
     'function F.T(zh, en)',
     '    if code == "zhCN" then return zh end',
@@ -145,7 +164,8 @@ export async function localeLua() {
 
 // Role order is fixed by the game panel. Keep translated numbers and percentage
 // markers aligned with the reviewed English line, independent of word order.
-const numbers = (line) => (line.replace(/\s+%/g, '%').match(/\d+(?:[.,]\d+)?%?/g) || [])
+// 2,400 is 2400 or 2.400 elsewhere.
+const numbers = (line) => (line.replace(/\s+%/g, '%').replace(/(\d)[.,\s](?=\d{3}(?!\d))/g, '$1').match(/\d+(?:[.,]\d+)?%?/g) || [])
   .map((n) => n.replace(',', '.')).sort().join(' ')
 export async function tacticsLua() {
   const mexicanNames = await read('guide-esMX')
@@ -156,10 +176,18 @@ export async function tacticsLua() {
     '-- Localized role tips and alerts. Unknown clients keep the base language.',
     'local function set(id, tank, damage, heal, ...)',
     '    local boss = F.encounters[id]',
+    '    if not boss then return end',
     '    boss.guide = {tank, damage, heal}',
     '    if boss.alerts then boss.alerts = {...} end',
     'end',
+    // Trash keeps its English name. What it does and the answer follow the order of the notes.
+    'local function answers(key, ...)',
+    '    local rows = F.zones[key] and F.zones[key].trash',
+    '    for i, line in ipairs(rows and {...} or {}) do rows[i].what, rows[i].how = line[1], line[2] end',
+    'end',
   ]
+  const notes = Object.values(trashPages).flatMap((page) => page.rows)
+  if (Object.keys(trashTexts).length !== notes.length) throw Error('Translate every note on trash')
   for (const locale of ['deDE', 'esES', 'frFR', 'koKR', 'ptBR', 'ruRU']) {
     const condition = locale === 'esES' ? ' or F.locale == "esMX"' : ''
     lines.push('if F.locale == ' + q(locale) + condition + ' then')
@@ -194,6 +222,17 @@ export async function tacticsLua() {
         }
         lines.push('    set(' + id + ', ' + copy.map(encode).join(', ') + ')')
       }
+    }
+    for (const [key, { rows }] of Object.entries(trashPages)) {
+      const told = rows.map((row) => {
+        const copy = trashTexts[row.npc]?.[locale], base = [row.what[1], row.how[1]]
+        const bad = (line, i) => typeof line !== 'string' || !line.trim() || /[\x00-\x1f|]/.test(line) ||
+          numbers(line) !== numbers(base[i])
+        if (copy?.length !== 2 || copy.some(bad))
+          throw Error('Check trash ' + locale + ' #' + row.npc + ', text ' + copy?.findIndex(bad))
+        return '{' + copy.map((s) => q(s)).join(', ') + '}'
+      })
+      lines.push('    answers(' + [q(key), ...told].join(', ') + ')')
     }
     lines.push('end')
   }

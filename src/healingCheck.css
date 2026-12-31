@@ -35,24 +35,12 @@
 .hc-side .ct-head {
   padding-inline: var(--space-8);
 }
-.hc-fatal {
-  min-height: 26px;
-  gap: var(--space-2);
-  padding: 0 var(--space-4);
-  font-size: var(--type-12);
+.hc-fatal svg {
   color: var(--red);
-  border-radius: var(--radius-sm);
-  box-shadow: inset 0 0 0 1px var(--line);
 }
 .hc-fatal svg {
   width: 13px;
   height: 13px;
-}
-.hc-fatal:hover,
-.hc-fatal[aria-pressed='true'] {
-  color: var(--text);
-  background: var(--veil);
-  box-shadow: inset 0 0 0 1px var(--red);
 }
 .hc-side > .ct-card {
   display: flex;

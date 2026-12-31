@@ -41,7 +41,7 @@ function F.placeGlance()
         math.max(-reachY, math.min(reachY, db.glanceY or 40)))
     K.rescale()
 end
-local function expand(tab, row)
+local function expand(tab, row, variant)
     if F.unlinked and F.current==F.unlinked and not F.hint and not F.current.preview
         and not F.current.candidate and #F.history>1 then
         F.findSegments()
@@ -50,7 +50,12 @@ local function expand(tab, row)
     if F.current and (F.current.preview or F.current.candidate) then F.openSegment() end
     local s = F.current
     F.open(tab)
-    if row and F.current == s then K.jump(tab, row) end
+    if row and F.current == s then K.jump(tab, row, variant) end
+end
+-- The page of a figure, with its table where a page has two.
+local function visit(key, row)
+    local tab = F.folded[key]
+    expand(tab or key, row, tab and tab ~= "Actions" and key or nil)
 end
 
 -- The parts of a card in the frame "c". The sample takes no clicks, so it has nothing to press.
@@ -70,6 +75,7 @@ local function build(c, live)
     box.head = K.flow(box, 34, 10, W-2*edge-44, 18, 3)
     box.icon = K.icon(box, 10, 35, 16)
     box.cause = K.flow(box, 34, 34, W-2*edge-44, 18, 3)
+    box.long = K.text(box, 34, 33, W-2*edge-44, 18, "", 12, "secondary", "LEFT", true)
     box.advice = K.text(box, 34, 54, W-2*edge-44, 36, "", 12, "text", "LEFT", true)
     -- A longer answer stands whole in the report.
     if box.advice.SetMaxLines then box.advice:SetMaxLines(3) end
@@ -90,7 +96,8 @@ local function build(c, live)
     c.close = K.iconButton(c, W-27, 5, 22, "close", hide)
     K.tint(c.close.glyph, "faint")
     c.falls.next = K.glyph(c.falls, "next", W-22, 8, 12, "faint")
-    c.rules = {K.line(c, 1, 0, W-2), K.line(c, 1, 0, W-2)}
+    c.rules = {K.line(c, 1, 0, W-2), K.line(c, 1, 0, W-2), K.line(c, 1, 0, W-2)}
+    c.mine = K.mine(c, edge-4, W-2*edge+8, 20, visit)
     -- The player's own record: a line with every use after a wipe, a short way there after a kill.
     c.mana = K.button(c, 1, 0, W-2, 28, "", function() F.personalMana.openReport("me") end, nil, "plain")
     c.mana.sign = K.glyph(c.mana, "mana", edge-1, 7, 13, "power")
@@ -172,15 +179,26 @@ local function head(c, s, name, number, taken)
     c.facts:SetText(K.measure(facts, 12) <= span and facts or short)
 end
 -- The box in the middle. Returns where it ends.
-local function say(c, y, tone, sign, words, hit, cause, advice)
+-- "long" is a cause that takes a line of its own above the name of the hit.
+local function say(c, y, tone, sign, words, hit, cause, advice, long)
     local box, room = c.box, W-2*edge-44
     if tone then box.plate:Paint(tone, tone, .13, .32, "panel") else box.plate:Paint("surface", "line") end
     K.reglyph(box.sign, sign)
     K.tint(box.sign, tone or "muted")
     box.head:Set(words)
     local tall = 28
+    box.long:SetShown(long ~= nil)
+    if long then
+        local h = K.fit(box.long, K.clauses(long, room, 12), room, 12)+2
+        K.put(box.long, box, 34, tall+5, room, h)
+        tall = tall+4+h
+    end
     box.icon:SetShown(hit ~= nil)
-    if hit then box.icon:File(hit.icon) end
+    if hit then
+        box.icon:File(hit.icon)
+        box.icon:Move(10, tall+7)
+    end
+    box.cause.y = tall+6
     box.cause:Set({cause or {}})
     if cause then tall = tall+24 end
     box.advice:SetShown(advice ~= nil)
@@ -198,18 +216,16 @@ local function verdict(c, y, s)
     local v = F.verdict(s)
     local words = v.when and {{{v.when, "text", 14}}, {{v.count, "text", 14}}} or {{{v.count, "text", 14, cut=true}}}
     local cause = v.hit and {{v.hit.name, "text", 14, cut=true}}
-    if v.lead then
-        table.insert(cause, 1, {v.lead, "secondary", 14})
-        if v.tail ~= "" then cause[3] = {v.tail, "secondary", 14, gap=1} end
-    end
-    return say(c, y, v.tone, v.tone == "green" and "check" or v.when and "skull" or "alert", words, v.hit, cause, v.advice)
+    if v.lead and not v.long then table.insert(cause, 1, {v.lead, "secondary", 14}) end
+    if v.lead and v.tail ~= "" then cause[#cause+1] = {v.tail, "secondary", 14, gap=1} end
+    return say(c, y, v.tone, v.tone == "green" and "check" or v.when and "skull" or "alert", words, v.hit, cause, v.advice, v.long and v.lead or nil)
 end
 -- The first three to fall, in their order. Names that do not fit beside the label have a line of
 -- their own, so that the order is still read in one go.
 local function falls(c, y, s)
     local b, list = c.falls, {}
     for _, row in ipairs(s.stats.Deaths.rows) do
-        if not row.unconfirmed and #list < 3 then list[#list+1] = row end
+        if not row.unconfirmed and not row.sacrifice and #list < 3 then list[#list+1] = row end
     end
     b:SetShown(#list > 0)
     if #list == 0 then return y end
@@ -338,9 +354,8 @@ local function paint(c, s, number, record)
         local off = F.hint and T("读不到伤害统计","Damage meter unavailable")
         local waits = not off and not s.candidate and (F.pending or s.dirty)
         local words = off or waits and T("正在读取统计…","Reading the meter…") or T("这一场没有统计","No numbers for this fight")
-        local other = not off and not waits and (s.candidate and F.previewNote(s.candidate) or T("没有匹配到这一场的统计。","No meter segment matches this fight."))
-        y = say(c, y, off and "gold", off and "alert" or waits and "refresh" or "help", {{{words, "text", 14, cut=true}}}, nil, nil,
-            off and F.hint ~= off and F.hint or other or nil)+12
+        local note = not waits and (not off and s.candidate and F.previewNote(s.candidate) or F.unread(s, off)) or nil
+        y = say(c, y, off and "gold", off and "alert" or waits and "refresh" or "help", {{{words, "text", 14, cut=true}}}, nil, nil, note)+12
     end
     c.falls:SetShown(wipe and c.falls:IsShown())
     if not live then return y+6 end
@@ -352,6 +367,13 @@ local function paint(c, s, number, record)
         for _, b in ipairs(c.rows) do b:Hide() end
     end
     if ranked then y = 286 end
+    -- After a wipe the player reads his own pull right under that of the raid.
+    local low = c.mine:Set(wipe and s or nil, y+4)
+    c.rules[3]:SetShown(low > y+4)
+    if low > y+4 then
+        K.put(c.rules[3], c, 1, y)
+        y = low+6
+    end
     K.put(c.rules[1], c, 1, y)
     c.rules[2]:SetShown(listed)
     c.mana:SetShown(held)

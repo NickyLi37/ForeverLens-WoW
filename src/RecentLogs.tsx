@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Radio, ScrollText } from 'lucide-react'
+import { ArrowRight, Check, Radio, RotateCcw, ScrollText, TriangleAlert } from 'lucide-react'
 import type { LogFile, LogRow, quietLog } from './feed.ts'
 
 const two = (n: number) => String(n).padStart(2, '0')
@@ -13,6 +13,30 @@ export function logSize(bytes: number) {
   const mb = bytes / 1048576
   if (mb >= 1000) return (mb / 1024).toFixed(1) + ' GB'
   return mb >= 1 ? Math.round(mb) + ' MB' : Math.ceil(bytes / 1024) + ' KB'
+}
+
+/** Stands above the numbers of an evening when these logs of it could not be read. */
+export function LostLogs({ logs, again, en }: {
+  logs: LogFile[]
+  /** Missing where another try would not help. */
+  again?: () => void
+  en: boolean
+}) {
+  const times = logs.map(logTime).join(en ? ', ' : '、')
+  return (
+    <p className="night-rest night-lost" role="status">
+      <TriangleAlert />
+      {en
+        ? `The log${logs.length > 1 ? 's' : ''} from ${times} cannot be read, so these numbers are incomplete`
+        : times + ' 的日志读不了，数字不全'}
+      {again && (
+        <button className="more" onClick={again}>
+          <RotateCcw />
+          {en ? 'Read again' : '再读一次'}
+        </button>
+      )}
+    </p>
+  )
 }
 
 /** The newest logs of the chosen folder. A click reads one, or shows one that is read. */
@@ -89,7 +113,7 @@ export function RecentLogs({
       <div className="home-log-list">
         {rows.map((r) => (
           <button
-            className="home-log"
+            className="home-log fl-pick"
             key={r.file}
             data-log={r.file}
             data-state={r.state}

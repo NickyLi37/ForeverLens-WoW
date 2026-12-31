@@ -18,9 +18,27 @@ const heldDelay = 20000
 // game clients, only a much longer rest ends the first.
 const restDelay = 10000
 const rivalDelay = 180000
-type Candidate = { file: string; mtime: number; size: number; identity: string }
-/** A log in the folder: when it was first there, when it last grew, and what of it is history. */
-type Entry = Candidate & { since: number; grown: number; history: number }
+// The game writes lines of this moment. A log that turns up or grows with older ones is being copied
+// here. In a raid two lines are hardly ever further apart than this.
+const copyDelay = 120000
+// As long as the pause that ends an evening in the daily summary.
+const pause = 4 * 3600000
+const day = 24 * 3600000
+type Candidate = {
+  file: string
+  mtime: number
+  size: number
+  identity: string
+  /** When the game began it, on the clock of this computer. */
+  started: number
+}
+/** What the page has to know of a log to tell whether it is read. */
+export type LogFile = { file: string; size: number; changed: number }
+/**
+ * A log in the folder: when it was first there, when the game last wrote it, what of it is history,
+ * and whether somebody is copying it here.
+ */
+type Entry = Candidate & { since: number; grown: number; history: number; copying: boolean }
 export type LogState =
   | 'waiting'
   | 'reading'
@@ -46,6 +64,8 @@ export type WatchInfo = {
   changed: number
   /** Another log that is being written at the same time. */
   other?: string
+  /** This log and the others of the same evening, once this one is read to its end. */
+  evening?: LogFile[]
 }
 export type Update = { file: string; book: Parsed; fresh: string[]; reset: boolean }
 export type Cycle = { info: WatchInfo; updates: Update[]; again: boolean }
@@ -59,16 +79,20 @@ const placeholder = (state: LogState): WatchInfo => ({
   changed: 0,
 })
 
-// WoW names logs MMDDYY_HHMMSS. Coarse modification times can tie when a
-// session rolls over at midnight. A plain string sort reverses New Year.
-function compareLog(a: Candidate, b: Candidate) {
-  if (a.mtime !== b.mtime) return a.mtime - b.mtime
-  const timestamp = (name: string) => {
-    const match = /-(\d{4})(\d{2})_(\d{6})/.exec(name)
-    return match ? match[2] + match[1] + match[3] : ''
-  }
-  return timestamp(a.file).localeCompare(timestamp(b.file)) || a.file.localeCompare(b.file)
+/** The time in the name of a log, MMDDYY_HHMMSS, as wall time like the times in it. */
+function named(file: string) {
+  const [, month, date, year, hour, minute, second] =
+    /-(\d\d)(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d)\./.exec(file)?.map(Number) ?? []
+  return month ? Date.UTC(2000 + year, month - 1, date, hour, minute, second) : undefined
 }
+const wall = (time: number) => time - new Date(time).getTimezoneOffset() * 60000
+/** Only a log without a time in its name has to go by its date. */
+const begun = (file: string, mtime: number) => named(file) ?? wall(mtime)
+
+// The newest log is the one that was begun last. Its date on the disk decides only between two
+// that began in the same second: a copy or a backup gives an old log the date of today.
+const compareLog = (a: Candidate, b: Candidate) =>
+  a.started - b.started || a.mtime - b.mtime || a.file.localeCompare(b.file)
 
 async function listLogs(dir: string): Promise<Candidate[]> {
   const entries = await readdir(dir, { withFileTypes: true })
@@ -88,6 +112,7 @@ async function listLogs(dir: string): Promise<Candidate[]> {
             mtime: s.mtimeMs,
             size: s.size,
             identity: s.dev + ':' + s.ino + ':' + s.birthtimeMs,
+            started: begun(file, s.mtimeMs),
           }
         } catch (e) {
           if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
@@ -124,6 +149,7 @@ async function openLog(dir: string, file: string) {
       size: stat.size,
       mtime: stat.mtimeMs,
       identity: stat.dev + ':' + stat.ino + ':' + stat.birthtimeMs,
+      started: begun(file, stat.mtimeMs),
     }
     return { handle, source }
   } catch (e) {
@@ -136,6 +162,81 @@ async function slice(file: FileHandle, start: number, n: number) {
   const buffer = Buffer.allocUnsafe(n)
   const { bytesRead } = await file.read(buffer, 0, n, start)
   return buffer.subarray(0, bytesRead)
+}
+
+// Behind the milliseconds stands how many hours the clock of the game is ahead of UTC.
+const clock =
+  /^\uFEFF?(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d\d):(\d\d)\.(?:\d{3}([+-]?[\d.]+)\s)?/
+function clockOf(line: string) {
+  const [, month, date, year, hour, minute, second] = clock.exec(line)?.map(Number) ?? []
+  return month ? Date.UTC(year, month - 1, date, hour, minute, second) : undefined
+}
+/**
+ * From when to when a log goes, by its name and its last line. Copying it changes neither. The end
+ * of one that cannot be opened now stays unknown.
+ */
+async function extent(dir: string, log: Candidate) {
+  let from = named(log.file)
+  let last: string | undefined
+  try {
+    const { handle, source } = await openLog(dir, log.file)
+    try {
+      from ??= clockOf((await slice(handle, 0, 64)).toString('utf8'))
+      // The last line may be cut off, and a crash can leave zeros after it.
+      for (const size of [0x10000, 0x200000]) {
+        const at = Math.max(0, source.size - size)
+        const lines = (await slice(handle, at, source.size - at)).toString('latin1').split('\n')
+        last = lines.reverse().find((line) => clockOf(line) !== undefined) ?? ''
+        if (last || !at) break
+      }
+    } finally {
+      await handle.close()
+    }
+  } catch {
+    // What cannot be opened now still has its name.
+  }
+  from ??= clockOf(last ?? '')
+  if (from === undefined) return
+  const to = last === undefined ? undefined : Math.max(from, clockOf(last) ?? from)
+  const zone = Number(clock.exec(last ?? '')?.[7])
+  return { log, from, to, zone }
+}
+/** Whether a log begins or ends just now. */
+async function isNow(dir: string, log: Candidate, now: number, edge: 'from' | 'to') {
+  const span = await extent(dir, log)
+  const time = span?.[edge]
+  if (!span || time === undefined) return false
+  // The game may know of a change of the time zone that this program has not heard of.
+  const clocks = [wall(now), now + span.zone * 3600000]
+  return clocks.some((clock) => Math.abs(clock - time) < copyDelay)
+}
+/**
+ * The logs of one evening, in their order. The game begins a file with every start, so an evening
+ * can fill several. As in the daily summary, a pause of more than four hours ends it.
+ */
+async function eveningOf(dir: string, logs: Candidate[], file: string): Promise<LogFile[]> {
+  const sorted = [...logs].sort(compareLog)
+  const own = sorted.find((log) => log.file === file)
+  if (!own) return []
+  const since = sorted.findIndex((log) => log.started >= own.started - 2 * day)
+  // A game that is left running for days writes one log all that time.
+  const near = sorted.slice(Math.max(0, since - 3)).filter((log) => log.started <= own.started + 2 * day)
+  const spans = (await Promise.all(near.map((log) => extent(dir, log)))).filter((span) => !!span)
+  let group: typeof spans = []
+  let end = -Infinity
+  for (const span of spans.sort((a, b) => a.from - b.from)) {
+    if (span.from - end > pause) {
+      if (group.some(({ log }) => log === own)) break
+      group = []
+    }
+    group.push(span)
+    // What cannot be opened ended when it was last written. A copy moves that date, so it counts for
+    // no more than a long evening.
+    end = Math.max(end, span.from, span.to ?? Math.min(wall(span.log.mtime), span.from + pause))
+  }
+  return group.some(({ log }) => log === own)
+    ? group.map(({ log }) => ({ file: log.file, size: log.size, changed: log.mtime }))
+    : []
 }
 
 class Stream {
@@ -300,6 +401,7 @@ export class LogFollower {
   /** Logs that were followed before, at the place they were left. None is read twice. */
   private left = new Map<string, Stream>()
   private wanted = ''
+  private evening: { of?: Stream; logs: LogFile[] } = { logs: [] }
   constructor(dir: string, chunk = MAX_CHUNK) {
     this.dir = dir
     this.chunk = Math.max(1, Math.min(MAX_CHUNK, chunk))
@@ -308,37 +410,61 @@ export class LogFollower {
   follow(file: string) {
     this.wanted = file
   }
+  /** Whether a log that is new or has grown is only being copied here. */
+  private async isCopy(log: Candidate, old: Entry | undefined, now: number) {
+    // The followed one can be a copy if the folder held no other. A line of now ends that.
+    if (this.follows(log)) return (!old?.size || old.copying) && !(await isNow(this.dir, log, now, 'to'))
+    // The game begins a log now, and later its last line is of now. A copy goes on until its first
+    // pause, even if its last lines are of now too.
+    return !!old?.copying || !(await isNow(this.dir, log, now, old?.size ? 'to' : 'from'))
+  }
   private async scan(now: number) {
-    const before = this.logs
-    this.logs = new Map(
-      (await listLogs(this.dir)).map((log) => {
-        const old = before.get(log.file)
-        // A date alone says nothing. A copy or a backup can touch a log that is long over.
-        const rests = old?.identity === log.identity && old.size === log.size
-        return [log.file, {
-          ...log,
-          since: old?.since ?? now,
-          grown: rests ? old.grown : now,
-          // What was there before the first look is no news.
-          history: old?.history ?? (this.scanned ? 0 : log.size),
-        }]
-      }),
-    )
+    const logs = new Map<string, Entry>()
+    for (const log of await listLogs(this.dir)) {
+      const old = this.logs.get(log.file)
+      // A date alone says nothing. A copy or a backup can touch a log that is long over, and on a
+      // Mac that gives it another identity too.
+      const rests = old?.size === log.size
+      const copied = this.scanned && !rests && (await this.isCopy(log, old, now))
+      logs.set(log.file, {
+        ...log,
+        since: old?.since ?? now,
+        grown: rests ? old.grown : copied ? (old?.grown ?? -Infinity) : now,
+        // What was there before the first look is no news, and neither is a copy.
+        history: copied || !this.scanned ? log.size : (old?.history ?? 0),
+        // An empty file does not say yet what it is.
+        copying: rests ? old.copying && this.follows(log) : copied && log.size > 0,
+      })
+    }
+    this.logs = logs
     this.scanned = true
   }
   private get own() {
     return this.stream && this.logs.get(this.stream.source.file)
   }
+  private follows(log: Candidate) {
+    return log.file === this.stream?.source.file
+  }
   private choose(now: number): Entry | undefined {
     const { own, seen } = this
-    let best: Entry | undefined
-    for (const log of this.logs.values()) if (!best || compareLog(log, best) > 0) best = log
     const picked = this.logs.get(this.wanted)
     this.wanted = ''
     if (picked) return picked === own ? own : { ...picked, history: picked.size }
-    // Once the log being followed is gone, an older one does not take its place.
-    if (!own) return best && seen && compareLog(best, seen) < 0 ? undefined : best
-    if (!best || best === own || this.stream!.failed) return best
+    const logs = [...this.logs.values()]
+    if (!own) {
+      const newest = logs.sort(compareLog).at(-1)
+      // Once the log being followed is gone, an older one does not take its place.
+      return newest && seen && compareLog(newest, seen) < 0 ? undefined : newest
+    }
+    // What was begun later goes on from here, and so does an older one that the game still writes.
+    // One that was only copied here waits for a click.
+    const best = logs
+      .filter((log) => log !== own && log.grown >= log.since)
+      .filter((log) => compareLog(log, own) > 0 || log.grown > log.since)
+      .sort((a, b) => a.grown - b.grown || compareLog(a, b))
+      .at(-1)
+    if (!best) return own
+    if (this.stream!.failed) return best
     if (rivals(own, best))
       return best.grown - own.grown < rivalDelay ? own : { ...best, history: best.size }
     return best.grown < own.grown || now - own.grown < restDelay ? own : best
@@ -387,6 +513,7 @@ export class LogFollower {
       const candidate = opened.source
       const { file } = candidate
       const same = active?.source.file === file
+      const copying = !!this.logs.get(file)?.copying
       const before = same ? active : this.left.get(file)
       this.left.delete(file)
       if (!same) emit(this.leave(now))
@@ -398,9 +525,9 @@ export class LogFollower {
       if (before && !rewritten && (await before.matches(handle, candidate))) {
         this.stream = before
         // What was written while another log was followed is no news.
-        if (!same) before.coldEnd = candidate.size
+        if (!same || copying) before.coldEnd = candidate.size
       } else {
-        const old = rewritten ? candidate.size : same ? 0 : history
+        const old = rewritten || copying ? candidate.size : same ? 0 : history
         this.stream = new Stream(candidate, old, !!before)
         // A metadata flush can occur inside the short END settling window.
         // Preserve only unannounced IDs from this file, never all history.
@@ -413,7 +540,11 @@ export class LogFollower {
         await stream.feed(handle, candidate, now, this.chunk)
       emit(stream.take(now))
       const other = this.other(now)
-      const info = { ...stream.status(now), ...(other && { other }) }
+      const status = stream.status(now)
+      if (status.state !== 'reading' && this.evening.of !== stream)
+        this.evening = { of: stream, logs: await eveningOf(this.dir, [...this.logs.values()], file) }
+      const evening = this.evening.of === stream && this.evening.logs
+      const info = { ...status, ...(other && { other }), ...(evening && { evening }) }
       return { info, updates, again: info.state === 'reading' }
     } catch (e) {
       let state: LogState = (e as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'missing' : 'blocked'
@@ -446,7 +577,8 @@ export async function* readLog(dir: string, file: string, chunk = MAX_CHUNK): As
       // A file that was cut short meanwhile ends where its bytes end.
       if (!again) stream.source.size = stream.pos
       const update = stream.take(0, !again)
-      yield { info: stream.status(0), updates: update ? [update] : [], again }
+      const evening = again ? undefined : await eveningOf(dir, await listLogs(dir), file)
+      yield { info: { ...stream.status(0), evening }, updates: update ? [update] : [], again }
     }
   } catch (e) {
     const state = (e as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'missing' : 'blocked'

@@ -97,6 +97,7 @@ import { floorFrame, mapOptions } from './maps.ts'
 import { language, localName } from './locale.ts'
 import type { FloorLayer } from './terrain.ts'
 import { classIcon, bossIcon, raidTheme, spellIcon } from './art.ts'
+import { Named, recorderNote } from './Person.tsx'
 import { strays, type Fight, type Actor, type Metric } from './model.ts'
 import type { Seek } from './watch.ts'
 
@@ -628,6 +629,7 @@ export function Battle({
                   {r.team.map((a) => (
                     <option key={a.id} value={a.id}>
                       {r.name(a.id)}
+                      {recorderNote(r, a.id)}
                     </option>
                   ))}
                 </optgroup>
@@ -637,7 +639,7 @@ export function Battle({
           )}
           <div className="tools">
             <button
-              className={trails && bounds ? 'on' : ''}
+              className="fl-pick"
               aria-label="移动轨迹"
               aria-pressed={trails && !!bounds}
               disabled={!bounds}
@@ -648,7 +650,7 @@ export function Battle({
               轨迹
             </button>
             <button
-              className={names && bounds ? 'on' : ''}
+              className="fl-pick"
               aria-label="角色名称"
               aria-pressed={names && !!bounds}
               disabled={!bounds}
@@ -659,7 +661,7 @@ export function Battle({
               姓名
             </button>
             <button
-              className={adds && bounds ? 'on' : ''}
+              className="fl-pick"
               aria-label="显示小怪"
               aria-pressed={adds && !!bounds}
               disabled={!bounds}
@@ -673,7 +675,7 @@ export function Battle({
               小怪
             </button>
             <button
-              className={spread && bounds ? 'on' : ''}
+              className="fl-pick"
               aria-pressed={!!spread && !!bounds}
               disabled={!bounds}
               aria-label={(english ? 'Spread' : '散开') + (spread ? ' ' + yd(spread, english) : '')}
@@ -690,7 +692,7 @@ export function Battle({
             </button>
             {whole && (
               <button
-                className={'tool' + (tool === 'measure' ? ' on' : '')}
+                className="tool fl-pick"
                 aria-pressed={tool === 'measure'}
                 aria-label={english ? 'Measure' : '测距'}
                 title={
@@ -707,7 +709,7 @@ export function Battle({
             )}
             {whole && (
               <button
-                className={'tool' + (tool === 'ring' ? ' on' : '')}
+                className="tool fl-pick"
                 aria-pressed={tool === 'ring'}
                 aria-label={english ? 'Range ring' : '范围圈'}
                 title={
@@ -726,7 +728,7 @@ export function Battle({
               <button
                 title={'场地标记 ' + (currentMarks || '当前未放置')}
                 aria-label="场地标记"
-                className={marksVisible ? 'on' : ''}
+                className="fl-pick"
                 aria-pressed={marksVisible}
                 onClick={() => displayMarks(!marksVisible)}
               >
@@ -758,7 +760,7 @@ export function Battle({
                 {presets.map((n) => (
                   <button
                     key={n}
-                    className={radius === n ? 'on' : ''}
+                    className="fl-pick"
                     aria-pressed={radius === n}
                     title={yd(n, english)}
                     onClick={() => size(n)}
@@ -806,7 +808,7 @@ export function Battle({
                   <button
                     key={i}
                     data-raw="1"
-                    className={i === picked ? 'on' : ''}
+                    className="fl-pick"
                     aria-pressed={i === picked}
                     onClick={() => size(p.radius, p.card)}
                   >
@@ -1013,6 +1015,7 @@ export function Battle({
                         (status === '···' ? '采样已过期' : status) +
                         ' · 点击跟随'
                       }
+                      className="fl-pick"
                       aria-pressed={!fixed && camera === a.id}
                       style={{ color: bossTint(i) }}
                       onClick={() => reset(!fixed && camera === a.id ? 'auto' : a.id)}
@@ -1109,6 +1112,7 @@ export function Battle({
                 </span>
               )}
               <button
+                className="fl-pick"
                 aria-pressed={precise}
                 title={
                   english
@@ -1332,13 +1336,12 @@ export function Stats({
           <ChevronDown />
         </label>
       </div>
-      <div {...statsNav} className="tabs" role="group" aria-label="团队数据">
+      <div {...statsNav} className="tabs fl-switch" role="group" aria-label="团队数据">
         {metrics.map((m) => (
           <button
             key={m}
             aria-pressed={metric === m}
             onClick={() => setMetric(m)}
-            className={metric === m ? 'active' : ''}
           >
             {labels[m]}
           </button>
@@ -1364,7 +1367,9 @@ export function Stats({
               title={r.name(a.id) + ' · ' + (language() ? 'View abilities and targets' : '查看成员技能和目标')}
             >
               <Badge a={a} />
-              <strong style={{ color: nameColor(a) }}>{r.name(a.id)}</strong>
+              <Named r={r} id={a.id}>
+                <strong style={{ color: nameColor(a) }}>{r.name(a.id)}</strong>
+              </Named>
               <b>{fmt(v)}</b>
               <span>{per(v)}</span>
               <ChevronRight size={15} />

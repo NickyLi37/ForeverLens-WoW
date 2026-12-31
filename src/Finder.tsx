@@ -9,6 +9,7 @@ import {
   ArrowRight,
   Download,
   Play,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ListFilter,
@@ -28,7 +29,8 @@ import {
   shieldNote,
 } from './analysis.ts'
 import { downloadCsv } from './csv.ts'
-import { eventName, eventTable, findEvents, manaAliases, manaAsEvents, near, receivedMana, relatedManaEvent, type Query } from './finder.ts'
+import { eventName, eventTable, findEvents, manaAliases, manaAsEvents, moreConditions, near, receivedMana, relatedManaEvent, type Query } from './finder.ts'
+import { recorderNote } from './Person.tsx'
 import { stepTo } from './stepTo.ts'
 import { watchDeath } from './watch.ts'
 const shortcuts: Record<string, string> = {
@@ -42,6 +44,8 @@ const shortcuts: Record<string, string> = {
   mana: '回蓝明细',
   out: '团队输出',
 }
+// Whoever works with the fields wants them there the next time as well.
+let fields = false
 export function Finder({
   f,
   r,
@@ -56,7 +60,8 @@ export function Finder({
   const names = useKeepNames(hidden)
   const [page, turn] = useState(0),
     [by, order] = useState('time'),
-    [picked, pick] = useState<LogEvent>()
+    [picked, pick] = useState<LogEvent>(),
+    [wide, widen] = useState(fields)
   const update = (p: Query, reset = false) => {
     setQuery(reset ? p : { ...query, ...p })
     turn(0)
@@ -96,6 +101,7 @@ export function Finder({
         {actors.map((a, i) => (
           <option value={a.id} key={a.id}>
             {r.name(a.id)}
+            {recorderNote(r, a.id)}
             {a.kind === 'boss'
               ? ' · 首领'
               : a.kind === 'enemy'
@@ -123,6 +129,7 @@ export function Finder({
       />
     </label>
   )
+  const more = moreConditions(query, shortcuts)
   const active = Object.values(query).some((x) => x !== '' && x != null && x !== 'all')
   const nearby = event ? near(f, event) : []
   const eventText = (e: LogEvent) => r.origin(e) + ' → ' + r.name(e.dst)
@@ -155,10 +162,10 @@ export function Finder({
             问助手
           </button>}
         </div>
-        <div className="qchips">
+        <div className="qchips fl-filter">
           {query.credit && (
             <button
-              className="selected"
+              aria-pressed
               title="清除归属成员限制"
               onClick={() => update({ credit: undefined })}
             >
@@ -168,7 +175,6 @@ export function Finder({
           {Object.entries(shortcuts).map(([key, label]) => (
             <button
               aria-pressed={(query.kind || 'all') === key}
-              className={(query.kind || 'all') === key ? 'selected' : ''}
               key={key}
               onClick={() => update({ kind: key })}
             >
@@ -185,8 +191,18 @@ export function Finder({
           >
             {clock(t)} ±5 秒
           </button>
+          <button
+            className="more-conditions"
+            aria-expanded={wide}
+            aria-controls="conditions"
+            onClick={() => widen((fields = !wide))}
+          >
+            {en ? 'More filters' : '更多条件'}
+            {more > 0 && <b>{more}</b>}
+            <ChevronDown />
+          </button>
         </div>
-        <div className="conditions">
+        <div className="conditions" id="conditions" hidden={!wide}>
           {who('who', '关联单位')}
           {who('src', '来源')}
           {who('dst', '目标')}
@@ -232,15 +248,16 @@ export function Finder({
             {totals && <strong>{en ? 'Effective mana ' : '有效回蓝 '}{fmt(totals.amount)}
               {en ? ' · Overflow ' : ' · 溢出 '}{fmt(totals.waste)}</strong>}
             {f.mana && (beneficiary || query.kind === 'buff') && (
-              <button className="more" onClick={() => update(receivedMana(beneficiary), true)}
+              <button className="fl-link" onClick={() => update(receivedMana(beneficiary), true)}
                 title={en ? 'Clear other filters and include all sources' : '清空其他筛选条件，汇总该成员全部回蓝（含队友与图腾提供）'}>
                 {beneficiary
                   ? <>{en ? 'All gains for ' : '查看全部回蓝 · '}<span data-raw="name">{r.name(beneficiary)}</span></>
                   : en ? 'All mana gains' : '查看全部回蓝'}
               </button>
             )}
-            <button className="more" onClick={() => mana(beneficiary)}>
+            <button className="fl-link" onClick={() => mana(beneficiary)}>
               {en ? 'Mana analysis' : '回蓝分析'}
+              <ChevronRight />
             </button>
           </div>
         )}
@@ -292,7 +309,7 @@ export function Finder({
                 b = r.actors.get(e.dst)
               return (
                 <button
-                  className={'frow ' + (event === e ? 'chosen' : '')}
+                  className="frow fl-row"
                   aria-pressed={event === e}
                   key={i}
                   onClick={() => pick(e)}
@@ -318,7 +335,7 @@ export function Finder({
                   ? '开始时间晚于结束时间'
                   : '没有符合这些条件的事件'}
                 {active && (
-                  <button className="more" onClick={() => update({}, true)}>
+                  <button className="fl-link" onClick={() => update({}, true)}>
                     清空筛选
                   </button>
                 )}
@@ -368,7 +385,7 @@ export function Finder({
                     <div className="grow" />
                     <button
                       title="在系统浏览器打开 Wowhead 无限版技能资料"
-                      className="more"
+                      className="fl-link"
                       onClick={() => window.lens?.reference('spell=' + event.spellId)}
                     >
                       Wowhead ↗
@@ -416,7 +433,7 @@ export function Finder({
                 key={event.t}
                 ref={(el) => {
                   if (el) {
-                    const active = el.querySelector<HTMLElement>('.current')
+                    const active = el.querySelector<HTMLElement>('[aria-current]')
                     if (active) el.scrollTop = active.offsetTop - el.clientHeight / 2
                   }
                 }}
@@ -424,7 +441,8 @@ export function Finder({
                 {nearby.map((e, i) => (
                   <button
                     key={i}
-                    className={e === event ? 'current' : ''}
+                    className="fl-row"
+                    aria-current={e === event || undefined}
                     onClick={() => play(e)}
                     title={describe(e, r, eventName(e, r))}
                   >

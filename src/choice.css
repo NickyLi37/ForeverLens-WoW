@@ -1,0 +1,229 @@
+/* What is chosen, links, the time below a chart and the label of the recorder: the parts every
+   page shares. A player learns them once, so no other sheet gives a chosen item a look of its own.
+   docs/DESIGN.md (选中) says which of them to use when, and tests/design.test.mjs holds the other
+   sheets to it. This sheet comes last, so that it wins over the older ones. */
+
+/* 切换: a few views of the same thing. The chosen one is a step lighter and bold. */
+.fl-switch {
+  --faint: var(--muted);
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  gap: var(--space-1);
+  height: var(--control-md);
+  padding: var(--space-1);
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.fl-switch > button {
+  flex: 1 0 auto;
+  height: auto;
+  min-width: 24px;
+  padding: 0 var(--space-5);
+  font-size: var(--type-12);
+  font-weight: 400;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-xs);
+}
+.fl-switch > button svg {
+  width: 14px;
+  height: 14px;
+}
+.fl-switch > button:hover:enabled {
+  color: var(--text);
+}
+.fl-switch > :is([aria-pressed='true'], [aria-selected='true']) {
+  font-weight: var(--strong);
+  color: var(--text);
+  background: var(--raised);
+}
+
+/* 筛选: what the figures below are limited to. Light violet. Each is a chip of its own, and more
+   than one of them can be chosen. */
+.fl-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.fl-filter > button,
+button.fl-filter {
+  flex: none;
+  gap: var(--space-3);
+  height: var(--control-md);
+  max-width: 100%;
+  padding: 0 11px;
+  font-size: var(--type-12);
+  font-weight: 400;
+  color: var(--secondary);
+  background: none;
+  border: 0;
+  border-radius: calc(var(--control-md) / 2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.fl-filter > button svg,
+button.fl-filter svg {
+  width: 14px;
+  height: 14px;
+}
+.fl-filter > button:hover:enabled:not([aria-pressed='true']),
+button.fl-filter:hover:enabled:not([aria-pressed='true']) {
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--control-edge);
+}
+/* `fl-pick` gives only the look, to a tile that has a shape of its own. Its class stands there
+   twice so that the hover of a page does not win over it. */
+.fl-filter > [aria-pressed='true'],
+.fl-filter[aria-pressed='true'],
+.fl-pick.fl-pick:is([aria-pressed='true'], [aria-expanded='true'], [aria-current]:not([aria-current='false'])) {
+  --faint: var(--muted);
+  color: var(--text);
+  background: var(--pick);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* 列表的一行: what is beside or below it belongs to this row. Light violet, and a line on the left.
+   The class stands there more than once so that the hover of a page does not win over it. */
+.fl-row.fl-row.fl-row:is([aria-pressed='true'], [aria-selected='true'], [data-on], [aria-current]:not([aria-current='false'])) {
+  --faint: var(--muted);
+  color: var(--text);
+  background: var(--pick);
+}
+.fl-row.fl-row.fl-row:not(tr):is([aria-pressed='true'], [aria-selected='true'], [data-on], [aria-current]:not([aria-current='false'])),
+tr.fl-row.fl-row.fl-row:is([aria-pressed='true'], [aria-selected='true'], [data-on], [aria-current]:not([aria-current='false'])) > :first-child {
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+/* 放不下的一行: buttons of any of these kinds that move sideways where they have no room. An end
+   with more behind it fades out beside an arrow. `data-more` comes from NavStrip.tsx. */
+.fl-strip {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.fl-strip > div {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scroll-padding-inline: 40px;
+  scrollbar-width: none;
+}
+.fl-strip > div > button {
+  outline-offset: -2px;
+}
+.fl-strip > [data-more~='start'] {
+  --start: 1;
+}
+.fl-strip > [data-more~='end'] {
+  --end: 1;
+}
+.fl-strip > [data-more]:not([data-more='']) {
+  mask-image: linear-gradient(
+    90deg,
+    transparent calc(20px * var(--start, 0)),
+    black calc(40px * var(--start, 0)),
+    black calc(100% - 40px * var(--end, 0)),
+    transparent calc(100% - 20px * var(--end, 0))
+  );
+}
+.fl-strip > button {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: none;
+  width: 24px;
+  color: var(--secondary);
+}
+.fl-strip > button:last-child {
+  inset: 0 0 0 auto;
+}
+.fl-strip > button:hover {
+  color: var(--text);
+}
+.fl-strip > [data-more~='start'] + button,
+.fl-strip > [data-more~='end'] ~ button:last-child {
+  display: inline-flex;
+}
+
+/* 页签: another page about the same fight. Violet, with a line below. */
+.fl-tabs > button {
+  position: relative;
+}
+.fl-tabs > :is([aria-selected='true'], [aria-pressed='true'], [aria-current]:not([aria-current='false'])) {
+  color: var(--accent);
+}
+.fl-tabs > :is([aria-selected='true'], [aria-pressed='true'], [aria-current]:not([aria-current='false']))::after {
+  content: '';
+  position: absolute;
+  inset: auto var(--space-5) 0;
+  height: 2px;
+  background: var(--accent);
+}
+
+/* 链接: leads to another page or to the replay. The arrow says so as well. Gold is for figures. */
+.fl-link {
+  flex: none;
+  gap: var(--space-2);
+  min-height: 24px;
+  color: var(--accent);
+}
+.fl-link:hover:enabled {
+  color: var(--accent-hover);
+}
+.fl-link svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 标签: one noun behind a name. Nobody can click it. Grey, unless a page gives it an `--ink`. Its
+   tint lies on the card: with the violet of a chosen row below it the word would be too pale. */
+.fl-tag,
+.fl-recorder {
+  --ink: var(--muted);
+  flex: none;
+  width: fit-content;
+  padding: 0 var(--space-3);
+  font-size: var(--type-11);
+  font-style: normal;
+  font-weight: var(--heavy);
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 16%, var(--panel));
+  border-radius: var(--radius-xs);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 38%, transparent);
+}
+/* 记录者: whoever wrote the log, in every list of members. */
+.fl-recorder {
+  --ink: var(--power);
+}
+
+/* A name keeps its line. The label goes below it where both do not fit side by side. */
+.fl-named {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px var(--space-3);
+  min-width: 0;
+}
+
+/* The time below a chart of a whole fight. TimeScale.tsx leaves out what does not fit. */
+.fl-scale {
+  position: relative;
+  height: 14px;
+  font-size: var(--type-10);
+  line-height: 14px;
+  color: var(--faint);
+}
+.fl-scale > time {
+  position: absolute;
+  translate: -50% 0;
+}
+.fl-scale > time:first-child {
+  translate: 0;
+}
+.fl-scale > time:last-child {
+  translate: -100% 0;
+}

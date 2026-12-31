@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { encounterPulls, exportRoster, roster } from '../src/analysis.ts'
+import { exportRoster, roster } from '../src/analysis.ts'
+import { attemptsTonight } from '../src/night.ts'
 import { spiritTransfer } from '../src/addonTransfer.ts'
+import type { Fight } from '../src/model.ts'
 import { nameless } from '../src/nameless.ts'
 import { parseLog } from '../src/parser.ts'
 import { spiritReport } from '../src/wildSpirits.ts'
@@ -89,9 +91,16 @@ test('a nameless offline report keeps the same spirits, hits and targets', () =>
 test('attempt links are local to this encounter, difficulty and raid session', () => {
   const different = [
     { ...f, id: 'tomorrow', started: '2026-12-02T00:00:00' },
-    { ...f, id: 'other', encounter: 2 },
+    { ...f, id: 'other', encounter: 3341, name: '月蚀女祭司' },
     { ...f, id: 'hard', difficulty: 244 },
   ]
-  assert.deepEqual(encounterPulls([...different, ...fights].reverse(), f), fights)
-  assert.deepEqual(encounterPulls(different, f), [f])
+  const tonight = (all: Fight[]) => attemptsTonight(f, all, new Map())
+  assert.deepEqual(tonight([...different, ...fights].reverse()).map((a) => a.fight), fights)
+  assert.deepEqual(tonight([...different, f]).map((a) => a.fight), [f])
+  // The numbers are those of the daily summary: a pull that was reset at once has none.
+  const reset = { ...f, id: 'reset', started: fights[0].started, duration: 2, events: [] }
+  assert.deepEqual(
+    tonight([reset, ...different.slice(0, 2), ...fights]).map((a) => [a.number, a.fight]),
+    fights.map((x, i) => [i + 1, x]),
+  )
 })

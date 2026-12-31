@@ -85,7 +85,10 @@ test('每条有专门建议的技能要么引用技能卡，要么在无卡清�
   // Every raid encounter the rules know is answered from the guide.
   assert.deepEqual(
     [...new Set(rows.filter((row) => row.card).map((row) => row.fight))].sort((a, b) => a - b),
-    [1084, 3339, 3340, 3341, 3344, 3345, 3346, 3349, 3487, 3490, 3491],
+    [
+      1084, 3337, 3339, 3340, 3341, 3344, 3345, 3346, 3349, 3483, 3484, 3485, 3487, 3489, 3490,
+      3491,
+    ],
   )
 })
 

@@ -31,7 +31,6 @@ import {
   metrics,
   results,
   fightName,
-  resultName,
   kinds,
   describe,
   shieldNote,
@@ -39,6 +38,8 @@ import {
 } from './analysis.ts'
 import { type Replay } from './Battle.tsx'
 import { progressNote, progressOf, progressText, type Progress } from './progress.ts'
+import { firstLoss } from './reviewRules.ts'
+import { isReset, outcomeName, readChoices, type Choices } from './counted.ts'
 import type { Book } from './storage.ts'
 
 export function Modal({
@@ -94,13 +95,16 @@ export function Modal({
   )
 }
 
+const kindOf = (f: Fight, choices?: Choices) => (isReset(f, choices) ? 'reset' : f.result)
 export function Result({ f }: { f: Fight }) {
+  // Red is for a pull that was lost, not for one that never began.
+  const kind = kindOf(f)
   const Icon =
-    f.result === 'kill' ? Check : f.result === 'wipe' ? X : f.result === 'pack' ? Swords : CircleOff
+    kind === 'kill' ? Check : kind === 'wipe' ? X : kind === 'pack' ? Swords : CircleOff
   return (
-    <span className={'result ' + f.result}>
+    <span className={'result ' + kind}>
       <Icon />
-      {resultName(f)}
+      {outcomeName(f)}
     </span>
   )
 }
@@ -158,16 +162,18 @@ export function Library({
   const searching = !!needle
   const terms = useMemo(() => searching ? all.map(fightKeywords) : null, [all, searching])
   const reached = useMemo(() => progressOf(all), [all])
-  const counts = { boss: 0, kill: 0, wipe: 0, partial: 0, pack: 0 }
+  const choices = readChoices()
+  const counts = { boss: 0, kill: 0, wipe: 0, reset: 0, partial: 0, pack: 0 }
   const found: Fight[] = []
   for (const [i, f] of all.entries()) {
     if (file && !logged.has(f)) continue
     if (zone && zone !== raidName(f)) continue
     if (terms && !terms[i].includes(needle)) continue
     // All result chips describe the same search, file and instance scope.
-    counts[f.result]++
-    if (f.result !== 'pack') counts.boss++
-    if (result === 'boss' ? f.result !== 'pack' : result === f.result) found.push(f)
+    const kind = kindOf(f, choices)
+    counts[kind]++
+    if (kind !== 'pack') counts.boss++
+    if (result === 'boss' ? kind !== 'pack' : result === kind) found.push(f)
   }
   const rowsKey = JSON.stringify([result, file, zone, query])
   const rowsNav = useNavStrip<HTMLDivElement>(rowsKey, true)
@@ -207,20 +213,19 @@ export function Library({
           ))}
         </select>
       </div>
-      <div {...resultNav} className="filters chips" role="group" aria-label="战斗列表">
-        {(Object.keys(counts) as (keyof typeof counts)[]).map((key) => (
-          <button
-            key={key}
-            aria-pressed={key === result}
-            className={key === result ? 'active' : ''}
-            onClick={() => choose(key)}
-          >
-            {key === 'boss' ? '全部首领' : results[key]} <small>{counts[key]}</small>
-          </button>
-        ))}
+      <div {...resultNav} className="filters chips fl-filter" role="group" aria-label="战斗列表">
+        {(Object.keys(counts) as (keyof typeof counts)[])
+          // Most logs have none, and then nobody has to wonder what it is.
+          .filter((key) => key !== 'reset' || counts.reset || result === 'reset')
+          .map((key) => (
+            <button key={key} aria-pressed={key === result} onClick={() => choose(key)}>
+              {key === 'boss' ? '全部首领' : key === 'reset' ? '疑似重置' : results[key]}{' '}
+              <small>{counts[key]}</small>
+            </button>
+          ))}
         <span className="grow" />
         {(file || zone || needle) && (
-          <button className="clear-library" onClick={reset}>
+          <button className="clear-library fl-link" onClick={reset}>
             清空筛选
           </button>
         )}
@@ -230,7 +235,7 @@ export function Library({
         {found.map((f) => (
           <button
             key={f.id}
-            className={'fightRow ' + (current.id === f.id ? 'selected' : '')}
+            className="fightRow fl-row"
             aria-current={current.id === f.id ? 'true' : undefined}
             onClick={() => pick(f.id)}
           >
@@ -280,7 +285,7 @@ function EventRow({ e, r, jump }: { e: LogEvent; r: Roster; jump: (t: number) =>
   )
 }
 export function Deaths({ r, f, seek, selected }: Replay & { selected?: LogEvent }) {
-  const [death, show] = useState(selected || r.deaths[0])
+  const [death, show] = useState(selected || firstLoss(f, r))
   if (!death) return <div className="empty">这场战斗没有记录到成员阵亡。</div>
   const hits = f.events.filter(
     (e) =>
@@ -291,9 +296,9 @@ export function Deaths({ r, f, seek, selected }: Replay & { selected?: LogEvent 
   )
   return (
     <>
-      <div className="filters chips">
+      <div className="filters chips fl-filter">
         {r.deaths.map((e, i) => (
-          <button className={e === death ? 'active' : ''} key={i} onClick={() => show(e)}>
+          <button aria-pressed={e === death} key={i} onClick={() => show(e)}>
             {clock(e.t, true)}　{r.name(e.dst)}
           </button>
         ))}
@@ -358,11 +363,13 @@ export function Member({
   return (
     <>
       <div className="filters chips">
-        {metrics.map((m) => (
-          <button key={m} className={metric === m ? 'active' : ''} onClick={() => set(m)}>
-            {labels[m]}
-          </button>
-        ))}
+        <div className="fl-switch" role="group">
+          {metrics.map((m) => (
+            <button key={m} aria-pressed={metric === m} onClick={() => set(m)}>
+              {labels[m]}
+            </button>
+          ))}
+        </div>
         <div className="grow" />
         <select aria-label="明细分组" value={+targets} onChange={(e) => group(!!+e.target.value)}>
           <option value={0}>按技能</option>
@@ -374,7 +381,7 @@ export function Member({
         {metric === 'heal' && <span>　·　另有护盾吸收 {fmt(absorbed)}</span>}
         {shield > 0 && <span>　·　{shieldNote(shield)}</span>}
         <div className="grow" />
-        <button className="more" onClick={() => events('', 'all')}>
+        <button className="more fl-link" onClick={() => events('', 'all')}>
           角色事件 <ChevronRight />
         </button>
       </div>

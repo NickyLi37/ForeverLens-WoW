@@ -12,7 +12,7 @@
 
 - 28 套第一阶段团本配装和两套团本前配装，各有联盟、部落选择。按外观栏位的物品编号去重后有 32 组。每组可选 18 种展示模型。
 - 头、肩、背、胸、手腕、手、腰、腿、脚和武器按装备栏里的目标物品组合。兑换装备显示交任务后的成品。项链、戒指和饰品保留在装备栏。圣契、神像和图腾没有独立武器模型。点远程武器查看手持效果，选择主副手或其他部位回到常规姿势。
-- 200 个涉及这些栏位的物品中，191 个有外观映射，9 个是圣契、神像和图腾。外观 744535 的天嚎肩甲只指定一侧，按表中指定的位置佩戴。
+- 202 个涉及这些栏位的物品中，193 个有外观映射，9 个是圣契、神像和图腾。外观 744535 的天嚎肩甲只指定一侧，按表中指定的位置佩戴。
 - 桌面端和离线网页提供两种待机动作。附魔粒子、玩家捏脸、幻化和隐藏头盔等个人选项不在预览范围内。长袍会遮住腿甲，头盔可能隐藏发型。部分装备的交叠、发光和握持姿势以游戏内显示为准。
 
 ## 数据与验证
@@ -32,6 +32,15 @@ npm run test:addon
 ```
 
 ## Updating the artwork
+
+The build stops when a gear list names a piece without a look. For armor textures, shoulders and weapons, add it from the client's own files.
+
+```sh
+node scripts/fitting-add.mjs ../fitting-files --fetch
+node --experimental-strip-types --test tests/fitting.test.mjs
+```
+
+[The script](../scripts/fitting-add.mjs) takes the closest look of the pack, exchanges the pieces and writes one more sheet of textures. Tables and files come from [wago.tools](https://wago.tools/apis/) by number, one each second. It stops at a helm, a cloak, gloves of another shape and pieces with one file for each race. Those need the whole bake below. [Guide data](RELEASE.md#guide-data) published without a new program bring no models: a changed list shows the class picture there until the next version.
 
 Only maintainers changing the catalog need this optional step. Use a scratch directory outside Git. The compiler expects Python 3 with NumPy, and the atlas tool uses the project's Playwright installation with Edge. Set `FOREVERLENS_BROWSER` to a different installed Chromium channel if needed. Review the game art and applicable terms before distribution. The source services can update individual resources independently of the DB2 build.
 

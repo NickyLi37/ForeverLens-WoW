@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { guideFor, type Phase, type PhaseTrigger } from '../src/guidebook.ts'
 import type { Actor, EventKind, Fight, LogEvent } from '../src/model.ts'
-import { fightPhases, phaseSpans, type PhaseSpan } from '../src/phases.ts'
+import { fightPhases, phaseRanges, phaseSpans, type PhaseSpan } from '../src/phases.ts'
 
 const fight = (over: Partial<Fight>): Fight => ({
   id: 'x',
@@ -317,4 +317,38 @@ test('攻略里的触发编号能在一场战斗里还原出循环', () => {
     [0, 58, 96],
     [1, 96, 100],
   ])
+})
+
+test('阶段按钮按先后排，反复出现的编号，首尾不重叠', () => {
+  const [, dark, , avatar] = guideFor(3490)!.phases!
+  const [night, end] = [dark, avatar].map((p) => [p.when!.cast!].flat()[0])
+  const shadow = unit([
+    [0, 100],
+    [40, 74],
+    [90, 49],
+  ])
+  const ranges = phaseRanges(
+    fight({
+      encounter: 3490,
+      name: '索尼娅·暗影之谷',
+      duration: 180,
+      actors: [shadow],
+      events: [cast(41.5, night), cast(91.5, night), cast(150, end)],
+    }),
+  )
+  assert.deepEqual(
+    ranges.map((p) => [p.name[0], p.from, p.to]),
+    [
+      ['开场到 75%', 0, 41.499],
+      ['天黑 1', 41.5, 66.499],
+      ['75% 以后 1', 66.5, 91.499],
+      ['天黑 2', 91.5, 116.499],
+      ['75% 以后 2', 116.5, 149.999],
+      ['复仇化身', 150, 180],
+    ],
+  )
+  assert.deepEqual([ranges[1].name[1], ranges[3].name[1]], ['Darkness 1', 'Darkness 2'])
+  // One phase only is the whole fight: no button for that.
+  assert.deepEqual(phaseRanges(fight({ encounter: 3490, actors: [shadow], duration: 30 })), [])
+  assert.deepEqual(phaseRanges(fight({ encounter: 987654321 })), [])
 })

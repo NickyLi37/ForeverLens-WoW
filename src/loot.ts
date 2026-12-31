@@ -148,30 +148,9 @@ export function bossLoot(encounter: number, locale: Locale = currentLocale()): L
     return p ? { ...loot, rate: percent(p) } : loot
   })
 }
-/** Sample sizes are encounter-wide. Opened corpses can omit earlier loot. */
-export function rateNote(encounter: number, en: boolean) {
-  if (key(encounter) === 3490) return en
-    ? 'Estimated per kill · Combat participants can open the Cache of the Wardens.'
-    : '每次击杀的估算掉率 · 参与战斗后可开启守望者的储物箱'
-  const boss = odds.bosses[key(encounter)]
-  if (boss?.uncertain) return en
-    ? 'Estimates · Conflicting or incomplete samples. Uncertain rates are omitted.'
-    : '估算掉率 · 部分物品的样本不足或分布不一致，暂不标注几率。'
-  if (!boss || (!boss.gear && !boss.recipe && !Object.values(boss.items ?? {}).some(Boolean))) return ''
-  if (boss.rolls === undefined) {
-    const hasToken = Object.values(lootData.sources[key(encounter)] ?? {}).includes('token')
-    return hasToken
-      ? (en
-          ? 'Estimated per kill · Tokens show the chance of at least one.'
-          : '每次击杀的估算掉率 · 凭证按至少掉一件计算')
-      : (en ? 'Estimated per kill' : '每次击杀的估算掉率')
-  }
-  const { rolls, opened = 0 } = boss
-  const small = rolls + opened < 15
-  return en
-    ? 'Estimates · ' + rolls + ' group rolls · ' + opened + ' loots' + (small ? ' · Small sample' : '')
-    : '估算掉率 · 掷骰 ' + rolls + ' 场 · 拾取 ' + opened + ' 次' + (small ? ' · 样本较少' : '')
-}
+/** What the percentages of a list say. Without a single one there is nothing to say. */
+export const rateNote = (items: LootItem[], en: boolean) =>
+  !items.some((item) => item.rate) ? '' : en ? 'Estimated per kill' : '每次击杀的估算掉率'
 /** The chance that a kill gives any of the shared recipes. */
 export function recipeRate(encounter: number) {
   const recipe = odds.bosses[key(encounter)]?.recipe

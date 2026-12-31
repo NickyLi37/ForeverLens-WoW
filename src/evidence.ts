@@ -5,7 +5,7 @@ import type { Fight, LogEvent } from './model.ts'
 import { findEvents, type Query } from './finder.ts'
 import { maskMentions } from './playerNames.ts'
 import { language, t, spellAlias, englishTerm } from './locale.ts'
-import { reviewFight, adviceText } from './reviewRules.ts'
+import { reviewFight, adviceText, tallyText } from './reviewRules.ts'
 import { supplyAnswer } from './supplyReport.ts'
 import { manaAnswer } from './manaAnswer.ts'
 import { deathPacket } from './playerStats.ts'
@@ -26,7 +26,7 @@ function wipeReport(f: Fight, r: Roster) {
     return en
       ? 'No recorded deaths.'
       : '没有阵亡记录。'
-  const { first, cluster, common } = cause
+  const { first, cluster, common, tally } = cause
   const lines = [
     clock(first.death.t, true) +
       ' · ' +
@@ -50,6 +50,10 @@ function wipeReport(f: Fight, r: Roster) {
       )
     }
   } else lines.push(en ? 'There was no clear cluster of deaths.' : '未出现集中减员。')
+  if (tally) {
+    const skill = spellName(tally.hits[0])
+    lines.push(tallyText(tally, en) + (en ? ' ' + skill + '.' : '「' + skill + '」。'))
+  }
   if (lead && lead.kind !== 'death' && lead.deaths.length) {
     lines.push(
       clock(lead.event.t, true) +

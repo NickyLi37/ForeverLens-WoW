@@ -331,12 +331,13 @@ export const fightBar = (active, fight = KILL) => card([
 const out = (label) => el('button', {
   display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: 12, color: C.muted,
 }, [label, icon('arrow-up-right', 12, 'faint')], 'type="button"')
-/** Under the page: the log, the events of this fight, the version and two ways out. */
+/** Under the page: the log, the events of this fight, the version and the ways out. */
 export const fightFooter = (events) => row({ gap: 16, minHeight: 24 }, [
   row({ gap: 6 }, [icon('hard-drive', 14, 'faint'), t('示例团本.txt', 12, 'muted')]),
   t(events + ' 条事件', 12, 'muted'),
   grow(),
   t('ForeverLens v1.5.3', 12, 'muted'),
-  out('打开发布页'),
+  out('NGA 主帖'),
+  out('GitHub 发布页'),
   out('反馈问题'),
 ])

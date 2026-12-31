@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { catalog } from '../src/catalog.ts'
+import { resetKey } from '../src/counted.ts'
 import { homeData, homeSearch, matchesHome } from '../src/homeData.ts'
 import type { Fight } from '../src/model.ts'
 import { parseLog } from '../src/parser.ts'
@@ -20,7 +21,8 @@ function fight(
     zone: '模拟区域',
     encounter,
     result,
-    duration: 10,
+    // Long enough to count, although nothing is in it.
+    duration: 60,
     difficulty: 1,
     size: 5,
     actors: [],
@@ -85,6 +87,21 @@ test('首领击杀优先直达，最近活动保留后续失败；进度和尝�
   assert.deepEqual([z.pulls, z.kills, z.packs, z.tried, z.wins], [3, 2, 1, 2, 1])
   assert.deepEqual(home.recent, [lost, alias, first])
   assert.deepEqual([home.pulls, home.kills, home.packs], [3, 2, 1])
+})
+
+test('疑似重置留在最近战斗里，不算进次数、进度和搜索，恢复计入后才算', () => {
+  const lost = fight(1, 3341, 'wipe')
+  const reset = fight(2, 3341, 'wipe', { duration: 1.2 })
+  const alone = fight(3, 3490, 'wipe', { duration: 0.8 })
+  const home = homeData([alone, reset, lost])
+  assert.deepEqual(home.recent, [alone, reset, lost])
+  assert.deepEqual([home.pulls, home.raids[1].pulls, home.raids[1].chosen, home.raids[1].latest], [1, 1, lost, lost])
+  // A boss that was only ever reset has not been tried yet.
+  assert.deepEqual([home.raids[0].pulls, home.raids[0].tried, home.raids[0].chosen], [0, 0, undefined])
+  assert.equal(homeSearch(home, '#3341')[0].chosen, lost)
+  assert.equal(homeSearch(home, '#3490')[0].chosen, undefined)
+  const counted = homeData([alone, reset, lost], new Map([[resetKey(reset), true]]))
+  assert.deepEqual([counted.pulls, counted.raids[1].pulls, counted.raids[1].latest], [2, 2, reset])
 })
 
 test('同一场延迟结算只计一次，时间相同但不同编号的尝试不能合并', () => {

@@ -136,6 +136,7 @@ export function WorkspaceRail({
     <div className="rail-entries">
       <button
         title={home}
+        className="fl-row"
         aria-current={active === 'home' ? 'page' : undefined}
         onClick={action(() => navigate('home'))}
       >
@@ -257,7 +258,7 @@ export function WorkspaceRail({
             <button
               key={page}
               data-page={page}
-              className={page === 'journal' ? 'home-journal' : undefined}
+              className={page === 'journal' ? 'home-journal fl-row' : 'fl-row'}
               aria-current={active === page ? 'page' : undefined}
               disabled={!current && page !== 'journal' && page !== 'best' && page !== 'talents'}
               onClick={() => navigate(page)}

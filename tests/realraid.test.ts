@@ -211,6 +211,73 @@ test('神牧迟到死亡只回填战内致命时刻，窗口从该次命中起�
   assert.equal(pack.events.some((e) => e.kind === 'death'), false)
 })
 
+test('团灭结束后三秒内才写入的阵亡，补在这一场的最后一刻，其他数据不动', () => {
+  const boss = npc(250077, '测试首领')
+  const dead = (n: number) => `UNIT_DIED,${vacant},Player-${n},"角色${n}",0x514,0,0`
+  const seen = (n: number): [string, string] => ['01.001', info(1485).replace('Player-1', 'Player-' + n)]
+  const wipe = end.replace(',1,30000', ',0,30000')
+  const raised = `SPELL_RESURRECT,Player-1,"角色1",0x514,0,Player-2,"角色2",0x514,0,88,"战复",2`
+  // The second member lies dead when the pull ends, the others still stand.
+  const pull: [string, string][] = [
+    ...[1, 2, 3].map(seen), ['20.000', hit(boss, member, 90)], ['25.000', dead(2)], ['31.000', wipe],
+  ]
+  const fights = (...rows: [string, string][]) => fixture([...pull, ...rows]).fights
+  const deaths = (...rows: [string, string][]) =>
+    fights(...rows)[0].events.flatMap((e) => (e.kind === 'death' ? [[e.dst, e.t, e.loggedAt]] : []))
+  const before = ['Player-2', 24, undefined]
+  assert.deepEqual(deaths(['31.001', dead(1)], ['34.000', dead(3)]), [
+    before, ['Player-1', 30, 30.001], ['Player-3', 30, 33],
+  ])
+  assert.deepEqual(deaths(['31.423', dead(1)], ['31.600', dead(1)]), [before, ['Player-1', 30, 30.423]])
+  // Too late, not of this group, dead already, or after the next pull has begun.
+  assert.deepEqual(deaths(['34.001', dead(1)]), [before])
+  assert.deepEqual(deaths(['31.500', dead(4)]), [before])
+  assert.deepEqual(deaths(['31.500', dead(2)]), [before])
+  assert.deepEqual(deaths(['31.500', raised], ['33.000', dead(2)]), [before])
+  for (const stop of [
+    'ENCOUNTER_START,9999,"下一场",242,20,2981',
+    'ZONE_CHANGE,1,"野外",0', 'COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,1,PROJECT_ID,18',
+  ]) assert.deepEqual(deaths(['31.500', stop], ['32.000', dead(1)]), [before], stop)
+  const killed = fixture([...pull.slice(0, -1), ['31.000', end], ['31.400', dead(1)]]).fights[0]
+  assert.deepEqual(killed.events.filter((e) => e.kind === 'death').map((e) => e.dst), ['Player-2'])
+  // What the boss does to the last of them is no part of the pull, and the death is not counted
+  // a second time in the trash that follows.
+  const trash = hit(member, npc(8888, '小怪'), 50)
+  const [f, pack] = fights(
+    ['31.200', hit(boss, member, 400, 120)], ['31.423', dead(1)],
+    ['32.000', trash], ['33.000', trash], ['35.000', trash], ['38.000', trash],
+  )
+  const [plain] = fights()
+  assert.deepEqual([f.duration, f.actors], [plain.duration, plain.actors])
+  assert.deepEqual(f.events.filter((e) => e.loggedAt == null), plain.events)
+  assert.deepEqual(roster(f, false).deaths.map((e) => e.dst), ['Player-2', 'Player-1'])
+  assert.equal(pack.result, 'pack')
+  assert.equal(pack.events.some((e) => e.kind === 'death'), false)
+})
+
+test('团灭战报已显示后才写入的阵亡补进同一场，不会二次弹窗', () => {
+  const announced: string[] = []
+  const parser = createParser('generated.txt', (id) => announced.push(id))
+  const line = (t: string, event: string) => parser.push('12/01/2026 00:00:' + t + '8  ' + event)
+  const dead = `UNIT_DIED,${vacant},${member},0`
+  line('00.000', 'COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,1,PROJECT_ID,18')
+  line('01.000', 'ENCOUNTER_START,3346,"测试首领",242,20,2981')
+  line('01.001', info(1485))
+  line('26.000', hit(npc(250077), member, 90))
+  line('31.000', end.replace(',1,30000', ',0,30000'))
+  assert.equal(parser.progress().pending, 1)
+  const [before] = parser.drain(2000).fights
+  assert.deepEqual([before.result, before.events.length, parser.progress().pending], ['wipe', 1, 0])
+  line('33.250', dead)
+  assert.equal(parser.progress().pending, 1)
+  const [after] = parser.drain().fights
+  assert.deepEqual([after.id, after.duration, after.events.length, before.events.length], [before.id, 30, 2, 1])
+  assert.deepEqual(announced, [before.id])
+  // Nothing more comes for it, and no copy is left behind.
+  line('34.500', dead)
+  assert.deepEqual(parser.finish().fights, [])
+})
+
 test('战报已显示后再收到神牧死亡，沿用同一战斗 ID，旧快照不变且不会二次弹窗', () => {
   const announced: string[] = []
   const parser = createParser('generated.txt', (id) => announced.push(id))

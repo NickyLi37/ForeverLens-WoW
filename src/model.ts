@@ -102,7 +102,7 @@ export type LogEvent = {
   crit?: boolean
   extra?: string
   extraId?: number
-  // Original log time of a delayed UNIT_DIED or a killing blow clipped at the end marker. For a
+  // Original log time of a delayed UNIT_DIED or of a blow or death clipped at the end marker. For a
   // priest whose death the log marks twice, the time of the second mark: the end of the spirit.
   loggedAt?: number
   // For effective team totals, record the credited player's id in each applicable field.

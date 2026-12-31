@@ -23,6 +23,7 @@ export type CastStatus =
 export type CastSpan = {
   id: number
   src: string
+  /** The unit the log names. Without one, or if a blow names its own caster, the first it hit. */
   dst: string
   spell: string
   spellId?: number
@@ -35,13 +36,18 @@ export type CastSpan = {
   cause?: 'died' | 'ended'
   /** Who interrupted it. */
   by?: string
+  /** What it did to others. For damage that hit nobody but the caster, that damage. */
   amount?: number
   excess?: number
   periodic?: true
   /** The amount is healing or a shield, not damage. */
   mends?: true
+  /** The damage hit the caster and nobody else. */
+  self?: true
+  /** What a blow at others also cost its caster. */
+  hurt?: number
   crit?: boolean
-  /** Everyone it reached, its own target first. */
+  /** Everyone it reached, its own target first. The caster of a blow is not among them. */
   targets?: string[]
   /** Members its hit killed. */
   kills?: string[]
@@ -71,6 +77,14 @@ const held = new Set(
     .split(' ')
     .flatMap((name) => [name, traditional(name), spellAlias(name)]),
 )
+
+// These lie on the ground until somebody steps on them, for a minute at most.
+const laid = new Set(
+  ['爆炸陷阱', '献祭陷阱'].flatMap((name) => [name, traditional(name), spellAlias(name)]),
+)
+
+/** What Hellfire and the traps do to others has a name of its own in the log. */
+const without = (spell: string) => spell.replace(/效果$| Effect$/, '')
 
 type Spell = { spell: string; spellId?: number }
 const same = (a: Spell, b: Spell) =>
@@ -233,18 +247,29 @@ export function fightCasts(f: Fight): FightCasts {
   }
 
   const source = new Map<LogEvent, CastSpan>()
+  // Consecration, seals and shields put an aura on their caster. As long as it is there, the damage
+  // of the same name comes from that cast.
+  const worn = new Map<CastSpan, number>()
+  const cursed = new Map<CastSpan, string>()
   for (const e of f.events) {
     const hit = e.kind === 'heal' || e.kind === 'damage' || e.kind === 'absorb'
     if (!hit && e.kind !== 'dispel' && e.kind !== 'buff' && e.kind !== 'debuff' && e.kind !== 'remove')
       continue
-    const row = landings.get(e.src)?.get(e.spell)
+    const spells = landings.get(e.src)
+    const name = spells?.has(e.spell) ? e.spell : without(e.spell)
+    const row = spells?.get(name)
     if (!row) continue
     const { list } = row
     while (row.at + 1 < list.length && landing(list[row.at + 1]) <= e.t + 0.05) row.at++
     if (row.at < 0) continue
     let cast: CastSpan | undefined = list[row.at]
+    if (e.dst === e.src && same(cast, e)) {
+      if (e.kind === 'buff') worn.set(cast, Infinity)
+      // The aura of the cast before it can end with this one.
+      else if (e.kind === 'remove' && worn.has(cast) && e.t - cast.end > 0.1) worn.set(cast, e.t)
+    }
     // Drained life ticks every three seconds, everything else that is held ticks faster.
-    const holds = held.has(e.spell) && e.t - cast.end <= (e.kind === 'remove' ? 60 : 3.2)
+    const holds = held.has(name) && e.t - cast.end <= (e.kind === 'remove' ? 60 : 3.2)
     if (holds && (hit || e.kind === 'remove')) {
       cast.end = Math.max(cast.end, e.t)
       if (cast.end - cast.start > 0.3) cast.status = 'channel'
@@ -255,14 +280,22 @@ export function fightCasts(f: Fight): FightCasts {
       let i = row.at
       while (i >= 0 && list[i].dst !== e.dst && !list[i].targets?.includes(e.dst)) i--
       cast = i >= 0 && e.t - list[i].end <= 60 ? list[i] : undefined
-    } else if (!holds && e.t - cast.end > (e.kind === 'damage' ? 2.5 : 0.65)) cast = undefined
+    } else if (!holds && !(e.kind === 'damage' && e.t <= (worn.get(cast) ?? -1) + 0.1)) {
+      const wait = laid.has(name) ? 60 : e.kind === 'damage' ? 2.5 : 0.65
+      if (e.t - cast.end > wait) cast = undefined
+    }
     if (!cast) continue
     if (e.dst) reach(cast, e.dst)
+    if (e.kind === 'debuff' && e.dst !== e.src && !cursed.has(cast)) cursed.set(cast, e.dst)
     if (!hit) continue
     source.set(e, cast)
     cast.effects.push(e)
   }
-  for (const { spans } of units.values()) for (const s of spans) weigh(s, aimed.has(s))
+  for (const { spans } of units.values())
+    for (const s of spans) {
+      weigh(s, aimed.has(s))
+      aim(s, cursed.get(s))
+    }
   for (const e of f.events) {
     if (e.kind !== 'death' || !e.dst.startsWith('Player-')) continue
     const cast = source.get(deathPacket(f, e, 1.5).last!)
@@ -274,25 +307,38 @@ export function fightCasts(f: Fight): FightCasts {
  * two never add up: what counts is whom the cast was aimed at, or whether it healed others. */
 function weigh(cast: CastSpan, hostile: boolean) {
   const { effects } = cast
-  if (!effects.length) return
+  // An instant kill has no amount.
+  if (effects.every((e) => e.extra === '即死')) return
   const harms = effects.some((e) => e.kind === 'damage')
   const mends =
     !(harms && hostile) && effects.some((e) => e.kind !== 'damage' && (!harms || e.dst !== cast.src))
   if (mends) cast.mends = true
+  const own = (e: LogEvent) => e.kind === 'damage' && e.dst === cast.src
+  if (!mends && effects.every((e) => e.kind !== 'damage' || own(e))) cast.self = true
   cast.amount = 0
   for (const e of effects) {
-    if ((e.kind === 'damage') === mends) continue
+    if (own(e) && !cast.self) cast.hurt = (cast.hurt ?? 0) + (e.amount ?? 0)
+    if ((e.kind === 'damage') === mends || (own(e) && !cast.self)) continue
     cast.amount += e.amount ?? 0
     if (e.excess) cast.excess = (cast.excess ?? 0) + e.excess
     if (e.crit && !e.periodic) cast.crit = true
   }
 }
 function reach(cast: CastSpan, dst: string) {
-  cast.dst ||= dst
-  // A blow that also strengthens its caster still has one target.
-  if (dst === cast.src && dst !== cast.dst) return
-  cast.targets ??= [cast.dst]
+  cast.targets ??= cast.dst ? [cast.dst] : []
   if (!cast.targets.includes(dst)) cast.targets.push(dst)
+}
+/** Names the unit that was hit. The log of a spell without a target names nobody, and an aura that
+ * the caster gets from it stands before its first hit. */
+function aim(cast: CastSpan, cursed?: string) {
+  const { src, effects, mends, targets } = cast
+  if (!targets) return
+  const hit = effects.find((e) => (e.kind === 'damage') === !mends && (mends || e.dst !== src))?.dst
+  const blow = mends ? undefined : hit ?? cursed
+  if (!cast.dst || (blow && cast.dst === src)) cast.dst = blow ?? hit ?? targets[0]
+  // What also falls on the caster is no target of it, unless he healed himself along with others.
+  const counts = cast.dst === src || (mends && effects.some((e) => e.kind !== 'damage' && e.dst === src))
+  cast.targets = [cast.dst, ...targets.filter((id) => id !== cast.dst && (id !== src || counts))]
 }
 
 /** Deaths of one unit and the times until it lived again. */

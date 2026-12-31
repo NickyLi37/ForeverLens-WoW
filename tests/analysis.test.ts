@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { roster, summarize, atOrBefore, clock, fightLength } from '../src/analysis.ts'
+import { roster, summarize, atOrBefore, clock, fightLength, suspectedReset } from '../src/analysis.ts'
 import { parseLog } from '../src/parser.ts'
 import { raidLog } from './fixture.ts'
 
@@ -49,4 +49,44 @@ test('时间窗累积数值，边界采样与匿名显示', () => {
   const rosterView = roster(f, true)
   assert.equal(rosterView.name('Player-3'), '其他玩家')
   assert.equal(new Set(rosterView.team.map((a) => rosterView.name(a.id))).size, 20)
+})
+
+test('不到 15 秒的未击杀，有人挨打或阵亡才算一次开怪，团队打了首领多少都不算', () => {
+  const none = '0000000000000000,nil,0x80000000,0x80000000'
+  const boss = 'Creature-0-1-1-1-1002-0A,"测试首领",0x10a48,0x80000000'
+  const add = 'Creature-0-1-1-1-1003-0B,"小怪",0xa48,0x80000000'
+  const one = 'Player-97-01,"猎人",0x514,0x80000000', two = 'Player-98-02,"坦克",0x514,0x80000000'
+  const hit = (src: string, dst: string) => `SPELL_DAMAGE,${src},${dst},75,"测试射击",0x1,812,812,-1,1,0,0,0,nil,nil,nil,ST`
+  const shot = hit(one, boss)
+  const log = (...rows: [number, string][]) => parseLog(rows.map(([at, row]) =>
+    `10/18/2026 20:00:${at.toFixed(3).padStart(6, '0')}8  ${row}`).join('\n'), 'test.txt').fights
+  const start = (id = 100) => `ENCOUNTER_START,${id},"测试首领",9,20,2981`
+  const end = (seconds: number, id = 100, kill = 0) => `ENCOUNTER_END,${id},"测试首领",9,20,${kill},${seconds * 1000}`
+  const pull = (seconds: number, ...rows: string[]) =>
+    log([0, start()], ...rows.map((row, i): [number, string] => [(i + 1) / 10, row]), [seconds, end(seconds)])[0]
+  // The addon's suite holds the same pulls (tests/addon/spec-pull.lua), so that an attempt has one
+  // number on both ends. An enemy's death it cannot see.
+  const cases: [boolean, ...string[]][] = [
+    [true, shot],
+    [true, shot, shot, `UNIT_DIED,${none},${add},0`,
+      `SPELL_INTERRUPT,${two},${boss},2139,"法术反制",0x40,90002,"回响",32`,
+      `SPELL_DISPEL,${one},${two},1152,"纯净术",0x2,90003,"腐蚀",32,DEBUFF`,
+      `SPELL_HEAL,${one},${two},2061,"快速治疗",0x2,900,900,0,0,nil`],
+    [false, shot, hit(boss, two)],
+    [false, shot, `SPELL_ABSORBED,${boss},${two},${one},100,"模拟护盾",2,150,340,nil`],
+    [false, shot, `UNIT_DIED,${none},${two},0`],
+  ]
+  for (const [reset, ...rows] of cases) {
+    const f = pull(8, ...rows)
+    assert.equal(f.events.length, rows.length)
+    assert.equal(suspectedReset(f), reset, rows.at(-1))
+  }
+  assert.equal(suspectedReset(pull(15, shot)), false)
+  // Bosses that are fought at once hit people in the same seconds. Beside a real one a short pull is an
+  // attempt, and two by mistake are two resets.
+  const beside = log([0, start()], [9, hit(boss, two)], [10, start(200)], [11, shot], [12, hit(boss, two)],
+    [15, end(5, 200)], [20, hit(boss, two)], [30, end(30, 100, 1)])
+  const both = log([0, start()], [1, shot], [3, start(200)], [4, shot], [10, end(10)], [10.2, end(7.2, 200)])
+  assert.deepEqual(beside.map((f) => [f.encounter, f.result, suspectedReset(f)]), [[100, 'kill', false], [200, 'wipe', false]])
+  assert.deepEqual(both.map((f) => [f.encounter, f.result, suspectedReset(f)]), [[100, 'wipe', true], [200, 'wipe', true]])
 })

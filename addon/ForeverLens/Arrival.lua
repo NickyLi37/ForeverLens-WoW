@@ -1,132 +1,490 @@
--- The roster has locations, not entry times. Only report an observed transition
--- from an empty raid to a single, previously present member in that raid.
+-- Who was first in the raid. The roster has places and no entry times, so the last known place of
+-- every member is kept, and only somebody who was seen outside before can be the first inside.
+-- A member the client says nothing about (offline, loading, far away) stays where they were.
+-- Of twenty players with this addon one speaks: they agree over the addon channel, and the first
+-- line heard in raid chat silences the others in any language. Whoever comes later asks there first.
 local _, F = ...
 if not F.active then return end
 local A, T = {}, F.T
 F.arrival = A
-local prefix = "[ForeverLens] "
-local seen, previous, pending, timer, poll, heard = {}
+local prefix, tag = "[ForeverLens] ", "ForeverLens"
+local units, raids = {}, {}
+for i = 1, 40 do units[i] = "raid" .. i end
+-- By name: the raid somebody is in or true for anywhere else, whether they lay dead out there, and
+-- the round they were last read in.
+local place, fallen, met = {}, {}, {}
+local round, due, away, blind, veil, strange, poked, began = 0, nil, false, false, nil, nil, false, nil
+-- What /fl lab shows: how often a place changed and an event told of it, and the addon channel with
+-- the longest time a word took to come back.
+local counts = {moved=0, told=0, sent=0, back=0, others=0, slowest=0}
+-- Seconds from the first sight of somebody inside to the verdict, less for the own entry, how close
+-- two are who came in together, and how long a line is held back before nobody wants it any more.
+local watchFor, ownFor, together, holdFor = 2, 1, 1, 60
+-- How long a client waits after its word to the others, for a message may take a second each way, and
+-- how far apart those speak who come one after the other.
+local waitFor, apart = 2, 1.2
+-- How long a raid stands empty until the next one in is the first again, and when a line that never
+-- showed in raid chat is given up. Where this client cannot tell, somebody else has that long to say it.
+local empties, lost, patience = 1800, 5, 10
+
+local function wipeAll(...)
+    for _, t in ipairs({...}) do for key in pairs(t) do t[key] = nil end end
+end
+-- The client's own names of the areas of each raid. The one in the roster comes from there, and in
+-- one language it differs from the name of the instance.
+local areaIDs = {["2981"]={16597, 16587, 16590, 16805, 17845}, ["249"]={2159},
+    ["3052"]={16871, 17179, 17180, 17181, 17182, 17183, 17184, 17185, 17186, 17187, 17188, 17189}}
+local areas
 local function raidFor(zone)
-    for _, z in ipairs(F.raids) do
-        if zone == z.name or zone == z.en then return z end
+    if not areas then
+        areas = {}
+        for _, z in ipairs(F.raids) do
+            for _, id in ipairs(areaIDs[z.key] or {}) do
+                local name = F.text(F.call(C_Map and C_Map.GetAreaInfo, id))
+                if name then areas[name] = z end
+            end
+            areas[z.name], areas[z.en] = z, z
+        end
     end
+    return areas[zone]
+end
+local blank = {["Unknown"]=true, ["未知"]=true, ["Offline"]=true, ["离线"]=true, ["離線"]=true}
+local function unreadable(text)
+    return not text or blank[text] or text:match("^%?+$") or text == UNKNOWNOBJECT or text == UNKNOWN
+        or text == PLAYER_OFFLINE or text == FRIENDS_LIST_OFFLINE
+end
+local function identity(name)
+    name = F.plain(name)
+    if type(name) == "string" and #name <= 100 and not name:find("[|%c]") and not unreadable(name ~= "" and name or nil) then return name end
+end
+-- The player's own place comes from the instance, never from the roster: it is there right after a
+-- loading screen, and the roster leaves the own row empty after a reload.
+local function own()
+    local inside, kind, map = F.zone()
+    if inside == nil then return end
+    if inside and kind == "raid" then
+        local z = map and F.zones[tostring(map)]
+        return z and z.raid and z or map and true or nil
+    end
+    return true
 end
 local function active()
     return F.db and F.db.arrival ~= "off" and type(GetRaidRosterInfo) == "function"
         and F.call(IsInRaid) and F.share.channel() == "RAID"
 end
-local function location(i, inside, kind, map)
-    local ok, name, _, _, _, _, _, zone, online = pcall(GetRaidRosterInfo, i)
-    if not ok then return end
-    name, zone, online = F.plain(name), F.plain(zone), F.plain(online)
-    if type(name) ~= "string" or name == "" or #name > 100 or name:find("[|%c]")
-        or name == UNKNOWNOBJECT or name == UNKNOWN or online == nil then return end
-    if not online then return false end
-    local me = F.call(UnitIsUnit, "raid"..i, "player")
-    if me and inside and kind == "raid" and map then
-        local z = F.zones[tostring(map)]
-        if z and z.raid then return name, z, true end
-    end
-    if type(zone) ~= "string" or zone == "" or zone == UNKNOWNOBJECT or zone == UNKNOWN
-        or zone == "Unknown" or zone == "未知" or zone:match("^%?+$") then return end
-    return name, raidFor(zone), me
+local function state(z)
+    raids[z] = raids[z] or {count=0, claims={}}
+    return raids[z]
 end
-local function roster()
-    local count = F.number(F.call(GetNumGroupMembers))
-    if not count or count < 2 or count > 40 then return end
-    local inside, kind, map = F.zone()
-    if kind == "pvp" or kind == "arena" or kind == "scenario" then return end
-    local byName, first, slot = {}, {}
-    for i=1,count do
-        local name, z, me = location(i, inside, kind, map)
-        if name == nil then return end
-        if name then
-            if byName[name] then return end
-            byName[name] = z or true
-            if me then slot = i end
-            -- A tie stays a tie even if a third member follows.
-            if z then first[z] = first[z] == nil and {name=name, slot=i} or false end
+-- "since" is when it was settled and "last" when somebody was last seen inside.
+local function finish(z, why, number)
+    local r, now = state(z), GetTime()
+    A.last = {zone=z, why=why, number=number, text=r.text, clock=date and date("%H:%M") or "", at=now}
+    r.done, r.list, r.text, r.claimed = why, nil, nil, nil
+    r.claims, r.since, r.last = {}, now, now
+end
+-- The group has been in there, by a line in raid chat or the word of another client, and somebody was
+-- inside so many seconds ago.
+local function known(z, ago, why)
+    if ago > empties then return end
+    local r, last = state(z), GetTime()-ago
+    if r.done then last = math.max(last, r.last) else finish(z, why) end
+    r.said, r.last = true, last
+end
+-- Whether this client can tell the others so. Its own verdict counts only when nobody can be about to
+-- speak of the same entry any more, and a boss fought earlier tonight says nothing about this group.
+local function sure(r)
+    return r.said or r.done and r.done ~= "tonight" and GetTime()-r.since > 2*holdFor
+end
+local function forget()
+    wipeAll(raids, place, fallen, met)
+    strange, A.looked = nil, nil
+end
+
+local function sentence(group, z)
+    local names = {}
+    for i, c in ipairs(group) do names[i] = c.name end
+    return table.concat(names, F.zh and "、" or ", ") .. " "
+        .. (#names == 1 and T("首位进入","was first to enter") or T("最先进入","were first to enter")) .. " " .. z.name
+end
+-- A word to the other clients: a raid, a digit and a number. With 0, 1 or 2 somebody wants to speak
+-- of that raid, the more the surer, and the lower number goes first. 3 answers that the group has been
+-- in there, and the number is how many seconds ago. Raid 0 asks about all of them.
+local function word(map, digit, value)
+    return F.call(C_ChatInfo and C_ChatInfo.SendAddonMessage, tag, "A1 " .. map .. " " .. digit .. " " .. value, "RAID")
+end
+-- The own number stays the same for the whole evening, so that a word said again replaces the old one.
+-- With a 1 before it this client speaks last: it only knows two or three who were first.
+local rank
+local asked = {}
+local function ask(map, grade, several)
+    rank, asked[map] = rank or tostring(math.random(100000, 999999)), GetTime()
+    local number = (several and "1" or "") .. rank
+    if word(map, grade, number) then counts.sent = counts.sent+1 end
+    return tonumber(number)
+end
+-- When this client may speak. Its word and those of the others cross on the way, so it waits for
+-- both. Whoever went in speaks first, then those who watched, one after the other. Without an answer
+-- on the addon channel the order of the roster decides.
+local function turn(r, slot, now)
+    if not r.echo then return r.claimed+waitFor+(r.grade == 2 and 0 or (slot or 40)*apart) end
+    local at, before = r.claimed, 0
+    for other, c in pairs(r.claims) do
+        if now-c.at < holdFor and (c.grade > r.grade or c.grade == r.grade and tonumber(other) < r.number) then
+            at, before = math.max(at, c.at), before+1
         end
     end
-    return byName, first, slot
+    return at+waitFor+before*apart
 end
-local function notice(entrant, z, slot)
-    local name = entrant.name
-    local line = name .. " " .. T("首位进入","was first to enter") .. " " .. z.name
+-- One raid that somebody just entered. Called with every look until it is settled.
+local function step(z, r, now, slot)
+    for i = #r.list, 1, -1 do
+        if place[r.list[i].name] ~= z then table.remove(r.list, i) end
+    end
+    if #r.list == 0 then r.list, r.text, r.claimed = nil, nil, nil; return end
+    if strange and math.abs(r.start-strange) < 30 then known(z, 0, "heard"); return end
+    local first = r.list[1]
+    if not r.text then
+        local group = {}
+        for _, c in ipairs(r.list) do
+            if c.sight <= first.sight+(first.blind and 0 or together) then group[#group+1] = c end
+        end
+        -- Two or three seen at once after a time without a look are the first inside as well. Only their
+        -- order is not known. Of more than three nobody is named.
+        if #group > 3 then
+            finish(z, first.blind and "inside" or "many", #group)
+            r.crowd = #group
+            return
+        end
+        r.several = first.blind and #group > 1
+        if now-r.start >= (first.me and ownFor or watchFor) then r.text = sentence(group, z) end
+    end
+    -- Never in a fight, never while the client refuses chat, and not within three seconds of a line
+    -- sent by hand. A minute later nobody wants to know. The word to the others is void by then, for
+    -- the fight ends for all of them in the same moment.
+    local public = F.db.arrival == "raid" and not F.db.hideNames
+    if F.locked() or F.share.locked() or public and F.share.resting then
+        r.claimed = nil
+        if now-r.start > holdFor then finish(z, "late") end
+        return
+    end
+    -- It goes out at the first sight, so that the time to watch is also the time to wait.
+    if public and not r.claimed then
+        r.grade, r.claimed, r.echo = first.me and 2 or first.blind and 0 or 1, now, nil
+        r.number = ask(z.key, r.grade, r.several)
+    end
+    if not r.text then return end
     if F.db.hideNames then
         F.say(z.name .. " · " .. T("已有成员进本","A member has entered"))
-    elseif F.db.arrival ~= "raid" or not slot then
-        F.say(line)
+        finish(z, "own")
+    elseif F.db.arrival ~= "raid" then
+        F.say(r.text)
+        finish(z, "own")
     else
-        -- The entrant gets the first turn even at the bottom of the roster.
-        -- Other clients keep their relative order. Leave room for a slow
-        -- chat echo and cancel the whole wait as soon as one arrives.
-        if heard and GetTime()-heard < 10 then return end
-        local turn = slot == entrant.slot and 0 or slot < entrant.slot and slot or slot-1
-        local ticket = {}
-        pending = ticket
-        C_Timer.After(.25 + .60 * turn, function()
-            if pending ~= ticket then return end
-            pending = nil
-            if not active() or F.db.arrival ~= "raid" or F.db.hideNames or F.locked() then return end
-            local members = roster()
-            if not members or members[name] ~= z then return end
-            if not F.share.send(prefix .. line, "RAID") then F.say(line) end
-        end)
+        if now < turn(r, slot, now) then return end
+        local text = r.text
+        local refused = function() F.say(text); finish(z, "refused") end
+        if F.share.send(prefix .. text, "RAID", function() F.draw() end, refused) then finish(z, "sent") else refused() end
     end
 end
-function A.hear(message)
-    if not F.db or F.db.arrival ~= "raid" then return end
-    message = F.plain(message)
-    if type(message) == "string" and message:sub(1,#prefix) == prefix then
-        -- A later slot may still have a timer when the early-echo window
-        -- expires. Invalidate that ticket now, without retaining chat text.
-        heard, pending = GetTime(), nil
+
+-- The addon began to speak for the player with 1.7.0. Say so once, before it does.
+local function consent()
+    if F.account.spoken or F.db.arrival ~= "raid" or F.db.hideNames then return end
+    F.account.spoken = true
+    F.say(F.typed(T("谁先进团本会自动发到团队频道，用的是你的名字。不想发就输入 /fl settings，改成「仅自己」。",
+        "Whoever enters a raid first is posted to raid chat, in your name. To keep it to yourself, type /fl settings and choose Just me.")))
+end
+-- After a reload nothing is known of the evening. What this group entered was saved, and a boss
+-- fought there tells that the raid was open.
+local function recall()
+    local now = F.number(F.call(time))
+    for key, at in pairs(now and F.db.entered or {}) do
+        local z = F.zones[key]
+        if z and z.raid and F.number(at) then known(z, math.max(0, now-at), "tonight") end
+    end
+    for _, p in ipairs(now and not A.joined and F.db.pulls or {}) do
+        local z = p.map and F.zones[tostring(p.map)]
+        if z and z.raid and F.number(p.when) and now-p.when < 10800 and not state(z).done then finish(z, "tonight") end
     end
 end
-function A.pause()
-    previous, pending, timer, poll = nil, nil, nil, nil
-end
-function A.clear()
-    A.pause()
-    seen, heard = {}, nil
-end
-local function scan()
-    if not active() then A.pause(); return end
-    if F.locked() then A.pause(); return end
-    local members, first, slot = roster()
-    if first then
-        for z, entrant in pairs(first) do
-            if not seen[z] and entrant and previous and previous[entrant.name] then notice(entrant, z, slot) end
-            seen[z] = true
+-- In a boss fight everybody is inside.
+local function fight() return F.encounter or F.underway() or F.restricted("Encounter") end
+-- One look at the roster. Returns the seconds until the next one, or nil while there is nothing to watch.
+local function look(now)
+    if away then return end
+    if not active() then
+        -- A party again, or switched off. The places nobody looks at any more go stale.
+        wipeAll(place, fallen, met)
+        return
+    end
+    consent()
+    if fight() then blind = true; return 3 end
+    local count = F.number(F.call(GetNumGroupMembers))
+    if not count or count < 2 or count > 40 then return 1 end
+    local here, spot = own(), F.text(F.call(GetRealZoneText))
+    -- Where the ground before the door has the name of the raid, that name says nothing.
+    local outdoors = here == true and spot and raidFor(spot)
+    if not A.looked then
+        A.looked = true
+        recall()
+        ask("0", 0)
+    end
+    round = round+1
+    local whole, mine, news = true, nil, {}
+    for _, z in ipairs(F.raids) do state(z).count = 0 end
+    for i = 1, count do
+        local ok, name, _, _, _, _, _, zone, online, dead = pcall(GetRaidRosterInfo, i)
+        name = ok and identity(name)
+        if not name then whole = false
+        elseif met[name] ~= round then
+            met[name] = round
+            local me, at = F.call(UnitIsUnit, units[i], "player") == true, nil
+            zone = F.text(zone)
+            -- Whoever the client draws is where the player is, whatever the roster says.
+            if me or here ~= nil and F.call(UnitIsVisible, units[i]) == true then at = here
+            elseif F.plain(online) and not unreadable(zone) then
+                at = raidFor(zone) or true
+                if at == outdoors then at = nil end
+            end
+            if me then mine = i end
+            local was = place[name]
+            if at ~= nil then
+                if at ~= was then
+                    if was ~= nil then
+                        counts.moved = counts.moved+1
+                        if poked then counts.told = counts.told+1 end
+                    end
+                    if at ~= true then
+                        news[#news+1] = {zone=at, name=name, me=me, sight=now, blind=not me and (blind or at == veil), known=was ~= nil, corpse=fallen[name]}
+                    end
+                end
+                place[name] = at
+                fallen[name] = at == true and F.plain(dead) and true or nil
+            end
+            if type(place[name]) == "table" then
+                local r = state(place[name])
+                r.count = r.count+1
+            end
         end
     end
-    previous = members
-    -- While forming outside, sample slowly in case a zone change doesn't
-    -- raise a roster event. Stop polling when the raid is underway.
-    if not poll and (not first or not next(first)) then
-        local ticket = {}
-        poll = ticket
-        C_Timer.After(2.5, function()
-            if poll ~= ticket then return end
-            poll = nil
-            if not timer then scan() end
-        end)
+    -- Right after a loading screen the client may not know yet where the player is.
+    poked, blind, veil = false, blind and here == nil, outdoors
+    if whole then
+        for name in pairs(place) do
+            if met[name] ~= round then place[name], fallen[name], met[name] = nil, nil, nil end
+        end
     end
+    -- Somebody nobody saw outside was in there before, and the first one is not known.
+    for _, c in ipairs(news) do
+        if not state(c.zone).done and (not c.known or c.corpse) then finish(c.zone, c.known and "corpse" or "inside", state(c.zone).count) end
+    end
+    for _, c in ipairs(news) do
+        local r = state(c.zone)
+        -- Whoever is there already when the player's loading screen ends was faster.
+        if not r.done and not (c.me and r.count > 1) then
+            if not r.list then r.list, r.start, r.text, r.claimed = {}, now, nil, nil end
+            r.list[#r.list+1] = c
+        end
+    end
+    local said = A.last
+    if said and said.why == "sent" and not said.back and now-said.at > lost then
+        -- Neither shown in raid chat nor turned down. The player at least gets to know.
+        F.say(said.text)
+        said.why = "refused"
+    end
+    local busy, open = false, false
+    for _, z in ipairs(F.raids) do
+        local r = state(z)
+        if r.list then step(z, r, now, mine) end
+        -- Silence would look like a fault. Somebody who saw more may have said it by now.
+        if r.crowd and now-r.since > patience then
+            if not r.said then
+                F.say(z.name .. " · " .. string.format(T("已有 %d 人进本，没看到谁是第一个","%d members are in. The addon did not see who was first"), r.crowd))
+            end
+            r.crowd = nil
+        end
+        busy, open = busy or r.list ~= nil, open or not r.done
+        -- After half an hour with nobody inside the next one is the first again.
+        if r.count > 0 then r.last = now
+        elseif r.done and now-r.last > empties then r.done, r.said = nil, nil end
+    end
+    return busy and .25 or open and type(here) ~= "table" and 1 or 3
 end
-function A.watch()
-    if timer or not active() then return end
-    local ticket = {}
-    timer = ticket
-    C_Timer.After(.15, function()
-        if timer ~= ticket then return end
-        timer = nil
-        scan()
-    end)
+local plan
+local function tick()
+    local now = GetTime()
+    if not due or now < due-.02 then return end
+    due = nil
+    local pause = look(now)
+    if pause then plan(pause) end
+end
+function plan(delay)
+    local at = GetTime()+delay
+    if due and due <= at then return end
+    due = at
+    C_Timer.After(delay, tick)
+end
+
+-- Something may have changed. Events are only a hint: a change of place does not always come with one.
+function A.watch(event)
+    if not active() then return end
+    if event then poked = true end
+    plan(.05)
+end
+-- Nobody is watched during a loading screen, and nobody knows afterwards who came in meanwhile.
+function A.leave() away = true end
+function A.enter()
+    away, blind, began = false, true, began or GetTime()
+    -- What this client was about to say may have been said by now.
+    for _, r in pairs(raids) do r.claimed = nil end
+    wipeAll(asked)
+    A.watch()
+end
+local function instance(category) return F.plain(category) == (LE_PARTY_CATEGORY_INSTANCE or 2) end
+-- The group of a battleground comes and goes beside the raid.
+function A.join(category)
+    if instance(category) then return end
+    forget()
+    -- Right after a login this can also mean the group one has been in all evening.
+    A.joined = began ~= nil and GetTime()-began > 10
+    if A.joined then F.db.entered = nil end
+    A.watch()
+end
+function A.clear(category)
+    if instance(category) then return end
+    forget()
+    due, F.db.entered = nil, nil
+end
+-- What has to outlast a reload: which raids this group has entered, and when somebody was last inside.
+function A.save()
+    local now, kept = F.number(F.call(time)), {}
+    -- Before the first look only the last session knows.
+    if not A.looked or not now then return end
+    for z, r in pairs(raids) do
+        if r.said or r.done and r.done ~= "tonight" then kept[z.key] = now-math.floor(GetTime()-r.last) end
+    end
+    F.db.entered = next(kept) and kept or nil
 end
 function A.set(mode)
-    if mode ~= "raid" and mode ~= "private" and mode ~= "off" then return end
-    if mode == F.db.arrival then return end
-    F.db.arrival, pending = mode, nil
-    if mode == "off" then A.clear() else A.watch() end
+    if mode ~= "raid" and mode ~= "private" and mode ~= "off" or mode == F.db.arrival then return end
+    F.db.arrival = mode
+    if mode == "off" then
+        A.save()
+        forget()
+        due = nil
+    else A.watch() end
 end
+-- Whether a line begins with a member of this raid. Their realm may be written or not.
+local function member(text)
+    for name in pairs(place) do
+        local short = name:match("^[^-]+")
+        if text:sub(1, #short) == short and text:sub(#short+1):find("^[ ,-]") or text:sub(1, #short+3) == short .. "、" then return true end
+    end
+    return false
+end
+-- A line of this kind in raid chat, from this addon on any client. The language of the raid's name
+-- can be one this client does not know. Then it counts for the raid that is being entered.
+function A.hear(message)
+    if not F.db or F.db.arrival == "off" then return end
+    message = F.plain(message)
+    local ours = A.last and A.last.why == "sent" and A.last
+    -- A line the client hides may well be the own one.
+    if type(message) ~= "string" then
+        if ours and not ours.back then
+            ours.back = true
+            known(ours.zone, 0)
+        end
+        return
+    end
+    if message:sub(1, #prefix) ~= prefix then return end
+    message = message:sub(#prefix+1)
+    raidFor("")
+    local zone
+    for name, z in pairs(areas) do if message:sub(-#name) == name then zone = z end end
+    if zone then
+        if ours and ours.zone == zone then ours.back = true end
+        known(zone, 0, "heard")
+    elseif member(message) then
+        strange = GetTime()
+        for _, z in ipairs(F.raids) do if state(z).list then known(z, 0, "heard") end end
+    end
+end
+-- The word of another client. It has no name in it, and nobody looks at who sent it.
+function A.word(from, text, channel)
+    if F.plain(from) ~= tag or F.plain(channel) ~= "RAID" or not active() then return end
+    text = F.plain(text)
+    if type(text) ~= "string" then return end
+    local map, digit, value = text:match("^A1 (%d+) ([0-3]) (%d+)$")
+    local one = map and F.zones[map]
+    if not map or map ~= "0" and not (one and one.raid) then return end
+    if digit == "3" then
+        if one then known(one, tonumber(value), "tonight") end
+        return
+    end
+    local mine = rank and (value == rank or value == "1" .. rank)
+    local side = mine and "back" or "others"
+    counts[side] = counts[side]+1
+    if mine and asked[map] then counts.slowest = math.max(counts.slowest, GetTime()-asked[map]) end
+    for _, z in ipairs(one and {one} or F.raids) do
+        local r = state(z)
+        if mine then r.echo = r.echo or one ~= nil
+        elseif sure(r) then word(z.key, 3, math.floor(GetTime()-r.last))
+        elseif one then r.claims[value] = {grade=tonumber(digit), at=GetTime()} end
+    end
+end
+F.call(C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix, tag)
+
+-- For /fl lab.
+local L = F.lab.L
+local reasons = {
+    sent=L("发出去了","posted"), heard=L("团队里已经有人说过","somebody else said it"), own=L("只提示了自己","shown to you only"),
+    inside=L("%d 人已在里面，不知道谁先","%d already inside, first one not known"), corpse=L("有人跑尸回来，之前就进过","a corpse run, the raid was open before"),
+    many=L("%d 人一起进去，分不出先后","%d went in together"), refused=L("团队频道没发出去，改为提示自己","raid chat refused it, shown to you"),
+    late=L("战斗或聊天受限超过一分钟，没说","a fight or the chat lock took over a minute, dropped"), tonight=L("今晚已经进过","entered earlier tonight"),
+}
+local function verdict()
+    local e = A.last
+    if not e then
+        return F.db.arrival == "off" and L("已关闭","off") or not active() and L("不在团队里","not in a raid group") or L("还没有人进本","nobody has entered yet"), "muted"
+    end
+    local text = string.format(reasons[e.why], e.number or 0)
+    if e.why == "sent" and not e.back then text = L("发了，团队频道里没看到","sent, but it did not show in raid chat") end
+    return e.clock .. "  " .. e.zone.name .. " · " .. text, e.why == "sent" and e.back and "green" or e.why == "refused" and "red" or nil
+end
+local function roster()
+    local count = F.call(IsInRaid) and F.number(F.call(GetNumGroupMembers))
+    if not count then return L("不在团队里","not in a raid group"), "muted" end
+    local zoned, none, off, seen = 0, 0, 0, 0
+    for i = 1, math.min(count, 40) do
+        local ok, _, _, _, _, _, _, zone, online = pcall(GetRaidRosterInfo, i)
+        if not ok or not F.plain(online) then off = off+1
+        elseif unreadable(F.text(zone)) then none = none+1 else zoned = zoned+1 end
+        if F.call(UnitIsVisible, units[i]) == true then seen = seen+1 end
+    end
+    return string.format(L("%d 人 · 有区域 %d · 没区域 %d · 离线 %d · 在身边 %d","%d members · zone %d · no zone %d · offline %d · near %d"), count, zoned, none, off, seen)
+end
+local function position()
+    local inside, kind, map = F.zone()
+    local mine
+    for i = 1, F.call(IsInRaid) and 40 or 0 do
+        if F.call(UnitIsUnit, units[i], "player") == true then
+            local ok, _, _, _, _, _, _, zone = pcall(GetRaidRosterInfo, i)
+            mine = ok and F.text(zone) or L("空的","empty")
+            break
+        end
+    end
+    return (F.text(F.call(GetRealZoneText)) or "—") .. " · " .. tostring(kind or "?") .. " " .. (map or "?")
+        .. (mine and " · " .. L("名单里：","in the roster: ") .. mine or "")
+end
+F.lab.add(110, L("首位进本通报","First in the raid"), verdict)
+F.lab.add(120, L("团队名单","Raid roster"), roster)
+F.lab.add(121, L("自己的位置","Own place"), position)
+F.lab.add(122, L("进出副本","Changes of place"), function()
+    return string.format(L("%d 次 · 其中 %d 次有事件","%d · with an event %d"), counts.moved, counts.told)
+end)
+F.lab.add(130, L("插件频道","Addon channel"), function()
+    return string.format(L("发 %d · 收到自己的 %d，最慢 %s 秒 · 收到别人的 %d","sent %d · own ones back %d, slowest %s s · from others %d"),
+        counts.sent, counts.back, counts.back > 0 and string.format("%.1f", counts.slowest) or "—", counts.others),
+        counts.sent > 0 and counts.back == 0 and "gold" or nil
+end)

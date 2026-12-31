@@ -11,7 +11,7 @@ import { preferences } from '../src/locale.ts'
 import { mapOptions } from '../src/maps.ts'
 import type { Fight } from '../src/model.ts'
 import { withoutNames } from '../src/nameless.ts'
-import { nightReport, nights, nightText } from '../src/night.ts'
+import { attemptsTonight, nightReport, nights, nightText } from '../src/night.ts'
 import { parseLog } from '../src/parser.ts'
 import { fightPhases } from '../src/phases.ts'
 import { coaching, type Notebook } from '../src/reviewMetrics.ts'
@@ -70,9 +70,13 @@ function alike(before: unknown, after: unknown, note: string) {
       if (seen.has(a)) return
       seen.add(a)
       if (a instanceof Map || a instanceof Set) return walk([...a], [...(b as Set<unknown>)], path)
-      // The local recorder identifies the owner even after names are replaced.
-      const keys = Object.keys(a).filter((key) => key !== 'recorder' || !('actors' in a && 'events' in a))
-      assert.deepEqual(Object.keys(b), keys, path)
+      // The local recorder identifies the owner even after names are replaced. A fight leaves him
+      // out, and so the roster that marks him in the lists knows nobody.
+      const told = 'recorder' in a && 'actors' in a && ('events' in a || 'team' in a)
+      if (told) assert.equal((b as { recorder?: string }).recorder, undefined, path)
+      const apart = (key: string) => !told || key !== 'recorder'
+      const keys = Object.keys(a).filter(apart)
+      assert.deepEqual(Object.keys(b).filter(apart), keys, path)
       for (const key of keys) walk(a[key as never], b[key as never], path + '.' + key)
       return
     }
@@ -174,6 +178,7 @@ test('回放、装备、消耗品、复核和多场对比与原报告一致', ()
       [f, Object.fromEntries(data.issues.map((_, i) => [i, { assigned: r.team[1]?.id, verdict: 'confirmed' as const }]))],
     ])
     const { reference, list } = candidates(f, all)
+    const tonight = attemptsTonight(f, all, new Map())
     return {
       names: f.actors.map((a) => r.name(a.id)),
       pulls: groupsFor(f, all),
@@ -188,7 +193,7 @@ test('回放、装备、消耗品、复核和多场对比与原报告一致', ()
       review: coaching(f, all, data, rulings),
       list,
       compare: reference && compareAttempts(f, reference, true, false),
-      sonya: sonyaReport(f) && [sonyaReport(f), ravenHistory(all, f), firstTankLosses(all, f)],
+      sonya: sonyaReport(f) && [sonyaReport(f), ravenHistory(tonight, f), firstTankLosses(tonight)],
     }
   }
   const [all, copies] = [fightsOf(books), fightsOf(plain)]
@@ -208,6 +213,14 @@ test('回放、装备、消耗品、复核和多场对比与原报告一致', ()
   }
   assert.ok(ruled > 0)
   assert.ok(fightsOf(plain).some((f) => f.actors.some((a) => a.gear?.length && a.talents?.length)))
+})
+
+test('记录者只在显示姓名时有标签，不含姓名的版本里没有', () => {
+  const [all, copies] = [fightsOf(books), fightsOf(plain)]
+  const f = all.find((f) => f.recorder)!
+  assert.equal(roster(f, false).recorder, f.recorder)
+  assert.equal(roster(f, true).recorder, undefined)
+  for (const copy of copies) assert.equal(roster(copy, false).recorder, undefined)
 })
 
 test('代号使用导出时的语言', () => {

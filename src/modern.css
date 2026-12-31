@@ -10,7 +10,7 @@ body,
   color: var(--text);
 }
 .findbar .lensAi {
-  font-weight: 550;
+  font-weight: var(--strong);
   border: 1px solid light-dark(#d7ceee, #4e4169);
   color: light-dark(#694399, #d5c0ff);
   border-radius: var(--radius-md);
@@ -26,7 +26,7 @@ button.gold,
   box-shadow: none;
   min-height: 34px;
   line-height: 1.2;
-  font-weight: 650;
+  font-weight: var(--strong);
   border-radius: var(--radius-md);
   text-shadow: none;
   padding-inline: var(--space-7);

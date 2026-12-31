@@ -55,7 +55,7 @@ test('只识别本机无限服客户端，不向正式服、任意日志目录�
   assert.deepEqual(fs.readdirSync(other.client).sort(), ['Logs', 'Wow.exe'])
 })
 
-test('最近日志只交出最新六份的文件名、大小和时间，顺序与跟读一致', async (t) => {
+test('最近日志按文件名里的时间排，只交出最新六份的文件名、大小和时间，顺序与跟读一致', async (t) => {
   const root = temp(t)
   assert.deepEqual(await recentLogs(''), [])
   assert.deepEqual(await recentLogs(path.join(root, 'none')), [])
@@ -71,16 +71,21 @@ test('最近日志只交出最新六份的文件名、大小和时间，顺序�
   write(log(1) + '.bak', 21)
   fs.mkdirSync(path.join(root, log(20)))
   fs.symlinkSync(root, path.join(root, log(21)), 'junction')
-  const list = await recentLogs(root)
-  assert.deepEqual(list.map((x: { file: string }) => x.file), [
-    'WoWCombatLog.txt', log(8), log(7), log(6), log(5), log(4),
-  ])
-  assert.deepEqual(list[1], { file: log(8), size: 8, changed: 8 * 60000 })
+  const files = async () => (await recentLogs(root)).map((x: { file: string }) => x.file)
+  const followed = async () => (await new LogFollower(root).poll()).info.file
+  assert.deepEqual(await files(), [log(8), log(7), log(6), log(5), log(4), log(3)])
+  assert.deepEqual((await recentLogs(root))[0], { file: log(8), size: 8, changed: 8 * 60000 })
+  // A copy or a backup gives an old log the date of today. It stays where it was.
+  fs.utimesSync(path.join(root, log(1)), new Date(), new Date())
+  assert.deepEqual([(await files())[0], await followed()], [log(8), log(8)])
+  // Where the name says nothing, only the date is left.
+  fs.utimesSync(path.join(root, 'WoWCombatLog.txt'), new Date(), new Date())
+  assert.deepEqual([(await files())[0], await followed()], ['WoWCombatLog.txt', 'WoWCombatLog.txt'])
+  write('WoWCombatLog.txt', 9)
   // Two logs with the same write time: the later start leads, also across New Year.
   write(log(3, 27), 9)
-  const [first] = await recentLogs(root, 1)
-  assert.equal(first.file, log(3, 27))
-  assert.equal((await new LogFollower(root).poll()).info.file, first.file)
+  assert.deepEqual([(await files())[0], await followed()], [log(3, 27), log(3, 27)])
+  assert.equal((await recentLogs(root, Infinity)).length, 10)
 })
 
 test('Mac 客户端以游戏程序包为标志，安装结果与 Windows 相同', (t) => {
@@ -234,7 +239,7 @@ test('还没有日志目录时每次启动都再找一次游戏，选过的目�
 
 test('读不出的设置改名留下，说到重新设置为止，期间不自己去找游戏', (t) => {
   const { logs } = mock(temp(t))
-  const good = JSON.stringify({ directory: logs, enabled: true, manaPop: true, locale: 'en' })
+  const good = JSON.stringify({ directory: logs, enabled: true, pop: 'all', locale: 'en' })
   const detect = t.mock.fn(() => logs)
   for (const damaged of [good.slice(0, -9), good + ' '.repeat(256 * 1024), 'null', '[]', '', 'a folder']) {
     const profile = temp(t)
@@ -246,8 +251,8 @@ test('读不出的设置改名留下，说到重新设置为止，期间不自�
     const name = first.kept()
     assert.match(name, /^desktop-v5-\d{17}\.json$/)
     if (damaged !== 'a folder') assert.equal(fs.readFileSync(path.join(profile, name), 'utf8'), damaged)
-    const { directory, enabled, manaPop } = first.get()
-    assert.deepEqual([directory, enabled, manaPop], ['', false, false])
+    const { directory, enabled, pop } = first.get()
+    assert.deepEqual([directory, enabled, pop], ['', false, 'off'])
     // Nothing was set yet, so the next start says it again.
     const next = open()
     assert.deepEqual([next.kept(), next.get().directory], [name, ''])
@@ -929,10 +934,10 @@ test('设置只接受明确字段，快捷键可关闭，冲突或无效组合�
   const root = temp(t)
   const s = settings(root, true, 'win32'),
     cfg = s.get()
-  assert.ok(!cfg.enabled && !cfg.autoPop && !cfg.tray && cfg.follow && cfg.pinned)
-  assert.equal(cfg.manaPop, false)
-  assert.equal(options(cfg, { manaPop: 'true' }, 'win32').manaPop, false)
-  assert.equal(options(cfg, { manaPop: true }, 'win32').manaPop, true)
+  assert.ok(!cfg.enabled && !cfg.tray && cfg.follow && cfg.pinned)
+  assert.equal(cfg.pop, 'off')
+  for (const pop of [true, 'always', '', null]) assert.equal(options(cfg, { pop }, 'win32').pop, 'off')
+  assert.equal(options(cfg, { pop: 'wipe' }, 'win32').pop, 'wipe')
   assert.deepEqual(options(cfg, { directory: 'any', running: true, locale: 'xx' }, 'win32'), cfg)
   assert.throws(() => options(cfg, { mainKey: cfg.briefKey }, 'win32'))
   for (const candidate of [
@@ -953,7 +958,7 @@ test('设置只接受明确字段，快捷键可关闭，冲突或无效组合�
   assert.deepEqual(keys(api, undefined, cfg, callbacks), { mainOK: false, briefOK: true })
   const next = options(
     cfg,
-    { mainKey: cfg.briefKey, briefKey: '', pinned: false, autoPop: true, manaPop: true },
+    { mainKey: cfg.briefKey, briefKey: '', pinned: false, pop: 'all' },
     'win32',
   )
   assert.deepEqual(keys(api, cfg, next, callbacks), { mainOK: true, briefOK: true })
@@ -963,6 +968,29 @@ test('设置只接受明确字段，快捷键可关闭，冲突或无效组合�
   assert.deepEqual(settings(root, true, 'win32').get(), next)
   fs.writeFileSync(path.join(root, 'desktop-v5.json'), '{')
   assert.deepEqual(settings(root, true, 'win32').get(), cfg)
+})
+
+test('1.6.1 以前的两个弹出开关并成一个：开过第一个的都弹，只开第二个的仅未击杀时弹', (t) => {
+  for (const [old, pop] of [
+    [{ manaPop: true, autoPop: false }, 'all'],
+    [{ manaPop: true, autoPop: true }, 'all'],
+    [{ manaPop: false, autoPop: true }, 'wipe'],
+    [{ autoPop: true }, 'wipe'],
+    [{ manaPop: false, autoPop: false }, 'off'],
+    [{}, 'off'],
+    // Chosen since then, and an older version was used in between.
+    [{ manaPop: true, autoPop: true, pop: 'off' }, 'off'],
+  ] as const) {
+    const root = temp(t)
+    const file = path.join(root, 'desktop-v5.json')
+    fs.writeFileSync(file, JSON.stringify({ enabled: false, directory: root, ...old }))
+    const prefs = settings(root, true, 'win32')
+    assert.equal(prefs.get().pop, pop, JSON.stringify(old))
+    prefs.save(options(prefs.get(), { tray: true }, 'win32'))
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+    assert.deepEqual([saved.pop, 'manaPop' in saved, 'autoPop' in saved], [pop, false, false])
+    assert.equal(settings(root, true, 'win32').get().pop, pop)
+  }
 })
 
 test('Mac 的全局快捷键用 ⌘ 和 ⌥ 配数字键，界面列出的选项主进程都接受', (t) => {

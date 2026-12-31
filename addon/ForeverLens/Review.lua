@@ -65,8 +65,16 @@ function F.advice(s, spell)
         local rule = set[spell]
         if rule and s.encounter == rule[1] then return rule[2] end
     end
-    local boss = (F.zh or F.locale == "enUS") and F.bossFor(s)
-    return boss and boss.advice and boss.advice[spell] or nil
+    if not F.zh and F.locale ~= "enUS" then return end
+    local boss, zone = F.bossFor(s), F.instFor(s)
+    -- Trash is answered by its instance, also when it runs into a boss fight.
+    return boss and boss.advice and boss.advice[spell] or zone and zone.advice and zone.advice[spell] or nil
+end
+-- The answer to a hit. A plain one has no spell of its own. From a creature of the instance's list it is
+-- answered like that creature's abilities.
+local function answer(s, e)
+    local zone = (e.melee or e.spell == 6603) and F.instFor(s)
+    return F.advice(s, zone and zone.foes and zone.foes[F.creatureID(e.from)] or e.spell)
 end
 -- Health right after an event of a recap, which gives the health at the moment of the event.
 local function after(e)
@@ -112,7 +120,7 @@ end
 function F.lesson(s, row)
     local e = not row.unconfirmed and row.lastHit
     if not e then return end
-    local advice = F.advice(s, e.spell)
+    local advice = answer(s, e)
     if advice then return advice end
     if e.melee or e.spell == 6603 then return beaten(row), true end
 end
@@ -165,15 +173,59 @@ local function cluster(s, deaths)
     end
     return {}
 end
-function F.review(s)
-    local falls = {}
+-- What these members fell to: the hit that ended most of them, how many that were, and how many fell to
+-- the next one. Melee counts like an ability.
+local function deadliest(rows)
+    local hits, top, second = {}, nil, 0
+    for _, row in ipairs(rows) do
+        local e = row.lastHit
+        local key = e and (e.melee and 6603 or e.spell and e.spell > 0 and e.spell or e.name)
+        if key then
+            local c = hits[key] or {n=0}
+            hits[key], c.hit, c.n = c, e, c.n+1
+        end
+    end
+    for _, c in pairs(hits) do
+        if not top or c.n > top.n then top, second = c, top and top.n or 0 else second = math.max(second, c.n) end
+    end
+    return top, second
+end
+-- What killed the most, for a wipe whose first deaths have nothing in common: of all deaths until half
+-- of the group lay dead at least three and two in five fell to it, and more than to anything else.
+-- Counted are deaths. The desktop has the same rule (heaviest in src/reviewRules.ts), but it also sees
+-- who was raised. Here only a second death tells: until then that member was up again.
+local function heaviest(s, falls)
+    -- Members who left are no longer told apart. Then only the size of the group is known.
+    local seen = (s.hidden or 0) == 0 and (s.people or 0) > 0 and s.people or 999
+    local team, down, last, half = math.min(s.size or 999, seen), 0, {}, nil
+    local function sure(row) return not row.unconfirmed and row.time end
     for _, row in ipairs(s.stats.Deaths.rows) do
-        if not row.unconfirmed then falls[#falls+1] = row end
+        if sure(row) then last[row.person or row] = row end
+    end
+    for _, row in ipairs(s.stats.Deaths.rows) do
+        if sure(row) and last[row.person or row] == row then
+            down = down+1
+            if down > 1 and down*2 >= team then half = row.time; break end
+        end
+    end
+    local early = {}
+    for _, row in ipairs(falls) do
+        if not half or row.time and row.time <= half+.5 then early[#early+1] = row end
+    end
+    local top, second = deadliest(early)
+    if top and top.n >= 3 and top.n*5 >= #early*2 and top.n > second then return {hit=top.hit, hits=top.n, of=#early, half=half ~= nil} end
+end
+function F.review(s)
+    -- Who died to save another did not fall to anything. He is among the dead, but no page looks for
+    -- the reason of the wipe with him.
+    local falls, given = {}, 0
+    for _, row in ipairs(s.stats.Deaths.rows) do
+        if row.sacrifice then given = given+1 elseif not row.unconfirmed then falls[#falls+1] = row end
     end
     local group = s.result == "wipe" and cluster(s, falls) or {}
-    local groups, top, second = {}, 0, 0
     -- Without a time nobody can be called the first.
-    local review = {group = group, first = falls[1] and falls[1].time and falls[1] or nil, only = #falls == 1, deaths = #falls, before = 0}
+    local review = {group = group, first = falls[1] and falls[1].time and falls[1] or nil, only = #falls == 1, deaths = #falls+given,
+        given = given > 0 and given or nil, before = 0}
     s.review = review
     -- Who fell before the collapse began. Their deaths may well be what brought it on. Somebody
     -- who was raised and fell again is still one person.
@@ -184,19 +236,10 @@ function F.review(s)
             review.before, early[who] = review.before + 1, true
         end
     end
-    for _, d in ipairs(group) do
-        local e = d.lastHit
-        if e and e.spell and e.spell > 0 and e.spell ~= 6603 then
-            groups[e.spell] = (groups[e.spell] or 0) + 1
-            if groups[e.spell] > top then
-                top, review.common = groups[e.spell], e
-            end
-        end
-    end
-    for id, count in pairs(groups) do
-        if review.common.spell ~= id then second = math.max(count, second) end
-    end
-    if top < 2 or top <= second then review.common = nil else review.count = top end
+    local top, second = deadliest(group)
+    if top and top.n >= 2 and top.n > second then review.common, review.count = top.hit, top.n end
+    -- One step further back. This is not what the first deaths fell to, and no page says so.
+    if s.result == "wipe" and not review.common then review.most = heaviest(s, falls) end
 end
 -- The colour of the verdict. Green only when it is certain that nobody died.
 function F.tone(s)
@@ -207,10 +250,17 @@ end
 -- What the numbers say about the deaths, in parts, so that every page can lay them out its own
 -- way: "when" (01:17–01:21), "count" (3 人阵亡), "cause" (3 人死于 星辰坠落) with the hit it names
 -- and the words around that name ("lead", "tail"), "earlier" (此前 2 人阵亡 · 最早 00:50), and
--- "advice", the answer to that hit. No part holds a member's name, except "who" for a death that
--- stands alone. The facts come from a report or from the saved record of a pull.
+-- "advice", the answer to that hit. "long" marks a cause that comes from all deaths before half of the
+-- group was down (半数倒下前 5 次阵亡，4 次死于 暗影法球). No part holds a member's name, except "who" for
+-- a death that stands alone. The facts come from a report or from the saved record of a pull.
 local function verdict(f, place)
-    local v = {tone=f.tone, hit=f.hit}
+    local v = {tone=f.tone, hit=f.hit, long=f.of and true or nil}
+    local function because(form, first, second)
+        local lead, tail = form:match("^(.-)%s*%%s(.*)$")
+        v.cause = second and string.format(form, first, second, f.hit.name) or string.format(form, first, f.hit.name)
+        -- An icon stands in front of the name, so it needs no quotation marks.
+        v.lead, v.tail = string.format(lead:gsub("«$", ""), first, second), (tail:gsub("^»", ""))
+    end
     if f.group then
         local from, to = F.time(f.from), F.time(f.to)
         v.when = (from == to or not f.to) and from or from .. "–" .. to
@@ -219,17 +269,13 @@ local function verdict(f, place)
             v.earlier = string.format(f.before == 1 and T("此前 %d 人阵亡 · %s", "%d died before · %s")
                 or T("此前 %d 人阵亡 · 最早 %s", "%d died before · first at %s"), f.before, F.time(f.first))
         end
-        if f.hit then
-            local form = T("%d 人死于 %s", "%d to %s")
-            local lead, tail = form:match("^(.-)%s*%%s(.*)$")
-            v.cause = string.format(form, f.hits, f.hit.name)
-            -- An icon stands in front of the name, so it needs no quotation marks.
-            v.lead, v.tail = string.format(lead:gsub("«$", ""), f.hits), (tail:gsub("^»", ""))
-        end
+        if f.hit and not f.of then because(T("%d 人死于 %s", "%d to %s"), f.hits) end
     elseif f.first then
         v.when = F.time(f.first)
         v.count = f.deaths == 1 and T("1 人阵亡", "1 died") or T("最先阵亡", "First death")
         v.who, v.cause = f.who, f.hit and f.hit.name or nil
+    elseif f.given and f.given == f.deaths and not f.pending then
+        v.count = string.format(T("%d 人主动牺牲", "Sacrifices: %d"), f.given)
     elseif f.pending then
         v.count = string.format(T("%d 条阵亡记录待核实", "Unconfirmed deaths: %d"), f.pending)
     elseif f.unsure then
@@ -237,28 +283,34 @@ local function verdict(f, place)
     else
         v.count = T("无人阵亡", "No deaths")
     end
-    v.advice = v.hit and F.advice(place, v.hit.spell) or nil
+    if f.of then
+        because(f.half and T("半数倒下前 %d 次阵亡，%d 次死于 %s", "%d deaths before half the group was down, %d to %s")
+            or T("全场 %d 次阵亡，%d 次死于 %s", "%d deaths in all, %d to %s"), f.of, f.hits)
+    end
+    v.advice = v.hit and answer(place, v.hit) or nil
     return v
 end
 function F.verdict(s)
     local r, deaths = s.review, s.stats.Deaths
-    local group, first = r.group, r.first
-    local f = {tone=F.tone(s), deaths=r.deaths, pending=deaths.pending, unsure=not deaths.known or deaths.partial,
+    local group, first, most = r.group, r.first, r.most
+    local f = {tone=F.tone(s), deaths=r.deaths, given=r.given, pending=deaths.pending, unsure=not deaths.known or deaths.partial,
         first=first and first.time, who=first, hit=first and first.lastHit}
     if #group > 0 then
         f.group, f.from, f.to, f.before = #group, group[1].time, group[#group].time, r.before
         f.hit, f.hits = r.common, r.count
     end
+    if most then f.hit, f.hits, f.of, f.half = most.hit, most.hits, most.of, most.half end
     return verdict(f, s)
 end
 -- The same from a pull whose report may be gone. Nothing when nobody could read its deaths.
 function F.recall(r)
     if not r.deaths then return end
-    local id = r.group and r.cause or not r.group and r.spell or nil
+    local id
+    if r.group or r.of then id = r.cause else id = r.spell end
     local name, icon
     if id then name, icon = F.spell(id, nil, id == 6603) end
     return verdict({tone=r.group and "red" or r.deaths == 0 and not r.pending and "green" or "gold", deaths=r.deaths, first=r.first,
-        pending=r.pending, unsure=r.deaths > 0,
+        pending=r.pending, unsure=r.deaths > 0, given=r.given, of=id and r.of, half=r.half == 1,
         group=r.group, from=r.fell, to=r.till, before=r.before, hits=r.hits,
         hit=id and {spell=id, name=name, icon=icon} or nil}, r)
 end

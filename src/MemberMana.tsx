@@ -12,7 +12,7 @@ import { ManaCurve, ManaIcon } from './ManaCurve.tsx'
 import { manaShare } from './manaCurve.ts'
 import { manaTerms, type ManaTerm } from './manaTerms.ts'
 import type { Actor, Fight } from './model.ts'
-import { Person } from './Person.tsx'
+import { Person, Recorder } from './Person.tsx'
 import type { Seek } from './watch.ts'
 
 type Shared = { r: Roster; actor: Actor; seek: Seek }
@@ -52,8 +52,8 @@ function Opening({ label, title, figures, on, children }: {
 }) {
   const [open, toggle] = useState(false)
   return (
-    <tbody data-on={on || undefined}>
-      <tr onClick={() => toggle(!open)}>
+    <tbody>
+      <tr className="fl-row" data-on={on || undefined} onClick={() => toggle(!open)}>
         <th scope="row">
           <button aria-expanded={open} title={title}>
             <ChevronRight />
@@ -233,7 +233,7 @@ export function MemberMana({ f, r, row, spell, seek }: {
         <h3>
           <Person r={r} actor={actor} />
         </h3>
-        {actor.id === f.recorder && <em>{en ? 'Recorder' : '记录者'}</em>}
+        <Recorder r={r} id={actor.id} />
         <p>
           <span>
             {term('gained')} <b>{known(sources.length ? row.amount : undefined)}</b>

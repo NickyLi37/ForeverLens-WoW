@@ -1,6 +1,7 @@
 import { raidName } from './art.ts'
 import { bossNames, zoneNames } from './clientNames.ts'
 import { catalog, zoneArtKey, encounterEntry, identifyBoss, type CatalogEntry } from './catalog.ts'
+import { isReset, type Choices } from './counted.ts'
 import type { Fight } from './model.ts'
 
 export type HomeSlot = { boss: CatalogEntry; pulls: number; chosen?: Fight }
@@ -157,10 +158,10 @@ export function matchesHome(zone: HomeZone, query: string) {
 export function homeSearch(data: ReturnType<typeof homeData>, query: string): HomeHit[] {
   const terms = searchTerms(query)
   if (!terms.length) return []
-  // The recent list is newest first. Keep the first kill for each canonical
+  // The list is newest first. Keep the first kill for each canonical
   // encounter, otherwise its most recent attempt. Never fall back to a zone kill.
   const chosen = new Map<number, Fight>()
-  for (const f of data.recent) {
+  for (const f of data.counted) {
     const b = identifyBoss(f)
     if (!b) continue
     const old = chosen.get(b.encounter)
@@ -220,7 +221,8 @@ function describe(zone: HomeZone, list: Fight[]): HomeZone {
 
 const activity = (z: HomeZone) => (z.pulls ? 2 : z.packs ? 1 : 0)
 
-export function homeData(all: readonly Fight[]) {
+/** A pull that was reset at once stays in the list of recent fights and out of every count. */
+export function homeData(all: readonly Fight[], choices: Choices = new Map()) {
   // The parser id includes the source file and line. Keep separate attempts at the
   // same time and prefer the settled result when a live segment gets an update.
   const byId = new Map<string, Fight>()
@@ -230,7 +232,8 @@ export function homeData(all: readonly Fight[]) {
   }
   const ordered = [...byId.values()].sort((a, b) => b.started.localeCompare(a.started))
   const grouped = new Map<string, Fight[]>()
-  for (const f of ordered) {
+  const counted = ordered.filter((f) => f.result === 'pack' || !isReset(f, choices))
+  for (const f of counted) {
     // An ambiguous Blackrock Spire pull must not be assigned to either wing by artwork.
     const label = identifyBoss(f)?.zone || raidName(f)
     const name = zones.has(label) ? label : english.get(clean(label))
@@ -246,13 +249,15 @@ export function homeData(all: readonly Fight[]) {
     (a, b) =>
       activity(b) - activity(a) || (b.latest?.started || '').localeCompare(a.latest?.started || ''),
   )
-  const pulls = ordered.filter((f) => f.result !== 'pack')
+  const recent = ordered.filter((f) => f.result !== 'pack')
+  const pulls = counted.filter((f) => f.result !== 'pack')
   return {
     raids: cards.filter((z) => z.raid),
     dungeons,
-    recent: pulls.length ? pulls : ordered,
+    recent: recent.length ? recent : ordered,
+    counted: pulls,
     pulls: pulls.length,
     kills: pulls.filter((f) => f.result === 'kill').length,
-    packs: ordered.length - pulls.length,
+    packs: ordered.length - recent.length,
   }
 }

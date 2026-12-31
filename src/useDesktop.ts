@@ -5,7 +5,7 @@ import { briefData } from './brief.ts'
 import { readChoices } from './counted.ts'
 import { decompressFeed, failed, idle } from './feed.ts'
 import type {
-  BriefLink, DesktopState, Feed, HostMessage, LiveInfo, LogFile, LogMessage,
+  BriefLink, DesktopState, Feed, HostMessage, LiveInfo, LogFile, LogMessage, LogRow,
 } from './feed.ts'
 
 type Inputs = {
@@ -25,6 +25,8 @@ type Inputs = {
   error: (msg: string) => void
   /** An earlier log could not be read. */
   unread: (log: LiveInfo) => void
+  /** What is known about each of these logs. */
+  rows: (logs: LogFile[]) => LogRow[]
 }
 export function useDesktop(data: Inputs) {
   const [host, update] = useState<DesktopState>()
@@ -39,6 +41,10 @@ export function useDesktop(data: Inputs) {
   const [seen, note] = useState<Record<string, LiveInfo>>({})
   const history = useRef<Feed[]>([])
   const asked = useRef('')
+  // The game begins a log with every start, so an evening can fill several. The ones that nobody
+  // asked for are read all the same, one after the other, and change nothing but the numbers.
+  const beside = useRef(new Set<string>())
+  const completed = useRef(new Set<string>())
   const showAfterPull = useRef(''),
     openRequested = useRef(false)
   const [flush, setFlush] = useState(0)
@@ -55,6 +61,7 @@ export function useDesktop(data: Inputs) {
       part: Feed[] = [],
       opening = false,
       shown = 0,
+      directory = '',
       before = { file: '', read: 0 }
     const broken = () => {
       if (!closed)
@@ -67,6 +74,7 @@ export function useDesktop(data: Inputs) {
       if (message.generation > generation) {
         staged.current = []
         batches.current = []
+        completed.current.clear()
         generation = message.generation
       }
       const { compressed, ...state } = message
@@ -76,6 +84,12 @@ export function useDesktop(data: Inputs) {
           const input = compressed ? await decompressFeed(compressed) : []
           for (const { file } of input) await current.current.reopen(file)
           if (closed || state.generation !== generation) return
+          // Nothing is known yet about the logs of another folder.
+          if (state.options.directory !== directory) {
+            directory = state.options.directory
+            beside.current.clear()
+            note({})
+          }
           update(state)
           if (state.info.file && state.info.state !== 'reading')
             note((all) => ({ ...all, [state.info.file]: state.info }))
@@ -103,6 +117,7 @@ export function useDesktop(data: Inputs) {
             batches.current.push(...staged.current.splice(0))
             setFlush((i) => i + 1)
           }
+          complete(state.info)
         })
         .catch(broken)
     }
@@ -112,16 +127,36 @@ export function useDesktop(data: Inputs) {
           const input = compressed ? await decompressFeed(compressed) : []
           for (const { file } of input) await current.current.reopen(file)
           if (closed) return
+          const quiet = beside.current.has(info.file)
           if (part[0]?.file !== info.file) part = []
-          part.push(...input.map((x) => ({ ...x, read: info.read, history: true as const })))
+          part.push(...input.map((x) => ({
+            ...x, read: info.read, history: true as const, ...(quiet && { opening: true as const }),
+          })))
           note((all) => ({ ...all, [info.file]: info }))
-          if (failed(info.state)) current.current.unread(info)
-          if (info.state === 'reading' || !part.length) return
-          history.current.push(...part.splice(0))
-          asked.current = info.file
-          setFlush((i) => i + 1)
+          if (info.state === 'reading') return
+          beside.current.delete(info.file)
+          if (failed(info.state) && !quiet) current.current.unread(info)
+          if (part.length) {
+            history.current.push(...part.splice(0))
+            if (!quiet) asked.current = info.file
+            setFlush((i) => i + 1)
+          }
+          if (!quiet) complete(info)
         })
         .catch(broken)
+    }
+    /** Fetches what is missing of the evening of a log, from the archive or from the folder. */
+    function complete({ file, evening = [] }: LiveInfo) {
+      const key = evening.map((log) => log.file).join('|')
+      if (evening.length < 2 || completed.current.has(key)) return
+      completed.current.add(key)
+      for (const log of current.current.rows(evening.filter((x) => x.file !== file)))
+        if (log.state === 'new' || log.state === 'failed') read(log, true)
+        else if (log.state === 'read')
+          void current.current.reopen(log.file).then((book) => {
+            // What is saved of it may turn out to be damaged.
+            if (!book && log.bosses !== 0) read(log, true)
+          }, () => {})
     }
     const remove = [
       api.updates(accept),
@@ -156,8 +191,6 @@ export function useDesktop(data: Inputs) {
           : '设置文件读不出来，已恢复默认，原文件留着。',
       )
   }, [kept])
-  const directory = host?.options.directory
-  useEffect(() => note({}), [directory])
   const refresh = useCallback(
     () => void window.lens?.logs().then(list, () => list([])),
     [],
@@ -175,12 +208,13 @@ export function useDesktop(data: Inputs) {
     const finished = current.current.receive(feeds, !!host?.options.follow, asked.current)
     asked.current = ''
     if (finished) {
-      const show = host?.options.manaPop || (host?.options.autoPop && finished.result === 'wipe')
+      const pop = host?.options.pop
+      const show = pop === 'all' || (pop === 'wipe' && finished.result === 'wipe')
       showAfterPull.current = show ? finished.id : ''
       change(finished.id)
       setLatest(finished.id)
     }
-  }, [flush, data.idle, host?.info.state, host?.options.follow, host?.options.autoPop, host?.options.manaPop])
+  }, [flush, data.idle, host?.info.state, host?.options.follow, host?.options.pop])
   useEffect(() => {
     const api = window.lens
     if (api && host && host.options.locale !== data.locale)
@@ -205,19 +239,33 @@ export function useDesktop(data: Inputs) {
       })
       .catch((e) => current.current.error(hostError(e)))
   }, [brief, data.all, data.locale, data.light, data.hidden, data.example, request])
+  function read(log: LogFile, quiet = false) {
+    if (quiet) beside.current.add(log.file)
+    else beside.current.delete(log.file)
+    note((all) => ({ ...all, [log.file]: { ...idle, state: 'reading', file: log.file, total: log.size } }))
+    window.lens?.readLog(log.file).catch((e) => {
+      const quiet = beside.current.delete(log.file)
+      // It has left the folder. The figures of its evening still lack it.
+      note(({ [log.file]: info, ...all }) =>
+        quiet ? { ...all, [log.file]: { ...info, state: 'missing' } } : all)
+      refresh()
+      if (!quiet) current.current.error(hostError(e))
+    })
+  }
+  const rest = [...beside.current].flatMap((file) => seen[file]?.state === 'reading' ? [seen[file]] : [])
+  const share = (key: 'read' | 'total') => rest.reduce((sum, info) => sum + info[key], 0)
   return {
     host,
     ready,
     logs,
     seen,
-    read: (log: LogFile) => {
-      note((all) => ({ ...all, [log.file]: { ...idle, state: 'reading', file: log.file, total: log.size } }))
-      window.lens?.readLog(log.file).catch((e) => {
-        note(({ [log.file]: _, ...all }) => all)
-        refresh()
-        current.current.error(hostError(e))
-      })
-    },
+    read: (log: LogFile) => read(log),
+    /** Reads logs that are missing from an evening once more. Nothing opens. */
+    retry: (logs: LogFile[]) => logs.forEach((log) => read(log, true)),
+    /** The player has clicked a log that is being read by itself. It opens when it is there. */
+    expect: (file: string) => void beside.current.delete(file),
+    /** How much of the missing logs of an evening is read, from 0 to 1, as long as that goes on. */
+    catchingUp: rest.length ? share('read') / (share('total') || 1) : undefined,
     /** These logs were closed, so nothing is known about them any more. */
     forget: (files: string[]) =>
       note((all) =>

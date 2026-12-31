@@ -16,8 +16,8 @@ function page.open(again)
         F.draw()
     end
 end
--- Left for any page, or with the window: this account has seen it.
-function page.hide() F.account.seen = true end
+-- Left for any page, or with the window: this account has seen it. Not when a boss closed it.
+function page.hide(_, folded) if not folded then F.account.seen = true end end
 
 local function step(v, i, title, text)
     local s = {text=text}

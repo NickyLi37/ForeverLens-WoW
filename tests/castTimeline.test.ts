@@ -305,6 +305,96 @@ test('同一次施法的伤害和治疗不相加：吸血记伤害，群体治�
   ])
 })
 
+const add = 'Creature-0-1-2-3-91001-0001,"Add",0x10a48,0'
+/** A blow of a member. */
+const strike = (t: number, who: string, to: string, id: number, spell: string, amount: number, tick = false) =>
+  line(t, `${tick ? 'SPELL_PERIODIC_DAMAGE' : 'SPELL_DAMAGE'},${who},${to},${id},"${spell}",2,${snap(idOf(to), 4000)},${amount},${amount},-1,2,0,0,0,nil,nil,nil,ST`)
+const aura = (t: number, change: string, who: string, to: string, id: number, spell: string, kind = 'BUFF') =>
+  line(t, `SPELL_AURA_${change},${who},${to},${id},"${spell}",2,${kind}`)
+/** What the page says about the casts of one member. */
+const said = (f: ReturnType<typeof encounter>, who: string) =>
+  (fightCasts(f).units.get(idOf(who)) ?? []).map(({ spell, dst, targets, amount, self, hurt }) => [
+    spell, dst, targets?.length, amount, self, hurt,
+  ])
+
+test('施法的目标是被打中的单位，伤害只打在自己身上才叫自伤', () => {
+  const [me, foe] = [idOf(healer2), idOf(boss)]
+  const f = encounter(
+    // The log writes the aura of the caster first, then a cast without a target.
+    aura(11, 'APPLIED', healer2, healer2, 20924, '奉献'),
+    success(11.001, healer2, none, 20924, '奉献'),
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => strike(11 + n, healer2, boss, 1280349, '奉献', 100)),
+    strike(13, healer2, add, 1280349, '奉献', 50),
+    aura(19, 'REMOVED', healer2, healer2, 20924, '奉献'),
+    success(20, healer2, none, 27869, '黑暗符文'),
+    strike(20, healer2, healer2, 27869, '黑暗符文', 900),
+    // This one hurts everybody near it. The two amounts never add up.
+    success(21, healer2, none, 13241, '地精工兵炸药'),
+    strike(21, healer2, healer2, 13241, '地精工兵炸药', 500),
+    strike(21, healer2, boss, 13241, '地精工兵炸药', 700),
+    strike(21, healer2, add, 13241, '地精工兵炸药', 600),
+    // It strengthens its caster and weakens an enemy, but nobody is hurt.
+    aura(23, 'APPLIED', healer2, healer2, 1160, '挫志怒吼'),
+    success(23, healer2, none, 1160, '挫志怒吼'),
+    aura(23, 'APPLIED', healer2, boss, 1160, '挫志怒吼', 'DEBUFF'),
+    // Everybody gets it, and the caster is one of them.
+    success(24, healer2, none, 25289, '战斗怒吼'),
+    aura(24, 'APPLIED', healer2, healer2, 25289, '战斗怒吼'),
+    aura(24, 'APPLIED', healer2, tank, 25289, '战斗怒吼'),
+    // An instant kill has no amount.
+    success(26, healer2, tank, 19752, '神圣干涉'),
+    line(26, `SPELL_INSTAKILL,${healer2},${healer2},19752,"神圣干涉",2,0`),
+    dies(26, healer2),
+  )
+  assert.deepEqual(said(f, healer2), [
+    ['奉献', foe, 2, 850, undefined, undefined],
+    ['黑暗符文', me, 1, 900, true, undefined],
+    ['地精工兵炸药', foe, 2, 1300, undefined, 500],
+    ['挫志怒吼', foe, 1, undefined, undefined, undefined],
+    ['战斗怒吼', me, 2, undefined, undefined, undefined],
+    ['神圣干涉', idOf(tank), 1, undefined, undefined, undefined],
+  ])
+})
+
+test('施法者身上的光环还在，同名的伤害就归那一次；陷阱等人踩，另起名字的效果也归本来的技能', () => {
+  const foe = idOf(boss)
+  const f = encounter(
+    aura(11, 'APPLIED', healer2, healer2, 20293, '正义圣印'),
+    success(11, healer2, none, 20293, '正义圣印'),
+    strike(12, healer2, boss, 25713, '正义圣印', 10),
+    strike(20, healer2, boss, 25713, '正义圣印', 10),
+    // The next one takes its place. Its hits are its own, the last one is nobody's.
+    aura(21, 'REMOVED', healer2, healer2, 20293, '正义圣印'),
+    aura(21, 'APPLIED', healer2, healer2, 20293, '正义圣印'),
+    success(21, healer2, none, 20293, '正义圣印'),
+    strike(25, healer2, boss, 25713, '正义圣印', 30),
+    aura(25.5, 'REMOVED', healer2, healer2, 20293, '正义圣印'),
+    strike(29, healer2, boss, 25713, '正义圣印', 99),
+    // Without an aura that says until when, a later hit of the same name is no part of the cast.
+    success(11, dps, boss, 116, '寒冰箭'),
+    strike(12, dps, boss, 116, '寒冰箭', 200),
+    strike(16, dps, boss, 116, '寒冰箭', 200),
+    success(12, tank, none, 14317, '爆炸陷阱'),
+    strike(24, tank, boss, 14315, '爆炸陷阱', 300),
+    aura(24, 'APPLIED', tank, boss, 1334709, '爆炸陷阱', 'DEBUFF'),
+    strike(26, tank, boss, 1334709, '爆炸陷阱', 40, true),
+    success(13, healer1, none, 11684, '地狱烈焰'),
+    aura(13, 'APPLIED', healer1, healer1, 11684, '地狱烈焰'),
+    ...[1, 2, 3].flatMap((n) => [
+      strike(13 + n, healer1, healer1, 11684, '地狱烈焰', 90, true),
+      strike(13 + n, healer1, boss, 11685, '地狱烈焰效果', 200),
+    ]),
+  )
+  assert.deepEqual(said(f, healer2), [
+    ['正义圣印', foe, 1, 20, undefined, undefined],
+    ['正义圣印', foe, 1, 30, undefined, undefined],
+  ])
+  assert.deepEqual(said(f, dps), [['寒冰箭', foe, 1, 200, undefined, undefined]])
+  assert.deepEqual(said(f, tank), [['爆炸陷阱', foe, 1, 340, undefined, undefined]])
+  assert.deepEqual(said(f, healer1), [['地狱烈焰', foe, 1, 600, undefined, 270]])
+  assert.deepEqual(castsOf(f, healer1), [['地狱烈焰', 'channel', 3, 6]])
+})
+
 test('护盾按吸收的时刻计入，开战前上的也算，整场和总览、个人页、今日总结一致', () => {
   const absorbed = (t: number, on: string, amount: number) => line(t,
     `SPELL_ABSORBED,${boss},${on},${healer1},17,"真言术：盾",2,${amount},900,nil`)

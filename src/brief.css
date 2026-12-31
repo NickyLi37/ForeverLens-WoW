@@ -1,4 +1,5 @@
 @import './tokens.css';
+@import './choice.css';
 
 * {
   box-sizing: border-box;
@@ -128,7 +129,7 @@ svg {
 .pill.kill {
   --ink: var(--green);
 }
-.pill:is(.pack, .partial) {
+.pill:is(.pack, .partial, .given) {
   --ink: var(--muted);
 }
 .pill.demo {
@@ -218,9 +219,6 @@ option {
 }
 .tools button:hover {
   color: var(--text);
-}
-.tools button[aria-pressed='true'] {
-  color: var(--gold);
 }
 .tools svg {
   width: 16px;
@@ -312,30 +310,13 @@ nav button {
 nav button svg {
   width: 15px;
   height: 15px;
-  color: var(--faint);
 }
 nav small {
   font-size: var(--type-12);
   font-weight: 400;
-  color: var(--faint);
 }
 nav button:hover {
   color: var(--text);
-}
-nav button[aria-pressed='true'] {
-  font-weight: var(--heavy);
-}
-nav button[aria-pressed='true'],
-nav button[aria-pressed='true'] :is(svg, small) {
-  color: var(--accent);
-}
-nav button[aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  inset: auto var(--space-8) 0;
-  height: 2px;
-  background: currentColor;
-  border-radius: var(--radius-xs);
 }
 
 /* What the player has to know before he reads on. */
@@ -437,19 +418,23 @@ main img {
 }
 
 .verdict {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 22%, transparent);
+  --ink: var(--red);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.verdict[data-lone] {
+  --ink: var(--gold);
 }
 .verdict-head {
   display: flex;
   gap: var(--space-4);
   padding: var(--space-6);
-  background: color-mix(in srgb, var(--red) 13%, transparent);
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
 }
 .verdict-head > svg {
   width: 16px;
   height: 16px;
   margin-top: 2px;
-  color: var(--red);
+  color: var(--ink);
 }
 .verdict-head > div {
   flex: 1 1 0;
@@ -478,15 +463,19 @@ h2 {
 h2 + p {
   margin-top: var(--space-3);
 }
-h2 > span {
-  position: relative;
+h2 span {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-  height: 20px;
-  padding-left: var(--space-8);
   white-space: nowrap;
+}
+/* In a narrow window the ability goes below the count, together with its icon. */
+h2 > span {
+  position: relative;
+  flex-wrap: wrap;
+  padding-left: var(--space-8);
+  line-height: 20px;
 }
 h2 time {
   font-weight: var(--heavy);
@@ -516,17 +505,16 @@ h2 img {
   height: 16px;
 }
 .verdict .line > time {
-  color: var(--red);
+  color: var(--ink);
 }
 /* The ability gives way first: its icon stays. The name of the member goes last. */
-.line .name + :is(img, .blank),
-.line .pill + :is(img, .blank) {
+.line :is(.name, .fl-recorder) + :is(img, .blank) {
   width: 16px;
   height: 16px;
   margin-left: auto;
 }
 /* The log names no hit for some deaths. */
-.line :is(.name, .pill) + .watch {
+.line :is(.name, .fl-recorder) + .watch {
   margin-left: auto;
 }
 .hit {
@@ -629,6 +617,14 @@ h3 small:last-child {
 .loss button:hover {
   background: var(--surface);
 }
+/* The label needs the room of a second name. */
+.loss .given {
+  grid-column: span 2;
+}
+.loss .pill {
+  grid-column: auto;
+  font-style: normal;
+}
 .loss time {
   font-size: var(--type-11);
   color: var(--muted);
@@ -668,13 +664,6 @@ h3 small:last-child {
   font-size: var(--type-16);
   font-weight: var(--heavy);
   line-height: 20px;
-}
-.totals button[aria-pressed='true'] {
-  background: var(--pick);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
-}
-.totals button[aria-pressed='true'] small {
-  color: var(--accent);
 }
 .jumps {
   display: flex;
@@ -1054,6 +1043,9 @@ footer .primary {
   }
   /* What killed says more than the same word in every row. */
   .watch span {
+    display: none;
+  }
+  .verdict .line .fl-recorder {
     display: none;
   }
   /* The bars give way to the badge beside a name. */

@@ -84,11 +84,21 @@ end
 
 local page = {title=T("敌人明细 · 桌面导入","Enemies · Desktop import")}
 F.pages.enemyImport = page
+-- The button is as wide as its words, and the box takes the room that is left.
 local function prompt(v)
-    local label = v.bad and T("粘贴内容不完整，请回桌面端重新复制。","Invalid details. Copy again.")
-        or v.input:GetText() ~= "" and T("已粘贴，按回车导入","Pasted. Press Enter to import")
+    local text = v.input:GetText()
+    local other = transfer.stray(text, v.kind)
+    local label = other and other.what or v.bad == "other" and v.foreign
+        or v.bad and T("粘贴内容不完整，请回桌面端重新复制。","Invalid details. Copy again.")
+        or text ~= "" and T("已粘贴，按回车导入","Pasted. Press Enter to import")
         or v.placeholder
-    K.say(v.box.caption, label, v.bad and "red" or "muted")
+    K.say(v.box.caption, label, other and "gold" or v.bad and "red" or "muted")
+    if not K.rename(v.load, other and other.open or T("导入明细","Import details")) then return end
+    local at = v.edge-v.load:GetWidth()
+    K.put(v.load, v, at, K.stage-30)
+    K.resize(v.box, at-32, 30)
+    K.put(v.box.caption, v.box, 12, 0, at-56, 30)
+    v.input:SetSize(at-56, 30)
 end
 local function clear(v)
     v.input:SetText("")
@@ -97,46 +107,62 @@ local function clear(v)
 end
 local function submit(v)
     if F.locked() then return end
-    if v.input:GetText() == "" then v.input:SetFocus(); return end
-    local data = v.parse(v.input:GetText())
+    local text = v.input:GetText()
+    if text == "" then v.input:SetFocus(); return end
+    local other = transfer.stray(text, v.kind)
+    if other then return other.take(text) end
+    local data = v.parse(text)
     clear(v)
-    v.bad = not data
+    -- Something else altogether, or the right thing with a piece missing.
+    v.bad = not data and (text:match("^%s*(%w+),") == v.kind and "cut" or "other") or nil
     if data then
         v.data = data
         if v.accept then v.accept(data) end
     end
     F.draw()
 end
+-- A page announces its kind of data: the words for it, and how to get there with the text.
+function transfer.announce(kind, what, label, open)
+    transfer.kinds[kind] = {what=what, open=label, take=function(text)
+        local v = open()
+        v.input:SetText(text)
+        submit(v)
+    end}
+end
 -- The same clipboard behaviour, keyboard shortcuts, input limits and
--- combat restrictions for every report that uses these controls.
-function transfer.input(v, parse, placeholder, accept)
-    v.parse, v.placeholder, v.accept = parse, placeholder, accept
+-- combat restrictions for every report that uses these controls. "foreign" is what the box says about
+-- a text that belongs to no page.
+function transfer.input(v, kind, parse, placeholder, foreign, accept)
+    v.kind, v.parse, v.placeholder, v.foreign, v.accept = kind, parse, placeholder, foreign, accept
     v.locked = K.text(v, 0, K.stage-30, K.width, 30, T("脱战后可以导入","Import after combat"), 12, "muted", "CENTER")
-    local load = T("导入明细","Import details")
     local remove = T("清除数据","Clear data")
-    local w, other = K.measure(load,12)+28, K.measure(remove,12)+28
-    local bx = K.width-24-other
-    v.remove = K.button(v, bx, K.stage-30, other, 30, remove, function()
+    local other = K.measure(remove,12)+28
+    v.edge = K.width-32-other
+    v.remove = K.button(v, v.edge+8, K.stage-30, other, 30, remove, function()
         clear(v)
         v.data = nil
         if v.accept then v.accept(nil) end
         F.draw()
     end, nil, "control")
-    v.load = K.primary(K.button(v, bx-w-8, K.stage-30, w, 30, load, function() submit(v) end))
-    v.box = K.button(v, 24, K.stage-30, bx-w-40, 30, "", function() v.input:SetFocus() end, nil, "field")
+    v.load = K.primary(K.button(v, 0, K.stage-30, 60, 30, "", function() submit(v) end))
+    v.box = K.button(v, 24, K.stage-30, 60, 30, "", function() v.input:SetFocus() end, nil, "field")
     v.box.caption:SetJustifyH("LEFT")
-    K.put(v.box.caption, v.box, 12, 0, v.box:GetWidth()-24, 30)
     -- Never display raw pasted text, even while changing name privacy.
-    local input = K.frame("EditBox",v.box,12,0,v.box:GetWidth()-24,30)
+    local input = K.frame("EditBox",v.box,12,0,36,30)
     v.input = input
     input:SetAutoFocus(false)
     input:SetMaxLetters(32001)
     if input.SetMaxBytes then input:SetMaxBytes(32001) end
     K.font(input,12)
     input:SetAlpha(0)
-    input:SetScript("OnTextChanged",function() v.bad = nil; prompt(v) end)
+    -- Emptying the box after a refused paste is a change as well, and the client may report it later.
+    input:SetScript("OnTextChanged",function()
+        if input:GetText() ~= "" then v.bad = nil end
+        prompt(v)
+    end)
     input:SetScript("OnEscapePressed",function() clear(v); prompt(v) end)
     input:SetScript("OnEnterPressed",function() submit(v) end)
+    prompt(v)
 end
 function transfer.hide(v) clear(v) end
 function transfer.paint(v, locked, hidden)
@@ -158,10 +184,15 @@ function page.create(parent)
     v.help = K.text(v, 70, 157, K.width-140, 66,
         T("在桌面端「敌人明细」选中单只或同类目标，点「复制到插件」再粘贴到这里；左侧看团队输出，右侧看团队承伤。","On desktop, open Enemies, select a target or group and press Copy to addon. Both directions appear here."),
         14, "secondary", "CENTER", true)
-    transfer.input(v, F.parseEnemy, T("在此粘贴敌人明细","Paste enemy details"))
+    transfer.input(v, "FLE1", F.parseEnemy, T("在此粘贴敌人明细","Paste enemy details"),
+        T("这不是敌人明细。请在桌面端点「复制到插件」。","These are not enemy details. Press Copy to addon on desktop."))
     return v
 end
 page.hide = transfer.hide
+transfer.announce("FLE1", T("这是敌人明细","These are enemy details"), T("打开敌人明细","Open Enemies"), function()
+    F.open("enemyImport")
+    return page.frame
+end)
 function page.render(v,locked)
     local s = v.data
     transfer.paint(v, locked)

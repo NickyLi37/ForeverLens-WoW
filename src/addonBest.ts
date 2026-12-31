@@ -3,7 +3,7 @@
 import { planNote, talentPlan } from './plans.ts'
 import { specArt } from './specArt.ts'
 import { classes } from './analysis.ts'
-import { best, bestClasses, bestItems, bestLabel, bestSlots, readyStance, routeFor, routeText, slotLabel, sourceLabel, specLabel } from './best.ts'
+import { best, bestClasses, bestItems, bestLabel, bestSlots, readyStance, roleNumber, routeFor, routeText, slotLabel, sourceLabel, specLabel } from './best.ts'
 import { equipmentPreview } from './gearPreview.ts'
 import { item } from './loadout.ts'
 import { gearFacts, gearSet, wornFacts } from './lootDetails.ts'
@@ -33,12 +33,6 @@ const subHeader = [
   'local F = ForeverLensCore',
   'if not F or not F.active then return end',
 ]
-/** Core.lua only opens the pages of a sub-addon that was made together with it. */
-export function stamped(folder: string, version: string, lua: string) {
-  const guard = subHeader[2] + '\n'
-  if (!lua.includes(guard)) throw Error('Missing guard in the first file of ' + folder)
-  return lua.replace(guard, guard + 'F.built.' + folder + ' = ' + q(version) + '\n')
-}
 export function bestLua() {
   const lines = [
     ...subHeader,
@@ -58,7 +52,7 @@ export function bestLua() {
     const label = words((l) => bestLabel([classes[tree][0], name[0].toUpperCase() + name.slice(1)], l))
     lines.push('B.classes[' + (i + 1) + ']={class=' + q(name.toUpperCase()) + ',name=' + label + ',specs={')
     for (const set of sets) {
-      lines.push('    {name=' + words((l) => specLabel(set, l)) + ',tab=' + (set.tab + 1) +
+      lines.push('    {name=' + words((l) => specLabel(set, l)) + ',tab=' + (set.tab + 1) + ',role=' + roleNumber[set.role] +
         ',art=F.art.."Spec' + (best.sets.indexOf(set) + 1) + '",focus=' + specArt(set.id).height / 100 +
         ',note=' + words((l) => bestLabel(set.note, l)) + ',ids=' + numbers(set.items) +
         (set.prep ? ',prep=' + numbers(set.prep) : '') + '},')

@@ -1,3 +1,4 @@
+import { isPull, suspectedReset } from './analysis.ts'
 import type { Book } from './storage.ts'
 import type { Parsed, Fight } from './model.ts'
 import type { Notebook } from './reviewMetrics.ts'
@@ -12,7 +13,8 @@ export type Feed = {
   read?: number
   /** Read on request from an earlier log, not from the one being followed. */
   history?: true
-  /** Written before the followed log was opened, and part of its first reading. */
+  /** Written before the followed log was opened, and part of its first reading or of the reading
+   * of the other logs of that evening. */
   opening?: true
 }
 export type LiveInfo = {
@@ -42,6 +44,8 @@ export type LiveInfo = {
   changed: number
   /** Another log that is being written at the same time. */
   other?: string
+  /** This log and the others of the same evening, once this one is read to its end. */
+  evening?: LogFile[]
 }
 export const idle: LiveInfo = {
   state: 'off',
@@ -55,8 +59,8 @@ export const idle: LiveInfo = {
 export type DesktopOptions = {
   directory: string
   enabled: boolean
-  autoPop: boolean
-  manaPop: boolean
+  /** When the quick review opens by itself: after every boss pull, only after a wipe, or never. */
+  pop: 'all' | 'wipe' | 'off'
   follow: boolean
   tray: boolean
   pinned: boolean
@@ -70,8 +74,10 @@ export type DesktopOptions = {
   /** `link` names a folder that only points elsewhere. */
   addon:
     | { state: 'missing' | 'unavailable'; version: string; link?: string }
-    | { state: 'current'; version: string; updated?: true }
-    | { state: 'newer' | 'older'; version: string; expectedVersion: string }
+    | { state: 'current'; version: string; updated?: true | 'data' }
+    /** `data`: the version is the same, only the guide data in the game folder are other ones. */
+    | { state: 'newer' | 'older'; version: string; expectedVersion: string; data?: undefined }
+    | { state: 'newer' | 'older'; version: string; expectedVersion: string; data: GuideData; expectedData: GuideData }
     | { state: 'incomplete'; version: string; gaps: string[] }
     | {
         state: 'different'
@@ -162,6 +168,8 @@ export function combineFiles(books: Book[], updates: Feed[], notebook?: Notebook
         (!last || unsettled(last)) &&
         u.fresh.includes(f.id) &&
         (f.result === 'kill' || f.result === 'wipe') &&
+        // Nothing opens and nothing is said for a pull that was reset at once.
+        !suspectedReset(f) &&
         (!ready || ready.started <= f.started)
       )
         ready = f
@@ -253,9 +261,27 @@ export function logRows(
       progress: info?.total ? Math.min(0.99, info.read / info.total) : 0,
       bosses: entry
         ? entry.bosses
-        : (book?.fights.filter((f) => f.result !== 'pack').length ?? 0),
+        : (book?.fights.filter(isPull).length ?? 0),
       engaged: followed && ['active', 'held', 'settling'].includes(live.state),
     }
+  })
+}
+/**
+ * The logs that are missing from the numbers of an evening because they could not be read. `files`
+ * are the ones its fights come from, and each of these knows the others. A log of another game is
+ * no part of it.
+ */
+export function lostLogs(
+  files: Set<string>,
+  books: Book[],
+  seen: Record<string, LiveInfo>,
+): LogFile[] {
+  const evening = [...files].flatMap((file) => seen[file]?.evening ?? [])
+  return [...new Map(evening.map((log) => [log.file, log])).values()].filter(({ file, size }) => {
+    const { state } = seen[file] ?? idle
+    // It may have been read to its end before.
+    const read = books.find((b) => b.file === file)?.read ?? 0
+    return failed(state) && state !== 'invalid' && read < size
   })
 }
 /** Set when the newest log holds no boss fight, with the next log that is worth reading. */

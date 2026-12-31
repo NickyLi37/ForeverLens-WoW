@@ -11,6 +11,7 @@ import { build } from 'esbuild'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { packedBattle } from './demo.mjs'
+import { newerTables } from './src/newerTables.mjs'
 
 const options = {
   bundle: true,
@@ -161,7 +162,10 @@ const sheets = await Promise.all([
   compile('src/sonya.css'),
   compile('src/wildSpirits.css'),
   compile('src/night.css'),
+  compile('src/picture.css'),
   compile('src/workspace.css'),
+  compile('src/answers.css'),
+  compile('src/choice.css'),
 ])
 const allCss = sheets.join('')
 const pairs = [...allCss.matchAll(/(--[\w-]+):\s*light-dark\((#[\da-f]+),\s*(#[\da-f]+)\)/gi)]
@@ -198,6 +202,7 @@ const html = `<!doctype html>
 <div id="app">正在读取本地战斗数据…</div>
 <script id="seed" type="application/octet-stream" data-mode="demo">${seed}</script>
 ${library}
+<script>(${newerTables})(window.lens, document, addEventListener)</script>
 <script id="bundle">${app.replace(/<\/script/gi, '<\\/script')}</script>
 <!-- ${licenses.join('\n').replaceAll('--', '- -')} -->
 </body></html>`

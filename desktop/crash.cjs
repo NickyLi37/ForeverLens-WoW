@@ -13,7 +13,7 @@ function plain(message) {
     .replace(/["'`“”‘’「」《》].*["'`“”‘’「」《》]/s, '…')
     .replace(/(?:["`“‘「《]|(?<!\w)').*$/s, '…')
     .split('\n')[0]
-    .replace(/(?:file:|\b[a-z]:[\\/]|[\\/]{2}|(?<![\w.])\/).*$/i, '…')
+    .replace(/(?:file:|\b[a-z]:[\\/]|[\\/]{2}|(?<![\w.])\/|[^\s\\]*\\|\b(?:users|home)\/).*$/i, '…')
     .replace(/\b(?:Player|Pet|Creature|Vehicle|GameObject|Item|Cast)-[\w-]+/g, '…')
     .replace(/[^\x20-\x7e]+/g, '…')
     .trim()
@@ -41,6 +41,10 @@ function errors() {
   }
 }
 const day = /^\d{4}-\d\d-\d\d \d\d:\d\d/
+const each = (text) =>
+  text.split(/\n\n(?=\d{4}-\d\d-\d\d )/).map((x) => x.trim()).filter((x) => day.test(x))
+/** The last few errors of the file, the newest first. */
+const newest = (count) => each(errors()).slice(0, count).join('\n\n')
 let latest
 /** When the newest error in the file happened, or empty. */
 const lastError = () => (latest ??= day.exec(errors())?.[0] ?? '')
@@ -58,8 +62,7 @@ function note(error, where) {
       local.slice(0, 19).replace('T', ' '), 'ForeverLens ' + app.getVersion(),
       process.platform + ' ' + process.arch, where,
     ].join(' · ')
-    const older = errors().split(/\n\n(?=\d{4}-\d\d-\d\d )/).map((x) => x.trim()).filter((x) => day.test(x))
-    writePrivateFile(record(), [head + '\n' + text, ...older].slice(0, kept).join('\n\n') + '\n')
+    writePrivateFile(record(), [head + '\n' + text, ...each(errors())].slice(0, kept).join('\n\n') + '\n')
     latest = day.exec(head)[0]
   } catch {
     // A full disk must not turn one error into two.
@@ -75,9 +78,9 @@ function report(error) {
   const kind = String(error?.code || error?.name || 'Error')
   dialog.showErrorBox(
     '无限战纪 · ForeverLens',
-    '程序出错（' + kind + '），请退出后重新打开。「设置」最下方有错误记录。\n' +
+    '程序出错（' + kind + '），请退出后重新打开。反馈时可在「设置 → 关于」复制诊断信息。\n' +
       'Something went wrong (' + kind + '). Quit and open ForeverLens again. ' +
-      'The error record is at the bottom of the settings.',
+      'To report it, copy the diagnostics in Settings → About.',
   )
   if (!BrowserWindow.getAllWindows().length) app.exit(1)
 }
@@ -134,4 +137,4 @@ function reviving(win, label) {
     },
   }
 }
-module.exports = { reviving, note, errors, lastError, record }
+module.exports = { reviving, note, newest, lastError, record }

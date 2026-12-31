@@ -71,7 +71,7 @@ function* rows(books: Book[], names: boolean) {
 
 export type DownloadEnd = { url: string; state: 'completed' | 'cancelled' | 'interrupted' }
 /** Tells how the download ended. A browser keeps that to itself. */
-async function save(data: Blob, file: string) {
+export async function saveFile(data: Blob, file: string) {
   const a = document.createElement('a')
   const url = URL.createObjectURL(data)
   a.href = url
@@ -160,7 +160,7 @@ export async function saveBook(
     '</body></html>',
   ]
   packed()
-  return save(
+  return saveFile(
     new Blob(payload, { type: 'text/html;charset=utf-8' }),
     'ForeverLens-' + label + '.html',
   )

@@ -77,7 +77,7 @@ function Name({ b, t, member, children }: Pick<Tab, 'b' | 't'> & { member: numbe
       <span className="name" title={children}>
         {children}
       </span>
-      {member >= 0 && member === b.mana.recorder && <em className="pill">{t('记录者', 'Recorder')}</em>}
+      {member >= 0 && member === b.mana.recorder && <em className="fl-recorder">{t('记录者', 'Recorder')}</em>}
     </>
   )
 }
@@ -114,7 +114,7 @@ function Cause({ b, t, label, go }: Tab) {
   return (
     <main className="cause">
       {verdict && (
-        <section className="box verdict">
+        <section className="box verdict" data-lone={verdict.lone || undefined}>
           <div className="verdict-head">
             <Skull />
             <div>
@@ -138,12 +138,16 @@ function Cause({ b, t, label, go }: Tab) {
                 {verdict.killer && (
                   <span>
                     <small>
-                      {verdict.lone
-                        ? t('死于', 'killed by')
-                        : t(verdict.killer.count + ' 人死于', verdict.killer.count + ' to')}
+                      {verdict.tally
+                        ? label(verdict.tally)
+                        : verdict.lone
+                          ? t('死于', 'killed by')
+                          : t(verdict.killer.count + ' 人死于', verdict.killer.count + ' to')}
                     </small>
-                    {verdict.killer.icon && <img src={verdict.killer.icon} alt="" />}
-                    <b>{label(verdict.killer.spell)}</b>
+                    <span>
+                      {verdict.killer.icon && <img src={verdict.killer.icon} alt="" />}
+                      <b>{label(verdict.killer.spell)}</b>
+                    </span>
                   </span>
                 )}
               </h2>
@@ -236,12 +240,14 @@ function Cause({ b, t, label, go }: Tab) {
             {rest.map((d) => (
               <button
                 key={d.at + d.name}
+                className={d.given && 'given'}
                 title={t('回放 ', 'Replay ') + clock(d.at) + ' ' + d.name}
                 onClick={() => go('battle', { time: Math.max(0, d.at - runUp), member: d.member })}
               >
                 <time>{clock(d.at)}</time>
                 <Icon src={b.classes[d.spec]} />
                 <span>{d.name}</span>
+                {d.given && <em className="pill given">{t('主动牺牲', 'Sacrifice')}</em>}
               </button>
             ))}
           </div>
@@ -273,7 +279,7 @@ function Team({ b, t, label, go, metric, choose, query, filter }: Tab & {
     <main className="team">
       <div {...strip} className="totals" role="group" aria-label={t('团队统计', 'Team stats')}>
         {(['damage', 'heal', 'taken'] as const).map((m) => (
-          <button key={m} aria-pressed={metric === m} onClick={() => choose(m)}>
+          <button key={m} className="fl-pick" aria-pressed={metric === m} onClick={() => choose(m)}>
             <small>{words[m][0]}</small>
             <strong>{m === 'taken' ? short(b.totals.taken) : rate(b.totals[m])}</strong>
           </button>
@@ -600,6 +606,7 @@ function App() {
         : result === 'pack'
           ? t('小怪', 'Trash')
           : t('未结束', 'Incomplete')
+  const reset = t('疑似重置', 'Suspected reset')
   const send = (type: string, detail?: object) =>
     api.command({ type, ...detail }).catch(() => fail(true))
   const go: Tab['go'] = (page, { member = -1, ...to } = {}) =>
@@ -645,6 +652,7 @@ function App() {
     <div className="tools">
       <button
         title={host?.pinned ? t('取消置顶', 'Unpin') : t('窗口置顶', 'Pin on top')}
+        className="fl-pick"
         aria-pressed={!!host?.pinned}
         onClick={() => send('pin')}
       >
@@ -722,7 +730,7 @@ function App() {
               >
                 {b.fights.map((x) => (
                   <option key={x.id} value={x.id}>
-                    {label(x.attempt)}　{label(x.name)} · {result(x)}
+                    {label(x.attempt)}　{label(x.name)} · {x.reset ? reset : result(x)}
                   </option>
                 ))}
               </select>
@@ -762,7 +770,7 @@ function App() {
                 <span>
                   {pull.at
                     ? t('第 ', 'Pull ') + pull.at + ' / ' + pull.total + t(' 次尝试', '')
-                    : t('疑似重置', 'Suspected reset')}
+                    : reset}
                 </span>
                 {step(pull.next, t('下一次尝试', 'Next pull'), <ChevronRight />)}
               </div>
@@ -770,7 +778,7 @@ function App() {
           </div>
         </div>
       </header>
-      <nav {...nav} aria-label={t('战后速览', 'Quick review')}>
+      <nav {...nav} className="fl-tabs" aria-label={t('战后速览', 'Quick review')}>
         <button aria-pressed={tab === 'cause'} data-tab="cause" onClick={() => setTab('cause')}>
           <ShieldAlert />
           {b.result === 'wipe' ? t('团灭经过', 'Wipe summary') : t('机制回顾', 'Mechanics')}

@@ -1,5 +1,85 @@
 # Changelog · 更新记录
 
+## 1.7.0 · 2026-12-31 · Playtest: the answer right after a wipe / 测试版：团灭后先看到答案
+
+**In-game addon**
+
+- **Who went into the raid first** is announced again. One member offline, one in a loading screen or two going in together used to silence it for the whole raid. The addon now posts one line per raid in raid chat, by default and in your name, however many members run it. Two or three are named together when nobody can tell who was faster. The addon tells you once before it starts. **Just me** and **Off** are in `/fl settings`, and with member names hidden nothing is posted.
+- **Every skill of every member.** Click a name under **Damage**, **Healing** or **Taken** for each ability with its share. The addon reads this right after a boss fight and keeps it with the report until you log out. It used to be gone after a change of instance and during the next pull. If the game gives no abilities, the card says why.
+- **The game's own damage meter is switched on at login.** Every report takes its numbers from it, and the client has it off by default. If you switch it off in the game's options, the addon leaves it off, on your other characters too. While it is off, the report page says so and turns it on with one click.
+- **My pull** stands on the report of a wipe and on the card after it: damage or healing per second with the rank, avoidable damage, when and to what you died, interrupts and dispels. Click a line to open its page. Names have more room, and in a list longer than the page your own line stays at the bottom.
+- **The cause of a wipe** has a second step. When the first deaths share nothing, it names what killed the most before half of the group was down. A paladin who sacrifices himself with Divine Intervention no longer counts as the start. Addon and desktop follow the same rule.
+- Two bosses whose end the client never reports, Jarien and Sothos in Stratholme and Mor Grayhoof, no longer leave the report locked. The kill counts as **Kill (inferred)** and a full clear of Stratholme reads 20 of 20.
+- A pull that is over within seconds, before anybody was hit, is a reset and no attempt. It shows no card and leaves the report you are reading alone. Two bosses pulled at the same time get a result each, also when you leave before the second one ends.
+- An open window closes itself when a boss is pulled. The icon or `/fl` brings back the same page, and the settings have a switch for it. Input boxes give the keyboard back when a fight begins.
+- **Guides** open on your role. Click a mechanic to read what it does and how to answer it, and **Send to raid** sends that line. Loot pages mark the pieces of your gear list, and the tokens for them, with a small crown and show only the estimated chance per kill. The gear page picks your spec from the points in your three talent trees.
+- Data pasted into the wrong import page is named, and one click takes it to the right one.
+- While the game refuses chat, **Send to raid** opens a box with the line to copy. A line the client turns down no longer counts as sent.
+- `/fl lab` opens with live answers for bug reports. One screenshot after a raid evening is enough, and no member's name is on it.
+
+**Desktop app and offline viewer**
+
+- **One evening, all its logs.** The game writes a new log with every start. The app reads all logs of the evening together, so the daily summary has every pull. The offline viewer takes several files at once. A log that somebody copies into the folder no longer takes the place of the one the game is writing, and the evening says so when one of its logs cannot be read.
+- **A wipe opens with its conclusion**: when it began, what killed the most and one line of advice, with ways to the review and the replay.
+- **Daily summary.** Every boss opens to one line per pull: when people fell together, lowest health, main cause, deaths and length. Trash has its own table with the most deaths and the longest pulls, and a dungeon run its total time. The page of a boss in the journal draws how far every evening got, also for logs that are no longer open. That record holds no names.
+- **The review joins what belongs together**: one Starfall is one line with how many it hit and killed. Five more raid bosses have rules for their avoidable abilities: Bandalar, the Well of Sorrow, Amethrax, the Torment of the Sayaad and Khalith the Dreadspinner.
+- **Deaths** say which healthstone, potion or defensive was used in the last ten seconds and what was still active, and the daily summary counts the deaths without any. Tanks get their three hardest five seconds with the defensives of that moment. **Dispels** have one line per debuff with the median time, the slowest and how many stayed until the end. Bosses with known phases have a button per phase in the statistics.
+- **Save as a picture**: the evening with one line per boss, the course of a wipe with cause, boss health and every death, and a single death with its last ten seconds. Copy it or save it as PNG. Names are left out unless you ask for them.
+- **A boss no guide knows** gets its own page in the journal from your own log: every ability with its first use, interval, number of casts, players hit, damage and deaths. A click opens the replay there. That is for the first nights of a new raid.
+- **Guides** cover the dangerous trash of Barrow Deeps, Hyjal Summit and Onyxia's Lair, how the prison fights begin, and five more abilities that kill. **Gear lists**: Arms, Fury and Protection warriors and Protection paladins change three pieces each, Survival hunters six.
+- **Updates** continue where a slow or broken download stopped, and an installer from another source can be picked. Its signature is checked either way. Guides, drops, gear lists and talents can now be updated on their own, without a new version of the app, and set back to the built-in ones.
+- **Quick review** opens for warriors and rogues too. One setting instead of two: after boss fights, after wipes only, off.
+- The review assistant waits up to ten minutes, shows the answer while it is written and can be stopped at any time. **Settings → About** has **Copy diagnostics** for a bug report, with versions and settings and without names or folders. Chinese players are led to the NGA thread and 新手盒子 as well as to GitHub.
+- Filters, chosen rows, switches and links look the same on every page. In a small window every page shows data on its first screen, and every list of members marks who recorded the log.
+
+**Corrected numbers**
+
+- The cast timeline names the unit that was hit and says self-damage only where the caster was hurt. In our logs 9 of 10 such labels were wrong. Consecration, seals, Holy Shield and traps show the damage they did.
+- Deaths the game writes up to three seconds after the end of a wipe count. The quick review counts people, not deaths, when somebody dies twice.
+- A pull that was reset at once is called a suspected reset. It no longer takes you away from the page you read or opens a window, and home, the journal and the pages for Sonya and the Wild Spirits leave it out of their counts.
+- Trash fights that the recorder was not beside, and short ones in which somebody died, are no longer missing. They count for the trash deaths and the time out of combat.
+- A cast that is interrupted right after it began counts as interrupted. **Supplies & mana** recognises the Limited Invulnerability Potion, the Flask of Petrification and eleven more potions and items.
+- A raid that is not in the catalogue keeps its own name and no longer counts as Barrow Deeps or Hyjal Summit.
+
+**游戏内插件**
+
+- **谁最先进团本**又能通报了。以前只要有一个人离线、一个人在读图，或者两个人一起进，整团就一直不报。现在每个团本自动往团队频道发一条，用你的名字，默认开启，团里多少人装了插件都只发一条，两三个人分不出先后就一起报。第一次之前会先告诉你。在 `/fl settings` 里可以改成「仅自己」或「关闭」，隐藏成员名时不发。
+- **每个人的每个技能**。在「伤害」「治疗」「承伤」里点名字，就能看到各技能的数值和占比。插件在首领战结束后马上读完，和战报一起留到退出登录。以前换过副本或者又开了下一把，明细就没了。读不到时会写明原因。
+- **登录时自动开启游戏自带的伤害统计**。战报的数字来自它，客户端默认关着它。你在游戏选项里关掉，插件就不再开，换别的角色也一样。关着时战报页会写明，点一下就能打开。
+- **我这一场**：团灭后的概览和速览卡写出你的秒伤或秒疗和名次、吃到的可躲避伤害、几点几分死于什么、打断和驱散，点一行就到那一页。名字的位置也加宽了。名单比页面长时，自己那一行固定在最下面。
+- **团灭死因再往前找一步**。最先倒下的几个人没有共同死因时，写出半数人倒下之前杀人最多的技能。圣骑士用神圣干涉牺牲自己，不再算作团灭的开头。插件和桌面端用同一条规则。
+- 有两个首领客户端不报告战斗结束：斯坦索姆的亚雷恩和索托斯，以及黑石塔下层的莫尔·灰蹄。以前打完以后战报一直锁着，现在脱战就能看，记作「击杀（推定）」，斯坦索姆全清也能走到 20 / 20。
+- 刚开怪就脱离、没有人挨打的重置不算一次尝试：不弹速览卡，也不会顶掉正在看的战报。同时拉到两个首领时，分别记下两场的结果和用时，先倒下的那个中途离开也会报。
+- 首领开战时，开着的窗口自己收起，点图标或输入 `/fl` 回到原来那一页，设置里可以关。输入框在开战时交还键盘。
+- **攻略**打开就是你的职责。点一个机制，上面的框里写出它是什么、该怎么做，这时点「发到团队」发的就是这一条。掉落页给你当前专精的毕业装和换它的凭证标上小皇冠，只写每次击杀的估算掉率。配装页按三系天赋点数认出你的专精。
+- 桌面端复制的数据贴错页面时，会写出这是什么，点一下就带着内容去对的页面。
+- 游戏不让插件发言时，点「发到团队」会弹出文字框供你复制，被客户端拦下的不再算作已发送。
+- `/fl lab` 第一页改成「实测」，反馈问题时打完一晚截一张图就够，上面没有队友的名字。
+
+**桌面端与离线网页**
+
+- **一晚的几份日志一起读**。游戏每启动一次就新写一份日志，现在同一晚的都会读，今日总结里不会再少场次。离线网页也能一次选几份。拷进目录的日志，队友的或以前的，不再顶掉游戏正在写的那份。当晚有哪份读不了也会写明。
+- **团灭先看结论**：什么时候开始倒、死得最多的是什么、一句建议，旁边就是机制复盘和回放。
+- **今日总结**：每个首领能展开成每次一行，写着什么时候成片倒下、最低血量、主要死因、阵亡和用时。小怪单独一张表，列出阵亡最多和打得最久的几波，五人本写出一趟的总用时。首领图鉴里能看到每一晚把首领打到多少，旧日志不用再打开，这份记录不含姓名。
+- **复盘按事件合并**：一次星辰坠落只占一行，写明命中几人、死了几人。又给 5 个团本首领补上可躲避技能的判定：班达拉尔、悲伤之井、阿梅斯拉克斯、萨亚德的折磨和恐网者卡利斯。
+- **阵亡**写出最后 10 秒用过哪些治疗石、药水或减伤，身上还剩什么，今日总结写出每个死因里几次「无自救」。坦克多一行承伤最高的 5 秒，写着当时开着的减伤。**驱散**每种减益一行：中位用时、最慢一次、几次一直没驱散。能分阶段的首领，统计页可以直接点阶段。
+- **存成图片**：今日总结每个首领一行，团灭经过带死因、首领血量和每次阵亡，一次阵亡画出最后 10 秒。可以直接复制或存成 PNG，默认不含姓名。
+- **图鉴里没有的首领**也有自己的页面，直接从你的日志列出每个技能的首次出现、间隔、次数、命中人数、总伤害和致死，点一下就从那里回放。新团本开荒的头几天用得上。
+- **攻略**写了深穴、海加尔峰和奥妮克希亚的巢穴里的危险小怪，监狱的几场怎么开，又补上 5 个致死技能的打法。**配装**跟着攻略换了 18 件：武器、狂怒、防护战和防骑各 3 件，生存猎 6 件。
+- **更新**会接着上次断开的地方下载，也可以选用从别处下好的安装包，两种都会核对签名。攻略、掉落、配装和天赋以后可以单独更新，不用再下整个程序，也能改回自带的。
+- **战后速览**对战士和盗贼也会自动弹出。两个开关合成一个：首领战后、仅未击杀后、关闭。
+- **复盘助手**最多等 10 分钟，边写边显示，随时可以停。「设置 → 关于」能复制诊断信息，里面只有版本和设置，没有姓名和路径。下载和反馈除了 GitHub，也能去 NGA 主帖和新手盒子。
+- 筛选、选中行、开关和链接在每一页都是同一种样子。小窗口里每页第一屏就能看到数据，每张成员表都标出谁是记录者。
+
+**改正的数字**
+
+- 施法时间线写真正被打中的目标，只有打在自己身上的伤害才叫「自伤」，以前这个标记十次有九次是错的。奉献、圣印、神圣之盾和陷阱的伤害算到对应的那次施法上。
+- 团灭后 3 秒内才写进日志的阵亡也算进这一场。速览按人数算，同一个人死两次不会算成两人。
+- 一开就重置的场次写「疑似重置」，不再打断正在看的页面，也不弹窗。主页、图鉴、索尼娅和荒野之灵专页的次数不含它。
+- 记录者不在旁边的小怪战，还有打得很短但有人阵亡的小怪战，以前漏掉了，现在都列出来，也算进小怪阵亡和脱战时间。
+- 刚起手就被打断的读条也算打断。「补给与回蓝」多认了有限无敌药水、石化合剂等十几种药水和道具。
+- 图鉴里没有的团本用自己的名字，不再算进深穴或海加尔峰。
+
 ## 1.6.1 · 2026-12-29 · 1.6.0 copy, Traditional Chinese & documentation polish / 1.6.0 界面文案、繁体本地化与文档润色
 
 **In-game addon, desktop app & docs**

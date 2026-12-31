@@ -39,6 +39,11 @@ function tallies(fights: Fight[]) {
 // than a tenth of them over the pulls they attended, other members hardly any.
 const roleOf = ({ damage, heal, swings, faced }: Tally): Role =>
   heal > damage ? 'heal' : swings * 10 > faced ? 'tank' : 'dps'
+/** What a member did in one fight. */
+export function memberRole(f: Fight, id: string): Role | undefined {
+  const tally = tallies([f]).get(id)
+  return tally && roleOf(tally)
+}
 
 /**
  * Copies a report for the export without names, one fight at a time. One member keeps one code in

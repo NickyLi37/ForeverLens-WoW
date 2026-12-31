@@ -3,8 +3,9 @@ import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { access, readFile, rename } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
+import { PNG } from 'pngjs'
 import { exampleBattle } from '../demo.mjs'
-import { laterLog, loneLog, nightLog, raidLog, resetLog } from './fixture.ts'
+import { fallenLog, lastStandLog, laterLog, loneLog, nightLog, raidLog, resetLog, volleyLog } from './fixture.ts'
 const url = new URL('../dist/ForeverLens.html', import.meta.url)
 await access(url)
 const lang = process.argv.includes('--en')
@@ -46,7 +47,7 @@ async function verifyCorners(view, page = p) {
   const issues = await page.evaluate(() => {
     const bad = []
     for (const el of document.querySelectorAll('body *')) {
-      if (!(el instanceof HTMLElement) || el.closest('.pr-points, .mana-filter')) continue
+      if (!(el instanceof HTMLElement) || el.closest('.pr-points, .fl-filter')) continue
       const side = Math.min(el.offsetWidth, el.offsetHeight)
       if (side < 14) continue
       const style = getComputedStyle(el)
@@ -63,6 +64,60 @@ async function verifyCorners(view, page = p) {
     return bad.slice(0, 10)
   })
   assert.deepEqual(issues, [], 'Oversized corners on ' + view + ': ' + JSON.stringify(issues))
+  // A switch gets its look from one sheet and its place from the page. It keeps off the control above it.
+  const close = await page.evaluate(() =>
+    [...document.querySelectorAll(':is(label, button, input, select, .fl-switch, .fl-filter) + .fl-switch')]
+      .filter((el) => {
+        const [box, above] = [el, el.previousElementSibling].map((x) => x.getBoundingClientRect())
+        return box.width && above.width && above.left < box.right && above.right > box.left && Math.abs(box.top - above.bottom) < 4
+      })
+      .map((el) => el.innerText.trim()))
+  assert.deepEqual(close, [], view + ' has a switch without a gap above it')
+}
+
+// An open preview shows the file that is copied and saved: 1200 units wide at double density.
+async function verifyPicture(page, name, copied) {
+  const bar = page.locator('.picture-bar')
+  const said = bar.getByRole('status')
+  const image = page.locator('.picture-view img')
+  await image.waitFor()
+  const [width, height] = await image.evaluate((el) => [el.naturalWidth, el.naturalHeight])
+  assert.equal(width, 2400)
+  // Capture the picture in this disposable page, without touching the OS clipboard.
+  await page.evaluate(() => {
+    delete window.picture
+    navigator.clipboard.write = async ([item]) => {
+      if (window.picture) throw Error('Clipboard blocked')
+      const { width, height } = await createImageBitmap(await item.getType('image/png'))
+      window.picture = [item.types.join(), width, height]
+    }
+  })
+  await bar.getByRole('button', { name: '复制图片' }).click()
+  await said.getByText(copied, { exact: true }).waitFor()
+  assert.deepEqual(await page.evaluate(() => window.picture), ['image/png', width, height])
+  // Where a picture cannot be copied, one line says so and it is saved instead.
+  for (const button of ['存为 PNG', '复制图片']) {
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      bar.getByRole('button', { name: button }).click(),
+    ])
+    assert.equal(file.suggestedFilename(), name)
+    const png = PNG.sync.read(await readFile(await file.path()))
+    assert.deepEqual([png.width, png.height], [width, height])
+    // Drawn from edge to edge: the corners have the colour of the page, the middle does not.
+    const pixel = (x, y) => [...png.data.subarray(4 * (y * width + x), 4 * (y * width + x) + 4)].join()
+    const ground = await page.evaluate(() => {
+      const probe = document.querySelector('.app').appendChild(document.createElement('i'))
+      probe.style.color = 'var(--ground)'
+      const [r, g, b] = getComputedStyle(probe).color.match(/\d+/g)
+      probe.remove()
+      return [r, g, b, 255].join()
+    })
+    for (const x of [0, width - 1]) for (const y of [0, height - 1]) assert.equal(pixel(x, y), ground)
+    const colours = new Set(Array.from({ length: height }, (_, y) => pixel(width >> 1, y)))
+    assert.ok(colours.size > 5, 'Colours: ' + colours.size)
+  }
+  await said.getByText('这里不能复制图片，改为保存。', { exact: true }).waitFor()
 }
 
 // The Taiwanese client has names of its own, and only a whole name is found among them. Inside a
@@ -276,6 +331,7 @@ async function verifyAssistant() {
         return { base: '', model: '', hasKey: false, stored: false }
       },
       cancel: async () => {},
+      onAnswer: () => () => {},
     }
   })
   await at('.lensAi').click()
@@ -491,9 +547,30 @@ async function verifyFight() {
   assert.equal(await card.locator('li').count(), 0)
   const picker = at('.pullPicker select')
   const kill = await picker.inputValue()
+  const note = at('.wipe-note')
+  assert.equal(await note.count(), 0, 'A kill has no conclusion')
   await at('.pull-pager button').click()
   await at('.raid-result.wipe').waitFor()
   assert.equal(await card.locator('li').count(), 0)
+  // A wipe says first what it died to. The ranking stays on the first screen of a laptop.
+  for (const [width, height, seen] of [[1366, 700, 3], [1440, 900, 7]]) {
+    await p.setViewportSize({ width, height })
+    assert.ok((await note.boundingBox()).height < 84, 'The conclusion takes more than its lines')
+    const shown = await rows.evaluateAll((all) =>
+      all.filter((r) => r.getBoundingClientRect().bottom <= innerHeight).length)
+    assert.ok(shown >= seen, shown + ' members in view below the conclusion at ' + width)
+  }
+  assert.match(await note.locator('h2').innerText(), /\d\d:\d\d/)
+  const killer = await note.locator('h2').evaluate((h) => h.lastElementChild.lastChild.textContent)
+  await note.locator('button').first().click()
+  await at('.record-tabs .death[aria-selected=true]').waitFor()
+  await at('.record-tabs .damage').click()
+  await note.locator('button').nth(1).click()
+  await at('nav [data-page=review][aria-current=page]').waitFor()
+  // The review names the same cause.
+  assert.ok((await at('.rv-lead h2').innerText()).includes(killer), killer)
+  await at('nav [data-page=summary]').click()
+  await p.setViewportSize({ width: 1040, height: 720 })
   await card.locator('.fold').click()
   assert.ok(await card.locator('li').count())
   // The boss strip marks the open boss and tells the others apart by more than colour.
@@ -528,9 +605,24 @@ async function verifyFight() {
   await at('.pull-pager button').click()
   await at('.raid-result.wipe').waitFor()
   assert.equal(await plan.getAttribute('aria-pressed'), 'true')
+  await p.locator('.co-nav button').first().click()
+  // The list ends with the window. When what stands above it takes more room, the chosen row stays in sight.
+  const list = at('.rv-list')
+  const low = await list.evaluate((el) => {
+    const end = el.getBoundingClientRect().bottom
+    return [...el.querySelectorAll('.rv-event')].findLastIndex((row) => row.getBoundingClientRect().bottom <= end)
+  })
+  await p.locator('.rv-event').nth(low).click()
+  const tall = await list.evaluate((el) => el.clientHeight)
+  await at('.rv-top').evaluate((el) => { el.style.paddingBottom = '160px' })
+  await p.waitForFunction((tall) => document.querySelector('.rv-list').clientHeight < tall, tall)
+  assert.ok(await list.evaluate((el) => {
+    const [box, spot] = [el, el.querySelector('[aria-pressed=true]')].map((e) => e.getBoundingClientRect())
+    return spot.top >= box.top - 1 && spot.bottom <= box.bottom + 1
+  }), 'The chosen row fell out of the list')
+  await at('.rv-top').evaluate((el) => { el.style.paddingBottom = '' })
   await p.locator('.pull-pager button').last().click()
   await at('.raid-result.kill').waitFor()
-  await p.locator('.co-nav button').first().click()
   // From the curve of a member's mana to where it came from. Rage has no such page.
   await at('nav [data-page=analysis]').click()
   await p.locator('.is-modes button').last().click()
@@ -743,7 +835,8 @@ async function verifyNight() {
   )
   assert.equal(await columns(3485).locator('[data-unknown]').count(), 0)
   assert.deepEqual(await texts('.nt-causes li'), [
-    '暗影之池56', '暗影打击28', '渡鸦印记28', '狂暴巨浪16', '紫水晶爆发16', '其他17',
+    '暗影之池无自救4256', '暗影打击无自救1428', '渡鸦印记无自救1428',
+    '狂暴巨浪无自救1016', '紫水晶爆发无自救1016', '其他无自救1117',
   ])
 
   // Tab reaches the lane once, the arrows go through its pulls, and each one says what it was.
@@ -851,6 +944,27 @@ async function verifyNight() {
     await settle()
     assert.ok(await focused(columns(3484).nth(1)))
   }
+  // A boss opens to one line for each pull. The way back finds them open and the line that was left.
+  assert.equal(await boss(3491).locator('button.nt-count').count(), 0)
+  const tries = page.locator('.nt-pull')
+  await boss(3490).locator('.nt-count').click()
+  assert.equal(await tries.count(), 14)
+  assert.deepEqual(await texts('.nt-pull:last-child > *'), [
+    '第14次22:29', '未击杀', '集中减员06:15·8人', '3.2%', '暗影之池4/8', '8', '06:29',
+  ])
+  assert.deepEqual(await smallTargets(), [])
+  await tries.nth(12).locator('.nt-name').click()
+  await at('.record-tabs .damage[aria-selected=true]').waitFor()
+  assert.ok((await at('.pullPicker').innerText()).includes('第 13 / 14 次'))
+  await back.click()
+  await settle()
+  assert.equal(await tries.count(), 14)
+  assert.ok(await focused(tries.nth(12).locator('.nt-name')))
+  await tries.nth(12).locator('.nt-fall').click()
+  await at('.record-tabs .death[aria-selected=true]').waitFor()
+  await back.click()
+  await boss(3490).locator('.nt-count').click()
+  assert.equal(await tries.count(), 0)
   // The keyboard focus is drawn around text without edges and around narrow marks, not over them.
   await figure('damage').click()
   const covered = await page.evaluate(() =>
@@ -902,6 +1016,15 @@ async function verifyNight() {
   assert.equal(await page.locator('.nt-manual').count(), 0)
   assert.ok(await focused(at('.nt-copy')))
 
+  // The evening as a picture. No member is in it, so there is nothing to choose about names.
+  const asPicture = page.getByRole('button', { name: '导出图片' })
+  await asPicture.click()
+  assert.equal(await page.locator('.picture-bar .keep-names').count(), 0)
+  await verifyPicture(page, 'ForeverLens-今日总结-2026-01-07.png', '已复制')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('.picture-view').count(), 0)
+  assert.ok(await focused(asPicture))
+
   // Members: the search that finds nobody has a way out, and the file follows the choice of names.
   const find = at('.nt-find input')
   const csv = at('.nt-csv')
@@ -926,7 +1049,8 @@ async function verifyNight() {
   }
   await head('成员').getByRole('button').click()
   assert.equal(await head('成员').getAttribute('aria-sort'), 'ascending')
-  assert.equal(await people.first().innerText(), '队员1-测试甲')
+  assert.equal(await people.first().innerText(), '队员1-测试甲\n记录者')
+  assert.equal(await page.locator('.nt-person .fl-recorder').count(), 1)
   await figure('boss').click()
   assert.equal(await head('其中对首领本体').getAttribute('aria-sort'), 'descending')
   const [plain, plainFile] = await saved(() => csv.click())
@@ -947,10 +1071,11 @@ async function verifyNight() {
         await at('.lang-btn').selectOption(language)
         await at(`html[lang="${language}"] .nt`).waitFor()
         await page.mouse.move(0, 0)
-        // Names of members stay as the log has them.
+        // Names of members and of creatures that no table knows stay as the log has them.
         const content = await page.evaluate(() => {
           const root = document.querySelector('.nt').cloneNode(true)
-          root.querySelectorAll('.nt-person').forEach((el) => el.remove())
+          const own = '.nt-person' + (document.documentElement.lang === 'en' ? ', .nt-trash .nt-name' : '')
+          root.querySelectorAll(own).forEach((el) => el.remove())
           return [root.innerText, ...[...root.querySelectorAll('[title]')].map((el) => el.title)].join('\n')
         })
         assert.match(content, words)
@@ -1021,7 +1146,12 @@ async function verifyNight() {
   assert.ok(await newer.isDisabled())
   // Only a raid has a total.
   assert.equal(await at('.nt-head dd').innerText(), '3')
-  assert.deepEqual(await texts('.nt-raid > header'), ['诺莫瑞根击杀1', '挖掘场：湿地击杀1', '深穴1/9'])
+  // A dungeon tells how long the run took, a raid how many bosses it has.
+  assert.deepEqual(await texts('.nt-raid > header'), [
+    '诺莫瑞根击杀120:00–20:01全程1分钟脱战<1分钟',
+    '挖掘场：湿地击杀120:10–20:18全程8分钟脱战1分钟',
+    '深穴1/9',
+  ])
   assert.deepEqual(await texts('.nt-parts li'), [
     '首领战21分钟19%', '小怪3分钟3%', '脱战22分钟20%', '无记录1小时2分58%',
   ])
@@ -1071,6 +1201,26 @@ async function verifyNight() {
   assert.deepEqual(await deaths.evaluateAll((list) => list.map((row) => row.ariaPressed)), [
     'false', 'true', ...Array(7).fill('false'),
   ])
+
+  // This death and the wipe as pictures: codes for the members until somebody asks for names.
+  async function exports(what, member) {
+    await page.getByRole('button', { name: '导出图片' }).click()
+    const keep = at('.picture-bar .keep-names input')
+    assert.equal(await keep.isChecked(), false)
+    const file = 'ForeverLens-' + what
+    await verifyPicture(page, file + (member ? '-队员 10' : '') + '.png', '已复制，不含姓名')
+    const title = () => at('.picture-view').getAttribute('aria-label')
+    assert.doesNotMatch(await title(), /测试甲/)
+    await keep.check()
+    await at('.picture-bar').getByText('含真实角色名，分享前请先取得许可').waitFor()
+    assert.equal((await title()).includes('队员10-测试甲'), member)
+    await verifyPicture(page, file + (member ? '-队员10-测试甲' : '') + '-20260114-2000.png', '已复制，含姓名')
+    // The next picture starts without names again.
+    await page.keyboard.press('Escape')
+  }
+  await exports('阵亡详情-悲伤之井-第 1 次', true)
+  await at('nav [data-page=review]').click()
+  await exports('团灭经过-悲伤之井-第 1 次', false)
   await page.close()
   const faint = measures.splice(0).filter((row) => !(row.low >= row.min))
   assert.deepEqual(faint.map((m) => [m.id, m.text, m.low, m.min]), [])
@@ -1315,13 +1465,13 @@ async function verifyWorkspace() {
   }
   const before = await p.locator('.fightRow').count()
   if (lang === 'en') assert.equal(await at('dialog h2').innerText(), 'Fights')
-  await at('dialog .filters input').fill(await at('.fightRow.selected strong').innerText())
-  assert.equal(await p.locator('.fightRow.selected').count(), 1)
-  const stamp = (await at('.fightRow.selected time').innerText()).split(/\s+/).at(-1)
+  await at('dialog .filters input').fill(await at('.fightRow[aria-current] strong').innerText())
+  assert.equal(await p.locator('.fightRow[aria-current]').count(), 1)
+  const stamp = (await at('.fightRow[aria-current] time').innerText()).split(/\s+/).at(-1)
   await at('dialog .filters input').fill(stamp)
   const after = await p.locator('.fightRow').count()
   assert.ok(after > 0 && after < before)
-  assert.equal(Number(await at('.chips .active small').innerText()), after)
+  assert.equal(Number(await at('.chips [aria-pressed=true] small').innerText()), after)
   await at('.clear-library').click()
   assert.equal(await p.locator('.fightRow').count(), before)
   await p.keyboard.press('Escape')
@@ -1333,12 +1483,12 @@ async function verifyWorkspace() {
   for (const mark of ['.su-track .su-mana', '.su-detail li small button']) await verifyReach(mark)
   await resize(320)
   await verifyCorners('narrow supplies')
-  assert.ok(
-    await at('.su-evidence').evaluate((el) => {
-      const buttons = [...el.querySelectorAll('button')]
-      return buttons.length === 3 && buttons.every((b) => b.offsetTop === buttons[0].offsetTop)
-    }),
-    'The three flask evidence filters should share a row on a narrow screen',
+  assert.deepEqual(
+    await at('.su-filter select').evaluate((el) =>
+      [...el.options].filter((o) => o.text.includes('·')).map((o) => o.value),
+    ),
+    ['inferred', 'confirmed', 'unknownFlask'],
+    'The filter of the members should say how sure the log is about each flask',
   )
   await verifyMana(resize)
   await resize(1500)
@@ -1421,7 +1571,7 @@ async function verifyWorkspace() {
   await at('.eventCard .gold').click()
   await at('.summary-back').click()
   assert.equal(await at('#fastsearch').inputValue(), '116')
-  assert.equal(await at('.ftable .chosen').getAttribute('title'), current)
+  assert.equal(await at('.ftable [aria-pressed=true]').getAttribute('title'), current)
   await at('.brand-home').click()
   await at('.home-page').waitFor()
   for (const width of [1299, 985, 984, 901, 768, 641, 640, 412, 360, 320]) await resize(width)
@@ -1540,6 +1690,315 @@ async function measure(el, id) {
   assert.ok(result.length > 0, id + ' has no visible text')
   measures.push(...result.map((r) => ({ id, ...r })))
 }
+// The words on a chosen row and above a chart, where the ground is not that of the card.
+async function verifyInks() {
+  await p.setViewportSize({ width: 1440, height: 950 })
+  const nav = (page) => at(`header nav [data-page=${page}]`).click()
+  const chosen = ':is([aria-pressed=true], [aria-current]:not([aria-current=false]))'
+  await nav('summary')
+  await at('.record-tabs .loadout').click()
+  for (const mark of ['.fl-recorder', '.lo-warn']) {
+    const row = at(`.lo-row:has(${mark})`)
+    await row.click()
+    await measure(row.and(p.locator(chosen)), 'chosen member with ' + mark)
+  }
+  await at('.record-tabs .aura').click()
+  await measure(at('.fl-lane.axis-head'), 'time above the buffs')
+  // The page keeps the tab that was open last.
+  await at('.record-tabs .damage').click()
+  await nav('journal')
+  for (const result of ['kill', 'wipe']) {
+    const row = at(`.journal-history .fl-row:has(.${result})`)
+    await row.click()
+    await measure(row.and(p.locator(chosen)), 'chosen pull, a ' + result)
+  }
+  await nav('summary')
+  await at('.home-library').click()
+  await measure(at('.fightRow' + chosen), 'chosen fight in the list')
+  await p.keyboard.press('Escape')
+  await at('.brand-home').click()
+  const low = measures.filter((m) => !(m.low >= m.min)).map((m) => [m.id, m.text, m.low])
+  assert.deepEqual(low, [])
+  console.log('PASS words on chosen rows', Math.min(...measures.map((m) => m.low)))
+}
+// A notebook shows 690 pixels of a page. Each one has its first figures there, not only its title
+// and its filters. The lists of members say who recorded the log as long as names are shown.
+async function verifyFirstScreen() {
+  await p.setViewportSize({ width: 1366, height: 690 })
+  const nav = (page) => at(`header nav [data-page=${page}]`).click()
+  const tab = async (name) => {
+    await nav('summary')
+    if (await p.locator('.pr-top .pr-action').count()) await at('.pr-top .pr-action').click()
+    await at('.record-tabs .' + name).click()
+  }
+  const tool = async (name) => {
+    await nav('analysis')
+    await at(`.analysis-tools [data-tool=${name}]`).click()
+  }
+  const review = async (part) => {
+    await nav('review')
+    await p.locator('.co-nav button')[part]().click()
+  }
+  const tabs = ['damage', 'heal', 'taken']
+  // The rows that hold figures, how many of them are seen whole, and whether they are members.
+  const views = {
+    home: [() => at('.brand-home').click(), '.current-title', 1],
+    night: [() => nav('night'), '.nt-boss', 1],
+    ...Object.fromEntries(tabs.map((t) => [t, [() => tab(t), '.raid-member', 6, 'members']])),
+    enemies: [() => tab('enemies'), '.rs-rank', 1],
+    casts: [() => tab('casts'), '.ct-lane, .ct-table tbody tr', 4],
+    interrupt: [() => tab('interrupt'), '.pr-logrow[aria-pressed]', 1],
+    dispel: [() => tab('dispel'), '.pr-logrow[aria-pressed]', 1],
+    death: [() => tab('death'), '.pr-logrow[aria-pressed]', 1],
+    aura: [() => tab('aura'), '.fl-effect-list > button', 4],
+    supplies: [() => tab('supplies'), '.su-person', 5, 'members'],
+    mana: [async () => (await tab('supplies'), at('.resource-switch .mana').click()), '.mana-team tbody tr', 3, 'members'],
+    loadout: [() => tab('loadout'), '.lo-row', 5, 'members'],
+    member: [async () => (await tab('damage'), at('.raid-member button').click()), '.pr-gridrow[aria-pressed]', 2],
+    battle: [() => nav('battle'), '.stats .person', 8, 'members'],
+    review: [() => review('first'), '.rv-event', 1],
+    plan: [() => review('last'), '.co-planrow, .co-row[aria-pressed]', 1],
+    find: [() => tool('find'), '.frow:not(.fhead)', 5],
+    compare: [() => tool('compare'), '.at-metric:not(.at-legend)', 4],
+    // Opened from the daily summary, the head has a button back and the bosses move below the name.
+    analysis: [async () => {
+      await nav('night')
+      await at('.nt-boss[data-encounter="3487"] .nt-pulls button').click()
+      await at('.summary-back').waitFor()
+      await tool('analysis')
+    }, '.is-data', 4],
+    best: [() => nav('best'), '.best-gear', 6],
+    talents: [() => nav('talents'), '.plan-grid button', 20],
+  }
+  const seen = {}
+  for (const [name, [go, rows, least, members]] of Object.entries(views)) {
+    await go()
+    await at(rows).waitFor()
+    seen[name] = await p.evaluate(({ rows }) => {
+      scrollTo(0, 0)
+      const boxes = [...document.querySelectorAll(rows)]
+        .map((el) => el.getBoundingClientRect())
+        .filter((box) => box.width)
+      return [Math.round(boxes[0].top), boxes.filter((box) => box.top >= 0 && box.bottom <= innerHeight).length]
+    }, { rows })
+    assert.ok(seen[name][1] >= least, name + ' shows ' + seen[name][1] + ' rows on a notebook, not ' + least)
+    // Bare words with an arrow lead elsewhere, those with a question mark explain. Both are violet.
+    const stray = await p.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement('i'))
+      probe.style.color = 'var(--accent)'
+      const accent = getComputedStyle(probe).color
+      probe.remove()
+      const arrow = ':is(.lucide-chevron-right, .lucide-arrow-right, .lucide-arrow-up-right):last-child'
+      const help = ':is(.lucide-circle-question-mark, .lucide-info):first-child'
+      return [...document.querySelectorAll('main :is(button, summary, a)')]
+        .filter((el) => el.checkVisibility() && !el.disabled && el.innerText.trim())
+        .filter((el) => el.querySelector(`:scope > ${el.closest('footer') ? help : `${arrow}, :scope > ${help}`}`))
+        .filter((el) => !el.closest('td, th, .fl-row, .fl-pick') && !el.querySelector('img'))
+        .filter((el) => {
+          const s = getComputedStyle(el)
+          const bare = s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.backgroundImage === 'none'
+          return bare && s.boxShadow === 'none' && !parseFloat(s.borderTopWidth) && s.color !== accent
+        })
+        .map((el) => el.innerText.trim())
+    })
+    assert.deepEqual(stray, [], name + ' has a link that is not violet')
+    if (members) {
+      const label = p.locator(rows).locator('.fl-recorder')
+      assert.equal(await label.count(), 1, name + ' does not say who recorded the log')
+      assert.equal(await label.innerText(), lang === 'en' ? 'Recorder' : lang === 'zh-TW' ? '記錄者' : '记录者')
+      const eye = p.locator('.square:has(.lucide-eye, .lucide-eye-off)')
+      await eye.click()
+      assert.equal(await p.locator('.fl-recorder').count(), 0, name + ' tells the recorder while names are hidden')
+      await eye.click()
+      await label.waitFor()
+    }
+  }
+  // A bar says how much an entry has beside the first one. The number for the whole stands in words.
+  for (const [name, bars, amounts] of [
+    ['member', '.pr-gridrow[aria-pressed] .pr-name > i', '.pr-gridrow[aria-pressed] > strong'],
+    ['analysis', '.is-data .is-rowname > i > i', '.is-data > :nth-child(2)'],
+    ['enemies', '.rs-details summary > i', '.rs-details summary > b'],
+  ]) {
+    await views[name][0]()
+    await at(bars).waitFor()
+    const shares = await p.locator(bars).evaluateAll((all) => all.map((el) => parseFloat(el.style.width)))
+    const values = (await p.locator(amounts).allInnerTexts()).map((s) => +s.replace(/\D/g, ''))
+    assert.ok(shares.length > 1 && shares.length === values.length, name)
+    assert.equal(shares[0], 100, name)
+    for (const [i, share] of shares.entries())
+      assert.ok(Math.abs(share - (100 * values[i]) / values[0]) < 0.2, name + ' ' + i)
+  }
+  // What is full by itself stays a share of that: a buff that was up for half of the fight fills half.
+  await tool('analysis')
+  await p.locator('.is-modes button').nth(5).click()
+  await at('.is-data').waitFor()
+  const covered = await p.locator('.is-data').evaluateAll((all) => all.map((row) => [
+    parseFloat(row.querySelector('.is-rowname > i > i').style.width),
+    parseFloat([...row.children].map((el) => el.textContent.replace('≈', '')).find((s) => /^[\d.]+%$/.test(s))),
+  ]))
+  assert.ok(covered.length > 1)
+  for (const [bar, share] of covered) assert.ok(Math.abs(bar - share) < 0.2, bar + ' for ' + share)
+  // Whatever the window, a switch and a table end where their place does, and no page moves sideways.
+  // What a line hides without a scroll bar has a sign: an arrow.
+  for (const [name, [go, rows]] of Object.entries(views)) {
+    await p.setViewportSize({ width: 1366, height: 690 })
+    await go()
+    await at(rows).waitFor()
+    for (const width of [1366, 1040, 990, 520, 360]) {
+      await p.setViewportSize({ width, height: 720 })
+      await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+      const stray = await p.evaluate(() => {
+        const end = (el) => el.getBoundingClientRect().right
+        const name = (el) => el.className || el.parentElement.className + ' ' + el.tagName
+        const rolls = (el) => getComputedStyle(el).overflowX !== 'visible'
+        const shown = (el) => el?.checkVisibility() && el.offsetWidth > 0
+        return [
+          ...(document.documentElement.scrollWidth > innerWidth + 1 ? ['the page'] : []),
+          ...[...document.querySelectorAll('main :is(.fl-switch, table)')].filter(shown).filter((el) =>
+            (!rolls(el.parentElement) && end(el) > end(el.parentElement) + 1) ||
+            (!rolls(el) && end([...el.children].findLast(shown)) > end(el) + 1)).map(name),
+          ...[...document.querySelectorAll('main div')].filter(shown).filter((el) =>
+            getComputedStyle(el).scrollbarWidth === 'none' && el.scrollWidth > el.clientWidth + 1 &&
+            ![...el.parentElement.querySelectorAll(':scope > button')].some(shown)).map((el) => name(el) + ' hides something'),
+        ]
+      })
+      assert.deepEqual(stray, [], name + ' at ' + width)
+    }
+  }
+  await p.setViewportSize({ width: 1366, height: 690 })
+  // The way back from the home page leads to the table of the team again.
+  await tab('damage')
+  await at('.brand-home').click()
+  console.log('PASS first screen of a notebook', JSON.stringify(seen))
+}
+// A low window keeps the phases of a pull in one line, and a long pull has more of them than fit.
+async function verifyPhases() {
+  await p.setViewportSize({ width: 1040, height: 720 })
+  await at('header nav [data-page=analysis]').click()
+  await at('.analysis-tools [data-tool=analysis]').click()
+  await at('.boss-pick[data-encounter="3490"]').click()
+  const line = at('.an-phases')
+  const phases = line.locator('button')
+  const arrows = p.locator('.is-facets .fl-strip > button')
+  const more = (ends) =>
+    p.waitForFunction((ends) => document.querySelector('.an-phases')?.dataset.more.trim() === ends, ends)
+  // The signs follow in the frame after the line has moved.
+  const frame = () =>
+    p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  // How far a phase stands inside its line, from the left end and from the right one.
+  const place = (phase) => phase.evaluate((el) => {
+    const [box, own] = [el.parentElement, el].map((e) => e.getBoundingClientRect())
+    return [own.left - box.left, box.right - own.right]
+  })
+  await more('end')
+  assert.ok((await place(phases.last()))[1] < 0, 'All phases fit, so this checks nothing')
+  assert.deepEqual([await arrows.first().isVisible(), await arrows.last().isVisible()], [false, true])
+  // The wheel moves the line and not the page, until the line is at its end.
+  await phases.nth(1).hover()
+  await p.mouse.wheel(0, 60)
+  await more('start end')
+  assert.equal(await p.evaluate(() => scrollY), 0)
+  while (await arrows.last().isVisible()) {
+    await arrows.last().click()
+    await frame()
+  }
+  await more('start')
+  assert.ok((await place(phases.last()))[1] > -1)
+  await line.hover()
+  await p.mouse.wheel(0, 60)
+  await p.waitForFunction(() => scrollY > 0)
+  // On the keyboard each phase comes clear of the ends that fade.
+  const clear = async (i) => {
+    await frame()
+    const [from, to] = await place(phases.nth(i))
+    const ends = await line.getAttribute('data-more')
+    assert.ok(from > (ends.includes('start') ? 39 : -1) && to > (ends.includes('end') ? 39 : -1),
+      'Phase ' + i + ' is not seen whole: ' + [from, to, ends])
+  }
+  const last = (await phases.count()) - 1
+  await phases.last().press('Home')
+  await clear(0)
+  for (let i = 1; i <= last; i++) {
+    await p.keyboard.press('ArrowRight')
+    await clear(i)
+  }
+  for (let i = last - 1; i >= 0; i--) {
+    await p.keyboard.press('Shift+Tab')
+    await clear(i)
+  }
+  // A tall window has a second line for them.
+  await p.setViewportSize({ width: 1040, height: 900 })
+  await more('')
+  assert.equal(await arrows.filter({ visible: true }).count(), 0)
+  await at('.brand-home').click()
+  console.log('PASS phases in one line with arrows, wheel and keyboard')
+}
+// What stands above the list of the review: a heading that counts as the list does, and the deaths
+// in their order, as many as there is room for. The conclusion is the same as above the ranking.
+async function verifyReview() {
+  await p.setViewportSize({ width: 1366, height: 690 })
+  const go = (page) => at(`header nav [data-page=${page}]`).click()
+  const load = async (name, text) => {
+    await at('.brand-home').click()
+    const buffer = Buffer.from(text)
+    await at('input[type=file]').setInputFiles({ name, mimeType: 'text/plain', buffer })
+    await at('nav [data-page=summary][aria-current=page]').waitFor()
+    await at('.fight-head').waitFor()
+  }
+  // Seven members hit at once are one row, and one in the heading.
+  await load('volley.txt', volleyLog())
+  await go('review')
+  // The page keeps the tab that was open last.
+  await at('.co-nav button').click()
+  await at('.rv-event').waitFor()
+  assert.equal(await p.locator('.rv-event').count(), 3)
+  assert.match(await at('.rv-lead h2').innerText(), /^3 /)
+  assert.equal(await at('.co-nav b').innerText(), '3')
+
+  const course = () => at('.rv-trail > div').evaluate((box) => {
+    const all = [...box.children]
+    const rest = parseInt(all.pop().innerText.replace(/\D+/, ''))
+    return { seen: all.length, all: all.length + rest, lines: new Set(all.map((el) => el.offsetTop)).size }
+  })
+  const eye = at('.square:has(.lucide-eye, .lucide-eye-off)')
+  await load('fallen.txt', fallenLog())
+  await go('review')
+  await at('.rv-rest').waitFor()
+  const named = await course()
+  await eye.click()
+  await p.waitForFunction((n) => document.querySelector('.rv-trail > div').children.length - 1 > n, named.seen)
+  // Numbers are shorter than names, so more of them fit. Changed on another page it is the same.
+  const numbered = await course()
+  await go('summary')
+  await eye.click()
+  await go('review')
+  await p.waitForFunction((n) => document.querySelector('.rv-trail > div').children.length - 1 === n, named.seen)
+  for (const { all, lines } of [named, numbered, await course()]) assert.deepEqual([all, lines], [40, 1])
+  // The button goes, and the first death it brings has the focus.
+  await at('.rv-rest').press('Enter')
+  assert.equal(await p.locator('.rv-trail button').count(), 40)
+  assert.equal(await at('.rv-trail > div').evaluate((box) => [...box.children].indexOf(document.activeElement)), named.seen)
+
+  // Several deaths within seconds are red, one alone is gold: above the ranking and in the review.
+  const ink = (box) => at(box + ' .wipe-line time').evaluate((el) => {
+    const { color } = getComputedStyle(el)
+    return ['red', 'gold'].find((name) => {
+      el.style.color = `var(--${name})`
+      return getComputedStyle(el).color === color
+    })
+  })
+  for (const [name, text, colour] of [['fallen (2).txt', fallenLog(), 'red'], ['stand.txt', lastStandLog(), 'gold']]) {
+    await load(name, text)
+    assert.equal(await ink('.wipe-note'), colour)
+    // On the first attempt nothing stands beside the advice, so it has the whole line.
+    assert.equal(await p.locator('.wipe-last').count(), 0)
+    const [line, links] = await Promise.all(['p', 'div'].map((s) => at('.wipe-note > ' + s).boundingBox()))
+    assert.ok(Math.abs(line.x + line.width - links.x - links.width) < 1, 'The advice ends before its line does')
+    await go('review')
+    assert.equal(await ink('.rv-lead'), colour)
+  }
+  console.log('PASS heading, course of deaths and colours of the review')
+}
 try {
   await p.goto(url.href, { timeout: 45000 })
   assert.equal(await p.locator('html').getAttribute('data-art-profile'), 'full')
@@ -1553,6 +2012,9 @@ try {
   )
   if (!process.argv[2]) await verifyNight()
   await verifyWorkspace()
+  await verifyFirstScreen()
+  await verifyPhases()
+  await verifyInks()
   const widths = [1500, 1024, 768, 412]
   await at('.home-expand').click()
   const tiles = p.locator('.home-tile')
@@ -1718,6 +2180,24 @@ try {
   await at('nav [data-page=battle]').click()
   await at('.floorChoice').waitFor()
   assert.ok((await at('.floorChoice').getAttribute('title')).endsWith(raid))
+  // A pull of Sonya that ended before her last phase has one line instead of five empty figures.
+  await at('input[type=file]').setInputFiles({
+    name: 'early.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(raidLog(20).replaceAll('9902,"模拟首领"', '3490,"索尼娅·暗影之谷"')),
+  })
+  await p.setViewportSize({ width: 1366, height: 690 })
+  await at('nav [data-page=summary]').click()
+  const desk = at('.sy-desk')
+  const folded = async () => (await desk.boundingBox()).height < 44 && !(await p.locator('.sy-tabs').count())
+  await desk.waitFor()
+  assert.ok(await folded(), 'The card of Sonya takes more than a line without her last phase')
+  await at('.sy-close').click()
+  await at('[data-sy-view=move]').waitFor()
+  assert.equal(await p.locator('.sy-tabs button').count(), 5)
+  await at('.sy-close').click()
+  assert.ok(await folded())
+  await verifyReview()
   assert.deepEqual(errors, [])
   const failures = measures.filter((box) => !Number.isFinite(box.low) || box.low < box.min)
   assert.equal(failures.length, 0, JSON.stringify(failures.slice(0, 8), null, 2))

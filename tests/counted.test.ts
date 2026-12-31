@@ -1,6 +1,8 @@
 import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { changeSides, forgetChoices, isCounted, readChoices, resetKey, withChoice } from '../src/counted.ts'
+import {
+  changeSides, forgetChoices, isCounted, outcomeName, readChoices, resetKey, withChoice,
+} from '../src/counted.ts'
 import type { Fight } from '../src/model.ts'
 import { nameless } from '../src/nameless.ts'
 import { nights } from '../src/night.ts'
@@ -56,6 +58,12 @@ test('另存的战报带着恢复计入的结果，去掉姓名也一样，打�
     changeSides(fights[0], back)
     assert.equal(kept.get(key), '{}')
   }
+})
+
+test('列表里疑似重置有自己的名字，恢复计入后写未击杀', () => {
+  assert.deepEqual([outcomeName(reset), outcomeName(kill)], ['疑似重置', '击杀'])
+  changeSides(reset, readChoices())
+  assert.equal(outcomeName(reset), '未击杀')
 })
 
 test('清空本机存档时一并清掉恢复计入的记录', () => {

@@ -169,7 +169,7 @@ assert(table.concat(reasons,"|")=="同时有其他回蓝|同时在施法|没有�
 -- CASE A partial record says which gap it has and when, several stand in the tooltip
 local m=manaSurface()
 m.allowPower=true;m.items={[13444]=5,[13443]=5}
-setup();start("Warden");advance(10)
+setup();F.db.foldAway=false;start("Warden");advance(10)
 m.max=5200;fire("UNIT_MAXPOWER","player","MANA");m.max=5400;fire("UNIT_MAXPOWER","player","MANA")
 advance(10);m.power=1300;fire("UNIT_POWER_UPDATE","player","MANA")
 advance(1);finish("Warden",1);advance(1)
@@ -370,7 +370,7 @@ click(v.rows[2]);assert(v.detail.rows[1].title.shown and v.detail.rows[2].note.t
 
 -- CASE Uses that stand too close share an icon with their number and keep their own ticks
 local m=manaSurface()
-setup();start("Warden");advance(10)
+setup();F.db.foldAway=false;start("Warden");advance(10)
 for i=1,3 do manaCast(20353,"judge"..i);advance(1) end
 manaCast(17531);advance(100);finish("Warden",1);advance(1)
 SlashCmdList.FOREVERLENS("mana")
@@ -498,7 +498,7 @@ assert(v.fight.name=="Hydra")
 
 -- CASE Every way in opens the half the player chose last, until a new record or another wish
 local m=manaSurface()
-setup();F.db.glance="off"
+setup();F.db.foldAway=false;F.db.glance="off"
 local cmd=SlashCmdList.FOREVERLENS
 start("Warden");advance(20);manaCast(17531);session(1,"Warden",20,20);finish("Warden",0);advance(5)
 F.open("Overview");click(F.ui.report.mana)
@@ -519,7 +519,7 @@ cmd("mana me");assert(half()=="me")
 cmd("mana");assert(half()=="team")
 
 -- CASE A list longer than the page scrolls and starts at its top for the next fight
-setup();F.showDemo();F.personalMana.openReport("me")
+setup();F.db.foldAway=false;F.showDemo();F.personalMana.openReport("me")
 local v=F.pages.mana.frame.mine
 local rows={}
 for i=1,14 do rows[i]={id=17531+i,count=1,times={i}} end
@@ -546,7 +546,7 @@ click(F.ui.report.older);assert(v.fight==F.personalMana.fights[2] and v.skip==0)
 
 -- CASE Without any source the page says so instead of leaving a bare table
 local m=manaSurface()
-setup();start("Warden");advance(20);session(1,"Warden",20,20);finish("Warden",0);advance(5)
+setup();F.db.foldAway=false;start("Warden");advance(20);session(1,"Warden",20,20);finish("Warden",0);advance(5)
 SlashCmdList.FOREVERLENS("mana")
 local v=F.pages.mana.frame.mine
 assert(#v.fight.rows==0 and v.sheet.empty.shown and v.sheet.empty.text=="没有看到回蓝来源" and not v.sheet.rows[1].shown)
@@ -609,7 +609,7 @@ assert(v.rows[1].name.text=="Heal")
 
 -- CASE The mana page takes no text in combat and shows the last record as it is
 local m=manaSurface()
-setup();F.db.glance="off"
+setup();F.db.foldAway=false;F.db.glance="off"
 start("Warden");advance(20);manaCast(17531);session(1,"Warden",20,20);finish("Warden",0);advance(5)
 F.open("mana")
 local v=F.pages.mana.frame

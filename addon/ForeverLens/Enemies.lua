@@ -89,7 +89,7 @@ local function collect(s, row)
     local retry
     for _, source in ipairs(row.sources) do
         local entries = F.details(s, "EnemyDamageTaken", source)
-        if not source.entries and F.locked() then retry = true end
+        if not source.entries then retry = true end
         if source.partial or source.ambiguous then row.partial = true end
         -- Check each spawn before merging. An overcount for one cannot
         -- be offset by missing details for another, in either dimension.
@@ -147,7 +147,7 @@ local function incoming(s)
     end
     for _, victim in ipairs(data.rows) do
         local entries = F.details(s, "DamageTaken", victim)
-        if not victim.entries and F.locked() then retry = true end
+        if not victim.entries then retry = true end
         local rest = victim.amount
         if not victim.conflictingSpells then
             for _, e in ipairs(entries) do

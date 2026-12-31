@@ -254,14 +254,26 @@ collect("enemy imported")
 click(imported.taken.skills)
 collect("enemy skills")
 click(imported.remove)
-imported.input:SetText("oops")
-click(imported.load)
-collect("enemy retry")
+for _,text in ipairs({"oops","FLE1,x"}) do
+    imported.input:SetText(text)
+    click(imported.load)
+    collect("enemy retry")
+end
+-- What the companion app copied for one of the other two pages.
+local manaText="FLM1,Boss,21:05:06,54,0,1;P,Heal,1487,1;S,17531,Potion,1610,190,1;END"
+imported.input:SetText(spiritExample()); collect("spirits pasted as enemies")
+imported.input:SetText(manaText); collect("mana pasted as enemies")
+imported.input:SetText("")
 click(imported.back)
 
 SlashCmdList.FOREVERLENS("spirits")
 local spirits=F.pages.spirits.frame
 collect("spirit import")
+for _,text in ipairs({"oops","FLW1,x"}) do
+    spirits.input:SetText(text)
+    click(spirits.load)
+    collect("spirit retry")
+end
 spirits.input:SetText(spiritExample())
 click(spirits.load)
 collect("spirit details")
@@ -300,6 +312,9 @@ F.db.hideNames=true
 mana.team.input:SetText("FLM1")
 collect("team pasted")
 F.db.hideNames=nil
+mana.team.input:SetText(spiritExample()); collect("spirits pasted as mana")
+mana.team.input:SetText("FLE1,x"); collect("enemies pasted as mana")
+mana.team.input:SetText("")
 open("empty")
 menus("empty")
 home("empty")
@@ -324,6 +339,11 @@ advance(3)
 Available=false
 F.refresh(true)
 open("no meter")
+-- With its option off as well: the reason, and the step that turns it on.
+MeterOption,F.db.gameMeter="0",false
+F.open("home"); collect("home meter off")
+F.open("evening"); assert(F.pages.evening.frame.blank.shown); collect("list meter off")
+MeterOption,F.db.gameMeter="1",nil
 Available=true
 F.refresh(true)
 Combat=true
@@ -371,6 +391,25 @@ report("partial")
 BrokenMetric=nil
 F.refresh(true)
 
+-- A member without abilities: every reason, and the step beside it.
+F.open("DamageDone")
+local given,one=Details[F.current.id],F.current.stats.DamageDone.rows[1]
+local kept=one.entries
+Details[F.current.id]={}
+for _,why in ipairs({
+    function() one.tries=1 end, function() one.tries=9 end, function() one.hidden=true end,
+    function() one.hidden=nil; MeterOption,F.db.gameMeter="0",false end, function() F.current.expired=true end,
+}) do
+    one.entries=nil
+    why()
+    F.draw()
+    assert(sections.Ranking.frame.detail.empty.text~="")
+    collect("no abilities")
+end
+one.entries,one.tries,F.current.expired,MeterOption,F.db.gameMeter=kept,nil,nil,"1",nil
+Details[F.current.id]=given
+F.draw()
+
 -- The glance card: waiting, a wipe, a kill and the healing view.
 ui.root:Hide()
 local priestess=F.encounters[3341]
@@ -384,9 +423,22 @@ collect("glance waiting",card)
 local record=F.sample().personal
 card.personal=record[1] or record
 session(18,priestess.name,120,20)
+-- The player took three hits that could have been avoided, and fell twice.
+Details[18][8].A2.combatSpells[2].totalAmount=7000
+Details[18][8].A2.combatSpells[3]={spellID=777,totalAmount=600}
+Data[18][9].combatSources[4]={name="Test2",sourceGUID="A2",classFilename="MAGE",isLocalPlayer=true,totalAmount=1,deathRecapID=4,deathTimeSeconds=110}
+Recaps[4]=Recaps[2]
 advance(3)
 assert(card.shown and card.falls.shown and card.mana.shown)
+assert(words(card.mine.lines[2][1].value):find("+2 ",1,true) and card.mine.lines[3][1].label.text:find("×2",1,true))
 collect("glance wipe",card)
+-- The first deaths share nothing, so the cause is the longer sentence. Here it has its largest numbers.
+local review=F.current.review
+review.common,review.count,review.most=nil,nil,{hit=F.current.stats.Deaths.rows[1].lastHit,hits=18,of=19,half=true}
+F.draw(); collect("glance long cause",card)
+F.pulls.note(F.current)
+for _,tab in ipairs({"Overview","Deaths","evening"}) do F.open(tab); collect("long cause "..tab) end
+ui.root:Hide()
 start(priestess.name)
 session(19,priestess.name,140,20)
 advance(140)
@@ -416,6 +468,9 @@ j.search.search:SetText("no such boss")
 assert(j.none.shown)
 collect("no matches")
 j.search.search:SetText("")
+-- Where the guide has no words of its own the client describes the spell, at any length.
+local long=F.encounters[3341].guide
+C_Spell.GetSpellDescription=function(id) return id%3>0 and long[1]..(id%3>1 and " "..long[2] or "") or "" end
 local visited=0
 for _,zone in ipairs(F.guideZones) do
     for _,boss in ipairs(zone.guide) do
@@ -424,6 +479,9 @@ for _,zone in ipairs(F.guideZones) do
         assert(ui.book.boss==boss and ui.tactics.shown,id)
         if boss.alerts then
             for _,item in ipairs(ui.tactics.roles.items) do click(item); collect("guide #"..id) end
+            for _,b in ipairs(ui.tactics.mechs) do
+                if b.shown then click(b); collect("mechanic #"..id) end
+            end
         else collect("guide #"..id) end
         F.browse("loot")
         local loot=ui.loot
@@ -532,6 +590,10 @@ assert(not sections.Start.frame.segment.shown and not F.cache[41])
 Available=false
 pull("no meter after a pull")
 assert(sections.Start.frame.note.text=="Unavailable")
+MeterOption,F.db.gameMeter="0",false
+F.open("home"); collect("home fight without a meter")
+F.open("evening"); assert(F.pages.evening.frame.demo.shown); collect("fights without a meter")
+MeterOption,F.db.gameMeter="1",nil
 Available=true
 
 -- My mana in a pull whose bar the client shows, then everything one record can hold at once.
@@ -628,7 +690,9 @@ def main():
             layout.extend([issues[i][j] for j in range(1, 4)] for i in range(1, len(issues) + 1))
         measure(lua, SCENARIOS, '@measure-' + code)
         for scene, action in FRESH.items():
-            measure(launch(locale=code), f'{COLLECT}{MAGE}{action}\ncollect("{scene}")\nreturn samples,issues', '@' + scene)
+            # The quick card stands on its own. The window has not been opened then.
+            root = ',ui.glance' if scene.endswith('card') else ''
+            measure(launch(locale=code), f'{COLLECT}{MAGE}{action}\ncollect("{scene}"{root})\nreturn samples,issues', '@' + scene)
         print(json.dumps({'locale': code, 'rows': rows, 'layout': layout},
                          separators=(',', ':')))
 

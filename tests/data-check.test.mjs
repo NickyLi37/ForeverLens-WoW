@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import {
-  aboutLoot, allowed, bySet, fromDropTables, fromEgLink, homelessEpics, hotfixes, newer, unlisted,
+  aboutLoot, allowed, bySet, classChanges, fromDropTables, fromEgLink, gearToCheck, homelessEpics, hotfixes, newer, unlisted, updated,
 } from '../scripts/data-check.mjs'
 import { clientCatalog, hiddenFromJournal } from '../src/catalog.ts'
 
@@ -68,11 +69,13 @@ test('联网部分用虚构的回应走一遍：同一次掉落的拾取和掷�
   const rolls = { ['encounter:' + boss.encounter + '|threshold:2']: items(900001, 900002) }
   const answers = {
     '/latest': { version: '1.60.1.99999998', created_at: '2027-03-05T08:00:00Z' },
-    '/2403040.json': { post_stream: { posts: [{ cooked: '<p>March 5, 2027</p><p>Items</p><ul><li>A chest opens.</li></ul>' }] } },
+    '/2403040.json': { post_stream: { posts: [{ cooked: '<p>March 5, 2027</p><p>Items</p><ul><li>A chest opens.</li></ul><p>Classes</p><ul><li>Mage<ul><li>Sparks fly.</li></ul></li></ul>' }] } },
     '/index.json': { products: { wowf: { '1.60.1.1': { loot: {} }, '1.60.1.99999998': { loot: {} }, '1.60.1.99999999': { loot: {} } } } },
     '99999998/loot.json': { sources: windows, rolls },
     '99999999/loot.json': { sources: { ['npc:' + boss.npc]: items(900001) } },
     '/shared.json': { mobs: {} },
+    '/fury-warrior/bis-gear-and-stats': '<b>Updated: </b>4th Mar, 2027',
+    '/bis-gear-and-stats': '<b>Updated: </b>1st Dec, 2026',
   }
   // The clock leaps, so that the pause between requests takes no time.
   const network = `
@@ -90,6 +93,10 @@ test('联网部分用虚构的回应走一遍：同一次掉落的拾取和掷�
   assert.match(stdout, /2027-03-05 · Items · A chest opens\./)
   assert.ok(stdout.includes(boss.encounter + ' ' + boss.nameEn + ': 900001 not in our tables, EG Link 2, EG Link rolls 1\n'))
   assert.doesNotMatch(stdout, /900002|Not read/)
+  // A guide that says the same day as our table is not listed.
+  assert.match(stdout, /changed after we compared them\n  warrior\/fury: 2027-03-04, we compared [\d-]+ · https:\S+fury\S+\n\n/)
+  // The hotfix of this story makes every mage list old, whatever its page says.
+  assert.equal(stdout.match(/^  [\d-]+ mage\/\w+ · .*class changed 2027-03-05/gm).length, 3)
   assert.equal(status, 0)
 })
 
@@ -105,9 +112,52 @@ test('没有首领的史诗装备只列团本掉落的编号段，同一套合�
   assert.deepEqual(bySet(epics), ['900100 Lost Hat', '901001 to 901005 “of Practice” (5)'])
 })
 
+test('配装来源的日期表：页面或职业在我们之后改过的排出来，旧的在前', () => {
+  assert.equal(updated('<p><strong>Updated: </strong>3rd Mar, 2027</p>'), '2027-03-03')
+  assert.equal(updated('Last updated <!-- --><time>31 Dec 2026</time>'), '2026-12-31')
+  assert.equal(updated('<p>Soon</p>'), undefined)
+  assert.deepEqual(classChanges([
+    { date: '2027-03-05', path: ['Classes', 'Mage'] }, { date: '2027-03-01', path: ['Classes', 'Mage', 'Fire'] },
+    { date: '2027-03-06', path: ['Items', 'Rogue'] }, { date: '2027-03-06', path: ['Classes'] },
+  ]), { mage: '2027-03-05' })
+  const set = (id, revision) => ({ id, revision, guide: 'page of ' + id })
+  const sets = [set('mage/a', '2027-03-02'), set('rogue/b', '2027-03-01'), set('mage/c', '2027-03-05'), set('rogue/d', '2027-03-03')]
+  const sources = {
+    'mage/a': { page: '2027-03-02' }, 'rogue/b': { page: '2027-03-04', look: ['neck', 'feet'] },
+    'mage/c': { page: '2027-03-05' }, 'rogue/d': { page: '2027-03-04', look: [] },
+  }
+  assert.deepEqual(gearToCheck(sets, sources, { mage: '2027-03-05' }), [
+    '2027-03-01 rogue/b · page changed 2027-03-04 · look at neck, feet · page of rogue/b',
+    '2027-03-02 mage/a · class changed 2027-03-05 · page of mage/a',
+    '2027-03-03 rogue/d · page changed 2027-03-04 · nothing stands out · page of rogue/d',
+  ])
+})
+
+test('每套配装都在日期表里，要人看的写清看哪几个部位', () => {
+  const load = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
+  const { sets, checked } = load('../src/gear/best.json')
+  const { lists } = load('../scripts/gear-sources.json')
+  assert.deepEqual(Object.keys(lists).sort(), sets.map((s) => s.id).sort())
+  const slots = new Set(['head', 'neck', 'shoulders', 'back', 'chest', 'wrists', 'hands', 'waist', 'legs', 'feet', 'rings', 'trinkets',
+    'main hand', 'off hand', 'ranged', 'libram'])
+  for (const { id, revision, supplement, supplementRevision } of sets) {
+    const { page, read = {}, look } = lists[id]
+    assert.ok(page >= revision, id)
+    // Slots are named as long as nobody has compared the page itself.
+    assert.equal(!!look, page > revision, id)
+    for (const slot of look ?? []) assert.ok(slots.has(slot), id + ' ' + slot)
+    for (const [url, day] of Object.entries(read)) {
+      assert.match(url, /^https:\/\/(?:www\.method\.gg\/wow-forever\/class-guides|forever\.bisbeard\.com\/guides)\/[a-z0-9/-]+$/)
+      assert.ok(day <= checked, id)
+    }
+    if (supplementRevision) assert.equal(read[supplement], supplementRevision, id)
+  }
+})
+
 test('离线时只列出本地数据', () => {
   const { status, stdout } = spawnSync(
     process.execPath, ['--experimental-strip-types', 'scripts/data-check.mjs', '--offline'], { encoding: 'utf8' })
   assert.equal(status, 0)
   assert.match(stdout, /^Our snapshot: \d+\.\d+\.\d+\.\d+, \d{4}-\d\d-\d\d\n\nOur epics without a boss/)
+  assert.match(stdout, /\nGear lists to compare by hand, scripts may not read their pages: \d+ of 28\n/)
 })

@@ -164,3 +164,36 @@ export function fightPhases(f: Fight): { phases: Phase[]; spans: PhaseSpan[] } |
   const spans = phaseSpans(f, phases)
   return phases && spans.length ? { phases, spans } : undefined
 }
+
+/** A guide writes "天黑 75/50/25%" for a phase that comes three times. One of the three is just 天黑. */
+const short = (name: string) =>
+  name
+    .replace(/^(?:\d+%?\s*\/\s*)+\d+%[:：]?\s*/, '')
+    .replace(/\s*(?:\d+%?\s*\/\s*)+\d+%$/, '')
+
+/** One stretch of a pull that a page can be limited to. Seconds from the pull, both ends included. */
+export type PhaseRange = { name: [string, string]; from: number; to: number; approx: boolean }
+
+/**
+ * The phases of a pull in the order they came, for the buttons beside a time range. A phase that
+ * came back is numbered. A stretch ends a millisecond before the next one starts, so nothing
+ * counts twice. Nothing when the pull never left its first phase: that is the whole fight.
+ */
+export function phaseRanges(f: Fight): PhaseRange[] {
+  const stages = fightPhases(f)
+  if (!stages || stages.spans.length < 2) return []
+  const { phases, spans } = stages
+  const seen = new Map<number, number>()
+  return spans.map(({ index, start, end, approx }, i) => {
+    const turn = (seen.get(index) ?? 0) + 1
+    seen.set(index, turn)
+    const number = spans.some((s, j) => j !== i && s.index === index) ? ' ' + turn : ''
+    const [zh, en] = phases[index].name
+    return {
+      name: [short(zh) + number, short(en) + number],
+      from: start,
+      to: i === spans.length - 1 ? end : Math.round(end * 1000 - 1) / 1000,
+      approx,
+    }
+  })
+}

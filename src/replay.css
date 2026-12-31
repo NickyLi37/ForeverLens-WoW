@@ -66,7 +66,7 @@
   color: var(--art-cream);
 }
 .replay .stagehead h2 svg {
-  color: var(--rp);
+  color: var(--art-gold);
 }
 .replay .stagehead .tools,
 .replay .dark,
@@ -80,7 +80,7 @@
     var(--glass)
   );
   border-radius: var(--radius-sm);
-  border: 1px solid color-mix(in srgb, var(--trim) 55%, var(--surface));
+  border: 1px solid var(--line);
   box-shadow:
     0 2px 7px var(--shade-soft),
     inset 0 1px var(--wash);
@@ -89,11 +89,11 @@
   width: 116px;
   height: 33px;
   padding: 0 var(--space-11) 0 var(--space-14);
-  color: var(--rp);
+  color: var(--accent);
   text-overflow: ellipsis;
 }
 .replay .tracking svg {
-  color: var(--rp);
+  color: var(--accent);
 }
 .replay .tracking svg:first-child {
   left: 9px;
@@ -109,14 +109,10 @@
   padding-inline: var(--space-4);
   color: var(--muted);
 }
-.replay .tools button.on {
-  color: var(--rp);
-  background: color-mix(in srgb, var(--trim) 35%, transparent);
-}
 .replay .zoom button:hover,
 .replayCue > button:hover {
   background-color: var(--veil);
-  color: var(--gold);
+  color: var(--text);
 }
 .replayMeter {
   position: absolute;
@@ -129,8 +125,8 @@
   pointer-events: none;
 }
 .replayMeter span {
-  color: var(--rp);
-  font-weight: 600;
+  color: var(--accent);
+  font-weight: var(--strong);
 }
 .replayMeter strong {
   display: block;
@@ -180,7 +176,7 @@
   gap: var(--space-3);
 }
 .replayCue button.last:hover {
-  color: var(--rp);
+  color: var(--accent);
 }
 .replayCue button.death {
   color: var(--red);
@@ -201,7 +197,7 @@
   pointer-events: auto;
   min-height: 35px;
   padding: 0 var(--space-6);
-  color: var(--rp);
+  color: var(--accent);
   font-size: 13px;
 }
 .replayHint {
@@ -210,7 +206,7 @@
   z-index: 3;
   color: var(--art-cream);
   background: var(--glass);
-  border: 1px solid var(--trim);
+  border: 1px solid var(--line);
   border-radius: var(--radius-xs);
   font-size: 12px;
   line-height: 1.5;
@@ -283,8 +279,16 @@
 .dashboard .stats .panelhead {
   min-height: 48px;
 }
+/* A name breaks where the panel is narrow. */
+.dashboard .stats .tabs {
+  height: auto;
+}
 .dashboard .stats .tabs button {
-  height: 27px;
+  flex-shrink: 1;
+  min-width: min-content;
+  min-height: 24px;
+  line-height: 1.2;
+  white-space: normal;
 }
 .dashboard .stats .titles {
   height: 32px;
@@ -382,17 +386,15 @@
   font-size: 11px;
   margin-top: var(--space-1);
 }
-.replayMeter .replayBosses button:hover,
-.replayMeter .replayBosses button[aria-pressed='true'] {
+.replayMeter .replayBosses button:hover {
   background: var(--glass);
-  box-shadow: inset 0 0 0 1px currentColor;
 }
 .replayMeter .replayBosses span {
   color: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
-  font-weight: 500;
+  font-weight: 400;
 }
 .replayMeter .replayBosses strong {
   display: grid;
@@ -403,7 +405,7 @@
   border-radius: var(--radius-xs);
   color: inherit;
   font:
-    600 11px Georgia,
+    var(--strong) 11px Georgia,
     serif;
 }
 .replayMeter .replayBosses small {
@@ -458,10 +460,7 @@
   padding: 0;
 }
 .floorBar .floorLocator:hover {
-  border-color: var(--rp);
-}
-.floorLocator[aria-pressed='true'] i {
-  background: transparent;
+  border-color: var(--accent);
 }
 .floorLocator img {
   width: 100%;
@@ -469,6 +468,7 @@
   display: block;
   object-fit: fill;
 }
+/* The frame on the small map is a mark on a picture, not a button. */
 .floorLocator i {
   position: absolute;
   min-width: 7px;
@@ -476,9 +476,11 @@
   transform: translate(-50%, -50%);
   outline: 1px solid var(--ground);
   border: 1.5px solid var(--gold);
-  background: color-mix(in srgb, var(--gold) 24%, transparent);
   box-shadow: 0 0 4px color-mix(in srgb, var(--gold) 59%, transparent);
   pointer-events: none;
+}
+.floorLocator:not([aria-pressed='true']) i {
+  background: color-mix(in srgb, var(--gold) 24%, transparent);
 }
 .floorTools,
 .floorChoice,
@@ -497,7 +499,7 @@
   pointer-events: none;
   position: absolute;
   left: 8px;
-  color: var(--rp);
+  color: var(--accent);
 }
 .floorChoice svg:last-child {
   left: auto;
@@ -528,10 +530,9 @@
   border-left: 1px solid var(--veil-strong);
   color: var(--secondary);
 }
-.replay .floorTools button[aria-pressed='true'],
 .replay .floorTools button:hover {
   background: var(--veil);
-  color: var(--rp);
+  color: var(--text);
 }
 .replay .floorBar small {
   font-size: 10px;
@@ -589,7 +590,7 @@
 }
 .replayMeter em.crowded {
   color: var(--red);
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 /* Keep the guide off the playfield. A cue may span several lines or disappear
    during a scrub, so the canvas and the transport keep their own dimensions. */
@@ -629,7 +630,7 @@
 .replayAdvice b {
   margin-right: var(--space-4);
   color: var(--gold);
-  font-weight: 650;
+  font-weight: var(--strong);
 }
 .replay:fullscreen .transport {
   order: 1;
@@ -667,11 +668,11 @@
   height: 15px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-xs);
-  background: var(--rp);
+  background: var(--accent);
   color: var(--on-accent);
   font-size: 10px;
   font-style: normal;
-  font-weight: 700;
+  font-weight: var(--heavy);
   font-variant-numeric: tabular-nums;
 }
 .replayTray {
@@ -688,7 +689,7 @@
   scrollbar-width: thin;
   padding: var(--space-3) var(--space-5) var(--space-4);
   border-radius: var(--radius-md);
-  border: 1px solid color-mix(in srgb, var(--trim) 55%, var(--surface));
+  border: 1px solid var(--line);
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--panel) 96%, transparent),
@@ -715,11 +716,11 @@
   flex: none;
   width: 15px;
   height: 15px;
-  color: var(--rp);
+  color: var(--accent);
 }
 .trayHead b {
   color: var(--art-cream);
-  font-weight: 650;
+  font-weight: var(--strong);
   letter-spacing: 0.02em;
 }
 .replayTray > p {
@@ -755,7 +756,7 @@
   right: 6px;
   width: 12px;
   height: 12px;
-  color: var(--rp);
+  color: var(--accent);
 }
 .replay .pickMenu option {
   background: var(--panel);
@@ -793,23 +794,13 @@
 }
 .trayGroup.picks button b {
   flex: none;
-  color: var(--rp);
-  font-weight: 600;
+  color: var(--accent);
+  font-weight: var(--strong);
 }
 .trayGroup.radii button:hover,
 .trayGroup.picks button:hover {
-  border-color: color-mix(in srgb, var(--rp) 50%, transparent);
-  color: var(--rp);
-}
-.trayGroup.radii button.on,
-.trayGroup.picks button.on {
-  border-color: var(--rp);
-  background: var(--rp);
-  color: var(--on-accent);
-  font-weight: 650;
-}
-.trayGroup.picks button.on b {
-  color: inherit;
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  color: var(--accent);
 }
 .trayGroup.radii label {
   display: inline-flex;
@@ -823,7 +814,7 @@
   background: var(--well);
 }
 .trayGroup.radii label:focus-within {
-  border-color: var(--rp);
+  border-color: var(--accent);
 }
 .trayGroup.radii input {
   width: 34px;
@@ -875,12 +866,12 @@
   color: var(--on-accent);
   font-size: 10px;
   font-style: normal;
-  font-weight: 700;
+  font-weight: var(--heavy);
 }
 .trayChip b {
   margin-right: auto;
   color: var(--text);
-  font-weight: 600;
+  font-weight: var(--strong);
 } /* The unit it follows is not on the map right now. */
 .trayChip.away {
   border-style: dashed;
@@ -888,7 +879,7 @@
 .trayChip.away b,
 .trayChip.away .in {
   color: var(--faint);
-  font-weight: 500;
+  font-weight: 400;
 } /* Players inside a ring, then foes. */
 .trayChip .in,
 .trayChip .foe {
@@ -896,7 +887,7 @@
   align-items: center;
   gap: var(--space-1);
   color: var(--text);
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .trayChip .foe {
   color: var(--red);
@@ -949,7 +940,7 @@
 .trayClear:hover,
 .trayChip button:hover {
   background: var(--veil);
-  color: var(--rp);
+  color: var(--accent);
 }
 @container (max-width:900px) {
   .replay .tools .tool span {
@@ -1068,14 +1059,14 @@
 }
 .transport time {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--strong);
   white-space: nowrap;
   margin: 0 var(--space-2);
   letter-spacing: 0.1px;
 }
 .transport time span {
   color: var(--muted);
-  font-weight: 500;
+  font-weight: 400;
   margin-left: var(--space-1);
 }
 .scrub input {
@@ -1130,11 +1121,6 @@ html[data-theme='light'] .stage * {
     font-size: 12px;
   }
   .replay .speed svg { right: 5px }
-  .dashboard .stats .tabs button {
-    white-space: normal;
-    line-height: 1.2;
-    height: 38px;
-  }
   .replay .replayMeter {
     padding: 1px 4px;
     border-radius: var(--radius-xs);

@@ -8,6 +8,7 @@ import {
   lasting,
   lostReason,
   others,
+  selfDamage,
   Spell,
   Stamp,
   statusWord,
@@ -15,6 +16,7 @@ import {
 } from './CastParts.tsx'
 import { isCast, landed, landing, type CastSpan } from './castTimeline.ts'
 import { language, t } from './locale.ts'
+import { recorderNote } from './Person.tsx'
 
 const kinds = ['cast', 'failed', 'interrupted', 'cut', 'mana', 'summon', 'auto'] as const
 type Kind = (typeof kinds)[number]
@@ -36,7 +38,8 @@ export const passes = (s: CastSpan, { kind, spell, target }: Filter) =>
   (!spell || spellName(s) === spell) &&
   (!target || reaches(s, target))
 
-/** The rows of the list as a file. Healing, damage and mana have a column each, so they add up. */
+/** The rows of the list as a file. Healing, damage and mana have a column each, so they add up.
+ * What a cast did to its own caster is no damage done and stands in the notes. */
 export function castTable(rows: CastSpan[], r: Roster, timed: boolean, en: boolean) {
   const heads = en
     ? [
@@ -51,6 +54,7 @@ export function castTable(rows: CastSpan[], r: Roster, timed: boolean, en: boole
     heads.map((h) => t(h)),
     ...rows.map((s) => {
       const mana = s.status === 'mana'
+      const own = s.self ? s.amount : s.hurt
       const ran = +(s.end - s.start).toFixed(3)
       return [
         s.start,
@@ -65,11 +69,11 @@ export function castTable(rows: CastSpan[], r: Roster, timed: boolean, en: boole
         t(statusWord(s, timed, en)),
         s.mends ? s.amount : '',
         s.mends ? (s.excess ?? 0) : '',
-        mana || s.mends ? '' : s.amount,
+        mana || s.mends || s.self ? '' : s.amount,
         mana ? s.amount : '',
         mana ? (s.excess ?? 0) : '',
         s.crit ? t(en ? 'Crit' : '暴击') : '',
-        t(lostReason(s, r, en)),
+        t(own ? selfDamage(en) + ' ' + own : lostReason(s, r, en)),
       ]
     }),
   ]
@@ -158,7 +162,7 @@ export function CastList({
         <h3>{en ? 'Casts' : '施法记录'}</h3>
         <small>{time + ' · ' + count(rows.length, en, '条', 'row')}</small>
         {parts.length > 1 && (
-          <span className="ct-chips" role="group" aria-label={en ? 'Kind' : '类别'}>
+          <span className="ct-chips fl-filter" role="group" aria-label={en ? 'Kind' : '类别'}>
             {chip(en ? 'All' : '全部', some.length)}
             {parts.map(({ kind, size }) => chip(kindNames[kind][+en], size, kind))}
           </span>
@@ -193,6 +197,7 @@ export function CastList({
               {targets.map((id) => (
                 <option key={id} value={id}>
                   {r.name(id)}
+                  {recorderNote(r, id)}
                 </option>
               ))}
             </>
@@ -308,11 +313,11 @@ function Row({
     </small>
   )
   // In a healer's list damage is the odd one out, and healing in everybody else's.
-  const odd = !mana && s.amount != null && !!s.mends !== healer
+  const odd = !mana && s.amount != null && (!!s.mends !== healer || !!s.self)
   const word = s.mends
     ? en ? 'Healing' : '治疗'
-    : s.dst === s.src
-      ? en ? 'Self-damage' : '自伤'
+    : s.self
+      ? selfDamage(en)
       : en ? 'Damage' : '伤害'
   const amount = mana ? (
     <span className="ct-mana">
@@ -323,13 +328,14 @@ function Row({
     none
   ) : (
     <span className="ct-amount">
+      {!!s.hurt && <small>{selfDamage(en)} {fmt(s.hurt)}</small>}
       {crit}
       {odd && <small>{word}</small>}
       <span className={s.amount ? '' : 'is-faint'}>{fmt(s.amount)}</span>
     </span>
   )
   return (
-    <tr aria-rowindex={index} aria-current={on || undefined} onClick={pick}>
+    <tr className="fl-row" aria-rowindex={index} aria-current={on || undefined} onClick={pick}>
       <th scope="row">
         <Stamp at={landing(s)} />
       </th>

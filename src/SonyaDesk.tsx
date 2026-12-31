@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { clock, fmt, nameColor, type Roster } from './analysis.ts'
 import { classIcon } from './art.ts'
+import { Recorder } from './Person.tsx'
 import { AbilityIcon } from './Ability.tsx'
 import { abilityName } from './abilityNames.ts'
 import { currentLocale, language, t as translate } from './locale.ts'
@@ -21,12 +22,13 @@ import {
   beamMovement,
   firstTankLosses,
   ravenHistory,
-  sonyaPulls,
   sonyaReport,
   sphereBuckets,
   type SonyaPhase,
   type SonyaReport,
 } from './sonya.ts'
+import { readChoices } from './counted.ts'
+import { attemptsTonight } from './night.ts'
 import type { Fight, LogEvent } from './model.ts'
 
 type Panel = 'adds' | 'control' | 'orbs' | 'move' | 'tank'
@@ -48,14 +50,17 @@ const sum = (events: LogEvent[]) => events.reduce((a, e) => a + (e.amount ?? 0),
 const followUp = new WeakMap<Fight, Panel>()
 const at = (n: number) => clock(Math.round(n * 10) / 10, true).slice(0, -2)
 const actual = (ev: LogEvent) => ev.kind === 'damage' && (ev.amount ?? 0) > 0
+/** Her pulls of this evening, whichever log holds them, with the numbers of the daily summary. */
+const tonight = ({ f, all }: Props) => attemptsTonight(f, all, readChoices())
 
-function Player({ r, id }: { r: Roster; id: string }) {
+function Player({ r, id, listed }: { r: Roster; id: string; listed?: boolean }) {
   const a = r.actors.get(id)
   const pic = classIcon(a?.spec)
   return (
     <span className="sy-name" style={{ color: a?.kind === 'player' ? nameColor(a) : undefined }}>
       {pic && <img src={pic} alt="" />}
       {r.name(id)}
+      {listed && <Recorder r={r} id={id} />}
     </span>
   )
 }
@@ -154,6 +159,8 @@ export function SonyaDesk(props: Props) {
     ['tank', ShieldAlert, t('P3 倒坦', 'Tank deaths'), p?.recaps.length ?? '—'],
   ] as const
   const first = p?.recaps[0]
+  // Without the phase most of the figures would be dashes. One line is enough until it is asked for.
+  const folded = !p && !panel
   return (
     <section
       className={'sy-desk' + (review ? ' sy-review' : '')}
@@ -182,11 +189,18 @@ export function SonyaDesk(props: Props) {
             <ChevronUp />
           </button>
         )}
+        {folded && (
+          <button type="button" className="sy-close" aria-expanded={false} onClick={() => setPanel('move')}>
+            {tabs[3][2]} <b>{tabs[3][3]}</b>
+            <ChevronDown />
+          </button>
+        )}
       </div>
-      <div className="sy-tabs">
+      {!folded && <div className="sy-tabs">
         {tabs.map(([k, Icon, label, value]) => (
           <button
             type="button"
+            className="fl-pick"
             data-sy={k}
             key={k}
             disabled={!p && k !== 'move' && k !== 'adds'}
@@ -201,7 +215,7 @@ export function SonyaDesk(props: Props) {
             {panel === k ? <ChevronUp /> : <ChevronDown />}
           </button>
         ))}
-      </div>
+      </div>}
       {panel && (
         <div className="sy-body" data-sy-view={panel}>
           {panel === 'adds' && <Spirits {...c} />}
@@ -283,9 +297,9 @@ function PhaseTrack(c: Active) {
 }
 
 function Spirits(c: Context) {
-  const { data, f, all, pick } = c
+  const { data, f, pick } = c
   const p = data.phase
-  const pulls = sonyaPulls(all, f)
+  const pulls = tonight(c)
   return (
     <>
       {p && (
@@ -363,7 +377,7 @@ function Spirits(c: Context) {
           t('化身', 'Avatar'),
         ]}
       >
-        {pulls.map((a) => {
+        {pulls.map(({ fight: a, number }) => {
           const q = sonyaReport(a)!.phase,
             d = q?.recaps[0]
           return (
@@ -378,7 +392,7 @@ function Spirits(c: Context) {
                     pick(a.id)
                   }}
                 >
-                  {a.started.slice(11, 19)}
+                  #{number} · {a.started.slice(11, 19)}
                 </button>
               </td>
               <td>{q?.spirits.length ?? '—'}</td>
@@ -603,7 +617,7 @@ function Spheres(c: Active) {
         <span>
           {t('受伤次数', 'Hits')} {rows.reduce((s, v) => s + v.hits.length, 0)}
         </span>
-        <div className="sy-options">
+        <div className="sy-options fl-switch">
           <button type="button" aria-pressed={!before} onClick={() => limit(false)}>
             {t('全阶段', 'All P3')}
           </button>
@@ -746,7 +760,7 @@ function Spheres(c: Active) {
                   aria-expanded={chosen === row}
                   onClick={() => select(chosen === row ? '' : row.who)}
                 >
-                  <Player r={r} id={row.who} />
+                  <Player r={r} id={row.who} listed />
                   <ChevronDown />
                 </button>
               </td>
@@ -787,7 +801,7 @@ function MarkedPlayers({ c, all }: { c: Context; all: boolean }) {
   const fired = rounds.filter((v) => v.complete)
   const entries = fired.flatMap((v) => v.marks)
   const multi = entries.filter((m) => m.repeated)
-  const names = ravenHistory(c.all, f)
+  const names = ravenHistory(tonight(c), f)
   return (
     <div className="sy-marked">
       <h4>
@@ -930,7 +944,7 @@ function MarkedPlayers({ c, all }: { c: Context; all: boolean }) {
             {names.map((m) => (
               <tr key={m.who}>
                 <td>
-                  <Player r={r} id={m.who} />
+                  <Player r={r} id={m.who} listed />
                 </td>
                 <td>{m.calls}</td>
                 <td>{m.rounds}</td>
@@ -963,7 +977,7 @@ function Movement(c: Context) {
     <>
       <div className="sy-caption">
         <b>{t('分散与跑线', 'Spacing and beams')}</b>
-        <div className="sy-options">
+        <div className="sy-options fl-switch">
           <button type="button" aria-pressed={!all} onClick={() => showAll(false)}>
             {t('待复核', 'Check')}
           </button>
@@ -1096,7 +1110,7 @@ function Movement(c: Context) {
   )
 }
 function TankHistory(c: Active) {
-  const a = firstTankLosses(c.all, c.f)
+  const a = firstTankLosses(tonight(c))
   const count = a.rows.length
   if (count < 2) return null
   return (
@@ -1197,7 +1211,7 @@ function Tanks(c: Active) {
         </Note>
       ) : (
         <>
-          <div className="sy-options sy-fatal">
+          <div className="sy-options sy-fatal fl-filter">
             {p.recaps.map((rec, i) => (
               <button type="button" key={i} aria-pressed={index === i} onClick={() => choose(i)}>
                 {at(rec.death.t)} · {r.name(rec.who)}

@@ -27,7 +27,7 @@
 
 enGB 兼容 enUS，未知插件语言回退英语。桌面优先匹配偏好列表中第一个可用语言，无匹配时使用英语。zh-Hant、台港澳默认繁中，zh-Hans、简中和新加坡中文默认简中，显式脚本优先于地区。不会按 IP、账号或时区推测地区。
 
-插件的 BiS 配装和天赋资料提供简中、繁中、英文离线正文。其他客户端语言可用翻译后的操作按钮和游戏原生物品提示，离线推荐和专精说明回退到英文。
+插件的 BiS 配装和天赋资料提供简中、繁中、英文离线正文。其他客户端语言可用翻译后的操作按钮和游戏原生物品提示，离线推荐和专精说明回退到英文。首领机制的说明只有中文和英文，其他语言点开机制，看到的是客户端自己的技能说明和应对标签。
 
 ## 名称与证据
 
@@ -56,5 +56,5 @@ enGB 兼容 enUS，未知插件语言回退英语。桌面优先匹配偏好列�
 
 1. 源文案使用 Lua 的 `T("简中", "English")`。新增词条同步维护 `src/locales/` 中的完整语言表。拉美西语仅保存差异。繁中维护 `zhTW.json` 的词组和字形表。避免对原始文件、玩家姓名或表单值做全局替换。
 2. 攻略按遭遇 ID 保存。每行依次为坦克、输出、治疗，团本再接四条注意事项。打包核对条数、数字、百分号与控制字符。更新机制时需同步人工核对译文的含义。
-3. 常规构建只读本地数据。维护者更新客户端词库才运行 `npm run locales`，它从固定版本的公开表读取所需条目。再运行 `node addon-catalog.mjs --write` 和 `npm run addon`。生成的 Locales.lua、Guides.lua 和 Loot.lua 只进入安装包。
+3. 常规构建只读本地数据。维护者更新客户端词库才运行 `npm run locales`，它从固定版本的公开表读取所需条目。再运行 `node addon-catalog.mjs --write` 和 `npm run addon`。生成的 Locales.lua、Guides.lua 和 Loot.lua 只进入安装包。攻略的繁中译文写在 Guides.lua 里，跟着[攻略数据](RELEASE.md#guide-data)一起更新，Locales.lua 只留战后建议要用的几句。
 4. 运行 `npm test`、`npm run test:addon`、`npm run build`、`npm run test:languages` 和 `node tests/addonPreview.mjs --locales`。浏览器测试覆盖自动选择、手动覆盖、存储失效和切换后保留筛选。模拟器无法代替游戏字体、受限战斗 API 和玩家本地环境的验收。

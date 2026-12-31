@@ -13,6 +13,7 @@ local switches = {
     {"autoRaid", T("团队副本","Raids"), 3, sub=true},
     {"autoParty", T("五人副本","Dungeons"), 4, sub=true},
     {"advanced", T("高级战斗日志","Advanced combat logging"), 5},
+    {"gameMeter", T("自动开启伤害统计","Turn on damage meter"), 6},
     {"guide", T("首领攻略","Boss guides"), 2, panel="modules"},
     {"loot", T("掉落图鉴","Loot journal"), 3, panel="modules"},
     {"best", T("BiS 配装与试穿","BiS gear and dressing room"), 4, panel="modules"},
@@ -20,6 +21,11 @@ local switches = {
     {"notify", T("聊天提示","Chat notices"), 3, panel="notices"},
     {"hideNames", T("隐藏成员名","Hide names"), 5, panel="notices"},
     {"button", T("小地图按钮","Minimap icon"), 6, panel="notices"},
+    {"foldAway", T("首领开战时收起窗口","Close window on boss pull"), 5, panel="window"},
+}
+local tips = {
+    auto=T("战场和竞技场不自动记录","No auto logging in battlegrounds or arenas"),
+    gameMeter=T("战报的数字来自它。在游戏选项里关掉它，这里也会关掉。","Reports take their numbers from it. Turning it off in the game's options turns this off too."),
 }
 local glanceNames = {boss=T("首领战后弹出","After boss fights"), wipe=T("仅未击杀时弹出","After wipes only"), off=T("不弹出","Off")}
 -- A folder of the addon that is not there, or not ticked in the client's list, has no switch.
@@ -59,12 +65,11 @@ local function control(box, n, least, labels, run)
 end
 function settings.create(root)
     local box = K.frame("Frame", root, 0, 0, K.width, K.stage)
-    local log = card(box, 0, 0, 211, "file", T("战斗日志","Combat log"))
+    local log = card(box, 0, 0, 211, "file", T("战斗日志与统计","Combat log and meter"))
     local right = card(box, wide+12, 0, 211, "horn", T("提醒与隐私","Notices and privacy"))
     local modules = card(box, 0, 223, 177, "slots", T("显示模块","Visible modules"))
-    local appearance = card(box, wide+12, 223, 177, "sun", T("外观","Appearance"))
-    local panels = {notices=right, modules=modules}
-    K.text(log, edge, at(6), wide-2*edge, 30, T("战场和竞技场不自动记录","No auto logging in battlegrounds or arenas"), 12, "muted")
+    local appearance = card(box, wide+12, 223, 177, "sun", T("窗口与外观","Window and appearance"))
+    local panels = {notices=right, modules=modules, window=appearance}
     ui.settings = box
     box.log, box.notices, box.modules, box.appearance = log, right, modules, appearance
     box.switches = {}
@@ -98,6 +103,7 @@ function settings.create(root)
                 end
             end
             if key == "button" then F.db.iconHinted=true; F.minimap() end
+            if F.applied[key] then F.applied[key](F.db[key]) end
             F.draw()
         end
         local parent = panels[def.panel] or log
@@ -106,6 +112,7 @@ function settings.create(root)
         room(line, wide-edge-30)
         local b = K.switch(parent, wide-edge-30, y+7, flip)
         b.row, b.sub, b.top = line, def.sub, y
+        line.tip, b.tip = tips[key], tips[key]
         if F.subAddons[key] then b.lock = K.text(parent, edge, y, 10, 30, "", 12, "muted", "RIGHT") end
         b.panel = parent
         box.switches[key] = b
@@ -113,20 +120,17 @@ function settings.create(root)
     local from
     line = row(right, 2, T("团本首位进本通报","First in the raid"))
     still(line)
-    local modes = {"private", "raid", "off"}
+    local modes = {"raid", "private", "off"}
     box.arrival = K.segment(right, 0, at(2)+3, 24,
-        {T("仅自己","Just me"), T("团队","Raid"), T("关闭","Off")}, function(i)
+        {T("团队","Raid"), T("仅自己","Just me"), T("关闭","Off")}, function(i)
             F.arrival.set(modes[i])
             F.draw()
         end, 18)
     K.put(box.arrival, right, wide-edge-box.arrival.width, at(2)+3)
     room(line, wide-edge-box.arrival.width)
-    local tips = {
-        T("只在自己聊天框提示首位进入团本的成员。","Show the first raid arrival only in your chat."),
-        T("自动发送到团队频道；开启「隐藏成员名」时仅自己可见。","Post to raid chat automatically. Private when names are hidden."),
-        T("不监测谁先进入团本。","Do not track the first raid arrival."),
-    }
-    for i,b in ipairs(box.arrival.items) do b.tip = tips[i] end
+    -- The other two say themselves what they do. This one speaks in the player's name.
+    box.arrival.items[1].tip = T("自动用你的名字发到团队频道。隐藏成员名时只有你自己看得到。",
+        "Posts to raid chat in your name. With names hidden, only you see it.")
     line = row(right, 4, T("战后速览卡","Glance card"))
     local function cycle()
         local mode = F.db.glance
@@ -139,8 +143,11 @@ function settings.create(root)
     line:SetScript("OnClick", cycle)
     room(line, from)
     right = appearance
+    -- Scale and position are reset together, so the button stands beside the scale.
     line, y = row(right, 2, T("窗口缩放","Scale"))
     still(line)
+    local reset = T("重置位置与缩放","Reset position and scale")
+    local long = K.measure(reset, 12)+16
     local function resize(by)
         F.db.scale = math.max(.7, math.min(K.fitScale(), ui.root:GetScale()+by))
         F.position()
@@ -154,7 +161,11 @@ function settings.create(root)
     end
     box.smaller, box.larger = step(wide-edge-96, -.05), step(wide-edge-22, .05)
     box.zoom = K.text(right, wide-edge-74, y, 52, 30, "", 12, "text", "CENTER")
-    room(line, wide-edge-96)
+    box.reset = K.button(right, wide-edge-104-long, y+4, long, 22, reset, function()
+        F.position(true)
+        F.draw()
+    end, nil, "control")
+    room(line, wide-edge-104-long)
     local function picker(n, label, labels, pick)
         local named, top = row(right, n, label)
         still(named)
@@ -173,15 +184,6 @@ function settings.create(root)
         F.db.iconsOnly = i == 2
         F.draw()
     end)
-    local reset = T("重置位置与缩放","Reset position and scale")
-    line = row(right, 5, T("窗口位置","Window position"))
-    still(line)
-    box.reset, from = control(right, 5, 108, {reset}, function()
-        F.position(true)
-        F.draw()
-    end)
-    box.reset.caption:SetText(reset)
-    room(line, from)
     local foot = K.card(box, 0, 412, K.width, 75, "panel", "hair")
     local actions = K.frame("Frame", foot, wide+12, 0, wide, 75)
     box.version = K.text(foot, edge, 9, wide-2*edge, 24, "", 12, "muted")
@@ -240,7 +242,7 @@ function settings.render(box, locked)
     local long = K.measure(version, 12)+2
     box.version:SetText(version)
     box.version:SetWidth(long)
-    K.choose(box.arrival, F.db.arrival == "raid" and 2 or F.db.arrival == "off" and 3 or 1)
+    K.choose(box.arrival, F.db.arrival == "off" and 3 or F.db.arrival == "private" and 2 or 1)
     local scale, limit = ui.root:GetScale(), K.fitScale()
     box.zoom:SetText(math.floor(scale*100+.5) .. "%")
     K.can(box.smaller, scale > .7001)

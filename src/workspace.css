@@ -89,7 +89,7 @@
   height: auto;
 }
 .brand-type {
-  font: 750 20px/1.25 var(--heading);
+  font: var(--heavy) 20px/1.25 var(--heading);
   letter-spacing: 0.06em;
 }
 :lang(en) .brand-type {
@@ -98,7 +98,7 @@
 }
 .brand-type small {
   display: block;
-  font: 550 12px/1.1 var(--numeric);
+  font: var(--strong) 12px/1.1 var(--numeric);
   color: var(--gold);
   letter-spacing: 0.12em;
   margin-top: 3px;
@@ -136,7 +136,7 @@
   padding-inline: 14px;
   color: var(--secondary);
   font-size: 14px;
-  font-weight: 540;
+  font-weight: var(--strong);
   border-radius: var(--radius-md);
 }
 .rail-entries button svg {
@@ -147,16 +147,6 @@
 .rail-toggle:hover {
   color: var(--text);
   background: var(--surface);
-}
-.rail-entries button[aria-current='page'],
-.rail-entries button[aria-current='page']:hover {
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 650;
-}
-.rail-entries button[aria-current='page']:focus-visible {
-  outline-color: var(--on-accent);
-  outline-offset: -4px;
 }
 nav.rail-entries,
 .rail-options,
@@ -218,9 +208,6 @@ nav.rail-entries,
   gap: 8px var(--space-3);
   border-radius: var(--radius-md);
 }
-.workspace-rail .home-recent-row[aria-current='true'] {
-  background: var(--accent-soft);
-}
 .workspace-rail .home-recent-row img,
 .workspace-rail .home-recent-row > svg:first-child {
   width: 31px;
@@ -229,14 +216,14 @@ nav.rail-entries,
 }
 .workspace-rail .home-recent-name strong {
   font-size: 13px;
-  font-weight: 560;
+  font-weight: var(--strong);
 }
 .workspace-rail .home-outcome {
   flex: none;
 }
 .workspace-rail .home-outcome b {
   font-size: 12px;
-  font-weight: 520;
+  font-weight: var(--strong);
   max-width: 5em;
   white-space: normal;
   word-break: keep-all;
@@ -289,7 +276,7 @@ nav.rail-entries,
   height: 40px;
   gap: 8px;
   color: var(--secondary);
-  font-weight: 550;
+  font-weight: var(--strong);
   padding-inline: 8px;
   border-radius: var(--radius-md);
 }
@@ -322,7 +309,7 @@ nav.rail-entries,
   color: var(--muted);
   background: var(--ground);
   border: 1px solid var(--line);
-  font: 500 12px/1.4 var(--numeric);
+  font: 400 12px/1.4 var(--numeric);
 }
 .workspace-tools :is(.square, .lang-picker),
 .workspace-tools .lensAi {
@@ -365,7 +352,6 @@ nav.rail-entries,
   color: var(--text);
   border-color: var(--line);
 }
-.workspace-tools .square.on,
 .workspace-tools .lensAi {
   color: var(--accent);
   background: var(--accent-soft);
@@ -374,7 +360,7 @@ nav.rail-entries,
 .workspace-tools .lensAi {
   margin: 0 4px 0 0;
   padding-inline: 12px;
-  font-weight: 580;
+  font-weight: var(--strong);
 }
 .workspace-tools .lensAi:hover {
   border-color: var(--accent);
@@ -384,7 +370,7 @@ nav.rail-entries,
   height: 38px;
   margin-left: 6px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--strong);
   padding-inline: 16px;
 }
 @media (max-height: 800px) {
@@ -660,25 +646,6 @@ nav.rail-entries,
   [data-layout='top']:lang(en) .rail-content nav.rail-entries button svg { display: none; }
 }
 
-/* Selected modes stand apart from colours that encode a class, outcome or metric. */
-.app :is(.st-tabs, .at-switch, .is-group, .pr-tabs, .tabs) {
-  background: var(--surface);
-}
-.app :is(.st-tabs, .at-switch, .is-group, .pr-tabs, .tabs) button[aria-pressed='true'] {
-  color: var(--ground);
-  background: var(--text);
-  box-shadow: none;
-  font-weight: 600;
-}
-.app :is(.st-tabs, .at-switch, .is-group, .pr-tabs, .tabs) button[aria-pressed='true'] svg {
-  color: inherit;
-}
-.app
-  :is(.st-tabs, .at-switch, .is-group, .pr-tabs, .tabs, .analysis-tools)
-  button[aria-pressed='true']:focus-visible {
-  outline: 2px solid var(--ground);
-  outline-offset: -4px;
-}
 .app button.gold:focus-visible,
 .app .replay-cta:focus-visible,
 .app .replay .play:focus-visible {

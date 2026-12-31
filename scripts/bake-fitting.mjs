@@ -5,6 +5,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
+import { withoutProfile } from './fitting.mjs'
 
 const work = process.argv[2]
 if (!work) throw Error('Pass the working directory of scripts/fitting.py')
@@ -39,19 +40,6 @@ for (const shape of shapes) {
 }
 for (const [i, group] of groups.entries())
   await save(name('surface', i, 'mesh'), Buffer.concat(group))
-
-// Chromium can append a redundant sRGB monitor profile to a canvas.
-// Keep the art checks strict and never publish local ICC metadata.
-function plate(base64) {
-  const data = Buffer.from(base64, 'base64')
-  if (data.toString('ascii', 12, 16) !== 'VP8X' || !(data[20] & 32)) return data
-  assert.equal(data.toString('ascii', 30, 34), 'ICCP')
-  const length = data.readUInt32LE(34)
-  const clean = Buffer.concat([data.subarray(0, 30), data.subarray(38 + length + length % 2)])
-  clean.writeUInt32LE(clean.length - 8, 4)
-  clean[20] &= ~32
-  return clean
-}
 
 const browser = await chromium.launch({
   channel: process.env.FOREVERLENS_BROWSER || 'msedge',
@@ -95,7 +83,7 @@ try {
   }, textures)
   index.tiles = tiles
   for (const [i, data] of pages.entries())
-    await save(name('plate', i, 'webp'), plate(data))
+    await save(name('plate', i, 'webp'), withoutProfile(Buffer.from(data, 'base64')))
   console.log(shapes.length, 'surfaces,', Object.keys(tiles).length, 'tiles on', pages.length, 'plates')
 } finally {
   await browser.close()

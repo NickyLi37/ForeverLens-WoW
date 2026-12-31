@@ -1,15 +1,16 @@
 import { abilityName } from './abilityNames.ts'
-import { dayOne, fmt, roster } from './analysis.ts'
+import { clock, dayOne, fmt, roster } from './analysis.ts'
 import { raidName } from './art.ts'
 import { foldPulls, suspectedReset } from './attempts.ts'
-import { catalog, type CatalogEntry } from './catalog.ts'
+import { catalog, raidZones, type CatalogEntry } from './catalog.ts'
 import { isCounted, type Choices } from './counted.ts'
+import { rescue, unaided } from './defensives.ts'
 import { englishTerm, type Locale } from './locale.ts'
 import { shielder, strays, type Actor, type Fight, type LogEvent, type Parsed } from './model.ts'
 import { deathPacket } from './playerStats.ts'
 import { progressOf, progressText, type Progress } from './progress.ts'
 import { downfall, hasRuling } from './reviewMetrics.ts'
-import { collapse, visibleFinalHit } from './reviewRules.ts'
+import { causeOf, collapse, isSacrifice, visibleFinalHit, type Tally } from './reviewRules.ts'
 import { bossDirectory, groupsFor, type BossRow } from './summary.ts'
 import { teamSupplies } from './supplies.ts'
 import { traditional } from './traditional.ts'
@@ -21,9 +22,11 @@ const breather = 3 * 60000
 /** Two members log one instant reset within this time. */
 const sameReset = 3000
 export const moment = (local: string) => Date.parse(local + 'Z')
-const begin = (f: Fight) => moment(f.started)
-const end = (f: Fight) => begin(f) + f.duration * 1000
-const byStart = (a: Fight, b: Fight) => a.started.localeCompare(b.started)
+/** What tells the time of a fight. A result that was kept has no more. */
+type Timed = Pick<Fight, 'started' | 'duration'>
+export const begin = (f: Timed) => moment(f.started)
+export const end = (f: Timed) => begin(f) + f.duration * 1000
+const byStart = (a: Timed, b: Timed) => a.started.localeCompare(b.started)
 
 type Log = Pick<Parsed, 'fights' | 'gaps' | 'recordings' | 'emptyResets'> & { file: string }
 type Folded = ReturnType<typeof foldPulls>
@@ -45,6 +48,13 @@ export type NightPull = {
   fight: Fight
   /** How far it got. Unknown for a kill and without health samples. */
   reach?: Progress
+  deaths: number
+  /** The first members that fell within a few seconds, from `time` on. */
+  fall?: { size: number; time: number }
+  /** What it died to, as in the review. */
+  cause?: NightMain
+  /** The death that tells this: the first of those, or the first one to that ability. */
+  at?: number
 }
 export type NightBoss = {
   boss?: CatalogEntry
@@ -58,26 +68,47 @@ export type NightBoss = {
   best?: NightPull
   /** The one that got the furthest of all that did not kill it. */
   low?: NightPull
-  /** What the first deaths of that pull had in common. Without health samples it is the longest. */
-  fall?: NightFall & { pull: NightPull }
-  /** What most of the failed pulls lost their first members to. */
-  first?: NightHit
+  /** The pull whose cause the row tells: that one, or without health samples the longest. */
+  told?: NightPull
+  /** What most of the failed pulls died to. */
+  main?: NightHit
   deaths: number
   seconds: number
 }
 export type NightHit = { spell: string; spellId?: number; count: number }
-/** `size` members fell within a few seconds, from `time` on and most of them to `hit`, unless they
- * share none. */
-export type NightFall = { size: number; time: number; hit?: NightHit }
-/** Only raids have a total. In a dungeon nobody has to kill every boss. */
-export type NightZone = { zone: string; wins: number; total?: number; bosses: NightBoss[] }
+/** `count` of `of` deaths came from it. These are the first ones that fell close together, or with
+ * a `tally` all before half of the group was down. */
+export type NightMain = NightHit & { of: number; tally?: Tally }
+/** Only raids have a total. In a dungeon nobody has to kill every boss. There each run is one of
+ * these, however often the group went in. */
+export type NightZone = {
+  zone: string
+  wins: number
+  total?: number
+  bosses: NightBoss[]
+  run?: NightRun
+}
+/** From the first fight of a run to its last. `rest` are the minutes of it without a fight. */
+export type NightRun = Span & { minutes: number; rest: number }
+/** The creatures of one kind that the group fought. */
+export type Foes = { name: string; count: number }
+/** `fallen` is when the first member died. */
+export type NightPack = { fight: Fight; foes: Foes[]; deaths: number; fallen?: number }
+export type NightTrash = {
+  count: number
+  deaths: number
+  /** The three with the most deaths, without those that nobody died in. */
+  worst: NightPack[]
+  longest: NightPack[]
+}
 export type NightPart = {
   key: 'boss' | 'trash' | 'rest' | 'missing'
   percent: number
   minutes: number
 }
-/** Of `count` deaths `late` came when half of the group already lay dead. */
-type Toll = { count: number; late: number }
+/** Of `count` deaths `late` came when half of the group already lay dead. In `bare` of the others
+ * the member had used nothing against it in the last ten seconds and nothing of his own was left. */
+type Toll = { count: number; late: number; bare: number }
 export type NightCause = NightHit & Toll
 /** Everything one group did in one raid or dungeon. Another roster is another group. */
 export type NightGroup = Span & { zone: string; pulls: Fight[]; kills: KillStats; all: KillStats }
@@ -95,11 +126,12 @@ export type Night = Evening & {
   causes: NightCause[]
   /** All other deaths. */
   others: Toll
+  packs?: NightTrash
 }
 
 // A raid that starts after midnight still belongs to the evening before. The days of a report
 // without names begin at the hour of its first pull instead.
-function eveningOf(f: Fight) {
+export function eveningOf(f: Timed) {
   const day = new Date(begin(f))
   if (f.started < '2020') return f.started.slice(0, 10)
   if (day.getUTCHours() < 6) day.setUTCDate(day.getUTCDate() - 1)
@@ -133,8 +165,8 @@ function recorded({ file, fights, gaps = [], recordings }: Log, time: Folded['ti
 }
 
 /** The fights of each evening in their order. A long pause ends an evening. */
-function byEvening(all: Fight[]) {
-  const groups: { to: number; fights: Fight[] }[] = []
+export function byEvening<F extends Timed>(all: readonly F[]) {
+  const groups: { to: number; fights: F[] }[] = []
   for (const f of [...all].sort(byStart)) {
     const night = groups.at(-1)
     if (night && begin(f) - night.to <= pause) {
@@ -150,28 +182,94 @@ export const earlierTonight = (f: Fight, all: Fight[]) =>
     .find(({ fights }) => fights.includes(f))
     ?.fights.filter((x) => x.started < f.started) ?? []
 
-/** One pull at a boss. `number` of `of` is its place on its own evening, as the daily summary
- * counts it. A reset that the summary leaves out has no number. */
+/** A dungeon from entering to leaving it. */
+type Run = { copy?: string; fights: Fight[] }
+const inRaid = (f: Fight) => raidZones.includes(raidName(f))
+const copies = new WeakMap<Fight, { copy?: string }>()
+/** The copy of the instance that a fight took place in. The server numbers it, and every creature
+ * in it carries that number. A log without names does not. */
+function copyOf(f: Fight) {
+  const known = copies.get(f)
+  if (known) return known.copy
+  const found = new Map<string, number>()
+  for (const { id, kind } of f.actors) {
+    if (kind !== 'enemy' && kind !== 'boss') continue
+    const [, map = '0', copy = '0'] = /^(?:Creature|Vehicle)-\d+-\d+-(\d+)-(\d+)-/.exec(id) ?? []
+    // Some creatures come along from outside, where the maps are 0 and 1.
+    if (!+copy || (f.mapId ? +map !== f.mapId : +map < 2)) continue
+    found.set(map + '-' + copy, (found.get(map + '-' + copy) ?? 0) + 1)
+  }
+  const [copy] = [...found].sort((a, b) => b[1] - a[1])[0] ?? []
+  copies.set(f, { copy })
+  return copy
+}
+/** The runs through dungeons in the fights of one evening. The same dungeon a second time is
+ * another run. Without its number that shows by a boss who is back after his death. */
+function runsOf(fights: Fight[]) {
+  const runs: Run[] = []
+  const found = new Map<Fight, Run>()
+  const place = (f: Fight) => f.mapId || raidName(f)
+  for (const f of [...fights].sort(byStart)) {
+    if (inRaid(f)) continue
+    const copy = copyOf(f)
+    const last = runs.at(-1)
+    const same = last && !(copy && last.copy) && place(last.fights[0]) === place(f) ? last : undefined
+    const back =
+      !!f.encounter &&
+      !!same?.fights.some((x) => x.result === 'kill' && x.encounter === f.encounter)
+    let run = (copy && runs.find((r) => r.copy === copy)) || (back ? undefined : same)
+    if (!run) {
+      runs.push((run = { fights: [] }))
+      // The group left the dungeon in the longest pause since the boss before.
+      const list = back ? same!.fights : []
+      const pauseAfter = (i: number) => begin(list[i + 1] ?? f) - end(list[i])
+      let left = list.map((x) => !!x.encounter).lastIndexOf(true)
+      for (let i = left + 1; i < list.length; i++) if (pauseAfter(i) > pauseAfter(left)) left = i
+      for (const x of list.splice(left + 1)) {
+        run.fights.push(x)
+        found.set(x, run)
+      }
+    }
+    run.copy ??= copy
+    run.fights.push(f)
+    found.set(f, run)
+  }
+  return found
+}
+
+/** One pull at a boss. `number` of `of` is its place on its own evening, or in its own run through
+ * a dungeon, as the daily summary counts it. A reset that the summary leaves out has no number. */
 export type Attempt = { fight: Fight; evening: number; number?: number; of: number }
 /** Every pull at the boss of this fight, on all evenings that are open. */
 export function attemptsOf(f: Fight, all: Fight[], choices: Choices): Attempt[] {
   const group = groupsFor(f, all).find((g) => g.includes(f)) ?? [f]
   const evenings = byEvening(all)
-  const counts = new Map<number, number>()
+  const runs = new Map(inRaid(f) ? [] : evenings.flatMap(({ fights }) => [...runsOf(fights)]))
+  const counts = new Map<number | Run, number>()
   const places = group.map((fight) => {
     const evening = evenings.findIndex(({ fights }) => fights.includes(fight))
-    const number = (counts.get(evening) ?? 0) + 1
+    const list = runs.get(fight) ?? evening
+    const number = (counts.get(list) ?? 0) + 1
     const out = suspectedReset(fight) && !isCounted(fight, choices)
-    if (!out) counts.set(evening, number)
-    return { fight, evening, number: out ? undefined : number }
+    if (!out) counts.set(list, number)
+    return { list, attempt: { fight, evening, number: out ? undefined : number } }
   })
-  return places.map((p) => ({ ...p, of: counts.get(p.evening) ?? 0 }))
+  return places.map(({ list, attempt }) => ({ ...attempt, of: counts.get(list) ?? 0 }))
 }
 /** The counted pull before (-1) or after (1) this one, on whichever evening. */
 export const besideAttempt = (tries: Attempt[], f: Fight, step: -1 | 1) => {
   const at = tries.findIndex((a) => a.fight === f)
   const list = step < 0 ? tries.slice(0, at).reverse() : tries.slice(at + 1)
   return list.find((a) => a.number)?.fight
+}
+
+/** The counted pulls at this boss on the evening of this fight, by the numbers they go under. */
+export function attemptsTonight(f: Fight, all: Fight[], choices: Choices) {
+  const tries = attemptsOf(f, all, choices)
+  const { evening } = tries.find((a) => a.fight === f)!
+  return tries.filter(
+    (a) => a.number && a.evening === evening && a.fight.difficulty === f.difficulty,
+  )
 }
 
 /** All evenings with a boss pull, newest first. */
@@ -254,6 +352,12 @@ function whereTimeWent(night: Evening) {
   return { minutes, parts }
 }
 
+function timeOf({ fights }: Run, { unlogged }: Evening): NightRun {
+  const whole = { from: begin(fights[0]), to: Math.max(...fights.map(end)) }
+  const free = length(without(whole, [...fights.map(span), ...unlogged]))
+  return { ...whole, minutes: onClock(whole), rest: Math.min(onClock(whole), Math.round(free / 60000)) }
+}
+
 /** The longest time in which the log ran and nobody fought. The first one wins a tie. */
 function longestBreak(night: Evening): Night['idle'] {
   const fights = [...night.pulls, ...night.resets, ...night.trash]
@@ -271,26 +375,29 @@ function lossesOf(f: Fight) {
   const packets = f.events.flatMap((e, i) =>
     e.kind === 'death' && r.actors.get(e.dst)?.kind === 'player' ? [deathPacket(f, e, 8, i)] : [],
   )
-  const { cluster = [], common = [] } = collapse(f, r, packets) ?? {}
-  const hit = common.length ? { ...ability(common[0]), count: common.length } : undefined
-  const fall: NightFall | undefined = cluster.length
-    ? { size: cluster.length, time: cluster[0].death.t, hit }
-    : undefined
-  return { packets, late: downfall(f, r).late, fall }
+  const wipe = collapse(f, r, packets)
+  const { cluster = [] } = wipe ?? {}
+  const found = causeOf(wipe)
+  const cause: NightMain | undefined = found && {
+    ...ability(found.hits[0]), count: found.count, of: found.of, tally: found.tally,
+  }
+  const fall = cluster.length ? { size: cluster.length, time: cluster[0].death.t } : undefined
+  const at = fall?.time ?? packets.find((d) => found?.hits.includes(d.last!))?.death.t
+  return { packets, late: downfall(f, r).late, fall, cause, at }
 }
 type Losses = Map<Fight, ReturnType<typeof lossesOf>>
 const ability = ({ spell, spellId }: LogEvent) => ({ spell, spellId })
 
-/** What more failed pulls fell to first than to anything else. Once is no pattern. */
+/** What more failed pulls died to than to anything else. Once is no pattern. */
 function commonest(pulls: Fight[], losses: Losses): NightHit | undefined {
   const wipes = pulls.filter((f) => f.result === 'wipe')
   const found = new Map<number | string, NightHit>()
   for (const f of wipes) {
-    const hit = losses.get(f)!.fall?.hit
-    if (!hit) continue
-    const known = found.get(hit.spellId || hit.spell)
+    const { cause } = losses.get(f)!
+    if (!cause) continue
+    const known = found.get(cause.spellId || cause.spell)
     if (known) known.count++
-    else found.set(hit.spellId || hit.spell, { ...hit, count: 1 })
+    else found.set(cause.spellId || cause.spell, { spell: cause.spell, spellId: cause.spellId, count: 1 })
   }
   const [first, second] = [...found.values()].sort((a, b) => b.count - a.count)
   return first && first.count > (second?.count ?? 0) && (first.count > 1 || wipes.length === 1)
@@ -304,7 +411,10 @@ function bossRow(
   losses: Losses,
   fallen: Map<Fight, number>,
 ): NightBoss {
-  const pulls = fights.map((fight): NightPull => ({ fight, reach: reached.get(fight.id) }))
+  const pulls = fights.map((fight): NightPull => {
+    const { fall, cause, at } = losses.get(fight)!
+    return { fight, reach: reached.get(fight.id), deaths: fallen.get(fight) ?? 0, fall, cause, at }
+  })
   const kills = pulls.flatMap((p, i) => (p.fight.result === 'kill' ? i + 1 : []))
   const since = pulls.slice(kills.at(-1))
   const furthest = (list: NightPull[]) =>
@@ -316,7 +426,6 @@ function bossRow(
   const low = furthest(open)
   const [longest] = [...open].sort((a, b) => b.fight.duration - a.fight.duration)
   const shown = low ?? longest
-  const fall = shown && losses.get(shown.fight)!.fall
   return {
     boss,
     state: state as NightBoss['state'],
@@ -325,9 +434,9 @@ function bossRow(
     since,
     best: furthest(since),
     low,
-    fall: fall && { ...fall, pull: shown },
-    first: commonest(fights, losses),
-    deaths: fights.reduce((sum, f) => sum + (fallen.get(f) ?? 0), 0),
+    told: shown?.fall || shown?.cause ? shown : undefined,
+    main: commonest(fights, losses),
+    deaths: pulls.reduce((sum, p) => sum + p.deaths, 0),
     seconds: fights.reduce((sum, f) => sum + f.duration, 0),
   }
 }
@@ -337,7 +446,7 @@ function countDeaths(pulls: Fight[], losses: Losses) {
   const byId = new Map<number, NightCause>()
   const seen = new Map<string, number[]>()
   const fallen = new Map<Fight, number>()
-  const deaths: Toll = { count: 0, late: 0 }
+  const deaths: Toll = { count: 0, late: 0, bare: 0 }
   for (const f of [...pulls].sort(byStart)) {
     const { packets, late } = losses.get(f)!
     for (const packet of packets) {
@@ -349,20 +458,71 @@ function countDeaths(pulls: Fight[], losses: Losses) {
       seen.set(dst, [...prior, ...marks])
       if (known) continue
       fallen.set(f, (fallen.get(f) ?? 0) + 1)
-      const hit = visibleFinalHit(packet)
+      // Nobody killed a member who gave up his life, and nothing could have saved him. That death
+      // counts in the total only.
+      const given = isSacrifice(packet)
+      const hit = given ? undefined : visibleFinalHit(packet)
       // The parts of one ability share a name. Clients in two languages share the number.
       let cause = hit && (byId.get(hit.spellId || 0) || byName.get(hit.spell))
-      if (hit && !cause) byName.set(hit.spell, (cause = { ...ability(hit), count: 0, late: 0 }))
+      if (hit && !cause) byName.set(hit.spell, (cause = { ...ability(hit), count: 0, late: 0, bare: 0 }))
       if (cause && hit?.spellId) byId.set(hit.spellId, cause)
+      const bare = !given && t <= late && unaided(rescue(f, packet.death), dst)
       for (const toll of cause ? [deaths, cause] : [deaths]) {
         toll.count++
         if (t > late) toll.late++
+        if (bare) toll.bare++
       }
     }
   }
   const causes = [...byName.values()].sort((a, b) => b.count - a.count).slice(0, 5)
   const rest = (key: keyof Toll) => causes.reduce((n, cause) => n - cause[key], deaths[key])
-  return { deaths, causes, others: { count: rest('count'), late: rest('late') }, fallen }
+  const others: Toll = { count: rest('count'), late: rest('late'), bare: rest('bare') }
+  return { deaths, causes, others, fallen }
+}
+
+/** Whom the group fought, the kind that took the most damage first. Who was only near is left
+ * out, as in the name of the fight. Where nobody struck back it is who struck the members. */
+function foesOf(f: Fight): Foes[] {
+  const names = new Map(
+    f.actors.flatMap((a) => (a.kind === 'enemy' || a.kind === 'boss' ? [[a.id, a.name]] : [])),
+  )
+  const kinds = new Map<string, { ids: Set<string>; damage: number }>()
+  const count = (id: string, amount = 0) => {
+    const name = amount ? names.get(id) : undefined
+    if (!name) return
+    const kind = kinds.get(name) ?? { ids: new Set(), damage: 0 }
+    kinds.set(name, kind)
+    kind.ids.add(id)
+    kind.damage += amount
+  }
+  for (const e of f.events) if (e.damage) count(e.dst, e.amount)
+  if (!kinds.size) for (const e of f.events) if (e.taken) count(e.src, e.amount)
+  return [...kinds]
+    .sort((a, b) => b[1].damage - a[1].damage)
+    .map(([name, { ids }]) => ({ name, count: ids.size }))
+}
+/** How many packs each list of the summary holds. */
+const packLines = 3
+function packsOf({ trash }: Evening): NightTrash | undefined {
+  if (!trash.length) return
+  const losses: Losses = new Map(trash.map((f) => [f, lossesOf(f)]))
+  const { deaths, fallen } = countDeaths(trash, losses)
+  const died = (f: Fight) => fallen.get(f) ?? 0
+  const first = (list: Fight[]) =>
+    list.slice(0, packLines).map((fight): NightPack => ({
+      fight,
+      foes: foesOf(fight),
+      deaths: died(fight),
+      fallen: died(fight) ? losses.get(fight)!.packets[0].death.t : undefined,
+    }))
+  return {
+    count: trash.length,
+    deaths: deaths.count,
+    worst: first(
+      trash.filter(died).sort((a, b) => died(b) - died(a) || b.duration - a.duration),
+    ),
+    longest: first([...trash].sort((a, b) => b.duration - a.duration)),
+  }
 }
 
 type Totals = { damage: number; boss: number; heal: number; uses: number }
@@ -619,13 +779,28 @@ export function nightReport(evening: Evening): Night {
   const { pulls } = evening
   const losses: Losses = new Map(pulls.map((f) => [f, lossesOf(f)]))
   const { fallen, ...deaths } = countDeaths(pulls, losses)
-  const zones = [...new Set((pulls.length ? pulls : evening.resets).map(raidName))].map((zone): NightZone => {
-    const { raid, rows, other, wins } = bossDirectory(zone, pulls)
-    const bosses = [...rows, ...other]
+  const tried = pulls.length ? pulls : evening.resets
+  const runs = runsOf([...pulls, ...evening.resets, ...evening.trash])
+  const zones = [...new Set(tried.map((f) => runs.get(f) ?? raidName(f)))].map((place): NightZone => {
+    const run = typeof place === 'string' ? undefined : place
+    const here = run ? pulls.filter((f) => run.fights.includes(f)) : pulls
+    // A run can go through two wings of one dungeon. It has the name of the first boss.
+    const names = run
+      ? [...new Set((here.length ? here : tried.filter((f) => run.fights.includes(f))).map(raidName))]
+      : [place as string]
+    const books = names.map((name) => bossDirectory(name, here))
+    const bosses = books
+      .flatMap(({ rows, other }) => [...rows, ...other])
       .filter((row) => row.pulls.length)
       .sort((a, b) => byStart(a.pulls[0], b.pulls[0]))
       .map((row) => bossRow(row, evening.reached, losses, fallen))
-    return { zone, wins, total: raid ? rows.length : undefined, bosses }
+    return {
+      zone: names[0],
+      wins: books.reduce((n, { wins }) => n + wins, 0),
+      total: run ? undefined : books[0].rows.length,
+      bosses,
+      run: run && timeOf(run, evening),
+    }
   })
   const sum = (key: 'wins' | 'total') => zones.reduce((n, zone) => n + (zone[key] ?? 0), 0)
   return {
@@ -637,6 +812,7 @@ export function nightReport(evening: Evening): Night {
     ...whereTimeWent(evening),
     idle: longestBreak(evening),
     ...deaths,
+    packs: packsOf(evening),
   }
 }
 
@@ -668,6 +844,9 @@ export function breakLength({ from, to }: Span, en: boolean) {
   if (!rest || minutes >= 60) return duration(minutes, en)
   return minutes + (en ? 'm ' : ' 分 ') + rest + (en ? 's' : ' 秒')
 }
+/** Hours of wipes on one boss do not fit the minutes and seconds of a single fight. */
+export const spent = (seconds: number) =>
+  seconds < 3600 ? clock(seconds) : Math.floor(seconds / 3600) + ':' + clock(seconds % 3600)
 export const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's')
 export const hour = (ms: number) => new Date(ms).toISOString().slice(11, 16)
 export const hours = ({ from, to }: Span) => hour(from) + '–' + hour(to)
@@ -692,6 +871,13 @@ export function bossLabel({ boss, pulls }: NightBoss, locale: Locale) {
 }
 export const zoneLabel = (zone: string, locale: Locale) =>
   wordsIn(locale)(zone, catalog.find((b) => b.zone === zone)?.zoneEn ?? englishTerm(zone))
+
+/** The creatures of a pack in one line: 「黑喉战士 ×2、黑喉巨熊怪」. */
+export const foesText = (foes: Foes[], locale: Locale) =>
+  foes
+    .map(({ name, count }) => wordsIn(locale)(name, englishTerm(name)) + (count > 1 ? ' ×' + count : ''))
+    .join(locale === 'en' ? ', ' : '、')
+export const foesCount = (foes: Foes[]) => foes.reduce((n, { count }) => n + count, 0)
 
 /** Two groups that were in the same raid on one evening are told apart by their hours. */
 export const groupLabel = (group: NightGroup, groups: NightGroup[], locale: Locale) =>
@@ -807,7 +993,7 @@ export function nightText(night: Night, locale: Locale, scope: Scope = 'kills') 
     const rows = night.zones.flatMap((zone) => zone.bosses).filter((b) => b.state === state)
     return rows.map((b) => {
       const notes: string[] = []
-      const { kills, best, first } = b
+      const { kills, best, main } = b
       const wins = kills.length
       const rest = b.since.length
       if (!wins) notes.push(pulls(rest))
@@ -824,29 +1010,43 @@ export function nightText(night: Night, locale: Locale, scope: Scope = 'kills') 
             'inferred on ' + (inferred.length === 1 ? 'pull ' : 'pulls ') + and.format(inferred.map(String))))
       if (wins && rest) notes.push(say('之后又开 ' + rest + ' 次', 'then ' + rest + ' more'))
       if (best) notes.push(say(reachText(best.reach!, false), reachText(best.reach!, true)))
-      if (!wins && first) {
-        const often = first.count > 1
+      if (!wins && main) {
+        const often = main.count > 1
         notes.push(
-          say((often ? first.count + ' 次' : '') + '先倒在', 'first deaths to ') +
-            spell(first) +
-            (en && often ? ' in ' + pulls(first.count) : ''),
+          say((often ? main.count + ' 次' : '') + '主要死于', 'mainly killed by ') +
+            spell(main) +
+            (en && often ? ' in ' + pulls(main.count) : ''),
         )
       }
       const name = bossLabel(b, locale)
       return notes.length ? name + open + notes.join(comma) + close : name
     })
   }
-  const killed = bosses('kill')
+  // Two runs through one dungeon kill the same bosses.
+  const killed = [...new Set(bosses('kill'))]
   // Each of these is a story of its own, and often the only line that somebody passes on.
   const left = (state: 'wipe' | 'partial', zh: string, english: string) =>
     bosses(state).map((line) => say(zh + '：', english + ': ') + line)
 
   const zones = night.zones.map(
-    ({ zone, wins, total }) =>
+    ({ zone, wins, total, run }) =>
       zoneLabel(zone, locale) +
       ' ' +
-      (total ? wins + '/' + total : say('击杀 ' + wins, wins + ' killed')),
+      (total ? wins + '/' + total : say('击杀 ' + wins, wins + ' killed')) +
+      // Alone it is as long as the evening, which the next line tells.
+      (run && night.zones.length > 1
+        ? open + say(duration(run.minutes, false), duration(run.minutes, true)) + close
+        : ''),
   )
+  const { packs } = night
+  const [worst] = packs?.worst ?? []
+  const trash = worst && [
+    say('小怪阵亡 ' + packs!.deaths + ' 次', 'Trash: ' + plural(packs!.deaths, 'death')),
+    packs!.worst.length > 1 && say('最多的一波 ' + worst.deaths + ' 次', worst.deaths + ' in the worst pack'),
+  ].filter(Boolean).join(comma) + open + foesText(worst.foes.slice(0, 2), locale) +
+    (worst.foes.length > 2
+      ? say(' 等 ' + foesCount(worst.foes) + ' 个', ' and ' + foesCount(worst.foes.slice(2)) + ' more')
+      : '') + close
   const time = night.parts
     .filter((part) => part.percent)
     .map(({ key, percent }) => {
@@ -896,6 +1096,7 @@ export function nightText(night: Night, locale: Locale, scope: Scope = 'kills') 
     ...(killed.length ? [say('击杀：', 'Killed: ') + killed.join(stop)] : []),
     ...left('wipe', '未击杀', 'Not killed'),
     ...left('partial', '未结束', 'Incomplete'),
+    ...(trash ? [trash] : []),
     ...(night.causes.length
       ? [
           say('死因（全部场次）：', 'Causes of death (all pulls): ') +

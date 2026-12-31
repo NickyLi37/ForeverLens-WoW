@@ -5,6 +5,7 @@ import { isCast, landed, landing, within, type CastSpan } from './castTimeline.t
 import { guideFor } from './guidebook.ts'
 import type { PatientCare } from './healingGaps.ts'
 import type { Fight, LogEvent } from './model.ts'
+import { steps } from './scale.ts'
 
 /** A part of the fight and the pixels it is drawn on. */
 export type View = { from: number; to: number; width: number }
@@ -26,7 +27,6 @@ export function around(t: number, duration: number): [number, number] {
   return fit(from, from + 30, duration)
 }
 
-const steps = [1, 2, 3, 5, 10, 15, 20, 30, 60, 120, 300, 600]
 /** Times at least eighty pixels apart, counted from the left edge. */
 export function gridLines(v: View) {
   const span = v.to - v.from
@@ -245,11 +245,13 @@ export function foeLanes(f: Fight, spans: CastSpan[], aim?: Aim) {
   const guide = new Set(guideFor(f.encounter)?.mechanics?.flatMap((m) => m.ids ?? []))
   const lanes = bySpell(spans.filter((s) => s.status !== 'auto'))
   for (const lane of lanes) {
-    const often = lane.spans.length > Math.max(5, f.duration / 5)
-    if (lane.spans.some((s) => guide.has(s.spellId ?? 0))) lane.tone = 'main'
-    else if (often && lane.spans.every((s) => s.status === 'instant')) lane.tone = 'quiet'
+    const filler = (gap: number) =>
+      lane.spans.length > Math.max(5, f.duration / gap) && lane.spans.every((s) => s.status === 'instant')
+    // A card can explain the normal shot of a boss too. That one comes every second or two.
+    if (lane.spans.some((s) => guide.has(s.spellId ?? 0)) && !filler(2.5)) lane.tone = 'main'
+    else if (filler(5)) lane.tone = 'quiet'
     for (const s of lane.spans) {
-      const instant = lane.tone === 'quiet' ? 'filler' : 'spell'
+      const plain = lane.tone === 'quiet' ? 'filler' : 'spell'
       const look: Look =
         s.status === 'interrupted'
           ? 'kick'
@@ -259,7 +261,7 @@ export function foeLanes(f: Fight, spans: CastSpan[], aim?: Aim) {
               ? 'bar'
               : s.kills
                 ? 'fatal'
-                : instant
+                : plain
       const mark = markOf(s, look, aim?.(s))
       lane.marks.push(look === 'bar' && s.kills ? { ...mark, fatal: true } : mark)
     }

@@ -104,6 +104,8 @@ const PACK_GAP = 10000
 // A boss may leave the fight for a while, and the game may write late.
 const REST = 180000
 const TAIL = 100
+// The last deaths of a wipe can be written well after its end marker.
+const LATE = 3000
 // Ground effects and missiles of a dead boss still land for a moment. After that it is up again.
 const AFTERMATH = 3000
 const acts = new Set<EventKind>(['cast', 'start', 'damage', 'miss'])
@@ -116,6 +118,8 @@ const hostile = (flags: number) => Boolean(flags & 0x40)
 const isNpc = (id: string) => id.startsWith('Creature-') || id.startsWith('Vehicle-')
 const isFoe = (id: string, flags: number) =>
   hostile(flags) || (isNpc(id) && !inGroup(flags) && !(flags & 0x10))
+// The log writes every creature as neutral that the recorder's client does not see at the moment.
+const isNeutral = (id: string, flags: number) => isNpc(id) && (flags & 0x27) === 0x20
 
 /** Keep commas and doubled quotes inside names. COMBATANT_INFO has its own nested tail. */
 function csv(row: string): string[] {
@@ -506,8 +510,10 @@ type Pull = {
   /** Pets and guardians of the group, and whether the client marks them as its own player's. */
   pets: Map<string, boolean>
   fatalHits: Map<string, number[]>
-  /** Only a UNIT_DIED with this GUID may be added after the normal boss tail. */
+  /** Priests who act on as a spirit at the end of the pull, and when each was hit fatally. */
   awaitingDeaths?: Map<string, number>
+  /** A wipe with no pull after it yet. A member who still stood may die within the next seconds. */
+  late?: boolean
   openCasts: Map<string, { spellId?: number; spell: string; t: number }>
   melee: Map<string, { source: LogEvent[]; landed: LogEvent[] }>
   absorbed: Map<LogEvent, number>
@@ -818,6 +824,18 @@ function waitForPriest(p: Pull, end: number, specs?: Map<string, number>) {
   }
 }
 
+/** The pull itself is complete. Only the last deaths of a wipe can still follow. */
+const settled = (p: Pull, time: number) => time > p.end! + TAIL && !p.awaitingDeaths?.size
+/** Whether the death of a member belongs to the wipe that ended a moment ago. */
+function diedWith(p: Pull, id: string, time: number) {
+  if (!p.late || time > p.end! + LATE || !isPlayer(id)) return false
+  if (p.roster.size ? !p.roster.has(id) : !p.byId.has(id)) return false
+  const own = p.fight.events.filter(
+    (e) => e.dst === id && (e.kind === 'death' || e.kind === 'resurrect'),
+  )
+  return own.at(-1)?.kind !== 'death'
+}
+
 function fought(p: Pull, row: Row, blow: boolean) {
   if (blow) p.hits++
   if (blow || (row.event?.kind === 'death' && row.time - p.lastHit <= TAIL)) p.lastHit = row.time
@@ -872,12 +890,21 @@ function complete(
   end: number,
   owners: Map<string, string>,
   names: Map<string, string>,
-  specs?: Map<string, number>,
+  specs: Map<string, number>,
+  /** The bosses of the pulls before. */
+  former: Set<string>,
 ) {
   const f = p.fight
   const pack = f.result === 'pack'
   f.duration = Math.max(0, (end - p.start) / 1000)
-  if (pack && (f.duration < 4 || p.hits < 4)) return
+  const fatal =
+    pack &&
+    f.events.some(
+      (e) => e.kind === 'death' && e.t <= f.duration && p.byId.get(e.dst)?.kind === 'player',
+    )
+  const brief = f.duration < 4 || p.hits < 4
+  // However short, it counts when a member died in it.
+  if (pack && brief && !fatal) return
   reconcileMelee(p)
   reconcileShields(p)
   f.events = f.events.filter((e) => e.t <= f.duration).sort((a, b) => a.t - b.t)
@@ -942,7 +969,10 @@ function complete(
       : a?.owner === strays || (a?.owner && units.get(a.owner)?.kind === 'player')
         ? a.owner
         : undefined
-  const enemies = new Map<Actor, number>()
+  const struck = new Map<Actor, number>()
+  const strikers = new Map<Actor, number>()
+  const count = (foes: Map<Actor, number>, a: Actor, amount = 0) =>
+    foes.set(a, (foes.get(a) ?? 0) + amount)
   // Resolve ownership after the pull. Its first explicit snapshot can arrive after a pet's hit.
   for (const e of f.events) {
     const src = units.get(e.src),
@@ -951,18 +981,22 @@ function complete(
     if (e.kind === 'damage') {
       if (dst?.kind === 'player') e.taken = dst.id
       if (credit && dst && (dst.kind === 'enemy' || dst.kind === 'boss')) e.damage = credit
-      if (pack && e.damage && dst) enemies.set(dst, (enemies.get(dst) ?? 0) + (e.amount ?? 0))
+      // The last members that a boss kills after its pull are no trash fight.
+      if (pack && e.damage && dst && !(brief && former.has(dst.id))) count(struck, dst, e.amount)
+      if (fatal && e.taken && src?.kind === 'enemy' && !former.has(src.id))
+        count(strikers, src, e.amount)
     }
     if (e.kind === 'heal' && credit && team(dst)) e.heal = credit
   }
   if (pack) {
-    const hurt = [...enemies].sort((a, b) => b[1] - a[1])
-    if (!hurt.length || hurt[0][1] <= 0) return
+    // Where nobody struck back, those who killed the member give the title.
+    const foes = [struck, strikers].find((list) => [...list.values()].some((n) => n > 0))
+    if (!foes) return
     // The title also shows while names are hidden. A mind-controlled member never gives it.
-    const target = hurt.find(([a]) => !isPlayer(a.id))
+    const [target] = [...foes].sort((a, b) => b[1] - a[1]).filter(([a]) => !isPlayer(a.id))
     f.name =
       (target ? target[0].name : '其他玩家') +
-      (enemies.size > 1 ? ' 等 ' + enemies.size + ' 个目标' : '')
+      (foes.size > 1 ? ' 等 ' + foes.size + ' 个目标' : '')
     f.size = f.actors.filter((a) => a.kind === 'player').length
   }
   return f
@@ -975,8 +1009,8 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
   const open = new Map<number, Pull>()
   const pending: Pull[] = []
   // Disk writes can pause immediately after ENCOUNTER_END. Publish a copy
-  // after an idle period but keep the unmodified kill until log time moves
-  // past its 100ms tail. A late killing blow corrects the same fight once.
+  // after an idle period but keep the unmodified pull until log time moves
+  // past its tail. A late killing blow or a late death corrects the same fight.
   // An open pull that rests is published the same way, and corrected if it goes on.
   const published = new WeakSet<Pull>()
   const flasks = flaskHistory()
@@ -984,7 +1018,8 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
   const markers = new Map<number, { map: number; x: number; y: number }>()
   const names = new Map<string, string>(),
     specs = new Map<string, number>(),
-    owners = new Map<string, string>()
+    owners = new Map<string, string>(),
+    former = new Set<string>()
   // GUIDs and realm-qualified names repeat in nearly every line. Copy them once
   // so retained substrings do not pin whole input buffers in the worker.
   const strings = new Map<string, string>()
@@ -1014,6 +1049,8 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     for (const p of open.values()) if (!over(p, time)) return true
     return false
   }
+  /** Whether a fight that is going on has seen this unit before. */
+  const met = (id: string) => [pack, ...open.values()].some((p) => p?.byId.has(id))
   const unpublished = (pulls: Iterable<Pull>) => [...pulls].filter((p) => !published.has(p)).length
   function begin(time: number, id = 0, name = '', level = difficulty, size = 0, map = mapId): Pull {
     const started = new Date(time).toISOString().slice(0, -1)
@@ -1091,8 +1128,9 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
         p.fight.inferred = true
       } else if (p.hits) end = p.lastHit
     }
-    const fight = complete(p, end, owners, names, specs)
+    const fight = complete(p, end, owners, names, specs, former)
     if (!fight) return
+    if (fight.encounter) for (const a of fight.actors) if (a.kind === 'boss') former.add(a.id)
     // A pack is kept only after the last hit and minimum size are known.
     // Do not also count its casts as preparation for the following boss.
     if (fight.result === 'pack' && prepared.length) {
@@ -1181,7 +1219,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
           if (time < p.end! - 1000 || time - p.start - Math.round(t * 1000) > spiritTime)
             p.awaitingDeaths.delete(id)
       }
-      if (time > p.end! + TAIL && !p.awaitingDeaths?.size) {
+      if (settled(p, time) && !(p.late && time <= p.end! + LATE)) {
         pending.splice(i, 1)
         close(p, p.end!)
       } else i++
@@ -1298,7 +1336,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       mapId = +f[1] || 0
       zone = f[2] || '未知区域'
       difficulty = level || (same ? difficulty : 0)
-      afterZone = !open.size && !pending.length && !pack
+      afterZone = !open.size && pending.every((p) => settled(p, time)) && !pack
       return
     }
     if (type === 'MAP_CHANGE') return
@@ -1331,7 +1369,10 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
         invalid++
         return
       }
-      for (const p of pending) p.awaitingDeaths?.clear()
+      for (const p of pending) {
+        p.awaitingDeaths?.clear()
+        p.late = false
+      }
       for (const [id, p] of open)
         if (id === +f[1] || over(p, time)) {
           close(p, time)
@@ -1380,6 +1421,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       }
       resume()
       waitForPriest(p, time, specs)
+      p.late = p.fight.result === 'wipe'
       pending.push(p)
       onEnd?.(p.fight.id)
       return
@@ -1396,20 +1438,25 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     if (isPlayer(r.src) && r.srcName !== 'nil') names.set(r.src, r.srcName)
     if (isPlayer(r.dst) && r.dstName !== 'nil') names.set(r.dst, r.dstName)
     if (!r.snap && !r.event && !r.restore && !r.mana && !r.castFailed) return
-    let priestDeathSettled = false
+    let lateDeath = false
     if (r.event?.kind === 'death' || r.event?.kind === 'resurrect') {
       for (const p of pending) {
-        const t = p.awaitingDeaths?.get(r.dst)
-        if (t == null || time < p.end!) continue
-        p.awaitingDeaths!.delete(r.dst)
-        if (r.event.kind !== 'death') continue
-        // Append only this event, at the fatal hit. Do not extend the fight
-        // or allow a second copy of the death into a following trash pack.
-        p.fight.events.push({ ...r.event, t, loggedAt: (time - p.start) / 1000, extra: '按归零或即死事件定位' })
+        if (time < p.end!) continue
+        const hit = p.awaitingDeaths?.get(r.dst)
+        p.awaitingDeaths?.delete(r.dst)
+        if (r.event.kind !== 'death' || (hit == null && !diedWith(p, r.dst, time))) continue
+        // Append only this event, at the fatal hit of the priest or at the end of the wipe. Do
+        // not extend the fight or allow a second copy of the death into a following trash pack.
+        p.fight.events.push({
+          ...r.event,
+          t: hit ?? (p.end! - p.start) / 1000,
+          loggedAt: (time - p.start) / 1000,
+          ...(hit != null && { extra: '按归零或即死事件定位' }),
+        })
         published.delete(p)
-        priestDeathSettled = true
+        lateDeath = true
       }
-      if (priestDeathSettled && !open.size) return
+      if (lateDeath && !open.size) return
     }
     if (r.event && ['cast', 'buff', 'remove', 'dispel'].includes(r.event.kind))
       flasks.record(r.event, time)
@@ -1452,9 +1499,12 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
         }
       }
     }
+    // A small animal is neutral too. It falls to the first blow, and that is no fight.
+    const prey = isNeutral(r.dst, r.dstFlags) && (!r.event?.excess || met(r.dst))
     const contact =
       r.event?.kind === 'damage' &&
-      ((inGroup(r.srcFlags) && hostile(r.dstFlags)) || (hostile(r.srcFlags) && inGroup(r.dstFlags)))
+      ((inGroup(r.srcFlags) && (hostile(r.dstFlags) || prey)) ||
+        ((hostile(r.srcFlags) || isNeutral(r.src, r.srcFlags)) && inGroup(r.dstFlags)))
     for (const p of open.values()) {
       record(p, r)
       watch(p, r, contact)
@@ -1462,7 +1512,7 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
       if (!over(p, time)) published.delete(p)
     }
     if (running(time)) return resume()
-    if (tail || priestDeathSettled || !inside()) return
+    if (tail || lateDeath || !inside()) return
     if (contact) pack ??= begin(time)
     if (pack) {
       record(pack, r)
@@ -1477,8 +1527,8 @@ export function createParser(file: string, onEnd?: (id: string) => void) {
     for (let i = pending.length - 1; i >= 0; i--) {
       const p = pending[i]
       if (published.has(p) || (quietMs < 1800 && last <= p.end! + TAIL)) continue
-      if (p.fight.result === 'kill' || p.awaitingDeaths?.size) {
-        // Publish on the usual schedule. If the death arrives later, the next
+      if (p.fight.result === 'kill' || p.awaitingDeaths?.size || p.late) {
+        // Publish on the usual schedule. If a death arrives later, the next
         // batch replaces this snapshot under the same id without a second END.
         close(structuredClone(p), p.end!)
         published.add(p)

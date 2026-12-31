@@ -1,0 +1,33 @@
+{
+  "note": "The sources of the gear lists, for npm run data:check. page is the last date seen on the Wowhead page of a list. Scripts may not read that site, so a person has to. read holds the pages a script may read, with the date each carried when our list was compared with it. look names the slots to compare on the Wowhead page: a readable guide has something clearly better there, or the slot was changed after one. Once a page has been compared, set revision in src/gear/best.json to its date and take look away.",
+  "lists": {
+    "mage/arcane": {"page": "2026-12-18"},
+    "mage/fire": {"page": "2026-12-19"},
+    "mage/frost": {"page": "2026-12-19"},
+    "druid/balance": {"page": "2026-12-28", "read": {"https://www.method.gg/wow-forever/class-guides/balance-druid/bis-gear-and-stats": "2026-12-23", "https://forever.bisbeard.com/guides/balance-druid-phase-1-bis": "2026-12-31"}, "look": []},
+    "druid/feral": {"page": "2026-12-18"},
+    "druid/feral-tank": {"page": "2026-12-23"},
+    "druid/restoration": {"page": "2026-12-28", "read": {"https://forever.bisbeard.com/guides/restoration-druid-phase-1-bis": "2026-12-31"}, "look": ["neck", "legs", "feet", "rings", "trinkets"]},
+    "hunter/beast-mastery": {"page": "2026-12-29", "read": {"https://forever.bisbeard.com/guides/beast-mastery-hunter-phase-1-bis": "2026-12-31"}, "look": ["back", "hands", "legs", "trinkets"]},
+    "hunter/marksmanship": {"page": "2026-12-29", "read": {"https://forever.bisbeard.com/guides/marksmanship-hunter-phase-1-bis": "2026-12-31"}, "look": ["head", "back", "trinkets", "main hand"]},
+    "hunter/survival": {"page": "2026-12-23", "read": {"https://forever.bisbeard.com/guides/survival-hunter-phase-1-bis": "2026-12-31"}, "look": ["chest", "hands", "legs", "rings", "trinkets", "ranged"]},
+    "paladin/holy": {"page": "2026-12-27", "read": {"https://forever.bisbeard.com/guides/holy-paladin-phase-1-bis": "2026-12-31"}, "look": ["head", "hands", "legs", "rings", "trinkets", "off hand", "libram"]},
+    "paladin/protection": {"page": "2026-12-30", "read": {"https://www.method.gg/wow-forever/class-guides/protection-paladin/bis-gear-and-stats": "2026-12-19", "https://forever.bisbeard.com/guides/protection-paladin-phase-1-bis": "2026-12-31"}, "look": ["neck", "chest", "rings", "trinkets", "off hand"]},
+    "paladin/retribution": {"page": "2026-12-21"},
+    "priest/discipline": {"page": "2026-12-20"},
+    "priest/holy": {"page": "2026-12-16"},
+    "priest/shadow": {"page": "2026-12-17"},
+    "rogue/assassination": {"page": "2026-12-27", "read": {"https://www.method.gg/wow-forever/class-guides/assassination-rogue/bis-gear-and-stats": "2026-12-30", "https://forever.bisbeard.com/guides/assassination-rogue-phase-1-bis": "2026-12-31"}, "look": []},
+    "rogue/combat": {"page": "2026-12-27", "read": {"https://www.method.gg/wow-forever/class-guides/combat-rogue/bis-gear-and-stats": "2026-12-30", "https://forever.bisbeard.com/guides/combat-rogue-phase-1-bis": "2026-12-31"}, "look": []},
+    "rogue/subtlety": {"page": "2026-12-27", "read": {"https://forever.bisbeard.com/guides/subtlety-rogue-phase-1-bis": "2026-12-31"}, "look": ["neck", "rings", "trinkets", "off hand"]},
+    "shaman/elemental": {"page": "2026-12-22"},
+    "shaman/enhancement": {"page": "2026-12-16"},
+    "shaman/restoration": {"page": "2026-12-27", "read": {"https://forever.bisbeard.com/guides/restoration-shaman-phase-1-bis": "2026-12-31"}, "look": ["legs", "rings", "trinkets"]},
+    "warlock/affliction": {"page": "2026-12-24", "read": {"https://forever.bisbeard.com/guides/affliction-warlock-phase-1-bis": "2026-12-31"}, "look": ["trinkets"]},
+    "warlock/demonology": {"page": "2026-12-24", "read": {"https://forever.bisbeard.com/guides/demonology-warlock-phase-1-bis": "2026-12-31"}, "look": ["trinkets", "main hand", "off hand"]},
+    "warlock/destruction": {"page": "2026-12-24", "read": {"https://forever.bisbeard.com/guides/destruction-warlock-phase-1-bis": "2026-12-31"}, "look": ["shoulders", "chest", "feet", "trinkets"]},
+    "warrior/arms": {"page": "2026-12-29", "read": {"https://www.method.gg/wow-forever/class-guides/arms-warrior/bis-gear-and-stats": "2026-12-26", "https://forever.bisbeard.com/guides/arms-warrior-phase-1-bis": "2026-12-31"}, "look": ["shoulders", "wrists", "hands"]},
+    "warrior/fury": {"page": "2026-12-29", "read": {"https://www.method.gg/wow-forever/class-guides/fury-warrior/bis-gear-and-stats": "2026-12-26", "https://forever.bisbeard.com/guides/fury-warrior-phase-1-bis": "2026-12-31"}, "look": ["shoulders", "wrists", "off hand"]},
+    "warrior/protection": {"page": "2026-12-23", "read": {"https://www.method.gg/wow-forever/class-guides/protection-warrior/bis-gear-and-stats": "2026-12-26", "https://forever.bisbeard.com/guides/protection-warrior-phase-1-bis": "2026-12-31"}, "look": ["head", "shoulders", "feet", "rings", "trinkets", "main hand"]}
+  }
+}

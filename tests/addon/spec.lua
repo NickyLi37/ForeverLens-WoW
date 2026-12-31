@@ -320,7 +320,7 @@ SlashCmdList.FOREVERLENS("help"); SlashCmdList.FOREVERLENS("status")
 assert(Chats[#Chats]:find("Segments: 0",1,true))
 
 -- CASE Wipe, matching ID zero, death evidence, asynchronous deaths and next kill
-setup()
+setup();F.db.foldAway=false
 start("Eclipse")
 local calls=ApiCalls
 for i=1,80 do fire("DAMAGE_METER_COMBAT_SESSION_UPDATED",0,0) end
@@ -976,13 +976,17 @@ for n,total in ipairs({9,13,1}) do
     assert(j.sub.text:find(total.." 个首领",1,true))
     local uv=j.scene.tex.uv
     assert(uv[1]>=0 and uv[1]<uv[2] and uv[2]<=1 and uv[3]>=0 and uv[3]<uv[4] and uv[4]<=1)
-    local seen=0
+    local seen,closed=0,false
     repeat
         local before=ui.book.offset
         for i,b in ipairs(j.rows) do
             local index=before+i
-            assert(b.shown==(index<=total))
-            if b.shown and index>seen then
+            -- The dangerous trash of the raid closes the list.
+            assert(b.shown==(index<=total+1))
+            if b.shown and index>total then
+                assert(b.boss.trash==raid.trash and #raid.trash>0 and b.caption.text=="危险小怪")
+                closed=true
+            elseif b.shown and index>seen then
                 assert(index==seen+1 and b.boss==raid.guide[index])
                 seen=index
                 local id,face=b.boss.encounter,b.boss.face
@@ -998,7 +1002,7 @@ for n,total in ipairs({9,13,1}) do
         end
         wheel(j.rows[1],-1)
     until before==ui.book.offset
-    assert(seen==total)
+    assert(seen==total and closed)
 end
 assert(ids[1084] and ids[3488] and ids[3341] and #faces==23)
 assert(#F.history==0 and not F.current and not F.db.progress)
@@ -1020,7 +1024,7 @@ end
 assert(#UIObjects==objects and #LogWrites==1 and ForeverLensDB.light==F.db.light)
 
 -- CASE Linked wipe, subsequent kill, every attempt listed and restricted playback
-setup()
+setup();F.db.foldAway=false
 local name="月蚀女祭司"
 start(name); advance(75); session(0,name,75,20); finish(name,0);advance(7)
 SlashCmdList.FOREVERLENS("raids")
@@ -1074,7 +1078,7 @@ pick(3)
 assert(F.current.result=="wipe" and F.current.duration==75 and #F.current.stats.DamageDone.rows==20 and ui.report.count.text=="第 1 / 3 场")
 
 -- CASE Never open an older matching result when the most recent wipe has no segment
-setup()
+setup();F.db.foldAway=false
 local name="月蚀女祭司"
 start(name);advance(90);session(14,name,90,10);finish(name,0);advance(8)
 start(name);advance(99);finish(name,0);advance(8)
@@ -1086,7 +1090,7 @@ assert(listed()==name.." 未击杀 WW" and v.fight.index==1 and v.rows[1].cells[
 assert(v.open.shown and not v.deaths.shown)
 click(v.open)
 local first=F.sections.Start.frame
-assert(not F.current.id and not F.current.stats and first.shown and first.caption.text=="这一场没有统计" and first.note.text=="没有匹配到这一场的统计。")
+assert(not F.current.id and not F.current.stats and first.shown and first.caption.text=="这一场没有统计" and first.note.text=="")
 assert(F.ui.report.badge.caption.text=="未击杀" and not F.ui.report.tabs.DamageDone.shown and F.ui.report.mana.shown)
 start(name);advance(72);finish(name,0);advance(1)
 assert(not F.current.id and F.pending)
@@ -1095,7 +1099,7 @@ assert(F.tab=="Overview" and F.current.id==17 and F.current.result=="wipe" and F
 assert(not first.shown and F.sections.Overview.frame.shown)
 
 -- CASE A reset of the meter keeps the boss fights that were read and drops everything else
-setup()
+setup();F.db.foldAway=false
 start("Eclipse");advance(104);session(0,"Eclipse",104,8);finish("Eclipse",0);advance(7)
 session(1,"Trash",30,5);F.refresh(true)
 WallClock="21:50"
@@ -1143,18 +1147,20 @@ assert(F.current.id=="kept1" and F.index==3 and head.count.text=="第 1 / 3 场"
 
 -- CASE A member of a kept fight whose spells were never read says so when opened
 setup()
-start("Eclipse");advance(104);session(0,"Eclipse",104,20);finish("Eclipse",0);advance(7)
+start("Eclipse");advance(104);session(0,"Eclipse",104,20);finish("Eclipse",0)
+-- The client has no spells yet, and drops the fight before it has.
+Lag=GetTime()+60;advance(7)
 F.open("DamageDone")
 Sessions,Data,Details={},{},{}
 fire("DAMAGE_METER_RESET");advance(7)
 local r,calls=F.sections.Ranking.frame,ApiCalls
--- Opened before the reset, so these spells are known. The next member's are gone with the segment.
-assert(F.current.id=="kept1" and words(r.detail.who)=="Test1" and r.detail.rows[1].shown and r.detail.empty.text=="")
+local gone="游戏已清掉这一场，技能没来得及读取"
+assert(F.current.id=="kept1" and words(r.detail.who)=="Test1" and not r.detail.rows[1].shown and r.detail.empty.text==gone)
 click(r.rows[2])
-assert(words(r.detail.who)=="Test2 我" and not r.detail.rows[1].shown and r.detail.empty.text=="无明细")
+assert(words(r.detail.who)=="Test2 我" and not r.detail.rows[1].shown and r.detail.empty.text==gone and not r.detail.again.shown)
 tab("Actions")
 local rows=F.sections.Actions.frame.Interrupts.rows
-assert(rows[1].name.text=="Test1" and words(rows[1].with)=="" and rows[1].tip=="Test1\n无明细")
+assert(rows[1].name.text=="Test1" and words(rows[1].with)=="" and rows[1].tip=="Test1\n"..gone)
 assert(rows[2].name.text=="Test2" and rows[2].cells[1].text=="19,000" and rows[2].icon.tex.shown)
 assert(ApiCalls==calls)
 
@@ -1239,7 +1245,7 @@ assert(#Chats==1 and F.current.id=="kept1")
 Combat=false;fire("PLAYER_REGEN_ENABLED");advance(9)
 assert(#Chats==2 and Chats[2]:find("击杀 01:20") and not F.pending)
 assert(F.current==F.unlinked and F.current.result=="kill" and not F.current.stats and #F.history==2)
-assert(F.ui.glance.shown and words(F.ui.glance.box.head)=="这一场没有统计" and F.ui.glance.box.advice.text=="没有匹配到这一场的统计。")
+assert(F.ui.glance.shown and words(F.ui.glance.box.head)=="这一场没有统计" and not F.ui.glance.box.advice.shown)
 -- The next segment is not this pull, whatever its name and length.
 session(0,"Eclipse",80,5);F.refresh(true)
 assert(F.current.id==0 and not F.current.result and #F.history==2 and F.history[2].id=="kept1")
@@ -1265,7 +1271,7 @@ assert(#F.history==2 and F.history[2].id=="kept1" and F.history[2].result=="kill
 
 -- CASE The header shows when a fight was, not when its numbers were read
 raidSession(0,104,8)
-setup()
+setup();F.db.foldAway=false
 F.open("report")
 local head=F.ui.report
 -- Nobody knows when a fight from before the login was. The list leaves its time out, and so does the header.
@@ -1619,7 +1625,7 @@ assert(listed()==name.." 击杀 00:54 KWW" and v.fight.index==1)
 click(v.open)
 -- The last pull has no segment. The page says so and offers the list, never one of the two older segments.
 local first=F.sections.Start.frame
-assert(first.shown and F.ui.report.name.text==name and first.note.text=="没有匹配到这一场的统计。")
+assert(first.shown and F.ui.report.name.text==name and first.note.text=="")
 assert(first.browse.shown and not first.segment.shown and not F.current.candidate and not F.pending)
 click(first.browse)
 assert(ui.view=="evening")
@@ -1700,10 +1706,10 @@ F.refresh()
 assert(#Sessions==30 and Sessions[1].sessionID==2 and #F.history==2 and F.index==2 and F.current.result=="wipe")
 assert(rep.count.text=="第 1 / 2 场" and not rep.older.enabled and rep.name.text==name and rep.badge.caption.text=="未击杀")
 assert(rep.sub.text=="海加尔峰  ·  20 人  ·  用时 00:51  ·  20:05  ·  第 1 次" and r.rows[1].name.text=="Test1" and r.rows[1].cells[2].text=="20.0k")
--- Spells are read one member at a time. Those that were read stay, the others went with the segment.
+-- Everybody's spells were read right after the fight. They stay when the segment goes.
 assert(words(r.detail.who)=="Test3" and r.detail.rows[1].shown and r.detail.empty.text=="")
 click(r.rows[2])
-assert(not r.detail.rows[1].shown and r.detail.empty.text=="无明细")
+assert(r.detail.rows[1].shown and r.detail.rows[1].share.text=="60.0%" and r.detail.empty.text=="")
 F.select(1)
 assert(F.current.id==2 and F.current.name==name)
 session(32,"小怪",12,5);session(33,"小怪",12,5);F.refresh()
@@ -1758,7 +1764,7 @@ pick(61)
 assert(same(15) and F.index==61)
 
 -- CASE A meter reset keeps the boss fights and new fights with the same numbers do not mix with them
-setup()
+setup();F.db.foldAway=false
 local name="月蚀女祭司"
 start(name);advance(51);session(1,name,51,20);finish(name,1);advance(8)
 session(2,"小怪",12,5);F.refresh()
@@ -1846,7 +1852,7 @@ assert(F.current.result=="kill" and #F.current.stats.DamageDone.rows==20 and F.u
 local name="月蚀女祭司"
 Pulled[name]=true
 session(1,name,90,20)
-setup();F.open("report")
+setup();F.db.foldAway=false;F.open("report")
 for id=2,31 do session(id,"小怪",12,5) end
 F.refresh()
 assert(#F.history==1 and F.history[1].name==name and not F.history[1].result)
@@ -2028,11 +2034,11 @@ for index,zone in ipairs(F.guideZones) do
     click(item)
     assert(not ui.menu and book.zone==zone and book.boss==zone.guide[1] and j.name.text==zone.name)
     assert(j.scene.tex.shown and j.scene.tex.iconID==zone.texture and j.sub.text:find(tostring(#zone.guide)) and book.offset==0)
-    assert(j.sub.text:find(zone.raid and "团队副本" or "地下城") and j.thumb.bar.shown==(#zone.guide>#j.rows))
+    assert(j.sub.text:find(zone.raid and "团队副本" or "地下城") and j.thumb.bar.shown==(#zone.pages>#j.rows))
     local seen=0
     repeat
         for _,row in ipairs(j.rows) do
-            if row.shown and not visited[row.boss.encounter] then
+            if row.shown and row.boss.guide and not visited[row.boss.encounter] then
                 click(row)
                 local boss=book.boss
                 assert(row.boss==boss and boss.zone==zone and row.chosen.shown and row.side.shown)
@@ -3660,6 +3666,97 @@ for _,zone in ipairs(F.guideZones) do
 end
 assert(total>1500 and gaps<267 and folds>50 and not F.current and ApiCalls==calls and #LogWrites==0)
 
+-- CASE The dangerous trash of a raid has a page behind its bosses, with the answer to each creature
+setup()
+F.openGuide("3491")
+local ui,zone=F.ui,F.zones["3052"]
+local j,book=ui.journal,ui.book
+for _=1,#zone.pages do wheel(j.rows[1],-1) end
+local last=j.rows[#zone.pages-book.offset]
+assert(#zone.pages==#zone.guide+1 and last.shown and last.caption.text=="危险小怪")
+click(last)
+local p=ui.trash
+assert(p.shown and not ui.tactics.shown and last.chosen.shown and p.title.text=="危险小怪" and p.code.text=="更新于 "..zone.trash.checked)
+-- Every creature is reached, in order, and no text leaves its box or the page.
+local seen,at=0,-1
+repeat
+    at=p.offset
+    for i,row in ipairs(p.rows) do
+        if row.shown then
+            local m=zone.trash[p.offset+i]
+            assert(row.name.text==m.name and row.what.text==m.what and row.how.text==m.how)
+            assert(row.y+row.h<=440 and row.how.y+row.how.h<=row.h and row.what.y+row.what.h<=row.how.y)
+            seen=math.max(seen,p.offset+i)
+        end
+    end
+    wheel(p,-1)
+until p.offset==at
+assert(seen==#zone.trash and #zone.trash>=3 and #zone.trash<=7)
+-- The loot page keeps its own entry with its own name, and each leads to the other.
+click(ui.nav.loot)
+assert(ui.view=="loot" and ui.loot.shown and not p.shown and book.boss.stock and ui.loot.title.text=="小怪、稀有与宝箱")
+click(ui.nav.guide)
+assert(p.shown and not ui.loot.shown and book.boss.trash)
+-- Onyxia's Lair has nothing to loot on the way. There the loot page opens with her.
+F.browse("guide",nil,F.zones["249"])
+click(j.rows[2])
+assert(p.shown and book.boss.trash==F.zones["249"].trash and p.rows[1].name.text=="奥妮克希亚守卫" and not p.rows[2].shown)
+click(ui.nav.loot)
+assert(ui.loot.shown and book.boss.encounter==1084 and not p.shown)
+-- A creature is found by its name, in the guide and not among the drops.
+click(ui.nav.guide)
+local box=j.search.search
+box:SetText("巨熊怪")
+assert(#book.matches==1 and book.boss.trash==zone.trash and j.rows[1].caption.text==zone.name and p.shown)
+box:SetText("")
+
+-- CASE A death to dangerous trash is answered by its instance, also inside a boss fight
+setup()
+local warder,ursa=F.zones["249"].advice[20203],F.zones["3052"].advice[1299778]
+assert(warder and ursa and F.advice({map=249},20203)==warder and F.advice({map=3052},1299778)==ursa)
+assert(F.advice({encounter=1084,map=249},20203)==warder)
+-- The same Cleave belongs to other creatures elsewhere, and the card of a boss comes first.
+assert(not F.advice({map=2981},20203) and not F.advice({encounter=3341,map=2981},1299778))
+assert(F.advice({encounter=1084},1298428)==F.encounters[1084].advice[1298428])
+-- A plain hit has no spell of its own. The creature that dealt it tells, under each of its numbers.
+local function struck(npc,map,encounter)
+    local e={hit=true,fatal=true,melee=true,amount=900,hp=900,delta=0,from="Creature-0-1-"..map.."-1-"..npc.."-0000000001"}
+    return F.lesson({map=map,encounter=encounter},{lastHit=e,entries={e},top=1000})
+end
+assert(struck(267535,3052)==ursa and struck(12129,249)==warder and struck(12129,249,1084)==warder)
+-- So does the conclusion of a wipe that such hits decided.
+local swing={hit=true,melee=true,name="近战攻击",from="Creature-0-1-249-1-12129-0000000001"}
+local fell={encounter=1084,map=249,result="wipe",stats={Deaths={rows={},known=true}},
+    review={deaths=3,before=0,group={{time=30},{time=31},{time=32}},common=swing,count=3}}
+assert(F.verdict(fell).cause=="3 人死于 近战攻击" and F.verdict(fell).advice==warder)
+swing.from="Creature-0-1-249-1-10184-0000000001"
+assert(not F.verdict(fell).advice)
+local brute=struck(266598,3052)
+assert(brute and brute==struck(274258,3052) and brute==F.zones["3052"].advice[1300625])
+-- Everybody else's plain hits, and those of the same number in another raid, leave the facts.
+for _,case in ipairs({{267967,3052},{267535,2981},{12129,3052}}) do
+    local text,own=struck(case[1],case[2])
+    assert(text=="最后一击 900，占生命上限的 90%。" and own,tostring(text))
+end
+
+-- CASE How one gets to a fight stands behind its setup
+setup()
+F.openGuide("3488")
+local p,boss=F.ui.tactics,F.encounters[3488]
+click(p.roles.items[5])
+local text=p.lines[5].body.text
+assert(#boss.start==2 and text==boss.prep.."\n"..boss.start[1].."\n"..boss.start[2])
+assert(text:find("复活术",1,true) and boss.start[2]:find("^可选"))
+-- Its page makes room for it. The pages of the roles keep theirs for the mechanics.
+local long=p.card.h
+click(p.roles.items[1])
+assert(p.card.h<long)
+click(p.roles.items[5])
+-- The line for the chat begins with the setup and has no stray space between its sentences.
+assert(p.brief:find("开打前 · 常规",1,true) and not p.brief:find("。 ",1,true) and #p.brief<=255)
+F.openGuide("3487")
+assert(p.lines[5].body.text:find("守望者胸针",1,true) and p.lines[5].body.text:find("精致的花丝饰物",1,true))
+
 -- CASE English guide aliases in combat do not trigger meter or aura reads
 setup()
 F.open()
@@ -3675,7 +3772,9 @@ for _,item in ipairs(u.zones.items) do
 end
 assert(not u.menu and book.boss.encounter==1084 and j.name.text==F.zones["249"].name)
 local scene=j.scene.tex
-assert(j.sub.text=="Raid  ·  Bosses: 1" and scene.shown and scene.iconID==F.zones["249"].texture and not j.rows[2].shown)
+assert(j.sub.text=="Raid  ·  Bosses: 1" and scene.shown and scene.iconID==F.zones["249"].texture)
+-- The boss, and what stands on the way to her.
+assert(j.rows[2].caption.text=="Dangerous trash" and not j.rows[3].shown)
 assert(scene.uv[1]>=0 and scene.uv[2]<=1 and scene.uv[3]>=0 and scene.uv[4]<=1 and scene.uv[2]>scene.uv[1] and scene.uv[4]>scene.uv[3])
 SlashCmdList.FOREVERLENS("guide the baron")
 assert(book.boss.encounter==3355 and p.lines[1].body.text:find("Baron") and j.sub.text:find("Dungeon"))
@@ -4352,7 +4451,7 @@ assert(d.rows[2].tip:find("#123",1,true) and d.rows[2].tip:find("16,000"))
 local n=d.figures
 assert(n.DamageDone.label.text=="秒伤" and words(n.DamageDone.value)=="400" and not n.DamageDone.enabled and not n.DamageDone.arrow.shown)
 assert(n.HealingDone.label.text=="秒疗" and n.HealingDone.enabled and n.HealingDone.arrow.shown and words(n.DamageTaken.value)=="40.0k")
-assert(words(n.AvoidableDamageTaken.value)=="星辰坠落 40.0k" and words(n.Deaths.value)=="Starfall 01:02" and n.Deaths.enabled)
+assert(words(n.AvoidableDamageTaken.value)=="星辰坠落 +1 40.0k" and words(n.Deaths.value)=="Starfall 01:02" and n.Deaths.enabled)
 tab("HealingDone")
 assert(r.per.text=="秒疗" and head.variants.HealingDone.shown and not head.variants.DamageTaken.shown and not n.HealingDone.enabled and n.DamageDone.enabled)
 variant("HealingDone",2)
@@ -5104,7 +5203,8 @@ assert(r.rows[1].cells[1].text=="26.7%" and r.rows[1].bar.shown and r.rows[3].ba
 assert(r.rows[4].name.text=="Test1" and r.rows[4].cells[3].text=="—" and not r.rows[4].bar.shown and r.rows[4].cells[2].text=="5,000")
 assert(r.rows[5].name.text=="Test3" and r.rows[5].cells[3].text=="—" and not r.rows[5].bar.shown)
 assert(words(d.who)=="Test2 Me" and words(d.sum)=="26.7% · 4,000 · DPS 90")
-assert(d.rows[1].share.text=="" and not d.rows[1].bar.shown and not d.rows[1].track.shown and d.rows[1].total.text=="8,000")
+-- Her spells add up to more than her total. Each is a share of what they add up to.
+assert(d.rows[1].share.text=="83.3%" and d.rows[1].bar.shown and math.abs(d.rows[1].bar.w-d.rows[1].track.w*8/9.6)<.001 and d.rows[1].total.text=="8,000")
 assert(not d.answer.shown and d.figures.HealingDone.label.text=="HPS" and d.column.text=="Ability  ·  Partial")
 tab("Overview")
 local o=F.sections.Overview.frame
@@ -5367,7 +5467,7 @@ box:SetText("3349")
 assert(j.rows[1].boss.encounter==3349 and not j.rows[2].shown and book.boss.encounter==3349 and ui.tactics.title.text=="荒野之王")
 -- A wider search that still holds the chosen boss leaves it chosen.
 box:SetText("海加尔峰")
-assert(book.total==#F.zones["2981"].guide and j.rows[1].boss.encounter~=3349 and not j.rows[1].chosen.shown and book.boss.encounter==3349)
+assert(book.total==#F.zones["2981"].pages and j.rows[1].boss.encounter~=3349 and not j.rows[1].chosen.shown and book.boss.encounter==3349)
 click(j.rows[1])
 assert(book.boss==j.rows[1].boss and book.boss.encounter~=3349)
 box:SetText("3349")
@@ -5541,15 +5641,17 @@ assert(F.db.light and set.theme.items[2].bg.shown and ui.view=="settings")
 click(set.theme.items[1])
 assert(not F.db.light and set.version.text:find("v"..F.version,1,true) and set.version.text:find("/flens",1,true))
 -- A row that only names a control leaves the pointer to it. A row that does what its control does keeps it.
-local taking,resting=0,0
+-- Two of them tell what their name does not: where nothing is recorded, and what the meter is for.
+local taking,resting,told=0,0,0
 for _,obj in ipairs(UIObjects) do
     if (obj.parent==set or obj.parent and obj.parent.parent==set) and obj.kind=="Button" and obj.w==set.log.w-8 then
-        assert(not obj.tip)
+        if obj.tip then told=told+1 end
         if obj.mouseEnabled==false then resting=resting+1; assert(not obj.enabled and not obj.scripts.OnClick)
         else taking=taking+1; assert(obj.enabled and obj.scripts.OnClick) end
     end
 end
-assert(resting==5 and taking==12, resting.." "..taking)
+assert(resting==4 and taking==14 and told==2, resting.." "..taking.." "..told)
+assert(set.switches.auto.tip==set.switches.auto.row.tip and set.switches.gameMeter.tip==set.switches.gameMeter.row.tip)
 -- Like any page, Settings gives up its highlight when the user leaves.
 local accent=ui.nav.settings.glyph.vertex[1]
 click(ui.nav.report)
@@ -5868,7 +5970,9 @@ local function arrows(parent)
 end
 assert(arrows(ui.settings.glance)==0 and arrows(ui.report.all)==1)
 SlashCmdList.FOREVERLENS("lab")
-assert(ui.lab.shown and ui.lab.bars[1] and ui.lab.bars[2] and ui.lab.bars[3] and ui.lab.rows[13].state.text~="")
+click(ui.lab.sides.items[2])
+local bench=ui.lab.bench
+assert(ui.lab.shown and bench:IsVisible() and bench.bars[1] and bench.bars[2] and bench.bars[3] and bench.rows[13].state.text~="")
 for _,obj in ipairs(UIObjects) do assert(obj.kind~="mask" and not obj.mask) end
 
 -- CASE The bench compares drawing methods, lists what this client offers and changes nothing
@@ -5887,8 +5991,13 @@ local ui=F.ui
 local cmd=SlashCmdList.FOREVERLENS
 local writes,calls=#LogWrites,ApiCalls
 cmd("lab")
-local p=ui.lab
-assert(ui.root.shown and ui.view=="lab" and p.shown and not ui.report.shown and not ui.journal)
+-- The open questions come first. The bench is one click away.
+assert(ui.lab.live.shown and not ui.lab.bench.shown)
+-- Those ask the damage meter. The bench does not.
+calls=ApiCalls
+click(ui.lab.sides.items[2])
+local p=ui.lab.bench
+assert(ui.root.shown and ui.view=="lab" and p.shown and not ui.lab.live.shown and not ui.report.shown and not ui.journal)
 assert(not ui.nav.report.line.shown and not ui.nav.loot.line.shown and not ui.nav.guide.line.shown)
 local names={}
 for _,row in ipairs(p.rows) do names[row.name.text]=row.state.text end
@@ -5897,7 +6006,7 @@ assert(names["CreateFontFamily"]=="OK" and names["GetFontObjectForAlphabet"]=="�
 assert(names["C_ChatInfo.IsLoggingCombat"]=="false / false" and names["C_CVar.SetCVar"]=="advancedCombatLogging 1")
 assert(names["C_DamageMeter.GetCombatSessionSourceFromID"]=="有" and names["C_Item.GetItemNameByID"]=="没有")
 -- The page names itself in the head of the window, like every other.
-assert(ui.pageTitle.text=="测试页" and ui.pageSub.text=="v"..F.version.."  ·  zhCN")
+assert(ui.pageTitle.text=="实机验证" and ui.pageSub.text=="v"..F.version.."  ·  zhCN  ·  21:42 起")
 -- Which file draws each size in use, and how large. A height this client does not measure stays open.
 assert(#p.faces==6)
 for i,size in ipairs({11,13,14,16,19,26}) do
@@ -5928,12 +6037,12 @@ local made=#UIObjects
 F.draw();F.draw();F.draw()
 assert(#UIObjects==made)
 click(ui.nav.report)
-assert(ui.view=="report" and not p.shown and ui.report.shown and ui.report.face.tex.x==ui.report.face.x+1.25)
+assert(ui.view=="report" and not p:IsVisible() and ui.report.shown and ui.report.face.tex.x==ui.report.face.x+1.25)
 cmd("lab");cmd("")
 assert(not ui.root.shown)
 -- The bench is a detour. Opening the panel again starts on the home page.
 cmd("")
-assert(ui.root.shown and ui.view=="home" and not p.shown)
+assert(ui.root.shown and ui.view=="home" and not p:IsVisible())
 
 -- CASE Text uses one font family for all five alphabets and falls back to a single file
 local made={}
@@ -6018,8 +6127,9 @@ end
 setup()
 SlashCmdList.FOREVERLENS("lab")
 local ui=F.ui
-local p=ui.lab
-assert(ui.root.shown and p.shown and ui.view=="lab" and F.kit.px()==1)
+click(ui.lab.sides.items[2])
+local p=ui.lab.bench
+assert(ui.root.shown and p:IsVisible() and ui.view=="lab" and F.kit.px()==1)
 for _,row in ipairs(p.rows) do assert(row.name.text~="" and row.state.text=="没有") end
 for _,row in ipairs(p.faces) do
     assert(row.sample.text=="战报 Ab" and row.file.text=="—")
@@ -6033,7 +6143,7 @@ assert(ui.view=="report" and F.sections.Start.frame.shown and F.sections.Start.f
 SlashCmdList.FOREVERLENS("demo")
 for _,key in ipairs(F.tabs) do tab(key);assert(ui.report.name.text=="月蚀女祭司") end
 SlashCmdList.FOREVERLENS("lab")
-assert(p.shown and not ui.report.shown)
+assert(p:IsVisible() and not ui.report.shown)
 -- A call that is there and fails, or hides its answer, is no different.
 C_DamageMeter={GetAvailableCombatSessions=function() return {SECRET,{sessionID=SECRET,name=SECRET,durationSeconds=SECRET}} end}
 C_ChatInfo={IsLoggingCombat=function() error("not now") end}
@@ -6138,7 +6248,7 @@ advance(2)
 assert(not card.shown)
 
 -- CASE The glance card follows its setting and stays away for trash, in combat and over the panel
-setup()
+setup();F.db.foldAway=false
 local ui=F.ui
 Combat=true;fire("PLAYER_REGEN_DISABLED");advance(20)
 session(1,"小怪",20,5)
@@ -6211,15 +6321,15 @@ end
 start(name);advance(90);finish(name,1);advance(1)
 bare("击杀","01:30  ·  第 1 次","正在读取统计…")
 advance(7)
-bare("击杀","01:30  ·  第 1 次","这一场没有统计","没有匹配到这一场的统计。");assert(not F.pending)
+bare("击杀","01:30  ·  第 1 次","这一场没有统计");assert(not F.pending)
 click(card.open)
 local first=F.sections.Start.frame
-assert(not card.shown and first.shown and ui.report.name.text==name and first.caption.text=="这一场没有统计" and first.note.text=="没有匹配到这一场的统计。" and not ui.menu)
+assert(not card.shown and first.shown and ui.report.name.text==name and first.caption.text=="这一场没有统计" and first.note.text=="" and not ui.menu)
 click(ui.close)
 -- Trash leaves the list of available boss reports empty.
 session(1,"小怪",20,5);F.refresh(true)
 start(name);advance(80);finish(name,0);advance(8)
-bare("未击杀","01:20  ·  第 2 次","这一场没有统计","没有匹配到这一场的统计。")
+bare("未击杀","01:20  ·  第 2 次","这一场没有统计")
 click(card.open)
 assert(ui.view=="report" and not card.shown and not first.browse.shown and not F.cache[1])
 click(ui.close)
@@ -6228,7 +6338,7 @@ start(name);advance(70);session(2,"没见过",70,5);finish(name,1);advance(1)
 bare("击杀","01:10  ·  第 3 次","正在读取统计…")
 assert(F.unlinked.result=="kill" and not F.results[2] and ForeverLensDB.fights[1]==nil)
 start(name);advance(60);session(3,"没见过",60,5);Data[3]={};finish(name,0);advance(8)
-bare("未击杀","01:00  ·  第 4 次","这一场没有统计","没有匹配到这一场的统计。")
+bare("未击杀","01:00  ·  第 4 次","这一场没有统计")
 click(card.open)
 assert(ui.root.shown and not F.current.id and F.current.result=="wipe" and not F.cache[3] and not card.shown)
 click(ui.close)
@@ -6551,7 +6661,7 @@ finish("月蚀女祭司",1)
 assert(F.pending.segment==5 and F.results[5].result=="kill" and not F.results[4])
 
 -- CASE A meter reset in the middle of a boss fight keeps the result and the fights already read
-setup()
+setup();F.db.foldAway=false
 start("Eclipse");advance(100);session(1,"Eclipse",100,10);finish("Eclipse",0);advance(8)
 session(2,"小怪",30,10);F.refresh(true)
 F.open("report");assert(not F.ui.report.older.enabled and #F.history==1)
@@ -6972,6 +7082,7 @@ click(F.ui.nav.report)
 click(F.ui.report.reload);SlashCmdList.FOREVERLENS("status");SlashCmdList.FOREVERLENS("review")
 assert(F.current.id==1)
 -- What is over is not read again for every blow of the others.
+advance(1)
 local calls=ApiCalls
 for _=1,20 do blow() end
 assert(F.current.id==1 and ApiCalls-calls<=20)
@@ -7008,9 +7119,10 @@ IsEncounterInProgress=nil
 C_InstanceEncounter={IsEncounterInProgress=function() return fighting end}
 setup();advance(3)
 assert(Logging and F.ownLog and #LogWrites==1)
--- The player dies early. That ends combat for this player, not the fight.
+-- The player dies early. That ends combat for this player, not for the group that fights on.
+for _,m in ipairs(squad(20,true)) do m.combat=true end
 fighting=true;start("月蚀女祭司");advance(40)
-Combat=false;fire("PLAYER_REGEN_ENABLED");advance(15)
+Combat,Dead=false,true;fire("PLAYER_REGEN_ENABLED");advance(15)
 assert(F.locked())
 fire("PLAYER_LOGOUT")
 assert(Logging and F.account.log and #LogWrites==1)
@@ -7151,7 +7263,7 @@ for index,c in ipairs(F.bis.classes) do
 end
 local n=0
 for _ in pairs(unique) do n=n+1 end
-assert(profiles==30 and n==250 and talents==467)
+assert(profiles==30 and n==252 and talents==467)
 click(p.class);click(F.menus.classes.frame.buttons[3]);click(p.specs[2]);click(p.rows[3])
 assert(p.drop==279028 and p.active==280897 and p.path.text:find("斯坦索姆"))
 click(p.jump)
@@ -8132,7 +8244,7 @@ assert(not manaRow(23684))
 -- CASE Personal mana requires actual signals for a set or Blue Dragon and never retains actor identity
 local m=manaSurface()
 m.gear={[1]=226947,[3]=226951,[5]=226945,[7]=226946,[13]=19288}
-setup();start("Warden");advance(6);finish("Warden",0);advance(1)
+setup();start("Warden");advance(16);finish("Warden",0);advance(1)
 local f=F.personalMana.latest
 assert(f.set and #f.rows==3 and manaRow(450554).count==0 and not manaRow(450554).low and not manaRow(23684).low)
 assert(f.rows[3].fixed=="坚贞 3 件" and f.rows[3].mp5==8)
@@ -8273,7 +8385,7 @@ alive=true;fire("PLAYER_UNGHOST");advance(1)
 manaCast(17531);m.power=4650;fire("UNIT_MANA","player")
 advance(1);finish("Warden",1);advance(1)
 assert(F.personalMana.latest.rise==1800 and F.personalMana.latest.other==250 and manaRow(17531).net==1550)
-start("Warden");advance(1)
+start("Warden");advance(14)
 m.max=5300;fire("UNIT_MAXPOWER","player","MANA")
 m.max=5000;advance(1);m.power=4990;fire("UNIT_MANA","player")
 advance(1);finish("Warden",0);advance(1)
@@ -8405,7 +8517,7 @@ end
 
 -- CASE Personal mana isolates import, demo, consecutive attempts and unpaired endings
 local m=manaSurface()
-setup()
+setup();F.db.foldAway=false
 local cmd=SlashCmdList.FOREVERLENS
 cmd("mana")
 local v=F.pages.mana.frame
@@ -8430,7 +8542,8 @@ assert(v.mine.fight.set and v.mine.fight~=F.personalMana.latest)
 click(F.ui.state);cmd("mana me")
 assert(not F.demo and v.mine.fight.result=="kill" and t.imported==manual)
 start("Warden");advance(1);manaCast(17531)
-fire("ENCOUNTER_END",9001,"Other",242,20,0);Combat=false;fire("PLAYER_REGEN_ENABLED");advance(1)
+-- The end of another boss is not the end of this one. That never comes, so nothing is kept of it.
+fire("ENCOUNTER_END",9001,"Other",242,20,0);Combat=false;fire("PLAYER_REGEN_ENABLED");advance(8)
 assert(#F.personalMana.fights==2 and not Subscriptions.UNIT_SPELLCAST_SUCCEEDED)
 
 -- CASE Personal mana never registers per-unit watchers for a non-mana character
@@ -8473,8 +8586,13 @@ start("Warden");advance(.001);manaCast(2061);finish("Warden",0);advance(1)
 assert(#history==4 and history[1].duration<.05)
 start("Warden");advance(.001);fire("PLAYER_DEAD");finish("Warden",0);advance(1)
 assert(#history==5 and history[1].result=="wipe")
-start("Warden");advance(.4);finish("Warden",0);advance(1)
-assert(#history==6 and history[1].duration>.39)
+-- Nothing was done in a pull of a few seconds, and nobody was hurt: it was none.
+start("Warden");advance(.4);finish("Warden",0);advance(9)
+assert(#history==5 and F.personalMana.latest==history[1])
+start("Warden");advance(.4);session(33,"Warden",.4,20);finish("Warden",0);advance(1)
+assert(#history==6 and history[1].duration>.39 and history[1].record.id==33)
+start("Warden");advance(16);finish("Warden",0);advance(1)
+assert(#history==7 and history[1].duration>15.9)
 
 -- CASE Personal mana separates simultaneous procs, repeated cast IDs and ambiguous stack losses
 local m=manaSurface()
@@ -8496,7 +8614,7 @@ assert(F.pages.mana.frame.mine.sheet.rows[1].tip:find("00:04",1,true))
 
 -- CASE Personal mana remembers forty pulls and names the latest one when no meter fills the header
 local m=manaSurface()
-setup();Available=false;F.db.notify=false;F.db.glance="off"
+setup();F.db.foldAway=false;Available=false;F.db.notify=false;F.db.glance="off"
 for i=1,42 do
     start("Pull "..i);advance(1);manaCast(17531)
     finish("Pull "..i,i%2);advance(.6)

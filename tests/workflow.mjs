@@ -109,6 +109,8 @@ try {
         updates.checks.push([url, init.credentials])
         return new Response(null, { status: 404 })
       }
+      // The guide data are looked for in the same moment, in a session of their own.
+      session.fromPartition('guide-data').fetch = async () => new Response(null, { status: 404 })
     })
     await click('.desktop-update')
     await wait('#update-options[data-phase=idle]')
@@ -155,10 +157,10 @@ try {
   assert.match(toc, /^## Interface: 16001/m)
   assert.ok(toc.split(/\r?\n/).includes('## Version: ' + pkg.addonVersion))
   assert.match(toc, /ManaGear\.lua\r?\nDirectory\.lua/)
-  assert.match(toc, /ItemCache\.lua\r?\nPanel\.lua/)
+  assert.match(toc, /ItemCache\.lua\r?\n(?:\w+\.lua\r?\n)*Panel\.lua/)
   assert.doesNotMatch(toc, /^(Journal|Best|Loot|ItemTips)\.lua$/m)
   const modules = {
-    ForeverLens_Journal: ['Guides', 'Loot', 'Odds', 'JournalTips', 'Drops', 'Tactics', 'Journal'],
+    ForeverLens_Journal: ['Guides', 'Loot', 'Odds', 'JournalTips', 'Drops', 'Tactics', 'Trash', 'Journal'],
     ForeverLens_BiS: ['BestData', 'BiSTips', 'TalentData', 'GearCN', 'GearTW', 'GearEN', 'Best'],
   }
   const moduleTocs = new Map()
@@ -265,13 +267,21 @@ try {
   await click('.new-version:has-text("有新版本 999.0.0")')
   const inApp = !!(await main.evaluate(() => window.lens.updateStatus()))
   if (inApp) await wait('#update-options .accent:has-text("999.0.0")')
-  for (const i of [0, 1]) await click('.desktop-body .project-links button >> nth=' + i)
-  const project = 'https://github.com/NickyLi37/ForeverLens-WoW/'
-  assert.deepEqual(await app.evaluate(({ shell }) => shell.opened), [
-    ...(inApp ? [] : [project + 'releases']),
-    project + 'releases',
-    project + 'issues',
+  // Every address of the settings opens in the browser: the sources of the addon and of the
+  // program, and the two ways to report a problem.
+  for (const name of ['新手盒子', 'CurseForge', 'NGA 主帖', 'GitHub 发布页', '反馈问题', 'NGA 回帖'])
+    await click('.desktop-body .more:text-is("' + name + '")')
+  const opened = await app.evaluate(({ shell }) => shell.opened)
+  const form = opened.findIndex((url) => url.includes('/issues/new?'))
+  const [report] = opened.splice(form, 1)
+  const { sites } = JSON.parse(await readFile('src/links.json', 'utf8'))
+  assert.deepEqual(opened, [
+    ...(inApp ? [] : [sites.releases]),
+    sites.wclbox, sites.curseforge, sites.nga, sites.releases, sites.nga,
   ])
+  const version = await app.evaluate(({ app }) => app.getVersion())
+  assert.ok(report.startsWith(sites.issues + '?'))
+  assert.ok(new URL(report).searchParams.get('body').includes('桌面端 ' + version + ' · '), report)
   await writeFile(tocFile, toc)
   await click('.addon-check')
   await wait('[data-addon=current]')
@@ -284,8 +294,8 @@ try {
   await wait('.live-state:has-text("等待新日志")')
   await wait('.home-start:has-text("文件夹里还没有日志")')
   assert.ok(await el('nav [data-page=night]').isDisabled())
-  assert.equal(await el('[data-option=autoPop]').isChecked(), true)
-  assert.equal(await el('[data-option=manaPop]').isChecked(), false)
+  // The file still has the two switches of 1.6.1, and only the one for wipes was on.
+  assert.deepEqual(await main.locator('[data-pop][aria-pressed=true]').allInnerTexts(), ['仅未击杀时弹出'])
   if (mac) {
     // macOS keeps the program in the Dock, so the tray choice gives way to a note,
     // and the menu bar and the Dock carry the commands.
@@ -334,8 +344,23 @@ try {
   const rest = list.slice(stop + 1).join('\r\n') + '\r\n'
   const bytes = Buffer.from(toWrite)
   const split = bytes.indexOf('模拟首领') + 1
+  // These logs are from January, so the program takes them for copies while it runs, and what they
+  // hold is no news. Once it has looked through the folder anew, whatever follows is.
+  const anew = async (name) => {
+    const { generation: before } = await main.evaluate(() => window.lens.desktop())
+    await main.evaluate(() => window.lens.rescan())
+    await desktop(({ generation, info }) => generation > before && info.file === name && info.read === info.total)
+  }
+  /** Goes over to another log, then writes what follows its first line. */
+  const begins = async (name, text) => {
+    const start = text.indexOf('\n') + 1
+    await writeFile(path.join(folder, name), text.slice(0, start))
+    await anew(name)
+    await appendFile(path.join(folder, name), text.slice(start))
+  }
   await writeFile(file, bytes.subarray(0, split))
   await wait('.live-state:has-text("实时监控中")')
+  await anew(path.basename(file))
   await appendFile(file, bytes.subarray(split))
   await wait('.live-state:has-text("战斗记录中")')
   assert.equal(app.windows().length, 1)
@@ -349,6 +374,17 @@ try {
   // No rule and no guide card cover this boss, so there is no advice to give.
   assert.equal(await pocket.locator('.verdict-head p').count(), 0)
   assert.equal(await el('.verdict .line .name', pocket).innerText(), '队员20-测试甲')
+  // One death alone is gold, as in the main window. Red stands for several within seconds.
+  assert.deepEqual(
+    await el('.verdict', pocket).evaluate((box) => {
+      const gold = box.appendChild(document.createElement('i'))
+      gold.style.color = 'var(--gold)'
+      const inks = [gold, box.querySelector('svg'), box.querySelector('.line > time')].map((e) => getComputedStyle(e).color)
+      gold.remove()
+      return inks.map((ink) => ink === inks[0])
+    }),
+    [true, true, true],
+  )
   assert.match(await el('h1', pocket).innerText(), /模拟首领/)
   assert.equal(await el('.raid-reach').innerText(), '最低 14.6%')
   assert.equal(await el('.progress b', pocket).innerText(), '14.6%')
@@ -621,17 +657,31 @@ try {
   await wait('.pullPicker:has-text("Pull 2 / 2")')
   assert.equal(await readFile(file, 'utf8'), toWrite + end + rest + trash)
   console.log('PASS pause, persisted preferences, rescan without duplicates and no HTTP')
-  // A newer log without a boss fight takes over. After a restart only that one is read.
+  // The game was started again on the same evening, and its new log has no boss fight. After a
+  // restart of the program the pulls of the evening are there all the same, without a click.
   const newer = 'WoWCombatLog-010226_000056.txt'
-  await writeFile(
-    path.join(folder, newer),
-    list.filter((row) => !/ENCOUNTER_(START|END)/.test(row)).join('\r\n') + '\r\n',
-  )
-  await wait('.live-source:has-text("010226_000056")')
+  const quiet = list.filter((row) => !/ENCOUNTER_(START|END)/.test(row)).join('\r\n') + '\r\n'
+  await begins(newer, quiet)
   await main.reload()
   await wait(`[data-log="${newer}"][data-followed=true][data-state=read]`)
-  await wait(`[data-log="${path.basename(file)}"][data-state=new]`)
+  await wait(`[data-log="${path.basename(file)}"][data-followed=false][data-state=read]`)
+  await wait('.home-current:has-text("模拟首领")')
+  assert.match(await el('.home-raids .home-meta').innerText(), /2 boss pulls/)
+  assert.equal(await main.locator('.home-logs .home-meta, .home-previous-log, .message').count(), 0)
+  await wait('.live-source:has-text("010226_000056")')
+  assert.deepEqual(errors, [])
+  console.log('PASS an evening in two logs is complete after a restart, and the newer one stays live')
+
+  // On another evening again no boss fight. Now nothing else is read until it is asked for.
+  const alone = 'WoWCombatLog-0103' + '26_185944.txt'
+  await begins(alone, quiet.replaceAll('-00000000AA', '-00000000AD')
+    .replace(/^01\/01\/2026 23/gm, '01/03/2026 18').replace(/^01\/02\/2026 00/gm, '01/03/2026 19'))
+  await main.reload()
+  await wait(`[data-log="${alone}"][data-followed=true][data-state=read]`)
   await wait('.home-logs .home-meta:has-text("No boss fight in the newest log")')
+  await main.waitForTimeout(400)
+  for (const earlier of [newer, path.basename(file)])
+    assert.equal(await el(`[data-log="${earlier}"]`).getAttribute('data-state'), 'new')
   for (const wrong of ['../' + newer, path.join(folder, newer), 'WoWCombatLog.txt', 1, null])
     await assert.rejects(
       main.evaluate((name) => window.lens.readLog(name), wrong),
@@ -652,6 +702,7 @@ try {
   assert.match(await el('.desktop-body [role=alert]').innerText(), /^Forever is not here\.[ -~]+$/)
   assert.equal(await app.evaluate(({ app }) => app.asked), 'Pick the _forever_ folder of the game')
   await pick(folder)
+  // The log that is offered has no boss fight either. The one before it is of the same evening.
   await click('.home-previous-log')
   await click('.choose-folder')
   await wait('.desktop-body:not(:has([role=alert]))')
@@ -670,16 +721,19 @@ try {
   assert.deepEqual(await loaded(), before)
   assert.equal(await main.locator('.latest-pull').count(), 0)
   assert.equal(await readFile(file, 'utf8'), toWrite + end + rest + trash)
-  // Each log that cannot be read keeps its own line.
+  // Each log that cannot be read keeps its own line. They are of two evenings, or the click on one
+  // would have the other read as well.
   const broken = []
   for (const version of [23, 21]) {
     const name = `WoWCombatLog-12${version}25_200000.txt`
-    await writeFile(path.join(folder, name), list[0].replace(',22,', `,${version},`) + '\r\n')
+    const row = list[0].replace('01/01/2026', `12/${version}/2025`).replace(',22,', `,${version},`)
+    await writeFile(path.join(folder, name), row + '\r\n')
     await utimes(path.join(folder, name), 1766500000 + version, 1766500000 + version)
     broken.push(name)
   }
   await main.evaluate(() => window.dispatchEvent(new Event('focus')))
   for (const [i, name] of broken.entries()) {
+    assert.equal(await el(`[data-log="${name}"]`).getAttribute('data-state'), 'new')
     await click(`[data-log="${name}"]`)
     await wait(`.import-report li:nth-child(${i + 1}):has-text("${name}")`)
   }
@@ -690,7 +744,7 @@ try {
     .replace(/^01\/0(\d)/gm, (_, day) => '01/0' + (+day + 2))
     .replaceAll('-00000000AA', '-00000000AB')
   await click('.home-resume')
-  await writeFile(path.join(folder, 'WoWCombatLog-010326_235945.txt'), plain)
+  await begins('WoWCombatLog-010326_235945.txt', plain)
   await wait('.live-state.caution')
   // Another evening: four pulls to choose from, and each evening counts from one.
   await main.locator('.pullPicker optgroup option').nth(3).waitFor({ state: 'attached' })
@@ -706,7 +760,7 @@ try {
   // A saved ruling belongs to its pull, not to one reading of the log.
   await el('.lang-btn').selectOption('zh-CN')
   const watched = path.join(folder, 'WoWCombatLog-010526_000056.txt')
-  await writeFile(watched, exampleBattle() + '\r\n')
+  await begins(path.basename(watched), exampleBattle() + '\r\n')
   await click('.latest-pull')
   await wait('.when time[title$="19:47:34"]')
   await click('nav button:has-text("机制复盘")')
@@ -744,8 +798,8 @@ try {
   // A new pull must select the recorder even when somebody else gained more.
   // Use the same synthetic players, never the user's real logs or settings.
   await click('.desktop-config')
-  await click('[data-option=manaPop]')
-  await desktop(({ options }) => options.manaPop && options.autoPop)
+  await click('[data-pop=all]')
+  await desktop(({ options }) => options.pop === 'all')
   const followsSpaces = () => app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('Brief.html')).isVisibleOnAllWorkspaces())
   if (mac) assert.equal(await followsSpaces(), false)
@@ -766,12 +820,7 @@ try {
       unit + ',' + unit + ',' + id + ',"测试回蓝",1,' + fields + ',0,6000'
     data.push(gain(recorder, 17531, i ? '1836,4' : '1500,0'), gain(recorder, 450554, '0,200'),
       gain(friend, 17531, '2200,0'), end)
-    // The wipe finds both switches on, the kill only the one for mana. Either way the first
-    // thing to see is how the pull went.
-    if (i) {
-      await main.evaluate(() => window.lens.desktopSettings({ autoPop: false }))
-      await desktop(({ options }) => !options.autoPop)
-    }
+    // After a wipe and after a kill the first thing to see is how the pull went.
     await click('nav [data-tab=team]', pocket)
     await appendFile(watched, data.join('\r\n') + '\r\n')
     await wait('nav [data-tab=cause][aria-pressed=true]', pocket)
@@ -814,7 +863,7 @@ try {
   await wait('.mana-picker .name:text-is("团队排行")', pocket)
   assert.equal(await pocket.locator('.quick-mana tbody tr').count(), rows.length - 1)
   if (mac) {
-    await main.evaluate(() => window.lens.desktopSettings({ manaPop: false }))
+    await main.evaluate(() => window.lens.desktopSettings({ pop: 'off' }))
     assert.equal(await followsSpaces(), true)
     await main.evaluate(() => window.lens.desktopSettings({ pinned: false }))
     assert.equal(await followsSpaces(), false)

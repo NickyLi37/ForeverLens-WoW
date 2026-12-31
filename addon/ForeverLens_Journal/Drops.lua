@@ -33,7 +33,9 @@ local function share(b)
         return
     end
     local id = b.itemID
-    if not id or F.locked() or not F.call(IsShiftKeyDown) then return end
+    -- A shift-click writes into the box that has the keys. Any other click gives them back.
+    if not F.call(IsShiftKeyDown) then K.release(); return end
+    if not id or F.locked() then return end
     local insert, info = linker()
     if not insert then return end
     local ok, _, link = pcall(info, id)
@@ -62,6 +64,10 @@ function pane.create(parent)
         b.tipSide, b.loadDetails = "ANCHOR_LEFT", loadDetails
         b:SetScript("OnEnter", inspect)
         b.icon = K.icon(b, 5, 3, 28)
+        b.crown = K.frame("Frame", b, 23, 0, 14, 14)
+        b.crown:SetFrameLevel(b:GetFrameLevel()+4)
+        K.round(b.crown, 0, 0, 14, 14, "panel")
+        K.glyph(b.crown, "crown", 1, 1, 12, "gold")
         K.put(b.caption, b, 41, 0, 190, 34)
         b.caption:SetJustifyH("LEFT")
         b.caption:SetWordWrap(false)
@@ -97,6 +103,13 @@ local function chance(odds, id, gear, recipes)
     if p == nil and recipes then p = odds.pattern end
     if not p then return "" end
     return (p < .95 or (p > 99 and p < 100)) and string.format("%.1f%%", p) or math.floor(p+.5) .. "%"
+end
+-- Whether the player's own gear list waits for this drop, or for what it is exchanged for.
+local function wanted(id, own)
+    for _, list in ipairs(own and F.gearDrops[id] or {}) do
+        if list == own then return true end
+    end
+    return false
 end
 -- Who drops an item that no boss has. A creature without a verified name goes by its kind.
 local function dealers(rows)
@@ -135,22 +148,10 @@ function pane.render(p, boss, locked)
     local list = boss.stock or F.loot and F.loot[boss.encounter]
     local origin = boss.origin or F.lootSource and F.lootSource[boss.encounter]
     local odds = F.odds and F.odds[boss.encounter]
-    local method = ""
-    if odds and odds.uncertain then
-        method = T("估算掉率 · 部分物品的记录不足或冲突，暂不标注几率","Estimates · Inconclusive rates omitted")
-    elseif odds and odds.rolls and odds.rolls + odds.opened > 0 then
-        method = string.format(T("估算掉率  ·  掷骰 %d 场  ·  拾取 %d 次","Estimates  ·  %d group rolls  ·  %d loots"), odds.rolls, odds.opened)
-        if odds.rolls + odds.opened < 15 then method = method .. T("  ·  样本较少","  ·  Small sample") end
-    elseif odds and odds.gear then
-        local hasToken = false
-        for _, tag in pairs(origin or {}) do
-            if tag == "token" then hasToken = true; break end
-        end
-        method = hasToken
-            and T("每次击杀的估算掉率  ·  凭证按至少掉一件计算","Estimates per kill  ·  Chance of at least one token")
-            or T("每次击杀的估算掉率","Estimates per kill")
-    end
-    p.method:SetText(method)
+    -- The line belongs to the figures. A boss without any has none.
+    local rated = false
+    for _, p in pairs(odds or {}) do rated = rated or p ~= false end
+    p.method:SetText(rated and T("每次击杀的估算掉率","Estimates per kill") or "")
     local found = ui.book.theirs and ui.book.theirs[boss] or ui.book.items
     if list ~= p.original or not p.gear then
         -- Partition once per encounter. The client may notify us once for
@@ -204,6 +205,8 @@ function pane.render(p, boss, locked)
     F.paintPortrait(p, boss)
     p.title:SetText(boss.name)
     K.put(p.title, p, 76, 23, (filtered and 603-p.filter.width or 611)-76, 23)
+    -- Without the gear page a crown would point nowhere.
+    local own = F.moduleEnabled("best") and F.player.own(F.gearLists)
     local tokens = {}
     for i, b in ipairs(p.rows) do
         local id = list and list[offset+i]
@@ -217,6 +220,7 @@ function pane.render(p, boss, locked)
         b.found:SetShown(hit)
         b.side:SetShown(hit)
         b.arrow:SetShown(fold)
+        b.crown:SetShown(wanted(id, own))
         if fold then
             b.icon:File(p.scroll)
             K.fill(b.icon.edge, "line")

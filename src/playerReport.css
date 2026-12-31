@@ -1,6 +1,5 @@
 .pr-report {
   --pr-accent: var(--gold);
-  --pr-wash: color-mix(in srgb, var(--pr-accent) 9%, transparent);
   display: grid;
   gap: var(--space-7);
   min-width: 0;
@@ -13,7 +12,6 @@
 }
 .pr-report small,
 .pr-label,
-.pr-scale,
 .pr-note {
   color: var(--pr-muted);
   font-size: var(--type-12);
@@ -38,7 +36,6 @@
 .pr-top,
 .pr-subhead,
 .pr-caption,
-.pr-tabs,
 .pr-note,
 .pr-selector,
 .pr-selector label,
@@ -88,11 +85,11 @@
   height: var(--control-md);
   padding: 0 var(--space-4);
   font-size: var(--type-12);
-  color: var(--secondary);
+  color: var(--accent);
   border-radius: var(--radius-sm);
 }
 .pr-report .pr-jumps button:hover {
-  color: var(--text);
+  color: var(--accent-hover);
   background: var(--wash);
 }
 .pr-jumps svg {
@@ -103,66 +100,49 @@
 .pr-jumps svg:last-child {
   width: 12px;
   height: 12px;
-  color: var(--muted);
 }
 .pr-measures {
   display: flex;
   padding: var(--space-6) var(--space-9) 0;
 }
-.pr-report .pr-action,
+.pr-report .fl-link {
+  font-size: var(--type-12);
+  font-weight: var(--strong);
+}
+/* A figure that opens its moment keeps the colour of the metric. */
 .pr-report .pr-peak,
 .pr-report .pr-profile {
-  color: var(--gold);
-  font-weight: var(--strong);
-  font-size: var(--type-12);
   gap: var(--space-2);
   min-height: 26px;
+  font-size: var(--type-12);
+  font-weight: var(--strong);
+  color: var(--pr-accent);
 }
-.pr-report .pr-action:hover,
 .pr-report .pr-peak:hover,
 .pr-report .pr-profile:hover,
 .pr-selector > button:hover {
   color: var(--text);
 }
-.pr-report .pr-action svg,
-.pr-caption svg,
-.pr-report .pr-profile svg {
-  width: 15px;
-  height: 15px;
+.pr-report .pr-peak svg,
+.pr-caption svg {
+  width: 13px;
+  height: 13px;
 }
 .pr-report .pr-profile svg {
   width: 13px;
-  color: var(--gold);
+  height: 13px;
+  color: var(--accent);
+}
+.pr-report .pr-reset {
+  min-height: 24px;
+  font-size: var(--type-12);
+  color: var(--secondary);
+}
+.pr-report .pr-reset:hover:enabled {
+  color: var(--text);
 }
 .pr-report .pr-profile:hover .pr-unit {
   text-decoration: underline;
-}
-.pr-tabs {
-  border: 1px solid var(--pr-metal);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1);
-  background: var(--ground);
-  gap: 1px;
-}
-.pr-tabs button {
-  border-radius: var(--radius-xs);
-  min-height: 30px;
-  padding: var(--space-2) var(--space-6);
-  gap: var(--space-3);
-  color: var(--secondary);
-  letter-spacing: 0.1px;
-}
-.pr-tabs button svg {
-  width: 15px;
-  height: 15px;
-}
-.pr-tabs button:hover {
-  color: var(--text);
-  background: var(--wash);
-}
-.pr-tabs button[aria-pressed='true'] {
-  color: var(--pr-accent);
-  background: var(--pr-wash);
 }
 .pr-selector {
   gap: var(--space-3);
@@ -192,7 +172,7 @@
   cursor: pointer;
 }
 .pr-selector label:focus-within {
-  outline: 1px solid var(--gold);
+  outline: 1px solid var(--focus);
   border-radius: var(--radius-xs);
 }
 .pr-report select option {
@@ -245,7 +225,7 @@
   display: inline-grid;
   place-items: center;
   background: var(--surface);
-  color: var(--gold);
+  color: var(--muted);
 }
 .pr-sigil svg {
   width: 15px;
@@ -282,10 +262,6 @@
   font-size: var(--type-14);
   line-height: 1.8;
 }
-.pr-kpis .pr-peak svg {
-  width: 13px;
-  height: 13px;
-}
 .pr-chart {
   min-width: 0;
 }
@@ -301,14 +277,15 @@
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.pr-caption button {
+.pr-caption > button {
   height: 24px;
-  color: var(--gold);
+  color: var(--secondary);
   padding: 0 var(--space-2);
   border: 1px solid var(--pr-metal);
   border-radius: var(--radius-xs);
 }
 .pr-plot {
+  margin-bottom: var(--space-2);
   display: flex;
   align-items: stretch;
   height: 70px;
@@ -350,12 +327,6 @@
 .pr-plot .pr-hover > i {
   background: var(--pr-ivory);
 }
-.pr-scale {
-  font-size: var(--type-11);
-  display: flex;
-  justify-content: space-between;
-  margin-top: var(--space-2);
-}
 .pr-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.72fr) minmax(335px, 1fr);
@@ -369,14 +340,6 @@
   gap: var(--space-6);
   min-height: 56px;
   padding-block: var(--space-5);
-}
-.pr-head .pr-tabs button {
-  min-height: 26px;
-  padding: var(--space-2) var(--space-5);
-  font-size: var(--type-12);
-}
-.pr-head .pr-tabs {
-  flex-shrink: 0;
 }
 .pr-search,
 .pr-filter {
@@ -398,7 +361,7 @@
   color: var(--pr-muted);
 }
 .pr-search:focus-within {
-  border-color: var(--gold);
+  border-color: var(--accent);
 }
 .pr-search input {
   outline: none;
@@ -442,9 +405,7 @@
   width: 14px;
   color: var(--muted);
 }
-.pr-gridrow > b,
-.pr-gridrow[aria-pressed='true'] > svg,
-.pr-logrow[aria-pressed='true'] > svg {
+.pr-gridrow > b {
   color: var(--pr-accent);
 }
 .pr-gridrow .pr-name {
@@ -486,12 +447,6 @@
 .pr-evidence button:hover {
   background: var(--wash);
 }
-.pr-report .pr-gridrow[aria-pressed='true'],
-.pr-report .pr-logrow[aria-pressed='true'],
-.pr-splits button[aria-pressed='true'] {
-  background: var(--pr-wash);
-  box-shadow: inset 2px 0 var(--pr-accent);
-}
 .pr-note {
   padding: var(--space-5) var(--space-9);
   line-height: 1.65;
@@ -523,8 +478,8 @@
   font-size: var(--type-12);
   flex-wrap: wrap;
 }
-.pr-subhead > button {
-  color: var(--gold);
+.pr-subhead > button:not(.fl-link) {
+  color: var(--secondary);
 }
 .pr-splits {
   max-height: 145px;
@@ -572,7 +527,7 @@
 .pr-evidence button > svg {
   width: 13px;
   height: 13px;
-  color: var(--gold);
+  color: var(--accent);
 }
 .pr-sequence .pr-unit img,
 .pr-sequence .pr-spell img,
@@ -602,7 +557,7 @@
   border-bottom: 1px solid var(--pr-hair);
 }
 .pr-pager button {
-  color: var(--gold);
+  color: var(--secondary);
   height: 30px;
   width: 30px;
 }
@@ -872,7 +827,7 @@
     gap: var(--space-5);
   }
   .pr-grid {
-    grid-template-columns: minmax(540px, 1.65fr) minmax(345px, 1fr);
+    grid-template-columns: minmax(495px, 1.65fr) minmax(335px, 1fr);
   }
   .pr-records {
     grid-template-columns: minmax(440px, 1.28fr) minmax(370px, 1fr);
@@ -904,7 +859,7 @@
     padding-inline: var(--space-6);
     gap: var(--space-3);
   }
-  .pr-tabs button svg {
+  .pr-measures .pr-tabs svg {
     display: none;
   }
 }
@@ -949,8 +904,13 @@
   .pr-selector label b {
     max-width: 106px;
   }
-  .pr-tabs {
+  .pr-measures .pr-tabs {
+    flex-shrink: 1;
     flex-wrap: wrap;
+    height: auto;
+  }
+  .pr-measures .pr-tabs > button {
+    min-height: 26px;
   }
   .pr-caption > small,
   .pr-selector label small {
@@ -999,8 +959,34 @@
 html[data-theme='light'] .app :is(.pr-frame, .panel) {
   box-shadow: 0 1px 3px var(--wash);
 }
-html[data-theme='light'] .pr-tabs button[aria-pressed='true'] {
-  background: var(--panel);
-  color: var(--pr-accent);
-  border-color: var(--pr-accent);
+/* The first skills stand on the first screen of a notebook as well. */
+@media (max-height: 800px) {
+  .pr-report {
+    gap: var(--space-5);
+  }
+  .pr-top,
+  .pr-grid .pr-head {
+    min-height: 44px;
+    padding-block: var(--space-3);
+  }
+  .pr-measures {
+    padding-top: var(--space-4);
+  }
+  .pr-summary {
+    padding-block: var(--space-4);
+  }
+  .pr-kpis {
+    row-gap: var(--space-2);
+  }
+  .pr-plot {
+    height: 52px;
+  }
+  .pr-report .pr-gridrow:first-child,
+  .pr-report .pr-logrow:first-child {
+    min-height: 30px;
+  }
+  .pr-report .lo-strip {
+    margin-top: var(--space-2);
+    padding-block: var(--space-2);
+  }
 }

@@ -45,6 +45,8 @@ const members = [
   'ManaGear.lua',
   'Directory.lua',
   'Meter.lua',
+  'Breakdown.lua',
+  'MeterOption.lua',
   'Enemies.lua',
   'Review.lua',
   'Pulls.lua',
@@ -57,6 +59,7 @@ const members = [
   'Arrival.lua',
   'Widgets.lua',
   'ItemCache.lua',
+  'Player.lua',
   'Panel.lua',
   'Header.lua',
   'Report.lua',
@@ -101,6 +104,7 @@ const subAddons = {
     'JournalTips.lua',
     'Drops.lua',
     'Tactics.lua',
+    'Trash.lua',
     'Journal.lua',
     'ForeverLens_Journal.toc',
   ],
@@ -114,6 +118,17 @@ const subAddons = {
     'Best.lua',
     'ForeverLens_BiS.toc',
   ],
+}
+// Generated data. Their first line tells which guide data they are, and a pack brings newer ones.
+const dataFiles = {
+  ForeverLens_Journal: ['Guides.lua', 'Loot.lua', 'Odds.lua', 'JournalTips.lua'],
+  ForeverLens_BiS: ['BestData.lua', 'BiSTips.lua', 'TalentData.lua', 'GearCN.lua', 'GearTW.lua', 'GearEN.lua'],
+}
+const isData = (name) => Object.values(dataFiles).some((list) => list.includes(name))
+/** Number and date of the guide data in a generated file. */
+function dataOf(bytes) {
+  const [, number, date] = /^-- Guide data ([1-9]\d{0,5}) · (\d{4}-\d\d-\d\d)\n/.exec(bytes.subarray(0, 80).toString()) ?? []
+  return number && { number: Number(number), date }
 }
 const folders = [
   ['ForeverLens', members],
@@ -204,16 +219,17 @@ function behindLink(dir) {
 // Only the nine 512 × 512 portraits need a full MiB of pixels plus the TGA header.
 function memberLimit(name) {
   if (name.endsWith('.toc')) return 65536
+  if (isData(name)) return 2 * 1024 * 1024
   return /^Hero[1-9]\.tga$/.test(name) ? 18 + 512 * 512 * 4 : 1024 * 1024
 }
-function readFolder(dir, name, list, expectedVersion) {
+function readFolder(dir, name, list, expectedVersion, data) {
   if (!normalDir(dir)) throw Error('无法读取插件包 / Addon bundle missing.')
   const entries = list.map((fileName) => {
     const file = path.join(dir, fileName)
     const fileInfo = stat(file)
     if (!fileInfo?.isFile() || fileInfo.size > memberLimit(fileName) || !fileInfo.size)
       throw Error('插件文件不完整 / Incomplete addon.')
-    return [fileName, fs.readFileSync(file)]
+    return [fileName, data?.get(name + '/' + fileName) ?? fs.readFileSync(file)]
   })
   const tocName = name + '.toc'
   const toc = entries.at(-1)[1].toString()
@@ -236,15 +252,19 @@ function readFolder(dir, name, list, expectedVersion) {
     throw Error('插件包不适用于无限服 / Wrong addon bundle.')
   return { name, tocName, entries, version }
 }
-function readPayload(root) {
+// A bundle is the folder of the main addon that comes with the program. With newer guide data in use
+// it is `{ root, data }`, and `data` holds the bytes of the generated files.
+function readPayload(bundle) {
+  const { root, data } = typeof bundle === 'string' ? { root: bundle } : bundle
   const core = readFolder(root, 'ForeverLens', members)
   const parent = path.dirname(root)
   const packages = [core]
   for (const [subName, list] of folders.slice(1)) {
-    packages.push(readFolder(path.join(parent, subName), subName, list, core.version))
+    packages.push(readFolder(path.join(parent, subName), subName, list, core.version, data))
   }
   const allEntries = packages.flatMap((p) => p.entries.map(([f, bytes]) => [p.name + '/' + f, bytes]))
-  return { entries: core.entries, allEntries, packages, version: core.version }
+  const known = allEntries.find(([name]) => isData(path.basename(name)))
+  return { entries: core.entries, allEntries, packages, version: core.version, data: dataOf(known[1]) }
 }
 // A manager may have rewritten LF as CRLF. Preserve all other bytes, including
 // invalid UTF-8, and never normalize binary textures.
@@ -282,7 +302,7 @@ function checkFiles(addonsDir, pkg) {
     const playtest = version === '1.5.1' && forForever(main) && playtests.includes(tocFiles(main))
     if (order || playtest) return otherVersion(addonsDir, pkg, main, version, order)
   }
-  const gaps = []
+  const gaps = [], others = []
   for (const part of pkg.packages) {
     const dir = path.join(addonsDir, part.name)
     const label = (name) => (part.name === 'ForeverLens' ? name : part.name + '/' + name)
@@ -297,14 +317,25 @@ function checkFiles(addonsDir, pkg) {
     for (const [name, expected] of there) {
       const { bytes, issue } = installedFile(dir, name, version)
       if (issue) return { ...issue, file: label(name) }
-      if (!bytes.equals(canonical(name, expected)))
-        return { state: 'different', version, file: label(name) }
+      if (bytes.equals(canonical(name, expected))) continue
+      // Another number in front means other guide data, which can be replaced on their own.
+      const data = isData(name) && dataOf(bytes)
+      if (!data || data.number === pkg.data?.number) return { state: 'different', version, file: label(name) }
+      others.push(data)
     }
     for (const entry of part.entries)
       if (!there.includes(entry)) gaps.push(part.name + '/' + entry[0])
   }
   // The window names the first one. A whole folder tells more than a file in another.
   gaps.sort((a, b) => a.includes('/') - b.includes('/'))
+  if (others.length && !gaps.some((name) => name.split('/')[0] === 'ForeverLens')) {
+    others.sort((a, b) => a.number - b.number)
+    const newer = others.at(-1).number > pkg.data.number
+    return {
+      state: newer ? 'newer' : 'older', version, expectedVersion: version,
+      data: newer ? others.at(-1) : others[0], expectedData: pkg.data,
+    }
+  }
   // What is there belongs to this version, so the rest can be added without replacing anything.
   return gaps.length ? { state: 'incomplete', version: pkg.version, gaps } : { state: 'current', version }
 }
@@ -403,7 +434,8 @@ function fill(dir, bundle, game, payload) {
       }
     }
     const result = status(dir, bundle)
-    if (result.state !== 'current') throw Error()
+    // A repaired addon can still have older guide data, which the player updates separately.
+    if (result.state !== 'current' && !result.data) throw Error()
     return result
   } catch {
     // Only undo this call's files and only if their contents are unchanged.
@@ -427,13 +459,15 @@ function fill(dir, bundle, game, payload) {
   }
 }
 // The whole old directory moves up beside AddOns, where the game loads nothing, so
-// files changed by hand survive too. Settings live in WTF and are not touched.
+// files changed by hand survive too. Settings live in WTF and are not touched. Other guide data,
+// newer or older, replace the two folders that hold them, together or not at all.
 function update(dir, bundle) {
   const game = layout(dir)
-  const { state, version } = status(dir, bundle)
-  if (!game || state !== 'older')
+  const { state, version, data } = status(dir, bundle)
+  if (!game || (state !== 'older' && !(state === 'newer' && data)))
     throw Error('没有可更新的插件 / No addon to update here.')
   const existing = folders
+    .filter(([name]) => !data || name !== 'ForeverLens')
     .map(([name]) => ({ name, src: path.join(game.addons, name) }))
     .filter(({ name, src }) => name === 'ForeverLens' || (stat(src) && !emptyDir(src)))
   for (const item of existing) {
@@ -447,7 +481,7 @@ function update(dir, bundle) {
     n++
   )
     suffix = '-' + version + '-' + n
-  const backup = 'ForeverLens' + suffix
+  const backup = existing[0].name + suffix
   const movedPairs = []
   function restore() {
     const failed = []
@@ -485,7 +519,9 @@ function update(dir, bundle) {
     )
   }
   try {
-    return { ...install(dir, bundle), backup }
+    return data
+      ? { ...fill(dir, bundle, game, readPayload(bundle)), backup, updated: 'data' }
+      : { ...install(dir, bundle), backup }
   } catch {
     restore()
     throw Error(
@@ -523,7 +559,7 @@ function sizeOf(dir) {
 function openable(dir, bundle, action) {
   if (action === 'source') {
     readPayload(bundle)
-    return bundle
+    return bundle.root ?? bundle
   }
   if (action === 'target') {
     const game = layout(dir)
@@ -535,5 +571,5 @@ function openable(dir, bundle, action) {
   throw Error('无法打开插件目录 / Addon folder unavailable.')
 }
 module.exports = {
-  status, install, repair, update, replaced, openable, members, subAddons, folders, readPayload,
+  status, install, repair, update, replaced, openable, members, subAddons, dataFiles, dataOf, folders, readPayload,
 }

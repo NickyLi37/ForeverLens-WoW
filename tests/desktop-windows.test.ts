@@ -13,7 +13,7 @@ const pull = (id: string, result = 'kill') => ({
 })
 /** The quick review window as it is after a first fight, with one of the two systems. */
 async function afterFight(t: TestContext, platform: 'win32' | 'darwin', pinned: boolean) {
-  const app = host(t, { platform, prefs: { manaPop: true, pinned } })
+  const app = host(t, { platform, prefs: { pop: 'all', pinned } })
   app.api.brief(pull('first'))
   await settled()
   return app
@@ -71,10 +71,39 @@ for (const platform of ['win32', 'darwin'] as const) {
     api.desktopSettings({ pinned: true })
     assert.deepEqual([panel().top, panel().spaces], [true, mac])
     // On a Mac the window follows into every Space because it is pinned, whatever else is on.
-    api.desktopSettings({ manaPop: false })
+    api.desktopSettings({ pop: 'off' })
     assert.deepEqual([panel().top, panel().spaces], [true, mac])
   })
 }
+
+test('战后速览按三选一弹出，记录者是没有蓝条的战士也一样', async (t) => {
+  const { api, panel } = host(t)
+  let count = 0
+  const shown = async (pop: string, result: string, change: object = {}) => {
+    api.desktopSettings({ pop })
+    if (panel()) panel().hide()
+    const { data, notify } = pull('pull ' + count++, result)
+    api.brief({ notify, data: { ...data, ...change } })
+    await settled()
+    return !!panel()?.visible
+  }
+  const sorts = {
+    healer: {},
+    // He is in the raid, but the table of mana gains only has the others.
+    warrior: { mana: { tracked: true, recorder: 1, rows: [{ member: 0 }] } },
+    // Nobody in the group has mana, or the log says nothing about it.
+    fighters: { mana: { tracked: true, recorder: 0, rows: [] } },
+    untracked: { mana: { tracked: false, recorder: -1, rows: [] } },
+  }
+  for (const [name, change] of Object.entries(sorts))
+    for (const [pop, result, expected] of [
+      ['all', 'kill', true], ['all', 'wipe', true], ['wipe', 'kill', false],
+      ['wipe', 'wipe', true], ['off', 'kill', false], ['off', 'wipe', false],
+    ] as const)
+      assert.equal(await shown(pop, result, change), expected, [name, pop, result].join(' '))
+  // Trash and a pull without an end never open it.
+  for (const result of ['pack', 'partial']) assert.equal(await shown('all', result), false, result)
+})
 
 test('小窗的位置和大小都看保存时的那块屏，鼠标在哪块屏不影响', (t) => {
   const wide = { x: 0, y: 0, width: 1920, height: 1040 }

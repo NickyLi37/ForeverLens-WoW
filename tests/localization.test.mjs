@@ -8,16 +8,18 @@ import { abilityName, abilityMatch } from '../src/abilityNames.ts'
 import { matchesSupply } from '../src/supplies.ts'
 import { suppliesTable, supplyName } from '../src/supplyReport.ts'
 import { currentLocale, languageChoice, preferences, resolveLocale, setFightLocale, t } from '../src/locale.ts'
-import { localeLua, phrases, tacticsLua } from '../scripts/addon-locales.mjs'
+import { addonData } from '../scripts/addon-data.mjs'
+import { localeLua, phrases, taiwanGuides } from '../scripts/addon-locales.mjs'
 import { traditional } from '../src/traditional.ts'
 import { parseLog } from '../src/parser.ts'
 import { raidLog } from './fixture.ts'
-import { guideLua } from '../src/addonGuides.ts'
-import { stamped } from '../src/addonBest.ts'
-import pkg from '../package.json' with { type: 'json' }
-import { guides, guideDate } from '../src/guidebook.ts'
+import { guides } from '../src/guidebook.ts'
 import { raidBriefs } from '../src/raidBriefs.ts'
 import { tips } from '../src/evidence.ts'
+import { trashPages } from '../src/trash.ts'
+import { routeFor, routeText } from '../src/best.ts'
+import best from '../src/gear/best.json' with { type: 'json' }
+import spells from '../src/locales/spells.json' with { type: 'json' }
 
 test('语言偏好按系统候选顺序选择，脚本优先于地区，允许手动覆盖和回退', () => {
   for (const [tag, language] of [
@@ -65,7 +67,7 @@ test('繁中转换只处理展示文字，玩家名、原始记录与编号保�
 })
 
 test('繁中攻略没有漏转的字，也不把敌人刷新写成重新整理页面', () => {
-  assert.doesNotMatch(traditional(JSON.stringify(guides)), /准|重新整理/)
+  assert.doesNotMatch(traditional(JSON.stringify([guides, trashPages])), /准|重新整理/)
 })
 
 test('繁中攻略里单独提到的首领，用的是繁中客户端的名字', () => {
@@ -75,6 +77,25 @@ test('繁中攻略里单独提到的首领，用的是繁中客户端的名字',
     assert.ok(said.includes(part), part)
   }
   assert.doesNotMatch(said, /阿拉羅|希爾維斯翠絲|風暴怨靈|白骨之吻|維克多/)
+})
+
+test('繁中攻略里的牢狱、阵营和技能，用的也是繁中客户端的名字', () => {
+  // AreaTable 17181 and Faction 2819 of the client.
+  for (const id of [3485, 3487, 3490]) assert.match(traditional(guides[id].start[0][0]), /^沃達納爾監獄的門要看守者胸針/)
+  for (const id of [275981, 275982, 275983, 275984])
+    assert.match(routeText(routeFor(id, 'zh-TW'), 'zh-TW'), /看守者崇拜/)
+  // The same for Orgrimmar (76), the Horde's reputations (889, 2798) and the coin of Undermine (item 226404).
+  const routes = traditional(JSON.stringify(best.sources))
+  for (const name of ['鐵爐堡 / 奧格瑪', '戰歌偵察騎兵崇拜', '暗矛劫掠者崇拜', '黯淡的幽坑城真幣'])
+    assert.ok(routes.includes(name), name)
+  assert.doesNotMatch(routes, /奧格瑞瑪|戰歌氏族|暗矛突襲者|雷亞爾/)
+  // An ability has a name of its own there. Half of the Simplified one would be left next to it.
+  for (const { rows } of Object.values(trashPages))
+    for (const { ids, what, how } of rows)
+      for (const [cn, tw] of ids.map((id) => spells[id]).filter(([name]) => name.length > 3))
+        for (const half of [cn.slice(0, 2), cn.slice(-2)])
+          if (!tw.includes(traditional(half)))
+            assert.ok(!(what[0] + how[0]).replaceAll(cn, '').includes(half), what[0])
 })
 
 test('繁中界面没有半简半繁的字，「記錄」作动词、「紀錄」作名词', async () => {
@@ -127,6 +148,9 @@ test('简繁英合剂名称与口语别名可互查，CSV 仍以同一 ID、时�
     assert.equal(header[0], '成員')
     assert.equal(row[0], '小猎人')
     assert.ok(row.includes(-53.076) && row.includes(id) && row.includes(names[1]))
+    // Their spells are 「恢复法力」 and 「无敌」. The page names what was drunk.
+    assert.deepEqual([17530, 17531, 3169].map((x) => supplyName(x, false)),
+      ['超強法力藥水', '極效法力藥水', '有限無敵藥水'])
   } finally {
     preferences(false,false)
   }
@@ -162,9 +186,18 @@ test('插件各语种覆盖有效界面字串和客户端目录，生成结果�
   for (const key of Object.keys(mx)) assert.ok(keys.has(key), key)
   const lua = await localeLua()
   assert.equal(lua, await readFile('addon/ForeverLens/Locales.lua','utf8'))
-  const guide = await readFile('addon/ForeverLens_Journal/Guides.lua','utf8')
-  assert.equal(guide, stamped('ForeverLens_Journal', pkg.addonVersion,
-    guideLua(catalog.map((c) => c.encounter), guides, guideDate) + (await tacticsLua())))
+  for (const [name, text] of await addonData())
+    assert.ok(text === await readFile('addon/' + name, 'utf8'), name)
+  // What the guides say in Traditional Chinese comes with them. The main addon only keeps the answers.
+  const own = taiwanGuides()
+  const core = lua.slice(lua.indexOf('if code == "zhTW" then'), lua.indexOf('F.zoneLabels = {', lua.indexOf('if code == "zhTW" then')))
+  const guide = await readFile('addon/ForeverLens_Journal/Guides.lua', 'utf8')
+  for (const { encounter } of catalog) {
+    const { tank, mechanics = [] } = guides[encounter]
+    assert.ok(guide.includes('[' + JSON.stringify(tank[0]) + ']=' + JSON.stringify(own.get(tank[0])) + ','), encounter)
+    for (const { ids, how } of [...mechanics, ...Object.values(trashPages).flatMap((page) => page.rows)])
+      if (ids?.length) assert.ok(core.includes('[' + JSON.stringify(how[0]) + '] = ' + JSON.stringify(own.get(how[0])) + ','), encounter)
+  }
 })
 
 test('复盘助手拒绝请求时，英文界面不夹中文', async () => {
@@ -183,7 +216,10 @@ test('复盘助手拒绝请求时，英文界面不夹中文', async () => {
 test('发到聊天的应对建议在每种语言里都放得进客户端的一行（255 字节）', async () => {
   const said = (await phrases()).filter(([, , file]) => file === 'Review.lua')
   // The cards of the guide answer in Chinese and English only.
-  const cards = Object.values(guides).flatMap((g) => (g.mechanics || []).filter((m) => m.ids?.length).map((m) => m.how))
+  const cards = [
+    ...Object.values(guides).flatMap((g) => (g.mechanics || []).filter((m) => m.ids?.length)),
+    ...Object.values(trashPages).flatMap((page) => page.rows),
+  ].map((m) => m.how)
   assert.ok(said.length > 40 && cards.length > 40)
   const spoken = { zhCN: [...said, ...cards].map(([cn]) => cn), enUS: [...said, ...cards].map(([, en]) => en) }
   for (const [, code, block] of (await localeLua()).matchAll(/^if code == "(\w+)" then\n {4}words = \{\n([\s\S]*?)\n {4}\}/gm)) {

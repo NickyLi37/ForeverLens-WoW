@@ -66,7 +66,7 @@ function Model({ combat, choosePose, en, art, hero, profile, outfit, horde, sele
         <img className="best-figure" src={hero} alt={en ? 'Class illustration' : '职业立绘'} />
         <div role="status" className="fit-wait">{en ? '3D unavailable · /fl bis in game' : '3D 暂不可用 · 游戏内输入 /fl bis'}</div>
       </>}
-      <div className="fit-poses" role="group" aria-label={en ? 'Stance' : '待机动作'}>
+      <div className="fit-poses fl-switch" role="group" aria-label={en ? 'Stance' : '待机动作'}>
         <button type="button" aria-pressed={!combat} onClick={() => choosePose(false)}>{en ? 'Idle' : '普通待机'}</button>
         <button type="button" aria-pressed={combat} onClick={() => choosePose(true)}>{en ? 'Combat' : '战斗待机'}</button>
       </div>

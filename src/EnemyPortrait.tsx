@@ -35,7 +35,7 @@ export function PortraitSetting({ en, compact }: { en: boolean; compact?: boolea
   const label = en ? 'Enemy portraits' : '首领和小怪头像'
   return <div className={compact ? 'journal-faces' : 'text-size'}>
     {!compact && <span>{label}</span>}
-    <div className="at-switch" role="group" aria-label={label}>
+    <div className="fl-switch" role="group" aria-label={label}>
       <button type="button" aria-pressed={model} title={en ? 'Animated models' : '动态模型'} onClick={() => select(true)}>3D</button>
       <button type="button" aria-pressed={!model} title={en ? 'Still icons' : '静态图标'} onClick={() => select(false)}>2D</button>
     </div>
@@ -76,7 +76,7 @@ function BossViewer({ encounter, title, en, close }: {
       <section>
         <header>
           <div><strong>{name}</strong><small>NPC #{npc}</small></div>
-          {pair && <div className="foe-pair">
+          {pair && <div className="foe-pair fl-switch" role="group">
             <button type="button" aria-pressed={!other} onClick={() => choose(false)}>{en ? 'Ravus' : t('拉弗斯')}</button>
             <button type="button" aria-pressed={other} onClick={() => choose(true)}>{en ? 'Darlissa' : t('达莉莎')}</button>
           </div>}

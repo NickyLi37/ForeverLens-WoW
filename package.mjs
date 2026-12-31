@@ -8,6 +8,7 @@ import { exampleBattle } from './demo.mjs'
 import { profile } from './art/profile.mjs'
 import addonKit from './desktop/addon.cjs'
 import { chromiumLanguages, runtimeFolder } from './scripts/verify-package.mjs'
+import { signing } from './scripts/signing.mjs'
 // `node package.mjs` makes the Windows installer. `--mac` makes an application
 // for the Apple silicon Mac it runs on, signed for that Mac alone.
 const mac = process.argv.includes('--mac')
@@ -61,6 +62,8 @@ const makeInstaller = () =>
         'dist/ForeverLens.html',
         'dist/Brief.html',
         'desktop/*.cjs',
+        'src/content.json',
+        'src/links.json',
         'src/guides/sources.json',
         'src/gear/best.json',
         'src/gear/plans.json',
@@ -97,6 +100,7 @@ const makeInstaller = () =>
         artifactName: 'ForeverLens-Setup-${version}-x64.exe',
         requestedExecutionLevel: 'asInvoker',
         electronLanguages: chromiumLanguages,
+        ...(mac ? {} : signing(process.env, runtime)),
       },
       nsis: {
         oneClick: false,

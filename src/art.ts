@@ -1,6 +1,6 @@
 import { isMelee } from './abilityNames.ts'
 import type { Fight } from './model.ts'
-import { dungeonName, encounterEntry, identifyBoss, zoneArtKey } from './catalog.ts'
+import { dungeonName, encounterEntry, identifyBoss, raidZones, zoneArtKey } from './catalog.ts'
 import banners from '../art/banners/index.json' with { type: 'json' }
 export type Theme = 'deep' | 'hyjal' | 'onyxia' | 'neutral'
 type Icons = { spells: Record<string, string>; fallback: Record<string, 'item' | 'related'> }
@@ -103,30 +103,28 @@ export function zoneTheme(zone: string): Theme {
       return 'neutral'
   }
 }
+const raids = new Map<number, Theme>([[249, 'onyxia'], [2981, 'hyjal'], [3052, 'deep']])
+/**
+ * Which raid a fight belongs to. The number of the map tells it, or else the encounter, or else the
+ * name of the place. A difficulty only says for how many players a raid is, and a raid that is not
+ * in the catalogue can have the same. It only counts where the record names no place at all.
+ */
 export function raidTheme(f: Fight): Theme {
-  const map = f.mapId || 0
-  if (
-    f.encounter === 1084 ||
-    map === 249 ||
-    /奥妮[克柯][希西]亚|奧妮克希亞|onyxia/i.test(f.name + f.zone)
-  )
-    return 'onyxia'
-  if (
-    map === 2981 ||
-    f.difficulty === 242 ||
-    (f.encounter >= 3337 && f.encounter <= 3349) ||
-    /海加[尔爾]峰|海加[尔爾]山|hyjal summit|根源尖塔|渊林/i.test(f.zone)
-  )
-    return 'hyjal'
-  if (
-    map === 3052 ||
-    f.difficulty === 243 ||
-    (f.encounter >= 3483 && f.encounter <= 3491) ||
-    /深穴|barrow deeps/i.test(f.zone)
-  )
-    return 'deep'
-  return zoneTheme(dungeonName(f))
+  const known = raids.get(f.mapId || 0)
+  if (known) return known
+  const zone = dungeonName(f)
+  if (identifyBoss(f) || raidZones.includes(zone)) return zoneTheme(zone)
+  // The land around a raid can have nearly the same name, and its map has a number too.
+  if (f.mapId) return 'neutral'
+  if (/奥妮[克柯][希西]亚|奧妮克希亞|onyxia/i.test(f.name + zone)) return 'onyxia'
+  if (/海加[尔爾][峰山]|hyjal summit|根源尖塔|渊林|梦境之巅/i.test(zone)) return 'hyjal'
+  if (/深穴|barrow deeps/i.test(zone)) return 'deep'
+  if (zone && zone !== '未知区域') return zoneTheme(zone)
+  return f.difficulty === 242 ? 'hyjal' : f.difficulty === 243 ? 'deep' : 'neutral'
 }
+/** A raid of the catalogue, or a place that it does not know, with more than five players. */
+export const isRaid = (f: Fight) =>
+  raidTheme(f) !== 'neutral' || (f.size > 5 && !zoneArtKey(raidName(f)))
 export function bossPicture(f: Fight) {
   if (f.result === 'pack') return ''
   return portrait(raidTheme(f) === 'onyxia' ? 1084 : (identifyBoss(f)?.encounter ?? f.encounter))

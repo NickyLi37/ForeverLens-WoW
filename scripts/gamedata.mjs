@@ -1,5 +1,6 @@
-// Build the offline gear, enchant and talent tables used by the loadout view, and the
-// list of auras that take control of a player away, used by the review.
+// Build the offline gear, enchant and talent tables used by the loadout view, the list of
+// auras that take control of a player away, used by the review, and the list of effects that
+// can be dispelled with their full length, used by the dispel page.
 //
 //   node scripts/gamedata.mjs            read cached tables, download what is missing
 //   node scripts/gamedata.mjs --icons    also fetch icons that art/ does not have yet
@@ -415,6 +416,34 @@ async function writeControl() {
   console.log('control', Object.entries(lists).map(([k, v]) => k + ':' + v.length).join(' '))
 }
 
+// --------------------------------------------------------------- dispels
+// SpellCategories.DispelType. The other types cannot be removed by a member.
+const dispelTypes = { magic: '1', curse: '2', disease: '3', poison: '4' }
+
+export async function writeDispellable() {
+  const lengths = byId(await table('SpellDuration'))
+  const misc = new Map()
+  for (const m of await table('SpellMisc')) misc.set(m.SpellID, +lengths.get(m.DurationIndex)?.Duration)
+  const kinds = Object.fromEntries(Object.keys(dispelTypes).map((kind) => [kind, []]))
+  for (const { SpellID: id, DispelType: type } of await table('SpellCategories')) {
+    const kind = Object.keys(dispelTypes).find((k) => dispelTypes[k] === type)
+    // 0 stands for an effect without an end.
+    if (kind && misc.get(id)) kinds[kind].push([+id, Math.max(0, misc.get(id) / 1000)])
+  }
+  const lines = Object.entries(kinds).map(
+    ([kind, list]) =>
+      JSON.stringify(kind) +
+      ':{' +
+      list
+        .sort(([a], [b]) => a - b)
+        .map(([id, seconds]) => `"${id}":${seconds}`)
+        .join(',') +
+      '}',
+  )
+  await writeFile('src/dispellable.json', '{\n' + lines.join(',\n') + '\n}\n')
+  console.log('dispellable', Object.entries(kinds).map(([k, v]) => k + ':' + v.length).join(' '))
+}
+
 // ----------------------------------------------------------------- icons
 async function syncIcons(wanted, fetchMissing) {
   const file = 'art/manifest.json'
@@ -464,5 +493,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   await write('enchants.json', enchants)
   await write('talents.json', talents)
   await writeControl()
+  await writeDispellable()
   await syncIcons([...new Set([...icons, ...talentIcons])], process.argv.includes('--icons'))
 }

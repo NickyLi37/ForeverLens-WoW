@@ -33,7 +33,7 @@ function TimeLink({ time, seek, follow, children }: {
 function Subject({ r, part, spell }: { r: Roster; part: EnemyPart; spell: boolean }) {
   if (!spell) {
     const actor = r.actors.get(part.actor)
-    return actor ? <Person r={r} actor={actor} /> : <span>{language() ? 'Unknown member' : '未知成员'}</span>
+    return actor ? <Person r={r} actor={actor} listed /> : <span>{language() ? 'Unknown member' : '未知成员'}</span>
   }
   const name = abilityName(part.spell, part.id)
   return <span className="enemy-spell" title={name + (part.id ? ' #' + part.id : '')}>
@@ -67,6 +67,7 @@ function Breakdown({ f, r, demo, seek, find, target, direction, chart, spawns, p
   }
   const rows = bySpell ? report.spells : report.members
   const total = amount(target, direction)
+  const most = rows.reduce((n, row) => Math.max(n, row.amount), 0)
   const member = taken ? en ? 'Players hit' : '承伤成员' : en ? 'Attackers' : '输出成员'
   return <section className="rs-card rs-details">
     <div className="rs-title">
@@ -96,14 +97,14 @@ function Breakdown({ f, r, demo, seek, find, target, direction, chart, spawns, p
       <span>{en ? 'Hits' : '命中次数'} <b>{fmt(taken ? target.incomingHits : target.hits)}</b></span>
     </div>
     <div className="enemy-actions">
-      <div className="enemy-switch" role="group" aria-label={en ? 'Group by' : '分组方式'}>
+      <div className="enemy-switch fl-switch" role="group" aria-label={en ? 'Group by' : '分组方式'}>
         <button aria-pressed={!bySpell} onClick={() => groupBy(false)}>{member}</button>
         <button aria-pressed={bySpell} onClick={() => groupBy(true)}>{en ? 'Abilities' : '技能构成'}</button>
       </div>
       <TimeLink time={target.first} seek={seek} follow={unit}>{en ? 'First contact ' : '首次交战 '}</TimeLink>
       {unit && !unit.samples.length && <span>{en ? 'Time only' : '无坐标，仅定位时间'}</span>}
-      {chart && <button className="enemy-link" onClick={chart}>{en ? 'Damage chart' : '伤害曲线'}<ArrowUpRight /></button>}
-      {unit && <button className="enemy-link" onClick={() => find(taken
+      {chart && <button className="enemy-link fl-link" onClick={chart}>{en ? 'Damage chart' : '伤害曲线'}<ArrowUpRight /></button>}
+      {unit && <button className="enemy-link fl-link" onClick={() => find(taken
         ? { kind: 'taken', src: unit.id } : { kind: 'out', dst: unit.id })}>
         {en ? 'Events' : '伤害事件'}<ArrowUpRight />
       </button>}
@@ -143,7 +144,7 @@ function Breakdown({ f, r, demo, seek, find, target, direction, chart, spawns, p
             <span>{percent(row.amount, total)}</span>
             <span>{taken ? fmt(row.peak) : row.pet ? fmt(row.pet) : '—'}</span>
             <b>{fmt(row.amount)}</b>
-            <i style={{ width: percent(row.amount, total), background: !bySpell && actor ? barColor(actor) : undefined }} />
+            <i style={{ width: most ? percent(row.amount, most) : '0%', background: !bySpell && actor ? barColor(actor) : undefined }} />
           </summary>
           {row.parts.map((part) =>
             <div className="rs-grid rs-log" key={bySpell ? part.actor : part.id || part.spell}>
@@ -221,7 +222,7 @@ export function EnemyReport({ f, r, demo, seek, find, initial, focus }: Props & 
   return <div className="rs-report rs-enemies" data-direction={direction}>
     <div className="rs-head">
       <h2><Target />{en ? 'Enemies' : '敌人明细'}</h2>
-      <div className="enemy-switch enemy-direction" role="group" aria-label={en ? 'Damage direction' : '伤害方向'}>
+      <div className="enemy-switch enemy-direction fl-switch" role="group" aria-label={en ? 'Damage direction' : '伤害方向'}>
         <button data-side="damage" aria-pressed={!taken} onClick={() => { select(target?.key || ''); change('damage') }}>
           {en ? 'Team → Enemies' : '团队 → 敌人'} <b>{fmt(grouped.total)}</b>
         </button>
@@ -247,7 +248,7 @@ export function EnemyReport({ f, r, demo, seek, find, initial, focus }: Props & 
     {list.length ? <div className="rs-columns">
       <section className="rs-card">
         <div className="enemy-filters">
-          <div className="enemy-switch" role="group" aria-label={en ? 'Enemy type' : '敌人类型'}>
+          <div className="enemy-switch fl-switch" role="group" aria-label={en ? 'Enemy type' : '敌人类型'}>
             {kinds.map(([k, name]) => <button key={k} aria-pressed={scope === k}
               onClick={() => filter(k)}>{name}</button>)}
           </div>
@@ -261,14 +262,14 @@ export function EnemyReport({ f, r, demo, seek, find, initial, focus }: Props & 
           <span>{en ? 'Enemy' : '敌人'} · {groups.length}</span>
           <span>{en ? 'To enemy' : '对敌伤害'}</span><span>{en ? 'To team' : '团队承伤'}</span>
         </div>
-        {aggregate && <button className="enemy-combined rs-left" aria-pressed={combined} onClick={() => choose(aggregate)}>
+        {aggregate && <button className="enemy-combined rs-left fl-row" aria-pressed={combined} onClick={() => choose(aggregate)}>
           <span>{aggregate.name}</span>
           <b>{aggregate.hits ? fmt(aggregate.total) : '—'}</b>
           <b>{aggregate.incomingHits ? fmt(aggregate.incoming) : '—'}</b>
         </button>}
         <div className="rs-rows" ref={scroll}>
           {groups.map((g, i) =>
-            <button key={g.key} className="rs-rank" data-npc={g.npc} aria-pressed={g === target} onClick={() => choose(g)}>
+            <button key={g.key} className="rs-rank fl-row" data-npc={g.npc} aria-pressed={g === target} onClick={() => choose(g)}>
               <small>{i + 1}</small>
               <span className="rs-who">
                 <span className="rs-portrait"><EnemyPortrait actor={r.actors.get(g.ids.values().next().value!)} /></span>

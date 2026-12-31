@@ -88,7 +88,8 @@ function isOtherClient(p) {
   return /^_(?:retail|classic(?:_[a-z]+)*|ptr|beta|xptr)_$/i.test(client)
 }
 const logFile = /^WoWCombatLog(?:-(\d{4})(\d{2})_(\d{6}))?\.txt$/i
-/** The newest logs of the folder in the order the follower uses: names, sizes and times only. */
+/** The newest logs of the folder in the order the follower uses: names, sizes and times only. A
+ * log is as old as the time in its name. The date of the file counts where there is none. */
 async function recentLogs(dir, limit = 6) {
   if (!dir) return []
   const list = []
@@ -98,12 +99,16 @@ async function recentLogs(dir, limit = 6) {
     if (!name) continue
     const info = await fs.promises.lstat(path.join(dir, entry.name)).catch(() => null)
     if (!info?.isFile()) continue
-    const started = name[1] ? name[2] + name[1] + name[3] : ''
-    list.push({ file: entry.name, size: info.size, changed: info.mtimeMs, started })
+    const { mtimeMs: changed } = info
+    const dated = new Date(changed - new Date(changed).getTimezoneOffset() * 60000)
+    const started = name[1]
+      ? '20' + name[2] + name[1] + name[3]
+      : dated.toISOString().replace(/\D/g, '').slice(0, 14)
+    list.push({ file: entry.name, size: info.size, changed, started })
   }
   return list
     .sort((a, b) =>
-      b.changed - a.changed || b.started.localeCompare(a.started) || b.file.localeCompare(a.file))
+      b.started.localeCompare(a.started) || b.changed - a.changed || b.file.localeCompare(a.file))
     .slice(0, limit)
     .map(({ file, size, changed }) => ({ file, size, changed }))
 }
@@ -156,13 +161,16 @@ function keyLabel(key, platform = process.platform) {
 const staysOpen = ({ platform = process.platform, testing, tray, hasTray }) =>
   platform === 'darwin' ? !testing : !!(tray && hasTray)
 const textSizes = [1, 1.1, 1.25]
+/** When the quick review opens by itself: after every boss pull, only after a wipe, or never. */
+const pops = ['all', 'wipe', 'off']
 function options(prev, patch, platform = process.platform) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch))
     throw Error('无效设置 / Invalid preferences.')
   const next = { ...prev }
-  for (const value of ['enabled', 'autoPop', 'manaPop', 'follow', 'tray', 'pinned']) {
+  for (const value of ['enabled', 'follow', 'tray', 'pinned']) {
     if (typeof patch[value] === 'boolean') next[value] = patch[value]
   }
+  if (pops.includes(patch.pop)) next.pop = patch.pop
   for (const key of ['briefKey', 'mainKey'])
     if (Object.hasOwn(patch, key)) {
       if (!validKey(patch[key], platform)) throw Error('无效快捷键 / Invalid shortcut.')
@@ -198,8 +206,7 @@ function settings(dir, testing, platform = process.platform, detect = detectDire
   const defaults = {
     directory: '',
     enabled: false,
-    autoPop: false,
-    manaPop: false,
+    pop: 'off',
     follow: true,
     tray: false,
     pinned: true,
@@ -234,6 +241,9 @@ function settings(dir, testing, platform = process.platform, detect = detectDire
       // A malformed shortcut must not discard a user's pause, directory,
       // locale or other unrelated preferences.
       const { mainKey, briefKey, directory, ...rest } = prev
+      // Up to 1.6.1 there were two switches for this, one after every pull and one after wipes.
+      if (rest.manaPop === true || rest.autoPop === true)
+        rest.pop ??= rest.manaPop === true ? 'all' : 'wipe'
       value = options(defaults, rest, platform)
       if (isLocal(directory) && !isOtherClient(path.resolve(directory)))
         value.directory = path.resolve(directory)

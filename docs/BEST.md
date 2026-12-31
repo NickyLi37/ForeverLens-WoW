@@ -1,6 +1,6 @@
 # BiS 配装 · Best in Slot
 
-面向《魔兽世界：无限》正式服第一阶段，覆盖 9 个职业、27 棵天赋树（野性拆为猫、熊两套），共 28 套团本毕业目标，另附生存猎、戒律牧两套团本前参考（计入阵营差异共 250 件装备）。清单适合规划打本和兑换优先级；实际单件收益仍会受命中、武器技能、战斗时长、团队配置及已有套装件数影响。
+面向《魔兽世界：无限》正式服第一阶段，覆盖 9 个职业、27 棵天赋树（野性拆为猫、熊两套），共 28 套团本毕业目标，另附生存猎、戒律牧两套团本前参考（计入阵营差异共 252 件装备）。清单适合规划打本和兑换优先级；实际单件收益仍会受命中、武器技能、战斗时长、团队配置及已有套装件数影响。
 
 ## 看配装与试穿
 
@@ -14,7 +14,7 @@
 
 ## 装备来源和选择
 - **获取**按实际掉落物追踪。比如 `280897` 的首领给的是 `279028`，后续需要交任务。百分比只对应掉落或凭证本身。[掉率说明](LOOT.md#掉落几率--drop-chances)中列出样本和例外。未标概率的制作、声望、货币、任务、稀有或世界掉落等按文字指引获取。
-- **选择依据**为下列对应专精攻略及游戏数据。每个部位选一个目标，取舍和短评由项目整理。生存猎和戒律牧在核对时的 Wowhead 推荐分别偏团本前和初步方案，因此分栏保留，并用各自的补充来源交叉核对第一阶段目标。阵营替代不能跨阵营混穿。野性默认打开猫，可手动选择熊。
+- **选择依据**为下列对应专精攻略及游戏数据。每个部位选一个目标，取舍和短评由项目整理。生存猎和戒律牧在核对时的 Wowhead 推荐分别偏团本前和初步方案，因此分栏保留，并用各自的补充来源交叉核对第一阶段目标。2026 年 12 月 31 日又逐件核对了来源页面有更新的 17 套：只有可读取的攻略也支持、客户端里也有的装备才换。武器、狂怒、防护战和防骑各换 3 件，生存猎按它的补充来源换 6 件，其余 12 套没有换。还要人工对照的页面和部位由 `npm run data:check` 列出。阵营替代不能跨阵营混穿。插件打开时停在你点数最多的那棵天赋。野性按队伍分配的职责，或你在攻略里上次选的职责打开：坦克是熊，其余是猫，也可以手动换。桌面端默认打开猫。
 
 ## Guides by specialization
 
@@ -31,9 +31,9 @@ Open **Best in Slot** on desktop or type `/fl bis` in game, then pick a class, s
 | 德鲁伊 | [恢复 · Restoration](https://www.wowhead.com/forever/guide/classes/druid/restoration/bis-gear) | 2026-12-22 | — |
 | 猎人 | [野兽控制 · Beast Mastery](https://www.wowhead.com/forever/guide/classes/hunter/beast-mastery/bis-gear) | 2026-12-22 | — |
 | 猎人 | [射击 · Marksmanship](https://www.wowhead.com/forever/guide/classes/hunter/marksmanship/bis-gear) | 2026-12-20 | — |
-| 猎人 | [生存 · Survival](https://www.wowhead.com/forever/guide/classes/hunter/survival/bis-gear) | 2026-12-18 | [BisBeard](https://forever.bisbeard.com/guides/survival-hunter-phase-1-bis) |
+| 猎人 | [生存 · Survival](https://www.wowhead.com/forever/guide/classes/hunter/survival/bis-gear) | 2026-12-18 | [BisBeard](https://forever.bisbeard.com/guides/survival-hunter-phase-1-bis) 2026-12-31 |
 | 圣骑士 | [神圣 · Holy](https://www.wowhead.com/forever/guide/classes/paladin/holy/bis-gear) | 2026-12-21 | — |
-| 圣骑士 | [防护 · Protection](https://www.wowhead.com/forever/guide/classes/paladin/protection/bis-gear) | 2026-12-19 | — |
+| 圣骑士 | [防护 · Protection](https://www.wowhead.com/forever/guide/classes/paladin/protection/bis-gear) | 2026-12-19 | [Method](https://www.method.gg/wow-forever/class-guides/protection-paladin/bis-gear-and-stats) 2026-12-19 |
 | 圣骑士 | [惩戒 · Retribution](https://www.wowhead.com/forever/guide/classes/paladin/retribution/bis-gear) | 2026-12-21 | — |
 | 牧师 | [戒律 · Discipline](https://www.wowhead.com/forever/guide/classes/priest/discipline/bis-gear) | 2026-12-20 | [Method](https://www.method.gg/wow-forever/class-guides/discipline-priest/bis-gear-and-stats) |
 | 牧师 | [神圣 · Holy](https://www.wowhead.com/forever/guide/classes/priest/holy/bis-gear) | 2026-12-16 | — |
@@ -47,12 +47,13 @@ Open **Best in Slot** on desktop or type `/fl bis` in game, then pick a class, s
 | 术士 | [痛苦 · Affliction](https://www.wowhead.com/forever/guide/classes/warlock/affliction/bis-gear) | 2026-12-22 | — |
 | 术士 | [恶魔学识 · Demonology](https://www.wowhead.com/forever/guide/classes/warlock/demonology/bis-gear) | 2026-12-22 | — |
 | 术士 | [毁灭 · Destruction](https://www.wowhead.com/forever/guide/classes/warlock/destruction/bis-gear) | 2026-12-22 | — |
-| 战士 | [武器 · Arms](https://www.wowhead.com/forever/guide/classes/warrior/arms/bis-gear) | 2026-12-18 | — |
-| 战士 | [狂怒 · Fury](https://www.wowhead.com/forever/guide/classes/warrior/fury/bis-gear) | 2026-12-16 | — |
-| 战士 | [防护 · Protection](https://www.wowhead.com/forever/guide/classes/warrior/protection/bis-gear) | 2026-12-20 | — |
+| 战士 | [武器 · Arms](https://www.wowhead.com/forever/guide/classes/warrior/arms/bis-gear) | 2026-12-18 | [Method](https://www.method.gg/wow-forever/class-guides/arms-warrior/bis-gear-and-stats) 2026-12-26 |
+| 战士 | [狂怒 · Fury](https://www.wowhead.com/forever/guide/classes/warrior/fury/bis-gear) | 2026-12-16 | [Method](https://www.method.gg/wow-forever/class-guides/fury-warrior/bis-gear-and-stats) 2026-12-26 |
+| 战士 | [防护 · Protection](https://www.wowhead.com/forever/guide/classes/warrior/protection/bis-gear) | 2026-12-20 | [Method](https://www.method.gg/wow-forever/class-guides/protection-warrior/bis-gear-and-stats) 2026-12-26 |
 
 ## Checks and updates
 
 - [Phase 1 recommendations](../src/gear/best.json) store item IDs, original short notes, guide links and revision dates. A zero off-hand represents a two-handed weapon. Check the final item, actual loot, faction and slot separately. [Tier quests and destinations](https://www.method.gg/wow-forever/all-wow-forever-tier-one-raid-sets-sources-and-quests), [dungeon set upgrades](https://www.wowhead.com/forever/guide/tier-05-dungeon-set-2-quest-locations-rewards) and [currency rewards](https://www.method.gg/wow-forever/tarnished-undermine-reals-in-wow-forever-how-to-farm-them-and-all-items) supplement the class guides.
 - Live changes checked against the [Chinese hotfixes](https://wow.blizzard.cn/news/24315281/index.html) and [Blizzard forum updates](https://us.forums.blizzard.com/en/wow/t/2403040). The Cache of the Wardens depends on participation. Shared quest credit does not supply a per-player equipment drop rate. Keep [1.60.2 PTR changes](https://us.forums.blizzard.com/en/wow/c/in-development/wow-forever-patch-1602-ptr/355) separate until live.
+- [Source dates](../scripts/gear-sources.json) hold the last date seen on each guide page and the readable guides a list was compared with. `npm run data:check` names the lists that are older than their page or than a class hotfix, oldest first, with the slots to compare. Wowhead does not allow scripts, so a person opens those pages. A slot changes only when a readable guide supports the item and the client has it for that slot and class. Two readable guides that agree outweigh the older page. A difference below half a percent in a simulation is no reason to change.
 - Run `node addon-catalog.mjs --write` after changing a list or route, then `npm test`, `npm run test:addon` and `npm run test:addon:layout`. [Data checks](../tests/best.test.mjs) validate both factions, slots, item details and acquisition routes. The addon embeds estimates under the same terms as the [loot data](LOOT.md). No web request is needed to display the recommendations.

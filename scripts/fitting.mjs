@@ -12,7 +12,7 @@ const range = (value, end) => Number.isInteger(value) && value >= 0 && value < e
 
 // Per surface: counts, eight signed 16-bit components per vertex, then
 // local triangle indices. No named chunks or trailing bytes are accepted.
-function readSurfaces(data, parts) {
+export function readSurfaces(data, parts) {
   let offset = 0
   while (offset < data.length) {
     const count = data.readUInt16LE(offset), indices = data.readUInt16LE(offset + 2)
@@ -22,6 +22,18 @@ function readSurfaces(data, parts) {
     parts.push(data.subarray(offset, end))
     offset = end
   }
+}
+
+// Chromium can append a redundant sRGB monitor profile to a canvas.
+// Keep the art checks strict and never publish local ICC metadata.
+export function withoutProfile(data) {
+  if (data.toString('ascii', 12, 16) !== 'VP8X' || !(data[20] & 32)) return data
+  assert.equal(data.toString('ascii', 30, 34), 'ICCP')
+  const length = data.readUInt32LE(34)
+  const clean = Buffer.concat([data.subarray(0, 30), data.subarray(38 + length + length % 2)])
+  clean.writeUInt32LE(clean.length - 8, 4)
+  clean[20] &= ~32
+  return clean
 }
 
 function expected(best, displays) {

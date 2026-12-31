@@ -1,48 +1,28 @@
 .analysis-tools {
-  display: flex;
-  gap: 4px;
-  width: fit-content;
   max-width: 100%;
-  padding: 3px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  margin: 0 0 14px;
+  margin-bottom: var(--space-6);
 }
-.analysis-tools button {
-  gap: 7px;
-  min-height: 34px;
-  padding: 0 clamp(5px, 1.8vw, 22px);
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-  font-weight: var(--strong);
-}
-.analysis-tools button:hover {
-  background: var(--wash);
-  color: var(--text);
-}
-.analysis-tools button[aria-pressed='true'] {
-  background: var(--text);
-  color: var(--ground);
-}
-.analysis-tools button[aria-pressed='true'] kbd {
-  border-color: currentColor;
-  color: inherit;
+.analysis-tools > button {
+  padding-inline: var(--space-6);
+  font-size: var(--type-13);
 }
 .analysis-tools kbd {
-  color: var(--muted);
+  padding: 0 var(--space-2);
+  font: var(--type-11) / 16px var(--numeric);
+  color: var(--faint);
   border: 1px solid var(--line);
   border-radius: var(--radius-xs);
-  font: var(--type-12) var(--numeric);
-  padding: 1px 4px;
 }
 @media (max-width: 560px) {
-  .analysis-tools { width: 100% }
-  .analysis-tools :is(kbd, svg) { display: none }
-  .analysis-tools button { flex: 1; font-size: var(--type-13); min-height: 40px }
+  .analysis-tools {
+    display: flex;
+    height: var(--control-lg);
+  }
+  .analysis-tools :is(kbd, svg) {
+    display: none;
+  }
 }
 .is-page {
-  --is-veil: color-mix(in srgb, var(--is-accent) 10%, transparent);
   --is-pad: 19px;
   --is-edge: 1px solid var(--line);
   --is-panel-height: clamp(360px, 49vh, 660px);
@@ -67,7 +47,7 @@
 .is-range,
 .is-time,
 .is-facets,
-.is-facets label,
+.is-rowhead > label,
 .is-summary,
 .is-chart-title,
 .is-chart-title small,
@@ -89,16 +69,11 @@
 }
 .is-modes button {
   flex: 1;
-  height: 49px;
+  height: 41px;
   font-size: var(--type-14);
   color: var(--secondary);
   padding: 0 var(--space-6);
   font-weight: var(--strong);
-}
-.is-modes button[aria-pressed='true'] {
-  box-shadow: inset 0 -2px var(--is-accent);
-  background: linear-gradient(transparent, var(--is-veil));
-  color: var(--is-accent);
 }
 .is-modes button:hover,
 .is-textbutton:hover,
@@ -106,7 +81,7 @@
 .is-time button:hover,
 .is-swap:hover,
 .is-list-meta button:not([aria-disabled='true']):hover {
-  color: var(--is-accent);
+  color: var(--text);
 }
 .is-page button svg {
   width: 16px;
@@ -130,7 +105,7 @@
 .is-searchbox:focus-within,
 .is-time:focus-within,
 .is-unit select:focus {
-  border-color: var(--is-accent);
+  border-color: var(--accent);
 }
 .is-searchbox {
   min-width: 215px;
@@ -237,25 +212,24 @@
   min-height: 24px;
 }
 .is-facets {
-  gap: var(--space-3);
   padding: var(--space-6) var(--is-pad);
-  flex-wrap: wrap;
 }
-.is-facets button,
-.is-group button,
+/* The phases stand behind the kinds, not in a row of their own. */
+.is-facets > .fl-strip {
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--line);
+}
 .is-chips button {
   font-size: var(--type-12);
   color: var(--secondary);
   border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-5);
 }
-.is-facets button,
 .is-chips button {
   background: var(--wash);
 }
 .is-facets .is-lock {
-  box-shadow: inset 0 0 0 1px var(--is-accent);
-  color: var(--is-accent);
+  height: auto;
+  min-height: var(--control-md);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -263,18 +237,11 @@
   width: 12px;
   height: 12px;
 }
-.is-facets button[aria-pressed='true'],
-.is-group button[aria-pressed='true'],
-.is-sub .is-selected {
-  background: var(--is-veil);
-  color: var(--is-accent);
-}
-.is-facets button:hover,
-.is-group button:hover,
 .is-chips button:hover {
   background: var(--veil);
 }
-.is-facets label {
+/* Whose damage a pet's is counts for the rows below, so the choice stands above them. */
+.is-rowhead > label {
   min-height: 24px;
   margin-left: auto;
   gap: var(--space-3);
@@ -283,9 +250,8 @@
   color: var(--secondary);
   white-space: nowrap;
 }
-.is-facets input {
+.is-rowhead input {
   margin: 0;
-  accent-color: var(--is-accent);
 }
 .is-summary {
   border-top: var(--is-edge);
@@ -344,7 +310,7 @@
   cursor: crosshair;
   user-select: none;
   touch-action: none;
-  margin-top: var(--space-2);
+  margin: var(--space-2) 0;
   background: repeating-linear-gradient(
     to bottom,
     var(--wash) 0 1px,
@@ -361,23 +327,6 @@
   width: 100%;
   height: 100%;
   color: var(--is-accent);
-}
-.is-ticks {
-  position: relative;
-  height: 18px;
-  margin-top: var(--space-2);
-}
-.is-ticks span {
-  position: absolute;
-  transform: translateX(-50%);
-  font-size: var(--type-11);
-  color: var(--muted);
-}
-.is-ticks span:first-child {
-  transform: none;
-}
-.is-ticks span:last-child {
-  transform: translateX(-100%);
 }
 .is-selection,
 .is-datum {
@@ -447,18 +396,15 @@
 .is-rowhead h2 {
   font-size: var(--type-14);
 }
-.is-rowhead > .is-textbutton {
+.is-rowhead > .is-more {
   margin-left: auto;
+  font-size: var(--type-12);
 }
 .is-group {
   margin-left: auto;
-  gap: var(--space-1);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1);
-  background: var(--surface);
 }
-.is-group button {
-  padding: var(--space-2) var(--space-5);
+.is-rowhead > label + .is-group {
+  margin-left: var(--space-3);
 }
 .is-scroll,
 .is-events {
@@ -504,10 +450,6 @@
 .is-event:hover {
   background: var(--wash);
 }
-.is-data[aria-pressed='true'] {
-  box-shadow: inset 2px 0 var(--is-accent);
-  background: color-mix(in srgb, var(--is-accent) 6%, transparent);
-}
 .is-data:active:not(:disabled),
 .is-event:active:not(:disabled) {
   transform: none;
@@ -534,6 +476,9 @@
 .is-rowname > small {
   font-size: var(--type-11);
 }
+.is-rowname > .fl-recorder {
+  justify-self: start;
+}
 .is-rowname > i {
   grid-column: 1/3;
   height: 4px;
@@ -549,9 +494,6 @@
 }
 .is-data > svg {
   color: var(--muted);
-}
-.is-data[aria-pressed='true'] > svg {
-  color: var(--is-accent);
 }
 .is-caption,
 .is-sub,
@@ -580,8 +522,11 @@
   gap: var(--space-4) var(--space-6);
 }
 .is-sub button {
-  min-height: 24px;
   font-size: var(--type-12);
+}
+/* The number is what it says, so it keeps the colour of the metric. */
+.is-sub button:not(.fl-link, .fl-filter) {
+  min-height: 24px;
   gap: var(--space-2);
   color: var(--is-accent);
 }
@@ -606,9 +551,6 @@
   overflow-wrap: anywhere;
   text-align: left;
   padding: var(--space-1) var(--space-3);
-}
-.is-chips .is-unit-on {
-  box-shadow: inset 0 0 0 1px currentColor;
 }
 .is-list-meta {
   color: var(--muted);
@@ -663,9 +605,11 @@
   flex-shrink: 0;
   color: var(--muted);
 }
-.is-event:hover > svg,
+.is-event:hover > svg {
+  color: var(--accent);
+}
 .is-event:hover time {
-  color: var(--is-accent);
+  color: var(--text);
 }
 .is-pair {
   gap: var(--space-3);
@@ -684,9 +628,6 @@
 .is-empty > svg {
   width: 24px;
   height: 24px;
-}
-.is-empty .is-textbutton {
-  color: var(--is-accent);
 }
 @container report (max-width: 1150px) {
   .is-page {
@@ -794,13 +735,10 @@
   .is-chart-title small {
     display: none;
   }
-  .is-facets button {
-    padding: var(--space-2) var(--space-4);
-  }
   .is-unit select {
     max-width: none;
   }
-  .is-facets label {
+  .is-rowhead > label {
     font-size: var(--type-11);
   }
   .is-range {
@@ -861,11 +799,6 @@
     gap: var(--space-3);
   }
 }
-html[data-theme='light'] .app .is-modes button[aria-pressed='true'] {
-  font-weight: var(--strong);
-  color: var(--is-accent);
-  background: color-mix(in srgb, var(--is-accent) 7%, var(--panel));
-}
 
 @container report (min-width: 991px) and (max-width: 1120px) {
   :lang(en) .is-modes button svg { display: none }
@@ -880,7 +813,7 @@ html[data-theme='light'] .app .is-modes button[aria-pressed='true'] {
     flex-wrap: wrap;
     padding-block: 8px;
   }
-  .is-group {
+  .is-rowhead > label ~ .is-group {
     flex-basis: 100%;
     margin-left: 0;
   }
@@ -889,4 +822,47 @@ html[data-theme='light'] .app .is-modes button[aria-pressed='true'] {
     min-height: 32px;
   }
   .is-rowhead > strong { min-width: 0 }
+}
+/* A notebook shows 690 pixels of a page. Below the filters and the chart there is room for four
+   rows then, and what the chart says it says at this height as well. */
+@media (max-height: 800px) {
+  .analysis-tools {
+    margin-bottom: var(--space-4);
+  }
+  .is-page {
+    gap: var(--space-4);
+  }
+  .is-modes button {
+    height: 37px;
+  }
+  .is-filterline {
+    padding-top: var(--space-5);
+  }
+  .is-facets {
+    padding-block: var(--space-3);
+  }
+  .is-summary {
+    padding-block: var(--space-3);
+  }
+  /* A pull with many phases does not take a second row away from the table. The line moves
+     sideways instead. */
+  .is-facets:has(.an-phases),
+  .is-facets .an-phases {
+    flex-wrap: nowrap;
+  }
+  .is-kpis {
+    row-gap: var(--space-1);
+  }
+  .is-graph {
+    height: 44px;
+  }
+  .is-rowhead {
+    min-height: 36px;
+  }
+  .is-table-head {
+    height: 28px;
+  }
+  .is-data {
+    height: 40px;
+  }
 }

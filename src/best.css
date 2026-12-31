@@ -16,9 +16,9 @@
   gap: var(--space-6);
 }
 .best-title h1 {
-  font: 700 24px/1.3 var(--heading);
+  font: var(--heavy) 24px/1.3 var(--heading);
 }
-.best-title h1 svg, .best-switch [aria-pressed='true'], .best-rate {
+.best-title h1 svg, .best-rate {
   color: var(--gold);
 }
 .best-title > span, .best-footer, .best-slot, .best-search, .best-rate small {
@@ -72,11 +72,10 @@
   justify-content: flex-start;
   border-radius: var(--radius-md);
   color: var(--secondary);
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .best-classes img { width: 27px; height: 27px; border-radius: var(--radius-md); }
-.best-classes button:hover, .best-switch button:hover, .best-row:hover { background: var(--wash); }
-.best-classes button[aria-pressed='true'] { background: var(--pick); color: var(--text); }
+.best-classes button:hover, .best-row:hover { background: var(--wash); }
 .best-content {
   min-width: 0;
   container-type: inline-size;
@@ -116,9 +115,9 @@
     color-mix(in srgb, var(--art-scrim) 72%, transparent) 28%, transparent 72%);
 }
 .best-hero > div { max-width: 56%; }
-.best-hero small, .best-hero aside b { color: var(--art-gold); font-weight: 650; }
+.best-hero small, .best-hero aside b { color: var(--art-gold); font-weight: var(--strong); }
 .best-hero small { font-size: 13px; }
-.best-hero h2 { font: 700 26px/1.38 var(--heading); padding-block: 2px 4px; }
+.best-hero h2 { font: var(--heavy) 26px/1.38 var(--heading); padding-block: 2px 4px; }
 .best-hero p { max-width: 55ch; font-size: 14px; text-shadow: 0 1px 3px var(--art-scrim); }
 .best-hero aside {
   display: grid;
@@ -136,24 +135,18 @@
 .best-switch { gap: var(--space-5); }
 .best-switch .best-view { margin-left: auto; order: 1; }
 .best-view svg { width: 15px; height: 15px; }
-.best-switch > div {
-  background: var(--surface);
-  border-radius: var(--radius-lg);
-  padding: 3px;
+.best-switch > .fl-switch {
   flex-wrap: wrap;
-  gap: 2px;
+  height: auto;
+  min-height: var(--control-lg);
 }
-.best-switch button, .best-matches button, .lo .lo-best {
+.best-switch button { min-height: calc(var(--control-lg) - 4px); padding-inline: 12px; font-size: 13px; }
+.best-matches button, .lo .lo-best {
   padding: 5px 12px;
   border-radius: var(--radius-md);
   color: var(--secondary);
   font-size: 13.5px;
-  font-weight: 600;
-}
-.best-switch [aria-pressed='true'] {
-  background: var(--panel);
-  color: var(--text);
-  box-shadow: 0 1px 3px var(--veil-strong);
+  font-weight: var(--strong);
 }
 .best-heading, .best-row {
   display: grid;
@@ -192,7 +185,7 @@
   color: var(--muted);
   margin-top: 2px;
 }
-.best-gear b { font-size: 14px; font-weight: 620; }
+.best-gear b { font-size: 14px; font-weight: var(--strong); }
 .best-gear em { color: var(--green); font-style: normal; display: inline-flex; gap: 2px; margin-left: 6px; }
 .best-gear em svg { width: 13px; height: 13px; }
 .best-from {
@@ -212,7 +205,7 @@ button.best-from:hover svg { color: var(--accent); }
 .best-method[data-kind='token'], .best-method[data-kind='quest'] { color: var(--gold); }
 .best-method[data-kind='craft'], .best-method[data-kind='rep'] { color: var(--green); }
 .best-rate, .best-heading span:last-child { text-align: right; }
-.best-rate { font-size: 15px; font-weight: 650; }
+.best-rate { font-size: 15px; font-weight: var(--strong); }
 .best-rate small { display: block; font-size: 11px; }
 .best-footer { font-size: 12px; gap: var(--space-6); padding-top: var(--space-7); }
 .best-footer span { margin-right: auto; }
@@ -285,7 +278,6 @@ button.best-from:hover svg { color: var(--accent); }
 }
 .best-left .best-gear { text-align: right; flex-direction: row-reverse; }
 .best-bank .best-gear:hover { border-color: var(--line); background: var(--surface); }
-.best-bank .best-gear[aria-pressed='true'] { border-color: var(--accent); background: var(--pick); }
 .best-bank i { flex: none; }
 .best-bank b {
   display: -webkit-box;
@@ -322,7 +314,7 @@ button.best-from:hover svg { color: var(--accent); }
 }
 .best-origin { font-size: 12px; color: var(--muted); margin-inline-start: auto; text-align: right; flex: none; }
 .best-left .best-origin { margin-inline: 0 auto; text-align: left; }
-.best-origin strong { display: block; color: var(--gold); font: 600 13px/1.4 var(--numeric); }
+.best-origin strong { display: block; color: var(--gold); font: var(--strong) 13px/1.4 var(--numeric); }
 @container (max-width: 850px) { .best-origin { display: none; } }
 .best-detail {
   display: grid;

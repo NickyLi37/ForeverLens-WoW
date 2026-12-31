@@ -12,8 +12,6 @@ html[data-theme='light']
   :is(
     .is-filterline select,
     .is-searchbox,
-    .pr-tabs,
-    .at-switch,
     .rv-query,
     .fl-auras-top select,
     .transport select,
@@ -38,7 +36,7 @@ html[data-theme='light'] .app .pr-head {
   .lo-who b,
   .co-person b,
   .pr-selector label b,
-  .pr-unit > .pr-character,
+  .pr-unit .pr-character,
   .rv-cards button:first-child b,
   .rv-event > span:nth-child(3) small,
   .rv-evidence button > span:nth-child(3),

@@ -5,6 +5,7 @@ import { posix } from 'node:path'
 import { createHash } from 'node:crypto'
 import { TextDecoder } from 'node:util'
 import assert from 'node:assert/strict'
+import { codeOf, digestOf } from './content-pack.mjs'
 import { portraitFile, readPortraits } from './portraits.mjs'
 import { motionFile } from './motion.mjs'
 import { fittingFile, readFitting } from './fitting.mjs'
@@ -78,10 +79,10 @@ const allow = [
   /^demo\.d\.mts$/,
   /^\.github\/(?:ISSUE_TEMPLATE\/(?:bug_report|guide|loot)|pull_request_template)\.md$/,
   /^\.github\/workflows\/(?:check|provenance)\.yml$/,
-  /^src\/(?:desktop\.d\.ts|[A-Za-z][A-Za-z0-9_-]*\.(?:tsx?|mjs|css)|(?:abilities|consumables|en|spellVariants)\.json|guides\/(?:raids|dungeons|sources)\.json|gear\/(?:items|enchants|talents|loot|lootLocales|lootDetails|odds|worn|talentTips|best|plans|units)\.json)$/,
-  /^src\/locales\/(?:(?:raids-|dungeons-)?(?:deDE|esES|esMX|frFR|koKR|ptBR|ruRU)|zhTW|encounters|spells|guide-esMX|guide-spells-esMX)\.json$/,
-  /^tests\/(?:[A-Za-z][\w-]*(?:\.test)?\.(?:ts|mjs)|addon\/(?:(?:run|preview|measure|probe)\.py|(?:mock|spec(?:-(?:arrival|core|home|mana|reports|spirits|start))?)\.lua))$/,
-  /^scripts\/(?:addon-locales\.mjs|data-check\.mjs|locales\.mjs|loot\.mjs|loot-review\.mjs|loot-sources\.json|odds\.mjs|odds-counts\.(?:mjs|json)|submission\.py|listing\.html|artwork\.mjs|gamedata\.mjs|gear-icons\.json|media\.mjs|preflight\.mjs|python\.mjs|reconcile\.mjs|verify-package\.mjs|release\.py)$/,
+  /^src\/(?:desktop\.d\.ts|[A-Za-z][A-Za-z0-9_-]*\.(?:tsx?|mjs|css)|(?:abilities|consumables|content|dispellable|en|links|spellVariants)\.json|guides\/(?:raids|dungeons|sources|hotfixes|trash)\.json|gear\/(?:items|enchants|talents|loot|lootLocales|lootDetails|odds|worn|talentTips|best|plans|units)\.json)$/,
+  /^src\/locales\/(?:(?:raids-|dungeons-)?(?:deDE|esES|esMX|frFR|koKR|ptBR|ruRU)|zhTW|encounters|spells|trash|guide-esMX|guide-spells-esMX)\.json$/,
+  /^tests\/(?:[A-Za-z][\w-]*(?:\.test)?\.(?:ts|mjs)|addon\/(?:(?:run|preview|measure|probe)\.py|(?:mock|spec(?:-[a-z]+)?)\.lua))$/,
+  /^scripts\/(?:addon-(?:data|locales)\.mjs|content-pack\.mjs|release-key\.mjs|data-check\.mjs|gear-sources\.json|locales\.mjs|loot\.mjs|loot-review\.mjs|loot-sources\.json|odds\.mjs|odds-counts\.(?:mjs|json)|submission\.py|listing\.html|artwork\.mjs|gamedata\.mjs|gear-icons\.json|media\.mjs|preflight\.mjs|python\.mjs|reconcile\.mjs|signing\.mjs|verify-package\.mjs|release\.py)$/,
   /^desktop\/(?:[\w-]+\.(?:ts|cjs|mjs)|installer\.nsh|mark\.svg|emblem\.png)$/,
   /^addon\/ForeverLens\/(?:[A-Z][A-Za-z]*\.lua|ForeverLens\.toc|LICENSE|NOTICE)$/,
   /^addon\/ForeverLens_Journal\/(?:[A-Z][A-Za-z]*\.lua|ForeverLens_Journal\.toc)$/,
@@ -98,7 +99,7 @@ const allow = [
   /^scripts\/motion\.(?:py|mjs)$/,
   fittingFile,
   /^art\/fitting\/index\.json$/,
-  /^scripts\/(?:bake-fitting\.mjs|fitting\.(?:py|mjs))$/,
+  /^scripts\/(?:bake-fitting\.mjs|fitting-add\.mjs|fitting\.(?:py|mjs))$/,
   /^licenses\/(?:ASSETS\.md|THIRD_PARTY\.md|WoWSims-MIT)$/,
   boardFile,
   /^design\/(?:README\.md|[a-z]+(?:-[a-z]+)*\.mjs|boards\/[a-z]\d-[a-z-]+\.mjs)$/,
@@ -144,13 +145,12 @@ if (ask('rev-parse', '--verify', '--quiet', 'HEAD')) {
 const spelledColours = {
   'src/assistant.css': 2,
   'src/auras.css': 2,
-  'src/finder.css': 4,
   'src/home.css': 68,
-  'src/journal.css': 24,
+  'src/journal.css': 23,
   'src/lens.css': 12,
   'src/loadout.css': 8,
   'src/modern.css': 6,
-  'src/strategy.css': 11,
+  'src/strategy.css': 10,
   'src/supplies.css': 4,
   'src/workspace.css': 1,
 }
@@ -370,6 +370,12 @@ assert.equal(pkg.license, 'MIT')
 assert.equal(lock.version, pkg.version)
 assert.equal(lock.packages[''].version, pkg.version)
 assert.ok(files.get('addon/ForeverLens/Core.lua').includes('F.version = "' + pkg.addonVersion + '"'))
+// The two parts name the version they belong to. The addon does not open one of another version.
+for (const part of ['ForeverLens_Journal/Journal.lua', 'ForeverLens_BiS/Best.lua'])
+  assert.ok(
+    files.get('addon/' + part).includes('F.built.' + part.split('/')[0] + ' = "' + pkg.addonVersion + '"'),
+    'Update the version in ' + part,
+  )
 for (const path of ['CHANGELOG.md', 'README.md', 'README.zh-CN.md'])
   assert.ok(files.get(path).includes(pkg.version), 'Update version in ' + path)
 for (const path of ['docs/SUBMISSION.md', 'docs/LISTING.md', 'docs/CHINA.md'])
@@ -387,6 +393,14 @@ assert.match(entry, /\n.*\p{Script=Han}/u)
 // A playtest keeps the links of the last release and says that it is one. What carries a version
 // tag must not. `--release` asks the same before there is a tag.
 if (process.argv.includes('--release') || /^v\d/m.test(ask('tag', '--points-at', 'HEAD'))) {
+  // The number tells the app which guide data are newer, so it must not stand for two different ones.
+  // Later data are measured against the code that this version comes with. Git does not hold what is
+  // generated for the addon, so that comes from the working tree.
+  const { addonData } = await import('./addon-data.mjs')
+  const lua = await addonData()
+  const { digest, code } = JSON.parse(files.get('src/content.json'))
+  if (digest !== digestOf((name) => lua.get(name) ?? files.get(name)) || code !== codeOf(Object.fromEntries(lua)))
+    throw Error('The guide data have changed since they got their number. Run npm run content.')
   // A desktop patch links to the addon and the offline viewer of the release before it.
   const linked = { Setup: [pkg.version], Addon: [pkg.addonVersion] }
   const left = []

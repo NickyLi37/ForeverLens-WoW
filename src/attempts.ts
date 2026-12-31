@@ -1,7 +1,10 @@
-import { atOrBefore, mechanicEvent, roster, summarize } from './analysis.ts'
+import changes from './guides/hotfixes.json' with { type: 'json' }
+import { atOrBefore, mechanicEvent, roster, shortest, summarize } from './analysis.ts'
 import { deathPacket } from './playerStats.ts'
 import { bossHealth, damageTargets } from './summary.ts'
 import { shielder, type Fight, type Sample } from './model.ts'
+
+export { suspectedReset } from './analysis.ts'
 
 export function isAttempt(f: Fight) {
   return f.result !== 'pack' && Number.isFinite(f.duration) && f.duration > 0 && f.events.length > 0
@@ -102,17 +105,7 @@ export function duplicate(a: Fight, b: Fight, ahead?: number) {
   if (!units.size || !b.actors.length) return away === 0
   return b.actors.some((x) => units.has(x.id))
 }
-/** The seconds a failed pull has to last before it is a yardstick for another one. */
-const shortest = 15
 const tooShort = (f: Fight) => f.result !== 'kill' && f.duration < shortest
-// A short failed pull can be real. Leave the original record untouched
-// and keep any positive combat evidence, even a fatality with no damage roll.
-export function suspectedReset(f: Fight) {
-  return f.result === 'wipe' && f.duration >= 0 && f.duration < shortest && f.events.length > 0 &&
-    !f.events.some((e) => e.t >= 0 && e.t <= f.duration && (e.kind === 'death' || e.kind === 'resurrect' ||
-      e.kind === 'interrupt' || e.kind === 'dispel' || e.kind === 'absorb' ||
-      (e.kind === 'damage' && ((e.amount ?? 0) > 0 || e.extra === '即死'))))
-}
 const grade = (f: Fight) => (!isAttempt(f) ? 0 : f.result === 'partial' ? 1 : f.inferred ? 2 : 3)
 /** Whether a is the more complete record of the two. */
 export function preferable(a: Fight, b: Fight) {
@@ -165,6 +158,9 @@ function clockLag(pairs: Pair[]): { lag: number; sure: number } | undefined {
   // A single pair of wipes on the same boss may be two attempts. The same deaths, or a second
   // pair as far apart, say that they are not.
   if (best && support(best) > 1) return { lag: best.lag, sure: 1 }
+  // The game was started again, and one player wrote both logs by one clock. A pull that was cut
+  // off with the first log is not the next one on that boss.
+  if (pairs.some(([a, b]) => a.recorder && a.recorder === b.recorder)) return { lag: 0, sure: 1 }
   if (best && (best.near || (votes.length === 1 && best.cut))) return { lag: best.lag, sure: 0 }
   if (pairs.some(([a, b]) => duplicate(a, b))) return { lag: 0, sure: 0 }
 }
@@ -357,16 +353,7 @@ export function previousAttempt(f: Fight, all: Fight[]) {
 
 /** Official hotfixes that changed what a boss does. `before` is the last day without it. Only
  * changes whose day is documented belong here, see docs/REVIEW.md. */
-const hotfixes: { encounter: number; before: string; text: [string, string] }[] = [
-  {
-    encounter: 3345,
-    before: '2026-12-16',
-    text: [
-      '12 月 17 日热修后恶臭瘴气每 2 秒跳一次，此前是 1.5 秒',
-      'Since the hotfix of 16 December, Reeking Miasma ticks every 2 s instead of every 1.5 s',
-    ],
-  },
-]
+const hotfixes = changes as { encounter: number; before: string; text: [string, string] }[]
 /** What a hotfix changed on this boss between the two pulls. */
 export function hotfixBetween(a: Fight, b: Fight) {
   const days = [a, b].map((f) => f.started.slice(0, 10)).sort()

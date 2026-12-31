@@ -17,6 +17,8 @@ const metrics = {
 const isPlayer = (id) => id.startsWith('Player-')
 // A holy priest lives on as a spirit for fifteen seconds after the killing hit.
 const spiritTime = 15500
+// The game writes the last deaths of a wipe up to three seconds after its end.
+const lateTime = 3000
 // The offset from UTC follows the milliseconds without a space: 8, -5, 5.5.
 const stamp = /^\uFEFF?(\d+)\/(\d+)\/(\d+)\s+(\d+):(\d+):(\d+)\.(\d{3})[\d.+-]*\s+/
 const split = (row) =>
@@ -27,6 +29,8 @@ export function createCounter() {
   const pulls = [], open = new Map(), ended = new Set(), owners = new Map(), specs = new Map()
   // Priests killed in a pull that has ended, whose death is not written yet.
   const spirits = new Map()
+  // Wipes that have ended, until the next pull begins or the group leaves.
+  const wiped = new Set()
   let place = ''
 
   function push(line) {
@@ -52,6 +56,7 @@ export function createCounter() {
       pulls.push(pull)
       open.set(f[1], pull)
       spirits.clear()
+      wiped.clear()
     } else if (type === 'ENCOUNTER_END') {
       const pull = open.get(f[1])
       if (pull) {
@@ -61,12 +66,14 @@ export function createCounter() {
           f[5] === '0' && f[6] === '1' && time - pull.start <= 50 &&
           !pull.rows.length && !pull.deaths.length
         if (f[5] === '1') ended.add(Object.assign(pull, { until: time + 100 }))
+        else if (!pull.empty) wiped.add(pull)
         for (const [id, at] of pull.lethal) if (time - at <= spiritTime) spirits.set(id, { pull, at })
       }
       open.delete(f[1])
     } else if (type === 'COMBAT_LOG_VERSION' || (type === 'ZONE_CHANGE' && f[1] + ' ' + f[3] !== place)) {
       open.clear()
       spirits.clear()
+      wiped.clear()
     }
     if (type === 'ZONE_CHANGE') place = f[1] + ' ' + f[3]
     if (f.length < 9) return
@@ -83,10 +90,16 @@ export function createCounter() {
     const [amount, , over] = f.slice(first, first + 3).map((n) => Number(n) || 0)
 
     const spirit = type === 'UNIT_DIED' || type === 'SPELL_RESURRECT' ? spirits.get(dst) : undefined
-    if (spirit) {
-      spirits.delete(dst)
-      if (type === 'UNIT_DIED' && f[9] !== '1' && time - spirit.at <= spiritTime)
-        spirit.pull.deaths.push({ id: dst, time: spirit.at })
+    if (spirit) spirits.delete(dst)
+    if (type === 'UNIT_DIED' && f[9] !== '1') {
+      const died = (pull, at) => {
+        pull.deaths.push({ id: dst, time: at })
+        pull.fallen.set(dst, time)
+      }
+      if (spirit && time - spirit.at <= spiritTime) died(spirit.pull, spirit.at)
+      else
+        for (const pull of wiped)
+          if (time - pull.end <= lateTime && !pull.fallen.has(dst)) died(pull, pull.end)
     }
     for (const pull of open.values()) count(pull, false)
     for (const pull of ended)

@@ -692,7 +692,8 @@ function M.cancel()
 end
 function M.begin(encounter)
     if active then M.cancel() end
-    if pending then publish(pending);pending=nil end
+    if pending and not pending.quiet then publish(pending) end
+    pending=nil
     if not encounter or not encounter.encounter or not M.available() then return end
     local now=encounter.started
     local p={start=now, encounter=encounter.encounter, name=encounter.name, clock=F.text(call(date,"%H:%M")),
@@ -709,6 +710,10 @@ function M.begin(encounter)
     bags(p,now)
     readBuffs(p,now)
 end
+-- Of two bosses that were pulled at once the record is that of the later one. It began with the first.
+function M.follow(outcome)
+    if active then active.encounter,active.name=outcome.encounter,outcome.name end
+end
 function M.finish(outcome)
     local p=active
     if not p then return end
@@ -720,18 +725,20 @@ function M.finish(outcome)
     -- An empty reset looks like a pull that ended at once. A real
     -- segment, a cast, an item, a power change or a death keeps a short
     -- attempt. Existing gear and pre-pull buffs alone are not activity.
-    if outcome.result=="wipe" and outcome.duration<=F.instant and not outcome.segment
-        and not p.acted and not p.death and #p.uses==0 and #p.changes==0 then
-        return false
+    if outcome.result=="wipe" and not p.acted and not p.death and #p.uses==0 and #p.changes==0 then
+        if outcome.duration<=F.instant and not outcome.segment then return false end
+        -- Over within seconds: it waits until the numbers say whether this was a pull at all.
+        p.quiet=outcome.doubt
     end
     pending=p
 end
 function M.settle()
-    if not pending or active or F.locked() then return end
+    if not pending or active or F.locked() or pending.quiet and pending.outcome.doubt then return end
     -- If a buff remains public after the boss, its visible lifetime
     -- can cover (part of) this pull. Never use a later bag or cast.
     local p=pending
     pending=nil
+    if p.quiet and p.outcome.reset then return end
     readBuffs(p,GetTime())
     publish(p)
     M.prepare()

@@ -120,6 +120,10 @@ test('导入后打开最后一场首领战，跳过小怪和一开就重置的�
   const pack = { ...kill, id: 'pack', result: 'pack' as const, started: '2026-01-04T10:00:00.000' }
   const reset = { ...late, id: 'reset', duration: 1.2, started: '2026-01-04T09:00:00.000' }
   assert.equal(lastBoss([pack, kill, reset, late, first]), late)
+  // Longer than two seconds, and still nobody was hit.
+  const slow = { ...reset, id: 'slow', duration: 8, events: [] }
+  assert.equal(lastBoss([slow, late, first]), late)
+  assert.equal(chooseDefault([slow, late, first]), late)
   assert.equal(lastBoss([first, kill])?.result, 'kill')
   assert.equal(lastBoss([pack, reset]), undefined)
   assert.equal(lastBoss([]), undefined)
@@ -128,8 +132,30 @@ test('按地图、首领或日志区名切换团本外观，小队不套用团�
   assert.equal(raidName(kill), '海加尔峰')
   assert.equal(raidTheme(other), 'deep')
   assert.equal(raidTheme(dungeon), 'neutral')
-  assert.equal(raidTheme({ ...dungeon, zone: '海加尔山' }), 'hyjal')
+  // A record without the number of its map only has the name of the place.
+  assert.equal(raidTheme({ ...dungeon, mapId: 0, zone: '海加尔山' }), 'hyjal')
   assert.equal(raidTheme({ ...dungeon, encounter: 1084 }), 'onyxia')
+})
+test('目录里没有的团本用自己的名字，不因为人数和难度相同归进深穴或海加尔峰', () => {
+  const boss = { ...kill, encounter: 9100, name: '新首领', zone: '新团本', mapId: 3100 }
+  const [ten, twenty] = [{ ...boss, difficulty: 243, size: 10 }, { ...boss, difficulty: 242, size: 20 }]
+  for (const f of [ten, twenty, { ...twenty, result: 'pack' as const, encounter: 0 }, { ...ten, mapId: 0 }])
+    assert.deepEqual([raidTheme(f), raidName(f)], ['neutral', '新团本'])
+  // The map comes before the name of the place: the mountain around the raid is none.
+  assert.deepEqual([raidTheme({ ...ten, mapId: 1, zone: '海加尔山' }), raidName({ ...ten, mapId: 1, zone: '海加尔山' })], ['neutral', '海加尔山'])
+  assert.equal(raidTheme({ ...dungeon, zone: '海加尔山' }), 'neutral')
+  assert.deepEqual([raidTheme({ ...ten, mapId: 3052, zone: '冬泉谷' }), raidName({ ...ten, mapId: 3052, zone: '冬泉谷' })], ['deep', '深穴'])
+  // Only a record that names no place at all is judged by the size.
+  const bare = { mapId: undefined, zone: '未知区域' }
+  assert.deepEqual([ten, twenty].map((f) => raidName({ ...f, ...bare })), ['深穴', '海加尔峰'])
+  // It opens before a dungeon, like every raid, and has no total to be measured against.
+  assert.equal(chooseDefault([{ ...ten, started: '2026-01-01T00:00:00.000' }, dungeon])?.zone, '新团本')
+  assert.deepEqual(groupsFor(ten, [ten, other, kill]), [[ten]])
+  const { raid, rows, wins } = bossDirectory('新团本', [ten, { ...ten, id: 'b', encounter: 9101, name: '第二个', result: 'wipe' }])
+  assert.deepEqual([raid, rows.length, wins], [false, 2, 1])
+  assert.deepEqual(instanceDirectory([ten]).map((z) => [z.zone, z.wins]), [
+    ['深穴', 0], ['海加尔峰', 0], ['奥妮克希亚的巢穴', 0], ['新团本', 1],
+  ])
 })
 test('团队趋势图、分项和全场口径一致，匿名不改变统计，零输出成员仍出现', () => {
   for (const f of [first, kill]) {

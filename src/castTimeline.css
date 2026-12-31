@@ -64,29 +64,6 @@
   width: 15px;
   height: 15px;
 }
-.ct-modes {
-  display: flex;
-  gap: var(--space-1);
-  height: var(--control-md);
-  padding: 2px;
-  background: var(--surface);
-  border-radius: var(--radius-sm);
-  box-shadow: inset 0 0 0 1px var(--hair);
-}
-.ct-modes button {
-  padding: 0 var(--space-5);
-  font-size: var(--type-12);
-  color: var(--muted);
-  border-radius: var(--radius-xs);
-}
-.ct-modes button:hover {
-  color: var(--text);
-}
-.ct-modes button[aria-pressed='true'] {
-  font-weight: var(--strong);
-  color: var(--text);
-  background: var(--raised);
-}
 .ct-rule {
   width: 1px;
   height: 16px;
@@ -213,12 +190,12 @@
 .ct-spell {
   gap: var(--space-4);
 }
-.ct-who > b,
+.ct-who b,
 .ct-spell > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ct-who > b {
+.ct-who b {
   font-weight: var(--strong);
 }
 .ct-who > img {
@@ -737,34 +714,10 @@
   font-weight: var(--strong);
 }
 .ct-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
   margin-left: var(--space-8);
 }
-.ct-chips button {
-  gap: var(--space-3);
-  height: 24px;
-  padding: 0 var(--space-5);
-  font-size: var(--type-12);
-  color: var(--muted);
-  border-radius: var(--radius-sm);
-  box-shadow: inset 0 0 0 1px var(--hair);
-}
-.ct-chips button:hover {
-  color: var(--text);
-}
-.ct-chips button[aria-pressed='true'] {
-  font-weight: var(--strong);
-  color: var(--text);
-  background: var(--veil);
-}
 .ct-chips small {
-  font-weight: 400;
-  color: var(--faint);
-}
-.ct-chips [aria-pressed='true'] small {
-  color: var(--secondary);
+  color: var(--muted);
 }
 .ct-rows {
   overflow: auto;
@@ -815,18 +768,8 @@
 .ct-table tbody tr:hover > * {
   background: var(--wash);
 }
-.ct-table tbody tr[aria-current] > * {
-  background: var(--pick);
-}
-/* The faintest grey is too weak on the colour of the picked row. */
-.ct-table tr[aria-current] :is(.ct-stamp small, .is-faint) {
-  color: var(--muted);
-}
 .ct-table .is-gap {
   pointer-events: none;
-}
-.ct-table tr[aria-current] .ct-icon {
-  color: var(--accent);
 }
 .ct-list .ct-table {
   min-width: 720px;

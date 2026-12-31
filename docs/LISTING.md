@@ -1,6 +1,8 @@
-# ForeverLens 无限战纪 1.6.1 上架文案
+# ForeverLens 无限战纪 1.7.0 上架文案
 
-以下文案对应正式发布包 `ForeverLens-Addon-1.6.1.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
+> 1.7.0 仍是测试版，文案在正式发布后使用。
+
+以下文案对应插件包 `ForeverLens-Addon-1.7.0.zip`。CurseForge 填英文，国内平台直接用简体中文。正文没有 Markdown 星号与反引号，可以直接贴进纯文本输入框。
 
 ## English
 
@@ -35,7 +37,7 @@ Before you pull
 
 In the background
 - Choose automatic logging separately for raids and dungeons. Both default to on. The addon waits five minutes after ordinary exits and skips battlegrounds and arenas. Advanced Combat Logging changes only when you toggle it.
-- Full-page settings (/fl settings) include first raid arrival alerts. Only you see the alert by default. Choose Raid for an automatic raid chat line with the entrant and raid name, or Off to stop monitoring. Hiding names keeps the alert private.
+- Tells the raid who went in first: one line per raid in raid chat, in your name. Choose Just me or Off in the settings (/fl settings). With member names hidden nothing is posted.
 - Remembers the boss pulls of the last three weeks per character: boss, result, length and when people started to die. No player names.
 
 Good to know
@@ -49,12 +51,18 @@ Type /fl demo outside combat to explore with built-in sample data.
 
 ### Changelog
 
-ForeverLens 1.6.1
-- Polished Chinese and Traditional Chinese UI labels, tooltips, and import prompts across Home (/fl home), Wild Spirits (/fl spirits), Introduction, and First in the raid settings (/fl settings).
-- Includes all 1.6.0 additions: the new Home directory and boss-focused Boss fights list (/fl fights, skipping standalone trash pulls), Wild Spirits detonation breakdown and anonymous /fl spirits fixate import, full-page Settings with private-by-default First in the raid alerts, and the brushed-gold deep-sapphire icon with unified navigation symbols.
+ForeverLens 1.7.0
+- First in the raid works in ordinary raids again. One member offline, one in a loading screen or two going in together no longer silence it. It posts one line per raid in raid chat by default, in your name, and tells you so before the first time. Choose Just me or Off in /fl settings.
+- Click a name under Damage, Healing or Taken to see every ability with its share. The addon keeps this with the report of each boss fight, also after a change of instance and during the next pull.
+- The game's own damage meter, the source of every report, is off by default in the client. It is switched on at login. Switch it off in the game's options and it stays off.
+- My pull after a wipe: damage or healing per second with the rank, avoidable damage, when and to what you died, interrupts and dispels.
+- The cause of a wipe has a second step when the first deaths share nothing. Reports open again after bosses that send no end of the fight. A pull that is reset at once shows no card.
+- The window closes by itself when a boss is pulled and comes back as it was. Search fields give the keyboard back.
+- Guides explain each mechanic with a click and cover the dangerous trash of the raids. Loot pages mark pieces from your gear list with a crown.
+- Everything from 1.6 is in: the Home directory, the boss fights list, Wild Spirits and the full-page settings.
 - Update all three addon folders together and keep your WTF settings intact.
 
-Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.6.1.zip, already tagged for patch 1.60.2 (Interface 16002). The ZIP now includes the core ForeverLens folder plus two native LoadOnDemand sub-addons (ForeverLens_Journal for guides & loot, and ForeverLens_BiS for 3D BiS & talents), all enabled by default. They load only when you open their pages. If you never want them, untick them in WoW's AddOns list. Replace your old ForeverLens folder and keep your WTF settings intact.
+Upgrading from 1.0.0? The Store and companion packages are now one unified ForeverLens-Addon-1.7.0.zip, already tagged for patch 1.60.2 (Interface 16002). The ZIP now includes the core ForeverLens folder plus two native LoadOnDemand sub-addons (ForeverLens_Journal for guides & loot, and ForeverLens_BiS for 3D BiS & talents), all enabled by default. They load only when you open their pages. If you never want them, untick them in WoW's AddOns list. Replace your old ForeverLens folder and keep your WTF settings intact.
 
 New since 1.0.0
 - Redesigned UI and reports: cleaner sidebar navigation, lead-with-what-mattered overview, compact single-table view for 5-man groups, missed key interrupt flags, detailed pre-death hit/heal bars, and fight results that survive /reload.
@@ -124,7 +132,7 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 平时自动运行
 - 团本和五人本可分别选择是否自动记录，默认都开。普通出本后保留 5 分钟。战场、竞技场不自动记录，不会误关玩家或其他插件开的日志。
 - 按角色保存最近三周的首领战：首领、胜负、时长、开始减员的时间，不存任何角色姓名。
-- 整页设置（/fl settings）：团本首位进本通报每个角色默认「仅自己」，切换「团队」后会自动向团队频道发送进本者和团本名，选「关闭」停止监测；开启隐藏成员名时仅本地提示。
+- 谁先进团本，自动用你的名字在团队频道发一条，每个团本只发一次。在整页设置（/fl settings）里可以改成「仅自己」或「关闭」，隐藏成员名时不发。
 
 其他特性
 - 首领战记录和图鉴自动匹配 3D 头像；在攻略或掉落页点首领头像可放大旋转、缩放查看（右键复位），喜欢静态图标可在设置里切回 2D。
@@ -137,12 +145,18 @@ ForeverLens 无限战纪是专为《魔兽世界：无限》（1.60.1）打造�
 
 ### 版本更新
 
-无限战纪 1.6.1
-- 全面润色 1.6.0 新增界面的简繁中文文案与提示语：涵盖首页、荒野之灵（/fl spirits）、使用介绍及整页设置（/fl settings）中的团本首位进本通报，术语更统一、引导更自然。
-- 完整包含 1.6.0 全部核心升级：全新副本首页（/fl home）与聚焦五人本/团本的「首领战记录」（/fl fights，跳过独立小怪刷屏）、海加尔峰荒野之王「荒野之灵」引爆承伤与 /fl spirits 凝视明细导入（默认匿名）、默认「仅自己」的团本首位进本通报，以及深蓝宝石底拉丝金环新图标与统一导航图形。
-- 升级时请退出游戏并将 ForeverLens、ForeverLens_Journal、ForeverLens_BiS 三个插件目录一并更新，保留 WTF 中的个人设置。
+无限战纪 1.7.0
+- 谁最先进团本又能通报了：有人离线、有人在读图或两个人一起进，都不会再漏报。默认自动在团队频道发一条，用你的名字，每个团本只发一次，第一次之前会先告诉你。在 /fl settings 里可以改成「仅自己」或「关闭」。
+- 在伤害、治疗、承伤里点名字，就能看每个技能的数值和占比。打完就存进战报，换副本或接着开怪也不会丢。
+- 登录时自动开启游戏自带的伤害统计。战报的数字来自它，客户端默认关着它。你在游戏选项里关掉，插件就不再开。
+- 团灭后多了「我这一场」：秒伤或秒疗和名次、吃到的可躲避伤害、什么时候死于什么、打断和驱散。
+- 最先倒下的人没有共同死因时，再往前找一步。客户端不报告结束的首领，脱战后也能看战报。误拉后马上重置的不再弹卡。
+- 首领开战时窗口自动收起，再打开还是原来那一页。搜索框不再占着键盘。
+- 攻略里点一下机制就能看说明，团本的危险小怪也写了打法。掉落页用皇冠标出你配装单里的部位。
+- 1.6 新增的首页、首领战记录、荒野之灵和整页设置都在。
+- 更新时请一起替换 ForeverLens、ForeverLens_Journal、ForeverLens_BiS 三个目录，保留 WTF 里的个人设置。
 
-从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.6.1.zip，并提前标注兼容下个补丁 1.60.2（16002）。压缩包现包含主插件 ForeverLens 及两个 WoW 原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal（首领攻略与掉落图鉴）、ForeverLens_BiS（3D BiS 试穿与推荐天赋），默认全部启用；两个子插件打开对应页面时才加载，用不到就在插件列表取消勾选。退游戏后解压覆盖原 ForeverLens 文件夹即可，WTF 设置完全保留。
+从 1.0.0 升级的朋友注意：原独立版与配套版已合并为同一个 ForeverLens-Addon-1.7.0.zip，并提前标注兼容下个补丁 1.60.2（16002）。压缩包现包含主插件 ForeverLens 及两个 WoW 原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal（首领攻略与掉落图鉴）、ForeverLens_BiS（3D BiS 试穿与推荐天赋），默认全部启用；两个子插件打开对应页面时才加载，用不到就在插件列表取消勾选。退游戏后解压覆盖原 ForeverLens 文件夹即可，WTF 设置完全保留。
 
 相比 1.0.0 的核心升级
 - 全新战报与界面：重做侧栏与概览页，未击杀时先看减员经过，五人本自动合并为单表；新增关键读条漏断标示、阵亡前每击血条变化，首领胜负跨 /reload 保留，且队友退组后不再丢名字。
@@ -197,7 +211,7 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 - 戰後速覽卡：首領戰結束後在畫面右側顯示結果與最先陣亡的人；未擊殺時會留著，直到關閉或下一次開怪。
 - 首領戰紀錄（/fl fights）：依首領整理每次嘗試，可依副本類型或未擊殺篩選；獨立的小怪戰鬥會略過，首領戰中的召喚物和小怪仍可在敵人明細查看。
 - 荒野之靈（/fl spirits）：在荒野之王戰報可直接檢視引爆傷害；在桌面版或離線網頁複製荒野之靈明細，脫離戰鬥後輸入 /fl spirits 貼上，即可逐次查看最後凝視的目標和實際受傷的成員，預設不含姓名。
-- 整頁設定（/fl settings）：可調整首位進入團隊副本的通知；預設僅自己可見，選擇團隊時會自動在團隊頻道發出成員和副本名稱，也可關閉，隱藏姓名時只在本機提示。
+- 誰先進團本，自動用你的名字在團隊頻道發一條，每個團本只發一次。在整頁設定（/fl settings）裡可以改成「僅自己」或「關閉」，隱藏成員名時不發。
 - 我的回藍（/fl mana）：每場首領戰中自己的藥水、符文、套裝觸發與增益。用戶端允許讀取法力時，還能看曲線、最低法力與法力回升總計。
 - 敵人明細（/fl enemies）：在「團隊 → 敵人」與「敵人 → 團隊」間切換，看清誰轉火了首領或小怪、哪隻怪在打人與對應技能；同名攻擊者合併顯示，想查單隻怪物的雙向資料可從桌面版複製，脫戰後敲 /fl enemies import 貼上。
 - 團隊匯入（/fl mana team）：貼上桌面版或離線網頁的單場回藍統計，在遊戲裡比較全隊的有效回藍與溢出。小地圖按鈕可用 /fl icon on 恢復。
@@ -217,13 +231,13 @@ ForeverLens 無限戰紀 - 戰鬥紀錄複盤工具
 
 Standalone addon for WoW Forever 1.60.1 (Interface 16001 and 16002). Extract the ZIP into _forever_\Interface\AddOns\. It contains the core ForeverLens folder plus two native LoadOnDemand sub-addons (ForeverLens_Journal for guides/loot and ForeverLens_BiS for BiS/talents), all enabled by default with readable Lua, TGA textures, LICENSE, and NOTICE.
 
-Outside combat, try /fl home, /fl demo, /fl settings, /fl spirits, /fl guide 3349, /fl loot, /fl bis or /fl talents. A click on Send shares one short, nameless guide or report tip. Copy only selects text. First raid arrival is private by default on each character. Only the Raid setting enables an automatic raid chat line with the member's name and destination. Off stops checking the roster. Ties and existing occupants are skipped. Imported fixates are kept in memory only.
+Outside combat, try /fl home, /fl demo, /fl settings, /fl spirits, /fl guide 3349, /fl loot, /fl bis or /fl talents. A click on Send shares one short, nameless guide or report tip. Copy only selects text. By default the addon posts one automatic line per raid in raid chat: the member who entered first and the name of the raid. It says so in the local chat window before the first time. Just me keeps the line local, Off stops checking the roster, and with hidden member names nothing is posted. Clients with the addon use addon messages without a name to settle who posts. Imported fixates are kept in memory only.
 
-No required dependencies (LibStub, LibDataBroker-1.1, and LibDBIcon-1.0 are optional). No binaries. The introduction, the settings and the /fl logs note lead to two addresses for the player to copy, the project's release page and, on Chinese clients, its forum thread (Links.lua); the addon opens nothing. WoW writes the combat log itself—the addon only toggles it on/off and only changes Advanced Combat Logging when clicked by the user. SavedVariables store settings and recent boss pulls with no player names. Guide and ability tips are sent only when the player clicks Send. The optional arrival notice stays private when member names are hidden. Drop chances are estimated from public loot records credited in NOTICE. AI tools assisted with parts of the code, translations, icon draft, and extended background art. Blizzard game assets and trademarks belong to their respective owners.
+No required dependencies (LibStub, LibDataBroker-1.1, and LibDBIcon-1.0 are optional). No binaries. The introduction, the settings and the /fl logs note lead to two addresses for the player to copy, the project's release page and, on Chinese clients, its forum thread (Links.lua); the addon opens nothing. WoW writes the combat log itself—the addon only toggles it on/off and only changes Advanced Combat Logging when clicked by the user. SavedVariables store settings, recent boss pulls and which raids the group has entered, with no player names. Guide and ability tips are sent only when the player clicks Send. The optional arrival notice stays private when member names are hidden. Drop chances are estimated from public loot records credited in NOTICE. AI tools assisted with parts of the code, translations, icon draft, and extended background art. Blizzard game assets and trademarks belong to their respective owners.
 
 ### 中文审核备注
 
-适配《魔兽世界：无限》1.60.1（Interface 16001、16002）的独立插件，解压后包含主插件 ForeverLens 与两个原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal、ForeverLens_BiS（默认全部启用，可按需在插件列表单独禁用），内含可读 Lua 源码、TGA 贴图及许可文件。脱战后输入 /fl home 看首页，/fl demo 看示例战报，/fl settings 看整页设置，/fl spirits 看荒野之灵导入，/fl guide 3349 看攻略，/fl loot 看掉落与掉率，/fl bis 与 /fl talents 看配装与天赋，/fl logs 看日志位置。无必装前置库，不含可执行文件。使用介绍、设置页和 /fl logs 里有两个可复制的网址：项目的 GitHub 发布页和 NGA 主帖（在 Links.lua，仅中文客户端显示 NGA），插件不会打开网页。战斗日志由客户端自行写入，插件只负责开关，高级战斗日志仅在玩家手动点击时切换；SavedVariables 只存个人设置和首领战结果，不含角色名。掉落几率基于公开拾取记录估算，出处见 NOTICE。部分代码、翻译、图标初稿和背景延展使用了 AI 辅助，游戏素材与商标归各自权利人所有。简明攻略和针对技能的处理建议仅在点击发送时发出一条队伍消息，不带成员姓名，点复制只选中文字不发言。团本首位进本通报每个角色默认「仅自己」；仅当玩家在设置中选择「团队」且未开启隐藏成员名时，插件才会自动发送一条进本者姓名和团本名，选「关闭」停止监测。荒野之灵导入明细仅在当前会话内存中保留。
+适配《魔兽世界：无限》1.60.1（Interface 16001、16002）的独立插件，解压后包含主插件 ForeverLens 与两个原生按需加载（LoadOnDemand）子插件 ForeverLens_Journal、ForeverLens_BiS（默认全部启用，可按需在插件列表单独禁用），内含可读 Lua 源码、TGA 贴图及许可文件。脱战后输入 /fl home 看首页，/fl demo 看示例战报，/fl settings 看整页设置，/fl spirits 看荒野之灵导入，/fl guide 3349 看攻略，/fl loot 看掉落与掉率，/fl bis 与 /fl talents 看配装与天赋，/fl logs 看日志位置。谁最先进团本时，插件默认自动往团队频道发一条（进本者和团本名，每个团本一次，第一次之前先在本地说明），设置里可以改成仅自己或关闭，隐藏成员名时不发。无必装前置库，不含可执行文件。使用介绍、设置页和 /fl logs 里有两个可复制的网址：项目的 GitHub 发布页和 NGA 主帖（在 Links.lua，仅中文客户端显示 NGA），插件不会打开网页。战斗日志由客户端自行写入，插件只负责开关，高级战斗日志仅在玩家手动点击时切换；SavedVariables 只存个人设置、首领战结果和这个团队进过哪些团本，不含角色名。掉落几率基于公开拾取记录估算，出处见 NOTICE。部分代码、翻译、图标初稿和背景延展使用了 AI 辅助，游戏素材与商标归各自权利人所有。简明攻略和针对技能的处理建议仅在点击发送时发出一条队伍消息，不带成员姓名，点复制只选中文字不发言。几个人都装了插件时，插件之间用不含名字的插件消息商量由谁来发。荒野之灵导入明细仅在当前会话内存中保留。
 
 ### 问题反馈模板
 

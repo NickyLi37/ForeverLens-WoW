@@ -1,35 +1,35 @@
 # ForeverLens 无限战纪 国内插件平台投稿指南
 
-对应正式版本 `1.6.1`（整理日期：2026-12-29）。公开入口已核实，作者后台实际菜单与审核权限以登录后的页面为准。
+**1.7.0 仍是测试版**。以下步骤在正式发布后使用，届时先核对版本号和文件名。
+
+整理日期：2026-12-31。公开入口已核实，作者后台实际菜单与审核权限以登录后的页面为准。
 
 | 平台 | 现状 | 下一步 |
 | --- | --- | --- |
-| 新手盒子 | [创作者中心](https://www.wclbox.com/creator)支持作者自传，[魔兽插件库](https://www.wclbox.com/games/1?version=9)已有「无限」分类 | 完成作者认证后建条目并传包 |
+| 新手盒子 | 已上架：[ForeverLens 无限战纪](https://www.wclbox.com/games/1/PluginItem/48755?version=9)（2026-12-31 查看，1.6.1，可一键安装） | 每次发版后[传新版](#新手盒子) |
 | 黑盒工坊（小黑盒） | [官网](https://workshop.xiaoheihe.cn/)支持无限服插件管理 | 在客户端查作者入口及是否有同名条目 |
 | 网易 DD | [魔兽插件库](https://dd.163.com/wow/plugin)可筛选「无限服 → 用户发布」 | 在客户端确认新作者发布入口 |
 
 ## 提交材料速查
 
 - **名称与简介**：名称填「ForeverLens 无限战纪 - 战斗日志复盘工具」，简介可直接从[上架文案](LISTING.md)复制。
-- **版本与分类**：选「魔兽世界 → 无限」，分类建议选「副本&团队」或「职业战斗」。版本号填 `1.6.1`，目标客户端为无限服 1.60.1（Interface 16001、16002），与 [ForeverLens.toc](../addon/ForeverLens/ForeverLens.toc) 和[更新记录](../CHANGELOG.md)一致。
-- **上传文件**：只传[上架工作单](SUBMISSION.md)里的 `ForeverLens-Addon-1.6.1.zip`，解压后直接得到 `ForeverLens/` 及按需加载子插件 `ForeverLens_Journal/`、`ForeverLens_BiS/`。别把桌面安装包、离线网页或整个作者资料包传上去。
+- **版本与分类**：选「魔兽世界 → 无限」，分类建议选「副本&团队」或「职业战斗」。版本号填 `1.7.0`，目标客户端为无限服 1.60.1（Interface 16001、16002），与 [ForeverLens.toc](../addon/ForeverLens/ForeverLens.toc) 和[更新记录](../CHANGELOG.md)一致。
+- **上传文件**：只传[上架工作单](SUBMISSION.md)里的 `ForeverLens-Addon-1.7.0.zip`，解压后直接得到 `ForeverLens/` 及按需加载子插件 `ForeverLens_Journal/`、`ForeverLens_BiS/`。别把桌面安装包、离线网页或整个作者资料包传上去。
 - **预览图**：打开 `Start.html` 切换平台和语言挑图，也可直接选 `Preview-*.png`。如平台要求游戏实拍图，进游戏敲 `/fl demo` 和 `/fl guide 3349` 截就行（命令见[使用指南](ADDON.md)）。
 - **审核时可以说明的事实**：免费，原创代码按 [MIT](../LICENSE) 开源，没有广告和付费内容。插件不联网，不给玩家打分，不做招募筛选，不公布个人排名以外的评价。日志只写在玩家自己的电脑上，导出的文件默认不含姓名。设置页有两个可复制的网址（NGA 主帖和 GitHub 发布页），插件不会打开网页。
 - **上传前自己先读**：[国服插件公告](https://wow.blizzard.cn/news/20260924/43790_1314928.html)和[无限团本治理总则](https://wow.blizzard.cn/news/20261208/43836_1322233.html)。是否允许以官方解释为准，本项目不替官方下结论。
-- **游戏内与桌面端的边界**：游戏内展示客户端统计和玩家手动导入的明细。点击发送的战斗建议不带姓名。首位进团本默认仅自己可见，只有选「团队」且未隐藏成员名时，才会自动向团队频道发送进本者姓名和副本名。按人统计失误、跨场累计和手工判定只在桌面端，默认不含姓名。两边都没有分数、等级或及格线。改动界面时保持这条边界。
+- **游戏内与桌面端的边界**：游戏内展示客户端统计和玩家手动导入的明细。点击发送的战斗建议不带姓名。自动发到频道的只有一种：谁最先进团本，默认发到团队频道，内容是进本者姓名和副本名，可以改成仅自己或关闭，隐藏成员名时不发。按人统计失误、跨场累计和手工判定只在桌面端，默认不含姓名。两边都没有分数、等级或及格线。改动界面时保持这条边界。
 
 ## 新手盒子
 
-官方[创作者指南](https://icn20h1p5kg6.feishu.cn/wiki/Xd1SwSGKuix8FTkiHT7cVAlfnNh?from=from_copylink#AHhkdrnlOoVfVvx7ZLkcgCJUnGb)里有专门的「魔兽世界发布流程」。
+条目已经有了，更新从第 3 步开始。官方[创作者指南](https://icn20h1p5kg6.feishu.cn/wiki/Xd1SwSGKuix8FTkiHT7cVAlfnNh?from=from_copylink#AHhkdrnlOoVfVvx7ZLkcgCJUnGb)里有专门的「魔兽世界发布流程」。
 
 1. 先看[创作者协议](https://www.wclbox.com/creator-agreement)，登录[创作者中心](https://www.wclbox.com/creator)，按[认证说明](https://icn20h1p5kg6.feishu.cn/wiki/Xd1SwSGKuix8FTkiHT7cVAlfnNh?from=from_copylink#NTP7d935AoJlLlxkPnQctZatnNc)点头像完成「作者认证」。
 2. 参考[发布插件示例](https://icn20h1p5kg6.feishu.cn/wiki/Xd1SwSGKuix8FTkiHT7cVAlfnNh?from=from_copylink#D8TJd4VyOohJ3cx1BTXcqxJvnKb)，在客户端「魔兽世界 → 插件库」点「发布」建作品页。要是看不到发布按钮，去[联系与反馈](https://www.wclbox.com/contact)申请开通上传权限。
-3. 参考[上传新版示例](https://icn20h1p5kg6.feishu.cn/wiki/Xd1SwSGKuix8FTkiHT7cVAlfnNh?from=from_copylink#N09FdNUEloKBbrx3X3BcTQOhnbg)，进「我发布的 → 对应作品 → … → 发布新版」，填 `1.6.1`、选无限服 1.60.1 并上传 `ForeverLens-Addon-1.6.1.zip`。
+3. 参考[上传新版示例](https://icn20h1p5kg6.feishu.cn/wiki/Xd1SwSGKuix8FTkiHT7cVAlfnNh?from=from_copylink#N09FdNUEloKBbrx3X3BcTQOhnbg)，进「我发布的 → 对应作品 → … → 发布新版」，填 `1.7.0`、选无限服 1.60.1 并上传 `ForeverLens-Addon-1.7.0.zip`。
 4. 过审后在[无限插件库](https://www.wclbox.com/games/1?version=9)搜一下名称，从客户端装一遍确认目录和版本号都对。
 
 后续更新也可用官方 [CLI 工具](https://www.npmjs.com/package/%40newbeebox/newbeebox-creator-center-cli?activeTab=readme)（`ncc wow addons init --id <项目ID>`、`ncc wow addons push --dry-run`），注意别把令牌提交进仓库。
-
-> 你好，我是「ForeverLens 无限战纪」插件的作者，打算在新手盒子发布一款免费开源的魔兽世界无限服单体插件。请问怎么开通插件上传权限？另外「发布新版」里如果还没列无限 1.60.1 该选哪一项，图标和安装包有什么规格要求？插件设置里有两个可复制的网址（NGA 主帖和 GitHub 发布页），不会自动打开网页，这样可以上架吗？谢谢！
 
 ## 小黑盒与黑盒工坊
 
@@ -53,9 +53,10 @@
 
 插件和桌面端都把国内玩家指到[主帖](https://bbs.nga.cn/read.php?tid=48155549)，文字里写的是「获取渠道」一节。NGA 的帖子没有可以定位到段落的链接，所以：
 
-1. 首楼保留名为「获取渠道」的小节，放在更新记录前面，让人一打开就能看到。
+1. 首楼保留名为「获取渠道」的小节，放在更新记录前面，让人一打开就能看到。网盘里放两个文件：安装包和 `ForeverLens-windows-x64.json`。连不上 GitHub 的人在桌面端点「选择已下载的安装包」时，两个都要用到。
 2. 发布新版后先更新首楼的版本号、下载链接和校验值，再改其他平台。
-3. 帖子换地址时，改 `addon/ForeverLens/Links.lua` 和 `scripts/preflight.mjs`、`scripts/submission.py` 里的同一条，重新打包。
+3. 帖子换地址时，改 `src/links.json`、`addon/ForeverLens/Links.lua`、`scripts/preflight.mjs` 和 `scripts/submission.py` 里的同一条，重新打包。新手盒子和 CurseForge 的地址只在 `src/links.json`。
+4. 桌面端「设置 → 关于」的「NGA 回帖」也打开这个帖子，玩家会把诊断信息贴在回帖里。
 
 ## 上架后自检
 

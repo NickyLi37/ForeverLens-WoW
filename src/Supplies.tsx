@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useState, useRef, type CSSProperti
 import { memberMatches } from './playerNames.ts'
 import {
   ArrowLeft,
-  ArrowUpRight,
   Check,
   ChevronRight,
   CircleHelp,
@@ -27,6 +26,7 @@ import { AbilityIcon } from './Ability.tsx'
 import { clock, exportRoster, nameColor, type Roster } from './analysis.ts'
 import { KeepNames, useForgetName, useKeepNames } from './KeepNames.tsx'
 import { language, t } from './locale.ts'
+import { Named } from './Person.tsx'
 import { ResourceSwitch } from './ResourceSwitch.tsx'
 import { classIcon } from './art.ts'
 import type { Fight, Actor } from './model.ts'
@@ -96,7 +96,9 @@ function Member({ actor, r }: { actor: Actor; r: Roster }) {
   return (
     <span className="su-name" style={{ color: nameColor(actor) }}>
       {src ? <img src={src} alt="" /> : <UsersRound />}
-      <b data-raw="1">{r.name(actor.id)}</b>
+      <Named r={r} id={actor.id}>
+        <b data-raw="1">{r.name(actor.id)}</b>
+      </Named>
     </span>
   )
 }
@@ -181,9 +183,9 @@ function BuffList({ row, auras }: { row: MemberSupplies; auras: Props['auras'] }
     <div className="su-buffs">
       <div className="su-title">
         <b>{en ? 'Buffs' : '增益明细'}</b>
-        <button onClick={() => auras(row.actor.id)}>
+        <button className="fl-link" onClick={() => auras(row.actor.id)}>
           {en ? 'All auras' : '全部增减益'}
-          <ArrowUpRight />
+          <ChevronRight />
         </button>
       </div>
       {!row.actor.opening && (
@@ -307,6 +309,12 @@ export function Supplies({ f, r, initial, hidden = false, open, back, find, seek
   const flaskRoster = openingRoster(data, 'flask')
   const flasks = flaskRoster.filter(openingFlask)
   const estimates = flasks.filter((m) => inferred(openingFlask(m)!)).length
+  // How sure the log is about a flask. The filter of the members says how many there are of each.
+  const sure: Partial<Record<keyof typeof filters, number>> = {
+    confirmed: flasks.length - estimates,
+    inferred: estimates,
+    unknownFlask: data.length - flaskRoster.length,
+  }
   const q = text.trim().toLowerCase()
   const nameMatches = (row: MemberSupplies) => memberMatches(r.name(row.actor.id), q)
   const uses = (row: MemberSupplies, category?: UseGroup) =>
@@ -404,6 +412,17 @@ export function Supplies({ f, r, initial, hidden = false, open, back, find, seek
           </b>
         </p>
         {counts && <CopyCounts text={counts} en={en} />}
+        <label className="su-check">
+          <input
+            type="checkbox"
+            checked={includePre}
+            onChange={(e) => {
+              toggle(e.target.checked)
+              showUse(undefined)
+            }}
+          />
+          {en ? 'Include pre-pull casts' : '含战前施放'}
+        </label>
         <div className="resource-export">
           <KeepNames {...names} en={en} />
           <button
@@ -452,9 +471,11 @@ export function Supplies({ f, r, initial, hidden = false, open, back, find, seek
             : openingCount(eligible, k)
           const total = eligible.length
           const label = observed ? (en ? 'Raid buffs seen' : '团辅记录') : supplyKinds[k][+en]
+          const guessed = k === 'flask' ? estimates : 0
           return (
             <button
               key={k}
+              className="fl-pick"
               onClick={() => toggleGap(k)}
               aria-pressed={only === k}
               title={
@@ -468,64 +489,24 @@ export function Supplies({ f, r, initial, hidden = false, open, back, find, seek
               }
               disabled={!total}
             >
-              <span>{label}</span>
+              <span>
+                {label}
+                {guessed > 0 && (
+                  <small title={filters.inferred[+en]}>≈ {guessed}</small>
+                )}
+              </span>
               <b>
                 {total ? n : '—'} <small>/ {total}</small>
               </b>
               <i>
-                <i style={{ width: total ? (n / total) * 100 + '%' : '0%' }} />
+                <i style={{ width: total ? ((n - guessed) / total) * 100 + '%' : '0%' }} />
+                {guessed > 0 && <i className="is-guess" style={{ width: (guessed / total) * 100 + '%' }} />}
               </i>
             </button>
           )
         })}
       </div>
-      {flaskRoster.length ? (
-        <div className="su-evidence" role="group" aria-label={en ? 'Flask evidence' : '合剂依据'}>
-          <b>
-            <FlaskConical />
-            {en ? 'Flask at pull' : '开场合剂'}
-          </b>
-          {(['confirmed', 'inferred'] as const).map((k) => {
-            const count = k === 'confirmed' ? flasks.length - estimates : estimates
-            return (
-              <button
-                key={k}
-                disabled={!count}
-                onClick={() => {
-                  clearFilters()
-                  filterBy(filter === k ? 'any' : k)
-                }}
-                aria-pressed={filter === k}
-              >
-                {k === 'confirmed' ? (en ? 'Snapshot' : '快照确认') : en ? '≈ Inferred' : '≈ 推定'}
-                <strong>{count}</strong>
-              </button>
-            )
-          })}
-          <button
-            disabled={flaskRoster.length === flasks.length}
-            onClick={() => toggleGap('flask')}
-            aria-pressed={only === 'flask'}
-            title={en ? 'Snapshot present, flask unobserved' : '有开战快照，未见合剂依据'}
-          >
-            {en ? 'Unobserved' : '未见记录'}
-            <strong>{flaskRoster.length - flasks.length}</strong>
-          </button>
-          {data.length > flaskRoster.length && (
-            <button
-              onClick={() => {
-                clearFilters()
-                filterBy(filter === 'unknownFlask' ? 'any' : 'unknownFlask')
-              }}
-              aria-pressed={filter === 'unknownFlask'}
-              title={en ? 'No snapshot or prior flask evidence' : '缺少开战快照和此前合剂依据'}
-            >
-              {en ? 'Unknown' : '未知'}
-              <strong>{data.length - flaskRoster.length}</strong>
-            </button>
-          )}
-        </div>
-      ) : (
+      {!flaskRoster.length && (
         <p className="su-help">
           {en
             ? 'No pull snapshots found. Trash pulls and older saved reports may lack this data—reimport the raw log to check.'
@@ -543,10 +524,40 @@ export function Supplies({ f, r, initial, hidden = false, open, back, find, seek
               choose('')
               showUse(undefined)
             }}
-            placeholder={en ? 'Member, item, buff or #ID' : '搜成员、物品、增益或 #技能ID'}
+            placeholder={en ? 'Member, item or #ID' : '成员、物品或 #编号'}
             aria-label={en ? 'Search supplies' : '搜索消耗品'}
           />
         </label>
+        <div className="su-chips fl-filter" role="group" aria-label={en ? 'Item type' : '按用途筛选'}>
+          <button
+            aria-pressed={!group}
+            onClick={() => {
+              setGroup(undefined)
+              showUse(undefined)
+            }}
+          >
+            {en ? 'All' : '全部'} <b>{evidence.length}</b>
+          </button>
+          {groupList.map((k) => {
+            const Icon = groupIcon[k],
+              n = evidence.filter((u) => useGroup(u.kind) === k).length
+            return (
+              <button
+                key={k}
+                className={'su-' + k}
+                aria-pressed={group === k}
+                disabled={!n && group !== k}
+                onClick={() => {
+                  setGroup(group === k ? undefined : k)
+                  showUse(undefined)
+                }}
+              >
+                <Icon />
+                {groupNames[k][+en]} <b>{n}</b>
+              </button>
+            )
+          })}
+        </div>
         <label className="su-filter">
           <ListFilter />
           <select
@@ -560,22 +571,12 @@ export function Supplies({ f, r, initial, hidden = false, open, back, find, seek
             aria-label={en ? 'Filter members' : '成员筛选'}
           >
             {(Object.keys(filters) as (keyof typeof filters)[]).map((k) => (
-              <option key={k} value={k}>
+              <option key={k} value={k} disabled={sure[k] === 0}>
                 {filters[k][+en]}
+                {sure[k] !== undefined && ' · ' + sure[k]}
               </option>
             ))}
           </select>
-        </label>
-        <label className="su-check">
-          <input
-            type="checkbox"
-            checked={includePre}
-            onChange={(e) => {
-              toggle(e.target.checked)
-              showUse(undefined)
-            }}
-          />
-          {en ? 'Include pre-pull casts' : '含战前施放'}
         </label>
         {(only || filter !== 'any' || q || group || !includePre) && (
           <button onClick={reset} className="su-reset">
@@ -591,36 +592,6 @@ export function Supplies({ f, r, initial, hidden = false, open, back, find, seek
                   : '重置'}
           </button>
         )}
-      </div>
-      <div className="su-chips" role="group" aria-label={en ? 'Item type' : '按用途筛选'}>
-        <button
-          aria-pressed={!group}
-          onClick={() => {
-            setGroup(undefined)
-            showUse(undefined)
-          }}
-        >
-          {en ? 'All records' : '全部记录'} <b>{evidence.length}</b>
-        </button>
-        {groupList.map((k) => {
-          const Icon = groupIcon[k],
-            n = evidence.filter((u) => useGroup(u.kind) === k).length
-          return (
-            <button
-              key={k}
-              className={'su-' + k}
-              aria-pressed={group === k}
-              disabled={!n && group !== k}
-              onClick={() => {
-                setGroup(group === k ? undefined : k)
-                showUse(undefined)
-              }}
-            >
-              <Icon />
-              {groupNames[k][+en]} <b>{n}</b>
-            </button>
-          )
-        })}
       </div>
       <div className="su-grid">
         <section className="su-list">
@@ -658,7 +629,8 @@ export function Supplies({ f, r, initial, hidden = false, open, back, find, seek
               <div
                 key={row.actor.id}
                 data-selected={visible === row}
-                className="su-row su-person"
+                className="su-row su-person fl-row"
+                data-on={visible === row || undefined}
                 onClick={() => change(visible === row ? '' : row.actor.id)}
               >
                 <button className="su-choose" aria-pressed={visible === row}>
@@ -686,7 +658,7 @@ export function Supplies({ f, r, initial, hidden = false, open, back, find, seek
           {!rows.length && (
             <div className="su-none">
               {en ? 'No matching members' : '没有符合条件的成员'}{' '}
-              <button onClick={reset}>{en ? 'Reset' : '重置筛选'}</button>
+              <button className="fl-link" onClick={reset}>{en ? 'Reset' : '重置筛选'}</button>
             </div>
           )}
         </section>
@@ -701,7 +673,7 @@ export function Supplies({ f, r, initial, hidden = false, open, back, find, seek
               </b>
             )}
             {visible && (
-              <button onClick={() => change('')}>
+              <button className="fl-link" onClick={() => change('')}>
                 <ArrowLeft />
                 {en ? 'Team' : '回到全团'}
               </button>
@@ -747,8 +719,8 @@ export function Supplies({ f, r, initial, hidden = false, open, back, find, seek
                 <li
                   key={index}
                   ref={u === targetUse ? targeted : null}
-                  data-active={u === targetUse}
-                  className={'su-' + useGroup(u.kind)}
+                  data-on={u === targetUse || undefined}
+                  className={'fl-row su-' + useGroup(u.kind)}
                 >
                   <time title={timeLabel(u.t, true)}>
                     {timeLabel(u.t)}

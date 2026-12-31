@@ -654,6 +654,36 @@ raidSession(5,60,9)
 F.refresh(true);F.select(1);F.open("Overview")
 assert(F.current.result==nil and v.which=="kill" and k.shown)
 
+-- CASE The line under the healers always stands for several, because a row is no taller than that line
+setup()
+Zone,InstanceID="raid",2981
+local name=F.encounters[3341].name
+local id=0
+-- "own" says whether the player's own lines stand above the healers of a wipe. Returns how many are listed.
+local function healers(count,own,kill)
+    id=id+1
+    start(name);advance(300);session(id,name,300,20)
+    for _,metric in pairs(Data[id]) do for _,src in ipairs(metric.combatSources) do src.isLocalPlayer=own and src.name=="Test14" end end
+    local list=Data[id][2].combatSources
+    for i=#list,count+1,-1 do list[i]=nil end
+    finish(name,kill and 1 or 0);advance(12)
+    F.open("Overview")
+    local v=F.sections.Overview.frame
+    local l,shown=v.layouts[v.which],0
+    assert(v.which==(kill and "kill" or "wipe") and #F.current.stats.HealingDone.rows==count)
+    for _,b in ipairs(l.healing.rows) do if b.shown then shown=shown+1 end end
+    local told=v.which.." with "..count.." healers: "..shown
+    assert(l.healing.more.shown==(shown<count) and shown~=count-1,told)
+    -- Whatever stands below them keeps its place on the page.
+    local last=kill and l.enemies.head or l.tallies[2]
+    assert(last.y+last.h<=(kill and l or l.cols).h and l.avoid.rows[2].shown,told)
+    return shown
+end
+for count=1,20 do
+    healers(count,true);healers(count,false);healers(count,true,true)
+end
+assert(healers(4,true)==4 and healers(5,true)==3 and healers(9,false)==9 and healers(10,false)==8)
+
 -- CASE The answer to a hit goes to the group as that sentence alone, waits, and can be copied when it did not go out
 setup()
 local sent,answer={},nil

@@ -24,6 +24,11 @@ export type Query = {
   mode?: string
   free?: string
 }
+/** How many conditions of a query stand under 「更多条件」. A start and an end are one time range,
+ *  and a kind that has a button of its own is in sight anyway. */
+export const moreConditions = (q: Query, buttons: Record<string, string>) =>
+  [q.who, q.src, q.dst, q.spell, q.mode, q.amount, q.from || q.to !== undefined].filter(Boolean).length +
+  +!!(q.kind && !buttons[q.kind])
 const manaCache = new WeakMap<Fight, LogEvent[]>()
 export function manaAsEvents(f: Fight): LogEvent[] {
   const cached = manaCache.get(f)

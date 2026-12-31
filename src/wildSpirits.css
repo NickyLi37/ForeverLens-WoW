@@ -16,7 +16,8 @@
 }
 .ws-desk * { box-sizing: border-box }
 .ws-desk svg { width: 15px; height: 15px; flex: none }
-.ws-desk button {
+/* In :where, so that the rules for single buttons below still win. */
+.ws-desk button:where(:not(.fl-filter > button)) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -34,7 +35,7 @@
   cursor: pointer;
 }
 .ws-desk button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
-.ws-desk button:enabled:hover { background: var(--wash); color: var(--text) }
+.ws-desk button:where(:not(.fl-filter > button)):enabled:hover { background: var(--wash); color: var(--text) }
 .ws-desk button:disabled { cursor: default; opacity: 1 }
 .ws-desk .ws-summary {
   padding: 13px 18px;
@@ -65,12 +66,8 @@
 .ws-body { padding: 0 18px 13px }
 .ws-body p, .ws-none, .ws-unknown, .ws-expand small { color: var(--muted) }
 .ws-body p { margin: 4px 0 12px; font-size: var(--type-12) }
-.ws-attempts { flex-wrap: wrap; gap: 4px; margin-bottom: 9px; color: var(--muted) }
-.ws-attempts button { padding: 3px 7px; font-size: var(--type-12) }
+.ws-attempts { margin-bottom: 9px; color: var(--muted) }
 .ws-tools { justify-content: space-between; flex-wrap: wrap; margin: 12px 0 }
-.ws-tools > div { background: var(--ground); border-radius: var(--radius-md); padding: 3px; flex-wrap: wrap; gap: 2px }
-.ws-tools button { padding: 4px 10px }
-.ws-desk button[aria-pressed='true'] { color: var(--accent); background: var(--accent-soft); font-weight: var(--strong) }
 .ws-tools label { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 0 9px; color: var(--muted) }
 .ws-tools input[type='search'] {
   width: 190px;
@@ -150,5 +147,4 @@
   .ws-row .ws-expand > small { display: none }
   .ws-row .ws-expand > span:nth-last-child(2) { grid-column: 2 }
   .ws-damage { text-align: left }
-  .ws-tools button { padding: 4px; font-size: var(--type-12) }
 }

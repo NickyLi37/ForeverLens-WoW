@@ -137,13 +137,17 @@ local function read(s, locked, ready)
     end
     if F.hint then
         local title = T("读不到伤害统计","Damage meter unavailable")
-        return "gold", "alert", title, F.hint ~= title and F.hint or nil
+        return "gold", "alert", title, F.unread(s, title)
     end
     if s then
         local other = s == F.unlinked and (s.preview or s.candidate)
         if not other and (s.dirty or F.pending) then return "plain", "refresh", T("正在读取统计…","Reading the meter…") end
         return "plain", "help", T("这一场没有统计","No numbers for this fight"),
-            other and F.previewNote(other) or T("没有匹配到这一场的统计。","No meter segment matches this fight.")
+            other and F.previewNote(other) or F.unread(s)
+    end
+    -- A page that promises reports is not ready while the source of their numbers is off.
+    if F.meterOn() == false then
+        return "gold", "alert", T("伤害统计未开启","Damage meter is off"), T("战报的数字来自它。","Every report takes its numbers from it.")
     end
     local here = T("脱战后可在这里查看首领战报。","Boss reports appear here after combat.")
     if logging and ready and not F.advanced() then
@@ -228,7 +232,7 @@ local function recall(visit)
     if visit.kills > 0 and stuck then
         return string.format(T("上次%s：击杀 %d，%s %d 次未击杀","Last visit%s: %d killed, wipes on %s: %d"), when, visit.kills, stuck.name, stuck.wipes)
     elseif stuck then return string.format(T("上次%s：%s %d 次未击杀","Last visit%s: no kills, wipes on %s: %d"), when, stuck.name, stuck.wipes) end
-    return string.format(T("上次%s：击杀 %d","Last visit%s: %d killed"), when, visit.kills)
+    return visit.kills > 0 and string.format(T("上次%s：击杀 %d","Last visit%s: %d killed"), when, visit.kills) or nil
 end
 
 -- The way to the desktop app, and what goes with the log it reads.
@@ -273,7 +277,9 @@ function start.create(parent)
     v.rule = K.line(hero, 1, 0, K.width-2, false, "hair", "ARTWORK")
     v.lead = K.text(hero, edge, 0, 60, line, T("状态","Status"), 12, "faint")
     v.checks = {
-        check(hero, F.text(_G.DAMAGE_METER_LABEL) or T("伤害统计","Damage meter"), T("刷新统计","Refresh"), F.head.reload),
+        check(hero, F.text(_G.DAMAGE_METER_LABEL) or T("伤害统计","Damage meter"), T("刷新统计","Refresh"), function()
+            if F.meterOn() == false then F.setMeter(true) else F.head.reload() end
+        end),
         check(hero, T("副本自动记录","Auto logging"), T("开启","Turn on"), record),
         check(hero, T("高级战斗日志","Advanced combat logging"), T("开启","Turn on"), function() F.setAdvanced(true) end, true),
     }
@@ -299,8 +305,10 @@ local function status(v, tall, ready)
     -- Nothing is missing while a log runs, whoever started it.
     local off = not F.hasAuto() or inside and not F.autoFor(kind)
     local fix = logging == false and (paused or off) and (choices() and T("设置","Settings") or T("开启","Turn on")) or nil
+    local dark = F.meterOn() == false
     local widths = {
-        F.hint and paintCheck(meter, "warn", meter.title:GetText(), T("不可用","Unavailable"), T("刷新统计","Refresh"))
+        dark and paintCheck(meter, "warn", meter.title:GetText(), T("未开启","Off"), T("开启","Turn on"))
+            or F.hint and paintCheck(meter, "warn", meter.title:GetText(), T("不可用","Unavailable"), T("刷新统计","Refresh"))
             or paintCheck(meter, "on", meter.title:GetText(), T("已开启","On")),
         paintCheck(auto, how, title, F.logLabel(), fix),
         ready and paintCheck(advanced, "on", advanced.title:GetText(), T("已开启","On"))

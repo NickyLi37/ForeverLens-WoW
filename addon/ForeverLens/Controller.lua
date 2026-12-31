@@ -10,6 +10,44 @@ local function init()
     F.minimap()
 end
 
+-- For /fl lab: how the last boss ended, when the client switched its restrictions, and the pulls that
+-- were lost because the player left first. Nothing of it is saved.
+local last, ends, held, lost, moved = {}, {}, {}, {n=0, late=0, on=0}, nil
+local function ended(id, how, at)
+    if not id then return end
+    last, ends[id] = {id=id, how=how, at=at or GetTime()}, how
+end
+do
+    local L = F.lab.L
+    local words = {event=L("收到结束事件","its end was reported"), none=L("没有结束事件","no end was reported"), left=L("没打完就离开了副本","left before its end")}
+    local function tone(how) return how == "event" and "green" or how and "gold" or "muted" end
+    F.lab.add(300, L("上一场首领","Last boss"), function()
+        return last.id and "#" .. last.id .. " · " .. words[last.how] or L("还没有打过","none so far"), tone(last.how)
+    end)
+    local function since(kind)
+        local off, over = held[kind], last.at
+        if F.restricted(kind) then
+            if F.encounter then return L("首领战进行中","boss fight under way"), "muted" end
+            return over and string.format(L("还开着，战斗结束后 %d 秒","still on %d s after the fight"), GetTime()-over) or L("开着","on"), "gold"
+        end
+        if not off or not over or off < over-2 then return L("没有记录","nothing noted"), "muted" end
+        local left = moved and math.abs(off-moved) < 5
+        return string.format(L("战斗结束后 %.1f 秒解除","lifted %.1f s after the fight"), math.max(0, off-over)) .. (left and L("，离开副本时",", on leaving the instance") or ""),
+            left and "gold" or "green"
+    end
+    F.lab.add(310, L("首领战限制","Encounter restriction"), function() return since("Encounter") end)
+    F.lab.add(311, L("首领战后的聊天限制","Chat restriction after it"), function() return since("Chat") end)
+    F.lab.add(320, L("没打完就离开副本","Left before the end"), function()
+        if lost.n+lost.on == 0 then return L("没有发生过","never so far"), "muted" end
+        return string.format(L("丢了 %d 场，其中 %d 场后来收到结束事件 · 仍算进行中 %d 场","lost %d, end reported later for %d · still under way %d"), lost.n, lost.late, lost.on), "gold"
+    end)
+    F.lab.add(330, L("斯坦索姆 #3760 · 黑石塔 #3761","Stratholme #3760 · Spire #3761"), function()
+        local a, b = ends[3760], ends[3761]
+        local function say(how) return how and words[how] or L("没打过","not fought") end
+        return say(a) .. " · " .. say(b), tone(a or b)
+    end)
+end
+
 -- Meter rows may be late relative to ENCOUNTER_END. Allow delayed rows,
 -- but do not poll continuously, read during lockdown, or cross into a new pull.
 local scheduledAt, scheduledEpoch = -1, -1
@@ -21,10 +59,13 @@ local function afterCombat()
     scheduledAt, scheduledEpoch = now, token
     local function reread()
         if token ~= epoch or not ready or F.locked() then return end
+        F.meterFight(false)
+        F.watchMeter()
         if F.iconPending then F.minimap() end
         F.preload()
         F.syncLog(false,true)
         F.refresh(true, true)
+        F.readOn()
         F.readListed()
     end
     C_Timer.After(.45,reread)
@@ -36,7 +77,11 @@ local function afterCombat()
     local function settle()
         if token~=epoch or not ready or F.inCombat then return end
         -- No end was announced, and the client says that the fight is over.
-        if F.encounter and F.underway()==false then F.encounter=nil; F.personalMana.cancel() end
+        local e = F.encounter
+        if e and not e.silent and F.underway()==false then
+            F.closeEncounter(e.rested or now)
+            ended(e.encounter, "none", e.rested or now)
+        end
         if F.encounter then return end
         if F.locked() then
             if retries<3 then
@@ -67,6 +112,40 @@ local function afterCombat()
     end
     C_Timer.After(10,retry)
     C_Timer.After(24,retry)
+end
+-- Some bosses never report their end, and the client then holds its encounter restriction until the
+-- instance is left. For us a fight is over once the whole group has been out of combat for ten
+-- seconds. From then on until the next boss F.calm says that the restriction is a leftover, and
+-- trash locks the pages only as long as it is fought. What the client still hides stays unread.
+local calm, looks = 10, 0
+local function lookout()
+    looks = looks+1
+    local token, quiet, turns = looks, nil, 0
+    local function look()
+        if token ~= looks then return end
+        if not F.encounter and (F.calm or not F.locked()) then return end
+        local fighting, alive, total = F.group()
+        local e, now = F.encounter, GetTime()
+        if fighting then
+            quiet = nil
+            if e then e.fought, e.rested = true, nil end
+        -- A boss can be under way for some seconds before anybody is in combat.
+        elseif not e or e.fought then
+            quiet = quiet or F.fought and now-F.fought < 2 and F.fought or now
+            if e then e.rested = quiet end
+            if F.judge(quiet, alive, total) or now-quiet >= calm then
+                F.calm = true
+                if F.encounter then F.closeEncounter(quiet) end
+                ended(e and e.encounter, "none", quiet)
+                F.draw()
+                afterCombat()
+                return
+            end
+        end
+        turns = turns+1
+        C_Timer.After((quiet or turns < 20) and 2.5 or 5, look)
+    end
+    C_Timer.After(1, look)
 end
 local function changed()
     if debounce or F.inCombat or F.encounter then return end
@@ -116,14 +195,22 @@ events:SetScript("OnEvent",function(_, event, ...)
         F.inCombat = (F.call(InCombatLockdown) or F.call(UnitAffectingCombat,"player")) and 0 or nil
         -- After a reload, what others begin from here on is not this player's fight either.
         if not F.inCombat then F.fought = F.fought or GetTime() end
-        if F.encounter and not F.underway() then F.encounter = nil; F.personalMana.cancel() end
+        moved = GetTime()
+        if F.encounter and F.underway() then lost.on = lost.on+1
+        elseif F.encounter then
+            lost.n, lost.id = lost.n+1, F.encounter.encounter
+            ended(lost.id, "left")
+            F.dropEncounter()
+        end
         F.personalMana.prepare()
         F.adoptLog(F.plain(fresh)==true, F.plain(reloading)==true)
         arrive()
-        F.arrival.watch()
+        F.arrival.enter()
         F.markSegments()
-        if not F.locked() then F.refresh(false,true) end
+        if not F.locked() then F.refresh(false,true) elseif not F.inCombat then lookout() end
         afterCombat()
+        -- Should the client never say that its settings are loaded.
+        C_Timer.After(20, function() F.watchMeter(true) end)
     elseif event == "PLAYER_CAMPING" or event == "PLAYER_QUITING" then
         -- The countdown in an instance. Only a logout has one, a reload does not.
         F.leaving = true
@@ -131,7 +218,7 @@ events:SetScript("OnEvent",function(_, event, ...)
         F.leaving = nil
     elseif event == "PLAYER_LOGOUT" then
         F.personalMana.cancel()
-        F.arrival.clear()
+        F.arrival.save()
         F.remember()
         F.endLog()
     elseif event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then
@@ -141,22 +228,33 @@ events:SetScript("OnEvent",function(_, event, ...)
         arrive()
         F.arrival.watch()
         afterCombat()
-    elseif event == "GROUP_ROSTER_UPDATE" then
-        F.arrival.watch()
+    elseif event == "PLAYER_LEAVING_WORLD" then
+        F.arrival.leave()
+    elseif event == "GROUP_ROSTER_UPDATE" or event == "RAID_ROSTER_UPDATE" or event == "UNIT_CONNECTION" then
+        F.arrival.watch(event)
+    elseif event == "GROUP_JOINED" then
+        F.arrival.join(...)
     elseif event == "GROUP_LEFT" then
-        F.arrival.clear()
+        F.arrival.clear(...)
     elseif event == "CHAT_MSG_RAID" or event == "CHAT_MSG_RAID_LEADER" then
         F.arrival.hear(...)
+    elseif event == "CHAT_MSG_ADDON" then
+        F.arrival.word(...)
+    elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
+        F.share.blocked(...)
     elseif event == "PLAYER_REGEN_DISABLED" then
-        epoch = epoch + 1
+        epoch, looks = epoch+1, looks+1
+        if F.encounter then F.encounter.fought, F.encounter.rested = true, nil end
+        F.setAside()
         if F.unlinked then
             if F.unlinked.preview then F.unlinked.preview.expired=true end
             F.unlinked.retry,F.unlinked.candidate,F.unlinked.preview=nil,nil,nil
         end
         -- A claimed result waits for the end of this fight. A guess would go stale.
         if F.pending and not F.pending.segment then F.pending=nil end
-        F.arrival.pause()
+        F.meterFight(true)
         F.inCombat = GetTime()
+        F.kit.release()
         F.draw()
     elseif event == "PLAYER_REGEN_ENABLED" then
         F.inCombat, F.fought = nil, GetTime()
@@ -165,20 +263,36 @@ events:SetScript("OnEvent",function(_, event, ...)
         F.checkInstance()
         if F.iconPending then F.minimap() end
         afterCombat()
+        lookout()
     elseif event == "ENCOUNTER_START" then
-        epoch = epoch + 1
+        local before = F.encounter
+        epoch, F.calm = epoch+1, nil
         F.startEncounter(...)
+        if not F.inCombat then lookout() end
+        F.kit.release()
+        if F.encounter and F.encounter ~= before then F.fold(F.encounter) end
         F.draw()
     elseif event == "ENCOUNTER_END" then
+        local id = F.number((...))
+        if id and id == lost.id then lost.late, lost.id = lost.late+1, nil else ended(id, "event") end
         F.endEncounter(...)
         afterCombat()
     elseif event == "DAMAGE_METER_RESET" then
         F.resetSessions()
         F.draw()
         afterCombat()
+    elseif event == "VARIABLES_LOADED" then
+        C_Timer.After(1, function() F.watchMeter(true) end)
+    elseif event == "CVAR_UPDATE" then
+        if F.plain((...)) == "damageMeterEnabled" then F.watchMeter() end
     elseif event == "CHAT_LOGGING_CHANGED" then
         F.logSwitched()
     elseif event == "ADDON_RESTRICTION_STATE_CHANGED" then
+        local kind, state = ...
+        local types = Enum and Enum.AddOnRestrictionType or {}
+        for _, name in ipairs({"Encounter", "Chat"}) do
+            if F.number(kind) == types[name] then held[name] = F.number(state) == 0 and GetTime() or nil end
+        end
         -- Do not query restrictions in the event callback itself.
         C_Timer.After(.15,function()
             if not F.locked() then
@@ -197,8 +311,10 @@ for _, name in ipairs({
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "ENCOUNTER_START","ENCOUNTER_END",
     "DAMAGE_METER_COMBAT_SESSION_UPDATED", "DAMAGE_METER_CURRENT_SESSION_UPDATED",
     "DAMAGE_METER_RESET", "ADDON_RESTRICTION_STATE_CHANGED",
-    "GROUP_ROSTER_UPDATE", "GROUP_LEFT", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",
+    "PLAYER_LEAVING_WORLD", "GROUP_ROSTER_UPDATE", "RAID_ROSTER_UPDATE", "UNIT_CONNECTION", "GROUP_JOINED", "GROUP_LEFT",
+    "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_ADDON", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN",
     "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED", "CHAT_LOGGING_CHANGED",
+    "VARIABLES_LOADED", "CVAR_UPDATE",
 }) do
     pcall(events.RegisterEvent,events,name)
 end
@@ -273,7 +389,7 @@ local commands = {
         F.syncLog(false,false,true)
         if not F.locked() then F.refresh() end
         F.say("v" .. F.version .. " · " .. F.logScope() .. " · " .. F.logLabel() .. " · " .. F.iconStatus() .. " · " ..
-            (F.locked() and T("脱战后更新","Updates after combat") or F.hint or
+            (F.locked() and T("脱战后更新","Updates after combat") or F.unread() or
                 string.format(T("%d 个分段","Segments: %d"), #F.history-(F.unlinked and 1 or 0))))
         if not F.locked() and F.unlinked and not F.hint then
             local s=F.unlinked.candidate or F.unlinked.preview

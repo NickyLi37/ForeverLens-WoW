@@ -62,7 +62,7 @@ F.openFight = open
 local function unsaved(item)
     local boss, snap = F.bossFor(item), fresh(item)
     local r = snap and F.pulls.facts(snap) or {}
-    r.result, r.length, r.at, r.name = item.result, item.duration, item.id and F.seen[item.id] or nil, F.fightName(item)
+    r.result, r.inferred, r.length, r.at, r.name = item.result, item.inferred, item.duration, item.id and F.seen[item.id] or nil, F.fightName(item)
     r.encounter = boss and boss.encounter or item.encounter
     r.map, r.kind = item.map, item.kind
     return r
@@ -349,6 +349,8 @@ local function paintFight(v, b, a, last)
     K.say(b.cells[2], r.at or "—", "muted")
     b.check:SetShown(r.result == "kill")
     local mark = r.result == "kill" and 16 or 0
+    -- The column is narrow and the check beside it says the rest.
+    if r.inferred then result = T("推定","Inferred") end
     K.put(b.cells[3], b, at[3]-12+mark, 0, at[4]-at[3]-2-mark, line-1)
     K.say(b.cells[3], result, tone)
     K.say(b.cells[4], F.time(r.length), "secondary")
@@ -414,13 +416,17 @@ local function verdict(v, a)
     local told = F.recall(r)
     v.when:SetText(named(a) .. (r.at or ""))
     v.toll:SetText(told and r.deaths > (r.group or 1) and string.format(T("共阵亡 %d 次","%d deaths in total"), r.deaths) or "")
-    v.told:Set(told and K.sentence(nil, told) or {{{T("没有读到这一场的阵亡。","The deaths of this fight were not read."), "muted"}}})
-    local advice, height = told and told.advice, 60
+    -- A cause that comes from all deaths before half of the group was down has a line of its own.
+    local groups, long = told and K.sentence(nil, told), told and told.long
+    v.cause:Set({long and table.remove(groups) or {}})
+    if long then for _, group in ipairs(groups) do group.drop = nil end end
+    v.told:Set(groups or {{{T("没有读到这一场的阵亡。","The deaths of this fight were not read."), "muted"}}})
+    local advice, height = told and told.advice, long and 82 or 60
     v.advice:SetShown(advice ~= nil)
     if advice then
         local lines = K.fit(v.advice, K.clauses(advice, room-40, 12), room-40, 12)+2
-        v.advice:SetHeight(lines)
-        height = 62+lines
+        K.put(v.advice, v.box, 20, height-8, room-40, lines)
+        height = height+2+lines
     end
     v.box:SetHeight(height)
     K.put(v.box, v, side, foot-10-height)
@@ -476,7 +482,7 @@ function page.create(parent)
     end)
     v.rule = K.line(v, 0, top+tall, 392)
     v.count = K.text(v, 0, foot, 392, 28, "", 12, "muted", "LEFT", true)
-    v.demo = K.link(v, 0, foot, 28, T("看示例战报","See a sample report"), function() F.showDemo() end)
+    v.demo = K.link(v, 0, foot, 28, "", function(self) self.run() end)
     v.scope = K.link(v, 0, 0, 24, "", function() F.showFights() end, T("全部场次","All fights"))
     K.reglyph(v.scope.glyph, "close")
     K.elide(v.scope.caption)
@@ -498,7 +504,7 @@ function page.create(parent)
     local x = 20
     for i, h in ipairs(heads) do
         v.spots[i] = x
-        local w = h[2] and math.max(h[2], K.measure(h[1], 12)+8, K.measure(h[3], 12)+8, i == 3 and K.measure(T("击杀","Kill"), 12)+26 or 0) or 384-x
+        local w = h[2] and math.max(h[2], K.measure(h[1], 12)+8, K.measure(h[3], 12)+8, i == 3 and math.max(K.measure(T("击杀","Kill"), 12), K.measure(T("推定","Inferred"), 12))+26 or 0) or 384-x
         K.text(v.table, x, 0, w-2, 26, h[1], 12, "muted")
         x = x+w
     end
@@ -516,6 +522,7 @@ function page.create(parent)
     v.when = K.text(v.box, 20, 9, 180, 18, "", 12, "muted")
     v.toll = K.text(v.box, 200, 9, room-220, 18, "", 12, "muted", "RIGHT")
     v.told = K.flow(v.box, 20, 30, room-40, 20, 10, 1)
+    v.cause = K.flow(v.box, 20, 52, room-40, 20, 4, 1)
     v.advice = K.text(v.box, 20, 52, room-40, 19, "", 12, "secondary", "LEFT", true)
     v.gone = K.text(v, side, foot, room, 28, gone, 12, "muted", "CENTER")
     v.open = K.primary(K.button(v, side, foot, room, 28, "", function() open(v.fight.index) end, nil, "soft"))
@@ -571,7 +578,12 @@ function page.render(v, locked)
     local stale = false
     for _, item in ipairs(F.history) do stale = stale or item.unreadable or false end
     state.warning = (state.warning or item and item.unreadable) and stale or nil
-    local note = not locked and (state.warning and T("这一场暂时读不出来，请刷新统计后再试。","This fight cannot be read right now. Refresh and try again.") or F.hint) or nil
+    local note = not locked and (state.warning and T("这一场暂时读不出来，请刷新统计后再试。","This fight cannot be read right now. Refresh and try again.") or F.unread()) or nil
+    -- A meter that is off can be turned on beside the words that say so.
+    local step, run = T("看示例战报","See a sample report"), F.showDemo
+    if note and not state.warning and F.meterOn() == false then step, run = F.remedy() end
+    v.demo.run = run
+    K.relabel(v.demo, step)
     -- A notice may need the whole width, or two lines of it. The sample waits while it does.
     local text, beside = note or some and string.format(T("共 %d 场","Fights: %d"), total) or "", 392-v.demo:GetWidth()-8
     local alone = K.fit(v.count, text, beside, 12) > 20
@@ -582,7 +594,8 @@ function page.render(v, locked)
     K.ink(v.count, note and "gold" or "muted")
     K.put(v.demo, v, 392-v.demo:GetWidth(), foot)
 end
-function page.hide()
+function page.hide(_, folded)
+    if folded then return end
     state = {mode=1}
     if page.frame then page.frame.below, page.frame.seen = 0, nil end
 end

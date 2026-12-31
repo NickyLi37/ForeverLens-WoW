@@ -39,7 +39,8 @@ const selected = process.argv.slice(2).filter((n) => !n.startsWith('--'))
 process.env.FL_PREVIEW_SCENES = selected.join(',')
 const scenes = execFileSync(process.env.PYTHON || 'python', ['tests/addon/preview.py'], {
   encoding: 'utf8',
-  maxBuffer: 80 * 1024 * 1024,
+  // All scenes in ten languages are 120 MB of text.
+  maxBuffer: 400 * 1024 * 1024,
 })
   .trim()
   .split(/\r?\n/)
@@ -56,7 +57,7 @@ const itemIcons = new Map(lootData.items.map((item) => [item[7], item[8]]))
 const samples = {
   135812: 133, 135846: 116, 135807: 2136, 236168: 1294728, 135907: 2061, 132223: 6603, 136189: 1752,
   132369: 75, 135953: 139, 136041: 5185, 135940: 17, 132219: 1766, 135894: 527,
-  136192: 27869, 134417: 16666,
+  136192: 27869, 134417: 16666, 133730: 413685,
 }
 function asset(id) {
   if (cache.has(id)) return cache.get(id)

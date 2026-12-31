@@ -140,6 +140,37 @@ test('神牧在战斗里受了致命一击，救赎之魂结束后才写下的�
   assert.deepEqual(deaths(1484, lethal, wipe, '20.0008' + died), ['0', 0])
 })
 
+test('团灭结束后三秒内才写下的阵亡也算，已经倒下的、路人、假死和下一场的不算', () => {
+  const wipe = pull[13].replace(',1,10000', ',0,10000')
+  const died = (unit, feigned = 0) => ' UNIT_DIED,' + nobody + ',' + unit + ',' + feigned
+  const next = '12.0008 ENCOUNTER_START,9002,"训练首领乙",1,5,1'
+  const count = (end, ...rows) => {
+    const { counted, fights } = read(log([...pull.slice(0, 11), end, ...rows]))
+    const { rows: [row], wrong } = compare(counted, fights)
+    return [row.deaths, wrong]
+  }
+  const cases = {
+    '三秒整': ['1', wipe, '14.0008' + died(priest)],
+    '写了两遍': ['1', wipe, '11.5008' + died(priest), '11.6008' + died(priest)],
+    '两个人': ['2', wipe, '11.5008' + died(priest), '12.5008' + died(mage)],
+    '超过三秒': ['0', wipe, '14.0018' + died(priest)],
+    '下一场已经开始': ['0', wipe, next, '12.5008' + died(priest)],
+    '已经离开副本': ['0', wipe, '11.2008 ZONE_CHANGE,2,"城里",0', '11.5008' + died(priest)],
+    '路人': ['0', wipe, '11.5008' + died(passerby)],
+    '假死': ['0', wipe, '11.5008' + died(priest, 1)],
+    '击杀': ['0', pull[13], '11.5008' + died(priest)],
+  }
+  for (const [name, [deaths, ...rows]] of Object.entries(cases))
+    assert.deepEqual(count(...rows), [deaths, 0], name)
+  // Dead before the end. What follows is the same death, or one after a resurrection.
+  const { counted, fights } = read(log([...pull.slice(0, 13), wipe, '11.5008' + died(priest)]))
+  const { rows, wrong } = compare(counted, fights)
+  assert.deepEqual([rows[0].deaths, wrong], ['1', 0])
+  // An app that loses such a death is still caught.
+  fights[0].events = fights[0].events.filter((e) => e.kind !== 'death')
+  assert.equal(compare(counted, fights).wrong, 1)
+})
+
 test('没有结束标记的场次算到应用认定的结束时刻，之后的小怪不算进来', () => {
   const { counted, fights } = read(log([
     ...pull.slice(0, 13),

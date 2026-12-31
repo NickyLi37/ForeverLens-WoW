@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { classes } from '../src/analysis.ts'
-import { best, bestClasses, bestFor, bestItems, bestSearch, routeFor, routeText, specLabel } from '../src/best.ts'
+import { best, bestClasses, bestFor, bestItems, bestSearch, routeFor, routeText, specLabel, wantedBy } from '../src/best.ts'
 import { equipmentPreview } from '../src/gearPreview.ts'
+import { guides } from '../src/guidebook.ts'
 import { gearFacts } from '../src/lootDetails.ts'
 import { lootData, lootRow } from '../src/lootData.ts'
 import { bossLoot } from '../src/loot.ts'
@@ -29,6 +30,7 @@ test('BiS covers all talent trees, valid inventory slots, usable classes and bot
     assert.match(s.guide, /^https:\/\/www\.wowhead\.com\/forever\/guide\/classes\//)
     assert.equal(referenceURL('bis:' + s.id), s.guide)
     assert.equal(referenceURL('raid:' + s.id), s.supplement)
+    assert.ok(!s.supplementRevision || (s.supplement && s.supplementRevision >= s.revision && s.supplementRevision <= best.checked), s.id)
     for (const horde of [false, true]) for (const pre of s.prep ? [false, true] : [false]) {
       const list = bestItems(s, horde, pre)
       assert.equal(list.length, slotTypes.length)
@@ -49,7 +51,7 @@ test('BiS covers all talent trees, valid inventory slots, usable classes and bot
       })
     }
   }
-  assert.equal(all.size, 250)
+  assert.equal(all.size, 252)
   assert.equal(bestFor({ spec: 1485, talents: [{ node: 104960, rank: 3 }] }).id, 'hunter/beast-mastery')
   for (const key of ['bis:no/such', 'bis:../file', 'raid:mage/fire?x', 'bis:https://example.com', null])
     assert.equal(referenceURL(key), undefined)
@@ -58,7 +60,7 @@ test('BiS covers all talent trees, valid inventory slots, usable classes and bot
 test('Every BiS source resolves. Only an actual boss roll can carry its estimate', () => {
   const kinds = new Set()
   const ids = new Set(best.sets.flatMap((s) => [s.items, s.prep ?? [], bestItems(s, true), bestItems(s, true, true)].flat()).filter(Boolean))
-  assert.equal(ids.size, 250)
+  assert.equal(ids.size, 252)
   for (const id of ids) for (const lang of languages) {
     const path = routeFor(id, lang)
     kinds.add(path.kind)
@@ -89,6 +91,21 @@ test('Every BiS source resolves. Only an actual boss roll can carry its estimate
   assert.match(bestSearch(280897, shoulder, 'zh-CN'), /#279028/)
   assert.equal(routeFor(266153, 'en').drop, 266151)
   assert.equal(routeFor(266153, 'en').rate, undefined)
+  // The sword is the reward of a quest. The chance is that of the glaive which starts it.
+  const sword = routeFor(276786, 'zh-CN')
+  assert.equal(sword.kind, 'quest')
+  assert.equal(sword.drop, 269027)
+  assert.match(sword.detail, /翁布里诺斯/)
+  assert.match(routeText(sword, 'zh-CN'), /任务物品估算 \d+%/)
+  // Its quest goes by way of Dire Maul before it comes to the raid, and only a worn glaive counts.
+  assert.match(sword.detail, /装备着.+海加尔山.+厄运之槌.+海加尔山接团本任务.+翁布里诺斯/)
+  assert.match(routeFor(276786, 'en').detail, /equipped.+Hyjal.+Dire Maul.+Hyjal for the raid quest.+Umbrinoth/)
+  assert.ok(wantedBy(best.sets.find((s) => s.id === 'warrior/fury')).has(269027))
   assert.match(routeFor(278957, 'zh-CN').detail, /参与战斗/)
   assert.match(routeFor(279910, 'zh-CN').title, /95925/)
+  // The Watchers have one quartermaster. The guides send players there for the way into the prison.
+  for (const [lang, zone] of [['zh-CN', '冬泉谷'], ['en', 'Winterspring']]) {
+    assert.ok(guides[3485].start.flat().some((line) => line.includes(zone)))
+    for (const id of [275981, 275982, 275983, 275984]) assert.ok(routeFor(id, lang).title.includes(zone), String(id))
+  }
 })

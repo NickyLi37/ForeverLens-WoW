@@ -13,6 +13,7 @@ import {
   Cross,
   FileSearch,
   Flag,
+  KeyRound,
   Milestone,
   Search,
   Shield,
@@ -33,6 +34,7 @@ import {
   mechanicUses,
   roleNames,
   roles,
+  type Advice,
   type Audience,
   type MechanicTag,
   type Role,
@@ -92,6 +94,9 @@ const brands: Record<string, string> = {
   'forg.gg': 'Forg',
   'www.x1x.tw': 'X1X',
   'wowforever.go-huu.com': 'Go-Huu',
+  'wago.tools': 'Wago',
+  'news.17173.com': '17173',
+  'kami-labs.fr': 'Kami Labs',
 }
 const foldKey = 'foreverlens.foldedGuide'
 function folded() {
@@ -158,6 +163,66 @@ export function GuideCard({ f, journal }: { f: Fight; journal: (zone?: string) =
           </ul>
         ))}
     </section>
+  )
+}
+/** Where the statements of a guide come from, and the day they were checked. */
+export function References({
+  en,
+  sources,
+  evidence,
+  checked,
+}: { en: boolean; sources: string[] } & Pick<Advice, 'evidence' | 'checked'>) {
+  return (
+    <details className="st-refs">
+      <summary>
+        <ChevronDown />
+        {en ? 'Sources' : '资料依据'} · {sources.length}
+        {evidence === 'log' && (
+          <em>
+            <ClipboardCheck />
+            {en ? 'Checked against logs' : '已用实战日志核对'}
+          </em>
+        )}
+        <time>
+          {en ? 'Reviewed ' : '核对于 '}
+          {checked || guideDate}
+        </time>
+      </summary>
+      <div>
+        {sources.map((k) => {
+          const url = links[k],
+            host = new URL(url).hostname
+          const caption =
+            k === 'hotfix'
+              ? en
+                ? 'Blizzard CN · hotfixes'
+                : '国服在线修正'
+              : k === 'set2'
+                ? en
+                  ? 'Dungeon Set 2'
+                  : 'T0.5 任务'
+                : brands[host] || host
+          return window.lens ? (
+            <button key={k} title={url} onClick={() => window.lens?.reference('guide:' + k)}>
+              {caption}
+              <ArrowUpRight />
+            </button>
+          ) : (
+            <a
+              key={k}
+              href={url}
+              title={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
+            >
+              {caption}
+              <ArrowUpRight />
+            </a>
+          )
+        })}
+      </div>
+    </details>
   )
 }
 export function Strategy({
@@ -257,7 +322,7 @@ export function Strategy({
           </ol>
         </div>
       )}
-      <div {...roleNav} role="group" className="st-tabs" aria-label={en ? 'Your role' : '按职责查看'}>
+      <div {...roleNav} role="group" className="st-tabs fl-switch" aria-label={en ? 'Your role' : '按职责查看'}>
         {roles.map((k) => {
           const Icon = RoleIcon[k]
           return (
@@ -306,6 +371,21 @@ export function Strategy({
             {en ? 'Setup' : '开打前'}
           </b>
           <p data-raw="guide">{a.prep[+en]}</p>
+        </div>
+      )}
+      {!!a.start?.length && (
+        <div className="st-prep">
+          <b>
+            <KeyRound />
+            {en ? 'How to start' : '怎么开战'}
+          </b>
+          <div>
+            {a.start.map((x) => (
+              <p key={x[1]} data-raw="guide">
+                {x[+en]}
+              </p>
+            ))}
+          </div>
         </div>
       )}
       {!!a.mechanics?.length && (
@@ -439,56 +519,7 @@ export function Strategy({
           )}
         </div>
       )}
-      <details className="st-refs">
-        <summary>
-          <ChevronDown />
-          {en ? 'Sources' : '资料依据'} · {a.sources.length}
-          {a.evidence === 'log' && (
-            <em>
-              <ClipboardCheck />
-              {en ? 'Checked against logs' : '已用实战日志核对'}
-            </em>
-          )}
-          <time>
-            {en ? 'Reviewed ' : '核对于 '}
-            {a.checked || guideDate}
-          </time>
-        </summary>
-        <div>
-          {a.sources.map((k) => {
-            const url = links[k],
-              host = new URL(url).hostname
-            const caption =
-              k === 'hotfix'
-                ? en
-                  ? 'Blizzard CN · hotfixes'
-                  : '国服在线修正'
-                : k === 'set2'
-                  ? en
-                    ? 'Dungeon Set 2'
-                    : 'T0.5 任务'
-                  : brands[host] || host
-            return window.lens ? (
-              <button key={k} title={url} onClick={() => window.lens?.reference('guide:' + k)}>
-                {caption}
-                <ArrowUpRight />
-              </button>
-            ) : (
-              <a
-                key={k}
-                href={url}
-                title={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                referrerPolicy="no-referrer"
-              >
-                {caption}
-                <ArrowUpRight />
-              </a>
-            )
-          })}
-        </div>
-      </details>
+      <References en={en} sources={a.sources} evidence={a.evidence} checked={a.checked} />
     </section>
   )
 }

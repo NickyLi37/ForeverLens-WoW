@@ -17,7 +17,7 @@
 .rs-head h2 { gap: var(--space-4); font-size: 20px }
 .rs-head h2 svg { color: var(--rs-tone); width: 22px; height: 22px }
 .rs-head > span, .rs-facts, .rs-title > span { color: var(--muted); font-size: 13px }
-.rs-head strong { font: 650 22px/1.2 var(--numeric); color: var(--rs-tone) }
+.rs-head strong { font: var(--strong) 22px/1.2 var(--numeric); color: var(--rs-tone) }
 .rs-head label { gap: var(--space-3); cursor: pointer; margin-left: auto; min-height: 32px }
 .rs-head label + label { margin-left: 0 }
 .rs-head input { accent-color: var(--accent); width: 16px; height: 16px }
@@ -62,12 +62,11 @@
   border-radius: 0;
   background: transparent;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 400;
 }
 .rs-rank small, .rs-over { font-size: 13px; color: var(--muted) }
 .rs-rank > small { text-align: center }
 .rs-report .rs-rank:hover, .rs-expand > summary:hover { background: var(--wash) }
-.rs-report .rs-rank[aria-pressed=true] { box-shadow: inset 3px 0 var(--accent); background: var(--accent-soft) }
 .rs-rank > i {
   position: absolute;
   inset: auto var(--space-6) 4px 42px;
@@ -82,7 +81,7 @@
   white-space: nowrap;
   overflow: hidden;
 }
-.rs-person { font-weight: 600 }
+.rs-person { font-weight: var(--strong) }
 .rs-person img, .rs-portrait, .rs-portrait img { width: 24px; height: 24px; flex: none; border-radius: var(--radius-sm) }
 .rs-portrait { display: grid; place-items: center; color: var(--gold) }
 .rs-portrait .foe-view { width: 100%; height: 100% }
@@ -94,7 +93,7 @@
 }
 .rs-title { padding: var(--space-6) var(--space-8); border-bottom: 1px solid var(--hair) }
 .rs-title h3 { font-size: 17px; margin-right: auto }
-.rs-title b, .rs-facts b { font: 600 15px var(--numeric); color: var(--text) }
+.rs-title b, .rs-facts b { font: var(--strong) 15px var(--numeric); color: var(--text) }
 .rs-facts { padding: var(--space-5) var(--space-8); gap: var(--space-5) var(--space-10) }
 .rs-grid {
   display: grid;
@@ -119,7 +118,7 @@
 .rs-expand summary b { color: var(--rs-tone) }
 .rs-report .rs-time {
   color: var(--accent);
-  font: 500 12px var(--numeric);
+  font: 400 12px var(--numeric);
   background: transparent;
   justify-self: end;
   min-height: 34px;
@@ -167,7 +166,7 @@
 /* Enemy roster. Both directions stay visible when one is selected. */
 .rs-enemies[data-direction=taken] { --rs-tone: var(--taken-stroke) }
 .rs-enemies .rs-columns { grid-template-columns: minmax(400px,39fr) minmax(0,61fr) }
-.enemy-actions, .enemy-filters, .enemy-switch, .enemy-spell {
+.enemy-actions, .enemy-filters, .enemy-spell {
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -180,39 +179,13 @@
   border-bottom: 1px solid var(--hair);
 }
 .enemy-actions > span { color: var(--muted); font-size: var(--type-12) }
-.enemy-switch {
-  background: var(--ground);
-  padding: var(--space-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  gap: var(--space-1);
-}
 .enemy-actions .enemy-switch { margin-right: auto }
-.enemy-switch button, .enemy-link {
-  background: transparent;
-  display: inline-flex;
-  gap: var(--space-3);
-  align-items: center;
-  flex-shrink: 0;
-  padding: var(--space-2) var(--space-5);
-  color: var(--secondary);
-  border-radius: var(--radius-sm);
-  min-height: 30px;
-  font-size: var(--type-13);
-  font-weight: 500;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-.enemy-switch button:hover, .enemy-link:hover { color: var(--text); background: var(--wash) }
-.enemy-switch button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent) }
-.enemy-direction { flex-wrap: wrap }
-.enemy-direction button { flex-grow: 1; justify-content: center; min-height: 36px }
-.enemy-direction button[aria-pressed=true] { color: var(--text); background: var(--panel); box-shadow: inset 0 -2px var(--rs-tone) }
-.enemy-direction b { font: 600 15px var(--numeric) }
+.enemy-link { font-size: var(--type-13) }
+.enemy-direction { height: var(--control-lg) }
+.enemy-direction > button { font-size: var(--type-13) }
+.enemy-direction b { font: var(--strong) var(--type-14) var(--numeric) }
 .enemy-direction [data-side=damage] b, .rs-enemies .rs-rank b:first-of-type { color: var(--damage-stroke) }
 .enemy-direction [data-side=taken] b, .rs-enemies .rs-rank b:last-of-type { color: var(--taken-stroke) }
-.enemy-link { color: var(--accent); padding-inline: var(--space-3) }
-.enemy-link svg { width: 14px; height: 14px }
 .roster-toolbar .enemy-link { margin-left: auto }
 .enemy-pick {
   min-width: 0;
@@ -248,8 +221,7 @@
 }
 .enemy-combined span { grid-column: 2; text-align: left }
 .rs-enemies .enemy-combined:hover { background: var(--wash) }
-.rs-enemies .enemy-combined[aria-pressed=true] { box-shadow: inset 3px 0 var(--accent); background: var(--accent-soft) }
-.enemy-combined b { font: 600 var(--type-13) var(--numeric); overflow-wrap: anywhere }
+.enemy-combined b { font: var(--strong) var(--type-13) var(--numeric); overflow-wrap: anywhere }
 .enemy-combined b:first-of-type { color: var(--damage-stroke) }
 .enemy-combined b:last-of-type { color: var(--taken-stroke) }
 .enemy-filters .roster-search { flex: 1 0 126px }
@@ -258,7 +230,7 @@
   gap: var(--space-3);
 }
 .rs-enemies .rs-rank { min-height: 60px }
-.rs-enemies .rs-rank b { font: 600 var(--type-13) var(--numeric); overflow-wrap: anywhere }
+.rs-enemies .rs-rank b { font: var(--strong) var(--type-13) var(--numeric); overflow-wrap: anywhere }
 .rs-enemies .rs-who small { display: block; font-size: var(--type-12); margin-top: var(--space-1) }
 .rs-enemies .rs-who > span:not(.rs-portrait) { padding-block: var(--space-4) var(--space-6) }
 .rs-enemies .rs-grid .enemy-spell { display: flex; gap: var(--space-3) }
@@ -275,8 +247,8 @@
   .rs-enemies .rs-rank b, .rs-enemies .rs-left { font-size: var(--type-12) }
   .rs-enemies .rs-portrait { display: none }
   .enemy-filters, .enemy-actions { padding-inline: var(--space-3); gap: var(--space-3) }
-  .enemy-switch button { padding-inline: var(--space-3) }
-  .enemy-direction { width: 100% }
+  .rs-head .enemy-direction { width: 100%; height: auto }
+  .rs-head .enemy-direction > button { flex-shrink: 1; flex-wrap: wrap; gap: 0 var(--space-3); min-height: 24px; white-space: normal }
 }
 
 /* The line both pages of 补给与回蓝 begin with. */
@@ -315,7 +287,9 @@
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .resource-back:hover { color: var(--text); background: var(--surface) }
-.resource-switch, .resource-export {
+.resource-switch { height: var(--control-lg) }
+.resource-switch > button { padding-inline: var(--space-6); font-size: var(--type-13) }
+.resource-export {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -327,21 +301,13 @@
   box-shadow: inset 0 0 0 1px var(--hair);
 }
 .resource-export { margin-left: auto }
-.resource-switch button, .resource-export button {
+.resource-export button {
   height: var(--control-md);
   padding: 0 var(--space-5);
   border-radius: var(--radius-xs);
 }
-.resource-switch button { padding-inline: var(--space-6); color: var(--muted) }
-.resource-switch button:hover, .resource-export button:hover:enabled { color: var(--text); background: var(--veil) }
-.resource-switch button[aria-pressed='true'] {
-  font-weight: var(--strong);
-  color: var(--text);
-  background: var(--raised);
-}
-.resource-switch button[aria-pressed='true'] svg { color: var(--power) }
+.resource-export button:hover:enabled { color: var(--text); background: var(--veil) }
 .resource-bar button svg { width: 14px; height: 14px }
-.resource-switch svg { color: var(--faint) }
 .resource-export { font-size: var(--type-12) }
 .resource-export .keep-names {
   position: relative;
@@ -397,29 +363,24 @@
   border-radius: var(--radius-sm);
 }
 
-/* The sources of the fight. Each chip is also the key to its colour in the bars. */
-.mana-filter { display: flex; flex-wrap: wrap; gap: var(--space-3); min-width: 0 }
-.mana-filter > * {
-  position: relative;
+/* The sources of the fight. Each chip is also the key to its colour in the bars. The menu of the
+   other sources looks like one of them. */
+.mana-filter { min-width: 0 }
+.mana-filter > * { position: relative }
+.mana-filter > label {
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
   height: var(--control-md);
   max-width: 100%;
   padding: 0 11px;
-  font-size: var(--type-13);
+  font-size: var(--type-12);
   white-space: nowrap;
-  color: var(--muted);
-  border-radius: 14px;
+  color: var(--secondary);
+  border-radius: calc(var(--control-md) / 2);
   box-shadow: inset 0 0 0 1px var(--line);
 }
-.mana-filter > :hover { color: var(--text) }
-.mana-filter > :is([aria-pressed='true'], [data-on]) {
-  font-weight: var(--strong);
-  color: var(--text);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--edge);
-}
+.mana-filter > label:hover { color: var(--text) }
 .mana-filter span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
 .mana-filter b { font-size: var(--type-12); font-weight: var(--strong); color: var(--secondary) }
 .mana-filter i { flex: none; width: 8px; height: 8px; border-radius: var(--radius-xs) }
@@ -518,7 +479,6 @@
 .mana-team tbody :is(th, td) { height: 48px }
 .mana-team tbody tr { cursor: pointer }
 .mana-team tbody tr:hover { background: var(--wash) }
-.mana-team tbody tr[data-on] { background: var(--pick) }
 .mana-team tbody tr:last-child > * { border-bottom: 0 }
 .mana-team th > span { display: flex; align-items: center; gap: var(--space-2) }
 .mana-team th > span > button { min-width: 0; height: var(--control-md) }
@@ -539,19 +499,6 @@
 .mana-mix { display: flex; gap: 2px; height: 12px }
 .mana-mix i { flex: 1 1 0; min-width: 2px; border-radius: var(--radius-xs) }
 
-.mana-member > header em {
-  --ink: var(--power);
-  flex: none;
-  padding: 0 var(--space-3);
-  font-size: var(--type-11);
-  font-style: normal;
-  font-weight: var(--heavy);
-  line-height: 18px;
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 16%, var(--panel));
-  border-radius: var(--radius-xs);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 38%, var(--panel));
-}
 .mana-member > header img { width: 26px; height: 26px; border-radius: var(--radius-xs) }
 .mana-member > header p {
   display: flex;
@@ -667,7 +614,6 @@
 .mana-buffs td:nth-child(3), .mana-gear td { font-size: var(--type-13); color: var(--secondary) }
 .mana-member tr:has(> th > button) { cursor: pointer }
 .mana-member tr:has(> th > button):hover { background: var(--wash) }
-.mana-member tbody[data-on] > tr:first-child { background: var(--pick) }
 .mana-member .mana-kind {
   flex: 0 1 auto;
   font-size: var(--type-12);

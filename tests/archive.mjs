@@ -159,7 +159,8 @@ const store = (changes = []) =>
     const reports = tx.objectStore('reports')
     const blob = (data) => new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))])
     for (const [key, data] of changes)
-      reports.put(typeof data === 'string' ? blob(data) : data, key)
+      if (data === null) reports.delete(key)
+      else reports.put(typeof data === 'string' ? blob(data) : data, key)
     const keys = await done(reports.getAllKeys())
     const values = await done(reports.getAll())
     await stored
@@ -167,14 +168,16 @@ const store = (changes = []) =>
     return keys.map((key, i) => ({ key, value: values[i] instanceof Blob ? undefined : values[i] }))
   }, changes)
 const zip = (value) => gzipSync(JSON.stringify(value)).toString('base64')
+// Two evenings: logs of the same one would be read together.
 const first = 'WoWCombatLog-010126_235945.txt'
-const second = 'WoWCombatLog-010226_000056.txt'
+const second = 'WoWCombatLog-010326_235945.txt'
 const books = [
   { file: first, ...parseLog(raidLog(20), first) },
   { file: second, ...parseLog(exampleBattle(), second) },
 ]
-// The session, and for each log an entry and its fights.
-const stored = books.reduce((n, b) => n + 1 + b.fights.length, 1)
+// The session, and for each log an entry, how far its pulls got and its fights.
+const stored = books.reduce((n, b) => n + 2 + b.fights.length, 1)
+const kept = async () => (await store()).filter(({ key }) => key[0] === 'result')
 
 try {
   await mkdir(profile)
@@ -191,7 +194,7 @@ try {
   await fail()
   await at('.stopped p:text-is("没有保存的内容丢了。")').waitFor()
   // The failure is on record with its place, and without the folders it happened in.
-  await at('.stopped .error-record').waitFor()
+  await at('.stopped .diagnostics').waitFor()
   const record = await readFile(path.join(profile, 'errors.txt'), 'utf8')
   assert.match(record, /^[\d-]{10} [\d:]{8} · ForeverLens [\d.]+ · \w+ \w+ · page\nError: test\n    at /)
   for (const folder of [temp, tmpdir(), process.cwd(), homedir()]) assert.ok(!record.includes(folder), record)
@@ -294,6 +297,7 @@ try {
     ['fight', first, 0],
     ['fight', first, 1],
     ['log', first],
+    ['result', first],
   ])
   await settings()
   await click('.saved-logs > button')
@@ -306,8 +310,60 @@ try {
   assert.deepEqual(await store(), [])
   await page.keyboard.press('Escape')
   await at('.home-page:has-text("演示")').waitFor()
-  await quit(cancel)
   console.log('PASS saved logs: list, remove one, full disk, remove all')
+
+  // How far each pull got goes with its log, or stays when the player wants it. It has no name.
+  await importLogs(first, second)
+  await update('已保存到本机')
+  const pulls = (file) => kept().then((all) => all.find(({ value }) => value.file === file)?.value.pulls)
+  const sonya = (await pulls(second)).filter((x) => x.encounter === 3490)
+  assert.ok(sonya.length > 1 && sonya.some((x) => x.result === 'kill'))
+  const written = JSON.stringify((await kept()).map(({ value }) => value.pulls))
+  for (const { name } of books.flatMap((b) => b.fights).flatMap((f) => f.actors))
+    assert.ok(!written.includes(name), name)
+  // A log of an older version has none yet. The page of a boss reads it for them.
+  await store([[['result', second], null]])
+  await reload()
+  const boss = async () => {
+    await click('nav [data-page=journal]')
+    await at('.journal-search input').fill('#3490')
+    await click('.journal-boss')
+  }
+  await boss()
+  await page.waitForFunction(async () => {
+    const op = indexedDB.open('ForeverLens', 1)
+    const db = await new Promise((resolve) => (op.onsuccess = () => resolve(op.result)))
+    const all = db.transaction('reports').objectStore('reports').getAllKeys()
+    const keys = await new Promise((resolve) => (all.onsuccess = () => resolve(all.result)))
+    db.close()
+    return keys.filter((key) => key[0] === 'result').length === 2
+  })
+  assert.deepEqual((await pulls(second)).filter((x) => x.encounter === 3490), sonya)
+  await settings()
+  await remove('2026-01-01')
+  await rows(1)
+  assert.deepEqual((await kept()).map(({ key }) => key[1]), [second])
+  await at('.saved-logs input[role=switch]').check()
+  await remove('2026-01-03')
+  const total = (await pulls(second)).length
+  await at('.saved-logs p:text-is("没有存档，留有 ' + total + ' 次开怪的首领进度")').waitFor()
+  assert.deepEqual((await kept()).map(({ key }) => key[1]), [second])
+  await page.keyboard.press('Escape')
+  await reload()
+  await boss()
+  await at('.journal-evenings li:has-text("击杀")').waitFor()
+  assert.equal((await at('.journal-evenings li').innerText()).replace(/\s+/g, ' ').trim(),
+    '击杀 01-03 ' + sonya.length + ' 次')
+  await settings()
+  await click('.saved-logs > button')
+  await click('.saved-logs button:has-text("确认清除全部")')
+  await at('.saved-logs p:text-is("还没有存档")').waitFor()
+  assert.deepEqual((await store()).filter(({ key }) => key !== 'session'), [])
+  // The choice lasts. What follows runs without it.
+  await page.evaluate(() => localStorage.removeItem('foreverlens.keepResults'))
+  await page.keyboard.press('Escape')
+  await quit(cancel)
+  console.log('PASS the progress on a boss: without names, filled in for old logs, gone with its log or kept on wish')
 
   // An archive of 1.0.2 with a ruling on the log that is still being watched.
   const wipe = books[1].fights.find((f) => f.result === 'wipe' && f.mapId === 3052)
@@ -426,7 +482,9 @@ try {
   await importLogs(second)
   await quit(cancel)
   await start()
-  assert.equal((await store()).length, 1 + 1 + books[1].fights.length)
+  assert.equal((await store()).length, 1 + 1 + books[1].fights.length + (await kept()).length)
+  // What was read keeps its progress, also when the log itself was not saved.
+  assert.deepEqual((await kept()).map(({ key }) => key[1]), [second, 'third.txt'])
   assert.deepEqual(problems, [])
   console.log('PASS a log that cannot be read leaves the others alone, unsaved logs can go')
 
@@ -535,9 +593,8 @@ try {
   await at('.saved-logs li:has-text("2026-01-01")').waitFor()
   await reload()
   await row('read', '2 次首领战')
-  // The watched log ends with lines after its last fight, and the next evening has a new one.
+  // The watched log ends with lines after its last fight.
   const watched = path.join(logs, second)
-  const next = path.join(logs, 'WoWCombatLog-010426_200000.txt')
   const follows = (yes) =>
     at(`[data-log="${second}"][data-state=read][data-followed=${yes}]`).waitFor()
   await follows(true)
@@ -545,11 +602,25 @@ try {
   const { size } = await stat(watched)
   await desktop(({ info }) => info.state === 'ready' && info.read === size)
   await update('已保存到本机')
-  await writeFile(next, text.slice(0, text.indexOf('\r\n') + 2))
+  // The game begins another one now, and somebody puts a third beside them. That one is newer than
+  // the watched one too, but only what the game writes takes over.
+  const copy = path.join(logs, 'WoWCombatLog-010426_200000.txt')
+  const [header] = text.split(/(?<=\r\n)/)
+  const now = new Date()
+  const two = (n) => String(n).padStart(2, '0')
+  const date = [now.getMonth() + 1, now.getDate(), now.getFullYear() % 100].map(two)
+  const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map(two)
+  const next = path.join(logs, `WoWCombatLog-${date.join('')}_${time.join('')}.txt`)
+  const clock = `${date[0]}/${date[1]}/${now.getFullYear()} ${time.join(':')}.000${-now.getTimezoneOffset() / 60}`
+  await writeFile(next, header.replace(/^.*?(?=  )/, clock))
+  await page.waitForTimeout(2000)
+  await writeFile(copy, header)
   await at(`[data-log="${second}"][data-followed=false]`).waitFor()
+  assert.equal(await page.locator('[data-followed=true]').getAttribute('data-log'), path.basename(next))
   await reload()
   await follows(false)
   await rm(next)
+  await rm(copy)
   await page.evaluate(() => window.lens.rescan())
   await follows(true)
   console.log('PASS recent logs offer what was not read yet, and logs that were removed')

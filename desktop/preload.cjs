@@ -10,6 +10,11 @@ const listen = (event) => (handler) => {
   return () => ipcRenderer.removeListener(event, relay)
 }
 contextBridge.exposeInMainWorld('lens', {
+  content: () => ipcRenderer.sendSync('content'),
+  contentFailed: call('contentFailed'),
+  contentStatus: call('contentStatus'),
+  contentAction: call('contentAction'),
+  onContent: listen('content-update'),
   systemLanguages: process.argv.find((s) => s.startsWith('--fl-languages='))
     ?.slice('--fl-languages='.length).split(',').filter(Boolean) || [],
   desktop: call('desktop'),
@@ -21,7 +26,7 @@ contextBridge.exposeInMainWorld('lens', {
   readLog: call('readLog'),
   watchLog: call('watchLog'),
   noteError: call('noteError'),
-  errorRecord: call('errorRecord'),
+  diagnostics: call('diagnostics'),
   openFile: call('openFile'),
   quick: call('quick'),
   brief: call('brief'),
@@ -42,6 +47,7 @@ contextBridge.exposeInMainWorld('lens', {
   configure: call('configure'),
   forget: call('forget'),
   ask: call('ask'),
+  onAnswer: listen('answer'),
   cancel: call('cancel'),
   reference: call('reference'),
 })

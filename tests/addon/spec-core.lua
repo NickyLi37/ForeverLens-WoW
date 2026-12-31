@@ -394,7 +394,7 @@ assert(F.ui.state.shown and not F.ui.report.reload.enabled)
 Restriction=false;fire("ADDON_RESTRICTION_STATE_CHANGED");advance(.2)
 assert(not F.ui.state.shown and F.ui.report.reload.enabled)
 
--- CASE An empty reset a few frames long is no pull, a short real one is
+-- CASE An empty reset a few frames long is no pull, and neither is one of a few seconds that hurt nobody
 local m=manaSurface()
 setup()
 for _,length in ipairs({.06,.12,.2,.25}) do
@@ -402,15 +402,18 @@ for _,length in ipairs({.06,.12,.2,.25}) do
     assert(#F.history==0 and #F.db.pulls==0 and #F.personalMana.fights==0 and not F.unlinked,length)
     assert(not (F.ui.glance and F.ui.glance.shown))
 end
-start("Warden");advance(.8);finish("Warden",0);advance(2)
-assert(#F.history==1 and #F.db.pulls==1 and #F.personalMana.fights==1)
+start("Warden");advance(.8);finish("Warden",0);advance(8)
+assert(#F.history==0 and #F.db.pulls==1 and F.db.pulls[1].reset and not F.pulls.attempt(1) and #F.personalMana.fights==0)
+start("Warden");advance(.8);session(1,"Warden",.8,3);finish("Warden",0);advance(8)
+assert(#F.history==1 and not F.db.pulls[2].reset and F.pulls.attempt(2)==1 and #F.personalMana.fights==1)
 -- Without mana the same holds.
 m.max=0;m.class="WARRIOR"
-fire("DAMAGE_METER_RESET");F.db.pulls={}
+Sessions={};fire("DAMAGE_METER_RESET");F.db.pulls={}
+assert(#F.history==1 and F.history[1].id=="kept1")
 start("Warden");advance(.2);finish("Warden",0);advance(8)
-assert(#F.history==0 and #F.db.pulls==0)
+assert(#F.history==1 and #F.db.pulls==0)
 start("Warden");advance(.2);finish("Warden",1);advance(8)
-assert(#F.history==1 and #F.db.pulls==1 and F.history[1].result=="kill")
+assert(#F.history==2 and #F.db.pulls==1 and F.history[1].result=="kill")
 
 -- CASE After a kill the guide goes on to the next boss that still stands, and the loot page stays
 local now=1767096000
@@ -422,7 +425,7 @@ local segment=0
 local function pull(id,result)
     local name=F.encounters[id].name
     segment=segment+1
-    start(name);fire("ENCOUNTER_START",id,name,242,20)
+    start(name,id)
     advance(60);session(segment,name,60,20);fire("ENCOUNTER_END",id,name,242,20,result)
     Combat=false;fire("PLAYER_REGEN_ENABLED");advance(8)
 end
@@ -449,7 +452,7 @@ cmd("review")
 for i,item in ipairs(F.history) do if item.encounter==3337 and item.result=="wipe" then F.select(i) end end
 click(u.nav.guide);assert(u.book.boss.encounter==3337)
 -- In a fight its own boss, before anything else is known about it.
-start(F.encounters[3341].name);fire("ENCOUNTER_START",3341,F.encounters[3341].name,242,20)
+start(F.encounters[3341].name)
 opens(3341)
 fire("ENCOUNTER_END",3341,F.encounters[3341].name,242,20,0);Combat=false;fire("PLAYER_REGEN_ENABLED");advance(8)
 -- When all are down it stays with the last one.
@@ -472,7 +475,7 @@ local segment=0
 local function pull(id,result)
     local name=F.encounters[id].name
     segment=segment+1
-    start(name);fire("ENCOUNTER_START",id,name,242,20)
+    start(name,id)
     advance(60);session(segment,name,60,20);fire("ENCOUNTER_END",id,name,242,20,result)
     Combat=false;fire("PLAYER_REGEN_ENABLED");advance(8)
 end
@@ -833,3 +836,21 @@ for command,title in pairs({guide="无限战纪 - 首领攻略与掉落图鉴",t
     assert(F.ui.view=="report")
 end
 assert(F.moduleState("loot")=="outdated" and F.moduleInstalled("loot") and F.ui.nav.loot.shown)
+
+-- CASE The test page lists the questions of every module in order, and a broken one stays alone
+F.lab.rows={}
+F.lab.add(220,"second",function() return "two","green" end)
+F.lab.add(110,"first",function() return "one | red" end)
+F.lab.add(221,"third",function() error("no such call") end)
+F.lab.add(330,"fourth",function() end)
+F.lab.add(220,"after second",function() return 7 end)
+F.lab.add(340,"secret",function() return SECRET end)
+setup();F.open("lab")
+local v=F.ui.lab.live
+local seen={}
+for i,row in ipairs(v.rows) do seen[i]=row.name.text.."="..row.value.text..(row.rule.shown and " -" or "") end
+assert(table.concat(seen,", ")=="first=one  red, second=two -, after second=7, third=no such call, fourth=— -, secret=—",table.concat(seen,", "))
+-- Drawing it again makes nothing new.
+local made=#UIObjects
+F.draw();F.draw()
+assert(#UIObjects==made and v:IsVisible() and not F.ui.lab.bench:IsVisible())

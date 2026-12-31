@@ -26,6 +26,7 @@ import {
   type NightGroup,
   type Scope,
 } from './night.ts'
+import { Named } from './Person.tsx'
 import { memberMatches } from './playerNames.ts'
 import { supplyName } from './supplyReport.ts'
 
@@ -115,6 +116,11 @@ export function NightMembers({
   }
   const names = useMemo(() => namesOf(hidden), [stats, hidden, locale])
   const nameOf = (m: KillRow) => names.get(m.actor.id) || ''
+  // An evening can lie in several logs, each written by somebody else.
+  const recorders = useMemo(
+    () => new Set(hidden ? [] : group.pulls.flatMap((f) => f.recorder ?? [])),
+    [group, hidden],
+  )
   const rows = useMemo(() => {
     const value = {
       name: () => 0,
@@ -252,7 +258,9 @@ export function NightMembers({
                       : en ? 'The log does not name the owners of these pets' : '日志未记录这些宠物的主人'}
                   >
                     {member ? icon && <img src={icon} alt="" /> : <PawPrint />}
-                    <span data-raw="name">{nameOf(m)}</span>
+                    <Named r={{ recorder: recorders.has(id) ? id : undefined }} id={id}>
+                      <span data-raw="name">{nameOf(m)}</span>
+                    </Named>
                   </span>
                   {figure === 'uses' && member && (
                     <span className="nt-prep">

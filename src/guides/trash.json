@@ -1,0 +1,133 @@
+{
+  "3052": {
+    "checked": "2026-12-31",
+    "evidence": "log",
+    "rows": [
+      {
+        "npc": 267968,
+        "name": ["沃达纳尔哨兵", "Vor'danaar Sentinel"],
+        "ids": [1300347],
+        "what": ["剧毒之刃：40 码内扔毒刀，14 秒的毒每 2 秒掉血，还会一层层叠上去。", "Poisoned Knife: a knife thrown up to 40 yards. The poison ticks every 2 seconds for 14 seconds and stacks."],
+        "how": ["毒一叠起来就解，先解坦克；别一次拉好几只。", "Cure the poison as soon as it stacks, the tank first. Do not pull several at once."],
+        "sources": ["client"]
+      },
+      {
+        "npc": 267535,
+        "name": ["黑喉巨熊怪", "Blackmaw Ursa"],
+        "ids": [1299778],
+        "what": ["愤怒横扫：每 2–3 秒一下，每挨一下，15 秒内再挨就多疼 25%，一直往上叠。", "Furious Swipes: one every 2-3 seconds. Each hit makes the next swipes hurt 25% more for 15 seconds, and it keeps stacking."],
+        "how": ["一次只拉一只；层数高了换坦，或者带着它跑到层数消失。", "Pull one at a time. Swap tanks when the stacks climb, or kite it until they drop."],
+        "sources": ["client"]
+      },
+      {
+        "npc": 271356,
+        "name": ["石巨人", "Stone Giant"],
+        "ids": [1334648, 1334649],
+        "what": ["撞击：约每 25 秒砸 15 码内所有人，一下约 2400；还会把坦克击退。", "Smash: about every 25 seconds it hits everyone within 15 yards for about 2,400. It also knocks the tank back."],
+        "how": ["别和冰霜巨人一起拉。远程和治疗站到 15 码外，近战保持满血。", "Do not pull it together with a Frost Giant. Ranged and healers stay more than 15 yards away, melee keep their health up."],
+        "sources": ["client"]
+      },
+      {
+        "npc": 260154,
+        "name": ["冰霜巨人", "Frost Giant"],
+        "ids": [1300230, 1300193],
+        "what": ["冰霜光环：每 3 秒打 50 码内所有人约 500；冰霜新星把近身的人定住 8 秒。", "Frost Aura: about 500 to everyone within 50 yards every 3 seconds. Frost Nova roots everyone close to it for 8 seconds."],
+        "how": ["全团一直掉血，单独拉、全力打；定身是魔法，可以驱散。", "Pull it alone and burn it down, the whole raid keeps losing health. The root is Magic and can be dispelled."],
+        "sources": ["client"]
+      },
+      {
+        "npc": 277690,
+        "name": ["泽弗莱拉", "Ze'flaera"],
+        "ids": [1324282, 1327506, 1324306],
+        "what": ["法力黑洞：读条 2 秒，断不了，打 60 码内所有人约 3100 并沉默 5 秒。", "Mana Void: a 2-second cast you cannot interrupt. It hits everyone within 60 yards for about 3,100 and silences them for 5 seconds."],
+        "how": ["先清掉旁边的哨兵，再单独拉它，尽快打倒；闪现会沉默身边的人，马上驱散。", "Kill the Sentinels first, then pull it alone and burn it down. Its blink silences everyone nearby, dispel that at once."],
+        "sources": ["client", "zeflaera"]
+      },
+      {
+        "npc": 266598,
+        "also": [274258],
+        "name": ["深痕蛮兵", "Deepscar Brute"],
+        "ids": [1300625, 1300599, 1300626],
+        "what": ["战争践踏：晕住 15 码内所有人 5 秒；目标掉到两成血以下就用斩杀。", "War Stomp stuns everyone within 15 yards for 5 seconds. Below 20% health the target takes an Execute."],
+        "how": ["治疗站到 15 码外别被晕，践踏后先把坦克抬起来；近战站身后躲顺劈斩。", "Healers stay more than 15 yards away so they can heal the tank during the stun. Melee stand behind it to avoid Cleave."],
+        "sources": ["client", "hotfix"]
+      },
+      {
+        "npc": 267530,
+        "name": ["黑喉预言师", "Blackmaw Augur"],
+        "ids": [1299896],
+        "what": ["暗影箭雨：读条 2 秒，打 30 码内所有人约 2400。", "Shadow Bolt Volley: a 2-second cast that hits everyone within 30 yards for about 2,400."],
+        "how": ["每个读条都断，先杀它。", "Interrupt every cast and kill it first."],
+        "sources": ["client"]
+      }
+    ]
+  },
+  "2981": {
+    "checked": "2026-12-31",
+    "evidence": "log",
+    "rows": [
+      {
+        "npc": 263450,
+        "name": ["雾生破坏者", "Mistborn Ravager"],
+        "ids": [1293928],
+        "what": ["雾腐病：每秒约 550 暗影伤害，持续 60 秒，是魔法效果。", "Mistrot: about 550 Shadow damage every second for 60 seconds. It is a Magic effect."],
+        "how": ["雾腐病马上驱散，坦克和队友都一样。", "Dispel Mistrot at once, on the tank and on everyone else."],
+        "sources": ["client"]
+      },
+      {
+        "npc": 253745,
+        "name": ["钢皮古树", "Steelbark Ancient"],
+        "ids": [1286702],
+        "what": ["重击：约每 14 秒砸 10 码内所有人，一下约 2500。", "Smash: about every 14 seconds it hits everyone within 10 yards for about 2,500."],
+        "how": ["远程和治疗离它 10 码以上；近战血不满先退开，抬起来再进。", "Ranged and healers stay more than 10 yards away. Melee step out when they are hurt and return once healed."],
+        "sources": ["client"]
+      },
+      {
+        "npc": 276806,
+        "name": ["庞大的地狱火", "Giant Infernal"],
+        "ids": [1321999, 1322001],
+        "what": ["献祭：每 3 秒烧 8 码内所有人约 1000，几只站一起就一起吃。", "Immolation: about 1,000 Fire damage to everyone within 8 yards every 3 seconds. Several side by side all burn you."],
+        "how": ["几只分开拉，近战一次只贴一只；坦克身上的烈焰打击会让火焰越烧越疼，要驱散。", "Tank them apart, melee stay on one at a time. Dispel Flame Buffet from the tank, each stack makes the fire hurt more."],
+        "sources": ["client"]
+      },
+      {
+        "npc": 263338,
+        "name": ["腐烂的守卫者", "Rotting Keeper"],
+        "ids": [1289530, 1289531],
+        "what": ["愤怒：读条 2 秒，一发约 1700；绽放腐败让人攻击和施法变慢，还会传给队友。", "Wrath: a 2-second cast for about 1,700. Blooming Rot slows attacks and casting and can spread to allies."],
+        "how": ["打断愤怒；绽放腐败是疾病，马上解。", "Interrupt Wrath. Blooming Rot is a disease, cure it at once."],
+        "sources": ["client"]
+      },
+      {
+        "npc": 260787,
+        "name": ["老年霜刃豹", "Elder Frostsaber"],
+        "ids": [19632],
+        "what": ["顺劈斩：一下最多砍 10 个人，每人约 1600。", "Cleave: one swing hits up to 10 people for about 1,600 each."],
+        "how": ["坦克让它背对大团，其他人站它身后。", "The tank turns it away from the raid. Everyone else stands behind it."],
+        "sources": ["client"]
+      },
+      {
+        "npc": 263407,
+        "name": ["鬼灵虐待者", "Spectral Mauler"],
+        "ids": [8715],
+        "what": ["恐吓嚎叫：把身边的人恐惧 3 秒。普通攻击很重，不是坦克的人一下约掉 25% 血。", "Terrifying Howl: everyone close to it flees for 3 seconds. Each plain hit takes about 25% of the health of anyone but a tank."],
+        "how": ["等坦克拉稳再打；用战栗图腾或防恐结界挡恐惧。", "Let the tank pick it up before you attack. Tremor Totem or Fear Ward stops the fear."],
+        "sources": ["client"]
+      }
+    ]
+  },
+  "249": {
+    "checked": "2026-12-31",
+    "evidence": "log",
+    "rows": [
+      {
+        "npc": 12129,
+        "name": ["奥妮克希亚守卫", "Onyxian Warder"],
+        "ids": [20203, 15754, 18958, 12097],
+        "what": ["火焰新星：约每 6 秒炸 20 码内所有人，一下 1000–2700。", "Fire Nova: about every 6 seconds it hits everyone within 20 yards for 1,000-2,700."],
+        "how": ["一只一只拉，远程和治疗站到 20 码外。四只都清掉再开首领，漏掉的会在战斗中跑进来。", "Pull them one at a time. Ranged and healers stay more than 20 yards away. Clear all four before the boss: one left alive can join the fight."],
+        "sources": ["client", "w-onyxias-lair"]
+      }
+    ]
+  }
+}

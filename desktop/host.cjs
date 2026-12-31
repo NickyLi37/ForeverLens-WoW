@@ -10,16 +10,21 @@ const {
   shell,
 } = require('electron')
 const { spawn } = require('node:child_process')
-const { createUpdater, githubFetch, registeredInstall, updateArgs } = require('./updater.cjs')
+const { createUpdater, githubFetch, modes, registeredInstall, updateArgs } = require('./updater.cjs')
+const { addonsOf } = require('./content.cjs')
+const { contentUpdates } = require('./content-updates.cjs')
+const pack = require('./content-pack.cjs')
 const companion = require('./addon.cjs')
 const { leaving } = require('./leave.cjs')
-const { reviving, note, errors, lastError, record } = require('./crash.cjs')
+const { reviving, note, newest, lastError, record } = require('./crash.cjs')
+const { systemName } = require('./report.cjs')
 const { zooming } = require('./zoom.cjs')
 const { shows } = require('./page.cjs')
 const { newerVersion } = require('./release.cjs')
 const { Worker } = require('node:worker_threads')
 const path = require('node:path')
 const fs = require('node:fs')
+const os = require('node:os')
 const { pathToFileURL } = require('node:url')
 const {
   options, settings, keys, logsWithin, recentLogs, detectDirectory, keyLabel, staysOpen,
@@ -59,7 +64,8 @@ const blank = (state) => ({
   changed: 0,
 })
 
-function desktop(win, cancelRequest) {
+/** `guide` holds the guide data in use, for the page and for the addon. */
+function desktop(win, cancelRequest, guide) {
   const dir = app.getPath('userData')
   const prefs = settings(dir, testing)
   const posFile = path.join(dir, 'brief-position.json')
@@ -87,21 +93,21 @@ function desktop(win, cancelRequest) {
   const send = (name, ...values) => {
     if (canSend()) win.webContents.send(name, ...values)
   }
-  const bundle = app.isPackaged
-    ? path.join(process.resourcesPath, 'AddOns', 'ForeverLens')
-    : path.join(__dirname, '../addon/ForeverLens')
+  const bundle = () => ({ root: path.join(addonsOf(app), 'ForeverLens'), data: guide.lua() })
   let newVersion,
-    oldAddons
+    oldAddons,
+    compared
   const addonInstalled = () => {
+    compared = guide.used().number
     try {
-      const folder = companion.openable(config.directory, bundle, 'target')
+      const folder = companion.openable(config.directory, bundle(), 'target')
       newVersion = path.basename(folder) === 'ForeverLens' ? newerVersion(folder, app.getVersion()) : ''
     } catch {
       newVersion = ''
     }
     const { folders, size } = companion.replaced(config.directory)
     oldAddons = { folders: folders.map((folder) => path.basename(folder)), size }
-    return companion.status(config.directory, bundle)
+    return companion.status(config.directory, bundle())
   }
   let addon = addonInstalled()
   const state = () => ({
@@ -115,8 +121,6 @@ function desktop(win, cancelRequest) {
   const emit = (compressed) => send('desktop-update', { ...state(), compressed })
   const infoPanel = () => ({
     brief,
-    manaPop: config.manaPop,
-    autoPop: config.autoPop,
     popSeq,
     pinned: config.pinned,
     watch: info.state,
@@ -344,8 +348,42 @@ function desktop(win, cancelRequest) {
     show: showMain,
     silent: testing && !process.argv.includes('--test-quit'),
   })
+  function blocked() {
+    if (leave.pending()) return 'unsaved'
+    if (!initialized || !canSend() || reader || ['reading', 'active', 'settling', 'held'].includes(info.state))
+      return 'busy'
+  }
+  // Guide data have a session and addresses of their own, on every system.
+  let shelf
+  const guides = contentUpdates({
+    dir,
+    current: app.getVersion(),
+    guide,
+    fetch: (...request) => {
+      shelf ??= githubFetch(require('electron').session.fromPartition('guide-data', { cache: false }), pack.allowedURL)
+      return shelf(...request)
+    },
+    emit: (data) => send('content-update', data),
+  })
+  guides.start()
+  // Newer data must not keep the page from starting. `times` says how often in a row it could not draw
+  // itself. Without it the page's code has stopped, which only counts before the app has begun. The page
+  // then starts again, so it goes on with them as long as something in it is not saved.
+  let started = 0
+  /** What has become of newer data, until the page has asked. */
+  let setAside
+  function newDataFailed(times) {
+    // The page that was loaded again fails with the program's own data too. Newer ones were not the reason.
+    if (initialized && times && !guide.tables() && !setAside) guide.acquit()
+    const again = times > 1 || (times > 0 && Date.now() - started < 15000)
+    const result = (!initialized || (again && !leave.pending())) && guide.setAside()
+    setAside = result || setAside
+    return !!result
+  }
   let updater
-  if (process.platform === 'win32' && process.arch === 'x64' && (testing || installed())) {
+  // A package of the Microsoft Store is read-only and gets its updates from there. The installer
+  // would put a second copy beside it.
+  if (process.platform === 'win32' && process.arch === 'x64' && !process.windowsStore && (testing || installed())) {
     // Dedicated, memory-only session. GitHub redirects release attachments to
     // its asset host. Check every hop, including the initial request.
     const updates = require('electron').session.fromPartition('updates', { cache: false })
@@ -354,14 +392,20 @@ function desktop(win, cancelRequest) {
       current: app.getVersion(),
       fetch: githubFetch(updates),
       emit: (data) => send('app-update', data),
-      blocked() {
-        if (leave.pending()) return 'unsaved'
-        if (!initialized || !canSend() || reader || ['reading', 'active', 'settling', 'held'].includes(info.state))
-          return 'busy'
-      },
+      blocked,
       install: installUpdate,
     })
     updater.start()
+  }
+  /** The page only learns that a file was chosen, not which one. */
+  async function chosenFile(title, extension) {
+    const page = win.webContents.mainFrame
+    const picked = await dialog.showOpenDialog(win, {
+      title,
+      filters: [{ name: 'ForeverLens', extensions: [extension] }],
+      properties: ['openFile', 'dontAddToRecent'],
+    })
+    if (canSend() && win.webContents.mainFrame === page && !picked.canceled) return picked.filePaths[0]
   }
   const revival = reviving(win, label)
   const zoom = zooming(win, () => config.textSize, (textSize) => {
@@ -500,7 +544,7 @@ function desktop(win, cancelRequest) {
     note(error?.name ? error : { name: 'ReaderGone', message: 'exit code ' + error }, 'reader')
   async function listed(file) {
     const dir = config.directory
-    const logs = await recentLogs(dir)
+    const logs = await recentLogs(dir, Infinity)
     if (dir !== config.directory || !logs.some((x) => x.file === file))
       throw Error('这份日志已不在列表里 / This log is no longer on the list.')
   }
@@ -695,6 +739,7 @@ function desktop(win, cancelRequest) {
     if (exiting) return
     exiting = true
     updater?.stop()
+    guides.stop()
     clearTimeout(pendingTimer)
     rememberBounds()
     stop()
@@ -724,19 +769,57 @@ function desktop(win, cancelRequest) {
   win.webContents.on('render-process-gone', (_e, details) => {
     if (!exiting) {
       pageGone(details, 'page')
+      if (!initialized) newDataFailed()
       revival.gone(details.reason, initialized, leave.pending())
     }
     resetPage()
   })
   return {
     updateStatus: () => updater?.status() ?? null,
-    updateAction: (command) => updater?.action(command) ?? null,
+    updateAction: async (command) => {
+      // One choice and one look for both. The guide data show them where the program has no updater.
+      if (updater && (modes.includes(command) || command === 'check')) await guides.action(command)
+      if (command !== 'choose') return updater?.action(command) ?? null
+      const file = updater && await chosenFile(
+        label('选择已下载的安装包', 'Pick a downloaded installer', '選擇已下載的安裝檔'), 'exe',
+      )
+      return (file ? updater.choose(file) : updater?.status()) ?? null
+    },
+    contentStatus: () => guides.status(),
+    contentAction: async (command) => {
+      if (command === 'choose') {
+        const file = await chosenFile(label('选择攻略数据文件', 'Pick a guide data file', '選擇攻略資料檔案'), pack.extension)
+        return file ? guides.choose(file) : guides.status()
+      }
+      // The page starts again with the new data, or with the program's own, as when the program is opened.
+      if (command === 'apply' ? guide.waiting() : command === 'own' && guide.tables()) {
+        const error = blocked()
+        if (error) return { ...guides.status(), error }
+        if (command === 'apply') guide.open()
+        else guide.giveUp()
+        win.webContents.reload()
+      }
+      return guides.action(command)
+    },
+    contentFailed: (times) => {
+      if (!newDataFailed(times)) return false
+      setImmediate(() => !win.isDestroyed() && win.webContents.reload())
+      return true
+    },
     unsaved: leave.unsaved,
     leave: leave.leave,
-    crash: revival.crash,
+    crash: () => {
+      const answer = { ...revival.crash(), data: setAside }
+      setAside = undefined
+      return answer
+    },
     desktop: () => {
       if (!initialized) {
         initialized = true
+        started = Date.now()
+        // The page was loaded with other guide data than the addon was compared with.
+        if (compared !== guide.used().number) addon = addonInstalled()
+        guides.refresh()
         start()
       }
       return state()
@@ -745,17 +828,17 @@ function desktop(win, cancelRequest) {
     addonAction: async (action) => {
       let updated = false
       try {
-        if (action === 'install') companion.install(config.directory, bundle)
-        else if (action === 'repair') companion.repair(config.directory, bundle)
-        else if (action === 'update') updated = !!companion.update(config.directory, bundle)
+        if (action === 'install') companion.install(config.directory, bundle())
+        else if (action === 'repair') companion.repair(config.directory, bundle())
+        else if (action === 'update') updated = companion.update(config.directory, bundle()).updated ?? true
         else if (action === 'clear') await binOldAddons()
         else if (action !== 'check') {
-          const folder = companion.openable(config.directory, bundle, action)
+          const folder = companion.openable(config.directory, bundle(), action)
           if (!testing) shell.showItemInFolder(folder)
         }
       } finally {
         // What was done just now stays on show until the player looks for himself.
-        updated ||= action !== 'check' && !!addon.updated
+        updated ||= action !== 'check' && addon.updated
         addon = { ...addonInstalled(), ...(updated && { updated }) }
         emit()
       }
@@ -803,7 +886,12 @@ function desktop(win, cancelRequest) {
       note(error, 'page')
       emit()
     },
-    errorRecord: () => errors(),
+    diagnostics: () => ({
+      version: app.getVersion(),
+      system: systemName(),
+      memory: Math.round(os.totalmem() / 2 ** 30),
+      errors: newest(5),
+    }),
     openFile: async (name) => {
       if (testing) return
       if (name === 'settings' && prefs.kept()) shell.showItemInFolder(path.join(dir, prefs.kept()))
@@ -829,15 +917,9 @@ function desktop(win, cancelRequest) {
         throw Error('Invalid brief')
       brief = summary
       updatePanel()
-      const hasManaData = Boolean(
-        brief.mana?.tracked && Array.isArray(brief.mana.rows) &&
-          (brief.mana.recorder >= 0
-            ? brief.mana.rows.some((r) => r?.member === brief.mana.recorder)
-            : brief.mana.rows.length > 0),
-      )
       const wantPop =
-        (config.autoPop && brief.result === 'wipe') ||
-        (config.manaPop && hasManaData && (brief.result === 'kill' || brief.result === 'wipe'))
+        config.pop !== 'off' &&
+        (brief.result === 'wipe' || (config.pop === 'all' && brief.result === 'kill'))
       if (wantPop && packet.notify === true && !brief.example && brief.id !== lastPopped) {
         lastPopped = brief.id
         popSeq++

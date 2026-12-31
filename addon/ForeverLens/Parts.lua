@@ -52,8 +52,9 @@ function Flow.Set(f, groups, room)
         level = level-1
         line, total = lay(groups, level)
     end
+    f.cut = total > room
     for _, part in ipairs(line) do
-        if part.cut and total > room then
+        if part.cut and total > room and part.wide > 20 then
             local wide = math.max(20, part.wide-(total-room))
             part.wide, total = wide, total-part.wide+wide
         end
@@ -236,6 +237,8 @@ function K.paintFact(b, s, row, first, second)
     K.paintMember(b, s, row)
 end
 
+-- What stands in place of the last hit of somebody who died to save another.
+K.given = T("主动牺牲","Sacrifice")
 -- One death: when, who, the last hit and the health before it. "at" says where each part begins.
 -- Without a place for the hit it stands at the right edge and takes what it needs.
 function K.deathRow(parent, x, y, w, h, at, action)
@@ -252,12 +255,20 @@ function K.deathRow(parent, x, y, w, h, at, action)
     return b
 end
 function K.percent(share) return string.format("%d%%", math.floor(100*share+.5)) end
+-- One death in a tooltip: when it was and what did it.
+local function record(s, row)
+    local hit, what = row.lastHit, T("无明细","No details")
+    if row.unconfirmed then what = T("待核实","Unconfirmed")
+    elseif row.sacrifice then what = K.given .. "  ·  " .. hit.name
+    elseif hit then what = F.spellLabel(s, hit) end
+    return F.time(row.time) .. "  ·  " .. what
+end
 -- "loud" is for the deaths of the first cluster. The rest of a wipe follows from it.
 function K.paintDeath(b, s, row, loud)
     local at, hit = b.spots, row.lastHit
-    local name, open = F.displayName(s, row), row.unconfirmed
-    local word = open and T("待核实","Unconfirmed") or hit and hit.name or ""
-    K.say(b.time, F.time(row.time), open and "gold" or loud and "red" or "muted")
+    local name, open, given = F.displayName(s, row), row.unconfirmed, row.sacrifice
+    local word = open and T("待核实","Unconfirmed") or given and K.given or hit and hit.name or ""
+    K.say(b.time, F.time(row.time), open and "gold" or loud and not given and "red" or "muted")
     b.icon:Unit(row)
     local x, room = at.hit, nil
     if x then room = at.share and at.share-38-x-18 or b.wide-6-x-18
@@ -272,7 +283,7 @@ function K.paintDeath(b, s, row, loud)
         b.pic:File(hit.icon)
     end
     K.put(b.hit, b, x+(pictured and 18 or 0), 0, room, b.tall)
-    K.say(b.hit, word, open and "gold" or "secondary")
+    K.say(b.hit, word, open and "gold" or given and "muted" or "secondary")
     local mine = row.mine and not F.db.hideNames or false
     local span = math.min(K.measure(name, 12)+2, x-6-at.name-(mine and b.me:GetWidth()+4 or 0))
     K.put(b.name, b, at.name, 0, span, b.tall)
@@ -280,14 +291,151 @@ function K.paintDeath(b, s, row, loud)
     K.classInk(b.name, row)
     b.me:SetShown(mine)
     if mine then K.put(b.me, b, at.name+span+4, 0) end
-    b.share:SetText(at.share and not open and hit and hit.share and K.percent(hit.share) or "")
-    b.tip = name .. "\n" .. F.time(row.time) .. "  ·  " .. (open and word or hit and F.spellLabel(s, hit) or T("无明细","No details"))
+    b.share:SetText(at.share and not open and not given and hit and hit.share and K.percent(hit.share) or "")
+    b.tip = name .. "\n" .. record(s, row)
+end
+-- A death: when and to what. A certain one comes before one that may be feigned. Whoever was raised
+-- and fell again has the first one on the line and every one in the tooltip.
+local function fallen(s, row)
+    local death, count = K.own(s.stats.Deaths, row.person)
+    if not death then return nil, {{{count and "0" or "—", "faint"}}}, {} end
+    local open, hit, given, lines = death.unconfirmed, death.lastHit, death.sacrifice, {}
+    for _, other in ipairs(s.stats.Deaths.rows) do
+        if other == death or other.person == row.person and not other.unconfirmed then lines[#lines+1] = record(s, other) end
+    end
+    local when = {F.time(death.time) .. (open and T(" 待核实"," Unconfirmed") or ""), open and "gold" or given and "muted" or "red", gap=8}
+    if open or not hit then return death, {{when}}, lines end
+    return death, {{{icon=hit.icon}, {given and K.given or hit.name, given and "muted" or "secondary", gap=5, cut=true}, when}}, lines
+end
+-- The key is one of the figures.
+local function amount(s, key, row, current)
+    local data = s.stats[key]
+    local rate = K.rate(key, data)
+    -- The same reading as in the table of a small group: 0 is known, a dash is not.
+    local found, count = K.own(data, row.person)
+    -- Two sources with one identity: neither is this member's figure for certain.
+    if (count or 0) > 1 then found, count = nil, nil end
+    if current then found, count = row, 1 end
+    local value = found and K.value(found, rate) or count == 0 and 0 or nil
+    local text = rate and K.pace(value) or (key == "Interrupts" or key == "Dispels") and value and F.whole(value) or F.fmt(value)
+    -- Two counts share a line. One of thousands, which no fight has, would give way to its name.
+    local parts = {{text, (value or 0) > 0 and "text" or "faint", gap=8, cut=true}}
+    -- What it was that could have been avoided. The amount is that of all of it, so behind the worst
+    -- ability stands how many others are in it.
+    local list, lines = key == "AvoidableDamageTaken" and found and F.hazards(s, found) or {}, {}
+    if list[1] then parts = {{icon=list[1].icon}, {list[1].name, "secondary", gap=5, cut=true}, parts[1]} end
+    if list[2] then table.insert(parts, 3, {"+" .. #list-1, "muted", gap=5}) end
+    for i, e in ipairs(list) do lines[i] = e.name .. "  " .. F.whole(e.amount) end
+    return found and (value or 0) > 0 and found or nil, {parts}, lines, rate
+end
+-- One figure of a member: its name, what it was where that is known, and the amount. A click leads
+-- to the member on the page of that figure. "current" is the figure of the page it stands on and
+-- leads nowhere. "place" adds the rank.
+local Figure = {}
+function Figure.Set(b, s, row, current, place)
+    local found, groups, lines, rate
+    if b.key == "Deaths" then found, groups, lines = fallen(s, row) else found, groups, lines, rate = amount(s, b.key, row, current) end
+    for n, other in ipairs(place and found and s.stats[b.key].rows or {}) do
+        if other == found then table.insert(groups[1], 1, {string.format(T("第 %d 名","#%d"), n), "muted", drop=1}) end
+    end
+    b:Lead(not current and found or nil)
+    local label = rate or F.metric[b.key].label
+    if b.key == "Deaths" and #lines > 1 then label = label .. " ×" .. #lines end
+    local span = K.measure(label, 12)+2
+    b.label:SetText(label)
+    b.label:SetWidth(span)
+    b.value:Set(groups, b.room-span)
+    -- Several of them, or a name that had to be cut.
+    b.tip = (lines[2] or lines[1] and b.value.cut) and table.concat(lines, "\n") or nil
+end
+function Figure.Lead(b, row)
+    b.row = row
+    b:SetEnabled(row ~= nil)
+    if not row then K.leave(b) end
+    b.arrow:SetShown(row ~= nil and not b.bare)
+end
+-- "bare" is a figure with another one behind it, whose arrow stands for both.
+function K.figure(parent, key, x, y, w, h, visit, bare)
+    visit = visit or K.visit
+    local b = K.button(parent, x, y, w, h, "", function(self) if self.row then visit(self.key, self.row) end end, nil, "plain")
+    b.key, b.Set, b.Lead, b.bare, b.room = key, Figure.Set, Figure.Lead, bare, w-(bare and 14 or 30)
+    b.label = K.text(b, 4, 0, w-8, h, "", 12, "muted")
+    b.value = K.flow(b, 4, 0, w-(bare and 8 or 22), h, 3, 1, "RIGHT")
+    b.arrow = K.glyph(b, "next", w-14, (h-10)/2, 10, "faint")
+    b.tipSide = "ANCHOR_LEFT"
+    return b
+end
+-- The player's own row in the first table that has one.
+function F.myself(s)
+    for _, meta in ipairs(F.metrics) do
+        for _, row in ipairs(s.stats[meta.key].rows) do if row.mine then return row end end
+    end
+end
+-- The player's own fight in four lines, whatever place he took: what he made and in which place, what
+-- he could have avoided, when and to what he fell, and what he stopped. A small group has a table
+-- with everybody in it. Without a fight nothing is shown. Returns where the next thing begins.
+local Mine = {}
+function Mine.Set(m, s, y)
+    local row = s and (s.people or 0) > 6 and F.myself(s) or nil
+    for _, b in ipairs(m.all) do b:SetShown(row ~= nil) end
+    if not row then return y end
+    local hits, heals = K.own(s.stats.DamageDone, row.person), K.own(s.stats.HealingDone, row.person)
+    m.rate.key = heals and (not hits or heals.amount > hits.amount) and "HealingDone" or "DamageDone"
+    m.head.icon:Unit(row)
+    K.put(m.head, m.parent, m.x, y)
+    y = y+24
+    for _, line in ipairs(m.lines) do
+        for i, b in ipairs(line) do
+            K.put(b, m.parent, m.x+b.from, y)
+            b:Set(s, row, false, b == m.rate)
+        end
+        y = y+m.tall
+    end
+    -- Both counts of the last line are on one page.
+    local stops, cures = m.lines[4][1], m.lines[4][2]
+    local to = stops.row or cures.row
+    stops:Lead(to)
+    cures:Lead(to)
+    -- The way to the own skills, also for somebody who made neither damage nor healing.
+    m.head.row = m.rate.row
+    m.head:SetEnabled(m.head.row ~= nil)
+    m.head.arrow:SetShown(m.head.row ~= nil)
+    return y
+end
+function K.mine(parent, x, w, tall, visit)
+    local m = {parent=parent, x=x, tall=tall, Set=Mine.Set}
+    local head = K.button(parent, x, 0, w, 24, "", function(self) if self.row then (visit or K.visit)(m.rate.key, self.row) end end, nil, "plain")
+    m.head = head
+    head.icon = K.icon(head, 4, 4, 16)
+    local title = T("我这一场","My pull")
+    local span = K.measure(title, 14)+2
+    K.text(head, 26, 0, span, 24, title, 14)
+    head.arrow = K.glyph(head, "next", 27+span, 7, 10, "faint")
+    local function line(key, from, wide, bare)
+        local b = K.figure(parent, key, x+from, 0, wide, tall, visit, bare)
+        b.from = from
+        return b
+    end
+    m.rate = line("DamageDone", 0, w)
+    -- The two counts share the last line. Each has the room of its name and of three digits. What is
+    -- left over stands between them first, so that nobody takes the one for the other.
+    local least = {}
+    for i, key in ipairs({"Interrupts", "Dispels"}) do least[i] = K.measure(F.metric[key].label, 12)+(i == 1 and 36 or 52) end
+    local spare = math.max(0, w-least[1]-least[2])
+    local first = least[1]+math.floor(math.max(0, spare-20)/2)
+    local second = first+math.min(20, spare)
+    m.lines = {{m.rate}, {line("AvoidableDamageTaken", 0, w)}, {line("Deaths", 0, w)}, {line("Interrupts", 0, first, true), line("Dispels", second, w-second)}}
+    m.all = {head}
+    for _, set in ipairs(m.lines) do for _, b in ipairs(set) do m.all[#m.all+1] = b end end
+    m.high = 24+#m.lines*tall
+    return m
 end
 -- The deaths in their order. The first cluster stands in a frame of its own, set off from those
 -- who fell before it and after it. "skip" of them are scrolled past and "shown" have room. "each"
--- paints what only one page has on its rows. Returns where the list ends.
+-- paints what only one page has on its rows. "own" is a death further down that takes the last
+-- place. Returns where the list ends.
 local Roll = {}
-function Roll.Set(l, s, y, skip, shown, each)
+function Roll.Set(l, s, y, skip, shown, each, own)
     local rows, group = s.stats.Deaths.rows, s.review.group
     local from, to, top, closed = 0, -1, nil, false
     for i, row in ipairs(rows) do
@@ -295,12 +443,13 @@ function Roll.Set(l, s, y, skip, shown, each)
         if row == group[#group] then to = i end
     end
     for i, b in ipairs(l.rows) do
-        local n = skip+i
+        local n = own and i == shown and own or skip+i
         local row = i <= shown and rows[n] or nil
         b.row, b.index = row, n
         b:SetShown(row ~= nil)
         if row then
             local inside = n >= from and n <= to
+            local after = own and i == shown-1 and own or n+1
             if inside and not top then
                 y = i > 1 and y+6 or y
                 top, y = y, y+2
@@ -309,7 +458,7 @@ function Roll.Set(l, s, y, skip, shown, each)
             K.paintDeath(b, s, row, inside or #group == 0)
             if each then each(b, row, n) end
             y = y+b.tall
-            if inside and (n == to or i == shown) then
+            if inside and (after > to or i == shown) then
                 l.frame:Place(l.x, top, l.w, y+2-top)
                 y, closed = y+8, true
             end
@@ -384,7 +533,7 @@ function Lane.Set(l, s, chosen)
             local this = i == chosen
             local wide, tall = this and thick+1 or thick, this and 20 or 14
             K.put(mark, l.parent, at(time)-(wide-thick)/2, l.y+(24-tall)/2, wide, tall)
-            K.fill(mark, this and "text" or row.unconfirmed and "gold" or "red")
+            K.fill(mark, this and "text" or row.unconfirmed and "gold" or row.sacrifice and "muted" or "red")
         end
     end
     return shown
@@ -400,12 +549,13 @@ function K.lane(parent, x, y, w, mark)
 end
 
 -- The verdict as a line: who fell before the cluster, the cluster itself, and the hit it fell to.
+-- The longer sentence about all deaths before half of the group was down needs the room of the rest.
 function K.sentence(s, v)
-    local groups = {}
-    if v.earlier then groups[1] = {{v.earlier, "secondary"}, drop=1} end
-    if v.when then groups[#groups+1] = {{v.when, "text", 14}} end
-    groups[#groups+1] = {{v.count, "text", 14}}
-    if v.who then groups[#groups+1] = {{F.displayName(s, v.who), class=v.who}} end
+    local groups, long = {}, v.long
+    if v.earlier then groups[1] = {{v.earlier, "secondary"}, drop=long and 3 or 1} end
+    if v.when then groups[#groups+1] = {{v.when, "text", 14}, drop=long and 1 or nil} end
+    groups[#groups+1] = {{v.count, "text", 14}, drop=long and 1 or nil}
+    if v.who then groups[#groups+1] = {{F.displayName(s, v.who), class=v.who}, drop=long and 2 or nil} end
     if v.hit then
         local cause = {}
         if v.lead then cause[1] = {v.lead, "secondary"} end
@@ -440,16 +590,19 @@ function Sender.Set(b, text, right, y)
     K.put(b.caption, b, 26, 0, w-32, 22)
     b.caption:SetText(label)
     b.spot = {right, y}
-    K.can(b, not F.demo and F.share.ready(text))
+    K.can(b, not F.demo and F.share.able(text))
     return w
 end
 function K.sender(parent)
     local b
     b = K.button(parent, 0, 0, 80, 22, "", function()
         if F.share.resting or F.locked() or F.demo or not b.sentence then return end
-        local sent = F.share.send(b.sentence, b.channel, function() if b:IsVisible() then F.draw() end end)
+        local text = b.sentence
         -- A line that did not go out can still be pasted by hand.
-        if sent then F.draw() else ui.clip = b.sentence; F.toggleMenu("clip") end
+        local function paste()
+            if ui.root:IsVisible() and ui.menu ~= "clip" then ui.clip = text; F.toggleMenu("clip") end
+        end
+        if F.share.send(text, b.channel, function() if b:IsVisible() then F.draw() end end, paste) then F.draw() else paste() end
     end, nil, "field")
     b.host, b.Set = parent, Sender.Set
     b.glyph = K.glyph(b, "horn", 9, 5, 12, "red")

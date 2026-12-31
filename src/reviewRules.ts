@@ -7,6 +7,7 @@ import { currentLocale, englishTerm, spellAlias } from './locale.ts'
 import { abilityName, isMelee } from './abilityNames.ts'
 import type { Fight, LogEvent } from './model.ts'
 import { contributor, deathPacket } from './playerStats.ts'
+import { trashNote } from './trash.ts'
 
 /** Attribution follows events, never guessed team roles. See docs/REVIEW.md for thresholds. */
 export type Cause = 'position' | 'interrupt' | 'spread' | 'dispel' | 'raid' | 'death'
@@ -23,6 +24,8 @@ type Rule = {
   label: string
   min?: number
   span?: number
+  /** One use of it that hits two members or more is a record: a frontal, or a burst of the boss. */
+  shared?: boolean
   card?: number
   advice?: Pair
 }
@@ -55,6 +58,12 @@ const hazards: Record<number, Rule> = {
     ],
   },
   15847: { fight: 1084, label: 'Tail Sweep' },
+  // The burst leaves the pool under whoever was marked, so one tick is no exposure yet.
+  1292412: { fight: 3485, label: 'Wicked Discharge', min: 2 },
+  // The crystal has no source in the log.
+  1306262: { fight: 3484, label: 'Unstable Amethyst', min: 2 },
+  // Its damage is not logged. The cast names whom Callis caught.
+  1308194: { fight: 3489, label: 'Coiled Gallows' },
   21868: {
     fight: 429,
     label: 'Dust Field',
@@ -107,12 +116,35 @@ const kickTips: Record<number, Rule> = {
 const splashes: Record<number, Rule> = {
   1269557: { fight: 3346, label: 'Fractured Soul' },
   1298630: { fight: 3345, label: 'Reeking Miasma' },
+  // Ticks every three seconds for as long as he carries it.
+  1293537: { fight: 3483, label: 'Power Overwhelming', span: 3.3 },
+  1292406: { fight: 3485, label: 'Out With a Bang' },
 }
+/** Seconds between two hits of one splash. Two between ticks are often some milliseconds more. */
+const splashSpan = 2.2
+/** Power Overwhelming hits the moment it lands and again three seconds later. Nobody is eight yards
+ * away by then. */
+const wayOut = 3.5
+/** The bosses burst whoever they marked, six seconds later, and the log gives them the credit. Which
+ * member it was is told by the mark of the same boss. */
+const bangs = [1292397, 1292407]
+const fuse = 6
+/** Callis wraps up whom she reaches while she is fixated on him. */
+const fixate = 1308207
+const gallows = 1308194
+/** Heaven's Wrath bursts all its marks at once. Whoever has none of them stood too close to one. */
+const wrath = { mark: 1250387, burst: 1250396 }
 // Shared hits need group context. Do not attribute a frontal cone to its targets.
 const blasts: Record<number, Rule> = {
   1292396: { fight: SONYA, label: 'Fan of Knives' },
-  18435: { fight: 1084, label: 'Flame Breath' },
+  18435: { fight: 1084, label: 'Flame Breath', shared: true },
   1297881: { fight: 3487, label: 'Arcane Orb' },
+  1250396: { fight: 3337, label: "Heaven's Wrath" },
+  // Two cones, of 60 and 45 degrees. They are for the tank alone.
+  1250494: { fight: 3337, label: 'Wild Slash', shared: true },
+  1322304: { fight: 3484, label: 'Crystal Breaker', shared: true },
+  // Comes again and again while nobody stands in melee range.
+  1293604: { fight: 3483, label: 'Violent Swell', shared: true, span: 4 },
 }
 // The brand drops Fel Fire under the tank for as long as he carries it. Its card tells
 // him where to walk; anyone else only has to keep out of the patches.
@@ -165,7 +197,7 @@ const otherSkills: Record<number, string> = {
   1269185: 'Dreamfall',
   1291152: 'Prismatic Aegis',
 }
-export const skillName = (e: LogEvent, en: boolean) => {
+export const skillName = (e: Pick<LogEvent, 'spell' | 'spellId'>, en: boolean) => {
   // The quick window asks for the Chinese name in the English interface too.
   if (!en) return abilityName(e.spell, e.spellId, currentLocale() === 'zh-TW' ? 'zh-TW' : 'zh-CN')
   const id = e.spellId || 0
@@ -207,6 +239,8 @@ export type Finding = {
   rotation?: Cast[]
   attempts?: LogEvent[]
   prior?: LogEvent[]
+  /** A death that the member chose, to save another. */
+  given?: boolean
 }
 const controlWords: Record<Control, Pair> = {
   fear: ['恐惧', 'Feared'],
@@ -312,11 +346,90 @@ function controlWatch(f: Fight, r: Roster) {
 /** Fel Fire that came from the member's own Chaos Brand. */
 export const branded = (i: Finding) =>
   i.evidence.some((e) => e.kind === 'debuff' && brand.includes(e.spellId || 0))
+/** Whose splash it was: the source of the hits, or the marked member where the boss is named. */
+export const carriersOf = (i: Finding, r: Roster) =>
+  i.focus
+    ? [i.focus]
+    : unique(
+        i.hits.flatMap((h) =>
+          r.actors.get(h.src)?.kind === 'player'
+            ? h.src
+            : i.evidence.filter((e) => e.kind === 'debuff').map((e) => e.dst),
+        ),
+      )
 export function visibleFinalHit(d: Death) {
   return d.last && d.death.t - d.last.t <= 1 && didDamage(d.last) ? d.last : undefined
 }
-/** The first deaths that came close together in a failed pull, and the last hit most of them share. */
-export function collapse(f: Fight, r: Roster, packets: Death[]) {
+/** Spells with which a member gives up his own life for another. The boss did not do it, so such a
+ * death belongs to the course of the pull and never to what caused the wipe. By ID: several boss
+ * mechanics are logged with the victim as their source too. */
+const sacrifices = new Set([
+  19752, // Divine Intervention
+])
+/** Behind the name of whoever died this way. */
+export const sacrificeName: Pair = ['主动牺牲', 'Sacrifice']
+/** The death of a member who gave up his life on purpose. */
+export const isSacrifice = ({ death, entries }: Pick<Death, 'death' | 'entries'>) =>
+  entries.some(
+    (e) => didDamage(e) && sacrifices.has(e.spellId || 0) && death.t - e.t <= 1,
+  )
+/** The first death of a pull. One that a member chose stands back behind the others. */
+export const firstLoss = (f: Fight, r: Roster): LogEvent | undefined =>
+  r.deaths.find((e) => !isSacrifice(deathPacket(f, e))) ?? r.deaths[0]
+/** When half of the group lay dead in a failed pull, and when more than half did. Whatever comes
+ * after `late` is the end of the wipe and not what caused it. */
+export function downfall(f: Fight, r: Roster) {
+  let half = Infinity,
+    most = Infinity
+  if (f.result === 'wipe') {
+    const dead = new Map<string, number>()
+    for (const e of f.events) {
+      // A soulstone or Reincarnation leaves no resurrect event. Whoever casts again is back,
+      // except for a priest, who heals on for 15 seconds as a spirit.
+      if (e.kind === 'cast' && e.t - (dead.get(e.src) ?? e.t) > 15.5) dead.delete(e.src)
+      if (r.actors.get(e.dst)?.kind !== 'player') continue
+      if (e.kind === 'resurrect') dead.delete(e.dst)
+      if (e.kind === 'death') dead.set(e.dst, e.t)
+      const share = dead.size > 1 ? dead.size / r.team.length : 0
+      if (share >= 0.5) half = Math.min(half, e.t)
+      if (share > 0.5) {
+        most = e.t
+        break
+      }
+    }
+  }
+  return { late: half + 0.5, most }
+}
+/** The last hits of these deaths by ability, the commonest one first. */
+function lastHits(packets: Death[]) {
+  const groups = new Map<string, LogEvent[]>()
+  for (const d of packets) {
+    const hit = visibleFinalHit(d)
+    if (!hit) continue
+    const k = String(hit.spellId || hit.spell)
+    if (!groups.has(k)) groups.set(k, [])
+    groups.get(k)!.push(hit)
+  }
+  return [...groups.values()].sort((a, b) => b.length - a.length)
+}
+/** Of the `deaths` before half of the group was down, or of all where `half` of it never was, these
+ * hits of one ability killed the most. */
+export type Tally = { hits: LogEvent[]; deaths: number; half: boolean }
+/** The ability that caused at least three deaths and two in five of all before the end of the
+ * wipe, more than any other did. The addon goes by the same three conditions. */
+function heaviest(packets: Death[], late: number): Tally | undefined {
+  const early = packets.filter((d) => d.death.t <= late)
+  const [first = [], second = []] = lastHits(early)
+  if (first.length < 3 || 5 * first.length < 2 * early.length || first.length === second.length)
+    return
+  return { hits: first, deaths: early.length, half: late < Infinity }
+}
+/**
+ * The first deaths that came close together in a failed pull, and the last hit most of them
+ * share. Where they share none, `tally` is what killed the most before half of the group was down.
+ */
+export function collapse(f: Fight, r: Roster, all: Death[]) {
+  const packets = all.filter((d) => !isSacrifice(d))
   if (f.result !== 'wipe' || !packets.length) return
   const need = Math.max(2, Math.ceil(r.team.length * 0.15))
   // Find the FIRST cluster. A late cleanup or reset is often much denser.
@@ -336,18 +449,24 @@ export function collapse(f: Fight, r: Roster, packets: Death[]) {
       break
     }
   }
-  const lastHits = new Map<string, LogEvent[]>()
-  for (const d of cluster) {
-    const hit = visibleFinalHit(d)
-    if (!hit) continue
-    const k = String(hit.spellId || hit.spell)
-    if (!lastHits.has(k)) lastHits.set(k, [])
-    lastHits.get(k)!.push(hit)
-  }
-  const groups = [...lastHits.values()].sort((a, b) => b.length - a.length)
-  const common =
-    groups[0]?.length >= 2 && groups[0].length > (groups[1]?.length || 0) ? groups[0] : []
-  return { first: packets[0], cluster, common }
+  const [first = [], second = []] = lastHits(cluster)
+  const common = first.length >= 2 && first.length > second.length ? first : []
+  const tally = common.length ? undefined : heaviest(packets, downfall(f, r).late)
+  return { first: packets[0], cluster, common, tally }
+}
+export type Collapse = NonNullable<ReturnType<typeof collapse>>
+/** What a failed pull died to, for every page that names a cause: `count` of `of` deaths. Those of
+ * the first cluster, or with `tally` of all before half of the group was down. */
+export function causeOf(cause?: Collapse) {
+  const { common = [], cluster = [], tally } = cause ?? {}
+  if (common.length) return { hits: common, count: common.length, of: cluster.length }
+  return tally && { hits: tally.hits, count: tally.hits.length, of: tally.deaths, tally }
+}
+/** 「半数倒下前 5 次阵亡，4 次死于」. The name of the ability follows. */
+export function tallyText({ hits, deaths, half }: Tally, en: boolean) {
+  if (en)
+    return deaths + ' deaths ' + (half ? 'before half the group was down, ' : 'in all, ') + hits.length + ' to'
+  return (half ? '半数倒下前 ' : '全场 ') + deaths + ' 次阵亡，' + hits.length + ' 次死于'
 }
 
 // Team positioning checks in both Blackrock Spire wings. Tanks can be intended
@@ -410,7 +529,8 @@ function castRounds(f: Fight, r: Roster) {
       name = kick ? e.extra : e.spell
     if (start.spellId && spellId ? start.spellId !== spellId : start.spell !== name) continue
     active.delete(id)
-    if (e.t - start.t < 0.15 || e.t - start.t > 20) continue
+    // What takes no time is no cast to stop, unless somebody did.
+    if ((!kick && e.t - start.t < 0.15) || e.t - start.t > 20) continue
     const by = kick ? contributor(r, e.src) : undefined
     if (kick && !by) continue
     // Use the exact caster, avoiding accidental merging of parallel pulls or clones.
@@ -509,8 +629,9 @@ export function reviewFight(f: Fight, r: Roster) {
       (typeof spireRule.spell === 'number'
         ? e.spellId === spireRule.spell
         : spireRule.spell.test(e.spell))
+    const blast = blasts[id]?.shared && blasts[id].fight === f.encounter ? blasts[id] : undefined
     if (
-      (matchesSpire || (f.encounter === 1084 && id === 18435)) &&
+      (matchesSpire || blast) &&
       r.isBoss(e.src) &&
       (f.encounter === 270 ? !e.stackDown && e.kind === 'debuff' && !e.extra : didDamage(e))
     ) {
@@ -519,7 +640,7 @@ export function reviewFight(f: Fight, r: Roster) {
         !batch ||
         e.src !== batch[0].src ||
         e.spellId !== batch[0].spellId ||
-        e.t - batch[0].t > 0.25
+        (blast?.span ? e.t - batch.at(-1)!.t > blast.span : e.t - batch[0].t > 0.25)
       )
         shared.push([e])
       else batch.push(e)
@@ -537,6 +658,12 @@ export function reviewFight(f: Fight, r: Roster) {
         )
         if (!intervened) add('dispel', applied, e.dst, [], [e], { affected: [e.dst] })
       }
+    }
+    if (f.encounter === 3489 && id === gallows && e.kind === 'cast') {
+      const gaze = windowEvents(f, e.t - 25, e.t).filter(
+        (x) => x.dst === e.dst && x.kind === 'debuff' && x.spellId === fixate,
+      )
+      add('position', e, e.dst, [e], gaze.slice(-1))
     }
     if (!didDamage(e)) continue
     if (f.encounter === 3487 && id === 1297881) {
@@ -571,11 +698,13 @@ export function reviewFight(f: Fight, r: Roster) {
     if (e.src !== e.dst && player(e.src) && splashes[id]?.fight === f.encounter) {
       const key = e.src + '|' + id
       const group = splash.get(key)
-      // Two seconds between ticks are often a few milliseconds more in the log.
-      if (!group || e.t - group.at(-1)!.t > 2.2) {
+      const power = id === 1293537 ? carried(f, e.src, [id], e.t) : []
+      if (power.length && e.t - power[0].t < wayOut) continue
+      if (!group || e.t - group.at(-1)!.t > (splashes[id].span ?? splashSpan)) {
         const aura = [1269555, 1286298, 1286299]
-        const prior =
-          id === 1298630
+        const prior = power.length
+          ? power
+          : id === 1298630
             ? // Miasma stays until it is washed off, however long that takes.
               carried(f, e.src, [1298627], e.t)
             : windowEvents(f, e.t - 8, e.t).filter(
@@ -589,6 +718,38 @@ export function reviewFight(f: Fight, r: Roster) {
         add('spread', e, e.src, row, prior)
         splash.set(key, row)
       } else group.push(e)
+    }
+  }
+  // Bursts of a mark that the log gives to the boss.
+  const landed = (from: number, to: number, spell: number) =>
+    windowEvents(f, from, to).filter((e) => e.spellId === spell && player(e.dst) && didDamage(e))
+  const marked = (ids: number[]) =>
+    f.events.filter(
+      (e) =>
+        e.kind === 'debuff' &&
+        ids.includes(e.spellId || 0) &&
+        !e.extra &&
+        !e.stackDown &&
+        player(e.dst),
+    )
+  if (f.encounter === 3485)
+    for (const mark of marked(bangs)) {
+      const at = mark.t + fuse
+      const hits = landed(at - 0.35, at + 0.35, 1292406).filter(
+        (e) => e.src === mark.src && e.dst !== mark.dst,
+      )
+      if (hits.length) add('spread', hits[0], mark.dst, hits, [mark])
+    }
+  if (f.encounter === 3337) {
+    const marks = marked([wrath.mark])
+    // All marks of one cast land and burst together.
+    for (const [i, mark] of marks.entries()) {
+      if (i && mark.t - marks[i - 1].t <= 1) continue
+      const round = marks.filter((e) => e.t >= mark.t && e.t - mark.t <= 1)
+      const at = mark.t + fuse
+      const own = new Set(round.map((e) => e.dst))
+      const hits = landed(at - 0.35, at + 1.35, wrath.burst).filter((e) => !own.has(e.dst))
+      if (hits.length) add('raid', hits[0], undefined, hits, round)
     }
   }
   const sonya = sonyaReport(f)
@@ -687,21 +848,22 @@ export function reviewFight(f: Fight, r: Roster) {
     const useful = d.entries.filter(
       (e) => e.kind === 'damage' || e.kind === 'heal' || e.kind === 'absorb' || e.kind === 'dispel',
     )
-    add('death', d.death, d.death.dst, [], useful, { deaths: [d.death], affected: [d.death.dst] })
+    add('death', d.death, d.death.dst, [], useful, {
+      deaths: [d.death],
+      affected: [d.death.dst],
+      ...(isSacrifice(d) && { given: true }),
+    })
   }
   issues.sort((a, b) => a.event.t - b.event.t)
   const cause = collapse(f, r, packets)
-  const important = cause?.common.length
-    ? cause.common
-    : cause?.cluster.length
-      ? cause.cluster.flatMap((d) => visibleFinalHit(d) || [])
-      : []
+  const important =
+    causeOf(cause)?.hits ?? cause?.cluster.flatMap((d) => visibleFinalHit(d) || []) ?? []
   const lead =
     issues.find((row) => row.hits.some((h) => important.includes(h))) ||
     issues.find((row) => row.kind === 'death' && important.some((h) => row.evidence.includes(h))) ||
     issues.find((row) => row.kind !== 'death' && row.deaths.length) ||
     issues.find((row) => row.kind !== 'death') ||
-    issues[0]
+    issues.find((row) => !row.given)
   return { issues, cause, packets, kicks, lead }
 }
 
@@ -723,6 +885,12 @@ const cite = (found: ReturnType<typeof cardFor>): Advice | undefined =>
     text: found.card.how,
     card: { encounter: found.encounter, index: found.index, name: found.card.name },
   }
+/** Trash is answered by its instance, also when it runs into a boss fight. */
+const answer = (f: Fight, e: LogEvent): Advice | undefined => {
+  const plain = isMelee(e.spellId, e.spell)
+  const note = trashNote(f.mapId, e.spellId, plain ? Number(e.src.split('-')[5]) : undefined)
+  return note && { text: note.how }
+}
 const quote = (rule: Rule, spell: number): Advice | undefined =>
   cite(ruleCard(rule, spell)) || (rule.advice && { text: rule.advice })
 /** Every spell with its own advice and where that advice comes from. Read by the tests. */
@@ -754,7 +922,8 @@ function advise(issue: Finding, f: Fight): Advice {
     return (
       known(kickTips) ||
       // Not a listed kick, yet the guide has a card for this very cast.
-      cite(cardFor(f.encounter, id)) || {
+      cite(cardFor(f.encounter, id)) ||
+      answer(f, e) || {
         text: [
           '本场曾成功打断同一目标的这项技能。',
           'This spell was interrupted on the same enemy in this pull.',
@@ -776,7 +945,8 @@ function advise(issue: Finding, f: Fight): Advice {
       known(hazards, skill) ||
       known(curseTips, skill) ||
       known(kickTips, skill) ||
-      cite(cardFor(f.encounter, skill)) || { text: none }
+      cite(cardFor(f.encounter, skill)) ||
+      answer(f, h) || { text: none }
     )
   }
   return { text: none }

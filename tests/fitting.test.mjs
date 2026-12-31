@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import { animate } from '../src/motion.ts'
 import { readFitting } from '../scripts/fitting.mjs'
+import { exchange, fits, pixelsOf } from '../scripts/fitting-add.mjs'
 import { defaultModel, framing, initialView, models, outfitKey, pose } from '../src/fitting.ts'
 
 const { surfaces, plates, index, motion } = readFitting()
@@ -13,7 +14,7 @@ const presets = models.flatMap(([id]) => [id, id + 1])
 test('BiS outfits match both factions, pre-raid swaps and all 18 display models', () => {
   assert.equal(presets.length, 18)
   assert.equal(best.sets.length, 28)
-  assert.equal(Object.values(index.displays).filter(Boolean).length, 191)
+  assert.equal(Object.values(index.displays).filter(Boolean).length, 193)
   assert.equal(Object.values(index.displays).filter((x) => !x).length, 9)
   for (const [n, , , w, h] of Object.values(index.tiles)) {
     assert.ok(plates[n])
@@ -115,4 +116,56 @@ test('Each body animates in both stances and returns to its original shape witho
     move(0, 0)
     assert.ok(initial.equals(snapshot()))
   }
+})
+
+test('A changed list exchanges armor, shoulders and weapons and leaves the rest of a look alone', () => {
+  const plain = { display: 1, slot: 5, body: '0/0', skin: [[3, 31], [4, 41]], models: [] }
+  const chest = { ...plain, display: 2, skin: [[0, 2], [3, 32]] }
+  const sword = { display: 3, slot: 13, body: '0/0', skin: [], models: [{ model: 7, texture: 70 }] }
+  const suit = {
+    skin: [[9, 0, 0, 8, 8], [31, 0, 1, 2, 2], [41, 0, 3, 2, 2], [51, 0, 5, 2, 2]],
+    body: [[0, 0, 0, 0], [1, 61, 2, 0], [2, 60, 3, 0], [3, 60, 4, 0]],
+    hands: [[4, 80, 5, 0], [5, 70, 6, 1]],
+    ranged: [],
+  }
+  const areas = new Map([[0, [4, 4, 2, 2]], [3, [0, 1, 2, 2]], [4, [0, 3, 2, 2]]])
+  const before = JSON.stringify(suit)
+  assert.ok(fits(3, plain, chest))
+  assert.deepEqual(exchange(suit, 3, plain, chest, areas).skin, [[9, 0, 0, 8, 8], [2, 4, 4, 2, 2], [32, 0, 1, 2, 2], [51, 0, 5, 2, 2]])
+  // Each shoulder keeps its own point. The helm between body and shoulders stays.
+  const pair = (display, texture) => ({ ...sword, display, slot: 3, models: [{ model: 1, texture }, { model: 2, texture }] })
+  const parts = ({ model, texture }) => [[model + 100, texture, 0], [model + 200, texture, 2]]
+  const { body, hands } = exchange(suit, 1, pair(4, 60), pair(5, 65), areas, parts)
+  assert.deepEqual(body, [[0, 0, 0, 0], [1, 61, 2, 0], [101, 65, 3, 0], [201, 65, 3, 2], [102, 65, 4, 0], [202, 65, 4, 2]])
+  assert.equal(hands, suit.hands)
+  const axe = { ...sword, display: 6, models: [{ model: 8, texture: 75 }] }
+  assert.deepEqual(exchange(suit, 10, sword, axe, areas, parts).hands, [[4, 80, 5, 0], [108, 75, 6, 0], [208, 75, 6, 2]])
+  assert.equal(JSON.stringify(suit), before)
+  // A sleeve, a shield for a sword and a piece with one file for each race need the whole bake.
+  assert.ok(!fits(3, plain, { ...chest, body: '1/0' }))
+  assert.ok(!fits(10, sword, { ...axe, slot: 14 }))
+  assert.ok(!fits(3, plain, { ...chest, skin: [[3, undefined]] }))
+  assert.ok(!fits(0, sword, axe) && fits(0, sword, sword))
+})
+
+test('Client textures are unpacked with their opacity', () => {
+  const file = (kind, block) => {
+    const data = Buffer.alloc(148 + block.length)
+    data.write('BLP2')
+    data.set([2, kind ? 8 : 0, kind], 8)
+    data.writeUInt32LE(4, 12)
+    data.writeUInt32LE(4, 16)
+    data.writeUInt32LE(148, 20)
+    data.set(block, 148)
+    return data
+  }
+  // Red and blue, then the two shades between them. One row of the block for each.
+  const paint = [0x00, 0xf8, 0x1f, 0x00, 0x00, 0x55, 0xaa, 0xff]
+  const row = ({ rgba }, y) => [...rgba.subarray(y * 16, y * 16 + 4)]
+  const plain = pixelsOf(file(0, paint))
+  assert.deepEqual([0, 1, 2, 3].map((y) => row(plain, y)), [[255, 0, 0, 255], [0, 0, 255, 255], [170, 0, 85, 255], [85, 0, 170, 255]])
+  // The first pixel uses the second opacity, all others the first.
+  const soft = pixelsOf(file(7, [200, 60, 1, 0, 0, 0, 0, 0, ...paint]))
+  assert.deepEqual([...soft.rgba.subarray(0, 8)], [255, 0, 0, 60, 255, 0, 0, 200])
+  assert.throws(() => pixelsOf(file(8, paint)), /Texture format/)
 })

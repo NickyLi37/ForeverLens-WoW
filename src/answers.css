@@ -1,0 +1,365 @@
+/* What a page answers from the log on top of its lists: the phases of a pull as time ranges. */
+.pr-chart .an-phases {
+  margin-bottom: var(--space-4);
+}
+.an-phases i {
+  margin-right: -3px;
+  font-style: normal;
+  color: var(--gold);
+}
+
+/* 自救: what a member did in the last ten seconds, and the hardest stretches of a tank. */
+.an-rescue {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-5) var(--space-9);
+  font-size: var(--type-12);
+  border-bottom: 1px solid var(--hair);
+}
+.an-rescue > div {
+  display: flex;
+  gap: var(--space-6);
+}
+.an-rescue dt {
+  flex: none;
+  width: 92px;
+  line-height: 24px;
+  color: var(--faint);
+}
+html[lang='en'] .an-rescue dt {
+  width: 122px;
+}
+.an-rescue dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-7);
+  min-width: 0;
+  margin: 0;
+  line-height: 24px;
+  color: var(--text);
+}
+.an-rescue dd > :is(span, button),
+.an-hard button > span > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 24px;
+}
+.an-rescue dd > span:only-child:not(:has(.fl-ability)) {
+  color: var(--muted);
+}
+.an-rescue button {
+  font-size: inherit;
+  color: inherit;
+}
+.an-rescue button:hover {
+  color: var(--accent);
+}
+.an-rescue small,
+.an-hard small {
+  font-size: var(--type-12);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.an-hard {
+  padding: 0 var(--space-9) var(--space-7);
+}
+.an-hard h3 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--type-12);
+  font-weight: 400;
+  color: var(--faint);
+}
+.an-hard > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--space-4);
+}
+.an-hard button {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-4) var(--space-6);
+  font-size: var(--type-12);
+  text-align: left;
+  color: var(--secondary);
+  background: var(--surface);
+  border-radius: var(--radius-md);
+}
+.an-hard button:hover {
+  box-shadow: inset 0 0 0 1px var(--control-edge);
+}
+.an-hard time,
+.an-hard b {
+  font-size: var(--type-13);
+  font-variant-numeric: tabular-nums;
+}
+.an-hard b {
+  font-weight: var(--heavy);
+  color: var(--red);
+}
+.an-hard button > svg {
+  justify-self: end;
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
+.an-hard button > span {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-6);
+  min-height: 24px;
+}
+
+/* 驱散用时: one line for each debuff, its entries below when it is open. */
+.an-dispel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(4, 84px) 16px;
+  align-items: center;
+  gap: var(--space-5);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-3) var(--space-9);
+  font-size: var(--type-13);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--text);
+}
+.an-dispel + *,
+.an-entries + .an-dispel {
+  border-top: 1px solid var(--hair);
+}
+.an-heads {
+  min-height: 30px;
+  font-size: var(--type-11);
+  color: var(--faint);
+}
+.an-dispel > :first-child {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  text-align: left;
+}
+.an-dispel > :first-child > b {
+  overflow: hidden;
+  font-weight: var(--strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.an-dispel small {
+  flex: none;
+  font-size: var(--type-12);
+  color: var(--muted);
+}
+.an-dispel em {
+  --ink: var(--teal);
+  flex: none;
+  padding: 0 var(--space-3);
+  font-size: var(--type-11);
+  font-style: normal;
+  font-weight: var(--strong);
+  line-height: 18px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  border-radius: var(--radius-xs);
+}
+.an-dispel > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+button.an-dispel:hover {
+  background: var(--wash);
+}
+.an-entries {
+  padding: var(--space-4) var(--space-9) var(--space-6);
+}
+.an-entries p {
+  margin: 0 0 var(--space-3);
+  font-size: var(--type-12);
+  color: var(--secondary);
+}
+.an-entries ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(390px, 1fr));
+  gap: 0 var(--space-12);
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.an-entries li > button {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) 62px 76px 14px;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 28px;
+  font-size: var(--type-12);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--text);
+}
+.an-entries li > button > :nth-child(-n + 2) {
+  text-align: left;
+}
+.an-entries li > button > :nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.an-entries li > button:hover {
+  background: var(--wash);
+}
+.an-entries [data-end] {
+  text-align: left;
+  color: var(--secondary);
+}
+.an-entries [data-end='dispelled'] {
+  color: var(--teal);
+}
+.an-entries svg {
+  width: 12px;
+  height: 12px;
+  color: var(--accent);
+}
+
+/* 图鉴之外的首领: what the player's own log says about its abilities. */
+.an-book {
+  margin-top: var(--space-9);
+  container-type: inline-size;
+}
+.journal-info .an-book h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  font-size: 14px;
+}
+.an-book h3 :is(small, span) {
+  font-size: var(--type-12);
+  font-weight: 400;
+  color: var(--muted);
+}
+.an-book h3 > span {
+  margin-left: auto;
+}
+.an-book table {
+  width: 100%;
+  font-size: var(--type-13);
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+.an-book :is(th, td) {
+  padding: var(--space-3) var(--space-4);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+.an-book tr > :first-child {
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+}
+.an-book thead th {
+  font-size: var(--type-11);
+  color: var(--faint);
+}
+.an-book tbody tr {
+  position: relative;
+  border-top: 1px solid var(--hair);
+}
+.an-book tbody tr:hover {
+  background: var(--wash);
+}
+.an-book button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 32px;
+  font-size: inherit;
+  text-align: left;
+  white-space: normal;
+  color: var(--text);
+}
+/* The whole row opens the replay. */
+.an-book button::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.an-book button > span {
+  display: grid;
+  min-width: 0;
+}
+.an-book b {
+  font-weight: var(--strong);
+}
+.an-book button small {
+  font-size: var(--type-12);
+  color: var(--muted);
+}
+.an-book [data-none] {
+  color: var(--faint);
+}
+.an-book [data-bad] {
+  font-weight: var(--strong);
+  color: var(--red);
+}
+.an-book td > svg {
+  width: 13px;
+  height: 13px;
+  vertical-align: middle;
+  color: var(--accent);
+}
+/* Beside the list of bosses the card is narrow in a wide window too. The uses and the damage give
+ * way to the names, and on a phone how many players were hit. */
+@container (max-width: 560px) {
+  .an-book :is(th, td) {
+    padding-inline: var(--space-3);
+  }
+}
+@container (max-width: 520px) {
+  .an-book :is(th, td):is(:nth-child(4), :nth-child(6)) {
+    display: none;
+  }
+}
+@container (max-width: 400px) {
+  .an-book :is(th, td):nth-child(5) {
+    display: none;
+  }
+}
+
+/* On a phone the slowest dispel gives way to the names. */
+@media (max-width: 560px) {
+  .an-dispel {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 58px) 14px;
+    gap: var(--space-3);
+    padding-inline: var(--space-5);
+  }
+  .an-dispel > :nth-child(4) {
+    display: none;
+  }
+  .an-dispel > :first-child {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .an-entries {
+    padding-inline: var(--space-5);
+  }
+  .an-entries ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.an-all {
+  float: right;
+  margin-right: var(--space-4);
+}

@@ -13,13 +13,12 @@
 }
 .fl-auras :is(button, select, input):focus-visible,
 .fl-current button:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 .fl-auras-top,
 .fl-auras-body,
 .fl-unit,
-.fl-kind,
 .fl-look,
 .fl-effect-title,
 .fl-lane-head,
@@ -36,9 +35,7 @@
   flex-wrap: wrap;
 }
 .fl-unit,
-.fl-look,
-.fl-kind,
-.fl-link {
+.fl-look {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--panel);
@@ -83,18 +80,14 @@
 .fl-unit {
   width: clamp(180px, 18vw, 250px);
 }
-.fl-kind {
-  padding: var(--space-1);
-  gap: var(--space-1);
+.fl-auras-top > .fl-kind {
+  height: 39px;
+}
+.fl-auras-top > .fl-kind > button {
+  font-size: 13px;
 }
 .fl-kind button small {
   font: 12px var(--numeric);
-  opacity: 0.95;
-}
-.fl-kind button[aria-pressed='true'],
-.fl-kind button:hover {
-  background: var(--surface);
-  color: var(--text);
 }
 .fl-auras [data-kind='buff'] {
   --effect: var(--green);
@@ -102,10 +95,8 @@
 .fl-auras [data-kind='debuff'] {
   --effect: var(--red);
 }
-.fl-kind button[data-kind='buff'] svg,
-.fl-kind button[data-kind='debuff'] svg,
-.fl-kind button[data-kind][aria-pressed='true'] {
-  color: var(--effect, var(--gold));
+.fl-kind button[data-kind]:not([data-kind='']) svg {
+  color: var(--effect);
 }
 .fl-look {
   margin-left: auto;
@@ -123,7 +114,7 @@
   outline: none;
 }
 .fl-look:focus-within {
-  border-color: var(--gold);
+  border-color: var(--accent);
 }
 .fl-look input:focus-visible {
   outline: none;
@@ -168,10 +159,6 @@
   min-height: 0;
   scrollbar-gutter: stable;
 }
-.fl-effect-list > button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--effect, var(--gold)) 9%, transparent);
-  box-shadow: inset 3px 0 var(--effect, var(--gold));
-}
 .fl-effect-list > button > span:not(.fl-ability),
 .fl-span > span,
 .fl-span time {
@@ -191,7 +178,7 @@
 }
 .fl-auras b,
 .fl-auras strong {
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .fl-auras small,
 .fl-legend {
@@ -222,16 +209,13 @@
   line-height: 1.5;
   color: var(--text);
 }
-.fl-link {
-  gap: var(--space-3);
-  min-height: 33px;
-  padding: 0 var(--space-5);
-  font-weight: 500;
-  color: var(--secondary);
+.fl-auras .fl-link {
+  font-size: 13px;
 }
-.fl-link:hover {
-  color: var(--gold);
-  border-color: currentColor;
+.fl-periods > .fl-link,
+.fl-lanes > .fl-link {
+  justify-self: start;
+  margin: var(--space-3) var(--au-pad);
 }
 .fl-camp-note {
   flex: none;
@@ -261,7 +245,7 @@
   border: none;
 }
 .fl-metrics strong {
-  font: 650 20px/1.4 var(--numeric);
+  font: var(--strong) 20px/1.4 var(--numeric);
 }
 .fl-metrics > div:first-child strong {
   color: var(--effect, var(--text));
@@ -272,18 +256,6 @@
   border-bottom: 1px solid var(--hair);
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-.fl-lane-head .fl-kind {
-  border: none;
-  background: var(--ground);
-  font-size: 12px;
-}
-.fl-lane-head .fl-kind button {
-  height: 26px;
-  padding: 0 var(--space-5);
-}
-.fl-lane-head .fl-kind svg {
-  width: 14px;
 }
 .fl-lane-head label {
   display: flex;
@@ -332,6 +304,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
+  --faint: var(--muted);
   color: var(--muted);
   font-size: 12px;
   background: var(--surface);
@@ -340,23 +313,11 @@
 .fl-lane.axis-head > span:first-child {
   text-align: left;
 }
-.fl-aura-axis {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: var(--muted);
-}
 .fl-band-box {
   position: relative;
   height: 18px;
   border-radius: var(--radius-xs);
-  background:
-    repeating-linear-gradient(
-      to right,
-      transparent 0 calc(25% - 1px),
-      var(--line) calc(25% - 1px) 25%
-    ),
-    var(--ground);
+  background: var(--ground);
   text-align: left;
 }
 .fl-band-box small {
@@ -447,7 +408,7 @@
 }
 .fl-current b {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   gap: var(--space-2);
   white-space: nowrap;
 }
@@ -471,7 +432,7 @@
   background: #071018e8;
   color: #fff;
   border-radius: var(--radius-xs);
-  font-weight: 650;
+  font-weight: var(--strong);
   line-height: 1.1;
 }
 .fl-current button strong {
@@ -485,7 +446,7 @@
   padding: 0 1px;
 }
 .fl-current button:hover img {
-  outline-color: var(--gold);
+  outline-color: var(--accent);
 }
 .fl-effect-list > button:active:not(:disabled),
 .fl-auras .fl-band:active:not(:disabled),
@@ -494,7 +455,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .fl-span:hover,
-  .fl-effect-list > button:not([aria-pressed='true']):hover,
+  .fl-effect-list > button:hover,
   .fl-lane:not(.axis-head):hover {
     background: var(--wash);
   }
@@ -515,9 +476,6 @@
   }
 }
 @media (max-width: 1020px) {
-  .fl-auras-top > .fl-link {
-    min-height: 38px;
-  }
   .fl-auras .fl-look {
     flex-basis: 210px;
   }
@@ -584,22 +542,12 @@
   .fl-auras {
     --au-pad: 11px;
   }
-  .fl-effect-title .fl-link {
-    font-size: 0;
-    gap: 0;
-  }
-  .fl-effect-title .fl-link svg {
-    width: 17px;
-  }
   .fl-span {
     grid-template-columns: 80px minmax(0, 1fr) auto 55px 15px;
     gap: var(--space-4);
   }
   .fl-lane {
     grid-template-columns: 85px minmax(0, 1fr) 60px;
-  }
-  .fl-lane .fl-aura-axis time:nth-child(even) {
-    display: none;
   }
   .fl-span small,
   .fl-metrics small {

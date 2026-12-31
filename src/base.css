@@ -123,11 +123,9 @@ time {
 .subtle:hover,
 .more:hover,
 .square:hover,
-.square.on,
-.tools .on,
 .tools button:hover,
 .skip:hover {
-  color: var(--gold);
+  color: var(--text);
 }
 .num {
   font-size: var(--type-12);
@@ -204,15 +202,15 @@ time {
   stroke-width: 2.4;
 }
 .kill {
-  background: color-mix(in srgb, var(--green) 8%, transparent);
+  background: color-mix(in srgb, var(--green) 8%, var(--panel));
   color: var(--green);
 }
 .wipe {
-  background: color-mix(in srgb, var(--red) 9%, transparent);
+  background: color-mix(in srgb, var(--red) 9%, var(--panel));
   color: var(--red);
 }
 .partial {
-  background: color-mix(in srgb, var(--gold) 9%, transparent);
+  background: color-mix(in srgb, var(--gold) 9%, var(--panel));
   color: var(--gold);
 }
 .heal svg,
@@ -312,9 +310,6 @@ canvas {
   width: 14px;
   height: 14px;
 }
-.tools .on {
-  background: var(--spot);
-}
 .tools button + button {
   margin-left: var(--space-1);
 }
@@ -327,7 +322,7 @@ canvas {
 .zoom button:hover,
 .last:hover {
   background: var(--surface);
-  color: var(--gold);
+  color: var(--text);
 }
 .compass,
 .zoom,
@@ -504,27 +499,7 @@ select:hover {
   padding: 1px;
 }
 .tabs {
-  display: flex;
-  gap: var(--space-2);
   margin: 0 var(--space-10);
-  padding: var(--space-1);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-.tabs button {
-  height: 31px;
-  flex: 1;
-  color: var(--secondary);
-  font-size: var(--type-13);
-  border-radius: var(--radius-sm);
-}
-.tabs button:hover {
-  background: var(--wash);
-}
-.tabs button.active {
-  font-weight: var(--strong);
-  background: var(--text);
-  color: var(--ground);
 }
 .cols {
   display: grid;
@@ -653,7 +628,7 @@ select:hover {
 }
 .legends button:hover,
 .more:hover {
-  color: var(--gold);
+  color: var(--text);
 }
 .legends i {
   height: 3px;
@@ -1149,28 +1124,10 @@ dialog::backdrop {
   width: 15px;
 }
 .chips {
-  gap: var(--space-3);
   padding-bottom: var(--space-6);
 }
 .filters + .chips {
   padding-top: 0;
-}
-.chips button {
-  color: var(--secondary);
-  font-size: var(--type-13);
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-sm);
-  background: var(--wash);
-}
-.chips .active,
-.chips .active small {
-  color: var(--accent);
-}
-.chips .active {
-  background: var(--accent-soft);
-}
-.chips button:hover {
-  background: var(--veil);
 }
 .fightRow,
 .eventRow,
@@ -1244,15 +1201,8 @@ dialog::backdrop {
 .eventRow > svg {
   color: var(--muted);
 }
-.fightRow.selected {
-  background: var(--accent-soft);
-  box-shadow: inset 3px 0 var(--accent);
-}
-.fightRow.selected strong,
-.fightRow:hover strong,
-.eventRow:hover time,
-.chips .clear-library {
-  color: var(--accent);
+.eventRow:hover time {
+  color: var(--text);
 }
 .listScroll,
 .prose {
@@ -1431,6 +1381,10 @@ dialog::backdrop {
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-5);
+}
+.stopped > .diagnostics {
+  flex-direction: column;
+  align-items: center;
 }
 .stopped p {
   min-height: 1.5em;
@@ -1764,14 +1718,13 @@ dialog::backdrop {
 }
 .findbar > svg,
 .providerRow > svg {
-  color: var(--gold);
+  color: var(--muted);
   width: 20px;
 }
 .findbar input::placeholder,
 textarea::placeholder {
   color: var(--muted);
 }
-.qchips button,
 .quickPrompts button {
   border-radius: var(--radius-sm);
   border: 1px solid var(--line);
@@ -1780,12 +1733,9 @@ textarea::placeholder {
   padding: var(--space-2) var(--space-6);
   font-size: var(--type-12);
 }
-.qchips button:hover,
-.qchips button.selected,
 .quickPrompts button:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 52%, transparent);
+  background: var(--surface);
+  color: var(--text);
 }
 .conditions label,
 .assistant label {
@@ -1954,7 +1904,7 @@ span.fl-ability {
     ),
     linear-gradient(0deg, color-mix(in srgb, var(--art-scrim) 46%, transparent), transparent 70%);
 }
-.journal-boss.untried img {
+.journal-boss.untried:not([aria-pressed='true']) img {
   filter: grayscale(1);
 } /* Shared contrast tokens apply to all views, including popovers. */
 .app input::placeholder,
@@ -1963,10 +1913,6 @@ dialog input::placeholder,
 dialog textarea::placeholder {
   color: var(--muted);
   opacity: 1;
-}
-.app .is-group button[aria-pressed='true'],
-.app .pr-tabs button[aria-pressed='true'] {
-  font-weight: var(--strong);
 }
 .app .is-searchbox input::placeholder,
 .app .findbar input::placeholder,

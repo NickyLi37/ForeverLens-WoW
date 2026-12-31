@@ -26,12 +26,13 @@ GENERATED_LUA = {
 BUILD_FILES = [
     "package.json", "addon-art.mjs", "addon-faces.mjs", "addon-icon.mjs",
     "addon-catalog.mjs", "scripts/addon-locales.mjs", "src/tokens.css", "art/manifest.json",
-    "scripts/loot.mjs", "scripts/loot-sources.json",
+    "scripts/addon-data.mjs", "scripts/loot.mjs", "scripts/loot-sources.json",
     "art/profile.mjs", "art/banners/index.json", "art/maps/sources.json", "art/raid-faces.tga",
     "desktop/identity.mjs", "desktop/emblem.png", "desktop/emblem.mjs", "desktop/linkMarks.mjs", "desktop/mark.svg", "desktop/addon.cjs",
-    "tests/addon/run.py", "tests/addon/preview.py", "tests/addon/mock.lua", "tests/addon/spec.lua",
-    "tests/addon/spec-arrival.lua", "tests/addon/spec-home.lua", "tests/addon/spec-core.lua", "tests/addon/spec-mana.lua", "tests/addon/spec-reports.lua", "tests/addon/spec-start.lua", "tests/addon/spec-spirits.lua",
+    "tests/addon/run.py", "tests/addon/preview.py", "tests/addon/mock.lua",
     "tests/addonPreview.mjs", "tests/addon/measure.py", "tests/measureAddon.mjs",
+    # Every scenario runs again on the extracted addon.
+    *sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "tests/addon").glob("spec*.lua")),
 ]
 FORBIDDEN = re.compile(
     r"https?://|github\.(?:com|io)|\bwww\.|\.exe\b|\bPlayer-\d{2,}-|"
@@ -163,11 +164,11 @@ def verify_zip(path, mapping):
 
 
 def listing_texts(listing, china, version):
-    # The fields to paste and the questions for each platform, as the listing page shows them.
+    # The fields to paste, and the questions for the two platforms that do not list the addon yet.
     fields = {k.strip(): v.strip() for k, v in re.findall(
         r"^### ([^\n]+)\n\n(.*?)(?=^#{2,3} |\Z)", listing, re.M | re.S)}
     queries = re.findall(r"^> (.+)$", china, re.M)
-    require(len(queries) == 3 and len(fields) == 16 and version in fields.get("Changelog", ""),
+    require(len(queries) == 2 and len(fields) == 16 and version in fields.get("Changelog", ""),
             "Check listing fields and platform questions")
     return fields, queries
 

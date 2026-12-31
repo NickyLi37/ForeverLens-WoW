@@ -28,7 +28,7 @@ export function SourceFilter({ report, spell, choose }: {
   const other = others.find((s) => s.id === spell)
   const more = en ? 'Other sources' : '其他来源'
   return (
-    <div className="mana-filter" role="group" aria-label={manaTerms.source[+en]}>
+    <div className="mana-filter fl-filter" role="group" aria-label={manaTerms.source[+en]}>
       <button aria-pressed={!spell} onClick={() => choose(0)}>
         {en ? 'All sources' : '全部回蓝来源'}
       </button>
@@ -151,11 +151,11 @@ export function ManaTeam({ r, report, rows, spell, selected, choose, healers, he
               const parts = spell ? sources.filter((s) => s.id === spell) : sources
               const other = parts.filter((s) => tone(report, s.id) === 'other')
               return (
-                <tr key={actor.id} data-on={member === selected || undefined} onClick={() => choose(actor.id)}>
+                <tr key={actor.id} className="fl-row" data-on={member === selected || undefined} onClick={() => choose(actor.id)}>
                   <th scope="row">
                     <span>
                       <button aria-pressed={member === selected}>
-                        <Person r={r} actor={actor} />
+                        <Person r={r} actor={actor} listed />
                       </button>
                       {died !== undefined && (
                         <span className="fell" role="img" title={clock(died) + (en ? ' died' : ' 阵亡')}>

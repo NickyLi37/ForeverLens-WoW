@@ -9,8 +9,10 @@ import {
 } from '../src/sonya.ts'
 import { roster } from '../src/analysis.ts'
 import { reviewFight } from '../src/reviewRules.ts'
+import { attemptsTonight } from '../src/night.ts'
 import type { Actor, Fight, LogEvent } from '../src/model.ts'
 
+const tonight = (f: Fight, ...others: Fight[]) => attemptsTonight(f, [f, ...others], new Map())
 const guid = (kind: number, serial = 1) => 'Creature-0-1-3052-1-' + kind + '-' + serial
 const boss = guid(259912),
   big = guid(261108),
@@ -229,7 +231,7 @@ test('点名来自读条时的无来源施法，首个接触者与被点者可�
     v.others.map((o) => [o.who, o.loss, o.repeated]),
     [['u', 80, true]],
   )
-  assert.equal(ravenHistory([f], f).find((x) => x.who === 'u')!.otherHits, 2)
+  assert.equal(ravenHistory(tonight(f), f).find((x) => x.who === 'u')!.otherHits, 2)
 })
 test('双雕像按轮显示两位点名者，不猜线。两条各一跳与同一条多跳分开统计', () => {
   const f = pull([
@@ -290,7 +292,7 @@ test('双点同一人只计一轮，未见发射、光环免疫与缺失点名�
   assert.equal(z.volleys[1].marks[0].missed?.extra, '免疫')
   assert.equal(z.beams.at(-1)!.target, undefined)
   const stats = (...others: Fight[]) =>
-    ravenHistory([f, ...others], f).map((a) => [a.who, a.calls, a.rounds, a.loss])
+    ravenHistory(tonight(f, ...others), f).map((a) => [a.who, a.calls, a.rounds, a.loss])
   const at = (started: string, encounter = f.encounter) =>
     ({ ...f, id: started, file: 'mate', started, encounter })
   const once = [
@@ -396,16 +398,18 @@ test('首次倒坦按同文件同难度逐把统计。复活后再死不入样�
     ev(33, 'damage', 0, boss, 't', 80),
     ev(33.05, 'death', 0, '', 't'),
   ])
-  const a = firstTankLosses(
-    [{ ...f, started: '2026-12-03T18:00:00' }, f, { ...f, difficulty: 99 }, pull([p3]), g, pull([p3], 3333)],
-    f,
-  )
+  // Reset at once, with nothing logged between its two markers.
+  const reset = { ...pull([]), id: 'reset', duration: 1 }
+  const a = firstTankLosses(tonight(
+    f, { ...f, started: '2026-12-03T18:00:00' }, reset, { ...f, difficulty: 99 }, pull([p3]), g, pull([p3], 3333),
+  ))
   assert.deepEqual(
     [a.rows.length, a.armor, a.boss, a.avatar, a.both, a.spheres],
     [2, 1, 0, 1, 0, 1],
   )
   assert.deepEqual(
+    // The pull of the other difficulty has the second number, and the reset has none.
     a.rows.map((r) => r.attempt),
-    [1, 3],
+    [1, 4],
   )
 })

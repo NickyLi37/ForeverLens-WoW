@@ -21,7 +21,7 @@ import {
   type View,
 } from '../src/castMarks.ts'
 import { castTimeline, fightCasts, type CastSpan, type CastStatus } from '../src/castTimeline.ts'
-import type { LogEvent } from '../src/model.ts'
+import type { Fight, LogEvent } from '../src/model.ts'
 import { parseLog } from '../src/parser.ts'
 
 let ids = 0
@@ -143,6 +143,18 @@ test('首领技能：图鉴里的排在前面，不停使用的排在最后，�
     ['无情推进', 'main', ['spell', 'fatal']],
     ['演示·回响', undefined, ['kick', 'bar']],
     ['演示·裂地', 'quiet', ['filler']],
+  ])
+})
+
+test('首领的普通射击有卡片也排在最后，每隔几秒一次的图鉴技能仍在前面', () => {
+  const f = { encounter: 3340, duration: 120, actors: [], events: [] } as unknown as Fight
+  const uses = (spell: string, spellId: number, gap: number) =>
+    Array.from({ length: Math.floor(120 / gap) }, (_, i) => ({ ...cast(i * gap), spell, spellId }))
+  const lanes = foeLanes(f, [...uses('射击', 1272941, 2), ...uses('箭雨', 1272606, 4), ...uses('演示·挥砍', 1, 3)])
+  assert.deepEqual(lanes.map((l) => [l.first.spell, l.tone]), [
+    ['箭雨', 'main'],
+    ['射击', 'quiet'],
+    ['演示·挥砍', 'quiet'],
   ])
 })
 

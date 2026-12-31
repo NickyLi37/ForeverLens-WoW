@@ -33,7 +33,6 @@
 .su-check,
 .su-search,
 .su-filter,
-.su-chips,
 .su-name,
 .su-cell,
 .su-actions {
@@ -41,8 +40,7 @@
   gap: var(--space-4);
   align-items: center;
 }
-.su-tools,
-.su-chips {
+.su-tools {
   flex-wrap: wrap;
 }
 .su-copy {
@@ -79,13 +77,15 @@
   background: var(--panel);
 }
 .su details summary,
-.su-title button,
-.su-reset,
-.su-none button {
-  color: var(--gold);
+.su-title button:not(.fl-link),
+.su-reset {
+  color: var(--secondary);
   cursor: pointer;
   padding: var(--space-2) 0;
   font-size: 13px;
+}
+.su details summary {
+  color: var(--accent);
 }
 .su-method p {
   line-height: 1.65;
@@ -103,33 +103,35 @@
   grid-template-columns: 1fr auto;
   align-items: baseline;
   justify-content: start;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
   min-width: 0;
   color: var(--secondary);
   text-align: left;
-  padding: var(--space-5) var(--space-7) var(--space-6);
-  border: 1px solid var(--edge);
+  padding: var(--space-4) var(--space-7) var(--space-5);
   border-radius: var(--radius-md);
   background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.su-overview span small {
+  margin-left: var(--space-4);
+  white-space: nowrap;
 }
 .su-overview button:disabled {
   cursor: default;
 }
-.su-overview button[aria-pressed='true'],
 .su-overview button:not(:disabled):hover {
-  background: var(--accent-soft);
-  border-color: var(--accent);
+  background: var(--surface);
 }
 .su-overview b {
   color: var(--text);
   font-size: 21px;
-  font-weight: 650;
+  font-weight: var(--strong);
 }
 .su-overview b small {
-  font-weight: 500;
+  font-weight: 400;
 }
 .su-overview i {
-  display: block;
+  display: flex;
   height: 4px;
   border-radius: 1px;
   background: var(--edge);
@@ -138,32 +140,36 @@
 .su-overview i i {
   background: var(--green);
 }
-.su-overview button[aria-pressed='true'] i i {
-  background: var(--accent);
+/* Nobody saw this part of the flasks being drunk. */
+.su-overview i .is-guess {
+  background: color-mix(in srgb, var(--green) 45%, transparent);
 }
 .su-search,
 .su-filter {
   color: var(--muted);
-  min-height: 38px;
+  min-height: var(--control-lg);
   border: 1px solid var(--edge);
   border-radius: var(--radius-md);
   background: var(--panel);
   padding: 0 var(--space-5);
 }
 .su-search {
-  flex: 1;
-  min-width: min(240px, 100%);
-  max-width: 510px;
+  flex: 1 1 170px;
+  max-width: 340px;
 }
 .su-search input,
+/* As wide as what is chosen, not as the longest entry. */
 .su-filter select {
+  field-sizing: content;
+  max-width: 220px;
+  text-overflow: ellipsis;
   border: 0;
   outline: 0;
   background: var(--panel);
   min-width: 0;
   color: var(--text);
-  height: 36px;
-  padding: 0;
+  height: calc(var(--control-lg) - 2px);
+  padding: 0 var(--space-3) 0 0;
 }
 .su-search input {
   width: 100%;
@@ -203,10 +209,6 @@
 .su-rune {
   --ink: var(--violet);
 }
-.su-chips {
-  gap: var(--space-3);
-}
-.su-chips button,
 .su-actions button {
   min-height: 34px;
   border-radius: var(--radius-sm);
@@ -217,17 +219,15 @@
   color: var(--secondary);
 }
 .su-chips button b {
-  font-weight: 600;
+  font-weight: var(--strong);
   color: var(--text);
 }
 .su-chips button svg {
   color: var(--ink);
 }
-.su-chips button:is([aria-pressed='true'], :hover),
 .su-actions button:hover {
-  color: var(--ink);
-  border-color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 9%, var(--panel));
+  color: var(--text);
+  background: var(--surface);
 }
 .su-grid {
   display: grid;
@@ -292,10 +292,6 @@
   border: none;
   text-align: left;
 }
-.su-person[data-selected='true'] {
-  background: var(--accent-soft);
-  box-shadow: inset 3px 0 var(--accent);
-}
 .su-person:hover {
   background: var(--wash);
 }
@@ -337,7 +333,7 @@
   text-overflow: ellipsis;
   overflow: hidden;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .su-name img {
   width: 25px;
@@ -358,7 +354,7 @@
   color: var(--muted);
 }
 .su-cell em {
-  font: 600 10px var(--numeric);
+  font: var(--strong) 10px var(--numeric);
   margin-left: 1px;
 }
 .su-cell > svg {
@@ -374,12 +370,8 @@
   display: block;
   position: relative;
   height: 25px;
-  background:
-    linear-gradient(180deg, transparent 48%, var(--edge) 48% 54%, transparent 54%),
-    linear-gradient(90deg, var(--line) 1px, transparent 1px) left/25% 40%;
-  background-repeat: no-repeat, repeat-x;
-  background-position: left center;
-  border-right: 1px solid var(--line);
+  background: linear-gradient(180deg, transparent 48%, var(--edge) 48% 54%, transparent 54%);
+  border-inline: 1px solid var(--line);
   margin: 0 var(--space-2);
 }
 .su-track button {
@@ -410,18 +402,15 @@
   z-index: 2;
 }
 .su-track button:is(:focus-visible, :hover, [aria-pressed='true']) i {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .su-track .su-pre i {
   background: var(--panel);
   border: 2px solid var(--ink);
 }
-.su-detail li[data-active='true'] {
+.su-detail li[data-on] {
   scroll-margin: 120px 0 38px;
-  background: color-mix(in srgb, var(--ink) 10%, var(--panel));
-  box-shadow: inset 2px 0 var(--ink);
-  border-radius: var(--radius-sm);
 }
 .su-none {
   padding: 26px var(--space-4);
@@ -455,7 +444,7 @@
 }
 .su-detail li b {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--strong);
   line-height: 1.5;
 }
 .su-detail li small {
@@ -468,7 +457,7 @@
   display: inline;
   margin-right: var(--space-3);
   padding: 0;
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .su-detail li small button:hover {
   text-decoration: underline;
@@ -484,7 +473,7 @@
 .su-detail ol li time {
   align-self: start;
   color: var(--ink);
-  font-weight: 650;
+  font-weight: var(--strong);
   font-size: 14px;
   line-height: 1.2;
 }
@@ -606,12 +595,6 @@
   .su-overview button small {
     font-size: 10px;
   }
-  .su-chips button {
-    flex: 1;
-    padding-inline: var(--space-3);
-    gap: var(--space-2);
-    font-size: 12px;
-  }
   .su-detail ol li {
     grid-template-columns: 50px 24px minmax(0, 1fr) auto;
     gap: var(--space-3);
@@ -627,50 +610,9 @@
     width: 31px;
   }
 }
-/* Preparation is counted by member. Uses below it are counted by event. */
-.su-evidence,
-.su-evidence > b,
-.su-evidence button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-.su-evidence {
-  flex-wrap: wrap;
-  font-size: 13px;
-  border-bottom: 1px solid var(--hair);
-  padding-bottom: var(--space-6);
-}
-.su-evidence > b {
-  font-weight: 600;
-  margin-right: var(--space-2);
-}
-.su-evidence > b svg,
-.su-evidence button strong {
-  color: var(--accent);
-}
-.su-evidence button {
-  padding: 0 var(--space-5);
-  min-height: 32px;
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-sm);
-  background: var(--panel);
-  color: var(--secondary);
-}
-.su-evidence small:last-child {
-  margin-left: auto;
-}
-.su-evidence button:is(:enabled:hover, [aria-pressed='true']) {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-.su-evidence button:disabled,
 .su-chips button:disabled {
   opacity: 0.62;
   cursor: default;
-  border-color: var(--line);
-  background: var(--panel);
-  color: var(--muted);
 }
 .su .su-cell .su-inferred {
   align-self: end;
@@ -706,7 +648,6 @@
 .su .su-title button {
   min-height: 32px;
   flex-shrink: 0;
-  color: var(--accent);
 }
 .su .su-search input::placeholder {
   color: var(--muted);
@@ -720,9 +661,6 @@
   .su-overview button {
     overflow-wrap: anywhere;
     padding: var(--space-5);
-  }
-  .su-evidence small:last-child {
-    margin: 0;
   }
 }
 @container (max-width: 815px) {
@@ -752,24 +690,6 @@
   .su-overview button span {
     font-size: 12px;
   }
-  .su-evidence {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-3);
-  }
-  .su-evidence:has(> button:nth-of-type(4)) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .su-evidence > :is(b, small) {
-    grid-column: 1 / -1;
-  }
-  .su-evidence button {
-    min-height: 36px;
-    padding: 0 var(--space-2);
-    gap: var(--space-2);
-    font-size: 12px;
-    flex-wrap: wrap;
-  }
   .su-check,
   .su-reset {
     min-height: 34px;
@@ -780,8 +700,5 @@
   }
   .su-filter select {
     width: 100%;
-  }
-  .su-chips button {
-    min-height: 38px;
   }
 }

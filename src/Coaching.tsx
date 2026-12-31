@@ -23,6 +23,7 @@ import { clock, dayOf, fmt, nameColor, type Roster } from './analysis.ts'
 import type { Fight } from './model.ts'
 import { classIcon } from './art.ts'
 import { AbilityIcon } from './Ability.tsx'
+import { Recorder, recorderNote } from './Person.tsx'
 import { skillName, adviceFor, adviceCard, heldNote, type Finding } from './reviewRules.ts'
 import {
   byPriority,
@@ -43,7 +44,8 @@ const when = (f: Fight) => dayOf(f.started, 5) + ' ' + f.started.slice(11, 16)
 export type Mode = 'events' | 'people' | 'plan'
 type Core = { f: Fight; r: Roster; en: boolean }
 /** Opens a boss in the journal with one of its mechanic cards in view. */
-export type OpenCard = (encounter: number, card: number) => void
+/** Without a card the page of the boss itself. */
+export type OpenCard = (encounter: number, card?: number) => void
 type Props = Core & {
   model: Coaching
   mode: Mode
@@ -54,11 +56,15 @@ type Props = Core & {
 }
 export function CoachNav({
   model,
+  events,
   mode,
   change,
   en,
   r,
-}: Pick<Props, 'model' | 'mode' | 'change' | 'en' | 'r'>) {
+}: Pick<Props, 'model' | 'mode' | 'change' | 'en' | 'r'> & {
+  /** Rows of the list, one for each use of an ability. */
+  events: number
+}) {
   const strip = useNavStrip<HTMLDivElement>(mode + en)
   const t = (zh: string, eng: string) => (en ? eng : zh)
   // The counts for the open section sit beside its tab, so the evidence starts right below.
@@ -84,13 +90,13 @@ export function CoachNav({
   return (
     <div
       {...strip}
-      className="co-nav"
+      className="co-nav fl-tabs"
       role="group"
       aria-label={en ? 'Review sections' : '复盘方式'}
     >
       <button aria-pressed={mode === 'events'} onClick={() => change('events')}>
         <ListChecks />
-        {en ? 'Evidence' : '事件证据'} <b>{model.raw.length}</b>
+        {en ? 'Evidence' : '事件证据'} <b>{events}</b>
       </button>
       <button aria-pressed={mode === 'people'} onClick={() => change('people')}>
         <UsersRound />
@@ -154,6 +160,7 @@ export function VerdictBar({
             {r.team.map((a) => (
               <option key={a.id} value={a.id}>
                 {r.name(a.id)}
+                {recorderNote(r, a.id)}
               </option>
             ))}
           </select>
@@ -179,6 +186,7 @@ export function VerdictBar({
         {buttons.map(([k, title, Icon]) => (
           <button
             key={k}
+            className="fl-pick"
             aria-pressed={verdict === k}
             disabled={(k === 'confirmed' && !id) || (k === 'check' && verdict === 'check')}
             onClick={() => update({ assigned, verdict: k })}
@@ -348,6 +356,7 @@ function Person({ id, r }: { id: string; r: Roster }) {
     <span className="co-person" style={{ color: nameColor(a) }}>
       {!!src && <img src={src} alt="" />}
       <b data-raw="1">{r.name(id)}</b>
+      <Recorder r={r} id={id} />
     </span>
   )
 }
@@ -367,7 +376,7 @@ function Evidence({
         <Clock3 />
         {!isHere && <small>{when(pull)}</small>}
         <time>{clock(issue.event.t, true)}</time>
-        {!!issue.hits.length && (
+        {issue.hits.some((h) => h.kind === 'damage') && (
           <span>
             {issue.hits.length}
             {en ? (issue.hits.length === 1 ? ' hit' : ' hits') : ' 跳'} · {fmt(amount)}
@@ -428,6 +437,7 @@ function History({
               key={n}
               title={title}
               aria-label={title}
+              className="fl-pick"
               aria-current={pull === f ? 'true' : undefined}
               disabled={!rows.length}
               onClick={() => inspect(rows[0])}
@@ -572,7 +582,7 @@ export function CoachingPanel(props: Props) {
             {visible.map((m) => (
               <button
                 key={m.id}
-                className="co-row"
+                className="co-row fl-row"
                 aria-pressed={m === member}
                 onClick={() => {
                   choose(m.id)
@@ -717,7 +727,7 @@ export function CoachingPanel(props: Props) {
             </div>
             {plan.map((c) => (
               <button
-                className="co-planrow"
+                className="co-planrow fl-row"
                 key={c.key}
                 aria-pressed={c === active}
                 onClick={() => {

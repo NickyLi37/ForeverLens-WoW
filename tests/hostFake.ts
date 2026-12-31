@@ -155,11 +155,15 @@ export const settled = () => new Promise((resolve) => setImmediate(resolve))
  */
 export function host(
   t: TestContext,
-  { platform = 'win32', prefs = {}, version = '1.5.1' }: {
+  { platform = 'win32', prefs = {}, version = '1.5.1', guides, packaged = false }: {
     platform?: Platform
     /** The saved settings, or the text of a damaged file. */
     prefs?: object | string
     version?: string
+    /** The store of guide data for this profile, in place of the program's own. */
+    guides?: (profile: string) => any
+    /** Installed on a 64-bit Windows: the uninstaller lies beside the program. */
+    packaged?: boolean
   } = {},
 ) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'lens-host-'))
@@ -188,7 +192,7 @@ export function host(
   const ipc = new Map<string, (event: any, data: any) => any>()
   const app = Object.assign(new EventEmitter(), {
     name: 'ForeverLens',
-    isPackaged: false,
+    isPackaged: packaged,
     getPath: () => profile,
     getVersion: () => version,
     hide() {},
@@ -199,6 +203,14 @@ export function host(
     p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height
   const electron = {
     app,
+    // The network is out of reach.
+    session: {
+      fromPartition: () => ({
+        setUserAgent() {},
+        webRequest: { onBeforeRequest() {}, onBeforeRedirect() {} },
+        fetch: async () => { throw Error('No network in a test') },
+      }),
+    },
     ipcMain: { handle: (name: string, fn: any) => ipc.set(name, fn) },
     BrowserWindow: Object.assign(
       function (options: any) {
@@ -251,6 +263,19 @@ export function host(
   }
   const system = Object.getOwnPropertyDescriptor(process, 'platform')!
   const pretend = () => Object.defineProperty(process, 'platform', { ...system, value: platform })
+  const machine = Object.getOwnPropertyDescriptor(process, 'arch')!
+  if (packaged) {
+    Object.defineProperty(process, 'arch', { ...machine, value: 'x64' })
+    const resources = path.join(profile, 'resources')
+    fs.mkdirSync(resources)
+    fs.symlinkSync(path.resolve('addon'), path.join(resources, 'AddOns'), 'junction')
+    Object.assign(process, { resourcesPath: resources })
+    const look = fs.lstatSync
+    t.mock.method(fs, 'lstatSync', ((file: string, ...more: []) =>
+      path.basename(String(file)) === 'Uninstall ForeverLens.exe'
+        ? { isFile: () => true }
+        : look(file, ...more)) as typeof fs.lstatSync)
+  }
   const { Worker } = threads
   const listeners = ['uncaughtException', 'unhandledRejection'] as const
   const before = listeners.map((name) => process.rawListeners(name))
@@ -272,7 +297,8 @@ export function host(
   require.cache[id] = { exports: electron } as NodeJS.Module
   const win = new Window({}, platform)
   win.visible = true
-  const api = require('../desktop/host.cjs').desktop(win, () => {})
+  const guide = guides?.(profile) ?? require('../desktop/content.cjs').guideData(app)
+  const api = require('../desktop/host.cjs').desktop(win, () => {}, guide)
   /** The handlers of the program for errors nobody caught, taken off the test itself. */
   const failing = listeners.map((name, i) => {
     const own = process.rawListeners(name).find((fn) => !before[i].includes(fn as any)) as any
@@ -283,6 +309,8 @@ export function host(
     app.emit('before-quit', { preventDefault() {} })
     Object.assign(threads, { Worker })
     Object.defineProperty(process, 'platform', system)
+    Object.defineProperty(process, 'arch', machine)
+    delete (process as { resourcesPath?: string }).resourcesPath
     forget()
     fs.rmSync(profile, { recursive: true, force: true })
   })

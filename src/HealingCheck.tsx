@@ -71,6 +71,7 @@ import {
 } from './healingGaps.ts'
 import { language } from './locale.ts'
 import type { LogEvent } from './model.ts'
+import { isSacrifice } from './reviewRules.ts'
 import { watchDeath } from './watch.ts'
 
 /** What the right side is about: a stretch, a death without one, or the lowest moment of the fight. */
@@ -97,7 +98,10 @@ function focusOf(
     if (death) return { gap: death.gap, death }
   }
   if (gaps[0]) return { gap: gaps[0], death: deathOf(gaps[0]) }
-  if (deaths[0]) return { death: deaths[0] }
+  // Nobody could have healed a member who gave up his life.
+  const [first] = deaths
+  const lost = deaths.find((d) => !isSacrifice({ death: d.event, entries: d.blow ? [d.blow] : [] }))
+  if (first) return { death: lost ?? first }
   return { low }
 }
 
@@ -308,7 +312,7 @@ function Gaps({
           fatal > 0 && (
             <button
               type="button"
-              className="hc-fatal"
+              className="hc-fatal fl-filter"
               aria-pressed={filtered}
               title={en ? 'Only gaps ending in death, earliest death first' : '只看以阵亡结束的时段，按阵亡时间从早到晚排列'}
               onClick={toggle}
@@ -359,10 +363,10 @@ function Gaps({
             </thead>
             <tbody>
               {gaps.map((g) => (
-                <tr key={g.who + g.from} aria-current={g === on || undefined} onClick={() => choose(g)}>
+                <tr key={g.who + g.from} className="fl-row" aria-current={g === on || undefined} onClick={() => choose(g)}>
                   <th scope="row">
                     <span className="hc-who">
-                      <Who r={r} id={g.who} />
+                      <Who r={r} id={g.who} listed />
                       {g.end === 'death' && <Skull aria-label={en ? 'died' : '阵亡'} />}
                     </span>
                   </th>
@@ -464,13 +468,14 @@ function Deaths({
             {deaths.map((d) => (
               <tr
                 key={d.who + d.event.t}
+                className="fl-row"
                 aria-current={d === on || undefined}
                 onClick={() => choose(d)}
               >
                 <th scope="row">{clock(d.event.t)}</th>
                 <td>
                   <span className="hc-who">
-                    <Who r={r} id={d.who} />
+                    <Who r={r} id={d.who} listed />
                     {d.gap ? (
                       <small className="is-red">{en ? 'Gap' : '断疗'}</small>
                     ) : (
@@ -1075,6 +1080,7 @@ function During({
               {rows.map(({ t, who: id, s }) => (
                 <tr
                   key={id + t + (s?.id ?? '')}
+                  className="fl-row"
                   aria-current={(s && s.id === picked) || undefined}
                   onClick={() => s && pick(s.id)}
                 >

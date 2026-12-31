@@ -18,6 +18,11 @@ import {
 } from '../src/guidebook.ts'
 import type { Fight } from '../src/model.ts'
 import { abilityMatch } from '../src/abilityNames.ts'
+import { adviceFor, cardFor, type Finding } from '../src/reviewRules.ts'
+import { addonTrashLimit } from '../src/addonGuides.ts'
+import { trashNote, trashPages } from '../src/trash.ts'
+import { catalog as bosses, zoneArtKey } from '../src/catalog.ts'
+import translated from '../src/locales/trash.json' with { type: 'json' }
 
 const { referenceURL } = createRequire(import.meta.url)('../desktop/guide-links.cjs')
 
@@ -53,6 +58,7 @@ test('图鉴覆盖所有独立遭遇和三种职责，双语条目及来源不�
       if (encounter !== 3312) assert.ok(guideTerms(encounter).includes(en))
     }
   }
+  for (const { rows } of Object.values(trashPages)) for (const { sources } of rows) sources.forEach((k) => referenced.add(k))
   assert.deepEqual([...referenced].sort(), Object.keys(links).sort())
   assert.equal(guideFor(-1), undefined)
   assert.equal(guides[3312].status, 'unverified')
@@ -220,6 +226,112 @@ test('扩充攻略的提醒、技能卡、阶段和开打前准备结构完整�
     assert.ok(a.prep, encounter + ' prep')
     assert.ok(a.evidence, encounter + ' evidence')
   }
+})
+
+test('常见的致命技能都有应对：奥术池、相位撕裂、普通射击和脚下喷发各归一张卡', () => {
+  for (const [encounter, spell, name] of [
+    [3339, 1291383, '奥术绽放'],
+    [3339, 1294938, '相位撕裂'],
+    [3340, 1272941, '射击'],
+    [3346, 1289433, '夺魂'],
+  ] as const) {
+    const found = cardFor(encounter, spell)
+    assert.equal(found?.card.name[0], name, String(spell))
+  }
+  // The one that dies to the pool or the vent is told to leave it.
+  assert.match(cardFor(3339, 1291383)!.card.how[0], /离开脚下的奥术池/)
+  assert.match(cardFor(3346, 1289433)!.card.how[0], /走出脚下喷发/)
+})
+
+test('三个团本都有危险小怪，每只写清做什么、怎么办和依据', () => {
+  const raids = new Set(bosses.filter((b) => b.raid).map((b) => zoneArtKey(b.zone)!))
+  assert.deepEqual(Object.keys(trashPages).sort(), [...raids].sort())
+  const told = new Set<number>()
+  for (const [key, { checked, evidence, rows }] of Object.entries(trashPages)) {
+    assert.ok(checked > guideDate && evidence, key)
+    // Onyxia's Lair has one kind of guard and nothing else on the way.
+    assert.ok(rows.length >= (key === '249' ? 1 : 3) && rows.length <= addonTrashLimit, key)
+    const spells = new Set<number>()
+    for (const { npc, name, ids, what, how, sources } of rows) {
+      assert.equal(told.has(npc), false, String(npc))
+      told.add(npc)
+      for (const [cn, en] of [name, what, how]) {
+        assert.match(cn, /\p{Script=Han}/u)
+        assert.doesNotMatch(en, /\p{Script=Han}/u)
+        assert.ok(cn === cn.trim() && en === en.trim() && cn.length <= 60 && en.length <= 170, npc + ' ' + cn)
+      }
+      assert.ok(ids.length && sources.length && sources.every((k) => Object.hasOwn(links, k)), String(npc))
+      for (const id of ids) {
+        assert.equal(spells.has(id), false, String(id))
+        spells.add(id)
+        assert.equal(trashNote(+key, id)?.npc, npc)
+      }
+    }
+  }
+  assert.deepEqual(Object.keys(translated).map(Number).sort(), [...told].sort())
+  // A creature elsewhere can use the same Cleave.
+  assert.equal(trashNote(409, 20203), undefined)
+  assert.equal(trashNote(undefined, 20203), undefined)
+})
+
+test('小怪的说法与实战日志相符：灭过团的泽弗莱拉在列，法力黑洞不叫人去断', () => {
+  const note = (npc: number) => trashPages[3052].rows.concat(trashPages[2981].rows).find((row) => row.npc === npc)!
+  // No spell without a prevention type in the client was ever interrupted: 40 kinds, 1,638 casts.
+  const dragon = note(277690)
+  assert.match(dragon.what[0], /法力黑洞.*断不了/)
+  assert.match(dragon.what[1], /Mana Void.*cannot interrupt/)
+  assert.doesNotMatch(dragon.how.join(' '), /断|nterrupt|kick/)
+  // Pulled without Sentinels it fell in about 40 seconds, both times. With them ten members died.
+  assert.match(dragon.how[0], /清掉旁边的哨兵/)
+  // Measured on 19 plain hits on others than tanks: a quarter of their health, 55% at most.
+  const mauler = note(263407)
+  assert.match(mauler.what[0], /一下约掉 25% 血/)
+  assert.match(mauler.what[1], /takes about 25% of the health/)
+})
+
+test('死于危险小怪也有应对，它混进首领战时同样，普通攻击看是谁打的', () => {
+  const at = (mapId: number, encounter: number, spellId: number, npc = 1) => {
+    const src = ['Creature', 0, 1, mapId, 1, npc, '0000000001'].join('-')
+    const hit = { kind: 'damage', src, dst: 'p', taken: 'p', spell: 'x', spellId, amount: 2000, t: 9.8 }
+    const event = { kind: 'death', src: '', dst: 'p', spell: '', t: 10 }
+    const f = { mapId, encounter, duration: 20, actors: [], events: [hit, event] } as unknown as Fight
+    return adviceFor({ kind: 'death', event, evidence: [hit], hits: [], deaths: [] } as unknown as Finding, f, false)
+  }
+  assert.match(at(3052, 0, 1299778), /换坦/)
+  assert.match(at(249, 1084, 20203), /四只都清掉再开首领/)
+  assert.equal(at(2981, 3341, 20203), '')
+  // The card of the boss comes first.
+  assert.equal(at(249, 1084, 1298428), cardFor(1084, 1298428)!.card.how[0])
+  // A plain hit has no spell of its own. The creature that dealt it tells, under each of its numbers.
+  for (const [key, { rows }] of Object.entries(trashPages))
+    for (const { npc, also = [], how } of rows)
+      for (const id of [npc, ...also]) assert.equal(at(+key, 0, 6603, id), how[0], String(id))
+  // The answer stands alone then, without the ability above it, so it names what to dispel.
+  assert.match(at(2981, 0, 6603, 263450), /^雾腐病/)
+  assert.equal(at(3052, 0, 6603, 274258), at(3052, 0, 6603, 266598))
+  assert.match(at(249, 1084, 6603, 12129), /四只都清掉再开首领/)
+  // Not the hits of a creature that is on no list or on that of another raid, and no other ability.
+  assert.equal(at(3052, 0, 6603, 267967), '')
+  assert.equal(at(2981, 0, 6603, 267968), '')
+  assert.equal(at(3052, 0, 1299877, 267535), '')
+})
+
+test('进牢狱和召出隐藏首领要做什么，写在四个首领的攻略里，可选的排最后', () => {
+  const told = Object.entries(guides).filter(([, a]) => a.start)
+  assert.deepEqual(told.map(([id]) => +id).sort(), [3485, 3487, 3488, 3490])
+  for (const [id, a] of told) {
+    assert.ok(a.start!.length >= 2 && a.start!.length <= 3)
+    for (const [cn, en] of a.start!) {
+      assert.ok(cn.length <= 80 && Buffer.byteLength(en) <= 230, id + ' ' + cn.length + ' ' + en.length)
+      assert.match(cn, /\p{Script=Han}/u)
+      assert.doesNotMatch(en, /\p{Script=Han}/u)
+    }
+  }
+  assert.match(guides[3487].start![0][0], /守望者胸针/)
+  assert.match(guides[3488].start![0][0], /复活术.*对话/)
+  const optional = guides[3488].start!.findIndex(([cn]) => cn.startsWith('可选'))
+  assert.equal(optional, guides[3488].start!.length - 1)
+  assert.ok(guideTerms(3490).includes('守望者胸针'))
 })
 
 test('单独核对过的攻略写自己的日期，晚于共用日期', () => {

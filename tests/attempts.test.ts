@@ -92,6 +92,7 @@ const elsewhere = (f: Fight, ahead: number, change: Partial<Fight> = {}): Fight 
   ...f,
   file: 'mate.txt',
   id: 'mate|' + f.id,
+  recorder: f.actors.find((x) => x.kind === 'player' && x.id !== f.recorder)?.id,
   started: new Date(Date.parse(f.started + 'Z') + ahead * 1000).toISOString().slice(0, -1),
   ...change,
 })
@@ -99,6 +100,7 @@ const elsewhere = (f: Fight, ahead: number, change: Partial<Fight> = {}): Fight 
 const later = (f: Fight, seconds: number): Fight => ({
   ...elsewhere(f, seconds),
   file: f.file,
+  recorder: f.recorder,
   id: f.id + seconds,
 })
 const trash = (f: Fight, unit: string): Fight => ({
@@ -190,6 +192,19 @@ test('截断的片段和半路开始的记录不另算，时钟不同也一样',
     x.kind === 'boss' ? { ...x, kind: 'enemy' as const } : x,
   )
   assert.equal(count({ ...evening[2], result: 'pack', encounter: 0, actors }), 3)
+})
+test('同一个人掉线重开后的下一把不会和断掉的那把并在一起，时间也不挪动', () => {
+  // The game stopped in the middle of the pull. The boss was reset alive, so its unit is the same.
+  const cut: Fight = { ...a, result: 'partial', duration: 12, events: a.events.filter((e) => e.t < 12) }
+  const next = elsewhere(a, 360, { recorder: a.recorder })
+  const both = (theirs: Fight) => foldPulls([
+    { file: a.file, fights: [cut] },
+    { file: theirs.file, fights: [theirs] },
+  ]).fights.map((f) => [f.file, f.started])
+  assert.ok(a.recorder)
+  assert.deepEqual(both(next), [['mate.txt', next.started], [a.file, a.started]])
+  // Of two members, one lost the connection. Then it is one pull, and only the clocks differ.
+  assert.deepEqual(both(elsewhere(a, 360)), [['mate.txt', a.started]])
 })
 test('战斗按第一份日志的时钟排列和显示', () => {
   const thin = (f: Fight) => ({ ...f, events: f.events.filter((e, i) => i % 2 || e.kind === 'death') })

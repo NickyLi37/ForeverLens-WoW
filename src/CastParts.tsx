@@ -4,6 +4,7 @@ import { AbilityIcon } from './Ability.tsx'
 import { abilityName } from './abilityNames.ts'
 import { clock, fmt, nameColor, type Roster } from './analysis.ts'
 import { classIcon } from './art.ts'
+import { Named } from './Person.tsx'
 import { spellName, type SpellLane } from './castMarks.ts'
 import { isCast, landed, landing, type CastSpan, type FightCasts } from './castTimeline.ts'
 import { language, t } from './locale.ts'
@@ -53,6 +54,7 @@ export function statusWord(s: CastSpan, timed: boolean, en: boolean) {
       return en ? 'Auto Shot' : '自动射击'
   }
 }
+export const selfDamage = (en: boolean) => (en ? 'Self-damage' : '自伤')
 // The client says no more than that the cast stopped.
 const plain = new Set(['已打断', '已打斷', '被打断', '被打斷', 'Interrupted'])
 /** Why a cast did not land, as far as the log tells. */
@@ -81,12 +83,14 @@ export function sayCast(s: CastSpan, r: Roster, timed: boolean, en: boolean) {
     parts.push([statusWord(s, timed, en), lostReason(s, r, en)].filter(Boolean).join(' '))
   if (s.amount != null) {
     const healing = s.mends || s.status === 'mana'
-    parts.push((healing ? (en ? 'effective ' : '有效 ') : en ? 'damage ' : '伤害 ') + fmt(s.amount))
+    const word = healing ? (en ? 'effective' : '有效') : s.self ? selfDamage(en) : en ? 'damage' : '伤害'
+    parts.push(word.toLowerCase() + ' ' + fmt(s.amount))
     if (healing && s.excess)
       parts.push(
         (s.mends ? (en ? 'overheal ' : '过量 ') : en ? 'overflow ' : '溢出 ') + fmt(s.excess),
       )
   }
+  if (s.hurt) parts.push(selfDamage(en).toLowerCase() + ' ' + fmt(s.hurt))
   if (s.kills) parts.push((en ? 'killed ' : '致死 ') + s.kills.map(r.name).join(en ? ', ' : '、'))
   return parts.join(' · ')
 }
@@ -103,16 +107,20 @@ export function Stamp({ at, places = 3 }: { at: number; places?: number }) {
     </span>
   )
 }
-export function Who({ r, id, more = 0 }: { r: Roster; id: string; more?: number }) {
+/** `listed`: a row of its own in a list of members, which says who recorded the log. */
+export function Who({ r, id, more = 0, listed }: { r: Roster; id: string; more?: number; listed?: boolean }) {
   const a = r.actors.get(id)
   const member = a?.kind === 'player'
   const icon = member && classIcon(a.spec)
+  const name = (
+    <b data-raw="name" title={r.name(id)} style={member ? { color: nameColor(a) } : undefined}>
+      {r.name(id)}
+    </b>
+  )
   return (
     <span className="ct-who">
       {icon && <img src={icon} alt="" />}
-      <b data-raw="name" title={r.name(id)} style={member ? { color: nameColor(a) } : undefined}>
-        {r.name(id)}
-      </b>
+      {listed ? <Named r={r} id={id}>{name}</Named> : name}
       {more > 0 && <small>{'+' + more}</small>}
     </span>
   )

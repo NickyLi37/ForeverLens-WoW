@@ -1,11 +1,16 @@
 import { ArrowUpRight } from 'lucide-react'
+import links from './links.json' with { type: 'json' }
+import { currentLocale } from './locale.ts'
+
+const sites: Record<string, string> = links.sites
+/** Leads to a page of src/links.json, or in the desktop program to a source of a guide. */
 export function Reference({
   site,
-  url,
+  url = sites[site],
   children,
 }: {
   site: string
-  /** Makes it a link in a browser too. */
+  /** Where it leads in a browser. The desktop program looks the address up by the name. */
   url?: string
   children: React.ReactNode
 }) {
@@ -31,16 +36,42 @@ export function Reference({
     <span>{children}</span>
   )
 }
-const project = 'https://github.com/NickyLi37/ForeverLens-WoW/'
+/** Where a new version is. The thread has a mirror for those who cannot reach GitHub. */
+export function Downloads({ en }: { en: boolean }) {
+  return (
+    <>
+      {!en && <Reference site="nga">NGA 主帖</Reference>}
+      <Reference site="releases">{en ? 'Release page' : 'GitHub 发布页'}</Reference>
+    </>
+  )
+}
+/** After an update that failed. Only the Chinese thread has the installer besides GitHub, with the
+ * signed list that a picked one is checked against. */
+export function OtherSource() {
+  return (
+    <p>
+      连不上 GitHub 时，到 <Reference site="nga">NGA 主帖</Reference> 的「获取渠道」下载安装包和
+      ForeverLens-windows-x64.json，放在同一个文件夹里，再点「选择已下载的安装包」。
+    </p>
+  )
+}
+/** Opens an empty problem report in the reader's language. */
+export function ReportProblem({ en }: { en: boolean }) {
+  const locale = currentLocale()
+  const { page, browser, body } = links.report[locale]
+  const program = page + ' ' + __APP_VERSION__ + ' · ' + browser
+  const form = { title: '[Bug] ', body: body.replace('{program}', program) }
+  return (
+    <Reference site={'issues:' + locale} url={sites.issues + '?' + new URLSearchParams(form)}>
+      {en ? 'Report a problem' : '反馈问题'}
+    </Reference>
+  )
+}
 export function ProjectLinks({ en }: { en: boolean }) {
   return (
     <div className="project-links">
-      <Reference site="releases" url={project + 'releases'}>
-        {en ? 'Release page' : '打开发布页'}
-      </Reference>
-      <Reference site="issues" url={project + 'issues'}>
-        {en ? 'Report a problem' : '反馈问题'}
-      </Reference>
+      <Downloads en={en} />
+      <ReportProblem en={en} />
     </div>
   )
 }

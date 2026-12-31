@@ -33,20 +33,20 @@ export function dayOf(started: string, from = 0) {
   const n = (Date.parse(started.slice(0, 10)) - dayOne) / 86400000 + 1
   return language() ? 'Day ' + n : '第 ' + n + ' 天'
 }
-/** Attempts at one encounter and difficulty during the same raid night.
- * Keep cross-file pulls together until there is a four-hour break. */
-export function encounterPulls(all: Fight[], f: Fight) {
-  const ordered = [...all].sort((a, b) => a.started.localeCompare(b.started))
-  const i = ordered.findIndex((pull) => pull === f || pull.id === f.id)
-  if (i < 0) return [f]
-  const near = (index: number) => Date.parse(ordered[index].started + 'Z') -
-    Date.parse(ordered[index - 1].started + 'Z') <= 4 * 3600000
-  let first = i, last = i
-  while (first && near(first)) first--
-  while (last + 1 < ordered.length && near(last + 1)) last++
-  return ordered.slice(first, last + 1)
-    .filter((a) => a.encounter === f.encounter && a.difficulty === f.difficulty)
+/** The seconds a failed pull has to last before it is a yardstick for another one. */
+export const shortest = 15
+/** A pull by mistake: over within seconds, nobody in the group died and nobody was hit, not even on a
+ * shield. What the group did to the boss does not make it an attempt. The addon has the same rule
+ * (`empty` in Pulls.lua), so that an attempt has the same number there. The record itself stays. */
+export function suspectedReset(f: Fight) {
+  if (f.result !== 'wipe' || !(f.duration >= 0 && f.duration < shortest)) return false
+  const team = new Set(f.actors.filter((a) => a.kind === 'player').map((a) => a.id))
+  return !f.events.some((e) => e.t >= 0 && e.t <= f.duration && team.has(e.dst) &&
+    (e.kind === 'death' || e.kind === 'absorb' ||
+      (e.kind === 'damage' && ((e.amount ?? 0) > 0 || e.extra === '即死'))))
 }
+/** A boss pull as the counts of a log take it. */
+export const isPull = (f: Fight) => f.result !== 'pack' && !suspectedReset(f)
 
 export const labels = { damage: '伤害输出', heal: '有效治疗', taken: '承受伤害' }
 export const units = { damage: '秒伤', heal: '秒疗', taken: '每秒承伤' }
@@ -166,7 +166,9 @@ export function roster(f: Fight, hidden: boolean) {
   const tools = f.events.filter(
     (e) => e.kind === 'dispel' || e.kind === 'interrupt' || e.kind === 'resurrect',
   )
-  return { team, actors, name, origin, deaths, spells, tools, isBoss, hidden }
+  // Whoever wrote the log is as good as named. With the names, that is hidden as well.
+  const recorder = hidden ? undefined : f.recorder
+  return { team, actors, name, origin, deaths, spells, tools, isBoss, hidden, recorder }
 }
 export type Roster = ReturnType<typeof roster>
 /** What leaves the app says 「队员 07」 unless the choice beside the button says otherwise. */

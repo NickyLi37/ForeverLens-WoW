@@ -52,7 +52,109 @@ const proxyFailed = (en) =>
     ? 'The system proxy did not reach the model service. Check the proxy and the service address.'
     : '系统代理没有连上模型服务。请检查代理软件和服务地址。'
 
-async function ask(config, payload, signal, send) {
+// As long as other programs wait. A model that thinks for minutes or runs on a home computer needs
+// it, and whoever does not want to wait can stop it at any time.
+const patience = 600000
+const longest = 26000
+
+/** What a service says about a request it refuses, as far as it comes within a moment. */
+async function excuse(res) {
+  let text = '',
+    timer
+  const read = async () => {
+    for await (const part of res.body) {
+      text += Buffer.from(part).toString()
+      if (text.length > 16384) return
+    }
+  }
+  const late = new Promise((resolve) => (timer = setTimeout(resolve, 3000)))
+  await Promise.race([read().catch(() => {}), late])
+  clearTimeout(timer)
+  return text
+}
+
+/** Passes a growing text on ten times a second at most, and always the last of it. */
+function paced(hear) {
+  let timer, latest
+  const say = () => {
+    timer = undefined
+    if (latest === undefined) return
+    hear(latest)
+    latest = undefined
+    timer = setTimeout(say, 100)
+  }
+  return {
+    grow(text) {
+      latest = text
+      if (!timer) say()
+    },
+    end() {
+      clearTimeout(timer)
+      if (latest !== undefined) hear(latest)
+    },
+  }
+}
+
+/**
+ * The text of a reply. Most services send it in lines of "data: {…}" while the model writes, some
+ * in one piece at the end. `grow` gets what there is so far.
+ */
+async function read(res, { signal, close, en, grow }) {
+  const decoder = new TextDecoder()
+  let size = 0,
+    rest = '',
+    text = '',
+    whole,
+    events = false
+  /** Takes in one line and says whether the reply is over. */
+  const take = (line) => {
+    if (!line.startsWith('data:')) return false
+    events = true
+    const data = line.slice(5).trim()
+    if (!data || data === '[DONE]') return !!data
+    const { error, choices } = JSON.parse(data)
+    if (error) {
+      close()
+      throw Error(en ? 'The model service broke off with an error.' : '模型服务中途报错，没有答完。')
+    }
+    const { delta, message } = choices?.[0] ?? {}
+    if (typeof delta?.content === 'string') text += delta.content
+    else if (!text && typeof message?.content === 'string') text = message.content
+    return text.length >= longest
+  }
+  for await (const buf of res.body) {
+    signal.throwIfAborted()
+    size += buf.length
+    rest += decoder.decode(buf, { stream: true })
+    if (rest.length > 2000000 || size > 64000000) {
+      close()
+      throw Error(en ? 'The reply is too long.' : '模型回复过长。')
+    }
+    // Empty lines and comments keep the connection alive while the model thinks.
+    if (/\S/.test(rest)) whole ??= /^\s*[{[]/.test(rest)
+    if (whole) continue
+    const lines = rest.split('\n')
+    rest = lines.pop()
+    const { length } = text
+    let over
+    try {
+      over = lines.some(take)
+    } finally {
+      if (text.length > length) grow(text)
+    }
+    if (over) {
+      close()
+      return text
+    }
+  }
+  signal.throwIfAborted()
+  if (whole) return JSON.parse(rest).choices?.[0]?.message?.content
+  take(rest)
+  if (!events) throw new SyntaxError('Neither JSON nor events')
+  return text
+}
+
+async function ask(config, payload, { signal, limit }, send, grow = () => {}) {
   const text = typeof payload === 'string' ? payload : payload?.text
   const en = payload?.locale === 'en' || payload?.en === true
   if (!config) throw Error('请先配置自己的模型服务。')
@@ -60,16 +162,17 @@ async function ask(config, payload, signal, send) {
     throw Error(en ? 'Question and context are too long. Narrow the search.' : '问题和上下文过长，请缩小查询范围。')
   const url = endpoint(config.base)
   // Closes the connection when the rest of a reply will not be read.
-  const over = new AbortController()
+  let over
+  const close = () => over.abort()
   const refuse = (message) => {
-    over.abort()
+    close()
     return Error(message)
   }
-  const res = await send(url, {
+  const post = (stream) => send(url, {
     method: 'POST',
     redirect: 'error',
     credentials: 'omit',
-    signal: AbortSignal.any([signal, over.signal, AbortSignal.timeout(65000)]),
+    signal: AbortSignal.any([signal, (over = new AbortController()).signal, limit]),
     headers: {
       'Content-Type': 'application/json',
       ...(config.key ? { Authorization: 'Bearer ' + config.key } : {}),
@@ -87,9 +190,15 @@ async function ask(config, payload, signal, send) {
         },
         { role: 'user', content: text },
       ],
-      stream: false,
+      stream,
     }),
   })
+  let res = await post(true)
+  // Some services or accounts may not send an answer in parts. They say so before the model works.
+  if ([400, 403, 422].includes(res.status) && /\bstream/i.test(await excuse(res))) {
+    close()
+    res = await post(false)
+  }
   if (res.status === 407) throw refuse(proxyFailed(en))
   if (!res.ok)
     throw refuse(
@@ -97,23 +206,15 @@ async function ask(config, payload, signal, send) {
         ? 'The model service returned HTTP ' + res.status + '. Check the address, key, model and quota.'
         : '模型服务返回 HTTP ' + res.status + '，请检查地址、密钥、模型及额度。',
     )
-  let size = 0,
-    chunks = []
-  for await (const buf of res.body) {
-    signal.throwIfAborted()
-    size += buf.length
-    if (size > 2000000) throw refuse(en ? 'The reply is too long.' : '模型回复过长。')
-    chunks.push(buf)
-  }
-  signal.throwIfAborted()
-  const result = JSON.parse(Buffer.concat(chunks).toString()).choices?.[0]?.message?.content
+  const pace = paced(grow)
+  const result = await read(res, { signal, close, en, grow: pace.grow }).finally(pace.end)
   if (typeof result !== 'string' || !result.trim())
     throw Error(
       en
         ? 'The reply has no text. Check that the service supports Chat Completions.'
         : '未收到文本回答，请检查服务是否兼容 Chat Completions。',
     )
-  return result.slice(0, 26000)
+  return result.slice(0, longest)
 }
 function assistant(folder, safeStorage, send) {
   const file = path.join(folder, 'provider.dat')
@@ -202,19 +303,23 @@ function assistant(folder, safeStorage, send) {
     cancel() {
       task?.abort()
     },
-    async query(request) {
+    /** `grow` hears the answer as far as it has come. */
+    async query(request, grow) {
       if (pending || !cfg || !request || request.reviewed !== true || request.base !== cfg.base ||
           request.model !== cfg.model || !['zh-CN', 'zh-TW', 'en'].includes(request.locale))
         throw Error('请核对本次内容与接收服务 / Review this request and destination.')
       if (task) throw Error('请等待上一个问题完成。')
       task = new AbortController()
+      const { signal } = task
+      const limit = AbortSignal.timeout(patience)
       const en = request.locale === 'en'
       try {
-        return await ask(cfg, request, task.signal, send)
+        return await ask(cfg, request, { signal, limit }, send, grow)
       } catch (e) {
+        // Once a reply has begun, Electron calls the end of the wait an AbortError too.
+        if (limit.aborted && !signal.aborted)
+          throw Error(en ? 'The model did not finish within 10 minutes.' : '等了 10 分钟，模型还没有答完。')
         if (e.name === 'AbortError') throw Error(en ? 'Request stopped.' : '已停止请求。')
-        if (e.name === 'TimeoutError')
-          throw Error(en ? 'The model took too long to answer.' : '模型响应超时。')
         if (/^net::ERR_(PROXY|TUNNEL|SOCKS)_/.test(e.message)) throw Error(proxyFailed(en))
         // Electron reports the network's failures as plain errors.
         if (e instanceof TypeError || e instanceof SyntaxError || /^(net::|Attempted to redirect)/.test(e.message))

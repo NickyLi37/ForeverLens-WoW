@@ -1,12 +1,19 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
 import { Check, ClipboardCopy, RotateCcw, TriangleAlert, X } from 'lucide-react'
-import { currentLocale, hostError } from './locale.ts'
+import { currentLocale, hostError, theme } from './locale.ts'
+import { diagnostics } from './diagnostics.ts'
 import { reason, watchErrors } from './reason.ts'
 import { ProjectLinks } from './Reference.tsx'
 import { forget, type SavedLog } from './vault.ts'
 
 /** How often the page has crashed in a row, and whether unsaved work went with it. */
-export type Crash = { count: number; memory: boolean; lost: boolean }
+export type Crash = {
+  count: number
+  memory: boolean
+  lost: boolean
+  /** Newer guide data were in use when it failed. They wait for the next start, or were given up. */
+  data?: 'waiting' | 'refused'
+}
 const causes = {
   memory: ['内存不足', 'The page ran out of memory'],
   crash: ['页面崩溃', 'The page crashed'],
@@ -18,14 +25,21 @@ const results = {
   without: ['，这次没有载入存档。', ', so the saved logs were left out.'],
 }
 const gone = ['没有保存的内容丢了。', 'What was not saved is gone.']
+const ownData = {
+  waiting: ['攻略数据暂时改用自带的。', 'The built-in guide data are in use for now.'],
+  refused: ['攻略数据已改回自带的。', 'It is back to the built-in guide data.'],
+}
 /** Why the page starts again, in one line. */
 export function setback(
   cause: keyof typeof causes,
   result: keyof typeof results,
   lost = false,
+  data?: Crash['data'],
 ): string {
   const en = +(currentLocale() === 'en')
-  return causes[cause][en] + results[result][en] + (lost ? ['', ' '][en] + gone[en] : '')
+  return [causes[cause][en] + results[result][en], lost && gone[en], data && ownData[data][en]]
+    .filter(Boolean)
+    .join(['', ' '][en])
 }
 
 /** Which saved logs could not be read at the start, and what helps. */
@@ -79,40 +93,58 @@ function ClearArchive({ en, clear }: { en: boolean; clear: () => void }) {
     </button>
   )
 }
-/** The way to the errors that the desktop program has written down. Nothing else sends them on. */
-export function ErrorRecord(props: { en: boolean; last?: string; fail: (text: string) => void }) {
-  const { en, last, fail } = props
+/** What a problem report needs, for the clipboard. Nothing sends it anywhere. */
+export function Diagnostics(props: {
+  en: boolean
+  /** When the last error happened, or empty. Left out where one has just happened. */
+  last?: string
+  fail: (text: string) => void
+  children?: ReactNode
+}) {
+  const { en, last, fail, children } = props
   const [copied, mark] = useState(false)
   const copy = async () => {
+    const api = window.lens!
     try {
-      await navigator.clipboard.writeText(await window.lens!.errorRecord())
+      const look = {
+        locale: currentLocale(),
+        light: theme(),
+        masked: localStorage.getItem('foreverlens.masked') === 'true',
+        width: innerWidth,
+        height: innerHeight,
+        ratio: devicePixelRatio,
+      }
+      const [host, computer, update] = await Promise.all([
+        api.desktop(), api.diagnostics(), api.updateStatus(),
+      ])
+      await navigator.clipboard.writeText(diagnostics(host, computer, update, look))
       mark(true)
       setTimeout(() => mark(false), 2100)
     } catch {
-      fail(en ? 'Could not copy. Open the record instead.' : '没能复制，请改用「打开」。')
+      fail(en ? 'Could not copy.' : '没能复制。')
     }
   }
   return (
-    <div className="desktop-row error-record">
-      <span>
-        {en ? 'Error record' : '错误记录'}
-        <small>
-          {last && (en ? 'Last error ' : '最近一次 ') + last + (en ? '. ' : '。')}
-          {en
-            ? 'Only on this computer, without names or log lines.'
-            : '只存在这台电脑上，不含角色名和日志内容。'}
-        </small>
-      </span>
-      <button className="detect-path" onClick={copy}>
-        {copied ? <Check /> : <ClipboardCopy />}
-        {copied ? (en ? 'Copied' : '已复制') : en ? 'Copy' : '复制'}
-      </button>
-      <button
-        className="detect-path"
-        onClick={() => window.lens!.openFile('errors').catch((e) => fail(hostError(e)))}
-      >
-        {en ? 'Open' : '打开'}
-      </button>
+    <div className="diagnostics">
+      <p>
+        {last && (en ? 'Last error ' : '最近一次出错 ') + last + (en ? '. ' : '。')}
+        {en ? 'Diagnostics hold no names and no log lines.' : '诊断信息不含角色名和日志内容。'}
+      </p>
+      <div className="project-links">
+        <button className="detect-path" onClick={copy}>
+          {copied ? <Check /> : <ClipboardCopy />}
+          {copied ? (en ? 'Copied' : '已复制') : en ? 'Copy diagnostics' : '复制诊断信息'}
+        </button>
+        {children}
+        {last !== '' && (
+          <button
+            className="detect-path"
+            onClick={() => window.lens!.openFile('errors').catch((e) => fail(hostError(e)))}
+          >
+            {en ? 'Open error record' : '打开错误记录'}
+          </button>
+        )}
+      </div>
     </div>
   )
 }
@@ -153,7 +185,7 @@ export function Stopped({ lost }: { lost: boolean }) {
         {window.lens && <ClearArchive en={en} clear={clear} />}
       </div>
       <p role="status">{problem}</p>
-      {window.lens && <ErrorRecord en={en} fail={tell} />}
+      {window.lens && <Diagnostics en={en} fail={tell} />}
       <ProjectLinks en={en} />
     </main>
   )

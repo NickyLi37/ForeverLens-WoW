@@ -1,12 +1,14 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, appendFile, writeFile, readFile, rm, utimes, unlink } from 'node:fs/promises'
+import {
+  appendFile, chmod, mkdir, mkdtemp, readFile, rm, stat, unlink, utimes, writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { LogFollower, logName, readLog, type Cycle } from '../desktop/follower.ts'
 import { raidLog } from './fixture.ts'
 import { parseLog } from '../src/parser.ts'
-import { combineFiles, idle, logRows, quietLog, type Feed } from '../src/feed.ts'
+import { combineFiles, idle, logRows, lostLogs, quietLog, type Feed, type LiveInfo } from '../src/feed.ts'
 import { roster } from '../src/analysis.ts'
 import { reviewFight } from '../src/reviewRules.ts'
 import { packDecisions, restoreDecisions } from '../src/reviewArchive.ts'
@@ -20,6 +22,13 @@ const cut = rows.findIndex((x) => x.includes('ENCOUNTER_END'))
 const first = rows.slice(0, cut).join('\r\n') + '\r\n'
 const end = rows[cut] + '\r\n'
 const second = rows.slice(cut + 1).join('\r\n') + '\r\n'
+/** The sample was played in China around midnight. Twenty seconds past it these clocks begin at zero. */
+const midnight = Date.UTC(2026, 0, 1, 16, 0, 20)
+class Follower extends LogFollower {
+  poll(now = 0) {
+    return super.poll(midnight + now)
+  }
+}
 async function folder(t: TestContext, size?: number) {
   const root = await mkdtemp(path.join(tmpdir(), 'forever-read-test-'))
   t.after(async () => {
@@ -31,7 +40,7 @@ async function folder(t: TestContext, size?: number) {
   })
   return {
     root,
-    watch: new LogFollower(root, size),
+    watch: new Follower(root, size),
     a: path.join(root, file),
     b: path.join(root, file2),
   }
@@ -230,6 +239,12 @@ function reader(watch: LogFollower) {
   }
 }
 const times = (list: string[]) => list.map((id) => list.filter((x) => x === id).length)
+/** The same lines, written so many seconds later. */
+const moved = (text: string, seconds: number) =>
+  text.replace(/^(\d\d)\/(\d\d)\/(\d{4}) (\S{12})/gm, (_, month, day, year, time) => {
+    const iso = new Date(Date.parse(`${year}-${month}-${day}T${time}Z`) + seconds * 1000).toISOString()
+    return `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)} ${iso.slice(11, 23)}`
+  })
 
 test('两份日志同时在写：跟着的那份不换，报出另一份的名字，点了才换，每份只读一遍', async (t) => {
   const { a, b, watch } = await folder(t, 4096)
@@ -322,7 +337,8 @@ test('两份同时写过之后，一份停了三分钟另一份才自动接手�
   assert.deepEqual([(await read(181000)).other, (await read(400000)).file], [file2, file])
   assert.equal((await read(401000)).other, undefined)
   updates.length = 0
-  await appendFile(b, end)
+  const block = end + '01/02/2026 00:06:50.0008  ZONE_CHANGE,1,"测试区域",0\r\n'
+  await appendFile(b, block)
   const taken = await read(402000)
   assert.equal(taken.file, file2)
   await read(405000)
@@ -332,32 +348,253 @@ test('两份同时写过之后，一份停了三分钟另一份才自动接手�
   // The first one goes on for a moment. That is no reason to go back.
   await appendFile(a, second)
   assert.deepEqual([(await read(406000)).file, (await read(500000)).file], [file2, file2])
-  assert.deepEqual(bytes, { [file]: Buffer.byteLength(first + end), [file2]: Buffer.byteLength(first + end) })
+  assert.deepEqual(bytes, { [file]: Buffer.byteLength(first + end), [file2]: Buffer.byteLength(first + block) })
 })
 
-test('复制进来或被碰过日期的旧日志不会抢走正在写的那份', async (t) => {
-  const { a, b, watch } = await folder(t)
+/** The name of a log that was begun at this moment. */
+function begunAt(time: string) {
+  const [, year, month, day, hour, minute, second] = /^..(..)-(..)-(..)T(..):(..):(..)/.exec(time)!
+  return 'WoWCombatLog-' + month + day + year + '_' + hour + minute + second + '.txt'
+}
+
+test('复制进来或被碰过日期的旧日志不会抢走正在写的那份，刚打开时也一样', async (t) => {
+  const { root, a: old, b: current, watch } = await folder(t)
   const { updates, read } = reader(watch)
-  await writeFile(b, sample)
-  await utimes(b, new Date(1000), new Date(1000))
-  await writeFile(a, first)
-  assert.equal((await read(0)).file, file)
-  await utimes(b, new Date(), new Date(Date.now() + 60000))
-  await appendFile(a, end)
+  await writeFile(old, sample)
+  await writeFile(current, first)
+  // Backed up or copied an hour ago, it carries the later date. Its name says when it was begun.
+  await utimes(old, new Date(), new Date(Date.now() + 3600000))
+  assert.equal((await read(0)).file, file2)
+  await appendFile(current, end)
   await read(20000)
-  assert.deepEqual([(await read(40000)).file, (await read(900000)).other], [file, undefined])
-  assert.ok(updates.every((u) => u.file === file))
+  await utimes(old, new Date(), new Date(Date.now() + 7200000))
+  // One more is copied in while the game rests.
+  await writeFile(path.join(root, begunAt('2025-12-30T20:00:00')), sample)
+  await read(30000)
+  assert.deepEqual([(await read(60000)).file, (await read(900000)).other], [file2, undefined])
+  assert.ok(updates.every((u) => u.file === file2))
   // When the game does write into the old one, it takes over, and only its next fight is news.
-  const day = (n: number, text: string) => text.replace(/^01\/0(\d)/gm, (_, d) => '01/0' + (+d + n))
   updates.length = 0
   for (const [i, now] of [901000, 905000].entries()) {
-    await appendFile(b, day(i + 1, second))
-    await utimes(b, new Date(), new Date(Date.now() + 90000 + now))
-    assert.equal((await read(now)).file, file2)
+    await appendFile(old, moved(second, 860 + 60 * i))
+    assert.equal((await read(now)).file, file)
     await read(now + 3000)
     assert.equal(updates.flatMap((u) => u.fresh).length, i)
   }
   assert.equal(updates.flatMap((u) => u.book.fights).length, 4)
+})
+
+test('休息时放进 Logs 的日志，一次放好或慢慢拷完，都不换掉正在写的那份，也不算新战报', async (t) => {
+  // The log of a mate was begun after one's own. Its last line can be from a moment ago.
+  const line = '01/02/2026 00:09:50.0008  ZONE_CHANGE,1,"测试区域",0\r\n'
+  const mate = { name: file2, text: sample + line }
+  const copies = [
+    { ...mate, text: sample, parts: 1 },
+    { ...mate, parts: 1 },
+    { ...mate, parts: 5 },
+    // Last week's log, and one whose name lost its time.
+    { name: begunAt('2025-12-25T20:00:00'), text: moved(sample, -7 * 86400), parts: 6 },
+    { name: 'WoWCombatLog.txt', text: moved(sample, -7 * 86400), parts: 6 },
+  ]
+  for (const [i, { name, text, parts }] of copies.entries()) {
+    const { root, a, watch } = await folder(t)
+    const { updates, read } = reader(watch)
+    await writeFile(a, first)
+    await read(0)
+    await appendFile(a, end)
+    await read(1000)
+    await read(3000)
+    assert.deepEqual(updates.map((u) => u.fresh.length), [1])
+    const copy = path.join(root, name)
+    const all = Buffer.from(text)
+    let now = 600000
+    for (let part = 0; part < parts; part++, now += 900) {
+      await appendFile(copy, all.subarray((part * all.length) / parts, ((part + 1) * all.length) / parts))
+      const { file: watched, other } = await read(now)
+      assert.deepEqual([watched, other], [file, undefined], i + ' ' + part)
+    }
+    // The file manager gives the copy its old date back, or the sender's.
+    for (const time of [1766660000, Date.now() / 1000 + 60]) {
+      await utimes(copy, time, time)
+      assert.equal((await read((now += 900))).file, file)
+    }
+    // The raid goes on, and its next pull is announced once. Nobody offers the copy.
+    updates.length = 0
+    await appendFile(a, moved(second, 580))
+    assert.equal((await read((now += 900))).other, undefined)
+    await read((now += 3000))
+    assert.deepEqual(updates.map((u) => [u.file, u.fresh.length]), [[file, 1]], String(i))
+  }
+})
+
+test('文件夹里还没有日志时，慢慢拷进来的旧日志照常读，但不算新战报，游戏一开写就跟过去', async (t) => {
+  // Some programs begin with an empty file, and every copy can stall for a moment.
+  for (const parts of [1, 6])
+    for (const begin of ['', moved(sample, -7 * 86400).slice(0, 900)]) {
+      const { root, a, watch } = await folder(t)
+      const { updates, read } = reader(watch)
+      await read(0)
+      const name = begunAt('2025-12-25T23:59:45')
+      const copy = path.join(root, name)
+      await writeFile(copy, begin)
+      let now = 1000
+      await read(now)
+      const rest = Buffer.from(moved(sample, -7 * 86400).slice(begin.length))
+      for (let part = 0; part < parts; part++) {
+        if (part === 3) for (const _ of [1, 2]) await read((now += 900))
+        await appendFile(copy, rest.subarray((part * rest.length) / parts, ((part + 1) * rest.length) / parts))
+        assert.equal((await read((now += 900))).file, name)
+      }
+      await read((now += 3000))
+      const { books, ready } = combineFiles([], updates)
+      assert.deepEqual([books[0].fights.length, ready, updates.flatMap((u) => u.fresh)], [2, undefined, []])
+      // Nothing has to rest first, and what the game writes is news as ever.
+      await writeFile(a, first)
+      assert.equal((await read((now += 900))).file, file)
+      await appendFile(a, end)
+      for (const wait of [900, 3000]) await read((now += wait))
+      assert.equal(updates.flatMap((u) => u.fresh).length, 1)
+    }
+})
+
+test('新日志按它自己的时区认，刚开始或刚写过才接手；发现得晚时，之前打完的不算新战报', async (t) => {
+  for (const zone of ['8', '-5', '5.5', '']) {
+    const { root, a, b } = await folder(t)
+    // Without a zone in its lines a log goes by the clock of this computer.
+    const wall = [2026, 0, 2, 0, 0, 40] as const
+    const start = zone ? Date.UTC(...wall) - +zone * 3600000 : new Date(...wall).getTime()
+    const there = (text: string) => text.replace(/^(\S+ \S+\.\d{3})8 /gm, (_, time) => time + zone + ' ')
+    const watch = new LogFollower(root)
+    const { updates, read } = reader(watch)
+    await writeFile(a, there(first + end))
+    await read(start)
+    // The game begins a new file, which stays empty until its first block is written. Until then
+    // only its name says when that was, on the clock of the game.
+    await writeFile(b, '')
+    const { file: watched } = await read(start + 11000)
+    if (!zone) assert.equal(watched, file2)
+    await appendFile(b, there(first))
+    assert.equal((await read(start + 12000)).file, file2, zone)
+    await appendFile(b, there(end))
+    await read(start + 13000)
+    await read(start + 16000)
+    assert.deepEqual(updates.filter((u) => u.file === file2).map((u) => u.fresh.length), [1], zone)
+  }
+  // Three minutes passed before anybody looked, for example over the reading of a long log.
+  const { a, b, watch } = await folder(t)
+  const { updates, read } = reader(watch)
+  await writeFile(a, first + end)
+  await read(0)
+  await writeFile(b, moved(sample, 60))
+  for (const now of [220000, 221000]) assert.equal((await read(now)).file, file)
+  updates.length = 0
+  await appendFile(b, moved(second, 160))
+  assert.equal((await read(222000)).file, file2)
+  await read(225000)
+  const { books, ready } = combineFiles([], updates)
+  assert.deepEqual([books[0].fights.length, ready?.started], [3, '2026-01-02T00:03:25.000'])
+  assert.deepEqual(updates.flatMap((u) => u.fresh), [ready?.id])
+})
+
+test('同一晚的几份日志：开始看文件名，结束看最后一行，停四小时以内算一晚，不看文件日期', async (t) => {
+  const { root } = await folder(t)
+  const row = (time: string, text = 'ZONE_CHANGE,1,"测试区域",0') => {
+    const [, y, m, d, clock] = /^(....)-(..)-(..)T(.*)$/.exec(time)!
+    return `${+m}/${+d}/${y} ${clock}.0008  ${text}\r\n`
+  }
+  const head = rows[0].replace(/^.*?  /, '')
+  const write = async (from: string, to: string, name = begunAt(from), tail = '') => {
+    await writeFile(path.join(root, name), row(from, head) + row(to) + tail)
+    return name
+  }
+  const evening = async (now = 0) => {
+    const { info } = await new LogFollower(root).poll(now)
+    return [info.file, info.evening?.map((x) => x.file)]
+  }
+  // New Year's Eve in three parts. The second one was cut off, by a crash that left zeros behind.
+  const parts = [
+    await write('2025-12-31T19:00:00', '2025-12-31T21:30:00'),
+    await write('2026-01-01T00:10:00', '2026-01-01T00:20:00', undefined, '1/1/2026 0\0\0\0'),
+    await write('2026-01-01T04:20:00', '2026-01-01T05:00:00'),
+  ]
+  // The evening before ended more than four hours earlier.
+  await write('2025-12-31T13:00:00', '2025-12-31T14:59:59')
+  // All were copied from another computer in one go, the oldest one last.
+  for (const [i, name] of [...parts].reverse().entries())
+    await utimes(path.join(root, name), new Date(), new Date(Date.now() + 1000 * i))
+  assert.deepEqual(await evening(), [parts[2], parts])
+  // Exactly four hours belong together, a second more does not.
+  await write('2025-12-31T13:00:00', '2025-12-31T15:00:00')
+  assert.deepEqual((await evening())[1], [begunAt('2025-12-31T13:00:00'), ...parts])
+  // The same goes for an earlier log that is read on request.
+  const asked: Cycle[] = []
+  for await (const cycle of readLog(root, parts[0], 40)) asked.push(cycle)
+  assert.deepEqual(asked.slice(0, -1).map((c) => c.info.evening), asked.slice(1).map(() => undefined))
+  assert.deepEqual(asked.at(-1)!.info.evening?.map((x) => x.file), [begunAt('2025-12-31T13:00:00'), ...parts])
+  assert.equal(asked.at(-1)!.info.evening![1].size, asked.at(-1)!.info.total)
+
+  // Two games at once: the raid ran all evening in the first one, while the second was opened for
+  // a moment only. The log after both still belongs to the raid.
+  const raid = await write('2026-01-03T19:00:00', '2026-01-03T23:30:00')
+  const visit = await write('2026-01-03T19:10:00', '2026-01-03T19:20:00')
+  const late = await write('2026-01-03T23:45:00', '2026-01-04T00:30:00')
+  assert.deepEqual(await evening(), [late, [raid, visit, late]])
+  // A game that is left running for days writes one log all that time.
+  const long = await write('2026-01-10T19:00:00', '2026-01-14T23:00:00')
+  const next = await write('2026-01-14T23:10:00', '2026-01-14T23:20:00')
+  assert.deepEqual(await evening(), [next, [long, next]])
+  // Without a time in its name a log begins with its first line.
+  const plain = await write('2026-01-15T01:00:00', '2026-01-15T02:00:00', 'WoWCombatLog.txt')
+  assert.deepEqual(await evening(), [plain, [long, next, plain]])
+})
+
+test('同一晚里打不开的那份也列出来：开始看文件名，结束看文件日期，日期被改过时最多算四小时', async (t) => {
+  // On Windows a file mode keeps nobody from reading.
+  if (process.platform === 'win32') return
+  const { root, b } = await folder(t)
+  await writeFile(b, sample)
+  const both = async (from: string, to: Date) => {
+    const name = begunAt(from)
+    const log = path.join(root, name)
+    await writeFile(log, sample)
+    await utimes(log, to, to)
+    await chmod(log, 0)
+    const { info } = await new LogFollower(root).poll(0)
+    const found = info.evening?.map((x) => x.file)
+    const read: Cycle[] = []
+    for await (const cycle of readLog(root, name)) read.push(cycle)
+    assert.deepEqual(read.map((c) => [c.info.file, c.info.state]), [[name, 'blocked']])
+    await unlink(log)
+    if (found?.length === 1) return false
+    assert.deepEqual(found, [name, file2])
+    return true
+  }
+  // The other one was begun a minute past midnight. An hour here is one of this computer's clock.
+  const at = (hour: number) => new Date(2026, 0, 1, hour, 30)
+  assert.deepEqual([await both('2026-01-01T17:00:00', at(20)), await both('2026-01-01T17:00:00', at(19))], [true, false])
+  const copied = new Date()
+  assert.deepEqual([await both('2026-01-01T17:00:00', copied), await both('2026-01-01T15:00:00', copied)], [true, false])
+})
+
+test('游戏重开后接着读新的一份，同一晚的前一份列在一起，读完之前不说', async (t) => {
+  const { a, b, watch } = await folder(t, 4096)
+  await writeFile(a, sample)
+  const seen: (string[] | undefined)[] = []
+  let info
+  do {
+    info = (await watch.poll(seen.length)).info
+    seen.push(info.evening?.map((x) => x.file))
+  } while (info.state === 'reading')
+  assert.ok(seen.length > 5)
+  assert.deepEqual(seen, [...seen.slice(1).map(() => undefined), [file]])
+  await writeFile(b, sample)
+  await watch.poll(1000)
+  for (let now = 12000; (info = (await watch.poll(now)).info).state === 'reading'; now++)
+    assert.equal(info.evening, undefined)
+  const both = await Promise.all([a, b].map(async (name) => ({
+    file: path.basename(name), size: Buffer.byteLength(sample), changed: (await stat(name)).mtimeMs,
+  })))
+  assert.deepEqual([info.file, info.evening], [file2, both])
 })
 
 test('打到一半日志停了：二十秒后说明游戏还没写完，写到就马上继续', async (t) => {
@@ -409,6 +646,42 @@ test('仅追加空重置时同步一次摘要，不弹窗；历史重读与归�
   const history = []
   for await (const chunk of readLog(path.dirname(a), file, 5011)) history.push(...chunk.updates)
   assert.deepEqual(combineFiles([], history).books[0].emptyResets, books[0].emptyResets)
+})
+
+test('疑似重置进列表但不算新战报：不跳转、不弹窗，后面真正的一场照常通知', async (t) => {
+  const { a, watch } = await folder(t)
+  await writeFile(a, first + end)
+  await watch.poll(1)
+  let { books } = combineFiles([], (await watch.poll(2300)).updates)
+  // One with a step and a miss, one with nothing between its two markers.
+  const boss = rows[cut - 1].match(/Creature-[^,]+,"[^"]+",0x\w+,0x\w+/)![0]
+  const player = rows[cut - 1].match(/Player-[^,]+,"[^"]+",0x\w+,0x\w+/)![0]
+  const reset = (minute: number, seconds: number, ...between: string[]) =>
+    [
+      `01/02/2026 00:${minute}:00.0008  ENCOUNTER_START,9902,"模拟首领",9,20,9901`,
+      ...between,
+      `01/02/2026 00:${minute}:0${seconds.toFixed(3)}8  ENCOUNTER_END,9902,"模拟首领",9,20,0,${seconds * 1000}`,
+      '',
+    ].join('\r\n')
+  let now = 3000
+  const read = async (text: string) => {
+    await appendFile(a, text)
+    const updates = [...(await watch.poll((now += 100))).updates, ...(await watch.poll((now += 3000))).updates]
+    const { fresh } = updates.at(-1)!
+    const found = combineFiles(books, updates)
+    books = found.books
+    return { fresh, ready: found.ready }
+  }
+  const missed = `01/02/2026 00:19:00.5008  SPELL_MISSED,${player},${boss},90001,"测试射线",0x40,RESIST,nil`
+  for (const [i, text] of [reset(19, 1.2, missed), reset(20, 0.8)].entries()) {
+    const { fresh, ready } = await read(text)
+    assert.equal(books[0].fights.length, 2 + i)
+    assert.deepEqual([fresh.length, ready], [1, undefined], text)
+  }
+  assert.deepEqual(books[0].fights.map((f) => f.result), ['wipe', 'wipe', 'wipe'])
+  const real = second.trimEnd().replaceAll('/02/2026 00:0', '/02/2026 00:3') + '\r\n'
+  const { ready } = await read(reset(21, 1) + real)
+  assert.deepEqual([books[0].fights.length, ready?.result, ready], [5, 'kill', books[0].fights.at(-1)])
 })
 
 test('同名等长替换只改中段时重读战斗，历史结果不会再次弹窗', async (t) => {
@@ -695,7 +968,7 @@ test('游戏还没建日志文件夹时先等着，文件夹出现后写入的�
   const { root } = await folder(t)
   const game = path.join(root, '_forever_')
   const logs = path.join(game, 'Logs')
-  const watch = new LogFollower(logs)
+  const watch = new Follower(logs)
   assert.equal((await watch.poll(0)).info.state, 'missing')
   await mkdir(game)
   assert.equal((await watch.poll(1)).info.state, 'unmade')
@@ -753,6 +1026,24 @@ test('按需读取较早的日志：整份算历史，已有战斗和判定不�
   assert.deepEqual((await read('../' + file)).map((c) => c.info.state), ['blocked'])
   await writeFile(a, sample.replace('PROJECT_ID,18', 'PROJECT_ID,1'))
   assert.deepEqual((await read()).map((c) => [c.info.state, c.updates.length]), [['invalid', 0]])
+})
+
+test('今日总结缺了哪几份日志：同一晚读不了的都算，以前读完过的和其他客户端的不算', () => {
+  const evening = [file, 'second', file2].map((name) => ({ file: name, size: 900, changed: 1 }))
+  const info = (state: LiveInfo['state'], more = {}): LiveInfo => ({ ...idle, state, ...more })
+  const book = (read?: number) => ({ ...parseLog(sample, file), file, read })
+  const lost = (state: LiveInfo['state'], read?: number, files = [file2]) =>
+    lostLogs(new Set(files), read === undefined ? [] : [book(read)], {
+      [file]: info(state), second: info('ready', { evening }), [file2]: info('ready', { evening }),
+    }).map((log) => log.file)
+  for (const state of ['blocked', 'missing', 'error', 'newer', 'older', 'headless', 'oversize'] as const)
+    assert.deepEqual(lost(state), [file], state)
+  for (const state of ['off', 'reading', 'waiting', 'ready', 'invalid'] as const) assert.deepEqual(lost(state), [], state)
+  // Two of them name it, and it stands there once. The logs of another evening do not know it.
+  assert.deepEqual(lost('blocked', undefined, [file2, 'second']), [file])
+  assert.deepEqual(lost('blocked', undefined, ['another']), [])
+  // Read up to the damage, and read to the end before another program took hold of it.
+  assert.deepEqual([lost('oversize', 400), lost('blocked', 900)], [[file], []])
 })
 
 test('最近日志列表：标出监控中、已读和读了一半的，最新一份没有首领战时给出上一份', () => {

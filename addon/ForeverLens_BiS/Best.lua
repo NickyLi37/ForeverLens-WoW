@@ -2,6 +2,7 @@
 -- are static. Only the visible page may read the local player, out of combat.
 local F = ForeverLensCore
 if not F or not F.active then return end
+F.built.ForeverLens_BiS = "1.7.0"
 local K, T, B, R = F.kit, F.T, F.bis, F.itemReader
 local page, menu = {}, {}
 F.pages.best, F.menus.classes = page, menu
@@ -61,12 +62,6 @@ end
 
 -- One read per equipment or talent change. No inspect, unit names, saved
 -- equipment, polling, or access to the group's loadouts.
-local function points(tab)
-    local api = C_SpecializationInfo
-    if not api or not api.GetSpecializationInfo then return end
-    local ok, id, _, _, _, _, _, score = pcall(api.GetSpecializationInfo, tab)
-    if ok and (F.number(id) or 0) > 0 then return F.number(score) end
-end
 local function equippedData(id, icon, quality, raw)
     local data = {icon, quality}
     local label = raw and raw:match("h%[(.-)%]h")
@@ -86,23 +81,10 @@ local function equippedData(id, icon, quality, raw)
     return data
 end
 local function readPlayer(p)
-    local ok, _, file = pcall(UnitClass, "player")
-    local token = ok and F.text(file)
-    local old = p.items
-    p.player, p.points, p.items = nil, {}, {}
+    local token, old = F.player.class(), p.items
+    p.player, p.points, p.items, p.unavailable = nil, F.player.points() or {}, {}, {}
     for i, c in ipairs(B.classes) do if c.class == token then p.player = i end end
-    local main, high = 1, 0
-    for tab = 1, 3 do
-        local n = points(tab)
-        p.points[tab] = n
-        if n and n > high then high, main = n, tab end
-    end
-    p.playerSpec, p.unavailable = 1, {}
-    if p.player then
-        for i, s in ipairs(B.classes[p.player].specs) do
-            if s.tab == main then p.playerSpec = i; break end
-        end
-    end
+    p.playerSpec = p.player and F.player.own(B.classes[p.player].specs) or 1
     if not state.initial then
         if p.player then state.class, state.spec = p.player, p.playerSpec end
         state.horde = F.text(F.call(UnitFactionGroup, "player")) == "Horde"

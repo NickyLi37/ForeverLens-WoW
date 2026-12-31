@@ -19,6 +19,7 @@ import type { Actor, Fight } from './model.ts'
 import { classes, exportRoster, fightName, nameColor, type Roster } from './analysis.ts'
 import { classIcon, gameIcon } from './art.ts'
 import { KeepNames, useKeepNames } from './KeepNames.tsx'
+import { Named } from './Person.tsx'
 import { currentLocale, language, t } from './locale.ts'
 import { bestFor } from './best.ts'
 import { equipmentPreview, talentPreview } from './gearPreview.ts'
@@ -461,7 +462,7 @@ export function LoadoutFold({ actor }: { actor: Actor }) {
 type Sort = 'level' | 'gap' | 'class'
 const sorts: [Sort, string, string][] = [
   ['level', '装等', 'Item level'],
-  ['gap', '附魔缺口', 'Missing enchants'],
+  ['gap', '附魔缺口', 'Gaps'],
   ['class', '职业', 'Class'],
 ]
 export function LoadoutPanel({
@@ -652,15 +653,17 @@ export function LoadoutPanel({
       </div>
       <div className="lo-grid">
         <section className="lo-list">
-          <div className="lo-sort" role="group" aria-label={en ? 'Sort members' : '成员排序'}>
+          <div className="lo-sort">
             <b>
               {en ? 'Members' : '成员'} · {rows.length}
             </b>
-            {sorts.map(([key, zh, english]) => (
-              <button key={key} aria-pressed={sort === key} onClick={() => sortBy(key)}>
-                {en ? english : zh}
-              </button>
-            ))}
+            <div className="fl-switch" role="group" aria-label={en ? 'Sort members' : '成员排序'}>
+              {sorts.map(([key, zh, english]) => (
+                <button key={key} aria-pressed={sort === key} onClick={() => sortBy(key)}>
+                  {en ? english : zh}
+                </button>
+              ))}
+            </div>
           </div>
           {rows.map((m) => {
             const { actor, gear, build } = m
@@ -669,13 +672,15 @@ export function LoadoutPanel({
             return (
               <button
                 key={actor.id}
-                className="lo-row"
+                className="lo-row fl-row"
                 aria-pressed={m === current}
                 onClick={() => choose(actor.id)}
               >
                 <span className="lo-who" style={{ color: nameColor(actor) }}>
                   {icon ? <img src={icon} alt="" /> : <i />}
-                  <b data-raw="1">{r.name(actor.id)}</b>
+                  <Named r={r} id={actor.id}>
+                    <b data-raw="1">{r.name(actor.id)}</b>
+                  </Named>
                 </span>
                 <span className="lo-build" data-raw="1">
                   {build && build.total > 0 ? (

@@ -508,6 +508,11 @@
       }
     ],
     "prep": ["两坦靠后场各接一只，拉开 30 码以上。每边安排一人站最远吃原始吸引（别用坦和主治疗），分好控制技能，墙边留着放水。", "Tank one boss on each side at the back, over 30 yards apart. Pick a farthest player on each side to bait Primal Attraction, sparing tanks and main healers. Assign control and leave the walls clear."],
+    "start": [
+      ["沃达纳尔牢狱的门要守望者胸针才能开，团里有一人带着就行。", "One person with the Brooch of the Wardens opens the door to Vord'anaar Prison."],
+      ["做胸针：同一个人拿齐前五个首领的碎片，合成宝石接任务，到冬泉谷 52.8,40.4 交 2 个奥金锭、1 个强效不灭精华和精致的花丝饰物。", "To make it, one person combines the shards of the first five bosses, then hands in 2 Arcanite Bars, 1 Greater Eternal Essence and the Intricate Filigree in Winterspring (52.8, 40.4)."],
+      ["花丝饰物也在那里买，200 金，守望者声望要到尊敬。这份声望只在这个副本里涨。", "Buy the filigree there: 200 gold, Honored with The Watchers (earned only in the Barrow Deeps)."]
+    ],
     "focus": [
       ["原始吸引", "Primal Attraction"],
       ["心碎", "Heartbreak"],
@@ -516,8 +521,8 @@
       ["激情新星", "Passion Nova"]
     ],
     "evidence": "log",
-    "checked": "2026-12-27",
-    "sources": ["k3485", "u3485", "f3485", "hotfix"]
+    "checked": "2026-12-31",
+    "sources": ["k3485", "u3485", "f3485", "hotfix", "w-barrow-deeps", "n-prison"]
   },
   "3487": {
     "tank": ["宝珠点你时往后退两步，给挡球组留出位置，球炸完换坦。奥术影像闪到身边立刻带首领挪开。", "Back up to make room for the soak and swap after impact. Move the boss away from incoming Arcane Images."],
@@ -594,6 +599,11 @@
       }
     ],
     "prep": ["中场开怪，单坦或双坦轮换都行。分两组各 3 人轮流挡球；四面墙提前标好光柱，无情推进时照标记报跑位方向。", "Tank near the center with one tank or two rotating tanks. Alternate two groups of three for orb soaks. Mark all four walls so everyone can call a direction for Inexorable Advance."],
+    "start": [
+      ["沃达纳尔牢狱的门要守望者胸针才能开，团里有一人带着就行。", "One person with the Brooch of the Wardens opens the door to Vord'anaar Prison."],
+      ["做胸针：同一个人拿齐前五个首领的碎片，合成宝石接任务，到冬泉谷 52.8,40.4 交 2 个奥金锭、1 个强效不灭精华和精致的花丝饰物。", "To make it, one person combines the shards of the first five bosses, then hands in 2 Arcanite Bars, 1 Greater Eternal Essence and the Intricate Filigree in Winterspring (52.8, 40.4)."],
+      ["花丝饰物也在那里买，200 金，守望者声望要到尊敬。这份声望只在这个副本里涨。", "Buy the filigree there: 200 gold, Honored with The Watchers (earned only in the Barrow Deeps)."]
+    ],
     "focus": [
       ["奥术宝珠", "Arcane Orb"],
       ["奥术易伤", "Arcane Vulnerability"],
@@ -602,8 +612,8 @@
       ["符文风暴", "Runic Tempest"]
     ],
     "evidence": "log",
-    "checked": "2026-12-27",
-    "sources": ["m3487", "cbd", "k3487", "u3487", "hotfix"]
+    "checked": "2026-12-31",
+    "sources": ["m3487", "cbd", "k3487", "u3487", "hotfix", "w-barrow-deeps", "n-prison"]
   },
   "3490": {
     "tank": ["背靠墙防击退，中暗影打击秒换坦。最后阶段两坦一人拉一只，换坦时同步互换目标。", "Back up to a wall for the kick and swap after Shadow Strike. When the Avatar spawns, hold one enemy each and trade targets together."],
@@ -694,6 +704,11 @@
       }
     ],
     "prep": ["2 坦 2 治疗。坦克离墙几步且身后别放水，外圈标 3 个光柱每次天黑顺着换；所有爆发留给复仇化身。", "Bring two tanks and two healers. Tank a few steps off the wall with no pool behind you. Mark three spots around the edge, one per blackout. Save burst for the avatar."],
+    "start": [
+      ["沃达纳尔牢狱的门要守望者胸针才能开，团里有一人带着就行。", "One person with the Brooch of the Wardens opens the door to Vord'anaar Prison."],
+      ["做胸针：同一个人拿齐前五个首领的碎片，合成宝石接任务，到冬泉谷 52.8,40.4 交 2 个奥金锭、1 个强效不灭精华和精致的花丝饰物。", "To make it, one person combines the shards of the first five bosses, then hands in 2 Arcanite Bars, 1 Greater Eternal Essence and the Intricate Filigree in Winterspring (52.8, 40.4)."],
+      ["花丝饰物也在那里买，200 金，守望者声望要到尊敬。这份声望只在这个副本里涨。", "Buy the filigree there: 200 gold, Honored with The Watchers (earned only in the Barrow Deeps)."]
+    ],
     "focus": [
       ["刀扇", "Fan of Knives"],
       ["暗影弹幕", "Shadow Barrage"],
@@ -702,8 +717,8 @@
       ["复仇化身", "Avatar of Vengeance"]
     ],
     "evidence": "log",
-    "sources": ["m3490", "cbd", "k3490", "u3490", "f3490", "hotfix"],
-    "checked": "2026-12-27"
+    "sources": ["m3490", "cbd", "k3490", "u3490", "f3490", "hotfix", "w-barrow-deeps", "n-prison"],
+    "checked": "2026-12-31"
   },
   "3488": {
     "tank": ["沿场边把首领带离火雨，龙头对准当轮分摊组，千万别单吃挥砍。20% 提速阶段提前留好减伤。", "Move along the edge out of fire. Keep the front clear for the next group and never take Infernal Slash alone. Hold a defensive for the faster swings at the end."],
@@ -796,6 +811,10 @@
       }
     ],
     "prep": ["常规 1 坦 3 治疗。近战、远程分组轮摊挥砍，分好解咒和小怪控制；备好火抗和屠魔药剂，全场怪物全是恶魔。", "Try one tank and three healers. Alternate melee and ranged groups for the cleave. Assign curse removal for the mark and a control order for adds. Check fire resistance."],
+    "start": [
+      ["索尼娅倒下后，让牧师、圣骑士或萨满用普通复活术把她拉起来，和她对话，选提醒她对艾泽拉斯职责的那句，密道就会打开。", "Once Sonya is down, a priest, paladin or shaman resurrects her with the normal spell. Talk to her and pick the line about her duty to Azeroth: she opens the passage."],
+      ["可选：饰品 Ravenlock's War Horn 能召来洛伦·拉文洛克帮忙打。六个 T1 兑换任务都做完他才给，没有也能打。", "Optional: the trinket Ravenlock's War Horn calls Loren Ravenlock into the fight. He gives it after all six Tier 1 token quests. You can win without it."]
+    ],
     "focus": [
       ["末日印记", "Mark of Doom"],
       ["混乱之雨", "Rain of Chaos"],
@@ -803,8 +822,8 @@
       ["虚空撕裂", "Nether Tear"]
     ],
     "evidence": "sources",
-    "sources": ["k3488", "f3488", "u3488", "hotfix"],
-    "checked": "2026-12-27"
+    "sources": ["k3488", "f3488", "u3488", "hotfix", "m3488", "n-prison", "h3488", "kami"],
+    "checked": "2026-12-31"
   },
   "3337": {
     "tank": ["主坦把狂野挥砍拉朝外，千万别回头接树人。副坦把每波 7 只树人聚到首领脚下方便顺劈。", "Main tank faces Wild Slash away from the raid and never turns for adds. The off-tank gathers each wave of 7 treants beside the boss for cleave."],
@@ -1011,11 +1030,19 @@
       },
       {
         "name": ["奥术绽放", "Arcane Bloom"],
-        "ids": [1313321, 1313330, 1291143, 1291144],
+        "ids": [1313321, 1313330, 1291143, 1291144, 1291383],
         "tags": ["move", "dispel"],
         "who": "all",
-        "what": ["阿斯特蕾亚点 1 人（5 秒魔法），到期或被驱散炸 10 码击飞并留奥术池。", "Astraea marks 1 player with a 5-second Magic debuff. When it expires or is dispelled it explodes for Arcane damage within 10 yards, launches the target and leaves an arcane pool."],
-        "how": ["秒跑没人场边别堵路，站定再驱或等它自爆，千万别在人群里驱散。", "Run to an empty edge at once and keep it off walkways. Dispel there or let the 5 seconds run out. Never dispel it inside the group."]
+        "what": ["阿斯特蕾亚点 1 人（5 秒魔法），到期或被驱散炸 10 码击飞并留奥术池，站进去每秒掉血。", "Astraea marks 1 player with a 5-second Magic debuff. When it ends or is dispelled it explodes within 10 yards, launches the target and leaves a pool that burns anyone inside every second."],
+        "how": ["秒跑没人场边别堵路，站定再驱或等它自爆，千万别在人群里驱散；炸完马上离开脚下的奥术池。", "Run to an empty edge at once and keep it off walkways. Dispel there or let the 5 seconds run out, never inside the group. Then get out of the pool under you."]
+      },
+      {
+        "name": ["相位撕裂", "Phasic Rend"],
+        "ids": [1291146, 1291147, 1294938],
+        "tags": ["heal", "defensive"],
+        "who": "all",
+        "what": ["阿斯特蕾亚每 6–10 秒重击当前坦克并叠 1 层（10 秒，每下重新计时）；层数一到期，全团每层吃约 10% 生命的奥术伤害。", "Every 6-10 seconds Astraea hits her current tank and adds a stack that lasts 10 seconds. Each hit starts the time over. When it ends, the whole raid takes about 10% of maximum health per stack."],
+        "how": ["盯坦克身上的层数和时间，结束前把全团抬满；残血的人自己开减伤或吃药，换坦也停不下已有的层数。", "Watch the stacks and the time left on the tank and top everyone off before it ends. Anyone low uses a defensive or a potion. A tank swap does not stop the stacks already there."]
       },
       {
         "name": ["混沌烙印", "Chaos Brand"],
@@ -1064,7 +1091,7 @@
     ],
     "evidence": "log",
     "sources": ["m3339", "w3339", "forg3339", "um3339", "fc3339", "is3339", "chj", "hotfix"],
-    "checked": "2026-12-27"
+    "checked": "2026-12-31"
   },
   "3340": {
     "tank": ["充能射击读条时被瞄坦克背靠柱开减伤，另一坦读条中嘲讽。两只齐出后一人拉一只，每轮射击互换。", "Charged Shot is a 4-second cast: the target uses a defensive with their back to a pillar while the other tank taunts mid-cast. With both active, take one each and swap on each cast."],
@@ -1092,6 +1119,14 @@
         "who": "tank",
         "what": ["希尔维斯翠丝 4 秒读条，重击当前目标并击退。", "Sylvestris casts for 4 seconds, then deals heavy Physical damage to her current target and knocks them back."],
         "how": ["目标坦背靠柱开减伤，另一坦在读条中嘲讽接手，别让她回头射别人。", "The target tank uses a defensive with their back to a pillar. The other tank taunts during the cast so she never turns to anyone else."]
+      },
+      {
+        "name": ["射击", "Shoot"],
+        "ids": [1272941],
+        "tags": ["swap", "defensive"],
+        "who": "all",
+        "what": ["希尔维斯翠丝的普通攻击，约每 1.2 秒一箭射当前目标：坦克一箭约 500，其他人约 1000。", "Sylvestris' normal attack: about every 1.2 seconds an arrow at her current target, for about 500 on a tank and 1,000 on anyone else."],
+        "how": ["充能射击会清掉坦克的仇恨，副坦在读条中嘲讽接住；其他人等她转向副坦再打，被她射就停手、开减伤。", "Charged Shot wipes the tank's threat, so the other tank taunts during the cast. Everyone else waits until she has turned to that tank. If she shoots at you, stop attacking and use a defensive."]
       },
       {
         "name": ["弹射", "Ricochet"],
@@ -1163,7 +1198,7 @@
       ["弹射", "Ricochet"]
     ],
     "evidence": "log",
-    "checked": "2026-12-27",
+    "checked": "2026-12-31",
     "sources": ["m3340", "w3340", "forg3340", "fc3340", "um3340", "is3340", "chj", "hotfix"]
   },
   "3341": {
@@ -1675,7 +1710,7 @@
       },
       {
         "name": ["夺魂", "Soul Rip"],
-        "ids": [1269555, 1286298, 1286299, 1286301, 1269557],
+        "ids": [1269555, 1286298, 1286299, 1286301, 1269557, 1289433],
         "tags": ["spread", "move"],
         "who": "all",
         "what": ["三轮转场依次点 5/8/10 人：5 秒每秒炸 5 码，到期晕 2 秒炸 5 码并刷魂和暗影喷发。", "Hits 5, 8, then 10 players. It damages the carrier and anyone within 5 yards for 5 seconds, then stuns the carrier for 2 seconds, blasts the same area and leaves a Fragmented Soul and a Shadow Vent."],
@@ -1746,7 +1781,7 @@
     ],
     "evidence": "log",
     "sources": ["m3346", "w3346", "iv3346", "hotfix"],
-    "checked": "2026-12-27"
+    "checked": "2026-12-31"
   },
   "3347": {
     "tank": ["四议员拉开 20 码以上，千万别出前厅门。贝林拉柱后卡强化怒吼，熊形态重殴交减伤；星歌夫人法术穿墙。", "Keep members over 20 yards apart, inside the room. Tank Baelin behind a pillar to block Empowering Roar and use defensives for his Maul. Lady Starsong's spells ignore line of sight."],

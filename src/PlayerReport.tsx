@@ -3,7 +3,7 @@ import { abilityName } from './abilityNames.ts'
 import { metricInk } from './palette.ts'
 import { AbilityIcon, abilityHint } from './Ability.tsx'
 import { spellAlias, language, t } from './locale.ts'
-import { useMemo, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useMemo, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
   Activity,
   ArrowLeft,
@@ -17,7 +17,6 @@ import {
   Cross,
   Droplets,
   HeartPulse,
-  ListFilter,
   Play,
   Search,
   Shield,
@@ -28,7 +27,6 @@ import {
   Shirt,
   Swords,
   UserRound,
-  Footprints,
 } from 'lucide-react'
 import type { Fight, LogEvent, Actor, Metric } from './model.ts'
 import {
@@ -49,6 +47,12 @@ import { watchDeath, type Seek } from './watch.ts'
 import { classIcon } from './art.ts'
 import { useForgetName } from './KeepNames.tsx'
 import { LoadoutStrip } from './Loadout.tsx'
+import { DispelSummary } from './DispelSummary.tsx'
+import { PhasePicks } from './PhasePicks.tsx'
+import { isSacrifice, sacrificeName } from './reviewRules.ts'
+import { Hardest, RescueNote } from './SelfRescue.tsx'
+import { Named, Recorder, recorderNote } from './Person.tsx'
+import { TimeScale } from './TimeScale.tsx'
 import {
   contributor,
   deathPacket,
@@ -89,6 +93,8 @@ type RecordProps = Context & {
   at?: { time: number }
   /** Shows how a member was healed before a death. */
   healing?: (e: LogEvent) => void
+  /** The button that exports a death as a picture. */
+  picture?: (e: LogEvent) => ReactNode
 }
 const displays = {
   damage: { label: '伤害输出', unit: '每秒伤害', ink: '#f5c477', Icon: Swords },
@@ -130,11 +136,14 @@ function Unit({
   r,
   id,
   linked,
+  listed,
 }: {
   f: Fight
   r: Roster
   id: string
   linked?: (id: string) => void
+  /** In a list of members, where the recorder is marked. */
+  listed?: boolean
 }) {
   const a = r.actors.get(id)
   const url = a?.kind === 'player' ? classIcon(a.spec || 0) : ''
@@ -143,12 +152,13 @@ function Unit({
   const title =
     (a?.kind === 'player' && classes[a.spec || 0]?.[0] ? classes[a.spec || 0][0] + ' · ' : '') +
     label
+  const name = <span className={a?.kind === 'player' ? 'pr-character' : undefined}>{label}</span>
   const content = (
     <span className="pr-unit" style={{ color: a ? nameColor(a) : undefined }} title={title}>
       {!!url && <img src={url} alt="" />}
       {a?.kind === 'boss' && <EnemyPortrait fight={f} actor={a} />}
       {a?.kind === 'enemy' && <EnemyPortrait actor={a} />}
-      <span className={a?.kind === 'player' ? 'pr-character' : undefined}>{label}</span>
+      {listed ? <Named r={r} id={id}>{name}</Named> : name}
     </span>
   )
   return linked && credit ? (
@@ -189,6 +199,7 @@ function EventAmount({ e, outgoing = false }: { e: LogEvent; outgoing?: boolean 
   )
 }
 function Timeline({
+  f,
   events,
   duration,
   range,
@@ -196,6 +207,7 @@ function Timeline({
   seek,
   measure,
 }: {
+  f: Fight
   events: LogEvent[]
   duration: number
   range: Range
@@ -244,6 +256,7 @@ function Timeline({
           整场
         </button>
       </div>
+      <PhasePicks f={f} from={range[0]} to={range[1]} pick={(from, to) => setRange([from, to])} />
       <div
         className="pr-plot"
         onPointerDown={(e) => {
@@ -287,11 +300,7 @@ function Timeline({
           </i>
         ))}
       </div>
-      <div className="pr-scale">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <time key={i}>{clock((duration * i) / 4)}</time>
-        ))}
-      </div>
+      <TimeScale duration={duration} />
     </div>
   )
 }
@@ -357,6 +366,7 @@ function MemberPanel({
   const role = classes[actor.spec || 0]?.[0] || '团队成员'
   const total = stats.total
   const totalPeak = stats.peak
+  const most = stats.rows.reduce((n, row) => Math.max(n, row.total), 1)
   const link = (next?: StatRow, filter?: StatRow) => {
     const q: Query = {
       from: range[0],
@@ -376,7 +386,7 @@ function MemberPanel({
     <section className="pr-report" style={activeStyle(info.ink)}>
       <div className="pr-frame">
         <div className="pr-top">
-          <button className="pr-action" onClick={back}>
+          <button className="pr-action fl-link" onClick={back}>
             <ArrowLeft />
             返回团队
           </button>
@@ -394,12 +404,13 @@ function MemberPanel({
             >
               {icon ? <img alt="" src={icon} /> : <UserRound />}
               <b data-raw>{r.name(id)}</b>
+              <Recorder r={r} id={id} />
               <small>{role}</small>
               <ChevronDown />
               <select aria-label="切换成员" value={id} onChange={(e) => swap(e.target.value)}>
                 {r.team.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {r.name(p.id)} · {classes[p.spec || 0]?.[0] || '成员'}
+                    {r.name(p.id)} · {classes[p.spec || 0]?.[0] || '成员'}{recorderNote(r, p.id)}
                   </option>
                 ))}
               </select>
@@ -464,7 +475,7 @@ function MemberPanel({
           </nav>
         </div>
         <div className="pr-measures">
-          <div className="pr-tabs">
+          <div className="pr-tabs fl-switch">
             {(Object.keys(displays) as Measure[]).map((k) => {
               const { Icon, label } = displays[k]
               return (
@@ -528,6 +539,7 @@ function MemberPanel({
           </div>
           <Timeline
             key={id + m}
+            f={f}
             events={entries}
             measure={m}
             duration={f.duration}
@@ -536,6 +548,7 @@ function MemberPanel({
             setRange={setRange}
           />
         </div>
+        {m === 'taken' && <Hardest f={f} r={r} id={id} range={range} seek={seek} />}
         <LoadoutStrip key={id} actor={actor} open={loadout} />
       </div>
       <div className="pr-grid">
@@ -545,7 +558,7 @@ function MemberPanel({
               <info.Icon />
               {info.label}
             </h2>
-            <div className="pr-tabs">
+            <div className="pr-tabs fl-switch">
               <button
                 aria-pressed={group === 'skill'}
                 onClick={() => {
@@ -575,9 +588,9 @@ function MemberPanel({
                 onChange={(e) => search(e.target.value)}
               />
             </label>
-            <button className="pr-action" onClick={() => link()}>
-              <ListFilter />
+            <button className="pr-action fl-link" onClick={() => link()}>
               事件
+              <ChevronRight />
             </button>
           </div>
           <div className="pr-table" key={m + group + id + filter}>
@@ -596,7 +609,7 @@ function MemberPanel({
             </div>
             {rows.map((row) => (
               <button
-                className="pr-gridrow"
+                className="pr-gridrow fl-row"
                 key={row.key}
                 aria-pressed={current === row}
                 onClick={() => choose(row.key)}
@@ -613,7 +626,7 @@ function MemberPanel({
                       )}
                     />
                   )}
-                  <i style={{ width: (total ? (row.total / total) * 100 : 0) + '%' }} />
+                  <i style={{ width: (100 * row.total) / most + '%' }} />
                 </span>
                 <strong>{fmt(row.total)}</strong>
                 <b>{per(row.total, stats.seconds)}</b>
@@ -695,7 +708,7 @@ function EntryCard({ f, r, seek, current, m, group, lead, link }: EntryProps) {
           )}
         </h2>
         {!!current.spellId && <small>#{current.spellId}</small>}
-        <button className="pr-action pr-push" onClick={() => link(current, selected)}>
+        <button className="pr-action fl-link pr-push" onClick={() => link(current, selected)}>
           相关事件
           <ChevronRight />
         </button>
@@ -713,6 +726,7 @@ function EntryCard({ f, r, seek, current, m, group, lead, link }: EntryProps) {
         {pairs.map((row) => (
           <button
             key={row.key}
+            className="fl-row"
             aria-pressed={row === selected}
             onClick={() => pick(row === selected ? undefined : row.key)}
           >
@@ -733,7 +747,7 @@ function EntryCard({ f, r, seek, current, m, group, lead, link }: EntryProps) {
       <div className="pr-detail">
         <span>{lines.length} 条记录</span>
         {!!peak && (
-          <button className="pr-action" title="回放单次峰值" onClick={() => seek(peak.t)}>
+          <button className="pr-peak" title="回放单次峰值" onClick={() => seek(peak.t)}>
             <Play />
             峰值 {fmt(peak.amount || 0)}
           </button>
@@ -791,7 +805,7 @@ type Packet = ReturnType<typeof deathPacket>
 export function RaidRecords(props: RecordProps) {
   return <RecordPanel key={props.f.id + props.kind} {...props} />
 }
-function RecordPanel({ f, r, kind, seek, find, select, at, healing }: RecordProps) {
+function RecordPanel({ f, r, kind, seek, find, select, at, healing, picture }: RecordProps) {
   const label = modes[kind],
     death = kind === 'death'
   const [enemy, toggle] = useState(false)
@@ -851,7 +865,7 @@ function RecordPanel({ f, r, kind, seek, find, select, at, healing }: RecordProp
     narrow('')
     query('')
   }
-  const view = { f, r, kind, seek, find, select, healing }
+  const view = { f, r, kind, seek, find, select, healing, picture }
   const membersLabel = enemy ? '受影响成员' : label.role
   return (
     <section className="pr-report" style={activeStyle(label.ink)}>
@@ -862,7 +876,7 @@ function RecordPanel({ f, r, kind, seek, find, select, at, healing }: RecordProp
             {label.title + '记录'}
           </h2>
           {!death && !!theirs.length && (
-            <div className="pr-tabs">
+            <div className="pr-tabs fl-switch">
               <button aria-pressed={!enemy} onClick={() => swap(false)}>
                 {'我方' + label.title} {ours.length}
               </button>
@@ -886,7 +900,7 @@ function RecordPanel({ f, r, kind, seek, find, select, at, healing }: RecordProp
             </option>
             {[...members].map(([actor, n]) => (
               <option key={actor} value={actor}>
-                {r.name(actor)} · {n} 次
+                {r.name(actor)}{recorderNote(r, actor)} · {n} 次
               </option>
             ))}
           </select>
@@ -900,11 +914,14 @@ function RecordPanel({ f, r, kind, seek, find, select, at, healing }: RecordProp
               aria-label="筛选记录"
             />
           </label>
-          <button className="pr-action" disabled={!id && !filter} onClick={() => swap(enemy)}>
+          <button className="pr-reset" disabled={!id && !filter} onClick={() => swap(enemy)}>
             重置
           </button>
         </div>
       </div>
+      {kind === 'dispel' && !enemy && (
+        <DispelSummary f={f} r={r} seek={seek} unit={(id) => <Unit f={f} r={r} id={id} />} />
+      )}
       {!all.length ? (
         <div className="pr-frame pr-empty">
           <label.Icon />
@@ -934,13 +951,13 @@ function RecordPanel({ f, r, kind, seek, find, select, at, healing }: RecordProp
                 return (
                   <button
                     key={i}
-                    className="pr-logrow"
+                    className="pr-logrow fl-row"
                     aria-pressed={e === current}
                     onClick={() => pick(e)}
                     onDoubleClick={() => (death ? watchDeath(seek, r, e) : seek(e.t))}
                   >
                     <time>{clock(e.t, true)}</time>
-                    <Unit f={f} r={r} id={who(e)} />
+                    <Unit f={f} r={r} id={who(e)} listed />
                     {shown ? (
                       <Spell name={shown} id={death ? last?.spellId : e.extraId} />
                     ) : (
@@ -976,9 +993,11 @@ function DeathReview({
   seek,
   find,
   healing,
+  picture,
   packet,
 }: RecordProps & { packet: Packet }) {
   const { death: e, last, entries, from } = packet
+  const given = isSacrifice(packet)
   const [all, toggle] = useState(false)
   const lines = entries.filter(
     (line) =>
@@ -998,17 +1017,19 @@ function DeathReview({
       <div className="pr-head">
         <Skull />
         <Unit f={f} r={r} id={e.dst} linked={select} />
+        {given && <em className="fl-tag">{sacrificeName[+language()]}</em>}
         <time>{clock(e.t, true)}</time>
         {healing && (
-          <button className="pr-action pr-push" onClick={() => healing(e)}>
-            <HeartPulse />
+          <button className="pr-action fl-link pr-push" onClick={() => healing(e)}>
             {language() ? 'Healing before it' : '查看当时治疗'}
+            <ChevronRight />
           </button>
         )}
-        <button className={'pr-action' + (healing ? '' : ' pr-push')} onClick={() => watchDeath(seek, r, e)}>
+        <button className={'pr-action fl-link' + (healing ? '' : ' pr-push')} onClick={() => watchDeath(seek, r, e)}>
           <Play />
           回放阵亡
         </button>
+        {picture?.(e)}
       </div>
       <div className="pr-end">
         {last ? (
@@ -1043,6 +1064,7 @@ function DeathReview({
           吸收 <b className="pr-absorb">{fmt(packet.absorb)}</b>
         </span>
       </div>
+      {!given && <RescueNote f={f} death={e} seek={seek} />}
       {!!points.length && (
         <div className="pr-pulse">
           <div>
@@ -1091,7 +1113,7 @@ function DeathReview({
         </div>
       )}
       <div className="pr-subhead">
-        <button className="pr-action" onClick={() => seek(from)}>
+        <button className="pr-action fl-link" onClick={() => seek(from)}>
           <Play />
           回看前 {seconds(e.t - from)}
         </button>
@@ -1099,7 +1121,7 @@ function DeathReview({
           <input type="checkbox" checked={all} onChange={() => toggle(!all)} />
           增减益与驱散
         </label>
-        <button className="pr-action" onClick={() => find({ dst: e.dst, from, to: e.t })}>
+        <button className="pr-action fl-link" onClick={() => find({ dst: e.dst, from, to: e.t })}>
           全部事件
           <ChevronRight />
         </button>
@@ -1155,7 +1177,7 @@ function SupportReview({ f, r, select, seek, find, event: e }: RecordProps & { e
         <Clock3 />
         <time>{clock(e.t, true)}</time>
         <b>{'成功' + title}</b>
-        <button className="pr-action pr-push" onClick={() => seek(e.t)}>
+        <button className="pr-action fl-link pr-push" onClick={() => seek(e.t)}>
           <Play />
           回放此刻
         </button>
@@ -1201,16 +1223,16 @@ function SupportReview({ f, r, select, seek, find, event: e }: RecordProps & { e
         </button>
       </div>
       <div className="pr-subhead">
-        <button className="pr-action" onClick={() => seek(Math.max(0, e.t - 5))}>
-          <Footprints />
+        <button className="pr-action fl-link" onClick={() => seek(Math.max(0, e.t - 5))}>
+          <Play />
           回看前 5 秒
         </button>
         <button
-          className="pr-action pr-push"
+          className="pr-action fl-link pr-push"
           onClick={() => find({ dst: e.dst, kind: e.kind, spell: String(e.spellId || e.spell) })}
         >
-          <ListFilter />
           同技能与目标
+          <ChevronRight />
         </button>
       </div>
     </aside>

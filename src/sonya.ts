@@ -1,5 +1,6 @@
 import type { Fight, LogEvent } from './model.ts'
-import { atOrBefore, encounterPulls } from './analysis.ts'
+import { atOrBefore } from './analysis.ts'
+import { protects } from './defensives.ts'
 
 // Sonya Darkhallow, Forever 1.60. An NPC entry identifies a family. Only a
 // full source GUID distinguishes two spirits shooting at the same instant.
@@ -23,10 +24,6 @@ const stun = new Set([
 ])
 const taunt = new Set([355, 6795, 62124, 31789])
 const blocks = new Set([11958, 45438, 17624])
-const defensive = new Set([
-  22812, 22842, 871, 12975, 498, 5573, 642, 1020, 1022, 5599, 10278, 17540, 17548, 1239570, 1328548,
-  1311015,
-])
 type Span = { from: number; to: number }
 export type Control = {
   e: LogEvent
@@ -505,16 +502,16 @@ function tankSignals(f: Fight, players: Set<string>, from: number) {
     const armorHits = debuff?.hits.filter((e) => damage.includes(e)) ?? []
     const spells = rows.filter(
       (e) =>
-        (e.kind === 'buff' && defensive.has(id(e))) || (id(e) === strike && e.kind === 'debuff'),
+        (e.kind === 'buff' && protects(id(e))) || (id(e) === strike && e.kind === 'debuff'),
     )
     statuses.clear()
     for (const e of prior) {
-      if (e.t > last) break
+      if (e.t > last || e === death) break
       if (e.kind === 'death') {
         statuses.clear()
         continue
       }
-      if (!defensive.has(id(e))) continue
+      if (!protects(id(e))) continue
       const key = e.src + ':' + id(e)
       if (e.kind === 'buff') statuses.set(key, e)
       if (e.kind === 'remove' && e.t < last - 0.08) statuses.delete(key)
@@ -647,15 +644,13 @@ export function sonyaReport(f: Fight) {
   return report
 }
 
-/** Her pulls on the evening of f, whichever log holds them. Four hours without a fight end it. */
-export function sonyaPulls(all: Fight[], f: Fight) {
-  return encounterPulls(all, f)
-}
+/** One of her pulls and the number it goes under in the daily summary. */
+type Numbered = { fight: Fight; number?: number }
 
 // Keep the denominator at one player per round. Two marks on the same
 // player can generate two independent rays. Losing health to both once
 // is different from standing in a single ray for two damage ticks.
-export function ravenHistory(all: Fight[], f: Fight) {
+export function ravenHistory(pulls: Numbered[], f: Fight) {
   const team = new Set(f.actors.filter((a) => a.kind === 'player').map((a) => a.id))
   const players = new Map<
     string,
@@ -682,8 +677,8 @@ export function ravenHistory(all: Fight[], f: Fight) {
     players.set(who, r)
     return r
   }
-  for (const pull of sonyaPulls(all, f)) {
-    for (const v of sonyaReport(pull)!.volleys) {
+  for (const { fight } of pulls) {
+    for (const v of sonyaReport(fight)!.volleys) {
       if (!v.complete) continue
       for (const m of v.marks) {
         if (!team.has(m.who)) continue
@@ -702,11 +697,11 @@ export function ravenHistory(all: Fight[], f: Fight) {
 
 // One observation per pull. These clues overlap. Do not count a resurrected
 // tank again or stack them into a score.
-export function firstTankLosses(all: Fight[], f: Fight) {
-  const rows = sonyaPulls(all, f).flatMap((pull, i) => {
+export function firstTankLosses(pulls: Numbered[]) {
+  const rows = pulls.flatMap(({ fight: pull, number }) => {
     const p = sonyaReport(pull)?.phase
     const d = p?.recaps[0]
-    return p && d ? [{ pull, attempt: i + 1, p, d }] : []
+    return p && d ? [{ pull, attempt: number, p, d }] : []
   })
   return {
     rows,

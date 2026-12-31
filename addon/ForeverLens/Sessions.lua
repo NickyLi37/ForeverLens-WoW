@@ -40,7 +40,7 @@ local function shelve(ids)
             snap.personal = snap.personal or F.personalMana.forReport(snap)
             snap.id, snap.dirty = id, nil
             F.cache[id], F.seen[id] = snap, F.seen[sid]
-            table.insert(shelf, 1, {id=id, from=sid, name=snap.name, result=snap.result, encounter=snap.encounter, pull=snap.pull,
+            table.insert(shelf, 1, {id=id, from=sid, name=snap.name, result=snap.result, inferred=snap.inferred, encounter=snap.encounter, pull=snap.pull,
                 size=snap.size, duration=snap.duration, boss=true, map=snap.map, kind=snap.kind})
             if F.selected == sid then F.selected = id end
             if demoReturn and demoReturn.id == sid then demoReturn.id = id end
@@ -70,10 +70,10 @@ local function unshelve(available)
 end
 -- The outcome belongs to a segment number. A reload forgets it, so it is also
 -- saved with the segment's name and length: numbers start again some day.
-local function settle(item, p)
+local function save(item, p)
     -- The end of this pull was seen, so its time is known.
     F.seen[item.id] = p.at or F.seen[item.id]
-    local record = {id=item.id, name=item.name, length=item.duration, result=p.result,
+    local record = {id=item.id, name=item.name, length=item.duration, result=p.result, inferred=p.inferred,
         encounter=p.encounter, size=p.size, at=F.seen[item.id], when=F.number(F.call(time)), pull=p.pull,
         map=p.map, kind=p.kind}
     local list = F.db.fights
@@ -82,6 +82,10 @@ local function settle(item, p)
     end
     list[#list+1] = record
     while #list > room do table.remove(list, 1) end
+    return record
+end
+local function settle(item, p)
+    local record = save(item, p)
     F.results[item.id] = record
     -- One-way reference only. SavedVariables never retain personal history.
     p.record = record
@@ -122,7 +126,7 @@ function F.resetSessions()
     demoReturn = nil
     F.cache, F.seen, F.kept, F.known, F.results = cache, seen, {}, {}, {}
     local p = F.pending
-    F.pending, F.demo, F.hint, F.unlinked, F.fight = nil, nil, nil, nil, nil
+    F.pending, F.demo, F.hint, F.unlinked, F.fight, F.doubt = nil, nil, nil, nil, nil, nil
     waiting, listed, origins = 0, {}, {}
     -- A pull that just ended loses its numbers. Its result is still to be told.
     if p and not p.announced then F.pending, p.before, p.segment = p, nil, nil end
@@ -156,10 +160,10 @@ local function older(item, p)
 end
 -- The newest boss segment is the fight that just ended. Its number keeps the
 -- result even when the next pull starts at once or the interface was reloaded.
-local function claim(p)
+local function claim(p, also)
     -- The segment of an earlier pull is still to come. The newest one may be that.
     if p.late > 0 then return end
-    local token = F.nameKey(p.name)
+    local token = F.nameKey(also or p.name)
     local boss = F.named[token]
     for _, item in ipairs(F.segments() or {}) do
         local name = F.segmentKey(item.name)
@@ -170,7 +174,8 @@ local function claim(p)
             -- grows tell the pull before from this one.
             local over = not p.before and (not same or recall(item)
                 or (item.duration or 0) > 0 and listed[item.id] == item.duration)
-            if F.results[item.id] or over or not (same or not known) then return end
+            local taken = F.results[item.id]
+            if taken and taken.pull ~= p.pull or over or not (same or not known) or p.wary and not fits(item, p) then return end
             settle(item, p)
             return item.id
         end
@@ -185,10 +190,48 @@ local function scope(id)
     local boss = inside == nil and F.encounters[id]
     if boss then return boss.zone.raid and "raid" or "party", tonumber(boss.zone.key:match("^%d+")) end
 end
+-- F.encounter is the boss fight that goes on. Two can be pulled at once: the newer one then has the
+-- older one "under" it, and each end finds the start with its own number.
+local function take(id)
+    local e, upper = F.encounter, nil
+    while e and e.encounter ~= id do upper, e = e, e.under end
+    if not e then return end
+    if upper then upper.under = e.under else F.encounter = e.under end
+    e.under = nil
+    return e
+end
+-- The last pull that was put down without an end. The end may still come.
+local closed
+-- A new fight ends the guesses about the one before it, which may still be read. If the new one turns
+-- out to be a pull by mistake, they are taken up again. Combat and the pull of a boss begin within
+-- seconds of each other, in either order.
+local aside
+function F.setAside()
+    if F.encounter or aside and GetTime()-aside.at < 5 then return end
+    local u = F.unlinked or {}
+    aside = {at=GetTime(), pending=F.pending, unlinked=F.unlinked, retry=u.retry, candidate=u.candidate, preview=u.preview}
+end
+local function resume()
+    local old = aside
+    aside = nil
+    if not old or F.pending or F.unlinked then return end
+    F.pending, F.unlinked = old.pending, old.unlinked
+    if old.pending then old.pending.ready = nil end
+    if old.unlinked then old.unlinked.retry, old.unlinked.candidate, old.unlinked.preview = old.retry, old.candidate, old.preview end
+    if old.preview then old.preview.expired = nil end
+end
+-- These two are summoned, and the client never tells of their end: neither ENCOUNTER_END nor
+-- BOSS_KILL comes. The desktop has the same rule for a log without the end mark (src/parser.ts).
+local silent = {[3760]=true, [3761]=true}
 function F.startEncounter(id, name, _, size)
-    local kind, map = scope(F.number(id))
-    ignored = not kind and F.number(id) or nil
+    id = F.number(id)
+    local kind, map = scope(id)
+    ignored = not kind and id or nil
     if not kind then return end
+    -- The end of the one before never came: everybody had left combat since, or it is the same boss.
+    local open = F.encounter
+    if closed and closed.encounter == id then closed = nil end
+    if open and (open.rested or open.encounter == id) then F.closeEncounter(open.rested or GetTime()) end
     local before, late = nil, waiting
     if F.baseline then
         before = {}
@@ -206,46 +249,159 @@ function F.startEncounter(id, name, _, size)
             end
         end
     end
+    F.setAside()
     F.encounter = {
-        encounter = F.number(id), name = F.text(name) or T("首领", "Boss"),
+        encounter = id, name = F.text(name) or T("首领", "Boss"),
         size = F.number(size), started = GetTime(), before = before, late = math.max(0, late), kind=kind, map=map,
+        dark = F.meterOn() == false or nil, stood = F.living(),
+        silent = silent[id], fought = F.inCombat and true or nil, wary = F.doubt and not F.doubt.segment or nil, under = F.encounter,
     }
-    F.pending, F.unlinked = nil, nil
-    F.personalMana.begin(F.encounter)
+    F.pending, F.unlinked, F.doubt = nil, nil, nil
+    if not F.encounter.under then F.personalMana.begin(F.encounter) end
 end
 -- The client reports an empty reset as a pull that began and ended at once, at most a few slow frames
 -- apart. The shortest real pull we know of lasted .8 seconds.
 F.instant = .25
+-- What is known of a pull once it is over. "e" is its start, unless nobody saw that.
+local function over(e, id, name, size, result, at)
+    return {
+        encounter = id, name = name or e and e.name or T("首领", "Boss"), result = result, size = size or e and e.size,
+        duration = e and math.max(0, at-e.started) or nil, length = e and e.emptied and at-e.emptied or nil,
+        before = e and e.before or nil, late = e and e.late or 0, wary = e and e.wary,
+        finished = at, at = F.text(F.call(date, "%H:%M")), kind = e and e.kind, map = e and e.map,
+        real = e and F.fallen(e.stood) or nil,
+        -- The client's meter was off when it began or when it ended.
+        dark = e and e.dark or F.meterOn() == false or nil,
+    }
+end
+-- One line in the chat for a fight that is over, once. Bosses that were pulled at once are all told.
+local function tell(p, length)
+    for _, q in ipairs(p.beside or {}) do tell(q) end
+    if not p.announced and p.result and F.db.notify then
+        F.say(p.name .. " · " .. F.outcome(p) .. " " .. F.time(p.duration or length))
+    end
+    p.announced = true
+end
+-- A pull and the ones of other bosses that ended while it was fought.
+local function group(p)
+    local list = {p}
+    for _, q in ipairs(p.beside or {}) do list[#list+1] = q end
+    return list
+end
+-- Bosses that are fought at once hit people in the same seconds. One that was no pull by mistake makes
+-- attempts of them all, as on the desktop.
+local function count(list)
+    for _, q in ipairs(list) do
+        if F.pulls.brief(q) then
+            q.real = true
+            F.pulls.finish(q.pull, q)
+        end
+    end
+end
+local finish
+-- What ended beside a boss of which nobody will hear any more is told without him.
+local function release(e)
+    local last = e.beside and table.remove(e.beside)
+    if last then finish(last, e) end
+end
+-- Finds the segment of a pull that is over, and hands it on to be read and told.
+function finish(p, e)
+    local other, ended = F.encounter, e and e.beside or {}
+    -- Beside another boss an empty, instant reset is no pull either. What ended before it is.
+    if e and p.result == "wipe" and p.duration <= F.instant and (other or ended[1]) then
+        F.pulls.drop(p.pull)
+        release(e)
+        return
+    end
+    if other then
+        -- The other boss still fights. A segment they share is his, and his end tells of all. Until
+        -- then one of its own is only saved, for the player may load the interface again.
+        other.beside = other.beside or {}
+        for _, q in ipairs(ended) do table.insert(other.beside, q) end
+        table.insert(other.beside, p)
+        local own = F.correlate(p, F.segments() or {})
+        if own then save(own, p) end
+        return
+    end
+    p.beside = ended[1] and ended or nil
+    p.segment = claim(p)
+    for _, q in ipairs(ended) do
+        local list = F.segments() or {}
+        local mine = not p.segment and F.correlate(p, list)
+        if mine then settle(mine, p); p.segment = mine.id end
+        local theirs = F.correlate(q, list)
+        if theirs then settle(theirs, q) end
+        p.segment = p.segment or claim(p, q.name)
+    end
+    local all, real = group(p), nil
+    for _, q in ipairs(all) do real = real or not F.pulls.brief(q) end
+    if real then count(all) end
+    p.doubt = not real or nil
+    if e then F.personalMana.follow(p) end
+    -- An empty, instant reset has no segment to wait for. Counting it
+    -- would incorrectly reserve the next real segment for this reset.
+    if F.personalMana.finish(e and p) == false or not F.personalMana.available() and e and p.result == "wipe"
+        and p.duration <= F.instant and not p.segment then
+        F.pulls.drop(p.pull)
+        resume()
+        return
+    end
+    if p.doubt then F.doubt = p; resume(); return end
+    -- Whoever goes on to the next boss without leaving combat has not been told of the one before.
+    if aside and aside.pending then tell(aside.pending) end
+    aside, F.pending = nil, p
+    if not p.segment then waiting = waiting+1 end
+end
+-- The player has left, and nobody tells him how the fight ends.
+function F.dropEncounter()
+    F.personalMana.cancel()
+    if not F.encounter then return end
+    while F.encounter do release(take(F.encounter.encounter)) end
+    resume()
+end
 function F.endEncounter(id, name, _, size, success)
-    local old = F.encounter
-    F.encounter = nil
     id, success = F.number(id), F.number(success)
     local skip = ignored and id == ignored
     ignored = nil
-    if skip or not id or (success ~= 0 and success ~= 1) then F.personalMana.cancel(); return end
-    local paired = old and old.encounter == id
-    local kind, map
-    if paired then kind, map = old.kind, old.map else kind, map = scope(id) end
-    if not kind then F.personalMana.cancel(); return end
-    local p = {
-        encounter = id, name = F.text(name) or (paired and old.name) or T("首领", "Boss"),
-        result = success == 1 and "kill" or "wipe", size = F.number(size) or (paired and old.size),
-        duration = paired and math.max(0,GetTime()-old.started) or nil,
-        length = paired and old.emptied and GetTime()-old.emptied or nil,
-        before = paired and old.before or nil, late = paired and old.late or 0,
-        finished = GetTime(), at = F.text(F.call(date, "%H:%M")), kind=kind, map=map,
-    }
-    p.pull = F.pulls.add(p).n
-    p.segment = claim(p)
-    -- An empty, instant reset has no segment to wait for. Counting it
-    -- would incorrectly reserve the next real segment for this reset.
-    if F.personalMana.finish(paired and p)==false or not F.personalMana.available() and paired and p.result == "wipe"
-        and p.duration and p.duration <= F.instant and not p.segment then
-        F.pulls.drop(p.pull)
-        return
+    if skip or not id or (success ~= 0 and success ~= 1) then F.dropEncounter(); return end
+    local e = take(id)
+    local again = not e and closed and closed.encounter == id and closed or nil
+    e = e or again
+    local p = over(e, id, F.text(name), F.number(size), success == 1 and "kill" or "wipe", GetTime())
+    if not e then p.kind, p.map = scope(id) end
+    if not p.kind then F.personalMana.cancel(); return end
+    if again then
+        closed, p.announced = nil, again.told == p.result
+        p.pull = F.pulls.finish(again.pull, p) and again.pull
     end
-    F.pending = p
-    if not p.segment then waiting = waiting+1 end
+    p.pull = p.pull or F.pulls.add(p).n
+    finish(p, e)
+end
+-- Everybody is out of combat and no end was reported, at least not yet. About most bosses nobody
+-- guesses: the pull stays on record without a result, and an end that comes after all adds it. A boss
+-- that never reports one was killed when most of the group still stood at that moment ("standing").
+function F.closeEncounter(at, standing)
+    while F.encounter do
+        local e = take(F.encounter.encounter)
+        local kill = standing and e.silent
+        if not kill then F.personalMana.cancel() end
+        if at-e.started > F.instant then
+            local p = over(e, e.encounter, nil, nil, kill and "kill" or nil, at)
+            p.inferred = kill or nil
+            p.pull = F.pulls.add(p).n
+            e.pull, e.told, closed = p.pull, p.result, e
+            finish(p, e)
+        else release(e) end
+    end
+end
+-- The group has just left combat. For a boss that never reports its end this is the moment that
+-- tells: later on, whoever ran back after a wipe stands there alive as well. A pull of a few seconds
+-- waits, for the fight may only be about to begin.
+function F.judge(at, alive, total)
+    local e = F.encounter
+    if not e or not e.silent or F.pulls.brief({duration=at-e.started}) then return end
+    F.closeEncounter(at, alive*2 > total)
+    return true
 end
 local function claimed(p, available)
     for _, item in ipairs(p.segment and available or {}) do
@@ -456,7 +612,11 @@ local function include(item, result)
             end
         end
         if not kind then return false end
+        -- A pull by mistake is no fight to look at.
+        local pull = result.pull and F.pulls.find(result.pull)
+        if pull and pull.reset then return false end
         item.encounter, item.result, item.size, item.pull = result.encounter, result.result, result.size, result.pull
+        item.inferred = result.inferred
         item.map, item.kind = result.map, kind
         result.length = item.duration or result.length
     else
@@ -474,14 +634,40 @@ local function include(item, result)
     return true
 end
 
+-- A pull of a few seconds is most likely none, so nothing is said about it at first. As soon as its
+-- numbers show that somebody fell or was hurt, it is told like any other.
+local function weigh(available)
+    local p = F.doubt
+    if not p then return end
+    p.ready = p.ready or GetTime()
+    local all, real = group(p), nil
+    for _, q in ipairs(all) do
+        local item = claimed(q, available) or F.correlate(q, available)
+        if item then
+            settle(item, q)
+            q.segment = item.id
+            F.snapshot({id=item.id, name=item.name, boss=true, duration=item.duration, result=q.result, encounter=q.encounter,
+                size=q.size, pull=q.pull, kind=q.kind, map=q.map})
+            local record = F.pulls.find(q.pull)
+            real = real or record and not record.reset
+        end
+    end
+    if real then
+        count(all)
+        if F.pending then tell(F.pending) end
+        p.doubt, p.ready = nil, nil
+        F.pending, F.unlinked, F.doubt = p, nil, nil
+    elseif GetTime()-p.ready >= 5 then F.doubt, p.doubt, p.reset = nil, nil, true end
+end
 -- "event" is a refresh that the meter asked for. It asks with every blow of others who fight on, so
 -- a fight that is over is read for it every third second. Returns true when that is still to come.
 function F.refresh(force, fromTimer, event)
     if F.locked() then return end
     local shown, mana, before = F.current, F.personalMana.latest, event and listing()
     local rest, later = event and GetTime()-readAt < 3, nil
-    F.personalMana.settle()
     local available, reason = F.available()
+    weigh(available or {})
+    F.personalMana.settle()
     local p, match = F.pending, nil
     if p then p.ready = p.ready or GetTime() end
     F.hint = reason
@@ -516,6 +702,8 @@ function F.refresh(force, fromTimer, event)
         if p then
             match = claimed(p, available) or F.correlate(p, available)
             if match then
+                -- We only saw the group leave combat. The meter may know the end better.
+                if p.inferred and match.duration and match.duration < p.duration then p.duration = match.duration end
                 settle(match, p)
                 F.cache[match.id] = nil
                 F.pending = nil
@@ -553,8 +741,8 @@ function F.refresh(force, fromTimer, event)
         if match then
             F.unlinked = nil
         elseif p then
-            F.unlinked = {name=p.name, result=p.result, duration=p.duration, encounter=p.encounter,
-                size=p.size, pull=p.pull, kind=p.kind, map=p.map, retry=p, candidate=preview(p,nextList)}
+            F.unlinked = {name=p.name, result=p.result, inferred=p.inferred, duration=p.duration, encounter=p.encounter,
+                size=p.size, pull=p.pull, kind=p.kind, map=p.map, dark=p.dark, retry=p, candidate=preview(p,nextList)}
         elseif F.unlinked and F.history[1] and not F.unlinked.beforeID then
             F.unlinked.beforeID = F.history[1].id
         end
@@ -629,7 +817,7 @@ function F.refresh(force, fromTimer, event)
         end
     elseif p then
         demoReturn=nil
-        F.unlinked = {name=p.name, result=p.result, duration=p.duration, encounter=p.encounter, size=p.size, pull=p.pull, kind=p.kind, map=p.map, retry=p}
+        F.unlinked = {name=p.name, result=p.result, inferred=p.inferred, duration=p.duration, encounter=p.encounter, size=p.size, pull=p.pull, kind=p.kind, map=p.map, dark=p.dark, retry=p}
         -- What was read before needs no meter. It stays in the list.
         local list = {F.unlinked}
         for _, item in ipairs(F.history) do
@@ -640,12 +828,9 @@ function F.refresh(force, fromTimer, event)
     end
     waiting = F.pending and 1 or 0
     if p and not p.announced then
-        p.announced = true
-        if F.db.notify then
-            local result = p.result == "wipe" and T("未击杀", "Wipe") or T("击杀", "Kill")
-            F.say(p.name .. " · " .. result .. " " .. F.time(p.duration or match and match.duration))
-        end
-        F.glance(p)
+        -- Of bosses that were pulled at once the report is that of the last one.
+        tell(p, match and match.duration)
+        if p.result then F.glance(p) end
     end
     if F.draw and not (event and not p and F.current == shown and F.personalMana.latest == mana and listing() == before) then F.draw() end
     return later

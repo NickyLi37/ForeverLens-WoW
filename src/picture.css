@@ -1,0 +1,119 @@
+/* The dialog in which a picture is looked at before it is copied or saved. */
+.picture-view {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--space-8) var(--space-12);
+  overflow: hidden auto;
+}
+.picture-view > div {
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--ground);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.picture-view img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.picture-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4) var(--space-5);
+  padding: var(--space-6) var(--space-12);
+  border-top: 1px solid var(--line);
+}
+/* A line of its own, so that nothing moves when the reminder comes. */
+.picture-bar > .keep-names {
+  flex: 1 1 100%;
+  order: -1;
+}
+.picture-bar > p {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 132px;
+  color: var(--secondary);
+  font-size: var(--type-13);
+}
+.picture-bar > p svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--green);
+}
+.picture-save {
+  min-height: var(--control-lg);
+  gap: var(--space-4);
+  padding: 0 var(--space-7);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.picture-save:not(:disabled):hover {
+  background: var(--raised);
+}
+.picture-save svg {
+  width: 15px;
+  height: 15px;
+  color: var(--secondary);
+}
+:is(.rv-picture, .pr-picture) {
+  flex: none;
+  height: var(--control-lg);
+  gap: var(--space-4);
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: var(--type-13);
+  font-weight: var(--strong);
+}
+:is(.rv-picture, .pr-picture):hover {
+  background: var(--wash);
+}
+:is(.rv-picture, .pr-picture) svg {
+  width: 15px;
+  height: 15px;
+  color: var(--secondary);
+}
+.pr-picture {
+  height: var(--control-md);
+  font-size: var(--type-12);
+}
+/* The head of a death stays one line high. English needs more room for its words. */
+.pr-frame:has(.pr-picture) {
+  container-type: inline-size;
+}
+@container (max-width: 580px) {
+  .pr-picture {
+    padding: 0 var(--space-3);
+  }
+  .pr-picture span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@container (max-width: 690px) {
+  :lang(en) .pr-picture {
+    padding: 0 var(--space-3);
+  }
+  :lang(en) .pr-picture span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 930px) {
+  .rv-picture {
+    margin-top: var(--space-5);
+  }
+}

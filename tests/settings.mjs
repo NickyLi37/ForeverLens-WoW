@@ -1,7 +1,7 @@
 // Run after npm run build. The page in a browser, with a stand-in for the desktop program.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { raidLog } from './fixture.ts'
@@ -20,7 +20,7 @@ const second = 'WoWCombatLog-010226_000056.txt'
 const third = 'WoWCombatLog-010526_000056.txt'
 const options = {
   directory: '/Games/World of Warcraft/_forever_/Logs',
-  enabled: true, autoPop: false, manaPop: false, follow: true, tray: true, pinned: true,
+  enabled: true, pop: 'off', follow: true, tray: true, pinned: true,
   mainKey: 'Control+Shift+F10', briefKey: 'Control+Shift+F9', mainOK: true, briefOK: true,
   textSize: 1, locale: 'zh-CN', newVersion: '', keptSettings: '', lastError: '',
   oldAddons: { folders: [], size: 0 },
@@ -43,7 +43,11 @@ function install(state) {
     refuses: {},
     logs: state.logs ?? (state.info.file ? [{ file: state.info.file, size: 4096, changed: 1 }] : []),
     record: '',
-    set({ options = {}, info = {}, compressed, update }) {
+    set({ options = {}, info = {}, compressed, update, content }) {
+      if (content) {
+        state.content = content
+        for (const receive of heard.content ?? []) receive(structuredClone(content))
+      }
       if (update) {
         state.update = update
         for (const receive of heard.appUpdate ?? []) receive(structuredClone(update))
@@ -51,6 +55,13 @@ function install(state) {
       state.options = { ...state.options, ...options }
       state.info = { ...state.info, ...info }
       for (const receive of heard.updates ?? []) receive(structuredClone({ ...state, compressed }))
+    },
+    write(text) {
+      for (const receive of heard.answer ?? []) receive(text)
+    },
+    /** What the program says while it reads a log that is not the watched one. */
+    log(info, compressed) {
+      for (const receive of heard.log ?? []) receive(structuredClone({ info, compressed }))
     },
   })
   const call = (name, answer = () => state) => async (value) => {
@@ -60,11 +71,18 @@ function install(state) {
   }
   const nothing = () => undefined
   window.lens = {
-    ...(state.update && {
-      updateStatus: call('updateStatus', () => state.update),
-      onUpdate: on('appUpdate'),
-      updateAction: call('updateAction', () => state.update),
+    // The program answers with nothing where it cannot update itself.
+    updateStatus: call('updateStatus', () => state.update ?? null),
+    onUpdate: on('appUpdate'),
+    updateAction: call('updateAction', () => state.update),
+    ...(state.content && {
+      contentStatus: call('contentStatus', () => state.content),
+      onContent: on('content'),
+      contentAction: call('contentAction', () => ({ ...state.content, error: desk.blocked ?? state.content.error })),
     }),
+    // Newer tables, which take the place of the page's own before the app reads them.
+    content: () => state.tables ?? null,
+    contentFailed: call('contentFailed', () => !!state.tables),
     systemLanguages: ['zh-CN'],
     desktop: call('desktop'),
     desktopSettings: call('desktopSettings', (patch) => {
@@ -78,15 +96,21 @@ function install(state) {
     readLog: call('readLog', nothing),
     watchLog: call('watchLog', nothing),
     noteError: call('noteError', nothing),
-    errorRecord: call('errorRecord', () => desk.record),
+    diagnostics: call('diagnostics', () => ({
+      version: '9.9.9', system: 'Windows 11 (10.0.26100) x64', memory: 16, errors: desk.record,
+    })),
     openFile: call('openFile', nothing),
     quick: call('quick', nothing),
     brief: call('brief', nothing),
     unsaved: call('unsaved', nothing),
     leave: call('leave', nothing),
-    crash: call('crash', () => ({ count: 0, memory: false, lost: false })),
+    crash: call('crash', () => ({ count: 0, memory: false, lost: false, ...state.crash })),
     reference: call('reference', nothing),
-    settings: call('settings', () => ({ base: '', model: '', hasKey: false, stored: false })),
+    settings: call('settings', () => state.model ?? { base: '', model: '', hasKey: false, stored: false }),
+    // The answer comes when the test says so.
+    ask: async () => new Promise((resolve, reject) => Object.assign(desk, { answer: resolve, stop: reject })),
+    cancel: async () => desk.stop?.(Error('已停止请求。')),
+    onAnswer: on('answer'),
     updates: on('updates'),
     onLog: on('log'),
     onLink: on('link'),
@@ -96,16 +120,18 @@ function install(state) {
     onDownloadEnd: on('download'),
   }
 }
-/** What the program sends when the nth pull of the watched log is over. */
-const pull = (file, n) => {
+/** What the program sends when the nth pull of the watched log is over, or has been read later. */
+const pull = (file, n, now = true) => {
   const book = parseLog(raidLog(20), file)
   const fights = book.fights.slice(n - 1, n)
-  const feed = [{ file, book: { ...book, fights }, fresh: fights.map((f) => f.id), reset: false }]
+  const feed = [{ file, book: { ...book, fights }, fresh: now ? fights.map((f) => f.id) : [], reset: false }]
   return gzipSync(JSON.stringify(feed)).toString('base64')
 }
 const problems = []
 /** A page of its own for every scene, so that none leaves anything behind for the next. */
-async function open({ lang = 'zh-CN', light = false, width = 1280, height = 860, mac = false, desktop = true, ...state } = {}) {
+async function open({
+  lang = 'zh-CN', light = false, width = 1280, height = 860, mac = false, desktop = true, starts = true, ...state
+} = {}) {
   const context = await browser.newContext({
     viewport: { width, height }, locale: 'zh-CN', deviceScaleFactor: shots ? 2 : 1, reducedMotion: 'reduce',
   })
@@ -137,10 +163,14 @@ async function open({ lang = 'zh-CN', light = false, width = 1280, height = 860,
       info: { ...ready, ...state.info },
       logs: state.logs,
       update: state.update,
+      model: state.model,
+      content: state.content,
+      tables: state.tables,
+      crash: state.crash,
     })
   await page.goto(url)
   const at = (s) => page.locator(s).first()
-  await at('.home-page').waitFor()
+  if (starts) await at('.home-page').waitFor()
   return {
     page,
     at,
@@ -171,7 +201,7 @@ async function open({ lang = 'zh-CN', light = false, width = 1280, height = 860,
 try {
   // The strip names the section on screen, whether it was scrolled there or picked.
   {
-    const { page, at, settings, shot, close } = await open()
+    const { page, at, calls, settings, shot, close } = await open()
     assert.equal(await at('.desktop-config').innerText(), '设置')
     await settings()
     assert.equal(await page.getByRole('dialog', { name: '设置' }).count(), 1)
@@ -205,12 +235,23 @@ try {
     const switches = await page
       .locator('#window-options [data-option]')
       .evaluateAll((all) => all.map((x) => x.dataset.option))
-    assert.deepEqual(switches, ['manaPop', 'autoPop', 'pinned', 'tray'])
+    assert.deepEqual(switches, ['pinned', 'tray'])
     // Nothing of the group stands above them.
     assert.equal(
-      await at('#window-options').evaluate((el) => !!el.children[1].querySelector('[data-option=manaPop]')),
+      await at('#window-options').evaluate((el) => !!el.children[1].querySelector('[data-pop=all]')),
       true,
     )
+    // One question with three answers, in the words of the addon.
+    const pop = page.locator('#window-options [data-pop]')
+    const chosen = () => page.locator('#window-options [data-pop][aria-pressed=true]').allInnerTexts()
+    assert.deepEqual(await pop.allInnerTexts(), ['首领战后弹出', '仅未击杀时弹出', '不弹出'])
+    assert.deepEqual(await chosen(), ['不弹出'])
+    for (const [n, name] of [[1, '仅未击杀时弹出'], [0, '首领战后弹出']]) {
+      await pop.nth(n).click()
+      await at('#window-options [aria-pressed=true]:text-is("' + name + '")').waitFor()
+      assert.deepEqual(await chosen(), [name])
+    }
+    assert.deepEqual(await calls('desktopSettings'), [['desktopSettings', { pop: 'wipe' }], ['desktopSettings', { pop: 'all' }]])
     await close()
     console.log('PASS settings: one name, a strip that shows the place, quick-review switches first')
   }
@@ -219,9 +260,9 @@ try {
   for (const mac of [true, false]) {
     const { at, settings, close } = await open({ mac })
     await settings()
-    const note = (name) => at('label:has([data-option=' + name + '])').innerText()
+    const note = (name) => at('label:has([data-option=' + name + ']), .pop-choice:has([data-pop=' + name + '])').innerText()
     assert.equal((await note('pinned')).includes('所有桌面'), mac)
-    assert.equal((await note('manaPop')).includes('所有桌面'), false)
+    assert.equal((await note('all')).includes('所有桌面'), false)
     assert.equal((await note('pinned')).includes('无边框'), !mac)
     await close()
   }
@@ -281,6 +322,10 @@ try {
     assert.notEqual(await look(all), pressed)
     await at('.ctrl-jumps button:text-is("显示模块")').click()
     await shot('settings-modules')
+    // Every switch stands at the end of its own row.
+    const ends = await page.locator('.module-list label').evaluateAll((all) =>
+      all.map((el) => el.getBoundingClientRect().right - el.querySelector('input').getBoundingClientRect().right))
+    assert.ok(ends.length === 5 && ends.every((gap) => gap >= 0 && gap < 24), ends.join())
     await at('[data-module=loot]').click()
     assert.equal(await page.locator('.module-presets [aria-pressed=true]').count(), 0)
     await close()
@@ -309,6 +354,95 @@ try {
   }
   console.log('PASS a second log is offered by name, not taken')
 
+  // The game was started twice this evening. The first log is fetched without a click, and only
+  // the page of the evening says so, because its figures are still those of a part.
+  for (const [lang, light] of [['zh-CN', false], ['en', true]]) {
+    const logs = [second, first].map((file) => ({ file, size: 4096, changed: 1 }))
+    const { page, at, set, calls, shot, english, close } = await open({ lang, light, logs, info: { state: 'off', file: '' } })
+    const read = (info, n) => page.evaluate(([info, data]) => window.desk.log(info, data),
+      [{ ...ready, file: first, ...info }, n && pull(first, n, false)])
+    const [note, message] = [page.locator('.night-rest'), page.locator('.message, .import-report')]
+    const row = (state) => at(`[data-log="${first}"][data-state=${state}]`).waitFor()
+    await set({ info: { ...ready, file: second, state: 'reading', read: 1024 } })
+    await set({ info: { ...ready, file: second, evening: logs.toReversed() }, compressed: pull(second, 2, false) })
+    await row('reading')
+    // The same evening is not asked for again with every message of the program.
+    await set({ info: { lines: 2050 } })
+    assert.deepEqual(await calls('readLog'), [['readLog', first]])
+    await read({ state: 'reading', read: 1860 })
+    await at(`[data-log="${first}"]:has-text("45%")`).waitFor()
+    assert.equal(await note.count(), 0)
+    await at('.home-current:has-text("模拟首领")').waitFor()
+    await at('nav [data-page=night]').click()
+    const said = lang === 'en' ? 'Reading the other logs of this evening · 45%' : '正在读取这一晚的其他日志 · 45%'
+    assert.equal(await note.innerText(), said)
+    const pulls = async (n) => {
+      const told = async () => parseInt(await at('.nt-head dl > :nth-child(2) dd').innerText())
+      // The fights of a log come in a moment after its state.
+      for (let i = 0; i < 40 && (await told()) !== n; i++) await page.waitForTimeout(50)
+      assert.equal(await told(), n)
+    }
+    await pulls(1)
+    await shot('evening-reading-' + lang)
+    await read({ state: 'ready' }, 1)
+    await note.waitFor({ state: 'detached' })
+    await pulls(2)
+    await shot('evening-whole-' + lang)
+    // It came by itself, so nothing announces it and the page stays where it was.
+    assert.equal(await message.count(), 0)
+    assert.equal(await at('.app').getAttribute('data-view'), 'night')
+    await at('.brand-home').click()
+    await row('read')
+    await at('.live-source:has-text("010226_000056")').waitFor()
+
+    // A log of the evening that cannot be read keeps quiet, until somebody clicks on it. Only the
+    // page whose figures lack it says so.
+    const older = { file: third, size: 4096, changed: 1 }
+    await set({ info: { evening: [...logs, older] } })
+    assert.deepEqual((await calls('readLog')).slice(1), [['readLog', third]])
+    await at('nav [data-page=night]').click()
+    await at('.night-rest:not(.night-lost)').waitFor()
+    const lost = lang === 'en'
+      ? 'The log from 01/05 00:00 cannot be read, so these numbers are incomplete'
+      : '01/05 00:00 的日志读不了，数字不全'
+    // Another program has it open. The next try gets one more pull out of it, and nothing opens.
+    await read({ file: third, state: 'blocked' })
+    const again = at('.night-lost button')
+    await again.waitFor()
+    assert.equal(await note.count(), 1)
+    assert.equal(await note.innerText(), lost + '\n' + (lang === 'en' ? 'Read again' : '再读一次'))
+    await pulls(2)
+    await shot('evening-lost-' + lang)
+    if (lang === 'en') await english('.night-lost')
+    await again.click()
+    await at('.night-rest:not(.night-lost)').waitFor()
+    assert.deepEqual((await calls('readLog')).slice(2), [['readLog', third]])
+    await read({ file: third, state: 'blocked' })
+    await again.waitFor()
+    // Somebody has moved it away meanwhile, so the program does not even try. It is still missing.
+    await page.evaluate(() => (window.desk.refuses.readLog = '这份日志已不在列表里 / This log is no longer on the list.'))
+    await again.click()
+    await page.waitForTimeout(60)
+    assert.equal(await note.innerText(), lost + '\n' + (lang === 'en' ? 'Read again' : '再读一次'))
+    await page.evaluate(() => delete window.desk.refuses.readLog)
+    await again.click()
+    await at('.night-rest:not(.night-lost)').waitFor()
+    await read({ file: third, state: 'headless' })
+    // Its beginning is missing. No further try helps.
+    await at('.night-lost').waitFor()
+    assert.equal(await note.innerText(), lost)
+    assert.equal(await message.count(), 0)
+    await at('.brand-home').click()
+    // A click while it is being read makes it one that was asked for.
+    await page.evaluate((file) => window.desk.logs.push(file), older)
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await at(`[data-log="${third}"][data-state=failed]`).click()
+    await read({ file: third, state: 'headless' })
+    await message.waitFor()
+    await close()
+  }
+  console.log('PASS the other logs of an evening come by themselves, once and without a word')
+
   // The end of a pull can be late. The window says why, and goes on at once.
   for (const lang of ['zh-CN', 'en']) {
     const { at, set, shot, english, close } = await open({ lang, info: { state: 'active' } })
@@ -316,7 +450,7 @@ try {
     assert.equal(await state.innerText(), lang === 'en' ? 'Recording' : '战斗记录中')
     await set({ info: { state: 'held' } })
     const text = lang === 'en' ? 'Waiting for the rest of this fight' : '游戏还没写完这一场'
-    await at('.live-state:text-is("' + text + '")').waitFor()
+    await at('.live-state span:text-is("' + text + '")').waitFor()
     assert.match(await state.getAttribute('title'), lang === 'en' ? /in batches/ : /分批写日志/)
     await shot('held-' + lang)
     if (lang === 'en') await english()
@@ -401,6 +535,61 @@ try {
   }
   console.log('PASS replaced addon folders: size, names, bin on request')
 
+  // A notebook is low. While there is nothing to decide, the line stands in the tool bar, and a
+  // page begins as high as it does without the desktop program.
+  for (const [lang, light] of [['zh-CN', true], ['en', false]]) {
+    const { page, at, set, calls, shot, english, close } = await open({
+      lang, light, width: 1040, height: 720, options: { follow: false },
+    })
+    const tucked = page.locator('.workspace-header .live-bar')
+    const row = page.locator('.app > .live-bar')
+    const top = () => at('main').evaluate((el) => el.getBoundingClientRect().top)
+    await tucked.waitFor()
+    assert.equal(await row.count(), 0)
+    const above = await at('.workspace-tools').evaluate((el) => el.getBoundingClientRect().bottom)
+    assert.ok((await top()) - above <= 1, 'Something stands between the tool bar and the page')
+    // The longest words at once: nothing lies over its neighbour or outside the window.
+    await set({ compressed: pull(first, 1) })
+    await at('.home-resume').click()
+    await set({ info: { state: 'held' }, compressed: pull(first, 2) })
+    await at('.latest-pull').waitFor()
+    await shot('bar-small-' + lang)
+    const boxes = await page
+      .locator('.workspace-tools > :not(.live-bar, .grow, [hidden]), .workspace-tools .live-bar button')
+      .evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).filter((r) => r.width)
+        .map((r) => [Math.round(r.left), Math.round(r.right)]).sort((a, b) => a[0] - b[0]))
+    for (const [i, [left, right]] of boxes.entries()) {
+      assert.ok(!i || left >= boxes[i - 1][1], lang + ' ' + JSON.stringify(boxes))
+      assert.ok(right <= 1040, lang + ' ' + JSON.stringify(boxes))
+    }
+    // Which boss it was stays readable, whatever else has to give way.
+    assert.ok(await at('.latest-pull span').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+    if (lang === 'en') for (const part of ['.live-state', '.open-brief']) await english('.live-bar ' + part)
+    await at('.open-brief').click()
+    assert.equal((await calls('quick')).length, 1)
+    // It leads to the settings as before, and so does the entry of the side bar.
+    await at('.live-state').click()
+    await at('.desktop-body').waitFor()
+    await page.keyboard.press('Escape')
+    await at('.desktop-body').waitFor({ state: 'detached' })
+    // Whatever needs the player has a row of its own again.
+    for (const patch of [
+      { info: { state: 'ready', advanced: false } }, { info: { advanced: true, other: second } },
+      { info: { other: undefined }, options: { enabled: false } }, { options: { enabled: true, briefOK: false } },
+    ]) {
+      await set(patch)
+      await row.waitFor()
+      assert.equal(await tucked.count(), 0)
+    }
+    await set({ options: { briefOK: true } })
+    await tucked.waitFor()
+    await page.setViewportSize({ width: 1040, height: 860 })
+    await row.waitFor()
+    assert.equal(await at('.desktop-config').innerText(), lang === 'en' ? 'Settings' : '设置')
+    await close()
+  }
+  console.log('PASS low window: the line of the desktop program stands in the tool bar until it is needed')
+
   // The bar above the page has room for everything at once in the smallest window.
   for (const [lang, light] of [['zh-CN', false], ['en', true]]) {
     const update = { mode: 'auto', current: '1.5.1', version: '1.6.0', size: 200000000 }
@@ -442,9 +631,263 @@ try {
     assert.deepEqual(await calls('updateAction'), [])
     await at('[data-update=install]').click()
     assert.deepEqual(await calls('updateAction'), [['updateAction', 'install']])
+    // A download that stopped shows how far it is and offers to go on, not to start again.
+    const said = (cn, us) => (lang === 'en' ? us : cn)
+    const part = { ...update, received: 132000000 }
+    await set({ update: { ...part, phase: 'downloading', waiting: true } })
+    await at('#update-options [role=status]:has-text("' + said('正在重连', 'Reconnecting') + '")').waitFor()
+    await at('[data-update=cancel]:has-text("' + said('暂停', 'Pause') + '")').click()
+    for (const [phase, error] of [['available'], ['error', 'network'], ['available', 'network']]) {
+      await set({ update: { ...part, phase, error } })
+      await at('[data-update=download]:has-text("' + said('继续下载', 'Continue') + '")').waitFor()
+      assert.equal(await at('.update-progress progress').getAttribute('value'), '132000000')
+      assert.equal(await page.locator('.update-progress').count(), 1)
+      assert.equal(await at('.live-bar .desktop-update').innerText(), said('更新未完成', 'Update incomplete'))
+      // The way round GitHub takes two files. Without the list nothing says what is in the other.
+      const round = page.locator('#update-options p:has-text("NGA")')
+      const files = /安装包和 ForeverLens-windows-x64\.json，放在同一个文件夹里，再点「选择已下载的安装包」。$/
+      assert.equal(await round.count(), lang !== 'en' && phase === 'error' ? 1 : 0)
+      if (await round.count()) assert.match(await round.innerText(), files)
+      assert.equal(await at('#update-options').evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true)
+      await shot('desktop-paused-' + (error ? phase + '-' : '') + lang)
+    }
+    await at('[data-update=download]').click()
+    // A file from elsewhere is picked in the program. The page never names one.
+    await at('[data-update=choose]').click()
+    assert.deepEqual((await calls('updateAction')).slice(1),
+      [['updateAction', 'cancel'], ['updateAction', 'download'], ['updateAction', 'choose']])
+    for (const error of ['mismatch', 'unlisted', 'old']) {
+      await set({ update: { mode: 'manual', current: '1.5.1', phase: 'error', error } })
+      await at('#update-options .warn-status').waitFor()
+      assert.equal(await page.locator('[data-update=download], [data-update=install]').count(), 0)
+      assert.equal(await at('#update-options').evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true)
+      if (lang === 'en') await english('#update-options')
+      await shot('desktop-chosen-' + error + '-' + lang)
+    }
     await close()
   }
-  console.log('PASS the bar holds every offer at once at the smallest size')
+  console.log('PASS the bar holds every offer at once at the smallest size, a stopped download goes on')
+
+  // Guide data have their own date, their own update and their own way in from a file.
+  const madeOn = JSON.parse(await readFile(new URL('../src/content.json', import.meta.url), 'utf8')).date
+  for (const [lang, light] of [['zh-CN', false], ['zh-CN', true], ['en', false], ['en', true]]) {
+    const said = (cn, us) => (lang === 'en' ? us : cn)
+    const mode = { mode: 'manual' }
+    const used = { number: 1, date: '2026-12-31', ...mode }
+    const next = { number: 2, date: '2027-01-08', size: 1540000 }
+    const program = { ...mode, current: '1.5.1' }
+    const { page, at, set, calls, settings, shot, english, close } = await open({
+      lang, light, update: { ...program, phase: 'idle' }, content: { ...used, phase: 'idle' },
+    })
+    const look = async (name) => {
+      assert.equal(await at('#guide-data').evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true)
+      if (lang === 'en') await english('#guide-data')
+      await shot('guide-data-' + name + '-' + lang + (light ? '-light' : ''))
+    }
+    const buttons = () => page.locator('#guide-data button').evaluateAll((all) => all.map((b) => b.dataset.guides))
+    const status = (text) => at('#guide-data [role=status]:has-text("' + text + '")').waitFor()
+    assert.ok((await at('footer').innerText()).includes(said('攻略数据 ', 'Guide data ') + madeOn))
+    assert.equal(await page.locator('[data-guide-data]').count(), 0)
+    await settings()
+    await at('.ctrl-jumps [aria-controls=about-options]').click()
+    // The program's button looks for both, so there is no second one.
+    assert.deepEqual(await buttons(), ['choose'])
+    assert.ok((await at('#guide-data .ctrl-heading').innerText()).endsWith(madeOn))
+    await look('idle')
+    await at('.dialogHead button').click()
+    // Newer data are offered in the bar, unless the program itself has something to say there.
+    await set({ content: { ...used, phase: 'available', next } })
+    await at('[data-guide-data]').waitFor()
+    await shot('guide-data-bar-' + lang + (light ? '-light' : ''))
+    await set({ update: { ...program, phase: 'available', version: '1.6.0', size: 1e8 } })
+    await at('[data-guide-data]').waitFor({ state: 'detached' })
+    assert.equal(await page.locator('.desktop-update').count(), 1)
+    await set({ update: { ...program, phase: 'current' } })
+    await at('[data-guide-data]').click()
+    await at('#about-options:focus').waitFor()
+    await status('2027-01-08 · 1.5 MB')
+    assert.deepEqual(await buttons(), ['download', 'choose'])
+    await look('available')
+    await at('[data-guides=download]').click()
+    await set({ content: { ...used, phase: 'downloading', next, received: 700000 } })
+    await at('#guide-data .update-progress:has-text("45%")').waitFor()
+    await look('downloading')
+    await at('[data-guides=cancel]').click()
+    await set({ content: { ...used, phase: 'available', next, received: 700000 } })
+    await at('[data-guides=download]:has-text("' + said('继续下载', 'Continue') + '")').waitFor()
+    await set({ content: { ...used, phase: 'ready', ready: { number: 2, date: next.date } } })
+    await status(said('下次打开桌面端时启用', 'used from the next start'))
+    assert.deepEqual(await buttons(), ['apply', 'choose'])
+    await look('ready')
+    // Nothing that is not saved is lost to it.
+    await page.evaluate(() => (window.desk.blocked = 'unsaved'))
+    await at('[data-guides=apply]').click()
+    await status(said('请先保存', 'Save your logs'))
+    await look('unsaved')
+    await page.evaluate(() => (window.desk.blocked = undefined))
+    await at('[data-guides=choose]').click()
+    assert.deepEqual((await calls('contentAction')).map(([, action]) => action), ['download', 'cancel', 'apply', 'choose'])
+    for (const [error, more] of [
+      ['network'], ['network', { next, received: 700000 }], ['unavailable'], ['integrity'], ['content'], ['old'], ['disk'],
+      ['program', { needs: '1.9.0' }],
+    ]) {
+      await set({ content: { ...used, phase: 'error', error, ...more } })
+      await at('#guide-data .warn-status').waitFor()
+      if (more?.needs) await status('v1.9.0')
+      await look('error-' + error + (more?.received ? '-kept' : ''))
+    }
+    await set({ content: { ...used, phase: 'current' } })
+    await status(said('没有更新的数据', 'no newer data'))
+    // Data that came later than the program can be given back.
+    await set({ content: { ...used, number: 2, date: next.date, newer: true, phase: 'idle' } })
+    assert.deepEqual(await buttons(), ['choose', 'own'])
+    await look('newer')
+    await page.evaluate(() => (window.desk.blocked = 'busy'))
+    await at('[data-guides=own]').click()
+    await status(said('正在读取日志，结束后再试', 'A log is being read'))
+    await page.evaluate(() => (window.desk.blocked = undefined))
+    await at('[data-guides=own]').click()
+    await at('#guide-data .warn-status').waitFor({ state: 'detached' })
+    assert.deepEqual((await calls('contentAction')).slice(4).map(([, action]) => action), ['own', 'own'])
+    await close()
+    // In a low window the offer stands in the tool bar, in a narrow one without its words.
+    for (const width of [1366, 1200]) {
+      const low = await open({ lang, light, width, height: 690, content: { ...used, phase: 'available', next } })
+      const offer = low.at('.live-bar.is-small [data-guide-data]')
+      await offer.waitFor()
+      assert.equal(await offer.locator('span').isVisible(), width > 1240)
+      assert.equal(await offer.getAttribute('aria-label'), said('有新攻略数据', 'New guide data'))
+      assert.equal(await low.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+      await low.shot('guide-data-low-' + width + '-' + lang + (light ? '-light' : ''))
+      await low.close()
+    }
+  }
+  // On a Mac the program itself is not updated here. The guide data are.
+  for (const lang of ['zh-CN', 'en']) {
+    const { page, at, set, calls, settings, shot, english, close } = await open({
+      lang, mac: true, content: { number: 1, date: '2026-12-31', mode: 'manual', phase: 'idle' },
+    })
+    await settings()
+    await at('.ctrl-jumps [aria-controls=about-options]').click()
+    await at('[data-guides=check]').click()
+    await at('#guide-data-mode').selectOption('notify')
+    assert.deepEqual((await calls('contentAction')).map(([, action]) => action), ['check', 'notify'])
+    await shot('guide-data-mac-' + lang)
+    if (lang === 'en') await english('#guide-data')
+    // The addon in the game has data of its own. They follow only when the player says so.
+    const data = { number: 1, date: '2026-12-31' }, expectedData = { number: 2, date: '2027-01-08' }
+    const versions = { version: '1.5.1', expectedVersion: '1.5.1' }
+    await set({ options: { addon: { state: 'older', ...versions, data, expectedData } } })
+    await at('.ctrl-jumps [aria-controls=addon-options]').click()
+    await at('.addon-controls p:has-text("2027-01-08")').waitFor()
+    await shot('guide-data-addon-' + lang)
+    await at('.addon-install').click()
+    await at('.addon-controls p:has-text("Interface")').waitFor()
+    await shot('guide-data-addon-asked-' + lang)
+    assert.deepEqual(await calls('addonAction'), [])
+    await at('.addon-install').click()
+    assert.deepEqual(await calls('addonAction'), [['addonAction', 'update']])
+    await set({ options: { addon: { state: 'current', version: '1.5.1', updated: 'data' } } })
+    await at('.addon-controls p:has-text("/reload")').waitFor()
+    await shot('guide-data-addon-done-' + lang)
+    await set({ options: { addon: { state: 'newer', ...versions, data: expectedData, expectedData: data } } })
+    await at('.addon-controls p:has-text("2027-01-08")').waitFor()
+    // They can be used as they are. Going back to those of the desktop app is a quiet offer.
+    assert.equal(await page.locator('.addon-install').count(), 0)
+    await shot('guide-data-addon-newer-' + lang)
+    const said = (cn, us) => (lang === 'en' ? us : cn)
+    const press = (text) => at('.addon-actions button:text-is("' + text + '")').click()
+    await press(said('换成桌面端的数据', "Use the desktop app's data"))
+    await at('.addon-controls p:has-text("Interface")').waitFor()
+    await shot('guide-data-addon-back-' + lang)
+    assert.equal((await calls('addonAction')).length, 1)
+    await press(said('开始更换', 'Replace now'))
+    assert.deepEqual((await calls('addonAction')).slice(1), [['addonAction', 'update']])
+    if (lang === 'en') await english('.desktop-body')
+    await close()
+  }
+  // The page starts with the newer tables, or tells the program that it cannot.
+  {
+    const table = async (name) => JSON.parse(await readFile(new URL('../' + name, import.meta.url), 'utf8'))
+    const raids = await table('src/guides/raids.json')
+    raids[3491].tank = ['换成新数据里的坦克打法。', 'The new tank advice.']
+    const tables = {
+      'src/content.json': JSON.stringify({ ...(await table('src/content.json')), number: 2, date: '2027-01-08' }),
+      'src/guides/raids.json': JSON.stringify(raids),
+    }
+    const { page, at, calls, shot, close } = await open({ tables })
+    assert.ok((await at('footer').innerText()).includes('攻略数据 2027-01-08'))
+    await at('header nav [data-page=journal]').click()
+    await at('.journal-search input').fill('寒嚎')
+    await at('.journal :text("换成新数据里的坦克打法。")').waitFor()
+    await shot('guide-data-in-use')
+    assert.deepEqual(await calls('contentFailed'), [])
+    await close()
+    const before = problems.length
+    const broken = await open({ tables: { ...tables, 'src/guides/raids.json': '[' }, starts: false })
+    await broken.page.waitForFunction(() => window.desk.calls.some(([name]) => name === 'contentFailed'))
+    await broken.close()
+    // That page has an error of its own, on purpose.
+    assert.equal(problems.splice(before).length, 1)
+    // It is loaded again without them, and says so once.
+    for (const [lang, crash, text] of [
+      ['zh-CN', { data: 'waiting' }, '页面出错，已重新打开。攻略数据暂时改用自带的。'],
+      ['zh-CN', { count: 1, data: 'refused' }, '页面崩溃，已重新打开。攻略数据已改回自带的。'],
+      ['zh-TW', { data: 'waiting' }, '頁面出錯，已重新開啟。攻略資料暫時改用內建的。'],
+      ['en', { data: 'refused' }, 'The page failed and was opened again. It is back to the built-in guide data.'],
+    ]) {
+      const { at, shot, close } = await open({ lang, crash })
+      await at('.message:text-is("' + text + '")').waitFor()
+      await shot('guide-data-' + crash.data + '-' + lang)
+      await close()
+    }
+  }
+  // They may name a boss, an instance, an item, a spell and pictures that this version has never heard of.
+  {
+    const names = ['guides/raids', 'guides/trash', 'guides/hotfixes', 'gear/items', 'gear/best', 'gear/loot', 'gear/odds', 'gear/talents']
+      .map((name) => 'src/' + name + '.json')
+    const tables = await Promise.all(names.map(async (name) =>
+      JSON.parse(await readFile(new URL('../' + name, import.meta.url), 'utf8'))))
+    const [raids, trash, hotfixes, items, best, loot, odds, talents] = tables
+    const icon = 'inv_future_1'
+    raids[3491].mechanics.unshift({
+      name: ['未来技能', 'Future spell'], ids: [9999991], tags: ['move'], who: 'all', what: ['会来的。', 'It comes.'], how: ['躲开。', 'Dodge.'],
+    })
+    raids[99999] = raids[3491]
+    trash[9999] = trash[3052]
+    hotfixes.push({ encounter: 99999, before: '2027-01-01', text: ['甲', 'A'] })
+    items.icons.push(icon)
+    items.items.push([999001, '未来头冠', 'Future crown', 4, 1, items.icons.length - 1, 410])
+    best.sets.find((set) => set.id === 'mage/fire').items[0] = 999001
+    loot.items.push([999001, '未来头冠', 'Future crown', null, 4, 83, 1, 999, icon, 4, 1])
+    loot.bosses[3491].unshift(999001)
+    loot.bosses[99999] = [999001]
+    loot.zones[9999] = [{ kind: 'trash', items: [999001] }]
+    odds.bosses[99999] = { gear: 10 }
+    talents[1482].nodes[0][8] = icon
+    const { page, at, calls, shot, close } = await open({
+      tables: Object.fromEntries(tables.map((table, i) => [names[i], JSON.stringify(table)])),
+    })
+    const visit = (name) => at('header nav [data-page=' + name + ']').click()
+    await visit('journal')
+    await at('.journal-search input').fill('寒嚎')
+    await at('.journal :text("未来技能")').waitFor()
+    await at('[role=tab][data-view=loot]').click()
+    await at('.loot-list :text("未来头冠")').waitFor()
+    await visit('best')
+    await at('.best-page [data-class="1482"]').click()
+    await at('[data-profile="mage/fire"]').click()
+    await at('.best-page :text("未来头冠")').waitFor()
+    // Its outfit has no figure in this version. The drawing of the class stands in for it.
+    await at('.fit-model[data-status=failed] img.best-figure').waitFor()
+    await shot('guide-data-unknown')
+    await visit('talents')
+    await at('.plan-grid').waitFor()
+    await page.waitForTimeout(200)
+    assert.deepEqual(await calls('contentFailed'), [])
+    await close()
+  }
+  console.log('PASS guide data: offered, loaded, refused and used by the page before its own')
 
   // Settings that could not be read are named until something is set again.
   for (const lang of ['zh-CN', 'en']) {
@@ -475,11 +918,20 @@ try {
   }
   console.log('PASS damaged settings: said on the page, kept file shown on request')
 
-  // Errors of the page go to the local record. The player can open and copy it.
-  for (const lang of ['zh-CN', 'en']) {
-    const { page, at, set, calls, settings, shot, english, close } = await open({ lang })
+  // Errors of the page go to the local record. What a problem report needs is one click away, with
+  // the last of them.
+  for (const lang of ['zh-CN', 'en', 'zh-TW']) {
+    const { page, at, set, calls, settings, shot, english, close } = await open({ lang, light: lang !== 'zh-CN' })
+    const en = lang === 'en'
+    const said = { 'zh-CN': 0, en: 1, 'zh-TW': 2 }[lang]
+    const button = (...names) => at('.diagnostics button:text-is("' + names[said] + '")')
+    const copy = button('复制诊断信息', 'Copy diagnostics', '複製診斷資訊')
     await settings()
-    assert.equal(await page.locator('.error-record').count(), 0)
+    await at('.ctrl-jumps [aria-controls=about-options]').click()
+    await copy.waitFor()
+    // Without an error there is no record to open.
+    assert.equal(await page.locator('.diagnostics button').count(), en ? 2 : 3)
+    await shot('diagnostics-' + lang)
     await page.evaluate(() => {
       setTimeout(() => { throw new RangeError('Invalid time value') })
       Promise.reject('just a string')
@@ -492,24 +944,31 @@ try {
     ])
     assert.equal(problems.splice(0).length > 0, true)
     await set({ options: { lastError: '2026-12-27 18:05' } })
-    await at('.ctrl-jumps [aria-controls=about-options]').click()
-    assert.match(await at('.error-record').innerText(), /2026-12-27 18:05/)
+    await at('.diagnostics p:has-text("2026-12-27 18:05")').waitFor()
     await shot('error-record-' + lang)
-    await page.evaluate(() => (window.desk.record = '2026-12-27 18:05:35 · page\nRangeError'))
-    const [copy, copied, show] = lang === 'en' ? ['Copy', 'Copied', 'Open'] : ['复制', '已复制', '打开']
-    await at('.error-record button:text-is("' + copy + '")').click()
-    await at('.error-record button:text-is("' + copied + '")').waitFor()
-    assert.equal(await page.evaluate(() => window.copied), '2026-12-27 18:05:35 · page\nRangeError')
-    await at('.error-record button:text-is("' + show + '")').click()
+    const record = '2026-12-27 18:05:35 · page\nRangeError'
+    await page.evaluate((text) => (window.desk.record = text), record)
+    await copy.click()
+    await button('已复制', 'Copied', '已複製').waitFor()
+    const text = await page.evaluate(() => window.copied)
+    assert.match(text, /^\S+ 9\.9\.9 · Windows 11 \(10\.0\.26100\) x64 · 16 GB\n/)
+    assert.ok(text.endsWith('\n' + record + '\n'))
+    // Neither the folder nor the name of the log goes along.
+    assert.doesNotMatch(text, /_forever_|WoWCombatLog|\d{6}_\d{6}/)
+    if (en) assert.doesNotMatch(text, /\p{Script=Han}/u)
+    await button('打开错误记录', 'Open error record', '開啟錯誤紀錄').click()
     assert.deepEqual(await calls('openFile'), [['openFile', 'errors']])
-    await at('.error-record button:text-is("' + copy + '")').waitFor()
+    await button('反馈问题', 'Report a problem', '回報問題').click()
+    if (!en) await at('.diagnostics button:text-is("NGA 回帖")').click()
+    assert.deepEqual((await calls('reference')).map((x) => x[1]), ['issues:' + lang, ...(en ? [] : ['nga'])])
+    await copy.waitFor()
     await page.evaluate(() => (window.noClipboard = true))
-    await at('.error-record button').click()
+    await copy.click()
     await at('.desktop-body [role=alert]').waitFor()
-    if (lang === 'en') await english('.desktop-body')
+    if (en) await english('.desktop-body')
     await close()
   }
-  console.log('PASS error record: written for what nothing catches, opened and copied by the player')
+  console.log('PASS diagnostics: errors nothing catches go on record, copied without folders, two ways to report')
 
   // The start opens the evening that was looked at last, whatever number of files it fills. The
   // others stay closed, and each place that would look cut off leads to them.
@@ -626,6 +1085,94 @@ try {
     console.log('PASS archive: one evening at the start, the others a click away')
   }
 
+  // An evening goes on whose first log is saved, but what is saved of it is damaged. Then it is read
+  // from the folder like one that was never saved.
+  {
+    const lines = raidLog(20)
+    const logs = [
+      [first, lines],
+      [third, lines.replace(/^01\/0(\d)/gm, (_, day) => '01/0' + (+day + 4)).replaceAll('-00000000AA', '-00000000AB')],
+    ].map(([name, text]) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(text) }))
+    const older = { file: first, size: logs[0].buffer.length, changed: 1 }
+    const { page, at, set, calls, close } = await open({ info: { state: 'waiting', file: '' }, logs: [older] })
+    await at('input[type=file]').setInputFiles(logs)
+    await at('.message:has-text("已读取 2 份日志")').waitFor()
+    await at('button[title="另存个人复盘"]').click()
+    await at('dialog .credits .gold').click()
+    await at('.message:has-text("已保存到本机")').waitFor()
+    await page.evaluate((file) => new Promise((resolve, reject) => {
+      const op = indexedDB.open('ForeverLens', 1)
+      op.onsuccess = () => {
+        const tx = op.result.transaction('reports', 'readwrite')
+        tx.objectStore('reports').put(new Blob(['damaged']), ['fight', file, 1])
+        tx.oncomplete = () => resolve(op.result.close())
+        tx.onabort = reject
+      }
+    }), first)
+    await page.reload()
+    await at(`[data-log="${first}"][data-state=read]`).waitFor()
+    await set({ info: { ...ready, file: second, evening: [older, { ...older, file: second }] } })
+    await at(`[data-log="${first}"][data-state=reading]`).waitFor()
+    assert.deepEqual(await calls('readLog'), [['readLog', first]])
+    await close()
+    console.log('PASS archive: a damaged log of the evening is read from the folder')
+  }
+
+  // The assistant says how long the model has been at it, and shows what it has written so far.
+  for (const [lang, light] of [['zh-CN', false], ['en', true]]) {
+    const { page, at, shot, close } = await open({
+      lang, light, options: { follow: false }, model: { base: 'https://model.example/v1', model: 'my-model', hasKey: true, stored: true },
+    })
+    await page.clock.install()
+    await page.evaluate((data) => window.desk.set({ compressed: data }), pull(first, 1, false))
+    await at('.home-resume').click()
+    await at('.lensAi').click()
+    await at('.assistant textarea').fill(lang === 'en' ? 'Who fell first?' : '谁先倒下？')
+    const send = async () => {
+      await at('.approve-send').check()
+      await at('.assistant .gold').click()
+      await at('.elapsed').waitFor()
+    }
+    const elapsed = async (text) => {
+      await page.clock.runFor(0)
+      assert.equal(await at('.elapsed').innerText(), text)
+    }
+    await send()
+    await page.clock.runFor(83000)
+    await elapsed(lang === 'en' ? 'Waiting 01:23' : '已等待 01:23')
+    assert.equal(await page.locator('.answer').count(), 0)
+    await shot('assistant-waiting-' + lang, at('dialog'))
+    const [half, whole] = lang === 'en'
+      ? ['The tank fell first at 00:17.300. ', 'Both healers were moving at 00:16.200.']
+      : ['坦克在 00:17.300 先倒。', '两名治疗在 00:16.200 都在跑位。']
+    await page.evaluate((text) => window.desk.write(text), half)
+    await page.clock.runFor(540000)
+    await elapsed(lang === 'en' ? 'Answering 10:23' : '正在回答 10:23')
+    // A click on a time leaves the dialog and would end the answer, so the times are text until then.
+    assert.equal((await at('.answer span').innerText()).trim(), half.trim())
+    assert.equal(await page.locator('.answer button').count(), 0)
+    await shot('assistant-answering-' + lang, at('dialog'))
+    await page.evaluate((text) => window.desk.answer(text), half + whole)
+    await at('.elapsed').waitFor({ state: 'detached' })
+    assert.equal(await page.locator('.answer .stamp').count(), 2)
+    // The next one is stopped halfway. What has come of it stays, and nothing is added later.
+    await send()
+    assert.equal(await page.locator('.answer').count(), 0)
+    await page.evaluate((text) => window.desk.write(text), half)
+    await at('.assistant .gold').click()
+    await at('.assistant [role=alert]').waitFor()
+    await page.evaluate((text) => window.desk.write(text), half + whole)
+    await page.clock.runFor(300)
+    assert.equal((await at('.answer span').innerText()).trim(), half.trim())
+    assert.equal(await at('.answer .stamp').innerText(), '00:17.300')
+    // Why it ended stands in view, also below a long answer.
+    const [text, box] = await Promise.all(['.assistant [role=alert]', '.assistant'].map((s) => at(s).boundingBox()))
+    assert.ok(text.y >= box.y && text.y + text.height <= box.y + box.height + 1, JSON.stringify([text, box]))
+    await shot('assistant-stopped-' + lang, at('dialog'))
+    await close()
+  }
+  console.log('PASS the assistant shows the time that has passed and the answer as it grows')
+
   // Whoever is about to hand over a log reads where it stays.
   for (const lang of ['zh-CN', 'en'])
     for (const desktop of [false, true]) {
@@ -664,7 +1211,8 @@ try {
       }).observe(document.body, { subtree: true, childList: true, attributes: true })
     })
     await at('input[type=file]').setInputFiles({ name: first, mimeType: 'text/plain', buffer })
-    await page.waitForFunction(() => window.parts.some(([part]) => part > 25))
+    // A busy computer takes its time for these 35 MB.
+    await page.waitForFunction(() => window.parts.some(([part]) => part > 25), null, { timeout: 60000 })
     await shot('import-reading-' + lang)
     await page.evaluate(() => window.goOn())
     await at('.message').waitFor()

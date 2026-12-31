@@ -25,7 +25,7 @@
   margin-bottom: var(--space-10);
 }
 .journal h1 {
-  font: 720 26px/1.4 var(--heading);
+  font: var(--heavy) 26px/1.4 var(--heading);
 }
 .journal-top p {
   font-size: 13px;
@@ -150,10 +150,6 @@
 .journal-history button:hover {
   background: var(--wash);
 }
-.journal :is(.journal-zone, .journal-pick, .journal-history button)[aria-pressed='true'] {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
 .journal-cover {
   display: flex;
   align-items: center;
@@ -174,7 +170,7 @@
     linear-gradient(270deg, #07131fe3, #07131fb3 132px, #07131f0a max(23%, 217px));
 }
 .journal-cover h2 {
-  font: 700 clamp(21px, 2vw, 30px) / 1.2 var(--heading);
+  font: var(--heavy) clamp(21px, 2vw, 30px) / 1.2 var(--heading);
 }
 .journal-cover p,
 .journal-clears span {
@@ -272,7 +268,7 @@
   min-width: 0;
 }
 .journal-id h2 {
-  font: 700 21px/1.35 var(--heading);
+  font: var(--heavy) 21px/1.35 var(--heading);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -340,7 +336,7 @@
   margin: var(--space-8);
 }
 .journal-info h3 {
-  font-weight: 600;
+  font-weight: var(--strong);
   font-size: 15px;
   margin: var(--space-9) 0 var(--space-4);
 }
@@ -352,35 +348,10 @@
 }
 .journal-tabs {
   display: flex;
-  gap: var(--space-4);
-  border-bottom: 1px solid var(--line);
   margin-top: var(--space-7);
 }
-.journal-tabs button {
-  padding: 0 var(--space-6);
-  min-height: 39px;
-  border-bottom: 2px solid transparent;
-  color: var(--secondary);
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  font-weight: 550;
-}
-.journal-tabs button:hover {
-  background: var(--wash);
-}
-.journal-tabs button[aria-selected='true'] {
-  color: var(--accent);
-  border-bottom-color: currentColor;
-}
 .journal-tabs button small {
-  color: inherit;
-  padding: 1px 6px;
-  border-radius: var(--radius-xs);
-  background: var(--surface);
-  font-size: 12px;
-  font-weight: 600;
-}
-.journal-tabs button[aria-selected='true'] small {
-  background: var(--accent-soft);
+  color: var(--muted);
 }
 @container (min-width: 500px) {
   .journal-id {
@@ -389,23 +360,7 @@
   .journal-tabs {
     grid-area: 1 / 2;
     align-self: center;
-    gap: var(--space-1);
     margin-top: 0;
-    padding: var(--space-1);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    background: var(--ground);
-  }
-  .journal-tabs button {
-    min-height: 34px;
-    padding-inline: var(--space-5);
-    border: 0;
-    border-radius: var(--radius-sm);
-    font-size: 13px;
-  }
-  .journal-tabs button[aria-selected='true'] {
-    background: var(--panel);
-    box-shadow: 0 1px 3px #0002;
   }
 }
 .journal-pane:focus-visible,
@@ -440,7 +395,7 @@
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-sm);
   color: var(--accent);
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .loot-count button:hover {
   background: var(--accent-soft);
@@ -470,6 +425,23 @@
 .loot-trigger[aria-expanded='true'] {
   background: var(--wash);
 }
+.loot-trigger > .lo-icon,
+.loot-crown {
+  grid-area: 1 / 1;
+}
+/* On the corner of the icon, for what the player's own gear list waits for. */
+.loot-crown {
+  z-index: 1;
+  place-self: start end;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin: -4px -4px 0 0;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  color: var(--gold);
+  background: var(--panel);
+}
 .loot-trigger[aria-expanded='true'] .loot-item b {
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -491,7 +463,7 @@
   margin: var(--space-6) 0 var(--space-2);
   color: var(--secondary);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .loot-kind h3 + h4 {
   margin-top: 0;
@@ -507,7 +479,7 @@
   min-height: 34px;
   border-radius: var(--radius-sm);
   color: var(--secondary);
-  font-weight: 550;
+  font-weight: var(--strong);
   font-size: 13px;
 }
 .loot-related summary:hover {
@@ -538,11 +510,11 @@
 }
 .loot-shared {
   color: var(--gold);
-  font-weight: 550;
+  font-weight: var(--strong);
 }
 .loot-source {
   color: var(--secondary);
-  font-weight: 550;
+  font-weight: var(--strong);
 }
 .loot-estimate {
   margin: 0 0 0.65rem;
@@ -555,7 +527,7 @@
 }
 .loot-rate {
   font-size: 15px;
-  font-weight: 650;
+  font-weight: var(--strong);
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
@@ -598,7 +570,7 @@
 }
 .loot-tip-head b {
   display: block;
-  font: 650 16px/1.35 var(--heading);
+  font: var(--strong) 16px/1.35 var(--heading);
 }
 .loot-tooltip .loot-meta {
   margin-top: var(--space-4);
@@ -626,7 +598,7 @@
   margin-top: var(--space-4);
 }
 .loot-tip-lines [data-tone='header'] {
-  font-weight: 650;
+  font-weight: var(--strong);
 }
 .loot-tip-lines [data-tone='muted'] {
   color: var(--muted);
@@ -714,7 +686,7 @@
 .journal-history button > span:nth-child(2) {
   padding: 2px 8px;
   border-radius: var(--radius-xs);
-  font-weight: 600;
+  font-weight: var(--strong);
   font-size: 12px;
 }
 .journal-history time {
@@ -877,13 +849,9 @@
 .journal .journal-boss.untried small {
   color: var(--muted);
 }
-.journal-boss.untried img {
+.journal-boss.untried:not([aria-pressed='true']) img {
   border-color: var(--line);
   opacity: 0.7;
-}
-.journal-boss.untried[aria-pressed='true'] img {
-  filter: none;
-  opacity: 1;
 }
 .journal .journal-zone:focus-visible,
 .journal .journal-pick:focus-visible {
@@ -905,15 +873,11 @@
   }
 }
 .loot-groups {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
   margin-bottom: var(--space-4);
 }
-.loot-groups button,
 .loot-native > button {
   font-size: 12px;
-  font-weight: 550;
+  font-weight: var(--strong);
   padding: 6px 10px;
   min-height: 30px;
   color: var(--secondary);
@@ -922,14 +886,10 @@
 }
 .loot-groups button span {
   font-variant-numeric: tabular-nums;
-  margin-left: 3px;
 }
-.loot-groups button[aria-pressed="true"],
-.loot-groups button:hover,
 .loot-native > button:hover {
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--hair));
-  background: var(--accent-soft);
+  color: var(--text);
+  background: var(--surface);
 }
 .loot-native {
   font-size: 13px;
@@ -1015,17 +975,16 @@ dialog.foe-dialog {
   color: var(--text);
   border: 1px solid var(--edge);
 }
-.foe-dialog header, .foe-dialog footer, .foe-dialog .foe-pair, .foe-dialog footer > div {
+.foe-dialog header, .foe-dialog footer, .foe-dialog footer > div {
   display: flex;
   gap: 6px;
   align-items: center;
 }
 .foe-dialog header, .foe-dialog footer { flex-wrap: wrap; padding: 12px 16px; }
 .foe-dialog header > div:first-child { display: grid; gap: 3px; margin-right: auto; }
-.foe-dialog header strong { font: 700 18px/1.25 var(--heading); }
+.foe-dialog header strong { font: var(--heavy) 18px/1.25 var(--heading); }
 .foe-dialog small { font-size: 12px; color: var(--muted); }
-.foe-dialog button { min-width: 34px; min-height: 34px; padding: 7px; justify-content: center; }
-.foe-dialog button[aria-pressed='true'] { color: var(--accent); border-color: var(--accent); }
+.foe-dialog button:not(.foe-pair > button) { min-width: 34px; min-height: 34px; padding: 7px; justify-content: center; }
 .foe-dialog button svg { width: 18px; height: 18px; }
 .foe-dialog footer { justify-content: space-evenly; }
 .foe-stage {

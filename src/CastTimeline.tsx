@@ -51,6 +51,7 @@ import {
   ReplayButton,
   sayCast,
   seconds,
+  selfDamage,
   Spell,
   SpellLabel,
   Stamp,
@@ -76,8 +77,10 @@ import { csvName, downloadCsv } from './csv.ts'
 import { HealingCheck, type GapPick } from './HealingCheck.tsx'
 import type { GapRule } from './healingGaps.ts'
 import { KeepNames, useKeepNames } from './KeepNames.tsx'
+import { recorderNote } from './Person.tsx'
 import { language } from './locale.ts'
 import type { Actor, Fight, LogEvent } from './model.ts'
+import { firstLoss } from './reviewRules.ts'
 import { stepTo } from './stepTo.ts'
 import type { Seek } from './watch.ts'
 
@@ -145,7 +148,7 @@ export function CastTimelinePanel({
           <ArrowLeft />
         </button>
       )}
-      <div className="ct-modes" role="group" aria-label={en ? 'View' : '查看方式'}>
+      <div className="ct-modes fl-switch" role="group" aria-label={en ? 'View' : '查看方式'}>
         <button type="button" aria-pressed={mode === 'casts'} onClick={() => show('casts')}>
           {en ? 'Player / boss casts' : '个人 / 首领施法'}
         </button>
@@ -271,7 +274,7 @@ function Timeline({
     const whole = castFigures(f, line, 0, f.duration)
     return whole.heal + whole.shield > whole.damage
   }, [line])
-  const death = r.deaths[0]?.t ?? 0
+  const death = useMemo(() => firstLoss(f, r)?.t ?? 0, [f, r])
   const stretch = useStretch(f.duration, () => {
     const was = part.current
     return was?.f === f ? [was.from, was.to] : around(death, f.duration)
@@ -381,7 +384,7 @@ function Timeline({
                   {subjects[kind].map((s) => (
                     <option key={s.key} value={s.key}>
                       {s.name}
-                      {s.member ? ' · ' + className(s.member) : ''}
+                      {s.member ? ' · ' + className(s.member) + recorderNote(r, s.key) : ''}
                     </option>
                   ))}
                 </optgroup>
@@ -661,8 +664,8 @@ function Readout({
                 ? en ? 'Effective mana' : '有效回蓝'
                 : s.mends
                   ? en ? 'Effective' : '有效'
-                  : s.dst === s.src
-                    ? en ? 'Self-damage' : '自伤'
+                  : s.self
+                    ? selfDamage(en)
                     : en ? 'Damage' : '伤害'
             }
             tone={mana ? 'power' : undefined}
@@ -680,6 +683,7 @@ function Readout({
             {fmt(s.excess)}
           </Fact>
         )}
+        {!!s.hurt && <Fact name={selfDamage(en)}>{fmt(s.hurt)}</Fact>}
         {s.kills && (
           <Fact name={en ? 'Killed' : '致死'} tone="red">
             <span data-raw="name">{s.kills.map(r.name).join(en ? ', ' : '、')}</span>

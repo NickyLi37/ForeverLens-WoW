@@ -1,11 +1,13 @@
 import { EnemyPortrait } from './EnemyPortrait.tsx'
 import { useModules } from './Modules.tsx'
-import { useNavStrip } from './NavStrip.tsx'
+import { Strip } from './NavStrip.tsx'
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Check, ChevronDown, ChevronRight, Ellipsis, X } from 'lucide-react'
 import { resultName } from './analysis.ts'
+import { isReset } from './counted.ts'
 import {
   encounterIcon,
+  isRaid,
   raidName,
   zoneFocus,
   zoneIcon,
@@ -76,19 +78,20 @@ function BossItem({ row, f, pick }: { row: BossRow; f: Fight; pick: Props['pick'
   const Mark = state === 'untried' ? undefined : marks[state]
   // At this size the painted icon shows who it is. A model would not.
   const icon = boss && encounterIcon(boss.encounter)
+  // As the daily summary counts them, so without a pull that was reset at once.
+  const count = pulls.filter((p) => !isReset(p)).length
   const title = [
     t(bossName(row, en)),
     boss?.encounter === 3488 && (en ? 'Hidden boss' : '隐藏首领'),
-    status(row, en),
-    pulls.length > 0 &&
-      (en ? pulls.length + (pulls.length === 1 ? ' pull' : ' pulls') : '开怪 ' + pulls.length + ' 次'),
+    pulls.length > count && !count ? t('疑似重置') : status(row, en),
+    count > 0 && (en ? count + (count === 1 ? ' pull' : ' pulls') : '开怪 ' + count + ' 次'),
   ]
     .filter(Boolean)
     .join(' · ')
   return (
     <button
       aria-current={active ? 'true' : undefined}
-      className={'boss-pick state-' + state}
+      className={'boss-pick fl-pick state-' + state}
       data-encounter={boss?.encounter || suggested?.encounter}
       title={title}
       aria-label={title}
@@ -164,7 +167,6 @@ export function BossStrip({ f, all, pick, journal }: Props) {
   const name = raidName(f)
   const { wins, rows, other } = zones.find((z) => z.zone === name)!
   const [show, open] = useState(false)
-  const strip = useNavStrip<HTMLDivElement>(f.id + en)
   const trigger = useRef<HTMLButtonElement>(null)
   const popover = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -261,12 +263,15 @@ export function BossStrip({ f, all, pick, journal }: Props) {
               onClick={close}
             />
             <div className="raid-options" id="instance-list" ref={popover} tabIndex={-1}>
-              {[true, false].map((isRaid) => {
-                const items = zones.filter((z) => z.raid === isRaid)
+              {[true, false].map((raids) => {
+                // A raid that is not in the catalogue is still a raid.
+                const items = zones.filter(
+                  (z) => (z.raid || (!!z.chosen && isRaid(z.chosen))) === raids,
+                )
                 return items.length ? (
-                  <section key={String(isRaid)}>
+                  <section key={String(raids)}>
                     <h3>
-                      {isRaid
+                      {raids
                         ? en
                           ? 'Raids'
                           : '团队副本'
@@ -293,8 +298,8 @@ export function BossStrip({ f, all, pick, journal }: Props) {
           </>
         )}
       </div>
-      <div
-        {...strip}
+      <Strip
+        active={f.id + en}
         className="boss-scroll"
         role="group"
         aria-label={en ? 'Bosses of this instance' : '本副本的首领'}
@@ -302,7 +307,7 @@ export function BossStrip({ f, all, pick, journal }: Props) {
         {bosses.map((row) => (
           <BossItem key={key(row)} row={row} f={f} pick={pick} />
         ))}
-      </div>
+      </Strip>
     </div>
   )
 }

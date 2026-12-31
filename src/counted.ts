@@ -1,4 +1,5 @@
-import { recordOf, suspectedReset } from './attempts.ts'
+import { resultName, suspectedReset } from './analysis.ts'
+import { recordOf } from './attempts.ts'
 import type { Fight } from './model.ts'
 
 // A pull that was reset at once stays out of the daily summary until somebody counts it. The
@@ -36,6 +37,13 @@ export function forgetChoices() {
 /** What was chosen here goes before what a saved report brought along. */
 export const isCounted = (f: Fight, choices: Choices) =>
   choices.get(resetKey(f)) ?? !!f.counted
+
+/** A pull that was reset at once and that nobody counted. It has no number and no place in a total. */
+export const isReset = (f: Fight, choices: Choices = readChoices()) =>
+  suspectedReset(f) && !isCounted(f, choices)
+/** What a list of fights calls this one. */
+export const outcomeName = (f: Fight, choices?: Choices) =>
+  isReset(f, choices) ? '疑似重置' : resultName(f)
 
 /** The choices once this pull has changed sides. Only what differs from the report is kept. */
 export function changeSides(f: Fight, choices: Choices): Choices {

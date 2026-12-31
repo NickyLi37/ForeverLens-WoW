@@ -10,7 +10,7 @@ Publish dark screenshots only. Use synthetic data for all README, release and pl
 
 ## 1. Prepare the source tree
 
-1. The desktop version comes from `package.json` and its lockfile. In `package.json`, `addonVersion` tracks the addon TOCs and `Core.lua` independently. Check both numbers in release notes and download links. When `addonVersion` changes, put the desktop version into `X-ForeverLens-Desktop` in the TOC: an older desktop app reads it from the installed addon and shows that a newer one exists. Leave that line alone in a desktop patch, because the app reports a changed file under the same addon version. Regenerate shared catalog files if needed (see [Contributing](../CONTRIBUTING.md)).
+1. The desktop version comes from `package.json` and its lockfile. In `package.json`, `addonVersion` tracks the addon TOCs and the version written in `Core.lua`, `Journal.lua` and `Best.lua` independently. Check both numbers in release notes and download links. When `addonVersion` changes, put the desktop version into `X-ForeverLens-Desktop` in the TOC: an older desktop app reads it from the installed addon and shows that a newer one exists. Leave that line alone in a desktop patch, because the app reports a changed file under the same addon version. Regenerate shared catalog files if needed (see [Contributing](../CONTRIBUTING.md)). After the last change to a version or a table run `npm run content`, which gives the [guide data](#guide-data) their number.
 2. Audit the staged diff, filenames, screenshots, licenses, and asset provenance with `git status --short`, `git diff --cached --check`, and `npm run preflight`, before a tag with `-- --release`. Preflight validates the staged allowlist, PNG metadata/dimensions, local markdown links, and common private-data patterns—treat it as a safety net, not a substitute for manual review.
 3. Build from a clean checkout with `art/manifest.json`, `art/checksums.json`, `art/raid-faces.tga`, map indices, and tracked game assets intact. Set `$env:FOREVERLENS_PROFILE = 'full'` for the entire build (no game installation is needed; never zip a dirty working tree).
 4. Run the full [test sequence](../TESTING.md), including Lua 5.1 & 5.4 addon tests, [supported languages](LOCALIZATION.md), both themes, packaged smoke/workflow tests, and payload verification. Review `npm audit` output, and re-run affected checks if anything changes.
@@ -45,7 +45,7 @@ git.exe write-tree
 | `ForeverLens-Offline-<version>.zip` | Standalone HTML build with built-in demo, manual log import, and license notices. |
 | `ForeverLens-Source-<version>.zip` | Git archive of the verified tree, including reviewed imagery, build instructions, and notices. |
 | `ForeverLens-Submission-<version>.zip` | Optional author materials including the addon ZIP. Extract first and open `Start.html`. Keep the complete kit with the author. |
-| `BUILD-INFO.json`, `SHA256SUMS` | Git tree ID, art profile, versions, lockfile digest, and SHA-256 hashes (consistency check only; installer is unsigned). |
+| `BUILD-INFO.json`, `SHA256SUMS` | Git tree ID, art profile, versions, lockfile digest, and SHA-256 hashes (consistency check only). `installerSigned` says whether the installer has a [code signature](SIGNING.md). So far it has none. |
 
 To include the author materials, run `npm.cmd run release:full -- --submission` in place of `release:full` above in a fresh checkout. It runs the Lua suites against the extracted ZIP, renders 30 labeled previews with a local browser, verifies the offline kit and records the addon digest. Run the [complete locale and layout checks](../TESTING.md) in a separate build before release. See [platform steps and remaining manual checks](SUBMISSION.md). No command here submits a listing.
 
@@ -76,13 +76,14 @@ Get-Content -LiteralPath SHA256SUMS | ForEach-Object {
 
 ### Windows update signing
 
-Users install the first updater-capable version manually. Publish a stable desktop release under `v<version>` and mark it latest only with both the correct installer and its signed manifest attached. Keep prereleases and addon-only releases out of the latest desktop feed. The app checks [the latest manifest](https://github.com/NickyLi37/ForeverLens-WoW/releases/latest/download/ForeverLens-windows-x64.json) and downloads the matching version's complete installer. The game addon, HTML viewer and macOS builds do not use this feed.
+Users install the first updater-capable version manually. Publish a stable desktop release under `v<version>` and mark it latest only with both the correct installer and its signed manifest attached. Keep prereleases and addon-only releases out of the latest desktop feed. The app checks [the latest manifest](https://github.com/NickyLi37/ForeverLens-WoW/releases/latest/download/ForeverLens-windows-x64.json) and downloads the matching version's complete installer. A download has no total time limit, only 45 seconds without data. What has arrived stays in the profile and continues with a range request. The app starts again when the server sends another file or cannot continue, and checks size and SHA-256 at the end in every case. The game addon, HTML viewer and macOS builds do not use this feed.
 
 1. On the release machine check out the reviewed tag, download its CI artifact into a separate folder such as `release/kit`, verify the checksums and installer provenance as described below and inspect the installer. The CI job has no update key.
-2. Run `npm.cmd run update:sign -- release/kit`. This checks the tag, Git tree, versions, platform, expected files and their SHA-256 hashes. It writes a new sibling folder, `release/kit-github`, leaving the original artifact intact. The Ed25519 signature covers product, platform, version, byte count and installer SHA-256. A locally signed manifest and the updated public checksum list are outside the tag build attestation. The Windows installer still lacks Authenticode signing.
+2. Run `npm.cmd run update:sign -- release/kit`. This checks the tag, Git tree, versions, platform, expected files and their SHA-256 hashes. It writes a new sibling folder, `release/kit-github`, leaving the original artifact intact. The Ed25519 signature covers product, platform, version, byte count and installer SHA-256. A locally signed manifest and the updated public checksum list are outside the tag build attestation. The Windows installer has no Authenticode signature yet. [SIGNING.md](SIGNING.md) compares the ways to one.
 3. Run `npm.cmd run update:verify -- release/kit-github` for an offline check. Attach the **contents** of that directory to the matching GitHub release before publishing. The full release has seven files. For a desktop patch append `--desktop-only` to the signing and verification commands. The five-file upload omits the addon and offline ZIPs. Check that the addon matches the previous distribution first.
 4. After publishing, run `npm.cmd run update:verify -- release/kit-github --latest`. This downloads the public manifest and streams the installer through a hash check, without executing it. It verifies both against the staged files. A playtest ahead of a release without a manifest can display the older tag. A tag alone never authorizes a download.
-5. Check the update from a previous installed build under a disposable account. Confirm that a manual mode restart stays offline, a failed download leaves the old version usable, and explicit installation keeps the chosen install directory, logs, saved reports, preferences and game addon. The Windows CI installation test uses a one-time test key, local streams and the real installer. It starts its own test profile in place of automatic relaunch.
+5. Wherever else you offer the installer, for example on a Chinese net disk, put `ForeverLens-windows-x64.json` beside it. **Pick a downloaded installer** needs that list when GitHub cannot be reached. The file itself stays as it is, because one changed byte fails the check.
+6. Check the update from a previous installed build under a disposable account. Confirm that a manual mode restart stays offline, a failed download leaves the old version usable, and explicit installation keeps the chosen install directory, logs, saved reports, preferences and game addon. The Windows CI installation test uses a one-time test key, local streams and the real installer. It starts its own test profile in place of automatic relaunch.
 
 The private key lives outside the app and repository at `%LOCALAPPDATA%\ForeverLens-Release\windows-x64.dpapi`. Windows DPAPI protects it under the release account. Keep that account secure. Other processes running as the same user may be able to use the key. Compare `npm.cmd run update:sign -- --public-key` with the key in `desktop/update-manifest.cjs`. For a new independent distribution only, create a key with `--init` and pin its printed public key before shipping the first installer. Replacing a lost key requires a new manual install for existing users.
 
@@ -92,6 +93,43 @@ Before shipping, use PowerShell 7 to make an encrypted backup on a private offli
 Read-Host -MaskInput "Backup passphrase" | node.exe scripts/update-sign.mjs --backup "X:\Private\ForeverLens-update.pem"
 Read-Host -MaskInput "Backup passphrase" | node.exe scripts/update-sign.mjs --restore "X:\Private\ForeverLens-update.pem"
 ```
+
+### Guide data
+
+Guides, notes on trash and hotfixes, drops, drop chances, BiS lists, builds, talents and the item tables behind them can be published without a new program. One signed file carries them for both ends: the tables of the desktop app, and the generated Lua data of `ForeverLens_Journal` and `ForeverLens_BiS`. The guides bring their translations along. Consumables, abilities, the words of the interface and pictures belong to the program.
+
+**The file.** `ForeverLens-Guides-<number>.flpack`, about 1.5 MB. Its first line is a signed JSON header, the rest is one Brotli stream. `ForeverLens-Guides.json` is that first line on its own.
+
+| Header | Meaning |
+| --- | --- |
+| `product`, `kind`, `format` | `ForeverLens`, `guides` and the layout of the file. The signature covers `kind`, so an installer list never counts as guide data. |
+| `number`, `date` | `src/content.json` holds both. The number grows with every pack and decides which data are newer. Players see the date. |
+| `program` | The oldest desktop version that the data fit. |
+| `size`, `unpacked`, `sha256` | Bytes of the Brotli stream before and after unpacking, and its digest. |
+| `signature` | Ed25519, with the key of the [update list](#windows-update-signing). |
+
+**What the app checks.** Signature, `program`, number, size and digest, then the unpacked size, the exact list of names, the shape of every table ([`content-shape.cjs`](../desktop/content-shape.cjs)) and the Lua files ([`lua-data.cjs`](../desktop/lua-data.cjs)). Those may hold only literals, tables and calls of the helper functions that the installed program's own copy has word for word. Every gear list, build, source and drop that the page asks for has to be there. The app checks when it stores a pack, and again at every start. It runs nothing from a pack.
+
+New data may name bosses, instances, items and spells that the installed version does not know. A new item or spell shows a plain icon, a new boss waits for the next version. A gear list with another visible piece has no 3D figure until then, because pictures and models come with the program.
+
+| Case | What happens |
+| --- | --- |
+| Damaged, changed, incomplete, or a table without the expected shape | Not used. The built-in data stay. |
+| Number not above the data in use | Refused, so an old pack cannot be played back. An app update with the same or newer data removes the stored pack. |
+| Made for a newer program | Refused, and the app names the version it needs. |
+| The app stops while it writes | The pack becomes valid by renaming a complete file. Before that the old data stay. |
+| The page fails with the new data before it has started, in the 15 seconds after that, or twice in a row | It opens again with the built-in data and says so. The file stays for a second try at the next start. If that fails too, the number is given up and only comes back when the player looks for updates or picks the file. While something is not saved, the page goes on without opening again. |
+
+**How it reaches the player.** The app looks for new data together with a new version, by hand unless the player has chosen otherwise, or takes a file that the player picks. New data count from the next start, or at once with a click. Then the settings offer to update the addon in the game folder. That replaces the two folders with the data together and keeps the old ones in `Interface`, like every addon update. If one step fails, both old folders come back. `ForeverLens` itself stays as it is. **Use built-in data** goes back to the data of the program, and the addon can follow in the same way. An automatic check leaves the number alone that was given back. The offline HTML file always uses its own data.
+
+**How to publish.**
+
+1. Change the tables, then run `npm run content`. It writes the addon data again. If a table or anything in the addon data has changed, a translation for example, it raises number and date in `src/content.json`. If the shapes or helper functions have changed, only the version in `package.json` can use the data, and `program` names it. The command stops while that version is already released, because the installed program would refuse the data. Then it builds the pack and opens it with the app's own checks. Run the tests and commit. A new table or field has to be named in `content-shape.cjs` first.
+2. On the release machine check out the reviewed commit and run `npm.cmd run content:sign`. The new folder `release/ForeverLens-Guides-<number>` holds the pack and the list. `npm run content:verify -- <folder>` checks both again on any computer with a checkout of the project.
+3. Attach both files to the **prerelease** with the tag `guides`. It must never be the latest release, because the app looks there for the program. Add the pack first and replace the list last. Until that release exists, the app finds no newer data.
+4. The pack alone is enough for a net disk or a forum. Players take it with **Pick a data file**.
+
+A release of the program contains the data of its commit. `npm run preflight -- --release` fails if the tables, the addon data or the code around them have changed since the last `npm run content`.
 
 ### Build and provenance on GitHub
 
@@ -113,6 +151,16 @@ With the same Node version from nodejs.org, `dist/ForeverLens.html` is the same 
 1. 将对应标签的构建产物解压到 `release/kit`，运行 `npm.cmd run update:sign -- release/kit`。原始目录保持不变，新建的 `release/kit-github` 里已有签名清单和更新后的校验表。
 2. 运行 `npm.cmd run update:verify -- release/kit-github` 做离线校验。把该目录里的文件逐个作为附件上传到对应版本的 GitHub Release。完整发布有 7 个文件。只更新桌面端时，确认插件与上版一致，在签名和校验命令末尾都加 `--desktop-only`，上传 5 个文件。
 3. 只有带同版安装包和 `ForeverLens-windows-x64.json` 的正式版才标为 Latest。发布后运行 `npm.cmd run update:verify -- release/kit-github --latest` 校验实际下载地址和内容。这个命令不会运行安装包。再用独立测试账号从旧版走一遍重启安装。
+4. 安装包另外放到国内网盘时，把 `ForeverLens-windows-x64.json` 放在同一个文件夹里。连不上 GitHub 的人点「选择已下载的安装包」，程序就用旁边这份清单核对。
+
+**攻略数据单独更新**　攻略、热修说明、掉落、掉率、BiS、天赋和相关物品资料可以不发新版程序，单独发布。一个签名文件同时带着桌面端的数据和插件两个模块的数据，两边内容一致。
+
+1. 改完资料或译文后运行 `npm run content`。它会重新生成插件数据，有变化就提高 `src/content.json` 里的编号和日期，再用程序自己的检查打开一遍。数据格式或辅助函数也变了时，旧版程序用不了这份数据，要先提高 `package.json` 里的版本号，不然命令会停下。跑完测试后提交。
+2. 在发布机检出审核过的提交，运行 `npm.cmd run content:sign`。新文件夹 `release/ForeverLens-Guides-<编号>` 里有数据文件和清单。
+3. 把两个文件上传到标签为 `guides` 的**预发布版**，先传数据文件，最后替换清单。它不能标为 Latest，否则程序会找不到自己的更新。
+4. 网盘和论坛只放 `.flpack` 一个文件就够，玩家点「选择数据文件」导入。
+
+文件损坏、被改动、比正在用的旧，或者需要更新版本的程序时，都不会启用，程序继续用自带数据。启用后页面打不开或接连出错时，程序先改用自带数据并说明，下次启动再试一次；还是出错就停用这一份，玩家手动检查更新或重新选择文件后才再启用。有内容没保存时不会自动重开页面。插件里的数据要玩家点「更新插件」才会换，两个文件夹一起换，中途出错就一起恢复。玩家随时可以点「改回自带数据」，插件那边点「换成桌面端的数据」跟着换回去。换回去的那一份不会自动再下载。
 
 项目首页、更新记录、GitHub 版本标题和发布正文都以英文为先，中文放在英文之后或单独链接。README 和分发材料只使用深色主题的示例截图，回归测试仍覆盖深浅两套主题。
 

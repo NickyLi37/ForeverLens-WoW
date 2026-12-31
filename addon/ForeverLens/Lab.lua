@@ -1,13 +1,48 @@
--- /fl lab: a bench for checks that only the live client can answer: which
--- font files it draws with and how large, names in other alphabets, borders,
--- bar textures, and which calls it has. One screenshot holds all of it.
+-- /fl lab: what only the live client can answer. The first page has the open questions of every
+-- module, one row each, so that one screenshot after an evening of raiding settles them all.
+-- Rows come from F.lab.add in Core.lua. The second page is a bench for what the client draws:
+-- font files and their sizes, names in other alphabets, borders, bars, and which calls it has.
 local _, F = ...
 if not F.active then return end
 local K, ui = F.kit, F.ui
--- A bench for the person testing a build, not a feature: Chinese or English only.
-local function L(zh, en) return F.locale == "zhCN" and zh or en end
-local page = {title=L("测试页", "Bench"), subtitle=function() return "v" .. F.version .. "  ·  " .. F.locale end}
+-- For the person testing a build, not a feature: Chinese or English only.
+local L = F.lab.L
+-- What the rows remember began with the last loading of the addon.
+local since = date and date("%H:%M") or nil
+local page = {title=L("实机验证", "Client checks"), headWidth=300, subtitle=function()
+    return "v" .. F.version .. "  ·  " .. F.locale .. (since and "  ·  " .. L(since .. " 起", "since " .. since) or "")
+end}
 F.pages.lab = page
+
+-- Whether an addon may read the auras of others between two fights, and whether it knows a flask or
+-- food among them. The numbers are those of src/consumables.json. Only counts are shown.
+local supplies = {}
+for id in ("17626 17627 17628 17629 1293740 1293741 1293742 1293743"):gmatch("%d+") do supplies[tonumber(id)] = 1 end
+for id in ("15852 18124 18140 19705 19706 19708 19709 19710 19711 24799 24870 25660 25941 26030 1225778 1225779 1225780 1225782 " ..
+    "1248406 1248420 1248421 1248422 1249519 1249520 1249523 1249926 1249927 1319310"):gmatch("%d+") do supplies[tonumber(id)] = 2 end
+F.lab.add(140, L("队友身上的增益", "Buffs of others"), function()
+    local count = F.call(IsInRaid) and F.number(F.call(GetNumGroupMembers))
+    if not count then return L("不在团队里", "not in a raid group"), "muted" end
+    if F.locked() then return L("战斗中不读", "not read in a fight"), "muted" end
+    local get = C_UnitAuras and (C_UnitAuras.GetBuffDataByIndex or C_UnitAuras.GetAuraDataByIndex)
+    local others, read, hidden, with = 0, 0, 0, {0, 0}
+    for i = 1, math.min(count, 40) do
+        if F.call(UnitIsUnit, "raid" .. i, "player") ~= true then
+            others = others+1
+            local seen, secret, has = false, false, {}
+            for n = 1, 40 do
+                local ok, aura = pcall(get, "raid" .. i, n, "HELPFUL")
+                if not ok or aura == nil then break end
+                local id = F.number(F.read(aura, "spellId"))
+                if id then seen, has[supplies[id] or 0] = true, true else secret = true end
+            end
+            if seen then read = read+1 elseif secret then hidden = hidden+1 end
+            for kind = 1, 2 do if has[kind] then with[kind] = with[kind]+1 end end
+        end
+    end
+    return string.format(L("%d 人中能读 %d 人，被隐藏 %d 人 · 合剂 %d · 食物 %d", "%d others: %d readable, %d hidden · flask %d · food %d"),
+        others, read, hidden, with[1], with[2]), read > 0 and "green" or nil
+end)
 
 local sizes = {11, 12, 14, 16, 19, 26}
 local ruler, names = "无限战纪 ForeverLens 0123456789", "Thrall 萨尔 薩爾 스랄 Тралл"
@@ -84,9 +119,32 @@ local bars = {
     {L("自带伤害统计的条", "Client's own meter"), atlas="UI-HUD-CoolDownManager-Bar"},
     {L("经典状态条", "Classic status bar"), file="Interface\\TargetingFrame\\UI-StatusBar"},
 }
-function page.create(stage)
-    local p = K.frame("Frame", stage, 0, 0, K.width, K.stage)
-    ui.lab = p
+-- The rows of the open questions, at most as many as fit a page without scrolling.
+local function answers(v)
+    local rows = F.lab.rows
+    local tall = math.min(28, K.pitch(#rows, K.stage-8))
+    for i, row in ipairs(rows) do
+        local line = v.rows[i]
+        if not line then
+            line = {name=K.elide(K.text(v, 12, 0, 190, tall, "", 12, "secondary")), value=K.elide(K.text(v, 210, 0, K.width-222, tall, "", 12)),
+                rule=K.line(v, 12, 0, K.width-24, false, "hair")}
+            v.rows[i] = line
+        end
+        local y = 4+(i-1)*tall
+        K.put(line.name, v, 12, y, 190, tall)
+        K.put(line.value, v, 210, y, K.width-222, tall)
+        K.put(line.rule, v, 12, y)
+        line.rule:SetShown(i > 1 and math.floor(rows[i-1].order/100) ~= math.floor(row.order/100))
+        line.name:SetText(row.label)
+        local ok, value, tone = pcall(row.fn)
+        -- A question that fails must not take the others with it. The error is an answer as well.
+        if not ok then value, tone = tostring(value):gsub("^.-:%d+: ", ""), "red" end
+        value = F.plain(value)
+        value = F.text(type(value) == "number" and tostring(value) or value)
+        K.say(line.value, value or "—", value and tone or value and "text" or "muted")
+    end
+end
+local function bench(p)
     K.text(p, 12, 6, 110, 16, L("字体", "Fonts"), 12, "secondary")
     for i, name in ipairs({L("字号", "Size"), L("一行", "1 line"), L("四行", "4 lines"), L("宽", "Width")}) do
         K.text(p, 134+(i-1)*46, 6, 44, 16, name, 12, "faint", "RIGHT")
@@ -163,9 +221,27 @@ function page.create(stage)
     K.line(p, 416, 428, 392)
     K.text(p, 416, 432, 392, 16, L("自己的承伤明细", "Your own damage taken"), 12, "secondary")
     p.taken = K.elide(K.text(p, 416, 449, 392, 34, "", 12, "muted", "LEFT", true))
+end
+function page.create(stage)
+    local p = K.frame("Frame", stage, 0, 0, K.width, K.stage)
+    ui.lab = p
+    p.live, p.bench = K.frame("Frame", p, 0, 0, K.width, K.stage), K.frame("Frame", p, 0, 0, K.width, K.stage)
+    p.live.rows, p.side = {}, 1
+    bench(p.bench)
+    p.sides = K.segment(p, 0, 9-K.top, 22, {L("实测", "Live answers"), L("画面", "Drawing")}, function(i)
+        p.side = i
+        F.draw()
+    end)
     return p
 end
 function page.render(p)
+    -- In the head of the window, left of the state of the log.
+    K.put(p.sides, p, ui.artRoom-p.sides.width, 9-K.top)
+    K.choose(p.sides, p.side)
+    p.live:SetShown(p.side == 1)
+    p.bench:SetShown(p.side == 2)
+    if p.side == 1 then answers(p.live); return end
+    p = p.bench
     for i, row in ipairs(p.faces) do
         local values = {face(p, i)}
         for n = 1, 4 do row.cells[n]:SetText(values[n]) end

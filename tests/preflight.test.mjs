@@ -6,6 +6,8 @@ import {
 } from 'node:fs'
 import { hostname, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { addonData } from '../scripts/addon-data.mjs'
+import { codeOf, digestOf } from '../scripts/content-pack.mjs'
 
 const script = resolve('scripts/preflight.mjs')
 const safe = '1234567+sample@users.noreply.github.com'
@@ -36,7 +38,8 @@ function repository(t, email = safe) {
   })
   const cwd = join(root, 'source')
   mkdirSync(cwd)
-  const git = (...args) => execFileSync('git', args, { cwd, env, stdio: 'pipe' }).toString().trim()
+  const git = (...args) =>
+    execFileSync('git', args, { cwd, env, stdio: 'pipe', maxBuffer: 32 * 1024 * 1024 }).toString().trim()
   git('init', '-q')
   git('config', 'user.name', 'Sample')
   if (email) git('config', 'user.email', email)
@@ -96,7 +99,7 @@ test('当前暂存的文件通得过发布检查', (t) => {
   assert.match(stdout, /PASS staged source/)
 })
 
-test('正式发布不能留下测试版的下载链接、标记和未发布条目，没打标签的测试版可以', (t) => {
+test('正式发布不能留下测试版的下载链接、标记和未发布条目，没打标签的测试版可以', async (t) => {
   if (!existsSync('.git')) return t.skip('No Git checkout')
   const repo = repository(t)
   repo.copy()
@@ -111,6 +114,17 @@ test('正式发布不能留下测试版的下载链接、标记和未发布条�
       .replace(/play-?test|测试版|unreleased|未发布/gi, 'release')
   const files = ['README.md', 'README.zh-CN.md', 'CHANGELOG.md']
   for (const file of files) repo.write(file, ready(file))
+  // The guide data of a release have their own number. It belongs to these tables, to the addon data
+  // made from them and to the code of this version.
+  const text = (name) => repo.git('show', ':' + name)
+  const lua = await addonData()
+  const right = { digest: digestOf((name) => lua.get(name) ?? text(name)), code: codeOf(Object.fromEntries(lua)) }
+  const number = (now) => repo.write('src/content.json', JSON.stringify({ ...JSON.parse(text('src/content.json')), ...now }))
+  for (const wrong of [{ digest: '0'.repeat(64) }, { code: '0'.repeat(64) }]) {
+    number({ ...right, ...wrong })
+    assert.match(repo.check('--release').stderr, /Run npm run content/)
+  }
+  number(right)
   repo.git('commit', '-q', '-m', 'Release')
   repo.git('tag', 'v' + version)
   const clean = repo.check()

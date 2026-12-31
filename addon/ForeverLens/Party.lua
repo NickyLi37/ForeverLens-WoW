@@ -137,12 +137,12 @@ local function person(b, s, t, item, tops)
     local spells = F.metric[key].rate and F.details(s, key, base) or {}
     for n, m in ipairs(b.main) do
         local e = spells[n]
-        local known = e and e.amount and base.amount > 0 and not base.conflictingSpells or false
+        local known = e and e.amount and base.amount > 0 or false
         m.icon:SetShown(known)
         m.share:SetShown(known)
         if known then
             m.icon:File(e.icon)
-            m.share:SetText(K.percent(e.amount/base.amount))
+            m.share:SetText(K.percent(e.amount/math.max(base.amount, base.spellSum or 0)))
             b.tip = b.tip .. "\n" .. F.spellLabel(s, e) .. "  " .. fmt(e.amount)
         end
     end
@@ -169,7 +169,7 @@ local function person(b, s, t, item, tops)
         end
         if cell.note then
             local open = found and found.unconfirmed
-            K.say(cell.note, open and T("待核实","Unconfirmed") or found and found.time and F.time(found.time) or "", open and "gold" or "red")
+            K.say(cell.note, open and T("待核实","Unconfirmed") or found and found.time and F.time(found.time) or "", open and "gold" or found and found.sacrifice and "muted" or "red")
         end
     end
 end

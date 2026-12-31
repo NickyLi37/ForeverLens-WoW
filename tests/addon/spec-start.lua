@@ -18,14 +18,15 @@ fire("PLAYER_LOGOUT")
 local kept=ForeverLensAccount
 assert(kept.settings.light and kept.settings.hideNames and kept.settings.loot==false and kept.settings.scale==1.15 and kept.settings.glance=="wipe")
 -- Only choices are shared. Fights, places on the screen and names stay with the character.
-for key,value in pairs(kept.settings) do assert(type(value)=="boolean" or key=="scale" or key=="glance",key) end
+for key,value in pairs(kept.settings) do assert(type(value)=="boolean" or key=="scale" or key=="glance" or key=="arrival",key) end
 for key in pairs(kept) do assert(key=="seen" or key=="settings",key) end
 local fresh=F.setup(nil,kept)
 assert(fresh.light and fresh.hideNames and fresh.loot==false and fresh.best and fresh.scale==1.15 and fresh.glance=="wipe" and #fresh.pulls==0 and not fresh.x)
 assert(not F.account.seen)
--- A character with a table of its own keeps it, and its account has met the addon.
-local old=F.setup({light=false},kept)
-assert(old.light==false and old.hideNames==false and F.account.seen)
+-- A character with a table of its own keeps it, and its account has met the addon. Only a switch that
+-- is not in it yet comes from the other one.
+local old=F.setup({light=false,hideNames=false},kept)
+assert(old.light==false and old.hideNames==false and old.loot==false and old.best and old.scale==1 and old.glance=="boss" and F.account.seen)
 F.setup(nil,F.account);assert(F.account.seen)
 F.setup(nil,"broken");assert(not F.account.seen and F.db.auto and not F.db.light)
 
@@ -263,7 +264,7 @@ assert(ApiCalls==reads and Violations==0)
 -- CASE A meter that cannot be read is gold, says why and offers another try
 local reads,list=0,C_DamageMeter.GetAvailableCombatSessions
 C_DamageMeter.GetAvailableCombatSessions=function() reads=reads+1 end
-setup();F.open("report")
+setup();F.db.foldAway=false;F.open("report")
 local v=F.sections.Start.frame
 assert(started()==[[
 (gold alert)
@@ -295,7 +296,6 @@ local u,v,s=F.ui,F.sections.Start.frame,F.current
 assert(started()==[[
 (muted help)
 这一场没有统计
-没有匹配到这一场的统计。
 > 刷新统计
 伤害统计: 已开启
 副本自动记录: 记录中
@@ -803,8 +803,15 @@ local function after(sid,result)
         c:Show();F.draw()
     end)
 end
--- The line of the fallen, the cross and the report.
-assert(after(21,0)=="? > Deaths\n? > closed\n查看战报 > Overview")
+-- The line of the fallen, the cross, the player's own fight and the report.
+assert(after(21,0)==[[
+? > Deaths
+? > closed
+? > DamageDone
+? > DamageDone
+? > DamageTaken
+? > Deaths
+查看战报 > Overview]])
 -- The cross, both rankings, five members, the four figures, the first death, the report and the loot.
 assert(after(22,1)==[[
 ? > closed
@@ -878,7 +885,7 @@ assert(tall==48 and math.abs(c.order[1].name.w-c.order[3].name.w)<.01 and c.orde
 assert(wipe(5,{"流光"})=="最先阵亡 流光 共 1 人" and words(c.box.head):find("流光",1,true)==nil)
 -- Nobody died: no line about them, and nothing below the box is left hanging.
 line=wipe(6,{})
-assert(line=="" and c.open.y<140 and words(c.box.head)=="无人阵亡")
+assert(line=="" and words(c.box.head)=="无人阵亡" and c.open.y-c.mine.lines[4][1].y<40 and c.mine.head.y-c.box.y-c.box.h<20)
 
 -- CASE Hidden names stay hidden on both cards
 setup()

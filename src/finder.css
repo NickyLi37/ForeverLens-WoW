@@ -1,8 +1,8 @@
 /* Event finder. */
 .findbar {
-  height: 65px;
+  height: 52px;
   border-bottom: 1px solid var(--line);
-  margin-bottom: var(--space-8);
+  margin-bottom: var(--space-6);
 }
 .findbar:focus-within {
   border-color: var(--accent);
@@ -46,13 +46,19 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.frow.chosen {
-  background: var(--accent-soft);
-  box-shadow: inset 3px 0 var(--accent);
-}
 button.frow:hover,
 .nearList button:hover {
-  background: light-dark(#191d2207, #ffffff07);
+  background: var(--wash);
+}
+/* The fields nobody needs every day. The button says how many of them are in use. */
+.more-conditions b {
+  color: var(--accent);
+}
+.more-conditions[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+.conditions:not([hidden]) {
+  margin-top: var(--space-6);
 }
 .eventCard {
   min-height: 250px;
@@ -78,19 +84,7 @@ button.frow:hover,
 .eventCard p:empty { display: none }
 .find-mana button {
   max-width: 100%;
-  background: var(--wash);
-  border: 1px solid var(--hair);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3) var(--space-5);
-  color: var(--accent);
-  line-height: 1.4;
   overflow-wrap: anywhere;
-}
-.find-mana button:first-of-type, .find-mana button:hover {
-  background: var(--pick);
-}
-.find-mana button:hover {
-  border-color: var(--accent);
 }
 .eventCard .panelhead {
   flex-wrap: wrap;
@@ -114,9 +108,6 @@ button.frow:hover,
   overflow: auto;
   position: relative;
   padding-bottom: var(--space-6);
-}
-.nearList .current {
-  background: light-dark(#693d0010, #efbf6e10);
 }
 .nearList time {
   font-size: 11px;

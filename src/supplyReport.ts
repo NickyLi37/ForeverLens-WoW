@@ -25,10 +25,13 @@ import {
   type UseGroup,
 } from './supplies.ts'
 
+/** In Traditional Chinese by the client, unless the spell is called otherwise than the item. Every
+ * mana potion casts 「恢复法力」. */
 export function supplyName(id: number, en: boolean) {
-  return !en && currentLocale() === 'zh-TW'
-    ? spellLabels(id)[1] || traditional(canonical(id, false))
-    : canonical(id, en)
+  const name = canonical(id, en)
+  if (en || currentLocale() !== 'zh-TW') return name
+  const [spell, taiwan] = spellLabels(id)
+  return (spell === name && taiwan) || traditional(name)
 }
 
 export const labels = {

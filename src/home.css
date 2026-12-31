@@ -1,5 +1,5 @@
 .home-find-foot kbd {
-  font: 550 11px/1.2 var(--numeric);
+  font: var(--strong) 11px/1.2 var(--numeric);
   color: var(--secondary);
   padding: var(--space-1) var(--space-2);
   background: var(--panel);
@@ -30,7 +30,7 @@
 .home-heading :is(h1, h2) {
   flex: none;
   color: var(--text);
-  font: 680 clamp(18px, 1.5vw, 24px) / 1.3 var(--heading);
+  font: var(--heavy) clamp(18px, 1.5vw, 24px) / 1.3 var(--heading);
   letter-spacing: 0.035em;
   gap: var(--space-5);
   white-space: nowrap;
@@ -172,7 +172,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  font: 600 13px/1 var(--numeric);
+  font: var(--strong) 13px/1 var(--numeric);
   color: white;
   background: #090d1bd9;
   border: 1px solid #ffffff26;
@@ -191,7 +191,7 @@
 }
 .home-title {
   display: block;
-  font: 750 clamp(25px, 2.15vw, 36px) / 1.32 var(--fl-display);
+  font: var(--heavy) clamp(25px, 2.15vw, 36px) / 1.32 var(--fl-display);
   letter-spacing: 0.04em;
   color: #fff9ef;
   text-wrap: balance;
@@ -199,11 +199,11 @@
   text-shadow: 0 1px 6px #040818b8;
 }
 :lang(en) .home-title {
-  font-weight: 600;
+  font-weight: var(--strong);
   letter-spacing: -0.02em;
 }
 .home-info {
-  font: 500 clamp(12px, 0.95vw, 15px) / 1.35 var(--numeric);
+  font: 400 clamp(12px, 0.95vw, 15px) / 1.35 var(--numeric);
   display: flex;
   gap: var(--space-5);
   align-items: center;
@@ -212,7 +212,7 @@
 }
 .home-info span {
   color: #ffdc96;
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .home-info i,
 .home-recent-name i {
@@ -297,13 +297,13 @@
 }
 .home-boss-hint strong {
   color: white;
-  font: 650 clamp(14px, 1.26vw, 20px) / 1.25 var(--heading);
+  font: var(--strong) clamp(14px, 1.26vw, 20px) / 1.25 var(--heading);
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 .home-boss-hint small {
   color: #ffdfac;
-  font: 500 clamp(12px, 0.97vw, 15px) / 1.3 var(--numeric);
+  font: 400 clamp(12px, 0.97vw, 15px) / 1.3 var(--numeric);
 }
 .home-boss-hint img {
   height: clamp(32px, 3.1vw, 48px);
@@ -338,7 +338,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
-  color: var(--secondary);
+  color: var(--accent);
   background: none;
   font-size: 13px;
   line-height: 1;
@@ -350,12 +350,12 @@
   width: 15px;
   height: 15px;
 }
-.home-link:hover,
-.home-filter[aria-pressed='true'] {
-  color: var(--gold);
+.home-link:hover {
+  color: var(--accent-hover);
 }
-.home-filter {
-  gap: var(--space-3);
+/* These open and close the list in place, so they are no links. */
+.home-link:is(.home-expand, .home-collapse) {
+  color: var(--secondary);
 }
 .home-filter span {
   color: var(--muted);
@@ -375,7 +375,7 @@
 .home-dungeon .home-title {
   margin-bottom: var(--space-3);
   margin-right: var(--space-10);
-  font: 660 clamp(16px, 1.3vw, 23px) / 1.3 var(--heading);
+  font: var(--strong) clamp(16px, 1.3vw, 23px) / 1.3 var(--heading);
   letter-spacing: 0.04em;
   color: white;
 }
@@ -428,7 +428,7 @@
   background: var(--panel);
 }
 .home-log time {
-  font: 650 14px/1.3 var(--numeric);
+  font: var(--strong) 14px/1.3 var(--numeric);
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
@@ -466,9 +466,6 @@
 .home-log:hover {
   border-color: var(--control-edge);
   background: var(--wash);
-}
-.home-log[aria-current] {
-  border-color: var(--accent);
 }
 .home-collapse {
   margin: var(--space-7) auto;
@@ -538,7 +535,7 @@
   display: block;
   color: var(--text);
   font-size: clamp(14px, 1.04vw, 17px);
-  font-weight: 650;
+  font-weight: var(--strong);
   line-height: 1.25;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -607,7 +604,7 @@
   background: var(--wash);
 }
 .home-recent-row:hover .home-chevron {
-  color: var(--gold);
+  color: var(--accent);
 }
 .home-foot {
   display: flex;
@@ -643,8 +640,8 @@
   background: var(--ground);
 }
 .home-find-field:focus-within {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 1px var(--gold);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 .app .home-find-field input:focus-visible {
   outline: none;
@@ -684,10 +681,6 @@
   display: flex;
   color: var(--text);
   text-align: left;
-}
-.home-hit[aria-selected='true'] {
-  box-shadow: 0 0 0 1px var(--gold) inset;
-  background: var(--spot);
 }
 .home-hit:hover {
   background: var(--wash);
@@ -1125,7 +1118,7 @@
   color: var(--gold);
   cursor: pointer;
   list-style: none;
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .recording-note summary::after {
   content: '';
@@ -1137,6 +1130,32 @@
   transform: rotate(45deg);
 }
 .recording-note[open] summary::after { transform: rotate(225deg) }
+.night-rest {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: var(--space-8) 0 calc(-1 * var(--space-4));
+  font-size: var(--type-13);
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+}
+.night-rest > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+  animation: spin 1.2s linear infinite;
+}
+.night-lost {
+  color: var(--gold);
+}
+.night-lost > svg {
+  color: inherit;
+  animation: none;
+}
+.night-lost > button {
+  flex: none;
+}
 .recording-note summary span { color: var(--secondary); font-weight: 400 }
 .recording-note p { margin: 2px 0 9px; line-height: 1.65 }
 
@@ -1186,7 +1205,7 @@
   flex: 1;
 }
 .current-title h1 {
-  font: 740 clamp(24px, 2.4vw, 36px) / 1.3 var(--heading);
+  font: var(--heavy) clamp(24px, 2.4vw, 36px) / 1.3 var(--heading);
   margin-block: 5px 7px;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -1230,7 +1249,7 @@
 }
 .current-reach {
   color: var(--art-gold);
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .current-actions {
   display: flex;
@@ -1244,7 +1263,7 @@
   border: 1px solid #ffffff42;
   color: #fff;
   font-size: 14px;
-  font-weight: 540;
+  font-weight: var(--strong);
   background: #15131dd9;
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
@@ -1257,7 +1276,7 @@
   background: #fff;
   border-color: transparent;
   color: #221c2d;
-  font-weight: 700;
+  font-weight: var(--heavy);
 }
 .current-actions :is(.start-action, .home-resume:not(.home-demo)):hover {
   color: #5f25b0;
@@ -1352,7 +1371,7 @@
   display: contents;
 }
 .import-report b {
-  font: 600 13px/1.6 var(--numeric);
+  font: var(--strong) 13px/1.6 var(--numeric);
   overflow-wrap: anywhere;
 }
 .import-report li span {
@@ -1389,12 +1408,7 @@
   background: var(--panel);
   border-radius: var(--radius-md);
 }
-.home-page .home-link[aria-pressed='true'] {
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-.home-page .home-link:hover { color: var(--accent); border-color: var(--control-edge) }
+.home-page .home-link:hover { border-color: var(--control-edge) }
 .home-page .home-filter + .home-expand::before { display: none }
 @media (max-width: 1190px) {
   .home-current { gap: 16px; padding: 20px }

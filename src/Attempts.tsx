@@ -1,5 +1,5 @@
 import { useForgetName } from './KeepNames.tsx'
-import { useNavStrip } from './NavStrip.tsx'
+import { Strip } from './NavStrip.tsx'
 import { useMemo, useState } from 'react'
 import {
   ArrowRight,
@@ -15,6 +15,7 @@ import { clock, dayOf, fightName, fmt, resultName } from './analysis.ts'
 import { language, t } from './locale.ts'
 import { abilityName } from './abilityNames.ts'
 import { BossHealth, type SeekAttempt } from './BossHealth.tsx'
+import { otherHealth } from './progress.ts'
 import {
   candidates,
   compareAttempts,
@@ -88,7 +89,6 @@ function Intro({ s, letter }: { s: PullSnapshot; letter: 'A' | 'B' }) {
 }
 function Stats({ first, second, seek }: Pair & { seek: SeekAttempt }) {
   const [mode, setMode] = useState('总量')
-  const statStrip = useNavStrip<HTMLDivElement>(mode)
   const perSecond = mode === '每秒'
   // Without a known boss there is nothing to say about it. A guessed one is marked.
   const known = [first, second].every((s) => s.f.actors.some((a) => a.kind === 'boss'))
@@ -100,13 +100,13 @@ function Stats({ first, second, seek }: Pair & { seek: SeekAttempt }) {
           <ChartNoAxesCombined />
           团队对照
         </h2>
-        <div {...statStrip} className="at-switch">
+        <Strip active={mode} className="at-switch fl-switch">
           {['总量', '每秒', '首领血量'].map((x) => (
             <button key={x} aria-pressed={mode === x} onClick={() => setMode(x)}>
               {x}
             </button>
           ))}
-        </div>
+        </Strip>
       </div>
       {mode === '首领血量' ? (
         <BossHealth key={second.f.id} first={first} second={second} seek={seek} />
@@ -218,7 +218,6 @@ function Mechanics({ first, second }: Pair) {
     () => (tab === 'deaths' ? [] : difference(first, second, tab)),
     [first, second, tab],
   )
-  const detailStrip = useNavStrip<HTMLDivElement>(tab)
   const targets = tab === 'targets'
   const id = (key: string) => (targets ? key.match(/^(?:boss|add):(\d+)$/)?.[1] || '' : key)
   const spell = (row: (typeof rows)[number]) => abilityName(row.name, (row.x || row.y)?.id)
@@ -231,7 +230,7 @@ function Mechanics({ first, second }: Pair) {
   return (
     <div className="at-block">
       <div className="at-subhead">
-        <div {...detailStrip} className="at-switch">
+        <Strip active={tab} className="at-switch fl-switch">
           {(Object.keys(title) as (keyof typeof title)[]).map((key) => (
             <button
               key={key}
@@ -244,7 +243,7 @@ function Mechanics({ first, second }: Pair) {
               {title[key]}
             </button>
           ))}
-        </div>
+        </Strip>
         {tab !== 'deaths' && (
           <label className="at-search">
             <Search />
@@ -342,7 +341,6 @@ export function Attempts({ f, all, against = '', hidden, pick, seek }: AttemptPr
   const { list, duplicates, skipped, reference } = useMemo(() => candidates(f, all), [f, all])
   const [choice, choose] = useState(against)
   const [common, align] = useState(true)
-  const periodStrip = useNavStrip<HTMLDivElement>(String(common))
   const b = list.find((g) => g.id === choice) || reference
   const pair = useMemo(
     () => (b && isAttempt(f) ? compareAttempts(f, b, common, hidden) : undefined),
@@ -359,6 +357,13 @@ export function Attempts({ f, all, against = '', hidden, pick, seek }: AttemptPr
     if (f.difficulty !== b.difficulty) notes.push('难度不同')
     const hotfix = hotfixBetween(f, b)
     if (hotfix) notes.push(hotfix[+language()])
+    const health = otherHealth(f, b)?.map((n) => fmt(n))
+    if (health)
+      notes.push(
+        language()
+          ? 'Boss health A ' + health[0] + ' · B ' + health[1]
+          : '首领生命上限 A ' + health[0] + ' · B ' + health[1],
+      )
     if (first.players.length !== second.players.length || shared < first.players.length)
       notes.push('两场阵容不同，重合 ' + shared + ' 人')
   }
@@ -372,14 +377,14 @@ export function Attempts({ f, all, against = '', hidden, pick, seek }: AttemptPr
         {pair && (
           <>
             <span>{list.length + 1} 场</span>
-            <div {...periodStrip} className="at-switch">
+            <Strip active={String(common)} className="at-switch fl-switch">
               <button aria-pressed={common} onClick={() => align(true)}>
                 相同时长
               </button>
               <button aria-pressed={!common} onClick={() => align(false)}>
                 各自整场
               </button>
-            </div>
+            </Strip>
             <select aria-label="选择参照战斗" value={b.id} onChange={(e) => choose(e.target.value)}>
               {list.map((g) => (
                 <option value={g.id} key={g.id}>
@@ -387,7 +392,7 @@ export function Attempts({ f, all, against = '', hidden, pick, seek }: AttemptPr
                 </option>
               ))}
             </select>
-            <button className="at-pick" onClick={() => pick(b.id)}>
+            <button className="fl-link" onClick={() => pick(b.id)}>
               打开参照场
               <ArrowRight />
             </button>

@@ -12,7 +12,7 @@
   --q5: var(--legend);
   --q6: light-dark(#7a5f14, #e6cc80);
   --lo-temp: var(--power);
-  --lo-gap: light-dark(#a04a05, #ffb454);
+  --lo-gap: light-dark(#994605, #ffb454);
   --lo-icon: 38px;
 }
 .lo {
@@ -97,13 +97,13 @@
   border-radius: var(--radius-md);
 }
 .lo-copy:hover {
-  color: var(--gold);
+  color: var(--text);
   background: var(--panel);
 }
 .lo-back,
 .lo-head summary,
 .lo-toggle {
-  color: var(--gold);
+  color: var(--accent);
   cursor: pointer;
   padding: var(--space-2) 0;
   font-size: var(--type-13);
@@ -197,21 +197,6 @@
   color: var(--secondary);
   font-size: var(--type-13);
 }
-.lo-sort button {
-  padding: var(--space-1) var(--space-4);
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  color: var(--secondary);
-}
-.lo-sort button:hover {
-  color: var(--text);
-  background: var(--wash);
-}
-.lo-sort button[aria-pressed='true'] {
-  color: var(--gold);
-  border-color: color-mix(in srgb, var(--gold) 55%, transparent);
-  background: var(--spot);
-}
 .lo-row {
   display: grid;
   grid-template-columns: minmax(112px, 1.4fr) minmax(76px, 1fr) 48px 60px;
@@ -219,16 +204,11 @@
   gap: var(--space-5);
   min-height: 46px;
   padding: var(--space-2) var(--space-5);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-xs);
   text-align: left;
-  border: 1px solid transparent;
 }
 .lo-row:hover {
   background: var(--wash);
-}
-.lo-row[aria-pressed='true'] {
-  background: var(--spot);
-  border-color: color-mix(in srgb, var(--gold) 50%, transparent);
 }
 .lo-who {
   min-width: 0;
@@ -357,8 +337,8 @@
   border: 1px solid var(--edge);
 }
 .lo-step button:hover {
-  color: var(--gold);
-  border-color: var(--gold);
+  color: var(--text);
+  border-color: var(--control-edge);
 }
 .lo-member {
   display: grid;
@@ -699,7 +679,7 @@ button.lo-slot[aria-expanded='true'] {
 }
 .lo-node[aria-expanded='true'] {
   z-index: 7;
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 button.lo-node {
@@ -749,10 +729,10 @@ button.lo-node {
   align-items: center;
   gap: var(--space-1);
   font-style: normal;
-  color: var(--gold);
+  color: var(--accent);
 }
 button.lo-strip:hover {
-  border-color: var(--gold);
+  border-color: var(--control-edge);
   background: var(--spot);
 }
 .lo-fold {

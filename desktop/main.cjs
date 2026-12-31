@@ -2,16 +2,13 @@ const { app, BrowserWindow, ipcMain, session, safeStorage, shell } = require('el
 const { pathToFileURL } = require('node:url')
 const path = require('node:path')
 const { assistant } = require('./assistant.cjs')
+const { guideData } = require('./content.cjs')
+const { note } = require('./crash.cjs')
 const { referenceURL } = require('./guide-links.cjs')
+const { siteURL } = require('./report.cjs')
 const { desktop } = require('./host.cjs')
 const { shows } = require('./page.cjs')
 const home = path.join(__dirname, '../dist/ForeverLens.html')
-const sites = {
-  wowhead: 'https://www.wowhead.com/forever',
-  wow: 'https://worldofwarcraft.blizzard.com/en-us/forever',
-  releases: 'https://github.com/NickyLi37/ForeverLens-WoW/releases',
-  issues: 'https://github.com/NickyLi37/ForeverLens-WoW/issues',
-}
 app.setName('ForeverLens')
 app.setAppUserModelId('org.foreverlens.desktop')
 let win
@@ -25,33 +22,31 @@ function main() {
     settings: ai.status,
     configure: ai.configure,
     forget: ai.clear,
-    ask: ai.query,
+    ask: (request) =>
+      ai.query(request, (text) => {
+        if (!win.isDestroyed()) win.webContents.send('answer', text)
+      }),
     cancel: ai.cancel,
     reference: async (key) => {
-      const reference = referenceURL(key)
-      if (reference) {
-        await shell.openExternal(reference)
-        return
-      }
-      if (typeof key === 'string' && /^(item|spell)=[1-9][0-9]{0,8}$/.test(key)) {
-        await shell.openExternal('https://www.wowhead.com/forever/' + key)
-        return
-      }
-      if (typeof key !== 'string' || !Object.hasOwn(sites, key)) throw Error('未知资料地址')
-      await shell.openExternal(sites[key])
+      const url = referenceURL(key, guide.tables()) ?? siteURL(key, app.getVersion())
+      if (!url) throw Error('未知资料地址')
+      await shell.openExternal(url)
     },
   }
+  const guide = guideData(app, (error) => note(error, 'guide data'))
+  guide.open()
   createWindow()
-  Object.assign(actions, desktop(win, ai.cancel))
+  Object.assign(actions, desktop(win, ai.cancel, guide))
+  const own = (e) => !!win && !win.isDestroyed() && e.sender === win.webContents &&
+    e.senderFrame === win.webContents.mainFrame && shows(e.senderFrame?.url, home)
+  // The page asks for newer guide data before its own code runs, and waits for the answer. Only the
+  // first value that is set reaches it.
+  ipcMain.on('content', (e) => {
+    e.returnValue = (own(e) && guide.tables()) || null
+  })
   for (const [name, fn] of Object.entries(actions))
     ipcMain.handle(name, async (e, arg) => {
-      if (
-        !win || win.isDestroyed() ||
-        e.sender !== win.webContents ||
-        e.senderFrame !== win.webContents.mainFrame ||
-        !shows(e.senderFrame?.url, home)
-      )
-        return { ok: false, error: '来源无效' }
+      if (!own(e)) return { ok: false, error: '来源无效' }
       try {
         return { ok: true, data: await fn(arg) }
       } catch (error) {

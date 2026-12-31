@@ -1,6 +1,6 @@
 {
   "phase": 1,
-  "checked": "2026-12-24",
+  "checked": "2026-12-31",
   "sets": [
     {
       "id": "mage/arcane",
@@ -287,8 +287,8 @@
       "tab": 2,
       "role": "damage",
       "note": [
-        "近战生存，围绕陆行鸟踢击和荒野追猎者五件。",
-        "Melee Survival, built around Strider Kick and five Wildstalker pieces."
+        "近战生存，围绕陆行鸟踢击，荒野追猎者穿两件。",
+        "Melee Survival, built around Strider Kick, with two Wildstalker pieces."
       ],
       "guide": "https://www.wowhead.com/forever/guide/classes/hunter/survival/bis-gear",
       "revision": "2026-12-18",
@@ -297,19 +297,19 @@
         279498,
         280897,
         278259,
-        280896,
+        278935,
         278499,
-        280893,
+        278205,
         278308,
-        280895,
+        278436,
         280894,
         278433,
-        278426,
+        278945,
         13965,
-        278939,
+        22321,
         278614,
         0,
-        278666
+        278957
       ],
       "prep": [
         252605,
@@ -330,7 +330,8 @@
         0,
         18323
       ],
-      "supplement": "https://forever.bisbeard.com/guides/survival-hunter-phase-1-bis"
+      "supplement": "https://forever.bisbeard.com/guides/survival-hunter-phase-1-bis",
+      "supplementRevision": "2026-12-31"
     },
     {
       "id": "paladin/holy",
@@ -376,7 +377,7 @@
       "revision": "2026-12-19",
       "items": [
         280937,
-        275736,
+        278323,
         278297,
         278446,
         280941,
@@ -386,13 +387,15 @@
         280940,
         280939,
         19325,
-        272409,
+        278927,
         14557,
         272437,
         22383,
-        19321,
+        278216,
         23203
-      ]
+      ],
+      "supplement": "https://www.method.gg/wow-forever/class-guides/protection-paladin/bis-gear-and-stats",
+      "supplementRevision": "2026-12-19"
     },
     {
       "id": "paladin/retribution",
@@ -831,11 +834,11 @@
       "items": [
         278488,
         279498,
-        280903,
+        278915,
         18204,
         278452,
-        278977,
-        278537,
+        278948,
+        278239,
         278308,
         278486,
         280900,
@@ -846,7 +849,9 @@
         278478,
         0,
         278666
-      ]
+      ],
+      "supplement": "https://www.method.gg/wow-forever/class-guides/arms-warrior/bis-gear-and-stats",
+      "supplementRevision": "2026-12-26"
     },
     {
       "id": "warrior/fury",
@@ -862,10 +867,10 @@
       "items": [
         278488,
         279498,
-        280903,
+        278915,
         18204,
         278452,
-        278977,
+        278948,
         278537,
         278308,
         278486,
@@ -875,9 +880,11 @@
         19289,
         22321,
         17068,
-        278224,
+        276786,
         278666
-      ]
+      ],
+      "supplement": "https://www.method.gg/wow-forever/class-guides/fury-warrior/bis-gear-and-stats",
+      "supplementRevision": "2026-12-26"
     },
     {
       "id": "warrior/protection",
@@ -902,13 +909,15 @@
         278486,
         278961,
         280212,
-        275984,
+        275981,
         272437,
-        280573,
-        17068,
+        18466,
+        280207,
         278216,
         278666
-      ]
+      ],
+      "supplement": "https://www.method.gg/wow-forever/class-guides/protection-warrior/bis-gear-and-stats",
+      "supplementRevision": "2026-12-26"
     }
   ],
   "horde": {
@@ -990,6 +999,10 @@
     "280990": 279040,
     "280991": 279034
   },
+  "quests": {
+    "266153": [266151, "开启传说法杖任务链", "Start the legendary staff quest chain"],
+    "276786": [269027, "一直装备着它：海加尔山接任务 → 厄运之槌图书馆 → 回海加尔山接团本任务 → 击杀翁布里诺斯，小怪也用它杀", "Keep it equipped: Mount Hyjal → Dire Maul library → Hyjal for the raid quest → Kill Umbrinoth and his adds"]
+  },
   "sources": {
     "1443": [
       "world",
@@ -1065,6 +1078,11 @@
       "craft",
       "裁缝 · 制作或委托 #22866",
       "Tailoring · Crafted #22866"
+    ],
+    "18466": [
+      "quest",
+      "厄运之槌 · 职业书交图书馆 #7499",
+      "Dire Maul · Class book in the library #7499"
     ],
     "18467": [
       "quest",
@@ -1276,20 +1294,25 @@
       "海加尔山 · 完成任务 #93848",
       "Mount Hyjal · Work Well Done #93848"
     ],
+    "275981": [
+      "rep",
+      "守望者崇拜 · 冬泉谷军需官兑换（印记限一枚）",
+      "The Watchers · Exalted, Nelanna Keeneye in Winterspring (one signet)"
+    ],
     "275982": [
       "rep",
-      "守望者崇拜 · 海加尔山军需官兑换（印记限一枚）",
-      "The Watchers · Exalted, Nelanna Keeneye in Hyjal (one signet)"
+      "守望者崇拜 · 冬泉谷军需官兑换（印记限一枚）",
+      "The Watchers · Exalted, Nelanna Keeneye in Winterspring (one signet)"
     ],
     "275983": [
       "rep",
-      "守望者崇拜 · 海加尔山军需官兑换（印记限一枚）",
-      "The Watchers · Exalted, Nelanna Keeneye in Hyjal (one signet)"
+      "守望者崇拜 · 冬泉谷军需官兑换（印记限一枚）",
+      "The Watchers · Exalted, Nelanna Keeneye in Winterspring (one signet)"
     ],
     "275984": [
       "rep",
-      "守望者崇拜 · 海加尔山军需官兑换（印记限一枚）",
-      "The Watchers · Exalted, Nelanna Keeneye in Hyjal (one signet)"
+      "守望者崇拜 · 冬泉谷军需官兑换（印记限一枚）",
+      "The Watchers · Exalted, Nelanna Keeneye in Winterspring (one signet)"
     ],
     "279246": [
       "craft",

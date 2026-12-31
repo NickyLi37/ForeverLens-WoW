@@ -184,7 +184,7 @@ def build():
         manifest = {
             "product": "ForeverLens", "version": version, "profile": info["profile"],
             "addonVersion": addon_version, "desktopOnly": args.desktop_only,
-            "distribution": "public-full-art", "installerSigned": False,
+            "distribution": "public-full-art", "installerSigned": info["signed"],
             "platform": "windows-x64", "sourceGitTree": tree,
             "node": run("node", "--version"), "electron": info["electron"],
             "combatLogVersion": 22, "project": 18, "interface": [16001, 16002],

@@ -1,6 +1,7 @@
 import { PortraitSetting } from './EnemyPortrait.tsx'
-import { useRef, useState, type ReactNode } from 'react'
-import { UpdateButton, UpdateControls, useUpdate } from './DesktopUpdate.tsx'
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { hasUpdate, UpdateButton, UpdateControls, useUpdate } from './DesktopUpdate.tsx'
+import { GuideDataButton, GuideDataControls, hasGuideData, useGuideData } from './GuideData.tsx'
 import {
   Activity,
   AppWindow,
@@ -12,6 +13,7 @@ import {
   Gauge,
   Info,
   Keyboard,
+  MessageSquareText,
   PanelsTopLeft,
   Radio,
   RefreshCw,
@@ -28,39 +30,44 @@ import {
 import type { Fight } from './model.ts'
 import { readerProblem } from './logProblems.ts'
 import { Modal } from './Details.tsx'
-import { ProjectLinks } from './Reference.tsx'
-import { ErrorRecord } from './Rescue.tsx'
+import { pops, stateLabel } from './diagnostics.ts'
+import { Downloads, Reference, ReportProblem } from './Reference.tsx'
+import { Diagnostics } from './Rescue.tsx'
 import { englishTerm, hostError } from './locale.ts'
 import { folder, mac, shortcutChoices, shortcutLabel, storage, textSizes } from './platform.ts'
 
-const entries: Record<LiveInfo['state'], [string, string]> = {
-  off: ['监控已暂停', 'Paused'],
-  starting: ['正在连接日志', 'Connecting'],
-  waiting: ['等待新日志', 'Waiting for a log'],
-  reading: ['正在读取', 'Reading'],
-  active: ['战斗记录中', 'Recording'],
-  held: ['游戏还没写完这一场', 'Waiting for the rest of this fight'],
-  settling: ['正在结算', 'Finalizing'],
-  ready: ['实时监控中', 'Live'],
-  unmade: ['等待第一次启动游戏', 'Waiting for the game’s first start'],
-  missing: ['请选择日志文件夹', 'Select Logs folder'],
-  invalid: ['不是无限服的日志', 'Not a Forever log'],
-  newer: ['日志版本太新', 'Newer log version'],
-  older: ['日志版本太旧', 'Older log version'],
-  headless: ['日志开头缺失', 'Log start missing'],
-  blocked: ['日志暂时读不了', 'Cannot read log'],
-  oversize: ['日志已损坏', 'Damaged log'],
-  error: ['需要重新扫描', 'Rescan required'],
-}
-const stateLabel = (info: LiveInfo, en: boolean) =>
-  entries[info.state][en ? 1 : 0] +
-  (info.state === 'reading' && info.total
-    ? ' ' + Math.min(99, Math.round((info.read / info.total) * 100)) + '%'
-    : '')
 const bad = (info: LiveInfo) => failed(info.state)
 const shortName = (file: string) => file.replace(/^WoWCombatLog-/i, '').replace(/\.txt$/i, '')
+// The window is as low as on a notebook, but not narrower than the desktop program gets.
+const low = window.matchMedia('(max-height: 800px) and (min-width: 1000px)')
+const watchLow = (changed: () => void) => {
+  low.addEventListener('change', changed)
+  return () => low.removeEventListener('change', changed)
+}
+const conflicts = ({ options: o }: DesktopState) => !o.mainOK || !o.briefOK
+/** What the line says about itself. Nothing at all while everything is fine. */
+const toneOf = (host: DesktopState) => {
+  const { info, options } = host
+  return bad(info) || conflicts(host)
+    ? 'alert'
+    : !options.enabled
+      ? 'paused'
+      : info.advanced === false
+        ? 'caution'
+        : info.state === 'held'
+          ? 'held'
+          : ''
+}
+/** In a low window the line takes a row away from every page, so it stands in the tool bar. As
+ *  soon as there is something to decide, it has a row of its own again. The game writing late is
+ *  nothing of that kind, and the page would jump with every pull. */
+export function useTuckedBar(host?: DesktopState) {
+  const short = useSyncExternalStore(watchLow, () => low.matches)
+  return !!host && short && ['', 'held'].includes(toneOf(host)) && !host.info.other
+}
 export function LiveBar({
   host,
+  small = false,
   open,
   quick,
   follow,
@@ -70,6 +77,8 @@ export function LiveBar({
   hidden,
 }: {
   host: DesktopState
+  /** Inside the tool bar, see useTuckedBar. */
+  small?: boolean
   open: () => void
   quick: () => void
   /** Watches another log instead. */
@@ -82,15 +91,20 @@ export function LiveBar({
   const { info, options: o } = host
   const t = (cn: string, us: string) => (en ? us : cn)
   const key = !!o.briefKey && o.briefOK
-  const conflict = !o.mainOK || !o.briefOK
-  const basic = info.advanced === false
+  const conflict = conflicts(host)
   const update = useUpdate()
-  const held = info.state === 'held'
-  const tone =
-    bad(info) || conflict ? 'alert' : !o.enabled ? 'paused' : basic ? 'caution' : held ? 'held' : ''
+  const guides = useGuideData()
+  const programFirst = update ? hasUpdate(update, o.newVersion) : !!o.newVersion
+  function toAbout() {
+    open()
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>('.ctrl-jumps [aria-controls=about-options]')?.click(),
+    )
+  }
+  const tone = toneOf(host)
   return (
-    <section className="live-bar" aria-label={t('桌面工具', 'Desktop tools')}>
-      <div className="wrap">
+    <section className={'live-bar' + (small ? ' is-small' : '')} aria-label={t('桌面工具', 'Desktop tools')}>
+      <div className={small ? undefined : 'wrap'}>
         <button
           className={'live-state ' + tone}
           title={
@@ -98,25 +112,25 @@ export function LiveBar({
               ? t('未开启高级战斗日志', 'Advanced Combat Logging is off')
               : tone === 'held'
                 ? t('游戏分批写日志，写完这一批后会自动更新。', 'The game writes its log in batches. The rest shows as soon as it is there.')
-                : t('打开设置', 'Open settings')
+                : (small ? stateLabel(info, en) + ' · ' : '') + t('打开设置', 'Open settings')
           }
           onClick={open}
         >
           {conflict || tone === 'caution' ? <TriangleAlert /> : <Radio />}
-          {!o.directory ? t('选择日志文件夹', 'Choose log folder') : stateLabel(info, en)}
-          {info.state === 'reading' && (
+          <span>{!o.directory ? t('选择日志文件夹', 'Choose log folder') : stateLabel(info, en)}</span>
+          {info.state === 'reading' && !small && (
             <span className="read-progress">
               <i style={{ width: (100 * info.read) / (info.total || 1) + '%' }} />
             </span>
           )}
         </button>
-        <span className="live-source">
+        {!small && <span className="live-source">
           {conflict
             ? t('快捷键冲突', 'Shortcut conflict')
             : info.file && !hidden
               ? shortName(info.file)
               : ''}
-        </span>
+        </span>}
         {info.other && (
           <button
             className="other-log"
@@ -130,7 +144,7 @@ export function LiveBar({
           </button>
         )}
         {other && (
-          <button className="latest-pull" onClick={jump}>
+          <button className="latest-pull" title={en ? englishTerm(other.name) : other.name} onClick={jump}>
             <Activity />
             <span>
               {t('新战报', 'Latest')} · {en ? englishTerm(other.name) : other.name}
@@ -138,34 +152,35 @@ export function LiveBar({
             <ArrowUpRight />
           </button>
         )}
-        <span className="grow" />
+        {!small && <span className="grow" />}
         {o.newVersion && !update && (
           <button className="new-version" onClick={() => window.lens?.reference('releases')}>
             {t('有新版本 ', 'New version ') + o.newVersion} <ArrowUpRight />
           </button>
         )}
-        {update && (
+        {hasGuideData(guides) && !programFirst ? (
+          <GuideDataButton open={toAbout} en={en} />
+        ) : update && (
           <UpdateButton
             update={update}
             hint={o.newVersion}
             en={en}
-            open={() => {
-              open()
-              requestAnimationFrame(() =>
-                document.querySelector<HTMLElement>('.ctrl-jumps [aria-controls=about-options]')?.click(),
-              )
-            }}
+            open={toAbout}
           />
         )}
-        <button className="open-brief" onClick={quick}>
+        <button
+          className="open-brief"
+          title={small ? t('战后速览', 'Quick review') + (key ? ' (' + shortcutLabel(o.briefKey) + ')' : '') : undefined}
+          onClick={quick}
+        >
           <PanelsTopLeft />
-          {t('战后速览', 'Quick review')}
-          {key && <kbd>{shortcutLabel(o.briefKey)}</kbd>}
+          <span>{t('战后速览', 'Quick review')}</span>
+          {key && !small && <kbd>{shortcutLabel(o.briefKey)}</kbd>}
         </button>
-        <button className="desktop-config" onClick={open}>
+        {!small && <button className="desktop-config" onClick={open}>
           <Settings2 />
           <span>{t('设置', 'Settings')}</span>
-        </button>
+        </button>}
       </div>
     </section>
   )
@@ -178,8 +193,27 @@ function addonMessage(
   if (addon.state === 'current')
     return [
       addon.updated ? t('已更新', 'Updated') : t('已安装', 'Installed'),
-      t('重启游戏后生效，输入 /fl 打开。', 'Restart WoW, then type /fl to open it.'),
+      addon.updated === 'data'
+        ? t('游戏开着的话，输入 /reload 后生效。', 'If the game is running, type /reload to load them.')
+        : t('重启游戏后生效，输入 /fl 打开。', 'Restart WoW, then type /fl to open it.'),
     ]
+  // Only the guide data differ, which the desktop app can update on their own.
+  if ((addon.state === 'older' || addon.state === 'newer') && addon.data) {
+    const { data, expectedData } = addon
+    const moved = t('原来的攻略和配装两个文件夹会移到 Interface 文件夹，插件里的设置不变。',
+      'The two current folders for guides and gear move to the Interface folder. Your addon settings stay.')
+    if (addon.state === 'newer')
+      return [
+        t('已安装', 'Installed'),
+        updating ? moved : t('插件里的攻略数据（' + data.date + '）比桌面端的新，可以直接使用。',
+          'Its guide data (' + data.date + ') are newer than those of the desktop app and ready to use.'),
+      ]
+    return [
+      t('攻略数据较旧', 'Older guide data'),
+      updating ? moved : t('插件里的攻略数据是 ' + data.date + ' 的，可更新到 ' + expectedData.date + '。',
+        'The guide data of the addon are from ' + data.date + '. Update them to ' + expectedData.date + '.'),
+    ]
+  }
   if (addon.state === 'missing')
     return [
       t('待安装', 'Ready to install'),
@@ -297,10 +331,13 @@ export function DesktopControls({
   const t = (cn: string, us: string) => (en ? us : cn)
   const api = window.lens!
   const update = useUpdate()
+  const guides = useGuideData()
   const [updating, setUpdating] = useState(false)
   const [addonLabel, addonHint] = addonMessage(o.addon, updating, t)
   const installed = o.addon.state !== 'missing' && o.addon.state !== 'unavailable'
   const updatable = o.addon.state === 'older'
+  // The desktop app can have gone back to its own guide data, and the addon can follow.
+  const returnable = o.addon.state === 'newer' && !!o.addon.data
   const [error, fail] = useState('')
   const [busy, setBusy] = useState(false)
   const places = [
@@ -350,7 +387,7 @@ export function DesktopControls({
   }
   const edit = (patch: Partial<DesktopOptions>) => doTask(() => api.desktopSettings(patch))
   const toggle = (
-    name: 'enabled' | 'follow' | 'autoPop' | 'manaPop' | 'tray' | 'pinned',
+    name: 'enabled' | 'follow' | 'tray' | 'pinned',
     label: string,
     subtitle?: string,
   ) => (
@@ -411,7 +448,7 @@ export function DesktopControls({
       }
       close={close}
     >
-      <div className="ctrl-jumps" role="group" aria-label={t('跳转到设置项', 'Jump to settings')}>
+      <div className="ctrl-jumps fl-tabs" role="group" aria-label={t('跳转到设置项', 'Jump to settings')}>
         {places.map(([id, label]) => (
           <button
             key={id}
@@ -566,9 +603,9 @@ export function DesktopControls({
                 {t('修复', 'Repair')}
               </button>
             )}
-            {updatable && (
+            {(updatable || returnable) && (
               <button
-                className="detect-path addon-install"
+                className={'detect-path' + (updatable ? ' addon-install' : '')}
                 disabled={busy}
                 onKeyDown={(e) => e.repeat && e.preventDefault()}
                 onClick={(e) => {
@@ -582,9 +619,13 @@ export function DesktopControls({
                   })
                 }}
               >
-                {updating
-                  ? t('已退出游戏，开始更新', 'Game closed, update now')
-                  : t('更新插件', 'Update addon')}
+                {returnable
+                  ? updating ? t('开始更换', 'Replace now') : t('换成桌面端的数据', "Use the desktop app's data")
+                  : !updating
+                    ? t('更新插件', 'Update addon')
+                    : o.addon.state === 'older' && o.addon.data
+                      ? t('开始更新', 'Update now')
+                      : t('已退出游戏，开始更新', 'Game closed, update now')}
               </button>
             )}
             {installed && (
@@ -614,6 +655,11 @@ export function DesktopControls({
               {t('重新检查', 'Recheck')}
             </button>
           </div>
+          <p className="addon-sources">
+            {t('单独下载插件', 'The addon on its own')}
+            {!en && <Reference site="wclbox">新手盒子</Reference>}
+            <Reference site="curseforge">CurseForge</Reference>
+          </p>
           {o.oldAddons.folders.length > 0 && (
             <div className="desktop-row old-addons">
               <span>
@@ -646,15 +692,28 @@ export function DesktopControls({
             <AppWindow />
             {t('窗口行为', 'Window behavior')}
           </div>
-          {toggle(
-            'manaPop',
-            t('首领战后自动弹出速览', 'Show quick review after each boss fight'),
-            t(
-              '监控日志时，击杀和团灭后都会弹出（无回蓝记录的战斗除外），不抢游戏焦点。',
-              'While watching logs, after kills and wipes alike, unless the fight has no mana data. Leaves the game in focus.',
-            ),
-          )}
-          {toggle('autoPop', t('团灭后自动弹出速览', 'Show quick review after a wipe'))}
+          <div className="desktop-row pop-choice">
+            <span id="pop-choice">
+              {t('战后速览', 'Quick review')}
+              <small>
+                {t('监控日志时弹出，不抢游戏焦点。', 'Only while logs are watched. The game keeps the focus.')}
+              </small>
+            </span>
+            <div className="fl-switch" role="group" aria-labelledby="pop-choice">
+              {pops.map(([pop, cn, us]) => (
+                <button
+                  key={pop}
+                  type="button"
+                  data-pop={pop}
+                  aria-pressed={o.pop === pop}
+                  disabled={busy}
+                  onClick={() => edit({ pop })}
+                >
+                  {t(cn, us)}
+                </button>
+              ))}
+            </div>
+          </div>
           {toggle(
             'pinned',
             t('战后速览置顶', 'Keep quick review on top'),
@@ -665,7 +724,7 @@ export function DesktopControls({
           <PortraitSetting en={en} />
           <div className="text-size">
             <span id="text-size">{t('文字大小', 'Text size')}</span>
-            <div className="at-switch" role="group" aria-labelledby="text-size">
+            <div className="fl-switch" role="group" aria-labelledby="text-size">
               {textSizes.map((textSize) => (
                 <button
                   key={textSize}
@@ -695,7 +754,7 @@ export function DesktopControls({
         </section>
         {children}
         <section id="about-options" tabIndex={-1}>
-          <div id="update-options" data-phase={update?.phase}>
+          <div id="update-options" className={update ? 'update-box' : undefined} data-phase={update?.phase}>
             <div className="ctrl-heading">
               <Info />
               {update ? t('桌面端更新', 'Desktop updates') + ' · ' : ''}ForeverLens v{update?.current || __APP_VERSION__}
@@ -704,9 +763,19 @@ export function DesktopControls({
               )}
             </div>
             {update && <UpdateControls update={update} en={en} />}
-            <ProjectLinks en={en} />
+            <div className="project-links">
+              <Downloads en={en} />
+            </div>
           </div>
-          {o.lastError && <ErrorRecord en={en} last={o.lastError} fail={fail} />}
+          <GuideDataControls data={guides} alone={!update} en={en} />
+          <div className="ctrl-heading">
+            <MessageSquareText />
+            {t('反馈', 'Feedback')}
+          </div>
+          <Diagnostics en={en} last={o.lastError} fail={fail}>
+            <ReportProblem en={en} />
+            {!en && <Reference site="nga">NGA 回帖</Reference>}
+          </Diagnostics>
         </section>
         {error && (
           <div role="alert" className="warn-status">

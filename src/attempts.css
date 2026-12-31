@@ -15,7 +15,6 @@
 .at-head,
 .at-intro,
 .at-intro > span,
-.at-switch,
 .at-subhead,
 .at-search,
 .at-foot,
@@ -41,38 +40,9 @@
   min-width: 190px;
   font-size: var(--type-12);
 }
-.at-head .at-switch {
+.at-head > .fl-strip {
   margin-left: auto;
 }
-.at-switch {
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--ground);
-  overflow-x: auto;
-}
-.at-switch button {
-  height: 28px;
-  font-size: var(--type-12);
-  padding: 0 var(--space-5);
-  border-radius: var(--radius-xs);
-  color: var(--secondary);
-}
-.at-switch button:hover {
-  background: var(--wash);
-}
-.at-switch button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--at-a) 10%, transparent);
-  color: var(--at-a);
-}
-.at-pick {
-  color: var(--at-b);
-  padding: var(--space-3);
-}
-.at-pick:hover {
-  color: var(--text);
-}
-.at-pick svg,
 .at-intro svg,
 .at-death svg,
 .at-search svg,
@@ -141,10 +111,6 @@
   flex-wrap: wrap;
   padding-block: 8px;
 }
-.at-subhead .at-switch {
-  flex-wrap: wrap;
-  row-gap: 3px;
-}
 .at-recovery {
   display: flex;
   align-items: center;
@@ -179,7 +145,7 @@
   max-width: 180px;
 }
 .at-search:focus-within {
-  border-color: var(--at-a);
+  border-color: var(--accent);
 }
 .at-search input {
   min-width: 0;
@@ -319,12 +285,12 @@
   .at-block {
     padding-inline: var(--space-7);
   }
+  :lang(en) .at-switch > button {
+    padding-inline: var(--space-3);
+  }
   .at-intro {
     gap: var(--space-3);
     padding-inline: var(--space-6);
-  }
-  .at-switch button {
-    padding-inline: var(--space-4);
   }
   .at-head {
     gap: var(--space-4);
@@ -345,7 +311,7 @@
   .at-deaths {
     flex: auto;
   }
-  .at-head .at-switch {
+  .at-head > .fl-strip {
     margin-left: 0;
   }
   .at-foot span {
@@ -444,16 +410,12 @@
   overflow: visible;
   cursor: crosshair;
 }
-.at-hp-ticks {
-  margin: 10px 5px 0 36px;
-  display: flex;
-  justify-content: space-between;
-  color: var(--muted);
+.at-hp > .fl-scale {
+  margin: var(--space-5) 5px 0 36px;
 }
 .at-hp input {
   width: calc(100% - 39px);
   margin: 7px 0 15px 34px;
-  accent-color: var(--gold);
   cursor: ew-resize;
 }
 .at-hp-pair {
@@ -520,9 +482,6 @@
   }
   .at-hp-key {
     gap: 8px;
-  }
-  .at-hp-ticks {
-    font-size: var(--type-10);
   }
   .at-hp-pair {
     gap: 6px;

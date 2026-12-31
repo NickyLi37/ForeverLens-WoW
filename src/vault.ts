@@ -1,8 +1,10 @@
+import { isPull } from './analysis.ts'
 import { forgetChoices } from './counted.ts'
 import type { Fight } from './model.ts'
 import { pack, unpack } from './pack.ts'
 import type { Book } from './storage.ts'
 import { packDecisions, restoreDecisions } from './reviewArchive.ts'
+import { resultsOf, type Result } from './results.ts'
 
 // The archive is one object store. Every log has an entry and every fight a value of its own,
 // so removing one leaves the rest alone and no string has to hold them all. Unpacked they take
@@ -30,6 +32,11 @@ type Entry = Omit<SavedLog, 'unread' | 'read' | 'saved'> & {
   place?: number
 }
 type Session = { date: string; fight: string }
+/** How far each boss pull of a log got, without a name. It is kept for every log that was read,
+ * also when the log itself is not saved. `form` changes with what a result holds. */
+type Results = { file: string; form: 1; pulls: Result[] }
+const resultKey = (file: string) => ['result', file]
+const everyResult = () => IDBKeyRange.bound(['result'], ['result', []])
 const everyLog = () => IDBKeyRange.bound(['log'], ['log', []])
 const fightsOf = (file: string) => IDBKeyRange.bound(['fight', file], ['fight', file, []])
 // Up to 1.0.2 the whole archive was one value that does not name its version. It goes once its
@@ -148,7 +155,7 @@ async function write(
         started: fights[0].started,
         last: fights.at(-1)!.started,
         fights: fights.length,
-        bosses: fights.filter((f) => f.result !== 'pack').length,
+        bosses: fights.filter(isPull).length,
         size: blobs ? size : before!.size,
         app: blobs ? version : before!.app,
         head,
@@ -156,11 +163,92 @@ async function write(
         place: before ? placeOf(before) : next++,
       }
       store.put(entry, ['log', file])
+      if (blobs) store.put(resultsFrom(b), resultKey(file))
     }
     return answer<Entry[]>(store.getAll(everyLog()))
   })
   books.forEach(hold)
+  for (const { fights } of changed) noted.add(fights)
   if (merged) old = undefined
+}
+
+const resultsFrom = ({ file, fights }: Pick<Book, 'file' | 'fights'>): Results => ({
+  file,
+  form: 1,
+  pulls: resultsOf(fights),
+})
+// The logs whose results are stored. After clearing everything, an open log stays in this list:
+// only what is read from then on is kept again.
+const noted = new WeakSet<Fight[]>()
+let cleared = 0
+/** Keeps the results of logs that were read. A log that goes on replaces its own. */
+export async function keepResults(books: Book[]) {
+  const fresh = books.filter((b) => !noted.has(b.fights))
+  if (!window.lens || !fresh.length) return
+  for (const { fights } of fresh) noted.add(fights)
+  const round = cleared
+  try {
+    const lists = fresh.map(resultsFrom)
+    await use('readwrite', async (store) => {
+      for (const next of lists) {
+        const before = await answer<Results | undefined>(store.get(resultKey(next.file)))
+        if (round === cleared && JSON.stringify(before) !== JSON.stringify(next))
+          store.put(next, resultKey(next.file))
+      }
+    })
+  } catch {
+    // A full disk or no archive at all. The next reading tries again.
+    for (const { fights } of fresh) noted.delete(fights)
+  }
+}
+/** The kept results by log. */
+export async function savedResults(): Promise<Map<string, Result[]>> {
+  if (!window.lens) return new Map()
+  const all = await use('readonly', (store) => answer<Results[]>(store.getAll(everyResult())))
+  return new Map(all.filter((x) => x.form === 1).map(({ file, pulls }) => [file, pulls]))
+}
+/** Logs that were saved before there were results. One fight at a time is unpacked for them. */
+async function fill(file: string) {
+  const entry = index.find((e) => e.file === file)
+  if (!entry || !known(entry.head) || unread.has(file)) return
+  const pulls: Result[] = []
+  const count = entry.bosses === 0 ? 0 : entry.fights
+  for (let i = 0; i < count; i++) {
+    const blob = await use('readonly', (store) => answer<Blob | undefined>(store.get(['fight', file, i])))
+    const f: Fight | undefined = blob && (await first(blob))
+    if (!f || !complete(f)) return
+    pulls.push(...resultsOf([f]))
+    // The page stays quick meanwhile.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  await use('readwrite', async (store) => {
+    // It may have been removed, saved again or read again in the meantime.
+    const still = await answer(store.getKey(['log', file]))
+    const newer = await answer(store.getKey(resultKey(file)))
+    if (still && !newer) store.put({ file, form: 1, pulls } satisfies Results, resultKey(file))
+  })
+}
+let filling: Promise<void> | undefined
+const waiting = new Set<() => void>()
+// A damaged log is not unpacked again with every visit to the journal.
+const tried = new Set<string>()
+async function fillAll() {
+  const have = await savedResults()
+  const missing = index.filter((e) => e.started && !have.has(e.file) && !tried.has(e.file))
+  for (const { file } of missing.sort((a, b) => b.started.localeCompare(a.started))) {
+    tried.add(file)
+    await fill(file).catch(() => {})
+    for (const each of waiting) each()
+  }
+}
+/** Fills in the results of older saved logs, the newest first. `each` hears of every log until
+ * the returned function is called. */
+export function fillResults(each: () => void) {
+  waiting.add(each)
+  filling ??= fillAll()
+    .catch(() => {})
+    .finally(() => (filling = undefined))
+  return () => void waiting.delete(each)
 }
 
 // What every page reads without asking. One fight without it would stop the whole app.
@@ -270,14 +358,17 @@ export async function remember(books: Book[], fight: string, progress?: (done: n
   await write(books, { date, fight }, undefined, progress)
   return { date, logs: savedLogs() }
 }
-/** One log, or everything. */
-export async function forget(file?: string) {
+/** One log, or everything. The results of a log go with it unless `keep` says otherwise. */
+export async function forget(file?: string, keep = false) {
+  if (file !== undefined && keep && !(await savedResults()).has(file)) await fill(file)
+  if (file === undefined) cleared++
   await use('readwrite', async (store) => {
     if (file === undefined) store.clear()
     else if (file === oldKey) store.delete(oldKey)
     else {
       store.delete(['log', file])
       store.delete(fightsOf(file))
+      if (!keep) store.delete(resultKey(file))
     }
   })
   index = file === undefined ? [] : index.filter((e) => e.file !== file)

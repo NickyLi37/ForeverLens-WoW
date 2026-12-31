@@ -209,7 +209,8 @@ local function detail(d, s, row)
     local name, open = F.displayName(s, row), row.unconfirmed
     local parts = {{unit=row, size=22}, {name, nil, 16, class=row, gap=8, cut=true}}
     if row.mine and not F.db.hideNames then parts[3] = {F.me, "gold", gap=6} end
-    parts[#parts+1] = {F.time(row.time) .. (open and T(" 待核实"," Unconfirmed") or T(" 阵亡"," · Died")), open and "gold" or "red", gap=8}
+    parts[#parts+1] = {F.time(row.time) .. (open and T(" 待核实"," Unconfirmed") or row.sacrifice and "  ·  " .. K.given or T(" 阵亡"," · Died")),
+        open and "gold" or row.sacrifice and "muted" or "red", gap=8}
     if open and row.class == "HUNTER" then parts[#parts+1] = {"· " .. T("可能是假死","maybe Feign Death"), "gold", gap=5, drop=1} end
     local full = row.top and {{{T("生命上限","Max health"), "faint"}, {F.whole(row.top), "secondary"}}} or {}
     -- Who it was and how certain the death is come first.
@@ -248,7 +249,7 @@ end
 local function why(v, s, rows)
     local tally, order = {}, {}
     for _, row in ipairs(rows) do
-        local e = not row.unconfirmed and row.lastHit
+        local e = not row.unconfirmed and not row.sacrifice and row.lastHit
         if e then
             local c = tally[e.name]
             if not c then c = {hit=e, names={}}; tally[e.name] = c; order[#order+1] = c end
@@ -284,7 +285,7 @@ end
 function deaths.render(v, s)
     local rows, told = s.stats.Deaths.rows, F.verdict(s)
     K.restore(rows)
-    K.reveal(visible, #rows)
+    local own = K.ownLine(visible, rows)
     local strip, groups = v.strip, K.sentence(s, told)
     strip:Tone(told)
     -- The line of the fight takes what the sentence leaves, and at least a third of the strip.
@@ -302,13 +303,13 @@ function deaths.render(v, s)
     end
     for i, shown in ipairs({#rows > 0, #rows > 0, hits, shares}) do v.heads[i]:SetShown(shown) end
     v.roll:Set(s, 78, ui.offset, visible, function(b, row, n)
-        local share, here = not row.unconfirmed and row.lastHit and row.lastHit.share, n == ui.selected
+        local share, here = not row.unconfirmed and not row.sacrifice and row.lastHit and row.lastHit.share, n == ui.selected
         b.chosen:SetShown(here)
         b.cap:SetShown(here)
         b.track:SetShown(share and true or false)
         b.gauge:SetShown(share and share > 0 or false)
         if share then b.gauge:SetWidth(math.max(1, 40*share)) end
-    end)
+    end, own)
     K.slide(v.thumb, ui.offset, visible, #rows)
     why(v, s, rows)
     local row = rows[ui.selected]

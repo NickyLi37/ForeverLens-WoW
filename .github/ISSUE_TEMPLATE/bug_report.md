@@ -18,4 +18,14 @@ Please reproduce using the built-in demo or a synthetic fixture. Never attach re
 
 ### 预期与实际表现 / Expected vs. actual
 
+### 诊断信息 / Diagnostics
+
+桌面端「设置 → 关于」的「复制诊断信息」，贴到下面。里面没有角色名和日志内容。
+
+Copy them in the desktop app with **Copy diagnostics** under Settings → About and paste them below. They hold no names and no log lines.
+
+```text
+
+```
+
 ### 合成样例或遭遇编号 / Synthetic sample or encounter ID

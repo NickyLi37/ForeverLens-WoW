@@ -1,6 +1,7 @@
 // Use the packaged HTML with no network. A synthetic cache must never escape the page.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
+import { newRaidLog } from './fixture.ts'
 import { fixture, probeFixture } from './itemCache.mjs'
 import { guideDate, guides } from '../src/guidebook.ts'
 
@@ -295,6 +296,55 @@ try {
     await waitFor(one('.st-refs time'), '核对于 ' + checked)
     assert.equal(await page.locator('.st-refs summary em').count(), +(evidence === 'log'))
   }
+  // A holy priest wrote the demo log. The crown stands on the token for her shoulders and on her ring,
+  // without a word, and goes when the gear page is hidden.
+  const crowned = page.locator('.loot-list li:has(.loot-crown)')
+  await input.fill('#3346')
+  await one('.journal-tabs button:last-child').click()
+  await crowned.first().waitFor()
+  assert.deepEqual(await crowned.evaluateAll((list) => list.map((row) => row.dataset.item)), ['279029', '278505'])
+  assert.deepEqual(await page.locator('.loot-estimate').allInnerTexts(), ['每次击杀的估算掉率'])
+  assert.doesNotMatch(await one('.journal-loot').innerText(), /毕业|BiS/)
+  await page.evaluate(() => localStorage.setItem('foreverlens.visibleModules', JSON.stringify({ best: false })))
+  await page.reload()
+  await open()
+  await input.fill('#3346')
+  await one('.journal-tabs button:last-child').click()
+  await one('[data-item="279029"]').waitFor()
+  assert.equal(await crowned.count(), 0)
+  // A raid that no list knows comes first, with what the log says about its bosses. A row opens
+  // the replay and the way back leads to the same boss.
+  await one('input[type=file][accept*=".log"]').setInputFiles({
+    name: 'WoWCombatLog-010426_200000.txt', mimeType: 'text/plain', buffer: Buffer.from(newRaidLog()),
+  })
+  await one('.boss-pick[data-encounter="3990"]').waitFor()
+  await open()
+  assert.equal(await one('.journal-zone').innerText().then((s) => s.split('\n')[0]), '春季新团本')
+  assert.deepEqual(await page.locator('.journal-pick strong').allInnerTexts(), ['试炼守卫', '试炼领主'])
+  await one('.journal-pick').click()
+  await one('.an-book tbody tr').waitFor()
+  assert.deepEqual(await page.locator('.an-book tbody b').allInnerTexts(),
+    ['暗影飞箭', '雷鸣震击', '灼热标记', '熔火池', '治疗波', '狂怒'])
+  assert.equal(await page.locator('.journal-tabs').count(), 0)
+  // Beside the list of bosses the table has far less room than the window. It stays in its card.
+  for (const lang of ['en', 'zh-CN']) {
+    await page.setViewportSize({ width: 1220, height: 900 })
+    await menu.selectOption(lang)
+    for (const width of [1340, 1180, 1100, 780, 390, 360]) {
+      await page.setViewportSize({ width, height: 900 })
+      const wide = await page.locator('.an-book').evaluate((el) =>
+        [el.querySelector('table').offsetWidth - el.clientWidth, document.documentElement.scrollWidth - innerWidth])
+      assert.ok(wide.every((px) => px <= 0), `${lang} at ${width}: ${wide}`)
+    }
+  }
+  await page.setViewportSize({ width: 1220, height: 900 })
+  const row = page.locator('.an-book button').nth(1)
+  await row.click()
+  await one('.battle-page, .replay, canvas').waitFor()
+  assert.equal(await page.locator('.journal').count(), 0)
+  await page.keyboard.press('Escape')
+  await waitFor(one('.journal-id h2'), '试炼守卫')
+  await page.waitForFunction(() => document.activeElement?.ariaLabel === '从 00:10 回放雷鸣震击')
   assert.deepEqual(errors, [])
   console.log('PASS offline loot search, artwork, live language change, filters, guide dates and private cache lifetime')
 } finally {

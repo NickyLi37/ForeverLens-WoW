@@ -4,6 +4,7 @@ import { exampleBattle } from '../demo.mjs'
 import { clock, dayOne } from '../src/analysis.ts'
 import { briefData } from '../src/brief.ts'
 import { catalog } from '../src/catalog.ts'
+import { clusterTime } from '../src/conclusion.ts'
 import { addEncounterNames, preferences, setFightLocale } from '../src/locale.ts'
 import { strays, type Fight, type LogEvent } from '../src/model.ts'
 import { parseLog } from '../src/parser.ts'
@@ -64,6 +65,46 @@ test('对策只针对那一击，不针对某个队员；没有共同的最后�
   assert.deepEqual([mixed.count, mixed.killer, mixed.advice], [4, undefined, undefined])
 })
 
+test('首轮减员没有共同技能时，结论写半数倒下前死得最多的技能，并带上它的应对办法', () => {
+  // Of ten members the fifth lay dead at 189.4 s, in the sixth death. Each blow is one hit more.
+  const felled = (...blows: (string | undefined)[]) => {
+    const falls = wipe.events.filter(isDeath)
+    const events = wipe.events.flatMap((e) => {
+      const blow = isDeath(e) && blows[falls.indexOf(e)]
+      if (!blow) return [e]
+      const spellId = blow === barrage.spell ? barrage.spellId : 900 + blow.length
+      return [{ ...barrage, t: e.t - 0.01, dst: e.dst, spell: blow, spellId }, e]
+    })
+    return quick({ ...wipe, events }).verdict!
+  }
+  const { spell } = barrage
+  const none = felled(spell, spell, '一', '二二', '三三三')
+  assert.deepEqual([none.count, none.killer, none.tally, none.advice], [4, undefined, undefined, undefined])
+  const told = felled(spell, spell, '一', '二二', '三三三', spell)
+  assert.deepEqual([told.count, told.before, told.killer!.spell, told.killer!.count], [4, 1, spell, 3])
+  assert.equal(told.tally, '半数倒下前 6 次阵亡，3 次死于')
+  assert.match(told.advice!, /^全团在外圈标记处集合引她/)
+  // The seventh death came when half of them lay dead already.
+  assert.equal(felled(spell, spell, '一', '二二', '三三三', undefined, spell).tally, undefined)
+})
+
+test('此前阵亡数的是人：复活后又倒下的只算一个，主动牺牲的不算', () => {
+  const [first, ...wave] = wipe.events.filter(isDeath)
+  const falls = (...more: LogEvent[]) =>
+    quick({ ...wipe, events: [...wipe.events, ...more].sort((a, b) => a.t - b.t) }).verdict!
+  assert.deepEqual([falls().before, clock(falls().earliest)], [1, '01:22'])
+  assert.equal(falls({ ...first, t: 120 }).before, 1)
+  const other = { ...wave[0], t: 100 }
+  assert.equal(falls({ ...first, t: 120 }, other).before, 2)
+  // Divine Intervention: the log names the paladin as source and target.
+  const gift: LogEvent = {
+    t: 60, kind: 'damage', src: other.dst, dst: other.dst, spell: '神圣干涉', spellId: 19752, extra: '即死',
+  }
+  const given = quick({ ...wipe, events: [...wipe.events, gift, { ...other, t: 60.01 }].sort((a, b) => a.t - b.t) })
+  assert.deepEqual([given.verdict!.before, clock(given.verdict!.earliest)], [1, '01:22'])
+  assert.deepEqual([given.deathCount, given.deaths[0].given, given.deaths[1].given], [12, true, undefined])
+})
+
 test('倒于近战时写明首领何时起攻击第一个倒下的人，英文版不夹中文', (t) => {
   assert.equal(
     quick(wipe).verdict!.advice,
@@ -93,6 +134,11 @@ test('阵亡零散的团灭说第一次阵亡，击杀和没有阵亡的团灭�
   assert.deepEqual([quick(spared).verdict, quick(spared).deathCount], [undefined, 0])
   const won = quick({ ...wipe, result: 'kill' })
   assert.deepEqual([won.verdict, won.deathCount, won.deaths.some((d) => d.first)], [undefined, 11, false])
+})
+
+test('和上一次比较的集中减员时间就是那一次结论里的时间，阵亡零散时没有', () => {
+  assert.equal(clusterTime(wipe), quick(wipe).verdict!.from)
+  assert.equal(clusterTime(demo.find((f) => f.encounter === 1084 && f.result === 'wipe')!), undefined)
 })
 
 test('机制线索按技能合并：先列致死的，再列命中人数多的，被控住的人不算', () => {

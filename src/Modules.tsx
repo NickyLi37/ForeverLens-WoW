@@ -56,7 +56,7 @@ export function ModuleControls({ en, save }: { en: boolean; save: (values: Modul
           onChange={(e) => save({ ...modules, [id]: e.currentTarget.checked })} />
       </label>)}
     </div>
-    <div className="module-presets">
+    <div className="module-presets fl-switch" role="group">
       <button aria-pressed={allHidden} onClick={() => save(none)}>
         {en ? 'Reports & replay only' : '仅留战报与回放'}
       </button>

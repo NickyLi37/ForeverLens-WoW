@@ -25,17 +25,13 @@
 }
 .co-nav button {
   justify-content: center;
-  border-radius: 0;
-  padding: var(--space-5) var(--space-8);
-  min-height: 45px;
+  padding: 0 var(--space-8);
+  min-height: 40px;
   color: var(--secondary);
-  font-weight: 600;
+  font-weight: var(--strong);
 }
-.co-nav button[aria-pressed='true'] {
-  color: var(--accent);
-  box-shadow: inset 0 -2px var(--accent);
-  background: var(--accent-soft);
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+.co-nav button:hover {
+  color: var(--text);
 }
 .co-nav b,
 .co-tag,
@@ -43,7 +39,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-xs);
   padding: 0 var(--space-3);
-  font-weight: 500;
+  font-weight: 400;
   font-size: 12px;
   background: var(--wash);
   color: var(--secondary);
@@ -54,7 +50,7 @@
   font-size: 13px;
 }
 .co-nav strong {
-  color: var(--gold);
+  color: var(--text);
 }
 .co-ruling {
   border-block: 1px solid var(--line);
@@ -85,7 +81,7 @@
 }
 .co-ruling b {
   font-size: 13px;
-  color: var(--gold);
+  color: var(--text);
 }
 .co-ruling span {
   font-size: 13px;
@@ -114,13 +110,13 @@
   opacity: 0.6;
   cursor: default;
 }
-.co-ruling button[aria-pressed='true']:not(:disabled),
 .co-ruling button:not(:disabled):hover,
-.co-wrap button:not(:disabled):hover,
-.co-nav button:hover {
-  background: var(--spot);
-  color: var(--gold);
-  border-color: var(--gold);
+.co-title button:hover,
+.co-event > button:last-child:hover,
+.co-none button:hover,
+.co-copy button:hover {
+  color: var(--text);
+  background: var(--raised);
 }
 .co-wrap {
   min-width: 0;
@@ -169,7 +165,7 @@
 .co-skill summary,
 .co-links button {
   cursor: pointer;
-  color: var(--gold);
+  color: var(--accent);
   font-size: 13px;
 }
 .co-info p {
@@ -210,7 +206,7 @@
 .co-title strong {
   color: var(--gold);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .co-title .co-person b {
   font-size: 16px;
@@ -285,11 +281,6 @@
 .co-planrow > *:not(:first-child) {
   justify-self: end;
 }
-.co-row[aria-pressed='true'],
-.co-planrow[aria-pressed='true'] {
-  background: var(--spot);
-  box-shadow: inset 3px 0 var(--gold);
-}
 .co-person,
 .co-spell {
   min-width: 0;
@@ -305,7 +296,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
-  font-weight: 600;
+  font-weight: var(--strong);
   min-width: 0;
 }
 .co-spell b {
@@ -323,7 +314,7 @@
 .co-planrow em {
   color: var(--red);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--strong);
   font-style: normal;
 }
 .co-tag[data-state='confirmed'] {
@@ -365,15 +356,11 @@
   background: var(--wash);
   border: 1px solid var(--hair);
   border-radius: var(--radius-sm);
-  color: var(--gold);
+  color: var(--text);
 }
 .co-trend button small {
   font-size: 11px;
   color: var(--secondary);
-}
-.co-trend button[aria-current] {
-  background: var(--spot);
-  border-color: var(--gold);
 }
 .co-trend button:disabled {
   opacity: 1;
@@ -409,8 +396,7 @@
 }
 .co-trend button:enabled:hover,
 .co-peaks button:hover {
-  background: var(--spot);
-  border-color: var(--gold);
+  background: var(--surface);
 }
 .co-peaks b {
   white-space: nowrap;
@@ -420,7 +406,7 @@
 .co-peaks time {
   display: flex;
   align-items: center;
-  font-weight: 600;
+  font-weight: var(--strong);
   font-size: 13px;
   gap: var(--space-4);
   color: var(--gold);
@@ -477,7 +463,7 @@
 .co-event-main time {
   font-variant-numeric: tabular-nums;
   color: var(--text);
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 .co-event-main .co-tag {
   margin-left: auto;
@@ -642,7 +628,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--text);
-  font-weight: 600;
+  font-weight: var(--strong);
   text-overflow: ellipsis;
 }
 .co-right .co-card svg,
@@ -655,7 +641,7 @@
 }
 button.co-card:hover,
 button.co-card:focus-visible {
-  border-color: var(--gold);
+  border-color: var(--accent);
   color: var(--text);
 }
 .st-mech.st-focus {

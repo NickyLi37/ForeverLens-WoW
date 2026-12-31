@@ -32,6 +32,9 @@ try {
         } },
       })
     }, theme)
+    // The README previews show the Windows build wherever they are captured: Ctrl, not ⌘.
+    if (docs) await page.addInitScript(() =>
+      Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'Win32' }))
     const all = (s) => page.locator(s)
     const at = (s) => all(s).first()
     const click = (s) => at(s).click()
@@ -59,10 +62,24 @@ try {
       assert.match(await at('.ws-member').innerText(), /Birch/)
       assert.match(await at('.ws-people').innerText(), /Dawn/)
       assert.equal(await at('html').getAttribute('data-theme'), theme)
-      if (shots) await page.screenshot({ path: shotsPath('spirits'), animations: 'disabled' })
-      if (docs && locale !== 'zh-TW') await page.screenshot({
-        path: 'docs/screenshots/spirits-' + (locale === 'en-US' ? 'en' : 'zh') + '.png', animations: 'disabled',
+      // Every row of the table stands in the columns of its head.
+      const loose = await at('.ws-list').evaluate((el) => {
+        const starts = (row, cells) => [...row.querySelectorAll(cells)].map((x) => x.getBoundingClientRect().left)
+        const head = starts(el, '.ws-head > span')
+        return [...el.querySelectorAll('.ws-expand')].filter((row) =>
+          starts(row, ':scope > :not(svg)').some((left, i) => Math.abs(left - head[i]) > 2)).length
       })
+      assert.equal(loose, 0, 'Rows beside the columns of the Wild Spirits')
+      if (shots) await page.screenshot({ path: shotsPath('spirits'), animations: 'disabled' })
+      if (docs && locale !== 'zh-TW') {
+        // The conclusion and the list of events come first on this page.
+        await at('.ws-review').evaluate((el) => scrollTo(0, scrollY + el.getBoundingClientRect().top - 88))
+        await page.mouse.move(1, 1)
+        await page.screenshot({
+          path: 'docs/screenshots/spirits-' + (locale === 'en-US' ? 'en' : 'zh') + '.png', animations: 'disabled',
+        })
+        await page.evaluate(() => scrollTo(0, 0))
+      }
       for (const width of [1440, 1160, 960]) {
         await page.setViewportSize({ width, height: 960 })
         const wide = await at('.ws-desk').evaluate((el) => {

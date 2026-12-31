@@ -6,6 +6,7 @@ import { catalog, clientCatalog, hiddenFromJournal, zoneArtKey } from '../src/ca
 import { lootData, zoneKinds } from '../src/lootData.ts'
 import { provisionalLootName } from '../src/lootCache.ts'
 import { lootFacts } from '../src/lootDetails.ts'
+import { best, roleNumber, wantedBy } from '../src/best.ts'
 import languages from '../src/gear/lootLocales.json' with { type: 'json' }
 import worn from '../src/gear/items.json' with { type: 'json' }
 import sources from './loot-sources.json' with { type: 'json' }
@@ -317,5 +318,18 @@ export function lootLua() {
     lines.push('    }', 'end')
   }
   lines.push('if names then for id, text in pairs(names) do F.items[id][6]=text end end')
+  // The gear page with its lists is an addon of its own and may stay unloaded. The guide takes the
+  // role of a talent tree from here as well.
+  const waits = new Map()
+  best.sets.forEach((set, i) => {
+    for (const id of wantedBy(set)) waits.set(id, [...(waits.get(id) ?? []), i + 1])
+  })
+  lines.push('-- The gear lists: class, talent tree and role (1 tank, 2 damage, 3 healer).', 'F.gearLists = {')
+  for (const { id, tab, role } of best.sets)
+    lines.push('    {class=' + q(id.split('/')[0].toUpperCase()) + ',tab=' + (tab + 1) + ',role=' + roleNumber[role] + '},')
+  lines.push('}', '-- The lists that wait for a drop, or for what it is exchanged for.', 'F.gearDrops = {')
+  for (const [id] of lootData.items)
+    if (waits.has(id)) lines.push('    [' + id + ']={' + waits.get(id).join(',') + '},')
+  lines.push('}')
   return lines.join('\n') + '\n'
 }

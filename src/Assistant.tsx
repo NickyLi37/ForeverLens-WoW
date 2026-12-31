@@ -1,8 +1,8 @@
 import { currentLocale, hostError, t } from './locale.ts'
-import { useMemo, useEffect, useState } from 'react'
+import { useMemo, useEffect, useRef, useState } from 'react'
 import { Settings2, ShieldCheck, Send, LoaderCircle, Sparkles, ArrowLeft } from 'lucide-react'
 import type { Replay } from './Battle.tsx'
-import { fightName } from './analysis.ts'
+import { clock, fightName } from './analysis.ts'
 import { Modal } from './Details.tsx'
 import type { Query } from './finder.ts'
 import { tips, evidence } from './evidence.ts'
@@ -16,6 +16,21 @@ const starters = [
   '回蓝来源有哪些，实收和溢出各多少？',
 ]
 const blank = { base: '', model: '', hasKey: false, stored: false }
+/** How long the model has been at it. A slow one looks like a broken one without that. */
+function Elapsed({ writing, en }: { writing: boolean; en: boolean }) {
+  const [start] = useState(Date.now)
+  const [now, tick] = useState(start)
+  useEffect(() => {
+    const timer = setInterval(() => tick(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  const said = writing ? (en ? 'Answering ' : '正在回答 ') : en ? 'Waiting ' : '已等待 '
+  return (
+    <small className="elapsed" role="timer">
+      {said + clock(Math.floor((now - start) / 1000))}
+    </small>
+  )
+}
 export function Assistant({
   f,
   seek,
@@ -35,6 +50,12 @@ export function Assistant({
     [remember, persist] = useState(false)
   const [cleared, confirmClear] = useState(false)
   const [local, offline] = useState(false)
+  const asking = useRef(false)
+  const problem = useRef<HTMLDivElement>(null)
+  // It stands below everything, and with an answer above it that is out of sight.
+  useEffect(() => {
+    problem.current?.scrollIntoView({ block: 'nearest' })
+  }, [error, busy])
   const locale = currentLocale()
   const preview = useMemo(
     () => evidence(f, query, question, hidden).preview,
@@ -59,7 +80,11 @@ export function Assistant({
       ?.settings()
       .then(apply)
       .catch((e) => warn(hostError(e)))
+    const deaf = window.lens?.onAnswer((text) => {
+      if (asking.current) reply(text)
+    })
     return () => {
+      deaf?.()
       void window.lens?.cancel()
     }
   }, [])
@@ -106,17 +131,21 @@ export function Assistant({
     wait(true)
     reply('')
     offline(false)
+    asking.current = true
     try {
       reply(await window.lens.ask({ ...outbound, reviewed: true }))
     } catch (e) {
+      // What has come of the answer until then stays.
       warn(hostError(e))
     } finally {
+      asking.current = false
       wait(false)
     }
   }
+  // A time leads out of the dialog, which ends the request. While the answer is written it is text.
   const rich = (s: string) =>
     s.split(/((?<![−-])\b\d{1,3}:\d{2}(?:\.\d{1,3})?\b)/).map((part, i) => {
-      if (i % 2 === 0) return part
+      if (i % 2 === 0 || busy) return part
       const [m, v] = part.split(':').map(Number),
         t = m * 60 + v
       return t <= f.duration && v < 60 ? (
@@ -308,10 +337,13 @@ export function Assistant({
               {!window.lens ? (
                 <small>联网问答仅在桌面版提供</small>
               ) : busy ? (
-                <button className="gold" onClick={() => window.lens?.cancel()}>
-                  <LoaderCircle />
-                  停止生成
-                </button>
+                <>
+                  <Elapsed writing={!!answer} en={locale === 'en'} />
+                  <button className="gold" onClick={() => window.lens?.cancel()}>
+                    <LoaderCircle />
+                    停止生成
+                  </button>
+                </>
               ) : (
                 <button
                   className="gold"
@@ -325,7 +357,7 @@ export function Assistant({
             </div>
           </>
         )}
-        {error && <div className="warn" role="alert">{error}</div>}
+        {error && <div ref={problem} className="warn" role="alert">{error}</div>}
       </div>
     </Modal>
   )

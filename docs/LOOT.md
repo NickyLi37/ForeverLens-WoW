@@ -4,6 +4,7 @@
 
 - **在游戏里**，鼠标移到图标、名称或物品编号上均可查看游戏原生提示。物品尚未缓存时会先显示摘要，收到资料后更新当前悬停项。战斗限制期间先看离线记录，脱战后再查看。
 - **桌面端和离线网页**支持简体、繁体和英文物品名，也可输入 `物品：278427` 反查首领。搜索时匹配的物品排在前面。副本里不归首领的掉落在首领列表最后一项，搜物品名或怪物名也能找到。名称输全时直接打开那一项，其余匹配留在列表里。选择其他首领会重置分类。将鼠标移到物品上或用 Tab 键聚焦可查看详情。点按可固定，按 Esc 关闭。小窗口内可用滚轮、触控滑动或翻页键读完较长的说明。
+- **皇冠**标在图标角上，表示这件是你的[毕业装](BEST.md)，或换它的凭证。插件看你当前的职业和天赋，桌面端看写日志的人在首领战开始时的天赋。读不到天赋，或者隐藏了 BiS 模块，就没有皇冠。
 - **语言**跟随当前界面。插件优先用游戏客户端同语言的物品名。遇到缺少正式译名的物品，仍可用英文名搜索。可自行选择同版本的 `Cache/ADB/zhCN/DBCache.bin` 或 `Cache/ADB/zhTW/DBCache.bin` 补全。只在当前窗口使用，关闭后清除。文件不上传。英国英语使用英语物品名。
 - 桌面搜索还可匹配套装和部分[客户端效果名](https://wago.tools/db2/SpellName/csv?build=1.60.1.71542&locale=zhCN)。例如，输入「翁布里诺斯的左牙」可找到 `278990`。物品译名仍待核实时，浮窗单独标明效果名。
 
@@ -38,7 +39,7 @@
 
 ## 掉落几率 · Drop chances
 
-两端显示的是每次击杀的估算值，不代表个人拿到物品的概率。样本数分列为队伍掷骰和开尸体记录，同一具尸体可能被多人打开。没有可靠数字的留空，空白不等于零，例如任务物品、坐骑、贡品、小怪掉落和荒野之王的掉落。
+两端只显示每次击杀的估算几率，不代表个人拿到物品的概率。样本数不写在页面上，只在这里和[资料](../src/gear/odds.json)里，分队伍掷骰和开尸体两种记录，同一具尸体可能被多人打开。没有可靠数字的留空，空白不等于零，例如任务物品、坐骑、贡品、小怪掉落和荒野之王的掉落。
 
 - **样本和方法**。242 个地下城遭遇有 1,516 份队伍掷骰记录、7,787 次开尸体记录。后者在有对照的掉落池中可见约 87.5% 的物品。按每组的平均件数及相对权重估计单件几率。排除两个开箱场次及三具尸体的场次后，1,506 份掷骰记录有 1,775 件，按模型为 1,774.8 件。这是样本内的总量检查，不能证明单件权重准确。
 - **通灵学院**。六场遭遇有共享装备池。`2803`、`2806`、`2808` 和 `2812` 单独估计职业装备和共享池的份额，按掷骰数及修正后的开尸体数平滑。`2807` 的 `16722` 证据不足，暂不写掉率。
@@ -78,7 +79,7 @@ Open the journal, select an encounter and choose Loot. To report a correction in
 - The weapon tuple lists minimum damage, maximum damage, speed in seconds and displayed damage per second. Preserve `weaponModifier` from ItemSparse when present. Check the displayed DPS before rounding, including the three exceptions above. `ammoDps` is the extra damage per second granted by an arrow or bullet.
 - [Additional names](../src/gear/lootLocales.json) supply seven more addon locales. [Source records](../scripts/loot-sources.json) store three name references per item in zhCN, enUS, zhTW order. Each additional locale has a string of letters in ascending item ID order. `zones` repeats the rows of the shared data in the same order: first the letters of the three names, then the evidence per item. [The tables below](#source-letters) explain the letters.
 - Each item of an encounter carries the letters of the sources that name it there. They are references, not chances or a ranking. `notes` says in words where a link rests on a single source.
-- `npm run data:check` asks public sources what changed since the snapshot: the live client build, the entries of [Blizzard's hotfix topic](https://us.forums.blizzard.com/en/wow/t/2403040) that name an instance, a boss or loot, and items that [EG Link](https://github.com/JIVESCORP/eg-link-output-wowf) (CC BY 4.0) or [Forever Drop Tables](https://github.com/valcheffnet/DropTables) (CC BY-SA 4.0) recorded at least twice on a boss whose list lacks them. Two players who open the same corpse count as two. It also lists our epics without a boss. Look up each hint before changing the data. The command follows robots.txt, waits a second between requests and changes no file. `npm run data:check -- --offline` skips the network.
+- `npm run data:check` asks public sources what changed since the snapshot: the live client build, the entries of [Blizzard's hotfix topic](https://us.forums.blizzard.com/en/wow/t/2403040) that name an instance, a boss or loot, and items that [EG Link](https://github.com/JIVESCORP/eg-link-output-wowf) (CC BY 4.0) or [Forever Drop Tables](https://github.com/valcheffnet/DropTables) (CC BY-SA 4.0) recorded at least twice on a boss whose list lacks them. Two players who open the same corpse count as two. It also lists our epics without a boss and the [gear lists](BEST.md#checks-and-updates) whose source changed after our revision. Look up each hint before changing the data. The command follows robots.txt, waits a second between requests and changes no file. `npm run data:check -- --offline` skips the network.
 - Run `npm run loot:audit`, `npm run art:audit` and `npm run addon`, then test both clients. The audit ends with the worn raid epics that no list has. It knows no recipes. Add the drop, or its number to the exceptions in [loot.mjs](../scripts/loot.mjs). The builds read local files only. Changes to item IDs, names, evidence and icon digests should be reviewed together. Never bundle a player's cache.
 
 ### Source letters

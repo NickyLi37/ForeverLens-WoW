@@ -143,6 +143,11 @@
   width: 16px;
   height: 16px;
 }
+.nt-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
 .nt-copy {
   flex: none;
   height: var(--control-lg);
@@ -671,29 +676,96 @@
 .nt-raid {
   padding-bottom: var(--space-2);
 }
-.nt-raid > header {
+:is(.nt-raid, .nt-trash) > header {
   padding: var(--space-6) var(--space-8) 0;
 }
+.nt-raid > header > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-7);
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--type-12);
+}
+.nt-raid > header > p > time {
+  color: var(--faint);
+}
+.nt-raid > header b {
+  color: var(--text);
+  font-weight: var(--strong);
+}
+.nt-trash {
+  padding-bottom: var(--space-2);
+}
+.nt-trash > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  align-items: start;
+}
+.nt-trash tbody tr {
+  position: relative;
+}
+.nt-trash tbody :is(th, td) {
+  height: 34px;
+}
+.nt-trash th:first-child {
+  width: 54px;
+}
+.nt-trash th:nth-child(3) {
+  width: 54px;
+}
+.nt-trash th:nth-child(4) {
+  width: 46px;
+}
+.nt-trash :is(th, td):nth-child(n + 3) {
+  text-align: right;
+}
+.nt-trash td:first-child {
+  color: var(--muted);
+}
+.nt-trash td:last-child:not([data-none]) {
+  color: var(--red);
+  font-weight: var(--strong);
+}
+.nt-trash th > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.nt-trash .nt-name {
+  display: block;
+  overflow: hidden;
+  min-width: 0;
+  font-size: var(--type-13);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nt-trash th small {
+  flex: none;
+  color: var(--muted);
+}
 .nt-raid > header > span,
+.nt-trash > header > span,
 .nt-totals > header > span,
 .nt-members > header > div > span {
   color: var(--muted);
   font-size: var(--type-13);
 }
 .nt-raid th:nth-child(1) {
-  width: 22%;
+  width: 21.5%;
 }
 .nt-raid th:nth-child(2) {
-  width: 12.5%;
+  width: 11.5%;
 }
 .nt-raid th:nth-child(3) {
   width: 30%;
 }
 .nt-raid th:nth-child(4) {
-  width: 8.5%;
+  width: 8%;
 }
 .nt-raid th:nth-child(5) {
-  width: 15%;
+  width: 17%;
 }
 .nt-raid th:nth-child(6) {
   width: 5%;
@@ -704,7 +776,7 @@
 .nt-raid tr > :nth-child(n + 6) {
   text-align: right;
 }
-.nt-boss {
+:is(.nt-boss, .nt-pull) {
   position: relative;
 }
 .nt-boss > :is(th, td) {
@@ -781,12 +853,57 @@
 .nt-tries {
   gap: var(--space-5);
 }
-.nt-tries > span {
+.nt-count {
+  position: relative;
   flex: none;
-  width: 34px;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  /* As wide with the arrow as without it, so that the marks of all bosses begin on one line. */
+  width: 50px;
+  height: var(--control-md);
   color: var(--muted);
   font-size: var(--type-12);
+}
+span.nt-count {
+  padding-right: 16px;
+  line-height: var(--control-md);
   text-align: right;
+}
+.nt-count > svg {
+  width: 14px;
+  height: 14px;
+}
+.nt-count[aria-expanded='true'] > svg {
+  rotate: 180deg;
+}
+button.nt-count:hover {
+  color: var(--text);
+}
+/* The pulls of one boss, in the columns of his line and below his name. */
+.nt-pull > :is(th, td) {
+  height: 34px;
+  color: var(--secondary);
+}
+.nt-raid .nt-pull > th {
+  padding-left: 46px;
+}
+.nt-pull .nt-name {
+  font-size: var(--type-13);
+  font-weight: 400;
+}
+.nt-pull time {
+  margin-left: var(--space-3);
+  color: var(--faint);
+}
+.nt-pull > td:nth-child(3) > span {
+  color: var(--muted);
+}
+.nt-pull :is(b, [data-best]) {
+  color: var(--text);
+  font-weight: var(--strong);
+}
+.nt-pull > td:nth-child(n + 6) {
+  font-size: var(--type-13);
 }
 .nt-pulls {
   position: relative;
@@ -904,36 +1021,8 @@ button:is(.nt-low, .nt-fall):hover > :is(b, span) {
   pointer-events: none;
 }
 .nt-scope {
-  display: flex;
   align-self: start;
-  gap: var(--space-1);
   margin: var(--space-4) var(--space-8) 0;
-  padding: var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--hair);
-}
-.nt-scope button {
-  position: relative;
-  height: var(--control-sm);
-  padding: 0 var(--space-5);
-  border-radius: var(--radius-xs);
-  color: var(--muted);
-  font-size: var(--type-12);
-}
-/* The hit area is as high as the frame around it. */
-.nt-scope button:before {
-  content: '';
-  position: absolute;
-  inset: -2px 0;
-}
-.nt-scope button:hover {
-  color: var(--text);
-}
-.nt-scope button[aria-pressed='true'] {
-  background: var(--raised);
-  color: var(--text);
-  font-weight: var(--strong);
 }
 .nt-figures {
   flex: 1;
@@ -958,10 +1047,6 @@ button:is(.nt-low, .nt-fall):hover > :is(b, span) {
 }
 .nt-figures > button:hover {
   background: var(--wash);
-}
-.nt-figures > button[aria-pressed='true'] {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .nt-figures svg {
   width: 15px;
@@ -1014,16 +1099,15 @@ button:is(.nt-low, .nt-fall):hover > :is(b, span) {
   margin-right: calc(-1 * var(--space-3));
   padding: 0 var(--space-3);
   gap: var(--space-2);
-  color: var(--muted);
+  color: var(--accent);
   font-size: var(--type-12);
 }
 .nt-rules > button:hover {
-  color: var(--text);
+  color: var(--accent-hover);
 }
 .nt-rules svg {
   width: 14px;
   height: 14px;
-  color: var(--faint);
 }
 .nt-rules > div {
   position: absolute;
@@ -1086,10 +1170,18 @@ button:is(.nt-low, .nt-fall):hover > :is(b, span) {
 }
 .nt-causes li {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
+  grid-template-columns: 26px minmax(0, 1fr) auto auto;
   gap: var(--space-2) var(--space-6);
   align-items: center;
   font-size: var(--type-13);
+}
+.nt-causes li > small {
+  grid-column: 3;
+  font-size: var(--type-12);
+  color: var(--muted);
+}
+.nt-causes li > b {
+  grid-column: 4;
 }
 .nt-causes li > :is(.fl-ability, svg) {
   grid-row: 1 / 3;
@@ -1335,7 +1427,7 @@ button:is(.nt-low, .nt-fall):hover > :is(b, span) {
   padding: var(--space-1);
   color: var(--muted);
 }
-.nt-person > span {
+.nt-person [data-raw] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1404,7 +1496,7 @@ button:is(.nt-low, .nt-fall):hover > :is(b, span) {
     position: absolute;
     clip-path: inset(50%);
   }
-  .nt-boss {
+  :is(.nt-boss, .nt-pull) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1412,15 +1504,15 @@ button:is(.nt-low, .nt-fall):hover > :is(b, span) {
     padding: var(--space-4) var(--space-4) var(--space-4) 46px;
     border-bottom: 1px solid var(--hair);
   }
-  .nt-boss:last-child {
+  :is(.nt-boss, .nt-pull):last-child {
     border: 0;
   }
-  .nt-boss:after {
+  :is(.nt-boss, .nt-pull):after {
     content: '';
     order: 1;
     flex-basis: 100%;
   }
-  .nt-raid .nt-boss > :is(th, td) {
+  .nt-raid :is(.nt-boss, .nt-pull) > :is(th, td) {
     display: flex;
     align-items: center;
     order: 2;
@@ -1430,18 +1522,21 @@ button:is(.nt-low, .nt-fall):hover > :is(b, span) {
     padding: 0;
     border: 0;
   }
-  .nt-raid .nt-boss > th {
+  .nt-raid :is(.nt-boss, .nt-pull) > th {
     flex: 1;
+  }
+  .nt-raid .nt-boss > th {
     margin-left: -38px;
   }
-  .nt-raid .nt-boss > :is(th, td:nth-child(2), td:last-child) {
+  .nt-raid :is(.nt-boss, .nt-pull) > :is(th, td:nth-child(2), td:last-child) {
     order: 0;
   }
-  .nt-boss > td:not(:nth-child(2), :last-child) > .nt-label {
+  :is(.nt-boss, .nt-pull) > td:not(:nth-child(2), :last-child) > .nt-label {
     display: inline;
     flex: none;
   }
-  .nt-raid .nt-boss > td:has(> :is(.nt-low, .nt-fall)[data-none]) {
+  .nt-raid :is(.nt-boss, .nt-pull) > td:has(> :is(.nt-low, .nt-fall)[data-none]),
+  .nt-raid .nt-pull > td[data-none] {
     display: none;
   }
   button:is(.nt-low, .nt-fall) {
@@ -1450,8 +1545,13 @@ button:is(.nt-low, .nt-fall):hover > :is(b, span) {
   .nt-tries {
     gap: var(--space-4);
   }
-  .nt-tries > span {
+  .nt-count {
     width: auto;
+    height: 24px;
+  }
+  span.nt-count {
+    padding: 0;
+    line-height: 24px;
   }
   .nt-pulls {
     padding: 0;
@@ -1543,7 +1643,7 @@ button:is(.nt-low, .nt-fall):hover > :is(b, span) {
   .nt-members [data-ranked] + * {
     padding-right: var(--space-4);
   }
-  .nt-person > span {
+  .nt-person [data-raw] {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;

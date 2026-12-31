@@ -94,11 +94,20 @@ function K.put(region, parent, x, y, w, h)
     region:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
     if w then region:SetSize(w, h) end
 end
+-- Every input box is made here and nowhere else, so that K.release knows all of them.
+local inputs = {}
 function K.frame(kind, parent, x, y, w, h, name)
     local box = CreateFrame(kind, name, parent)
     box:SetSize(w, h)
     box:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+    if kind == "EditBox" then inputs[#inputs+1] = box end
     return box
+end
+-- In a fight the keys belong to the game. Whoever was still typing would neither walk nor cast.
+function K.release()
+    for _, box in ipairs(inputs) do
+        if F.call(box.HasFocus, box) then box:ClearFocus() end
+    end
 end
 function K.block(parent, x, y, w, h, key, layer, alpha)
     local tex = parent:CreateTexture(nil, layer or "BACKGROUND")
@@ -459,7 +468,8 @@ function Icon:Unit(row)
 end
 -- The drawn portrait of a boss in the catalogue.
 function Icon:Face(boss)
-    if boss.stock then self:File(132594)
+    -- The entry behind the bosses: a chest among the drops, a skull in the guide.
+    if boss.stock or boss.trash then self:File(F.ui.view == "loot" and 132594 or 133730)
     elseif boss.face then self:Tile("RaidFaces", boss.face-1, 8, 4)
     else
         local n = boss.portrait-1

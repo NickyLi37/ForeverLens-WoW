@@ -2,11 +2,11 @@ import { ModuleControls, VisibleModules, useModulePreferences } from './Modules.
 import { useNavStrip } from './NavStrip.tsx'
 import { addEncounterNames, hostError, setFightLocale } from './locale.ts'
 import { catalog } from './catalog.ts'
-import { DesktopControls, LiveBar } from './DesktopControls.tsx'
+import { DesktopControls, LiveBar, useTuckedBar } from './DesktopControls.tsx'
 import { useDesktop } from './useDesktop.ts'
-import { combineFiles, idle, logRows, quietLog, type LogRow } from './feed.ts'
+import { combineFiles, idle, logRows, lostLogs, quietLog, unusable, type LogRow } from './feed.ts'
 import { LogError, logProblems, readerProblem, withLine, type Report } from './logProblems.ts'
-import { RecentLogs, logTime } from './RecentLogs.tsx'
+import { LostLogs, RecentLogs, logTime } from './RecentLogs.tsx'
 import { ImportReport, ReadingLog, StartBanner, loaded } from './Start.tsx'
 import { FightHead, type Section } from './FightHead.tsx'
 import { RaidHome, toMember } from './Raid.tsx'
@@ -18,8 +18,10 @@ import { Attempts } from './Attempts.tsx'
 import { foldPulls, previousAttempt } from './attempts.ts'
 import { hasRuling } from './reviewMetrics.ts'
 import {
-  forget, inOrder, isHeld, openSaved, remember, restore, savedEvenings, savedLogs, type SavedLog,
+  fillResults, forget, inOrder, isHeld, keepResults, openSaved, remember, restore, savedEvenings, savedLogs,
+  savedResults, type SavedLog,
 } from './vault.ts'
+import type { Result } from './results.ts'
 import { MoreSaved, SavedLogs } from './SavedLogs.tsx'
 import { Boundary, LeftOut, setback, Stopped, unreadable } from './Rescue.tsx'
 import { useHistory } from './useHistory.ts'
@@ -31,6 +33,7 @@ import { ArrowLeft, GitCompareArrows } from 'lucide-react'
 import { Insights } from './Insights.tsx'
 import { ProjectLinks, Reference } from './Reference.tsx'
 import { Review } from './Review.tsx'
+import { firstLoss } from './reviewRules.ts'
 import type { Mode as ReviewMode } from './Coaching.tsx'
 import { TalentPlans } from './TalentPlans.tsx'
 import { Best, type BestChoice } from './Best.tsx'
@@ -43,6 +46,7 @@ import { HomePage, HomeSearch } from './Home.tsx'
 import { NightPage, type NightChoice, type NightView } from './Night.tsx'
 import { nights } from './night.ts'
 import { homeData } from './homeData.ts'
+import { readChoices } from './counted.ts'
 import { currentLocale, languageChoice, selectedLanguage, theme, preferences } from './locale.ts'
 import { Globe, Sun, Moon } from 'lucide-react'
 import { Finder } from './Finder.tsx'
@@ -70,7 +74,7 @@ import {
 } from 'lucide-react'
 import type { Fight, LogEvent, Metric } from './model.ts'
 import { preload, readFile, saveBook, demo, type Book, type Profile } from './storage.ts'
-import { classes, fightName, fmt, metrics, roster, type Roster } from './analysis.ts'
+import { classes, fightName, fmt, isPull, metrics, roster, type Roster } from './analysis.ts'
 import { forgetMembers, numberMembers } from './memberCodes.ts'
 import { namesSomebody } from './playerNames.ts'
 import { Battle, Stats, Badge, section, type Period } from './Battle.tsx'
@@ -132,7 +136,8 @@ function initialTime(f: Fight) {
       e.t > f.duration * 0.12 &&
       e.t < f.duration * 0.8,
   )
-  if (r.deaths.length && f.result === 'wipe') return Math.max(0.01, r.deaths[0].t - 1)
+  const loss = f.result === 'wipe' && firstLoss(f, r)
+  if (loss) return Math.max(0.01, loss.t - 1)
   return mechanic?.t ?? Math.floor(f.duration * 0.37 * 10) / 10
 }
 const clamp = (t: number, f: Fight) => Math.min(f.duration, Math.max(0, t))
@@ -275,16 +280,31 @@ function App({
     /** What was pressed. It gets the keyboard focus back. */
     row?: Element | null
     follow?: string
-    from: 'summary' | 'review' | 'compare' | 'analysis' | 'find'
+    from: 'summary' | 'review' | 'compare' | 'analysis' | 'find' | 'journal'
     original?: string
+    /** The boss in the journal. */
+    boss?: { zone: string; encounter: number }
   }>()
   function returnToDetail() {
-    const { y = 0, row } = origin ?? {}
+    const { y = 0, row, boss } = origin ?? {}
     if (origin?.from === 'compare' && origin.original) pick(origin.original, 'compare')
-    else navigate(origin?.from || 'summary')
+    else if (boss) {
+      // Where the journal was opened from stays what it was.
+      const [from, height] = [journalOrigin.current, journalScroll.current]
+      navigate('journal', boss.zone, boss.encounter)
+      journalOrigin.current = from
+      journalScroll.current = height
+    } else navigate(origin?.from || 'summary')
     requestAnimationFrame(() => {
       window.scrollTo(0, y)
-      if (row instanceof HTMLElement && row !== document.body) row.focus({ preventScroll: true })
+      if (!(row instanceof HTMLElement) || row === document.body) return
+      // The journal was built anew.
+      const label = row.ariaLabel
+      const back =
+        row.isConnected || !label
+          ? row
+          : document.querySelector<HTMLElement>(`main [aria-label="${CSS.escape(label)}"]`)
+      back?.focus({ preventScroll: true })
     })
   }
   // How far down the Night page one of its pulls was opened. Unlike `origin` this outlasts a
@@ -372,12 +392,13 @@ function App({
   const all = pulls.fights
   const f = pulls.find(id) ?? all[0]
   const directory = useMemo(() => {
-    const data = homeData(all)
+    const data = homeData(all, readChoices())
     return journalVisible ? data : { ...data,
       raids: data.raids.filter((z) => z.chosen),
       dungeons: data.dungeons.filter((z) => z.chosen),
     }
-  }, [all, journalVisible])
+    // The daily summary can count a reset after all.
+  }, [all, journalVisible, page])
   useEffect(() => {
     if (!visible(page)) browse(f ? 'summary' : 'home')
     if (!visible(journalOrigin.current)) journalOrigin.current = 'home'
@@ -618,7 +639,7 @@ function App({
       setT(initialTime(next))
       mark('')
       changePeriod('now')
-      bosses = fold(batch).fights.filter((x) => x.result !== 'pack').length
+      bosses = fold(batch).fights.filter(isPull).length
     }
     if (lines.length) publish({ logs: batch.length, pulls: bosses, lines })
     else say(loaded(batch.length, bosses, en))
@@ -661,11 +682,35 @@ function App({
     }
   }, [books, example, snapshot, logs, id, hidden])
   useEffect(() => mask.set(hidden), [hidden])
+  useEffect(() => {
+    if (!example && !leftOut) void keepResults(books)
+  }, [books, example, leftOut])
+  // How far the pulls of other evenings got, for the page of a boss.
+  const [results, setResults] = useState<ReadonlyMap<string, Result[]>>(new Map())
+  useEffect(() => {
+    if (page !== 'journal' || !window.lens || leftOut) return
+    let here = true
+    const refresh = () =>
+      savedResults().then(
+        (map) => here && setResults(map),
+        () => {},
+      )
+    void refresh()
+    const leave = fillResults(refresh)
+    return () => {
+      here = false
+      leave()
+    }
+  }, [page, logs, books, leftOut])
+  const pastResults = useMemo(
+    () => [...results].flatMap(([file, list]) => (!example && books.some((b) => b.file === file) ? [] : [list])),
+    [results, books, example],
+  )
   // The next save would bring a removed log back, so it is closed as well. The log that is
   // being watched stays open: only its new fights would arrive after this.
-  async function removeSaved(file?: string) {
+  async function removeSaved(file?: string, keep?: boolean) {
     try {
-      await forget(file)
+      await forget(file, keep)
     } catch (e) {
       say((en ? 'Not removed. ' : '没有移除。') + reason(e, en))
       return
@@ -843,6 +888,9 @@ function App({
     error: say,
     unread: ({ file, state }) =>
       publish((report) => withLine(report, file, readerProblem(state))),
+    // After two crashes in a row only what the player asks for is opened.
+    rows: (files) =>
+      leftOut ? [] : logRows(files, own, desktop.seen, desktop.host?.info ?? idle, logs),
   })
   // For work that goes on after a wait.
   const own = example ? [] : books
@@ -895,7 +943,7 @@ function App({
     ? logRows(desktop.logs, own, desktop.seen, desktop.host?.info ?? idle, logs)
     : []
   async function openLog(log: LogRow) {
-    if (log.state === 'reading') return
+    if (log.state === 'reading') return desktop.expect(log.file)
     const book = await reopen(log.file)
     // What is saved of it may turn out to be damaged.
     if (log.state !== 'read' || (!book && log.bosses !== 0)) {
@@ -946,6 +994,23 @@ function App({
     death(e)
     show('death')
   }
+  const tucked = useTuckedBar(desktop.host)
+  const liveBar = desktop.host && (
+    <LiveBar
+      small={tucked}
+      host={desktop.host}
+      open={() => show('control')}
+      quick={desktop.quick}
+      follow={(file) => ask(window.lens?.watchLog(file))}
+      en={en}
+      hidden={hidden}
+      other={desktop.ready?.id !== f?.id ? desktop.ready : undefined}
+      jump={() => {
+        if (desktop.ready)
+          pick(desktop.ready.id, desktop.ready.result === 'wipe' ? 'review' : 'summary')
+      }}
+    />
+  )
   return (
     <VisibleModules.Provider value={modules}>
     <OpenBest.Provider value={!modules.best ? undefined : (actor, profile) => {
@@ -1040,6 +1105,7 @@ function App({
             </button>
           )}
           <div className="grow" />
+          {tucked && liveBar}
           {modules.assistant && !acrossFights && page !== 'best' && page !== 'talents' && (
             <button
               className="lensAi"
@@ -1052,7 +1118,7 @@ function App({
             </button>
           )}
           <button
-            className={'square ' + (hidden ? 'on' : '')}
+            className="square fl-pick"
             aria-pressed={hidden}
             title={hidden ? '恢复姓名' : '隐藏角色姓名'}
             onClick={() => {
@@ -1120,21 +1186,7 @@ function App({
           />
         </div>
       </header>
-      {desktop.host && (
-        <LiveBar
-          host={desktop.host}
-          open={() => show('control')}
-          quick={desktop.quick}
-          follow={(file) => ask(window.lens?.watchLog(file))}
-          en={en}
-          hidden={hidden}
-          other={desktop.ready?.id !== f?.id ? desktop.ready : undefined}
-          jump={() => {
-            if (desktop.ready)
-              pick(desktop.ready.id, desktop.ready.result === 'wipe' ? 'review' : 'summary')
-          }}
-        />
-      )}
+      {!tucked && liveBar}
       <div className="notices">
         {!!message && (
           <div role="status">
@@ -1235,6 +1287,14 @@ function App({
         />
       ) : page === 'night' ? (
         <main className="wrap" tabIndex={-1}>
+          {/* Until then the figures of the last evening are those of a part of it. */}
+          {desktop.catchingUp !== undefined && !nightOf && (
+            <p className="night-rest" role="status">
+              <LoaderCircle />
+              {(en ? 'Reading the other logs of this evening · ' : '正在读取这一晚的其他日志 · ') +
+                Math.floor(desktop.catchingUp * 100) + '%'}
+            </p>
+          )}
           <NightPage
             hidden={hidden}
             books={books}
@@ -1259,6 +1319,14 @@ function App({
               const lost = savedLogs().filter((log) => log.unread && files.includes(log.file))
               if (lost.length) say(unreadable(lost))
               return now.current.books
+            }}
+            missing={(files) => {
+              const lost = desktop.catchingUp === undefined ? lostLogs(files, own, desktop.seen) : []
+              // One that is damaged will stay so.
+              const again = lost.filter((log) => !unusable(desktop.seen[log.file].state))
+              return lost.length > 0 && (
+                <LostLogs logs={lost} again={again.length ? () => desktop.retry(again) : undefined} en={en} />
+              )
             }}
           />
           {moreSaved}
@@ -1298,10 +1366,18 @@ function App({
             initialCard={journalCard}
             initialItem={journalItem}
             all={all}
+            past={pastResults}
             demo={example}
             current={f}
             en={en}
             pick={pick}
+            watch={(key, time, zone, encounter) => {
+              const y = window.scrollY
+              const row = document.activeElement
+              pick(key, 'battle')
+              setT(time)
+              rememberView({ y, row, from: 'journal', original: f?.id, boss: { zone, encounter } })
+            }}
             importLog={() => input.current?.click()}
           />
         </main>
@@ -1359,6 +1435,7 @@ function App({
                 mode={reviewing}
                 view={review}
                 en={en}
+                demo={example}
               />
             </KeepReport>
           )}
@@ -1375,7 +1452,9 @@ function App({
                 f={f}
                 r={r}
                 all={all}
+                before={before}
                 pick={pick}
+                review={() => navigate('review')}
                 hidden={hidden}
                 seek={fromOverview}
                 find={find}
@@ -1385,7 +1464,7 @@ function App({
           {inAnalysis && (
             <div
               {...analysisNav}
-              className="analysis-tools"
+              className="analysis-tools fl-switch"
               role="group"
               aria-label={en ? 'Analysis tools' : '分析工具'}
             >
@@ -1710,7 +1789,7 @@ function App({
             </p>
             <div className="credits">
               <Reference site="wowhead">Wowhead 无限</Reference>
-              <Reference site="wow">魔兽世界官网</Reference>
+              <Reference site={'wow:' + currentLocale()}>魔兽世界官网</Reference>
               {/* A credit, not a link: uploading a log there shares other people's data. */}
               <span>{en ? 'Boss portraits: Warcraft Logs' : '首领头像来自 Warcraft Logs'}</span>
             </div>
@@ -1773,6 +1852,9 @@ async function recover() {
   const now = performance.now()
   failures = now - failed < 60000 ? failures + 1 : 1
   failed = now
+  // Right after the start, or when it happens again, newer guide data can be the reason. Then the
+  // program loads the page without them.
+  if (await window.lens?.contentFailed?.(failures)) return
   const last = kept
   const open = last && !last.sample ? last.initial : []
   if (last && failures === 1) launch({ ...last, problem: setback('error', 'home') })
@@ -1810,10 +1892,10 @@ async function startup(after?: { open: Book[]; masked?: boolean; lost: boolean }
     leftOut = (e as Error).name !== 'VersionError'
     if (leftOut) trouble = (en ? 'The saved logs cannot be opened. ' : '存档打不开。') + trouble
   }
-  const cause = after ? 'error' : crash?.memory ? 'memory' : 'crash'
+  const cause = crash?.memory ? 'memory' : crash?.count ? 'crash' : 'error'
   const back =
-    (after || crash?.count) &&
-    setback(cause, leftOut ? 'without' : after ? 'home' : 'opened', (after ?? crash)?.lost)
+    (after || crash?.count || crash?.data) &&
+    setback(cause, leftOut ? 'without' : after ? 'home' : 'opened', (after ?? crash)?.lost, crash?.data)
   const problem = [back, trouble].filter(Boolean).join(en ? ' ' : '')
   const masked = after?.masked ?? mask.get()
   if (record?.books.length)

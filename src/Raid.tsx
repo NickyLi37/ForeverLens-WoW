@@ -3,6 +3,8 @@ import { memberMatches } from './playerNames.ts'
 import { WildSpirits } from './WildSpirits.tsx'
 import { WILD_KING } from './wildSpirits.ts'
 import { SonyaDesk } from './SonyaDesk.tsx'
+import { WipeNote } from './WipeNote.tsx'
+import { conclusion } from './conclusion.ts'
 import { SONYA } from './sonya.ts'
 import { Supplies } from './Supplies.tsx'
 import { EnemyReport } from './EnemyReport.tsx'
@@ -12,7 +14,7 @@ import { LoadoutPanel } from './Loadout.tsx'
 import { GuideCard } from './Strategy.tsx'
 import { AuraPanel } from './Auras.tsx'
 import { AbilityIcon } from './Ability.tsx'
-import { englishTerm, language } from './locale.ts'
+import { currentLocale, englishTerm, language } from './locale.ts'
 import { traditional } from './traditional.ts'
 import {
   memo,
@@ -42,6 +44,7 @@ import {
   classes,
   clock,
   describe,
+  exportRoster,
   fmt,
   barColor,
   nameColor,
@@ -60,11 +63,16 @@ import {
 import { strays, type Metric, type Fight, type LogEvent } from './model.ts'
 import type { Query } from './finder.ts'
 import type { Section } from './FightHead.tsx'
+import { PictureButton } from './PictureDialog.tsx'
+import { deathPicture } from './pictureDeath.ts'
 import { PlayerReport, RaidRecords } from './PlayerReport.tsx'
 import { watchDeath, type Seek } from './watch.ts'
 import { crowdLabel, crowdNames, crowds } from './crowds.ts'
 import { DeathList } from './DeathList.tsx'
 import { deathPacket } from './playerStats.ts'
+import { firstLoss } from './reviewRules.ts'
+import { Recorder } from './Person.tsx'
+import { TimeScale } from './TimeScale.tsx'
 
 const speedText = new Intl.NumberFormat('zh-CN', {
   minimumFractionDigits: 1,
@@ -73,9 +81,9 @@ const speedText = new Intl.NumberFormat('zh-CN', {
 type Profile = ReturnType<typeof teamProfile>
 
 /** The first death with what was hit last, and the way to all of them when there are more. */
-function Losses({ f, r, seek, all }: { f: Fight; r: Roster; seek: Seek; all: () => void }) {
+function Losses({ f, r, seek, all }: { f: Fight; r: Roster; seek: Seek; all?: () => void }) {
   const en = language()
-  const [first] = r.deaths
+  const first = useMemo(() => firstLoss(f, r), [f, r])
   const hit = useMemo(() => first && deathPacket(f, first).last, [f, first])
   if (!first) return null
   const member = r.actors.get(first.dst)
@@ -113,7 +121,7 @@ function Losses({ f, r, seek, all }: { f: Fight; r: Roster; seek: Seek; all: () 
           {en ? 'Replay' : '回放'}
         </em>
       </button>
-      {r.deaths.length > 1 && (
+      {all && r.deaths.length > 1 && (
         <button className="all-losses" onClick={all}>
           {en ? 'All ' + r.deaths.length + ' deaths' : '全部 ' + r.deaths.length + ' 次阵亡'}
           <ChevronRight />
@@ -130,7 +138,8 @@ function Pace({ f, data, m, r, seek, deaths }: {
   m: Metric
   r: Roster
   seek: Seek
-  deaths: () => void
+  /** Opens all of them. Left out where the conclusion of a wipe leads there. */
+  deaths?: () => void
 }) {
   const en = language()
   const [hover, track] = useState<number>()
@@ -223,11 +232,7 @@ function Pace({ f, data, m, r, seek, deaths }: {
           <path className="curve" d={path} />
           <path className="base" d="M0 124H1000" />
         </svg>
-        <div className="axis-ticks">
-          {[0, 1, 2, 3].map((i) => (
-            <small key={i}>{clock((data.duration * i) / 3)}</small>
-          ))}
-        </div>
+        <TimeScale duration={data.duration} />
         {crowds(r.deaths, data.duration, width, 24).map((list, i) => {
           const [e] = list
           const many = list.length > 1
@@ -299,7 +304,7 @@ function DamageFocus({
     <>
       {groups.length > 1 && (
         <div
-          className="damage-focus"
+          className="damage-focus fl-filter"
           role="group"
           aria-label={en ? 'Damage by target' : '按伤害目标筛选'}
         >
@@ -454,7 +459,7 @@ function Overview({
   selected: string
   select: (key: string) => void
   journal: (zone?: string) => void
-  deaths: () => void
+  deaths?: () => void
   enemies: () => void
 }) {
   const scope = useMemo(
@@ -635,7 +640,7 @@ function Standings({
           </small>
           {heal && <small>{en ? 'HPS without shields' : '秒疗不含护盾'}</small>}
         </h2>
-        {!heal && <button className="enemy-link" onClick={enemies}>
+        {!heal && <button className="enemy-link fl-link" onClick={enemies}>
           <Target />{en ? 'By enemy' : '按敌人查看'}
         </button>}
         <label className="roster-search">
@@ -720,6 +725,7 @@ function Standings({
                       <b data-raw style={{ color: nameColor(a) }}>
                         {name}
                       </b>
+                      <Recorder r={r} id={a.id} />
                       {deaths && (
                         // Whoever falls in the last seconds lost no output by it.
                         <span className={'fell' + (f.duration - deaths[0] > 15 ? ' is-early' : '')}>
@@ -778,7 +784,10 @@ export const RaidHome = memo(
     f: Fight
     r: Roster
     all: Fight[]
+    /** The attempt before a wipe. */
+    before?: Fight
     pick: (id: string) => void
+    review: () => void
     inactive: boolean
     /** The open tab, the member who is open on it and the metric the member page shows. */
     section: Section
@@ -806,6 +815,8 @@ export const RaidHome = memo(
     const [mechanicOpen, setMechanicOpen] = useState(false)
     const kind = section === 'death' || section === 'interrupt' || section === 'dispel' ? section : undefined
     const overview = !actor && !kind && !utility
+    const en = language()
+    const told = useMemo(() => (f.result === 'wipe' ? conclusion(f, r, en) : undefined), [f, r, en])
     const holding = mechanicOpen || !overview
     useEffect(() => {
       props.onHold(holding)
@@ -830,6 +841,10 @@ export const RaidHome = memo(
         role="tabpanel"
         aria-labelledby={'tab-' + (mana ? 'supplies' : section)}
       >
+        {overview && told && (
+          <WipeNote told={told} f={f} r={r} all={props.all} before={props.before} review={props.review}
+            deaths={(time) => open('death', '', time)} seek={seek} />
+        )}
         {overview && f.encounter === WILD_KING && (
           <WildSpirits key={f.id} f={f} r={r} all={props.all} pick={props.pick} seek={seek} hold={setMechanicOpen} />
         )}
@@ -848,7 +863,7 @@ export const RaidHome = memo(
             choose={choose}
             seek={seek}
             journal={(zone) => props.journal(zone || raidName(f))}
-            deaths={() => open('death')}
+            deaths={told ? undefined : () => open('death')}
             enemies={() => open('enemies')}
           />
         )}
@@ -958,6 +973,16 @@ export const RaidHome = memo(
               find={find}
               at={props.at}
               healing={(e) => open('casts', e.dst, e.t)}
+              picture={(e) => (
+                <PictureButton
+                  className="pr-picture"
+                  hidden={r.hidden}
+                  demo={props.demo}
+                  draw={(setting, keep) =>
+                    deathPicture(f, exportRoster(f, r, keep), e, props.all, currentLocale(), setting, keep)
+                  }
+                />
+              )}
             />
           </div>
         )}

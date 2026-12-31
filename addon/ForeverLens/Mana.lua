@@ -50,8 +50,16 @@ local function legible(text)
     for _,shape in ipairs(shapes) do text = text:gsub(shape," ") end
     return not text:find("[\128-\255]")
 end
--- Both desktop paste formats use the same input bounds and character rules.
-F.transfer = {classes=classes, integer=integer, valid=valid, legible=legible}
+-- The companion app copies three kinds of data, and each has its page here. The first four letters
+-- tell them apart. A page names what belongs to another one and leads there with the text.
+local kinds = {}
+local function stray(text, own)
+    text = F.plain(text)
+    local kind = type(text) == "string" and kinds[text:match("^%s*(%u+%d),") or ""]
+    return kind ~= kinds[own] and kind or nil
+end
+-- All of these paste formats use the same input bounds and character rules.
+F.transfer = {classes=classes, integer=integer, valid=valid, legible=legible, kinds=kinds, stray=stray}
 -- FLM1 is delimited text. Reject markup, malformed counts and partial
 -- pastes before changing a visible report. Never evaluate clipboard text.
 -- Returns the report, or nil and what is wrong with the paste.
@@ -141,16 +149,34 @@ local function rank(v, source)
         return a.person<b.person
     end)
 end
+-- The way in stands in the middle of an empty page, and at the foot of the lists.
+local function placeBox(v)
+    local spot = v.spot
+    if not spot then return end
+    local x, y, right = spot[1], spot[2], spot[3]
+    local at = right-(v.clear:IsShown() and v.clear:GetWidth()+8 or 0)-v.load:GetWidth()
+    local w = at-8-x
+    K.put(v.box, v, x, y)
+    K.resize(v.box, w, 30)
+    K.put(v.prompt, v.box, 12, 0, w-24, 30)
+    v.input:SetSize(w-24, 30)
+    K.put(v.load, v, at, y)
+    K.put(v.clear, v, right-v.clear:GetWidth(), y)
+    K.put(v.later, v, x, y, right-x, 30)
+end
 -- What is in the box. A pasted report has the members' names in it, so it stays out of sight while
--- they are hidden.
+-- they are hidden. Data of another page has nothing to show here at all.
 local function cover(v)
-    local filled = v.input:GetText() ~= ""
-    local veiled = filled and F.db.hideNames
+    local text = v.input:GetText()
+    local filled, other = text ~= "", stray(text, "FLM1")
+    local veiled = filled and (F.db.hideNames or other ~= nil)
     if filled then v.error = nil end
     v.input:SetAlpha(veiled and 0 or 1)
     v.prompt:SetShown(not filled or veiled)
-    K.say(v.prompt, veiled and T("已粘贴，点「导入回蓝」","Pasted. Press Import mana") or v.error and wrong[v.error]
-        or T("在此粘贴回蓝数据","Paste mana data here"), veiled and "text" or v.error and "red" or "faint")
+    if other then K.say(v.prompt, other.what, "gold")
+    else K.say(v.prompt, veiled and T("已粘贴，点「导入回蓝」","Pasted. Press Import mana") or v.error and wrong[v.error]
+        or T("在此粘贴回蓝数据","Paste mana data here"), veiled and "text" or v.error and "red" or "faint") end
+    if K.rename(v.load, other and other.open or T("导入回蓝","Import mana")) then placeBox(v) end
 end
 local function clearInput(v)
     v.input:SetText("")
@@ -158,8 +184,11 @@ local function clearInput(v)
 end
 local function submit(v)
     if F.locked() or F.demo then return end
-    if v.input:GetText()=="" then v.input:SetFocus(); return end
-    local result, why = F.parseMana(v.input:GetText())
+    local text = v.input:GetText()
+    if text=="" then v.input:SetFocus(); return end
+    local other = stray(text, "FLM1")
+    if other then return other.take(text) end
+    local result, why = F.parseMana(text)
     clearInput(v)
     v.error = why
     if result then v.imported = result end
@@ -259,7 +288,8 @@ function team.create(parent)
     input:SetScript("OnEscapePressed", function() clearInput(v) end)
     input:SetScript("OnEnterPressed", function() submit(v) end)
     local load, clear = T("导入回蓝","Import mana"), T("清除数据","Clear data")
-    v.load = K.primary(K.button(v, 0, desk-30, K.measure(load, 12)+28, 30, load, function() submit(v) end))
+    v.load = K.primary(K.button(v, 0, desk-30, 60, 30, "", function() submit(v) end))
+    K.rename(v.load, load)
     v.clear = K.button(v, 0, desk-30, K.measure(clear, 12)+28, 30, clear, function()
         v.imported, v.error = nil, nil
         clearInput(v)
@@ -267,18 +297,6 @@ function team.create(parent)
     end, nil, "control")
     rank(v)
     return v
-end
--- The way in stands in the middle of an empty page, and at the foot of the lists.
-local function placeBox(v, x, y, right)
-    local at = right-(v.clear:IsShown() and v.clear:GetWidth()+8 or 0)-v.load:GetWidth()
-    local w = at-8-x
-    K.put(v.box, v, x, y)
-    K.resize(v.box, w, 30)
-    K.put(v.prompt, v.box, 12, 0, w-24, 30)
-    v.input:SetSize(w-24, 30)
-    K.put(v.load, v, at, y)
-    K.put(v.clear, v, right-v.clear:GetWidth(), y)
-    K.put(v.later, v, x, y, right-x, 30)
 end
 -- What came from a source first, then the buffs. The log has no figure for those.
 local function entries(row)
@@ -334,8 +352,9 @@ function team.render(v, locked)
     v.later:SetShown(locked and not F.demo)
     v.later:SetJustifyH(data and "LEFT" or "CENTER")
     if locked then clearInput(v) end
-    if data then placeBox(v, 0, desk-30, K.width) else placeBox(v, 130, 204, K.width-130) end
+    v.spot = data and {0, desk-30, K.width} or {130, 204, K.width-130}
     cover(v)
+    placeBox(v)
     if not data then return end
 
     local source, sum = v.filter, v.sum
@@ -395,6 +414,13 @@ function page.create(parent)
     K.elide(v.aside.caption):SetJustifyH("RIGHT")
     return v
 end
+kinds.FLM1 = {what=T("这是回蓝数据","This is mana data"), open=T("打开团队回蓝","Open team mana"), take=function(text)
+    -- The sample report has a team of its own and takes no other.
+    if F.demo then F.leaveDemo("mana") end
+    M.openReport("team")
+    page.frame.team.input:SetText(text)
+    submit(page.frame.team)
+end}
 local function leave(v)
     if not v.team then return end
     clearInput(v.team)

@@ -119,7 +119,7 @@ local function render(v, c, s, alarms)
             b.cells[1]:SetText(F.whole(row.amount))
             local lines = {name}
             for _, e in ipairs(list) do lines[#lines+1] = F.spellLabel(s, e) .. "  " .. F.whole(e.amount) end
-            if #list == 0 then lines[2] = F.locked() and T("脱战后更新","Updates after combat") or T("无明细","No details") end
+            if #list == 0 then lines[2] = F.lacking(s, key, row) end
             b.tip = table.concat(lines, "\n")
         end
     end

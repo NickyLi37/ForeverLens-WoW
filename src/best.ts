@@ -21,7 +21,9 @@ export type BestProfile = {
   revision: string
   items: number[]
   prep?: number[]
+  /** A second guide the list was checked against, and the date that guide carried then. */
   supplement?: string
+  supplementRevision?: string
 }
 export type BestKind = 'drop' | 'chest' | 'token' | 'craft' | 'quest' | 'world' | 'rep' | 'vendor' | 'rare'
 export type Route = {
@@ -39,7 +41,15 @@ export const best = data as unknown as {
   horde: Record<number, number>
   tokens: Record<number, number>
   sources: Record<number, [BestKind, ...Pair]>
+  /** Pieces that a quest gives: what a boss drops to start it, and what is to do then. */
+  quests: Record<number, [number, ...Pair]>
 }
+/** What has to drop for a piece of a list: the piece, its token, or what starts its quest. */
+export const dropFor = (id: number) => best.tokens[id] ?? best.quests[id]?.[0] ?? id
+/** Every drop a list waits for. */
+export const wantedBy = (set: BestProfile) => new Set(set.items.filter(Boolean).map(dropFor))
+/** The roles as the addon counts them. */
+export const roleNumber = { tank: 1, damage: 2, heal: 3 } as const
 const tabs = trees as unknown as Record<number, { tabs: Pair[] }>
 export const bestSlots = [0, 1, 2, 14, 4, 8, 9, 5, 6, 7, 10, 11, 12, 13, 15, 16, 17]
 export const bestClasses = [...new Set(best.sets.map((set) => set.tree))]
@@ -95,8 +105,8 @@ export function routeFor(id: number, locale: Locale = currentLocale()): Route | 
     return { kind, title: t(cn, en), ...(kind === 'rare' ? { drop: id } : {}) }
   }
   const token = best.tokens[id]
-  const legendary = id === 266153
-  const drop = token || (legendary ? 266151 : id)
+  const quest = best.quests[id]
+  const drop = dropFor(id)
   const from = owners.get(drop)
   const boss = from?.length === 1 && encounterEntry(from[0])
   const row = lootRow(drop)
@@ -111,11 +121,11 @@ export function routeFor(id: number, locale: Locale = currentLocale()): Route | 
   const destination = destinations[encounter]
   const detail = token && destination
     ? name + t(' → 海加尔山塔楼邮箱旁接任务 → ', ' → Loren Ravenlock at Hyjal tower → ') + bestLabel(destination, locale)
-    : legendary ? name + t(' → 开启传说法杖任务链', ' → Start the legendary staff quest chain')
+    : quest ? name + t(' → ' + quest[1], ' → ' + quest[2])
     : encounter === 3490 ? t('参与战斗后开启守望者的储物箱', 'Participants loot the Cache of the Wardens')
     : chest ? t('击败首领后开宝箱', 'Open the chest after the encounter') : undefined
   return {
-    kind: token ? 'token' : legendary ? 'quest' : chest ? 'chest' : 'drop',
+    kind: token ? 'token' : quest ? 'quest' : chest ? 'chest' : 'drop',
     title: token && chest ? title + t(' · 宝箱', ' · Chest') : title,
     encounter, drop, detail, rate: value ? percent(value) : undefined,
   }
@@ -131,7 +141,9 @@ export function sourceLabel(kind: BestKind, locale: Locale) {
 }
 export function routeText(route: Route, locale: Locale) {
   const t = (cn: string, en: string) => bestLabel([cn, en], locale)
-  const rate = route.rate && ((route.kind === 'token' ? t('凭证估算 ', 'Token est. ') : t('估算 ', 'Est. ')) + route.rate)
+  // The chance is that of the drop, which need not be the piece itself.
+  const rate = route.rate && ((route.kind === 'token' ? t('凭证估算 ', 'Token est. ')
+    : route.kind === 'quest' ? t('任务物品估算 ', 'Quest item est. ') : t('估算 ', 'Est. ')) + route.rate)
   return [sourceLabel(route.kind, locale), route.title, rate, route.detail].filter(Boolean).join(' · ')
 }
 export function bestSearch(id: number, route: Route, locale: Locale) {

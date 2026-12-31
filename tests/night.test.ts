@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { abilityName } from '../src/abilityNames.ts'
 import { briefData } from '../src/brief.ts'
 import type { Locale } from '../src/locale.ts'
-import { strays, type Actor, type Fight } from '../src/model.ts'
+import { strays, type Actor, type Fight, type LogEvent } from '../src/model.ts'
 import {
   apportion, breakLength, duration, figureText, groupLabel, killStats, memberFile, memberTable,
   nightReport, nights, nightText, pullStats, zoneLabel, type Night,
@@ -183,12 +183,89 @@ test('只有团本写首领总数，五人本只写击杀数，两种都有时�
   )
   assert.deepEqual([later.wins, later.total], [3, undefined])
   const head = (locale: Locale) => nightText(later, locale).split('\n')[0]
-  assert.equal(head('zh-CN'), '1 月 9 日 周五 · 诺莫瑞根 击杀 1 · 挖掘场：湿地 击杀 1 · 深穴 1/9')
-  assert.equal(head('zh-TW'), '1 月 9 日 週五 · 諾姆瑞根 擊殺 1 · 挖掘場：濕地 擊殺 1 · 地深獸穴 1/9')
+  assert.equal(head('zh-CN'),
+    '1 月 9 日 周五 · 诺莫瑞根 击杀 1（1 分钟） · 挖掘场：湿地 击杀 1（8 分钟） · 深穴 1/9')
+  assert.equal(head('zh-TW'),
+    '1 月 9 日 週五 · 諾姆瑞根 擊殺 1（1 分鐘） · 挖掘場：濕地 擊殺 1（8 分鐘） · 地深獸穴 1/9')
   assert.equal(
     head('en'),
-    'Fri, Jan 9 · Gnomeregan 1 killed · Excavation Site: Wetlands 1 killed · The Barrow Deeps 1/9',
+    'Fri, Jan 9 · Gnomeregan 1 killed (1m) · Excavation Site: Wetlands 1 killed (8m) · The Barrow Deeps 1/9',
   )
+})
+
+/** A fight in one copy of a dungeon. Without a copy it comes from an export without names. */
+const inside = (started: string, seconds: number, copy: number, more: Partial<Fight> = {}): Fight => {
+  const id = (npc: number, n = 1) => `Creature-0-${copy && 7}-${copy && 329}-${copy}-${npc}-${n}`
+  return pull(started, seconds, {
+    zone: '斯坦索姆', mapId: 329, size: 5, result: 'pack', name: '骷髅', encounter: 0,
+    actors: [
+      ...wipe.actors.filter((a) => a.kind === 'player').slice(0, 5),
+      ...['骷髅', '骷髅', '食尸鬼'].map((name, n): Actor => ({ id: id(name === '骷髅' ? 1 : 2, n), name, kind: 'enemy', samples: [] })),
+      // A pet from outside brings the number of the continent.
+      { id: 'Creature-0-7-0-99-5-1', name: '老鼠', kind: 'enemy', samples: [] },
+    ],
+    events: ['骷髅', '骷髅', '食尸鬼'].map((name, n) => ({
+      t: 1, kind: 'damage' as const, src: 'a', dst: id(name === '骷髅' ? 1 : 2, n), spell: '射击', amount: 100 * (n + 1), damage: 'a',
+    })),
+    ...more,
+  })
+}
+const kills = (encounter: number, name: string): Partial<Fight> => ({ encounter, name, result: 'kill' })
+
+test('五人本一趟一张表，写全程和脱战。同一副本打两遍是两趟，编号从一数起', () => {
+  const run = (hour: string, copy: number) => [
+    inside(`08T${hour}:00:00.000`, 120, copy),
+    inside(`08T${hour}:05:00.000`, 60, copy, kills(472, '不可宽恕者')),
+    inside(`08T${hour}:09:00.000`, 60, copy, kills(484, '瑞文戴尔男爵')),
+  ]
+  // Exports without names hold no number. The boss who is back after his death tells them apart.
+  for (const [one, two] of [[4711, 4712], [0, 0]]) {
+    const all = [...run('20', one), ...run('21', two)]
+    const [night] = evenings(...all).map(nightReport)
+    assert.deepEqual(night.zones.map((z) => [z.zone, z.wins, z.total, z.run?.minutes, z.run?.rest]), [
+      ['斯坦索姆', 2, undefined, 10, 6],
+      ['斯坦索姆', 2, undefined, 10, 6],
+    ])
+    assert.equal(night.wins, 4)
+    const { at, total } = briefData(all[4], all, false, false, true, false).pull
+    assert.deepEqual([at, total], [1, 1])
+    // The names of the bosses stand in the copied text once.
+    assert.match(nightText(night, 'zh-CN'), /\n击杀：不可宽恕者、瑞文戴尔男爵\n/)
+  }
+  // Both wings of one tour share the copy, and a break in between does not end it.
+  const wings = [
+    inside('08T20:00:00.000', 60, 4711, kills(472, '不可宽恕者')),
+    inside('08T21:30:00.000', 60, 4711, kills(484, '瑞文戴尔男爵')),
+  ]
+  assert.deepEqual(evenings(...wings).map(nightReport)[0].zones.map((z) => [z.wins, z.run?.minutes]), [[2, 91]])
+})
+
+test('小怪列出阵亡最多和用时最长的各三波，写怪名和只数，阵亡不混进首领战', () => {
+  const dies = (id: string, t: number) => ({ t, kind: 'death' as const, src: '', dst: id, spell: '' })
+  const [a, b, c] = wipe.actors.filter((x) => x.kind === 'player').map((x) => x.id)
+  const packs = [
+    [30, []], [90, [dies(a, 12), dies(b, 14)]], [200, []], [150, [dies(c, 40)]], [120, []],
+  ].map(([seconds, deaths], i) => {
+    const f = inside(`08T20:${10 + 5 * i}:00.000`, seconds as number, 4711)
+    return { ...f, events: [...f.events, ...(deaths as Fight['events'])] }
+  })
+  const boss = inside('08T20:00:00.000', 60, 4711, kills(472, '不可宽恕者'))
+  const [night] = evenings(boss, ...packs).map(nightReport)
+  const { count, deaths, worst, longest } = night.packs!
+  assert.deepEqual([count, deaths, night.deaths.count], [5, 3, 0])
+  assert.deepEqual(worst.map((p) => [p.fight.duration, p.deaths, p.fallen]), [[90, 2, 12], [150, 1, 40]])
+  assert.deepEqual(longest.map((p) => p.fight.duration), [200, 150, 120])
+  // Two of a kind are one name. The rat was only near.
+  assert.deepEqual(longest[0].foes, [{ name: '骷髅', count: 2 }, { name: '食尸鬼', count: 1 }])
+  assert.match(nightText(night, 'zh-CN'), /\n小怪阵亡 3 次，最多的一波 2 次（骷髅 ×2、食尸鬼）\n/)
+  assert.match(nightText(night, 'en'), /\nTrash: 3 deaths, 2 in the worst pack \(骷髅 ×2, 食尸鬼\)\n/)
+  assert.equal(evenings(boss).map(nightReport)[0].packs, undefined)
+  // Nobody struck back. The names are those of who bit the member.
+  const bites = packs[1].events.map((e) =>
+    e.damage ? { ...e, src: e.dst, dst: a, damage: undefined, taken: a } : e,
+  )
+  const [lone] = evenings(boss, { ...packs[1], events: bites }).map(nightReport)
+  assert.deepEqual(lone.packs!.worst[0].foes, [{ name: '骷髅', count: 2 }, { name: '食尸鬼', count: 1 }])
 })
 
 test('没击杀的场次写还剩多少，和场次选单一致，没有高级日志时为未知', () => {
@@ -383,9 +460,9 @@ test('死因按最后一击计算已确认的阵亡，同名技能合并，只�
   assert.notEqual(feigned, lines[died])
   lines.splice(died, 0, feigned, silent)
   const report = nightReport(nights([read(lines.join('\r\n'))])[0])
-  assert.deepEqual(report.deaths, { count: 3, late: 0 })
-  assert.deepEqual(report.causes, [{ spell: '裂地', spellId: 90004, count: 2, late: 0 }])
-  assert.deepEqual(report.others, { count: 1, late: 0 })
+  assert.deepEqual(report.deaths, { count: 3, late: 0, bare: 3 })
+  assert.deepEqual(report.causes, [{ spell: '裂地', spellId: 90004, count: 2, late: 0, bare: 2 }])
+  assert.deepEqual(report.others, { count: 1, late: 0, bare: 1 })
 })
 
 test('多次击杀都写出来，击杀后又开的写次数和其中的最低血量', () => {
@@ -453,15 +530,15 @@ test('文字版只有几行，三种语言都不出现队员姓名', () => {
   )
   assert.match(
     nightText(long, 'zh-CN'),
-    /\n未击杀：索尼娅·暗影之谷（14 次，最低 3\.2%，14 次先倒在暗影之池）\n/,
+    /\n未击杀：索尼娅·暗影之谷（14 次，最低 3\.2%，14 次主要死于暗影之池）\n/,
   )
   assert.match(
     nightText(long, 'en'),
-    /\nNot killed: Sonya Darkhallow \(14 pulls, lowest 3\.2%, first deaths to Shadow Pool in 14 pulls\)\n/,
+    /\nNot killed: Sonya Darkhallow \(14 pulls, lowest 3\.2%, mainly killed by Shadow Pool in 14 pulls\)\n/,
   )
   const tw = nightText(long, 'zh-TW')
   assert.match(tw, /^1 月 7 日 週三 · 奧妮克希亞的巢穴 1\/1 · 地深獸穴 6\/9\n開怪 27 次/)
-  assert.match(tw, /\n未擊殺：宋雅‧暗聖（14 次，最低 3\.2%，14 次先倒在暗影之池）\n死因（全部場次）：暗影之池 56、/)
+  assert.match(tw, /\n未擊殺：宋雅‧暗聖（14 次，最低 3\.2%，14 次主要死於暗影之池）\n死因（全部場次）：暗影之池 56、/)
   assert.match(tw, /\n地深獸穴 · 擊殺 6 場 · 傷害 17 萬（首領本體 17 萬） · /)
   assert.doesNotMatch(nightText(long, 'en'), /[㐀-鿿]/)
 
@@ -538,14 +615,15 @@ test('击杀汇总合并重叠首领战，保留同毫秒的真实连击，归�
   assert.equal(killStats([other('wipe')]).members.length, 0)
 })
 
-test('疑似重置可恢复计入，短击杀、短伤害、即死、死亡和残缺记录保持原样', () => {
+test('疑似重置可恢复计入，短击杀、有人挨打、即死、死亡和残缺记录保持原样', () => {
   const miss = { t: 0.5, kind: 'miss' as const, src: 'a', dst: 'b', spell: '射击' }
   const brief = pull('07T22:00:00.000', 1.175, { events: [miss, { ...miss, kind: 'cast', spell: '消失' }] })
   const raw = structuredClone(brief.events)
+  const hurt = { ...miss, dst: wipe.actors.find((a) => a.kind === 'player')!.id }
   const others = [
-    pull('07T22:00:03.000', 1, { events: [{ ...miss, kind: 'damage', amount: 1 }] }),
-    pull('07T22:00:06.000', 1, { events: [{ ...miss, kind: 'death' }] }),
-    pull('07T22:00:09.000', 1, { events: [{ ...miss, kind: 'damage', amount: 0, extra: '即死' }] }),
+    pull('07T22:00:03.000', 1, { events: [{ ...hurt, kind: 'damage', amount: 1 }] }),
+    pull('07T22:00:06.000', 1, { events: [{ ...hurt, kind: 'death' }] }),
+    pull('07T22:00:09.000', 1, { events: [{ ...hurt, kind: 'damage', amount: 0, extra: '即死' }] }),
     pull('07T22:00:12.000', 1, { result: 'partial', events: [miss] }),
     pull('07T22:00:15.000', 15, { events: [miss] }),
     pull('07T22:00:35.000', 1, { result: 'kill', events: [miss] }),
@@ -567,6 +645,10 @@ test('疑似重置可恢复计入，短击杀、短伤害、即死、死亡和�
   assert.deepEqual(restored.pulls, [brief, ...others])
   assert.match(nightText(restored, 'zh-CN'), /有效开怪 7 次（已排除瞬间重置 1 次）/)
   assert.deepEqual(brief.events, raw)
+  // Nothing at all between its two markers says the same, and so does a shot that only the boss felt.
+  const silent = pull('07T22:00:40.000', 0.8, { events: [] })
+  const shot = pull('07T22:00:45.000', 0.8, { events: [{ ...miss, kind: 'damage', amount: 812 }] })
+  assert.deepEqual(nights([{ ...logs[0], fights: [brief, silent, shot, ...others] }])[0].resets, [brief, silent, shot])
   const only = nightReport(evenings(brief)[0])
   assert.equal(only.pulls.length, 0)
   assert.equal(only.resets.length, 1)
@@ -615,39 +697,60 @@ test('战前覆盖按可确认的场次计数，延续合剂不代表已经检�
   }
 })
 
-test('最低和最先倒在写的是同一次开怪，击杀之前推得最远的那次也算', () => {
+test('最低和主要死因写的是同一次开怪，击杀之前推得最远的那次也算', () => {
   const rows = long.zones[1].bosses
   const at = (row: (typeof rows)[number]) => row.low && row.pulls.indexOf(row.low) + 1
   // Amethrax fell in the third pull. The second one had got furthest before.
   assert.deepEqual(rows.map(at), [undefined, 1, 2, 1, undefined, 2, 14])
-  const told = (row: (typeof rows)[number]) => row.fall && { ...row.fall, pull: row.fall.pull === row.low }
   const sonya = rows[6]
-  assert.deepEqual(told(sonya), {
-    pull: true, time: 375.04, size: 8, hit: { spell: '暗影之池', spellId: 1305327, count: 4 },
-  })
-  // Eight fell together, and no ability took most of them.
-  assert.deepEqual(told(rows[2]), { pull: true, time: 205.04, size: 8, hit: undefined })
-  assert.equal(rows[0].fall, undefined)
+  assert.equal(sonya.told, sonya.low)
+  assert.deepEqual(sonya.told?.fall, { time: 375.04, size: 8 })
+  assert.deepEqual(sonya.told?.cause, { spell: '暗影之池', spellId: 1305327, count: 4, of: 8, tally: undefined })
+  // Eight fell together, and no ability took most of them. Before half of the group was down one did.
+  assert.equal(rows[2].told, rows[2].low)
+  const { fall, cause } = rows[2].told!
+  assert.deepEqual([fall, cause?.spell, cause?.count, cause?.of, cause?.tally?.half],
+    [{ time: 205.04, size: 8 }, '紫水晶爆发', 3, 5, true])
+  assert.equal(rows[0].told, undefined)
 
   // Without health samples nobody knows how far a pull got. The longest one speaks for the boss.
   const [boss] = nightReport(nights([read(raidLog(20, false))])[0]).zones[0].bosses
-  assert.deepEqual([boss.low, boss.fall], [undefined, undefined])
+  assert.deepEqual([boss.low, boss.told], [undefined, undefined])
   const blind = rows[5].pulls.slice(0, 2).map(({ fight }) => ({
     ...fight, actors: fight.actors.map((a) => (a.kind === 'player' ? a : { ...a, samples: [] })),
   }))
   const [unseen] = nightReport(evenings(...blind)[0]).zones[0].bosses
-  assert.deepEqual([unseen.low, unseen.fall?.pull], [undefined, unseen.pulls[1]])
+  assert.deepEqual([unseen.low, unseen.told], [undefined, unseen.pulls[1]])
 })
 
-test('最先倒在从那一批人的第一个阵亡算起，更早的单独阵亡不算', () => {
+test('集中减员从那一批人的第一个阵亡算起，更早的单独阵亡不算', () => {
   const [boss] = nightReport(nights([read(loneLog())])[0]).zones[0].bosses
-  assert.deepEqual([boss.deaths, boss.fall?.size, boss.fall?.time], [9, 8, 82.04])
+  assert.deepEqual([boss.deaths, boss.told?.fall, boss.told?.at], [9, { size: 8, time: 82.04 }, 82.04])
 })
 
-test('多次开怪最常先倒在什么，只有一次或并列时不下结论', () => {
+test('每次开怪各有集中减员、主要死因和阵亡，没有共同死因时按半数倒下前的全部阵亡算', () => {
+  const [, , , , , , sonya] = long.zones[1].bosses
+  assert.deepEqual(sonya.pulls.map((p) => p.deaths), sonya.pulls.map(() => 8))
+  assert.equal(sonya.pulls.reduce((n, p) => n + p.deaths, 0), sonya.deaths)
+  assert.ok(sonya.pulls.every((p) => p.fall?.size === 8 && p.cause?.count === 4 && p.at === p.fall.time))
+  // They fall one by one, far apart, four of the first seven to the same ability.
+  const [{ fight }] = sonya.pulls
+  const team = fight.actors.filter((a) => a.kind === 'player').map((a) => a.id)
+  const slow = { ...fight, id: 'slow', events: team.flatMap((dst, i) => [
+    { t: 20 * i + 10, kind: 'damage' as const, src: 'x', dst, spell: i % 2 ? '别的' + i : '毒云', amount: 9, taken: dst },
+    { t: 20 * i + 10.1, kind: 'death' as const, src: '', dst, spell: '' },
+  ]) }
+  const [{ pulls: [pull] }] = nightReport(evenings(slow)[0]).zones[0].bosses
+  assert.equal(pull.fall, undefined)
+  assert.deepEqual([pull.cause?.spell, pull.cause?.count, pull.cause?.of, pull.cause?.tally?.half], ['毒云', 3, 5, true])
+  // It opens at the first death to that ability.
+  assert.equal(pull.at, 10.1)
+})
+
+test('多次开怪主要死于什么，只有一次或并列时不下结论', () => {
   const [, , amethrax, , , , sonya] = long.zones[1].bosses
-  assert.deepEqual(sonya.first, { spell: '暗影之池', spellId: 1305327, count: 14 })
-  assert.equal(amethrax.first, undefined)
+  assert.deepEqual(sonya.main, { spell: '暗影之池', spellId: 1305327, count: 14 })
+  assert.deepEqual(amethrax.main, { spell: '紫水晶爆发', spellId: 1305127, count: 2 })
   // One of the failed pulls went another way, then as many as the others.
   const [first] = sonya.pulls
   const again = (minute: number, spell: string): Fight => ({
@@ -659,31 +762,50 @@ test('多次开怪最常先倒在什么，只有一次或并列时不下结论',
     ),
   })
   const common = (...spells: string[]) =>
-    nightReport(evenings(...spells.map((spell, i) => again(10 + 10 * i, spell)))[0]).zones[0].bosses[0].first
+    nightReport(evenings(...spells.map((spell, i) => again(10 + 10 * i, spell)))[0]).zones[0].bosses[0].main
   assert.equal(common('暗影之池')?.count, 1)
   assert.deepEqual(common('暗影之池', '别的', '暗影之池')?.count, 2)
   assert.equal(common('暗影之池', '别的'), undefined)
 })
 
 test('死因分收尾前后，按每一场各自倒下半数的时刻算，每个首领的阵亡加起来等于总数', () => {
-  assert.deepEqual(long.deaths, { count: 161, late: 60 })
+  assert.deepEqual(long.deaths, { count: 161, late: 60, bare: 101 })
   assert.deepEqual(long.causes.map((c) => c.late), [14, 14, 14, 6, 6])
-  assert.deepEqual(long.others, { count: 17, late: 6 })
+  assert.deepEqual(long.others, { count: 17, late: 6, bare: 11 })
   for (const night of [long, short, later]) {
     const bosses = night.zones.flatMap((z) => z.bosses)
     assert.equal(bosses.reduce((sum, b) => sum + b.deaths, 0), night.deaths.count)
-    for (const key of ['count', 'late'] as const)
+    for (const key of ['count', 'late', 'bare'] as const)
       assert.equal(night.causes.reduce((sum, c) => sum + c[key], night.others[key]), night.deaths[key])
   }
   // Of four members the second death makes half. What comes within half a second still counts.
   const team = wipe.actors.filter((a) => a.kind === 'player').slice(0, 4)
   const fall = (t: number, i: number) => ({ t, kind: 'death' as const, src: '', dst: team[i].id, spell: '' })
   const events = [fall(10, 0), fall(20, 1), fall(20.4, 2), fall(20.6, 3)]
-  const late = (result: Fight['result']) =>
-    nightReport(evenings(pull('07T19:00:00.000', 60, { actors: team, events, result }))[0]).deaths
-  assert.deepEqual(late('wipe'), { count: 4, late: 1 })
+  const toll = (result: Fight['result'], ...more: LogEvent[]) =>
+    nightReport(
+      evenings(pull('07T19:00:00.000', 60, { actors: team, events: [...more, ...events], result }))[0],
+    ).deaths
+  assert.deepEqual(toll('wipe'), { count: 4, late: 1, bare: 3 })
   // A kill has no cleanup, however many lie dead.
-  assert.deepEqual(late('kill'), { count: 4, late: 0 })
+  assert.deepEqual(toll('kill'), { count: 4, late: 0, bare: 4 })
+  // Barkskin eight seconds before a death counts, twelve seconds before the next one it is over.
+  const bark = (t: number, i: number): LogEvent => ({
+    t,
+    kind: 'cast',
+    src: team[i].id,
+    dst: '',
+    spell: '树皮术',
+    spellId: 22812,
+  })
+  assert.deepEqual(toll('wipe', bark(2, 0), bark(8, 1)), { count: 4, late: 1, bare: 2 })
+  // In the cleanup nobody is asked for it.
+  assert.deepEqual(toll('wipe', bark(15, 3)), { count: 4, late: 1, bare: 3 })
+  // Nor is a paladin who gave his life for somebody else.
+  const gift: LogEvent = {
+    ...events[0], kind: 'damage', src: team[0].id, spell: '神圣干涉', spellId: 19752, amount: 0, extra: '即死',
+  }
+  assert.deepEqual(toll('wipe', gift), { count: 4, late: 1, bare: 2 })
 })
 
 test('最长脱战从三分钟起才写，一样长时取先到的，没有记录和疑似重置都不算脱战', () => {

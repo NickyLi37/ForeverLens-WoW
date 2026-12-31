@@ -124,3 +124,53 @@ test('设计规范里的每个词都在界面上，中文和英文各说一次',
   assert.ok(seen.size > 100)
   assert.deepEqual(missing, [])
 })
+
+// The ways to show what is chosen stand in src/choice.css and nowhere else.
+const chosen = /\[aria-(?:pressed|selected|checked)=['"]?true['"]?\]|\[aria-current(?!=['"]?false)[^\]]*\]|\[data-(?:on|active)\b[^\]]*\]|\.(?:on|active|selected|chosen|current|is-selected|is-unit-on)(?![\w-])/
+const look = /(?:^|;)\s*(?:color|background(?:-color|-image)?|border(?:-[a-z]+)*|box-shadow|outline(?:-color)?|font-weight|font|opacity|filter|text-decoration(?:-[a-z]+)*)\s*:/
+/** Each rule of a sheet that gives a chosen item colours, edges or weight of its own. */
+const ownChoices = (css) => {
+  const found = []
+  for (const [, selectors, body] of css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
+    // What a rule says about everything that is not chosen is no look of the chosen.
+    const plain = selectors.replace(/:not\([^()]*(?:\([^()]*\)[^()]*)*\)/g, '').trim().replace(/\s+/g, ' ')
+    if (chosen.test(plain) && look.test(body)) found.push(plain)
+  }
+  return found
+}
+const styles = files('src', /\.css$/).filter((file) => !/[\\/]tokens\.css$/.test(file))
+test('字重只有三档，页面不写别的数值', () => {
+  for (const file of styles)
+    assert.deepEqual(
+      [...read(file).matchAll(/(?:font-weight|[^-]font):\s*([1-9]\d\d|bold(?:er)?|lighter)\b/g)]
+        .map(([, weight]) => weight).filter((weight) => weight !== '400'),
+      [], file)
+})
+test('链接是紫色，悬停也不变成金色', () => {
+  assert.match(/\.fl-link \{([^}]*)\}/.exec(read('src/choice.css'))[1], /color: var\(--accent\)/)
+  for (const file of styles)
+    for (const [, selectors, body] of read(file).replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
+      const where = file + ': ' + selectors.trim()
+      if (/:hover/.test(selectors)) assert.doesNotMatch(body, /(?:^|[^-])(?:color|border-color|outline-color):\s*var\(--(?:art-)?gold\)/, where)
+      if (/\.fl-link\b/.test(selectors.replace(/:not\([^)]*\)/g, '')) && !file.endsWith('choice.css')) assert.doesNotMatch(body, /(?:^|[^-])color:/, where)
+    }
+})
+test('选中只有三种样子，写在 choice.css，页面不另写', () => {
+  assert.deepEqual(ownChoices(".a button[aria-pressed='true'] { color: red }").length, 1)
+  assert.deepEqual(ownChoices(".a :is(.b, [aria-current='page']) i { margin: 0; background: none }").length, 1)
+  assert.deepEqual(ownChoices(".a:not([aria-pressed='true']):hover { color: red } .b[data-on] { z-index: 2 }"), [])
+  for (const name of ['fl-switch', 'fl-filter', 'fl-pick', 'fl-row', 'fl-tabs'])
+    assert.ok(read('src/choice.css').includes('.' + name) && rules.includes('`.' + name + '`'), name)
+  const own = styles
+    .filter((file) => !/[\\/]choice\.css$/.test(file))
+    .flatMap((file) => ownChoices(read(file)))
+  // A mark on a chart, in a tree of talents or on a picture has no ground of its own to colour, so
+  // it gets a ring in violet. The update in the tool bar is at work, not chosen.
+  assert.deepEqual(own.sort(), [
+    ".live-bar .new-version, .live-bar .desktop-update.active",
+    ".mana-use[aria-pressed='true'] img",
+    ".plan-grid button[aria-current='step'], .plan-order ol button[aria-current='step']",
+    ".su-track button:is(:focus-visible, :hover, [aria-pressed='true']) i",
+    ".zone-card[aria-pressed='true']::after",
+  ])
+})

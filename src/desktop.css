@@ -4,7 +4,7 @@
   color: var(--muted);
   font-size: var(--type-12);
 }
-.live-bar .wrap,
+.live-bar > div,
 .live-bar button,
 .ctrl-heading,
 .log-path,
@@ -22,6 +22,40 @@
 @media (max-height: 800px) {
   .live-bar .wrap {
     min-height: 32px;
+  }
+}
+/* In a low window the line stands in the tool bar while there is nothing to decide. What it says
+   gives way before the search and the buttons do. */
+.live-bar.is-small {
+  flex: 0 1 auto;
+  min-width: 0;
+  background: none;
+  border: 0;
+}
+.live-bar.is-small button {
+  flex: none;
+  min-width: 24px;
+  min-height: var(--control-md);
+}
+.live-bar.is-small :is(.live-state, .latest-pull) {
+  flex: 0 1 auto;
+}
+.live-bar.is-small .latest-pull {
+  max-width: 210px;
+}
+.live-bar.is-small :is(.live-state, .latest-pull) span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Beside a new report the icon of the quick review is enough. */
+.live-bar.is-small .latest-pull ~ .open-brief span,
+.live-bar.is-small .desktop-update:not(.active) {
+  display: none;
+}
+@media (max-width: 1240px) {
+  .live-bar.is-small :is(.open-brief, .desktop-update) span,
+  .live-bar.is-small:has(.latest-pull) .live-state span {
+    display: none;
   }
 }
 .live-bar button {
@@ -118,7 +152,6 @@
   border-bottom: 1px solid var(--line);
 }
 .ctrl-jumps button {
-  position: relative;
   height: 40px;
   padding: 0 var(--space-5);
   color: var(--secondary);
@@ -127,16 +160,6 @@
 }
 .ctrl-jumps button:hover {
   color: var(--text);
-}
-.ctrl-jumps button[aria-current] {
-  color: var(--accent);
-}
-.ctrl-jumps button[aria-current]::after {
-  content: '';
-  position: absolute;
-  inset: auto var(--space-5) 0;
-  height: 2px;
-  background: var(--accent);
 }
 .ctrl-jumps button:focus-visible {
   outline-offset: -4px;
@@ -251,6 +274,10 @@
 }
 .desktop-row button {
   flex: none;
+}
+.pop-choice {
+  gap: var(--space-8);
+  line-height: 1.6;
 }
 .old-addons {
   margin-top: var(--space-4);
@@ -382,7 +409,23 @@
   flex-wrap: wrap;
   margin-block: var(--space-5) var(--space-3);
 }
-#update-options[data-phase] {
+#about-options > .ctrl-heading {
+  margin-top: var(--space-9);
+}
+.desktop-body .addon-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-6);
+}
+.desktop-body p .more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  font-size: inherit;
+}
+.update-box {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -393,11 +436,11 @@
   padding: var(--space-7);
   margin-top: var(--space-4);
 }
-#update-options > :not(.update-actions, .project-links) {
+.update-box > :not(.update-actions, .project-links) {
   flex-basis: 100%;
 }
-#update-options[data-phase] .project-links {
-  margin: var(--space-5) 0 0 auto;
+.desktop-body .update-box .project-links {
+  margin: var(--space-5) 0 var(--space-3) auto;
 }
 .update-actions button {
   gap: var(--space-2);
@@ -406,13 +449,13 @@
   height: 32px;
   font-size: var(--type-12);
 }
-#update-options [role='status'] {
+.update-box [role='status'] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   column-gap: var(--space-5);
 }
-#update-options [role='status'] strong {
+.update-box [role='status'] strong {
   font-size: var(--type-13);
   font-variant-numeric: tabular-nums;
 }
@@ -432,6 +475,7 @@
   gap: var(--space-3);
 }
 .desktop-body .project-links {
+  flex-wrap: wrap;
   gap: var(--space-4);
   margin: var(--space-5) 0;
 }
@@ -511,36 +555,22 @@ dialog .more-saved {
   gap: var(--space-4);
   margin-block: var(--space-6);
 }
-.module-list label, .module-presets {
+.module-list label {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  flex-wrap: wrap;
-}
-.module-list label {
-  flex-wrap: nowrap;
-  cursor: pointer;
   padding: var(--space-5);
-  border-radius: var(--radius-md);
   border: 1px solid var(--hair);
+  border-radius: var(--radius-md);
+  cursor: pointer;
 }
 .module-list label:hover { background: var(--surface); }
 .module-list svg { color: var(--muted); }
 .module-list span { flex: 1; }
 .module-presets {
   margin-bottom: var(--space-3);
+  height: var(--control-lg);
 }
-.module-presets button {
-  min-height: var(--control-lg);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-md);
-  padding: 0 var(--space-6);
+.module-presets > button {
   font-size: var(--type-13);
-  color: var(--secondary);
-}
-.module-presets button:hover { color: var(--accent); border-color: var(--accent); }
-.module-presets button[aria-pressed='true'] {
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-color: transparent;
 }

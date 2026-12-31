@@ -119,7 +119,7 @@ export function Best({ en, choice, change, journal }: {
       <div className="best-layout">
         <nav className="best-classes" aria-label={en ? 'Class' : '职业'}>
           {bestClasses.map((tree) => (
-            <button key={tree} aria-pressed={!query && set.tree === tree}
+            <button key={tree} className="fl-row" aria-pressed={!query && set.tree === tree}
               onClick={() => select(best.sets.find((s) => s.tree === tree)!)} data-class={tree}>
               {classIcon(tree) && <img src={classIcon(tree)} alt="" />}
               <span>{className(tree)}</span>
@@ -149,13 +149,13 @@ export function Best({ en, choice, change, journal }: {
                 )}
               </header>
               <div className="best-switch">
-                <div role="group" aria-label={en ? 'Specialization' : '专精'}>
+                <div role="group" className="fl-switch" aria-label={en ? 'Specialization' : '专精'}>
                   {members.map((s) => (
                     <button key={s.id} data-profile={s.id} aria-pressed={s === set}
                       onClick={() => select(s)} data-raw="1">{specLabel(s, locale)}</button>
                   ))}
                 </div>
-                <div role="group" className="best-view" aria-label={en ? 'View' : '视图'}>
+                <div role="group" className="best-view fl-switch" aria-label={en ? 'View' : '视图'}>
                   <button type="button" aria-pressed={!list} onClick={() => change({ ...choice, list: false })}>
                     <UserRound aria-hidden />{en ? 'Character' : '角色面板'}
                   </button>
@@ -163,7 +163,7 @@ export function Best({ en, choice, change, journal }: {
                     <List aria-hidden />{en ? 'List' : '列表'}
                   </button>
                 </div>
-                {set.prep && <div role="group" aria-label={en ? 'Gear stage' : '装备阶段'}>
+                {set.prep && <div role="group" className="fl-switch" aria-label={en ? 'Gear stage' : '装备阶段'}>
                   <button aria-pressed={!prep} onClick={() => select(set)}>{en ? 'Raid' : '团本'}</button>
                   <button aria-pressed={prep} onClick={() => select(set, true)}>{en ? 'Pre-raid' : '团本前'}</button>
                 </div>}
@@ -216,7 +216,7 @@ export function Best({ en, choice, change, journal }: {
             <span>{en ? 'PvE reference · Per-kill drop estimates; “—” means unknown or N/A.' : 'PvE 配装参考 · 掉率为每次击杀估算，“—” 表示暂无可靠数据或不适用。'}</span>
             {!query && <Reference site={'bis:' + set.id} url={set.guide}>Wowhead · {set.revision}</Reference>}
             {!query && !prep && set.supplement && <Reference site={'raid:' + set.id} url={set.supplement}>
-              {set.tree === 1485 ? 'BisBeard' : 'Method'}
+              {[set.supplement.includes('//forever.bisbeard.com/') ? 'BisBeard' : 'Method', set.supplementRevision].filter(Boolean).join(' · ')}
             </Reference>}
           </footer>
           {tooltip}
@@ -237,6 +237,7 @@ function Source({ route, en, journal }: { route: Route; en: boolean; journal: (r
         </button>
       : <div className="best-from">{via}</div>}
     <span className="best-rate">{route.rate && route.kind === 'token' && <small>{en ? 'Token' : '凭证'}</small>}
+      {route.rate && route.kind === 'quest' && <small>{en ? 'Quest item' : '任务物品'}</small>}
       {route.rate || '—'}</span>
   </>
 }
@@ -275,7 +276,7 @@ function CharacterPanel({ en, art, hero, profile, horde, outfit, rows, selected,
         const handlers = trigger(preview)
         return (
           <div key={index} data-best={id} data-slot={index}>
-            <button type="button" className="best-gear" {...handlers}
+            <button type="button" className="best-gear fl-pick" {...handlers}
               aria-pressed={row === current} onClick={(event) => {
                 // Touch has no hover. Keep the tooltip open until a second tap.
                 const pointer = (event.nativeEvent as PointerEvent).pointerType

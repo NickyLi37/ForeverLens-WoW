@@ -5,11 +5,13 @@ import {
   reviewFight,
   adviceText,
   branded,
+  downfall,
   skillName,
   type Finding,
   type Cause,
 } from './reviewRules.ts'
 
+export { downfall }
 export type Verdict = 'check' | 'confirmed' | 'excused'
 export type Ruling = { assigned?: string; verdict?: Verdict }
 export type Notes = Record<number, Ruling>
@@ -106,31 +108,8 @@ function needsContext(issue: Finding) {
       branded(issue))
   )
 }
-/** When half of the group lay dead in a failed pull, and when more than half did. Whatever comes
- * after `late` is the end of the wipe and not what caused it. */
-export function downfall(f: Fight, r: Roster) {
-  let half = Infinity,
-    most = Infinity
-  if (f.result === 'wipe') {
-    const dead = new Map<string, number>()
-    for (const e of f.events) {
-      // A soulstone or Reincarnation leaves no resurrect event. Whoever casts again is back,
-      // except for a priest, who heals on for 15 seconds as a spirit.
-      if (e.kind === 'cast' && e.t - (dead.get(e.src) ?? e.t) > 15.5) dead.delete(e.src)
-      if (r.actors.get(e.dst)?.kind !== 'player') continue
-      if (e.kind === 'resurrect') dead.delete(e.dst)
-      if (e.kind === 'death') dead.set(e.dst, e.t)
-      const share = dead.size > 1 ? dead.size / r.team.length : 0
-      if (share >= 0.5) half = Math.min(half, e.t)
-      if (share > 0.5) {
-        most = e.t
-        break
-      }
-    }
-  }
-  return { late: half + 0.5, most }
-}
-function pullData(f: Fight, result?: ReviewData): PullData {
+/** A pull with its members and what the review found, read once. */
+export function pullData(f: Fight, result?: ReviewData): PullData {
   const entry = past.get(f)
   if (entry && !result) return entry
   const r = roster(f, true)

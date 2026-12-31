@@ -11,6 +11,7 @@ import { profile } from '../art/profile.mjs'
 import { verifyEmbeddedArt } from './artwork.mjs'
 import { exampleBattle } from '../demo.mjs'
 import addon from '../desktop/addon.cjs'
+import { isSigned, sameProgram } from './signing.mjs'
 
 // The outer NSIS launcher can be 32-bit. Check the selected Electron binary
 // and the actual unpacked application, independent of the build host and filename.
@@ -139,6 +140,8 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
   const expected = [
     'LICENSE',
     'package.json',
+    'src/content.json',
+    'src/links.json',
     'src/guides/sources.json',
     'src/gear/best.json',
     'src/gear/plans.json',
@@ -152,15 +155,22 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
       'addon',
       'assistant',
       'brief-preload',
+      'content',
+      'content-pack',
+      'content-shape',
+      'content-updates',
       'crash',
+      'download',
       'guide-links',
       'leave',
+      'lua-data',
       'host',
       'main',
       'page',
       'preferences',
       'preload',
       'release',
+      'report',
       'update-manifest',
       'updater',
       'zoom',
@@ -232,7 +242,7 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
   assert.deepEqual(addonFiles, bundle.allEntries.map(([name]) => name))
   const payload = addonFiles.map((name) => 'AddOns/' + name)
   const equal = (x, y) => assert.ok(readFileSync(x).equals(readFileSync(y)), x + ' differs')
-  let entries, runtimeVersion, signature
+  let entries, runtimeVersion, signature, signed
   if (mac) {
     // The frameworks hold links by design, so only our own files are listed one by one.
     entries = tree(resources)
@@ -260,8 +270,17 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
       desktopFiles.concat(payload.map((f) => 'resources/' + f)).sort(),
       'Unexpected files in desktop output',
     )
-    for (const f of native)
-      equal(join(electron, f), join(root, f === 'LICENSE' ? 'LICENSE.electron.txt' : f))
+    signed = isSigned(readFileSync(join(root, 'ForeverLens.exe')))
+    for (const f of native) {
+      const [original, shipped] = [join(electron, f), join(root, f === 'LICENSE' ? 'LICENSE.electron.txt' : f)]
+      if (!signed || !f.endsWith('.dll')) equal(original, shipped)
+      // A signature is all that may have come to a library.
+      else
+        assert.ok(
+          isSigned(readFileSync(shipped)) && sameProgram(readFileSync(original), readFileSync(shipped)),
+          shipped + ' is unsigned or differs',
+        )
+    }
   }
   equal('dist/watcher.cjs', join(resources, 'watcher.cjs'))
   for (const [i, [key, data]] of parts.allEntries.entries()) {
@@ -308,12 +327,14 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
     setup.length > 50000000 && setup.toString('ascii', 0, 2) === 'MZ',
     'Missing NSIS executable',
   )
+  assert.equal(isSigned(setup), signed, 'Sign the program and its installer, or neither of them')
   const summary = {
     profile,
     version: pkg.version,
     addonVersion: parts.version,
     installer,
     sha256: createHash('sha256').update(setup).digest('hex'),
+    signed,
     electron: runtimeVersion,
     addon: addonFiles,
     packageFiles: entries.length,
@@ -332,7 +353,9 @@ function verifyPackage(mac = process.argv.includes('--mac')) {
         expected.length +
         ' ASAR files, ' +
         addonFiles.length +
-        ' addon files, locked Windows x64 runtime, notices and demo seed\nSHA-256 ' +
+        ' addon files, locked Windows x64 runtime, ' +
+        (signed ? 'signed' : 'unsigned') +
+        ', notices and demo seed\nSHA-256 ' +
         summary.sha256,
     )
 }

@@ -6,7 +6,7 @@ type Page = 'supplies' | 'mana'
 export function ResourceSwitch({ page, open }: { page: Page; open: (page: Page) => void }) {
   const en = language()
   return (
-    <div className="resource-switch" role="group" aria-label={en ? 'Supplies and mana' : '补给与回蓝'}>
+    <div className="resource-switch fl-switch" role="group" aria-label={en ? 'Supplies and mana' : '补给与回蓝'}>
       <button className="supplies" aria-pressed={page === 'supplies'} onClick={() => open('supplies')}>
         <FlaskConical />
         {en ? 'Consumables' : '消耗品'}

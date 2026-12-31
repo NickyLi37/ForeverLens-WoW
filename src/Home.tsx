@@ -23,6 +23,8 @@ import { clock, dayOf, fightLength, fightName } from './analysis.ts'
 import { raidCover, zoneIcon, zoneFocus, raidName } from './art.ts'
 import { englishTerm, t } from './locale.ts'
 import type { CatalogEntry } from './catalog.ts'
+import { isReset } from './counted.ts'
+import { guideDataLabel } from './guideData.ts'
 import { homeData, homeSearch, type HomeZone, type HomeHit } from './homeData.ts'
 import type { Fight } from './model.ts'
 import { progressLine, progressNote, progressOf, progressText } from './progress.ts'
@@ -64,12 +66,20 @@ const when = (f: Fight) => day(f) + '  ' + f.started.slice(11, 16)
 const zoneName = (z: HomeZone, en: boolean) => (en ? z.zoneEn : t(z.zone))
 const bossName = (b: CatalogEntry, en: boolean) => (en ? b.nameEn : t(b.name))
 const result = (f: Fight, en: boolean) =>
-  ({
-    kill: f.inferred ? (en ? 'Kill (inferred)' : '击杀（推定）') : en ? 'Kill' : '击杀',
-    wipe: en ? 'Wipe' : '未击杀',
-    partial: en ? 'Incomplete' : '未结束',
-    pack: en ? 'Trash' : '小怪',
-  })[f.result]
+  isReset(f)
+    ? en
+      ? 'Suspected reset'
+      : '疑似重置'
+    : {
+        kill: f.inferred ? (en ? 'Kill (inferred)' : '击杀（推定）') : en ? 'Kill' : '击杀',
+        wipe: en ? 'Wipe' : '未击杀',
+        partial: en ? 'Incomplete' : '未结束',
+        pack: en ? 'Trash' : '小怪',
+      }[f.result]
+/** Red is for a pull that was lost, not for one that never began. */
+const tone = (f: Fight) => (isReset(f) ? 'reset' : f.result)
+/** The list in the side bar has no room for two English words. */
+const brief = (f: Fight, en: boolean) => (en && isReset(f) ? 'Reset' : result(f, en))
 function summary(z: HomeZone, en: boolean) {
   if (!z.chosen) return en ? 'No log' : '暂无记录'
   if (!z.pulls) return en ? count(z.packs, 'trash pack') : z.packs + ' 波小怪'
@@ -310,7 +320,7 @@ export function Recent({
           ].join(' · ')
           return (
             <button
-              className="home-recent-row"
+              className="home-recent-row fl-row"
               aria-current={f.id === current?.id ? 'true' : undefined}
               key={f.id}
               onClick={() => pick(f)}
@@ -326,8 +336,8 @@ export function Recent({
                   <time dateTime={f.started}>{when(f)}</time>
                 </small>
               </span>
-              <span className={'home-outcome is-' + (reach?.closest ? 'closest' : f.result)}>
-                <b>{reach?.closest ? far!.label : result(f, en)}</b>
+              <span className={'home-outcome is-' + (reach?.closest ? 'closest' : tone(f))}>
+                <b>{reach?.closest ? far!.label : brief(f, en)}</b>
                 <span>
                   {far && !far.who && <em>{far.value}</em>}
                   <time>{fightLength(f.duration, en)}</time>
@@ -364,7 +374,7 @@ function CurrentFight({ data, current: f, en, saved, resume, replay, supplies }:
         </div>
         <h1>{fightName(f, en)}</h1>
         <div>
-          <span className={'current-result is-' + f.result}>{result(f, en)}</span>
+          <span className={'current-result is-' + tone(f)}>{result(f, en)}</span>
           {reach && (
             <span className="current-reach" title={progressNote(reach, en)}>
               {progressLine(reach, en)}
@@ -456,7 +466,7 @@ export function HomePage(props: HomeProps) {
             <span className="grow" />
             {(guide || loot) && (played.length > 0 || filtered) && (
               <button
-                className="home-link home-filter"
+                className="home-filter fl-filter"
                 aria-pressed={filtered}
                 onClick={() => filter(!filtered)}
               >
@@ -506,6 +516,7 @@ export function HomePage(props: HomeProps) {
       </div>
       <footer className="home-foot">
         <span>ForeverLens v{__APP_VERSION__}</span>
+        <span>{guideDataLabel(en)}</span>
         <ProjectLinks en={en} />
       </footer>
     </main>
@@ -627,7 +638,7 @@ export function HomeSearch({
             const label = boss ? bossName(boss, en) : zone
             return (
               <button
-                className="home-hit"
+                className="home-hit fl-row"
                 key={z.zone + '-' + (boss?.encounter || 'zone')}
                 id={'home-hit-' + i}
                 tabIndex={-1}

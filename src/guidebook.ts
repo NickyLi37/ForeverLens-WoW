@@ -1,6 +1,7 @@
 import raids from './guides/raids.json' with { type: 'json' }
 import instances from './guides/dungeons.json' with { type: 'json' }
 import references from './guides/sources.json' with { type: 'json' }
+import content from './content.json' with { type: 'json' }
 import type { Locale } from './locale.ts'
 import type { Fight } from './model.ts'
 import { hiddenFromJournal, identifyBoss } from './catalog.ts'
@@ -75,6 +76,8 @@ export type Advice = Record<Role, Pair> & {
   phases?: Phase[]
   /** Raid setup before the pull. */
   prep?: Pair
+  /** How to get to the fight, or to make it begin, where that is not obvious. What is optional comes last. */
+  start?: Pair[]
   /**
    * `log`: timings and IDs match recorded pulls, or an official hotfix made since.
    * `sources`: guides only.
@@ -88,7 +91,7 @@ export type Advice = Record<Role, Pair> & {
 export const guides = { ...raids, ...instances } as unknown as Record<number, Advice>
 export const links: Record<string, string> = references
 /** The last day all guides were checked together. */
-export const guideDate = '2026-12-19'
+export const guideDate = content.guides
 export function guideFor(id: number): Advice | undefined {
   return !hiddenFromJournal(id) && Object.hasOwn(guides, id) ? guides[id] : undefined
 }
@@ -102,6 +105,7 @@ export function guideTerms(id: number) {
     ...(a.mechanics?.flatMap((m) => [...m.name, ...m.what, ...m.how]) || []),
     ...(a.phases?.flatMap((p) => [...p.name, ...p.text]) || []),
     ...(a.prep || []),
+    ...(a.start?.flat() || []),
   ].join(' ')
 }
 /** A role tab shows the cards written for that role and the ones meant for everyone. */

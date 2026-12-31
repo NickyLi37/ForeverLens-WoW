@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, Copy, Crosshair, Play, Search } from 'lucide-react'
-import { clock, encounterPulls, exportRoster, fmt, type Roster } from './analysis.ts'
+import { clock, exportRoster, fmt, type Roster } from './analysis.ts'
+import { readChoices } from './counted.ts'
+import { attemptsTonight } from './night.ts'
 import { KeepNames, useForgetName, useKeepNames } from './KeepNames.tsx'
 import { Person } from './Person.tsx'
 import { language, t as translate } from './locale.ts'
@@ -121,7 +123,8 @@ function Details({ f, r, all, pick, seek, report }: Props & { report: SpiritRepo
   useForgetName(r, search, () => query(''))
   const [filter, show] = useState<'all' | 'multi' | 'unknown'>('all')
   const [selected, choose] = useState<string>()
-  const attempts = useMemo(() => encounterPulls(all, f), [all, f])
+  // By the numbers of the daily summary, without a pull that was reset at once.
+  const attempts = useMemo(() => attemptsTonight(f, all, readChoices()), [all, f])
   const options = [
     ['all', t('全部引爆', 'All'), report.blasts.length],
     ['multi', t('多人受伤', 'Multiple hit'), report.multi],
@@ -139,19 +142,19 @@ function Details({ f, r, all, pick, seek, report }: Props & { report: SpiritRepo
   const active = selected ?? highlight?.id
   return (
     <div className="ws-body">
-      {attempts.length > 1 && <div className="ws-attempts">
+      {attempts.length > 1 && <div className="ws-attempts fl-filter">
         <span>{t('本次团本', 'Raid night')}</span>
-        {attempts.map((pull, i) => <button type="button" key={pull.id}
+        {attempts.map(({ fight: pull, number }) => <button type="button" key={pull.id}
           aria-pressed={pull.id === f.id} disabled={pull.id === f.id}
           onClick={() => { followUp.add(pull); pick(pull.id) }}>
-          #{i + 1} · {clock(pull.duration)} · {spiritReport(pull)?.multi ?? 0}{t(' 次多人受伤', ' multi-hit')}
+          #{number} · {clock(pull.duration)} · {spiritReport(pull)?.multi ?? 0}{t(' 次多人受伤', ' multi-hit')}
         </button>)}
       </div>}
       <p>{t('按每只荒野之灵的最后凝视列出。受伤人数只算实际掉血的玩家，单凭凝视无法判定团灭责任。',
         'The last fixate is shown for each spirit. Only actual health loss counts. A fixate alone does not establish fault.')}</p>
       {report.blasts.length > 0 ? <>
         <div className="ws-tools">
-          <div>
+          <div className="fl-filter" role="group">
             {options.map(([key, label, n]) => <button key={key} type="button" aria-pressed={filter === key}
               onClick={() => { show(key); choose(undefined) }}>{label} <b>{n}</b></button>)}
           </div>

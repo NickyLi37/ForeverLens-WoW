@@ -6,7 +6,6 @@
   min-width: 0;
 }
 .findbar,
-.qchips,
 .facts,
 .credits,
 .providerRow {
@@ -21,11 +20,6 @@
   height: 100%;
   min-width: 100px;
   color: light-dark(#191d22, #fff);
-}
-.qchips {
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  margin-bottom: var(--space-8);
 }
 .conditions {
   display: grid;
@@ -77,11 +71,11 @@ textarea:focus {
   font-size: var(--type-12);
   height: 35px;
 }
-.frow.chosen time,
-.nearList time,
-.nearList .current,
 .stamp {
   color: var(--gold);
+}
+.nearList time {
+  color: var(--text);
 }
 .facts {
   padding: var(--space-8) var(--space-10) var(--space-10);

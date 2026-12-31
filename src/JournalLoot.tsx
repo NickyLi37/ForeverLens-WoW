@@ -1,6 +1,6 @@
 import { useModules } from './Modules.tsx'
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react'
-import { BookOpenText, ChevronRight, Package, PackageOpen } from 'lucide-react'
+import { BookOpenText, ChevronRight, Crown, Package, PackageOpen } from 'lucide-react'
 import { groupItems, isShared, rateNote, recipeRate, type LootGroup, type LootItem } from './loot.ts'
 import { currentLocale } from './locale.ts'
 import { loadClientNames } from './lootCache.ts'
@@ -46,6 +46,8 @@ type Props = {
   matched?: (item: LootItem) => boolean
   places: number
   showAll: () => void
+  /** The drops that the recorder's own gear list waits for. */
+  wanted?: Set<number>
   children: ReactNode
 }
 
@@ -78,12 +80,14 @@ function LootList({
   en,
   rows,
   trigger,
+  wanted,
   highlight,
   label = highlight ? (en ? 'Matching loot' : '匹配的掉落') : en ? 'Boss loot' : '首领掉落',
 }: {
   en: boolean
   rows: LootItem[]
   trigger: ReturnType<typeof useLootTooltip>['trigger']
+  wanted?: Set<number>
   highlight?: boolean
   label?: string
 }) {
@@ -99,6 +103,9 @@ function LootList({
                 <Package />
               )}
             </i>
+            {wanted?.has(item.id) && (
+              <Crown className="loot-crown" role="img" aria-label={en ? 'In your BiS set' : '你的毕业装'} />
+            )}
             <span className="loot-item">
               <b data-raw="1" className={'lo-q' + item.quality}>
                 {item.name}
@@ -215,7 +222,8 @@ function Drops({
   places,
   showAll,
   refresh,
-}: Pick<Props, 'en' | 'encounter' | 'items' | 'matched' | 'places' | 'showAll' | 'refresh'>) {
+  wanted,
+}: Pick<Props, 'en' | 'encounter' | 'items' | 'matched' | 'places' | 'showAll' | 'refresh' | 'wanted'>) {
   const [filter, choose] = useState<LootItem['group'] | 'all'>('all')
   const { trigger, tooltip } = useLootTooltip((item) => <LootMeta en={en} item={item} />)
   const groups = [
@@ -233,7 +241,7 @@ function Drops({
   const others = matched ? items.filter((item) => !matched(item)) : []
   const recipes = !matched && filter === 'all' ? rows.filter(isShared) : []
   const folded = folds(recipes)
-  const note = rateNote(encounter, en)
+  const note = rateNote(items, en)
   return (
     <div className="journal-loot">
       {!items.length ? (
@@ -245,7 +253,7 @@ function Drops({
         <>
           {note && <p className="loot-estimate">{note}</p>}
           {canFilter && (
-            <div className="loot-groups" role="group" aria-label={en ? 'Filter drops' : '筛选掉落'}>
+            <div className="loot-groups fl-filter" role="group" aria-label={en ? 'Filter drops' : '筛选掉落'}>
               {groups.map(([key, text]) => {
                 const size =
                   key === 'all' ? items.length : items.filter((i) => i.group === key).length
@@ -268,6 +276,7 @@ function Drops({
             rows={folded ? rows.filter((item) => !isShared(item)) : rows}
             highlight={!!matched}
             trigger={trigger}
+            wanted={wanted}
           />
           {folded && <SharedRecipes en={en} rows={recipes} rate={recipeRate(encounter)} trigger={trigger} />}
           {!en && unnamed(items) && <NativeNames refresh={refresh} />}
@@ -278,7 +287,7 @@ function Drops({
                 {en ? 'Other drops from this boss' : '该首领的其他掉落'}
                 <small>{others.length}</small>
               </summary>
-              <LootList en={en} rows={others} trigger={trigger} />
+              <LootList en={en} rows={others} trigger={trigger} wanted={wanted} />
             </details>
           )}
         </>
@@ -298,6 +307,7 @@ export function JournalPanels({
   matched,
   places,
   showAll,
+  wanted,
   children,
 }: Props) {
   const base = useId()
@@ -306,7 +316,7 @@ export function JournalPanels({
   return (
     <>
       {tabs.length > 1 && <div
-        className="journal-tabs"
+        className="journal-tabs fl-switch"
         role="tablist"
         aria-label={en ? 'Encounter details' : '首领详情'}
         onKeyDown={(e) => {
@@ -382,6 +392,7 @@ export function JournalPanels({
                   places={places}
                   showAll={showAll}
                   refresh={refresh}
+                  wanted={wanted}
                 />
                 {!modules.guide && children}
               </>
@@ -401,7 +412,12 @@ export function ZonePanel({
   places,
   showAll,
   refresh,
-}: Pick<Props, 'en' | 'matched' | 'places' | 'showAll' | 'refresh'> & { groups: LootGroup[] }) {
+  wanted,
+  children,
+}: Pick<Props, 'en' | 'matched' | 'places' | 'showAll' | 'refresh' | 'wanted'> & {
+  groups: LootGroup[]
+  children?: ReactNode
+}) {
   const { trigger, tooltip } = useLootTooltip((item) => <LootMeta en={en} item={item} />)
   const keep = (test: (item: LootItem) => boolean) =>
     groups
@@ -425,6 +441,7 @@ export function ZonePanel({
                     en={en}
                     rows={rows}
                     trigger={trigger}
+                    wanted={wanted}
                     highlight={highlight}
                     label={name ?? label}
                   />
@@ -445,6 +462,7 @@ export function ZonePanel({
       role="region"
       aria-label={en ? 'Loot' : '掉落'}
     >
+      {children}
       {matched && <MatchCount en={en} places={places} here={distinct(found)} showAll={showAll} />}
       {matched ? list(found, true) : list(groups)}
       {!en && unnamed(groupItems(groups)) && <NativeNames refresh={refresh} />}

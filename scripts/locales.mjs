@@ -6,6 +6,7 @@ import { clientCatalog, zoneArtKey } from '../src/catalog.ts'
 import variants from '../src/spellVariants.json' with { type: 'json' }
 import consumables from '../src/consumables.json' with { type: 'json' }
 import { guides } from '../src/guidebook.ts'
+import { trashPages } from '../src/trash.ts'
 
 const languages = ['zhTW', 'deDE', 'esES', 'esMX', 'frFR', 'koKR', 'ptBR', 'ruRU']
 const read = async (key, loc, field = 'Name_lang') =>
@@ -44,6 +45,7 @@ const relevant = new Set([
   ...Object.keys(variants).map(Number),
   ...Object.keys(consumables).map(Number),
   ...Object.values(guides).flatMap((g) => (g.mechanics || []).flatMap((a) => a.ids || [])),
+  ...Object.values(trashPages).flatMap((page) => page.rows.flatMap((row) => row.ids)),
 ])
 const spells = {}
 for (const id of relevant) {

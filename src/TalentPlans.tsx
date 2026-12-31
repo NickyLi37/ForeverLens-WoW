@@ -26,7 +26,7 @@ export function TalentPlans({ en, choice, change }: { en: boolean; choice: BestC
       <div className="best-layout">
         <nav className="best-classes" aria-label={en ? 'Class' : '职业'}>
           {bestClasses.map((tree) => (
-            <button key={tree} data-class={tree} aria-pressed={profile.tree === tree}
+            <button key={tree} className="fl-row" data-class={tree} aria-pressed={profile.tree === tree}
               onClick={() => select(best.sets.find((s) => s.tree === tree)!)}>
               {classIcon(tree) && <img src={classIcon(tree)} alt="" />}
               <span>{t(classes[tree][0])}</span>
@@ -35,14 +35,14 @@ export function TalentPlans({ en, choice, change }: { en: boolean; choice: BestC
         </nav>
         <section className="best-content">
           <div className="best-switch">
-            <div role="group" aria-label={en ? 'Specialization' : '专精'}>
+            <div role="group" className="fl-switch" aria-label={en ? 'Specialization' : '专精'}>
               {best.sets.filter((s) => s.tree === profile.tree).map((p) => (
                 <button key={p.id} data-profile={p.id} aria-pressed={p === profile} onClick={() => select(p)} data-raw="1">
                   {specLabel(p, locale)}
                 </button>
               ))}
             </div>
-            <div role="group" aria-label={en ? 'Play style' : '玩法'}>
+            <div role="group" className="fl-switch" aria-label={en ? 'Play style' : '玩法'}>
               {['PvE', 'PvP'].map((label, i) => (
                 <button key={label} aria-pressed={mode === label.toLowerCase()} onClick={() => change({ ...choice, pvp: !!i })}>{label}</button>
               ))}

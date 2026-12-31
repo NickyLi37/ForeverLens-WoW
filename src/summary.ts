@@ -1,6 +1,6 @@
 import { shielder, strays, type Fight, type Metric } from './model.ts'
-import type { Roster } from './analysis.ts'
-import { raidName, raidTheme } from './art.ts'
+import { isPull, type Roster } from './analysis.ts'
+import { isRaid, raidName } from './art.ts'
 import { spansFor } from './auras.ts'
 import { catalog, identifyBoss, raidZones, type CatalogEntry } from './catalog.ts'
 
@@ -46,11 +46,11 @@ export function reportLocation(fights: Fight[], hash: string) {
 
 export function chooseDefault(list: Fight[]) {
   const byTime = [...list].sort((a, b) => b.started.localeCompare(a.started))
-  const raid = byTime.filter((f) => raidTheme(f) !== 'neutral')
+  const raid = byTime.filter(isRaid)
   return (
     raid.find((f) => f.result === 'kill') ||
     byTime.find((f) => f.result === 'kill') ||
-    byTime.find((f) => f.result !== 'pack' && f.duration > 2) ||
+    byTime.find((f) => isPull(f) && f.duration > 2) ||
     byTime[0]
   )
 }
@@ -58,7 +58,7 @@ export function chooseDefault(list: Fight[]) {
 export function lastBoss(list: Fight[]) {
   return list.reduce<Fight | undefined>(
     (last, f) =>
-      f.result === 'pack' || f.duration <= 2 || (last && last.started >= f.started) ? last : f,
+      !isPull(f) || f.duration <= 2 || (last && last.started >= f.started) ? last : f,
     undefined,
   )
 }

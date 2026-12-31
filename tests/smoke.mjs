@@ -29,6 +29,7 @@ if (process.platform === 'win32') console.log('Started', await app.evaluate(() =
 const problems = [],
   posts = [],
   closed = []
+let talk
 const server = createServer(async (req, res) => {
   let body = ''
   for await (const chunk of req) body += chunk
@@ -40,6 +41,12 @@ const server = createServer(async (req, res) => {
   res.on('close', () => closed.push(req.url.split('/')[1]))
   if (req.url.startsWith('/broken')) return res.writeHead(500).write('x')
   if (req.url.startsWith('/slow')) return res.write('{')
+  // Writes its answer in parts, and the rest of it when the test says so.
+  if (req.url.startsWith('/talk')) {
+    res.setHeader('Content-Type', 'text/event-stream')
+    talk = (content) => res.write('data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\n')
+    return res.write(': thinking\n\n')
+  }
   res.end(JSON.stringify({ choices: [{ message: { content: '00:08.500 查阅原始事件' } }] }))
 })
 try {
@@ -77,7 +84,9 @@ try {
   await click('.dialogHead button')
   await nav('首领图鉴')
   await at('.journal-pane[role=region][aria-label="攻略"]').waitFor()
-  assert.equal(await page.locator('.journal-tabs, .journal-extra, .loot-list').count(), 0)
+  assert.equal(await page.locator('.journal-tabs, .loot-list').count(), 0)
+  // Without the drops the entry behind the bosses still leads to the dangerous trash of a raid.
+  assert.match(await at('.journal-extra').innerText(), /^危险小怪\s+\d+ 种$/)
   await click('.rail-settings')
   await click('[data-module=loot]')
   await click('[data-module=guide]')
@@ -260,7 +269,7 @@ try {
   assert.equal((await lowest())[0], Math.min(...(await lowest())))
   await click('.mana-filter button:has-text("特效法力药水")')
   assert.equal(await team.count(), 1)
-  await click('.mana-sources tbody[data-on] button')
+  await click('.mana-sources tr[data-on] button')
   assert.match(await at('.mana-sources .mana-inside').innerText(), /1,670/)
   await click('.mana-sources .mana-time')
   await at('.dashboard').waitFor()
@@ -273,6 +282,10 @@ try {
   // the shared set proc, and the periodic gains from a teammate in one click.
   await page.keyboard.press('Control+k')
   await at('#fastsearch').waitFor()
+  // The search shows its box and the ten usual kinds. Everything else waits behind one button,
+  // which tells how much of it is in use.
+  assert.equal(await page.locator('.conditions').isVisible(), false)
+  await click('.more-conditions')
   const conditions = page.locator('.conditions select')
   const priest = await conditions.nth(0).locator('option').evaluateAll((options) =>
     options.find((o) => o.textContent.includes('祈风'))?.value)
@@ -326,12 +339,13 @@ try {
   assert.match(await at('.answer').innerText(), /有效回蓝[^]*强效智慧祝福[^]*特效法力药水[^]*刹那洞见/)
   assert.equal(posts.length, 0)
   await click('.dialogHead button')
-  await click('.su-evidence button:has-text("快照确认")')
+  await at('.su-filter select').selectOption('confirmed')
   assert.equal(await page.locator('.su-person').count(), 6)
-  await click('.su-evidence button:has-text("未见记录")')
+  await click('.su-overview button')
   assert.equal(await page.locator('.su-person').count(), 3)
   assert.equal(await at('.su-overview button').getAttribute('aria-pressed'), 'true')
-  await click('.su-evidence button:has-text("推定")')
+  assert.match(await at('.su-overview button span').innerText(), /≈ 1$/)
+  await at('.su-filter select').selectOption('inferred')
   await at('.su-search input').fill('自然轻功合剂')
   assert.equal(await page.locator('.su-person').count(), 1)
   assert.equal(await page.locator('.su-inferred').count(), 1)
@@ -370,7 +384,7 @@ try {
   assert.equal(potions.split('\r\n').length, 3)
   console.log('PASS filtered consumables CSV and private, offline quick questions')
   await click('.su-person .su-track button.su-burst:not(.su-pre)')
-  await at('.su-detail li[data-active=true] time').waitFor()
+  await at('.su-detail li[data-on] time').waitFor()
   await at('.su-actions button[title*="回放"]').waitFor()
   await click('.su-actions button[title*="回放"]')
   await at('.dashboard').waitFor()
@@ -681,6 +695,17 @@ try {
     await copies('.co-copy button', /演示·回响 · .*漏断/)
     await nav('首领图鉴')
     await copies('.st-copy', /\n坦克 · /)
+    // The window of the program may write a picture to the clipboard too, not only text.
+    await nav('今日总结')
+    await click('.nt-share button:has-text("导出图片")')
+    await at('.picture-bar button:has-text("复制图片")').click()
+    await at('.picture-bar [role=status]:has-text("已复制")').waitFor()
+    const wide = await app.evaluate(async ({ clipboard }) => {
+      const [item] = await clipboard.read()
+      return new DataView(await (await item.getType('image/png')).arrayBuffer()).getUint32(16)
+    })
+    assert.equal(wide, 2400)
+    await page.keyboard.press('Escape')
   } finally {
     await app.evaluate(({ app, clipboard }) =>
       app.testClipboard.length ? clipboard.write(app.testClipboard) : clipboard.clear(),
@@ -761,7 +786,9 @@ try {
   await at('.journal-missing h3:has-text("暂无记录")').waitFor()
   assert.equal(await page.locator('.journal-boss.untried').count(), 1)
   assert.equal(await page.locator('.journal-history').count(), 0)
-  assert.equal(await page.locator('.journal-zone').count(), 32)
+  // The instances of the catalogue, and the one of this log, whose boss no guide knows.
+  assert.equal(await page.locator('.journal-zone').count(), 33)
+  assert.equal(await page.locator('.journal-zone:has-text("模拟大厅")').count(), 1)
   await page.waitForFunction(() => {
     const img = document.querySelector('.journal-cover .instance-paint')
     if (!img) return false
@@ -891,6 +918,27 @@ try {
   assert.deepEqual(reached, [['model.example:443', 'ForeverLens']])
   proxy.close()
   console.log('PASS system proxy for the assistant, no cookies or redirects, stopping a reply')
+  // The page shows how long the model has been at it and what it has written so far. Stopped, it
+  // keeps that.
+  await page.evaluate((base) => window.lens.configure({ base, model: 'mock', key: '', remember: false }), service + '/talk')
+  await click('.lensAi')
+  await at('.assistant textarea').fill('谁先倒下？')
+  await approve.check()
+  await send.click()
+  await at('.elapsed:text-matches("^已等待 00:0[1-9]$")').waitFor()
+  assert.equal(await page.locator('.answer').count(), 0)
+  talk('00:08.500 坦克先倒，')
+  await at('.answer:has-text("坦克先倒，")').waitFor()
+  await at('.elapsed:text-matches("^正在回答 00:0")').waitFor()
+  talk('治疗在换位。')
+  await at('.answer:has-text("坦克先倒，治疗在换位。")').waitFor()
+  await click('button:has-text("停止生成")')
+  await at('.assistant [role=alert]:has-text("已停止请求。")').waitFor()
+  await until(closed, 3)
+  assert.equal(await at('.answer span').innerText(), '00:08.500 坦克先倒，治疗在换位。')
+  assert.equal(await page.locator('.elapsed').count(), 0)
+  await click('.dialogHead button')
+  console.log('PASS an answer shows while it is written, with the time, and stays when it is stopped')
   await click('button[title="另存个人复盘"]')
   await click('button:has-text("保存到本机")')
   await at('.message:has-text("已保存到本机")').waitFor()
@@ -1211,6 +1259,14 @@ try {
     assert.equal(status, 'completed', name)
     return readFile(destination, 'utf8')
   }
+  await nav('今日总结')
+  await click('.nt-share button:has-text("导出图片")')
+  // The button waits until the picture is drawn.
+  const drawn = await saveFile('night.png', '.picture-bar button:has-text("存为 PNG")', (s) => at(s).click())
+  assert.match(drawn, /^.PNG/)
+  assert.equal(await app.evaluate(({ app }) => app.testName), 'ForeverLens-今日总结-2026-01-03.png')
+  await at('.picture-bar [role=status]:has-text("已保存")').waitFor()
+  await page.keyboard.press('Escape')
   {
     // The quick window names a fight, a member by the place in the team, and the second of a death.
     const { fights } = parseLog(exampleBattle(), '示例团本.txt')
@@ -1233,6 +1289,9 @@ try {
     assert.equal(await words('.hc-during > div'), '断疗期间的治疗施法 5 次 给 祈风-铃兰 0 次')
     const gaps = () => page.locator('.hc-gaps tbody tr').count()
     assert.equal(await gaps(), 5)
+    // Lists say who recorded the log. A sentence about the member does not need it.
+    assert.equal(await page.locator('.hc-verdict .fl-recorder').count(), 0)
+    assert.equal(await page.locator('.hc-gaps tr:has-text("祈风-铃兰") .fl-recorder').count(), await page.locator('.hc-gaps .fl-recorder').count())
     assert.equal(await page.locator('.hc-gaps [aria-label="阵亡"]').count(), 3)
     await resize(1366, 700)
     await sized(700)

@@ -1,7 +1,9 @@
 import { useNavStrip } from './NavStrip.tsx'
+import { PhasePicks } from './PhasePicks.tsx'
 import { abilityName } from './abilityNames.ts'
 import { AbilityIcon } from './Ability.tsx'
 import { classIcon } from './art.ts'
+import { Recorder, recorderNote } from './Person.tsx'
 import { useForgetName } from './KeepNames.tsx'
 import { language } from './locale.ts'
 import { useMemo, useState, useRef, type CSSProperties, type PointerEvent } from 'react'
@@ -67,6 +69,7 @@ import {
   type Totals,
 } from './insights.ts'
 import { stepTo } from './stepTo.ts'
+import { TimeScale } from './TimeScale.tsx'
 
 type Jump = {
   src?: string
@@ -306,7 +309,7 @@ function UnitSelect({
             {list.map((a) => (
               <option value={a.id} key={a.id}>
                 {name(a.id)}
-                {a.owner ? ' · ' + name(a.owner) : ''}
+                {a.owner ? ' · ' + name(a.owner) : recorderNote(r, a.id)}
               </option>
             ))}
           </optgroup>
@@ -356,7 +359,6 @@ function Trend({ lines, q, f, change, seek, member, mana }: ChartProps) {
   }
   const sample = hover !== null && member ? nearest(hover) : undefined
   const title = q.mode === 'aura' ? '区间中点活跃光环数' : metric(q)
-  const ticks = [0, 0.25, 0.5, 0.75, 1]
   const max = Math.max(1, peak)
   return (
     <div className="is-trend">
@@ -370,7 +372,7 @@ function Trend({ lines, q, f, change, seek, member, mana }: ChartProps) {
             )}
             {actor && usesMana(f, actor) && (
               <button
-                className="is-textbutton"
+                className="fl-link"
                 title={language() ? 'Mana sources and curve' : '查看该成员的回蓝来源与蓝量曲线'}
                 onClick={() => mana(actor.id)}
               >
@@ -529,13 +531,7 @@ function Trend({ lines, q, f, change, seek, member, mana }: ChartProps) {
           </div>
         )}
       </div>
-      <div className="is-ticks">
-        {ticks.map((x) => (
-          <span key={x} style={{ left: x * 100 + '%' }}>
-            {clock(dur * x)}
-          </span>
-        ))}
-      </div>
+      <TimeScale duration={dur} />
     </div>
   )
 }
@@ -599,12 +595,14 @@ function cells(q: InsightQuery, total: Totals, row: Breakdown): Heading {
     q.facet === 'over' || q.facet === 'absorb' ? fmt(row.largest) : percent(row.crit, n),
   ]
 }
-function barWidth(q: InsightQuery, row: Breakdown, stats: Totals) {
+/** How long the bar of a row is. Uptime, the lowest health and the number of people hit are shares
+ *  of a whole of their own, everything else is measured against the longest row. */
+function barWidth(q: InsightQuery, row: Breakdown, stats: Totals, most: number) {
   if (q.mode === 'aura') return row.coverage / Math.max(0.001, q.to - q.from)
   if (q.mode === 'life') return row.lowest?.fraction || 0
   if (q.mode === 'mechanic' && q.group !== 'dst')
     return row.targets.size / Math.max(1, stats.targets.size)
-  return row.value / Math.max(1, stats.value)
+  return row.value / Math.max(1, most)
 }
 function valueOfLine(line: Line, q: InsightQuery) {
   const { e, span } = line
@@ -715,10 +713,11 @@ function Details({ row, r, seek, inspect, supplies, q, change }: Callbacks & { r
         >
           {rowTitle}
         </strong>
+        {!row.spell && <Recorder r={r} id={row.identity} />}
         {secondary && <small>{secondary}</small>}
         {prepOnly ? (
           <button
-            className="is-textbutton"
+            className="is-more fl-link"
             onClick={() => supplies(row.targets.size === 1 ? relevant[0].e.dst : undefined)}
           >
             <ScrollText />
@@ -726,7 +725,7 @@ function Details({ row, r, seek, inspect, supplies, q, change }: Callbacks & { r
             <ChevronRight />
           </button>
         ) : (
-          <button className="is-textbutton" onClick={query} title="用来源、目标或技能打开相关事件">
+          <button className="is-more fl-link" onClick={query} title="用来源、目标或技能打开相关事件">
             <ScrollText />
             相关事件
             <ChevronRight />
@@ -744,7 +743,8 @@ function Details({ row, r, seek, inspect, supplies, q, change }: Callbacks & { r
             )}
             {firstDeath && (
               <button
-                className={near ? 'is-selected' : ''}
+                className="fl-filter"
+                aria-pressed={near}
                 onClick={() => {
                   setPage(0)
                   setNear(!near)
@@ -765,6 +765,7 @@ function Details({ row, r, seek, inspect, supplies, q, change }: Callbacks & { r
             </span>
             {row.spell && (
               <button
+                className="fl-link"
                 onClick={() =>
                   change({
                     ability: { name: row.spell!, id: row.spellId },
@@ -806,7 +807,8 @@ function Details({ row, r, seek, inspect, supplies, q, change }: Callbacks & { r
             <button
               key={id}
               style={{ color: ink(r, id) }}
-              className={(sourceFocus ? q.src : q.dst) === id ? 'is-unit-on' : ''}
+              className="fl-pick"
+              aria-pressed={(sourceFocus ? q.src : q.dst) === id}
               title={'筛选' + (sourceFocus ? '来源' : '目标') + ' · ' + name(id)}
               onClick={() =>
                 change(
@@ -930,6 +932,7 @@ function Report({ f, r, t, seek, inspect, supplies, mana }: InsightProps) {
     : undefined
   const row = data.rows.find((b) => b.key === selected) || lifeFocus || data.rows[0]
   const [title, Icon, tone] = modes[mode]
+  const most = data.rows.reduce((n, item) => Math.max(n, item.value), 0)
   const params = JSON.stringify(q)
   return (
     <div
@@ -941,7 +944,7 @@ function Report({ f, r, t, seek, inspect, supplies, mana }: InsightProps) {
       }
     >
       <section className="panel is-search">
-        <div {...strip} className="is-modes" role="group" aria-label="分析类型">
+        <div {...strip} className="is-modes fl-tabs" role="group" aria-label="分析类型">
           {(Object.keys(modes) as InsightMode[]).map((key) => {
             const [name, Glyph] = modes[key]
             return (
@@ -992,10 +995,11 @@ function Report({ f, r, t, seek, inspect, supplies, mana }: InsightProps) {
             重置
           </button>
         </div>
-        <div className="is-facets">
+        <div className="is-facets fl-filter">
           {q.ability && (
             <button
               className="is-lock"
+              aria-pressed
               title="取消技能筛选"
               onClick={() => change({ ability: undefined, group: 'spell' })}
             >
@@ -1009,16 +1013,7 @@ function Report({ f, r, t, seek, inspect, supplies, mana }: InsightProps) {
               {label}
             </button>
           ))}
-          {!life && (
-            <label>
-              <input
-                type="checkbox"
-                checked={q.mergePets}
-                onChange={(e) => change({ mergePets: e.target.checked })}
-              />
-              来源合并召唤物
-            </label>
-          )}
+          <PhasePicks f={f} from={q.from} to={q.to} pick={(from, to) => change({ from, to })} />
         </div>
         <div className="is-summary">
           <div className="is-kpis">
@@ -1050,7 +1045,17 @@ function Report({ f, r, t, seek, inspect, supplies, mana }: InsightProps) {
             </h2>
             <small>{data.rows.length} 项</small>
             {!life && (
-              <div {...groupNav} className="is-group" role="group" aria-label="明细分组">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={q.mergePets}
+                  onChange={(e) => change({ mergePets: e.target.checked })}
+                />
+                来源合并召唤物
+              </label>
+            )}
+            {!life && (
+              <div {...groupNav} className="is-group fl-switch" role="group" aria-label="明细分组">
                 {(Object.keys(groups) as Group[]).map((g) => (
                   <button key={g} aria-pressed={q.group === g} onClick={() => change({ group: g })}>
                     {groups[g]}
@@ -1081,7 +1086,7 @@ function Report({ f, r, t, seek, inspect, supplies, mana }: InsightProps) {
               return (
                 <button
                   key={item.key}
-                  className="is-matrix is-data"
+                  className="is-matrix is-data fl-row"
                   title={title + (item.spellId ? ' #' + item.spellId : '')}
                   aria-pressed={row?.key === item.key}
                   onClick={() => select(item.key)}
@@ -1102,11 +1107,12 @@ function Report({ f, r, t, seek, inspect, supplies, mana }: InsightProps) {
                       </span>
                     )}
                     <span className={a?.kind === 'player' ? 'is-character' : undefined}>{title}</span>
+                    {!item.spell && <Recorder r={r} id={a?.id} />}
                     {hint && <small data-kind={span?.aura}>{hint}</small>}
                     <i>
                       <i
                         style={{
-                          width: barWidth(q, item, data.total) * 100 + '%',
+                          width: barWidth(q, item, data.total, most) * 100 + '%',
                           background: hue,
                         }}
                       />
@@ -1123,7 +1129,7 @@ function Report({ f, r, t, seek, inspect, supplies, mana }: InsightProps) {
               <div className="is-empty">
                 <FilterX />
                 <strong>当前条件下没有匹配记录</strong>
-                <button className="is-textbutton" onClick={clear}>
+                <button className="fl-link" onClick={clear}>
                   清除筛选
                 </button>
               </div>

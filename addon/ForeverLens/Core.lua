@@ -4,7 +4,7 @@ if WOW_PROJECT_ID ~= (WOW_PROJECT_CAMELOT or 18) then return end
 F.active = true
 _G.ForeverLensCore = F
 F.addon = addon
-F.version = "1.6.1"
+F.version = "1.7.0"
 local T = F.T
 F.title = T("无限战纪", "ForeverLens")
 F.art = "Interface\\AddOns\\ForeverLens\\"
@@ -115,7 +115,7 @@ local subTitle = {
     ForeverLens_BiS = T("BiS 配装与推荐天赋", "BiS Gear & Talents"),
 }
 F.subAddons = subAddons
--- The first file of each writes in here which version it was made for.
+-- The last file of each writes in here which version it was made for.
 F.built = {}
 -- A partial install can register its entry points even if a data or
 -- pane file is missing. Never switch the current view into a broken page.
@@ -281,27 +281,82 @@ function F.spell(id, given, melee)
     end
     return name or (id and ("#" .. id)) or T("未知技能", "Unknown ability"), icon or 134400
 end
+-- /fl lab answers what only the live client can. Every module adds its own questions while it loads:
+-- F.lab.add(210, F.lab.L("聊天限制","Chat restriction"), function() return text, tone end)
+-- Rows stand in the order of their numbers, with a line between the hundreds. The page is made
+-- for a screenshot that leaves the computer, so no row may name a player. See Lab.lua.
+F.lab = {rows={}}
+function F.lab.L(zh, en) return F.locale == "zhCN" and zh or en end
+function F.lab.add(order, label, fn)
+    local rows = F.lab.rows
+    local at = #rows+1
+    while at > 1 and rows[at-1].order > order do at = at-1 end
+    table.insert(rows, at, {order=order, label=label, fn=fn})
+end
 -- The global of the same name is a fallback the client may leave out.
 function F.underway()
     return F.call(C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress or IsEncounterInProgress)
 end
-function F.locked()
-    if F.inCombat or F.encounter then return true end
-    if F.call(InCombatLockdown) or F.call(UnitAffectingCombat, "player") or F.underway() then return true end
+-- Whether one of the client's restrictions on addons is on: "Combat", "Encounter", "Chat".
+function F.restricted(kind)
     local t = Enum and Enum.AddOnRestrictionType
     local fn = C_RestrictedActions and C_RestrictedActions.IsAddOnRestrictionActive
-    if t and fn then
-        if t.Combat and F.call(fn, t.Combat) then return true end
-        if t.Encounter and F.call(fn, t.Encounter) then return true end
+    return t and fn and t[kind] and F.call(fn, t[kind]) == true or false
+end
+local function units()
+    local total, raid = math.max(1, F.number(F.call(GetNumGroupMembers)) or 1), F.call(IsInRaid) == true
+    local list = {}
+    for i = 1, total do list[i] = raid and "raid" .. i or i == 1 and "player" or "party" .. i-1 end
+    return list
+end
+-- Whether anybody in the group is seen fighting, how many are seen alive, and how many there are.
+-- Somebody out of sight counts for neither.
+function F.group()
+    local list, fighting, alive = units(), false, 0
+    for _, unit in ipairs(list) do
+        fighting = fighting or F.call(UnitAffectingCombat, unit) == true
+        if F.call(UnitIsVisible, unit) ~= false and F.call(UnitIsDeadOrGhost, unit) == false then alive = alive+1 end
+    end
+    return fighting, alive, #list
+end
+-- Who of the group is alive, and whether one of these is seen dead later on. For the client a hunter
+-- who feigns death is dead as well, and that is what he does after a shot by mistake.
+function F.living()
+    local list = {}
+    for _, unit in ipairs(units()) do
+        if F.call(UnitIsDeadOrGhost, unit) == false then list[#list+1] = unit end
+    end
+    return list
+end
+function F.fallen(list)
+    for _, unit in ipairs(list) do
+        if F.call(UnitIsVisible, unit) ~= false and F.call(UnitIsDeadOrGhost, unit) == true
+            and F.call(UnitIsFeignDeath, unit) ~= true then return true end
     end
     return false
 end
+-- A boss that never reports its end leaves the client's encounter restriction on until the instance
+-- is left. The meter only hides its numbers in combat, so once the whole group is out of it F.calm
+-- opens the pages again, see Controller.lua. "strict" asks for the restriction all the same: the log
+-- is not switched while it is on.
+function F.locked(strict)
+    if F.inCombat or F.encounter then return true end
+    if F.call(InCombatLockdown) or F.call(UnitAffectingCombat, "player") or F.restricted("Combat") then return true end
+    if F.calm and not strict then return false end
+    return F.underway() == true or F.restricted("Encounter")
+end
 
 local switches = {auto=true, autoRaid=true, autoParty=true, notify=true, button=true,
-    guide=true, loot=true, best=true, talents=true, hideNames=false, light=false, iconsOnly=false}
+    guide=true, loot=true, best=true, talents=true, hideNames=false, light=false, iconsOnly=false,
+    gameMeter=true, foldAway=true}
+-- What has to happen at once when the player flips one of them on the settings page. The module
+-- that does it puts its function in here: F.applied.gameMeter = function(on) ... end
+F.applied = {}
+local arrivals = {raid=true, private=true, off=true}
 -- F.account holds what the characters of an account share: "seen", whether the introduction was
 -- shown, the choices a new character begins with, "log" while a log of ours runs on without this
--- addon, and "slash" once it was said that /fl is taken. No fight and no name goes in there.
+-- addon, and what was said once: "slash" that /fl is taken, "meter" that the client's damage meter
+-- was turned on, "spoken" that the addon speaks in raid chat. No fight and no name goes in there.
 function F.setup(db, account)
     local a, known = {}, type(account) == "table" and account or {}
     -- Whoever used it before 1.5.1, which began to keep the pulls, knows the addon.
@@ -309,17 +364,28 @@ function F.setup(db, account)
     a.settings = type(known.settings) == "table" and known.settings or nil
     a.log = type(known.log) == "table" and known.log or nil
     a.slash = known.slash == true or nil
+    a.meter = known.meter == true or nil
+    a.spoken = known.spoken == true or nil
     F.account = a
     local d = type(db) == "table" and db or {}
     if type(db) ~= "table" and a.settings then
-        for key in pairs(switches) do d[key] = a.settings[key] end
-        d.glance, d.scale = a.settings.glance, a.settings.scale
+        d.glance, d.scale, d.arrival = a.settings.glance, a.settings.scale, a.settings.arrival
     end
+    -- A switch that this character never had is set as on the one that logged out last: all of them on
+    -- a new character, and on an older one those that came with an update.
     for key, default in pairs(switches) do
+        if type(d[key]) ~= "boolean" and a.settings then d[key] = a.settings[key] end
         if type(d[key]) ~= "boolean" then d[key] = default end
     end
-    -- Sending to the raid is an explicit choice on this character only.
-    if d.arrival ~= "raid" and d.arrival ~= "off" then d.arrival = "private" end
+    -- Until 1.7.0 "private" was saved for everybody who had not chosen anything. It moves once to
+    -- what a new character gets: the last choice made on this account, or else raid chat. The mark
+    -- keeps a "private" that was chosen after that. "off" was always a choice.
+    if not arrivals[d.arrival] or d.arrival == "private" and d.arrivalMoved ~= true and type(db) == "table" then
+        d.arrival = a.settings and arrivals[a.settings.arrival] and a.settings.arrival or "raid"
+    end
+    d.arrivalMoved = true
+    -- The raids this group has entered, by map, each with the time somebody was last inside. See Arrival.lua.
+    if type(d.entered) ~= "table" then d.entered = nil end
     -- 0.13 replaced "open the review after a wipe" with the glance card after every boss.
     d.popup = nil
     if d.glance ~= "wipe" and d.glance ~= "off" then d.glance = "boss" end
@@ -327,12 +393,15 @@ function F.setup(db, account)
         if type(d[key]) ~= "number" or d[key]~=d[key] or math.abs(d[key])>20000 then d[key]=nil end
     end
     d.scale = math.min(1.35, math.max(.7, d.scale or 1))
+    -- The role last chosen in the guide: 1 tank, 2 damage, 3 healer. It belongs to this character only.
+    if d.role ~= 1 and d.role ~= 2 and d.role ~= 3 then d.role = nil end
     -- Which boss fights were kills or wipes. See Sessions.lua.
     local fights = {}
     for _, f in ipairs(type(d.fights) == "table" and d.fights or {}) do
         if type(f) == "table" and type(f.id) == "number" and type(f.name) == "string"
-            and (f.result == "kill" or f.result == "wipe") and type(f.encounter) == "number" then
+            and F.pulls.ended(f.result) and type(f.encounter) == "number" then
             fights[#fights+1] = {id=f.id, name=f.name, result=f.result, encounter=f.encounter, length=F.number(f.length),
+                inferred=f.result == "kill" and f.inferred == true or nil,
                 size=F.number(f.size), at=type(f.at) == "string" and f.at or nil, when=F.number(f.when), pull=F.number(f.pull),
                 map=F.number(f.map), kind=(f.kind == "party" or f.kind == "raid") and f.kind or nil}
         end
@@ -364,7 +433,7 @@ end
 -- The choices of the character that logs out last are the ones the next new character gets.
 function F.remember()
     if not F.db then return end
-    local kept = {glance=F.db.glance, scale=F.db.scale}
+    local kept = {glance=F.db.glance, scale=F.db.scale, arrival=F.db.arrival}
     for key in pairs(switches) do kept[key] = F.db[key] end
     F.account.settings = kept
 end
@@ -384,7 +453,7 @@ local function queueRead()
     queued = true
     C_Timer.After(math.max(.05, 1.51-(GetTime()-lastCheck)),function()
         queued = false
-        if not external or F.locked() then return end
+        if not external or F.locked(true) then return end
         F.syncLog(false,false,true)
         if F.draw then F.draw() end
     end)
@@ -401,7 +470,7 @@ end
 function F.logSwitched()
     if switching or not F.db then return end
     external = true
-    if not F.locked() then queueRead() end
+    if not F.locked(true) then queueRead() end
 end
 local function running()
     if not (C_ChatInfo and C_ChatInfo.IsLoggingCombat) then return end
@@ -538,7 +607,7 @@ end
 -- After a reload in that fight nobody has asked yet whether the log runs.
 function F.endLog()
     local stays = not F.leaving and (not left or F.call(IsResting) == false)
-    if F.ownLog and cached ~= false and not stays and (F.leaving or not F.locked()) and probe(false) == false then
+    if F.ownLog and cached ~= false and not stays and (F.leaving or not F.locked(true)) and probe(false) == false then
         F.ownLog = nil
     end
     F.account.log = F.ownLog and cached ~= false
@@ -567,7 +636,7 @@ function F.syncLog(force, background, statusOnly)
         if statusOnly then return end
         -- A transient loading screen is not a confirmed instance exit.
         pending=true
-        if not F.locked() then retry() end
+        if not F.locked(true) then retry() end
         return
     end
     local enabled = inside and F.autoFor(kind)
@@ -584,7 +653,7 @@ function F.syncLog(force, background, statusOnly)
     -- A read-only /fl status can arrive before the zone event. Do not
     -- consume the pending start/stop, or cancel its rate-limit retry.
     if statusOnly then
-        if F.locked() or (waiting and not external) or GetTime()-lastCheck<1.5 then return end
+        if F.locked(true) or (waiting and not external) or GetTime()-lastCheck<1.5 then return end
         if moved or pending or waiting then
             local on = probe()
             if on == false then
@@ -603,7 +672,7 @@ function F.syncLog(force, background, statusOnly)
         pending = true
     end
     if force then requested = true end
-    if F.locked() then
+    if F.locked(true) then
         if not statusOnly then pending = true end
         return
     end
@@ -652,7 +721,7 @@ end
 local checking, settling = false, false
 local function verify()
     F.syncLog(false,true)
-    if external and not F.locked() then queueRead() end
+    if external and not F.locked(true) then queueRead() end
     if F.draw then F.draw() end
     if checking or not F.db or not F.autoFor(select(2, F.zone())) then return end
     checking = true

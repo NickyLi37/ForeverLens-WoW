@@ -53,7 +53,7 @@ function ReportTabs({
   return (
     <div
       {...nav}
-      className="record-tabs"
+      className="record-tabs fl-tabs"
       role="tablist"
       aria-label={en ? 'Report sections' : '战报栏目'}
     >

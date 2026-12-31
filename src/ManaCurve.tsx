@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Droplet, Play, Skull } from 'lucide-react'
 import { clock, fmt } from './analysis.ts'
+import { timeScale } from './scale.ts'
 import { language } from './locale.ts'
 import { manaIcon, manaName, type ManaMember } from './mana.ts'
 import {
@@ -29,7 +30,6 @@ const lane = 18
 const height = 100
 const axis = 36
 const foot = lane + height
-const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600]
 
 type Pick = { t: number; sample?: ManaPoint; gain?: ManaGain }
 
@@ -68,10 +68,7 @@ export function ManaCurve({ f, row, spell, seek }: { f: Fight; row: ManaMember; 
   const named = (g: ManaGain) => manaName({ id: g.spellId, name: g.spell }, actor)
   const name = gain ? named(gain) : sample === low ? manaTerms.lowest[+en] : en ? 'Sample' : '采样'
 
-  const step = steps.find((s) => (s * (width - axis)) / duration >= 60) ?? Math.ceil(duration / 4)
-  const ticks: number[] = []
-  // The last label is the end of the fight. A tick beside it stays unnamed.
-  for (let t = step; x(t) < width - 54; t += step) ticks.push(t)
+  const ticks = timeScale(duration, (width - axis) / 60)
 
   const ends = (i: number) => !points[i + 1] || points[i + 1].start
   // The readings of a single cast are too close together to be seen as a line.
@@ -206,14 +203,11 @@ export function ManaCurve({ f, row, spell, seek }: { f: Fight; row: ManaMember; 
           ))}
           <line className="cursor" x1={x(picked.t)} x2={x(picked.t)} y1={lane} y2={foot} />
           {sample && <circle className="picked" cx={x(picked.t)} cy={y(sample)} r="5" />}
-          {[0, ...ticks].map((t) => (
-            <text key={t} x={x(t)} y={foot + 40} textAnchor={t ? 'middle' : 'start'}>
+          {ticks.map((t, i) => (
+            <text key={i} x={x(t)} y={foot + 40} textAnchor={!i ? 'start' : ticks[i + 1] ? 'middle' : 'end'}>
               {clock(t)}
             </text>
           ))}
-          <text x={width} y={foot + 40} textAnchor="end">
-            {clock(f.duration)}
-          </text>
         </svg>
         {bands.map(({ buff, span, from }, i) => {
           if (i && bands[i - 1].from === from) return null

@@ -46,9 +46,6 @@
 .boss-scroll {
   display: flex;
   gap: var(--space-2);
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 .boss-pick {
   position: relative;
@@ -65,27 +62,34 @@
   height: 26px;
   overflow: hidden;
   border-radius: var(--radius-xs);
-  opacity: 0.8;
+}
+/* The largest raid, and any raid in a low window: smaller and closer together. */
+[data-long] .boss-scroll {
+  gap: var(--space-1);
 }
 [data-long] .boss-pick > span {
   width: 22px;
   height: 22px;
+}
+@media (max-height: 800px) {
+  .boss-scroll {
+    gap: var(--space-1);
+  }
+  .boss-pick > span {
+    width: 22px;
+    height: 22px;
+  }
 }
 .boss-pick :is(.boss-image, .foe-view) {
   display: block;
   width: 100%;
   height: 100%;
 }
-.boss-pick:hover > span,
-.boss-pick[aria-current] > span {
-  opacity: 1;
+.boss-pick:not(:hover, [aria-current]) > span {
+  opacity: 0.8;
 }
 .boss-pick:not(:disabled):hover {
   background: var(--surface);
-}
-.boss-pick[aria-current] {
-  background: var(--pick);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .boss-pick::after {
   content: '';
@@ -187,6 +191,7 @@
   padding: var(--space-4) var(--space-6);
   overflow: hidden;
   text-align: left;
+  color-scheme: dark;
   color: var(--art-text);
   background: var(--art-surface);
   border-radius: var(--radius-md);
@@ -230,12 +235,13 @@
   height: 18px;
   padding: var(--space-1);
   color: var(--art-scrim);
-  background: var(--art-gold);
+  background: var(--accent);
   border-radius: var(--radius-sm);
   stroke-width: 3px;
 }
+/* The picture covers the card, so the edge of the chosen one lies on top of it. */
 .zone-card[aria-pressed='true']::after {
-  box-shadow: inset 0 0 0 1px var(--art-gold);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .zone-card:focus-visible {
   outline: 2px solid var(--art-cream);

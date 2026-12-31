@@ -63,10 +63,10 @@ test('文档引用的按钮和页面名都在界面上', () => {
   const shown = [
     ...files('addon', /\.lua$/), ...files('src', /\.(?:tsx?|json)$/), ...files('desktop', /\.cjs$/),
   ].map(read).join('\n')
-  // Words of the game client, of the forum thread and of macOS, and the names 1.3.2 had.
+  // Words of the game client, of the forum thread, of Windows and of macOS, and the names 1.3.2 had.
   const foreign = [
-    '选项 > 高级选项 > 伤害统计', '启用伤害统计', '获取渠道', '应用程序', '名-姓', '日志与快捷键',
-    'Logs & shortcuts', 'Windows Installer',
+    '选项 > 高级选项 > 伤害统计', '启用伤害统计', '编辑模式', '可见性', '获取渠道', '应用程序', '名-姓', '日志与快捷键',
+    'Logs & shortcuts', 'Windows Installer', '更多信息', '仍要运行', 'More info', 'Run anyway',
   ]
   const known = (part) => shown.includes(part) || /(^| )N( |$)/.test(part) && shown.includes(part.replace(/N/, '%d')) ||
     /N/.test(part) && part.split('N').every((side) => shown.includes(side.trim()))
@@ -81,6 +81,12 @@ test('文档引用的按钮和页面名都在界面上', () => {
         missing.push(`${file}: ${name}`)
   }
   assert.deepEqual([...new Set(missing)], [])
+})
+
+test('还没上架的两个平台各有一份问询模板', () => {
+  // scripts/submission.py counts them, and scripts/listing.html shows them in this order.
+  const asked = [...read('docs/CHINA.md').matchAll(/^> (.+)$/gm)].map(([, text]) => text.match(/黑盒工坊|网易 DD/)?.[0])
+  assert.deepEqual(asked, ['黑盒工坊', '网易 DD'])
 })
 
 test('文档里的相对链接都指向现有的文件和标题', () => {

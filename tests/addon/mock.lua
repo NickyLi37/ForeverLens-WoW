@@ -4,13 +4,17 @@
 -- newest event first with the health before it and an extra word behind each
 -- creature's name, falls and lava have no spell, and members who left the group
 -- become unreadable.
-UIObjects, Chats, Subscriptions, Queued = {}, {}, {}, {}
+UIObjects, Chats, Subscriptions, Listeners, Queued = {}, {}, {}, {}, {}
 Clock, Combat, Restriction, Logging, LogWrites, ApiCalls, Violations = 200, false, false, false, {}, 0, 0
 Zone, InstanceID, Advanced, WallClock = "none", 0, "1", "21:42"
 Sessions, Data, Details, Recaps, Available, Pulled = {}, {}, {}, {}, true, {}
 ACTION_ENVIRONMENTAL_DAMAGE_FALLING, ACTION_ENVIRONMENTAL_DAMAGE_LAVA = "Falling", "Lava"
 Enum = {DamageMeterType={DamageDone=0,HealingDone=2,Absorbs=4,Interrupts=5,Dispels=6,DamageTaken=7,AvoidableDamageTaken=8,Deaths=9},
-    AddOnRestrictionType={Combat=1,Encounter=2}}
+    AddOnRestrictionType={Combat=0,Encounter=1,ChallengeMode=2,PvPMatch=3,Map=4,Chat=5}}
+-- Restriction=true is all at once: combat, encounter and chat. Held[1]=true is the encounter alone,
+-- which stays on until the instance is left when a boss never reports its end. Underway is what the
+-- client says to the question whether a boss fight is going on.
+Held, Underway = {}, false
 WOW_PROJECT_CAMELOT = 18
 UISpecialFrames, SlashCmdList = {}, {}
 -- MissingFiles["Loot.lua"]=true leaves a file out of its folder. AddOnTitles is what the AddOns list shows.
@@ -56,7 +60,7 @@ function date() return WallClock end
 function time() return 1767441600+math.floor(Clock) end
 function InCombatLockdown() return Combat end
 function UnitAffectingCombat() return Combat end
-function IsEncounterInProgress() return false end
+function IsEncounterInProgress() return Underway end
 function GetInstanceInfo() return "Test",Zone,nil,nil,nil,nil,nil,InstanceID end
 function LoggingCombat(...)
     if select("#",...)>0 then
@@ -70,11 +74,46 @@ end
 local function poison() Violations=Violations+1; error("secret data used") end
 SECRET = setmetatable({}, {__tostring=poison,__index=poison,__add=poison,__concat=poison,__lt=poison,__le=poison,__eq=poison})
 function issecretvalue(v) return rawequal(v,SECRET) end
-C_CVar = {GetCVar=function(key) assert(key=="advancedCombatLogging"); return Advanced end,
-    SetCVar=function(key,value) assert(key=="advancedCombatLogging" and not Combat); Advanced=value; return true end}
+-- The client's damage meter is an option: "1" on, "0" off (what a new character has), nil on a client
+-- without it. The client tells everybody of a change before SetCVar returns. If its list of options
+-- hears of one that an addon made, its meter does its part on behalf of the addon and fails in the
+-- next fight. MeterStuck is a client that refuses the change.
+MeterOption, MeterWindow, MeterStuck = "1", true, false
+CVarCallbackRegistry = {hears=true}
+function CVarCallbackRegistry:IsEventRegistered(e) return e=="CVAR_UPDATE" and self.hears end
+function CVarCallbackRegistry:RegisterEvent(e) assert(e=="CVAR_UPDATE" and not self.hears); self.hears=true end
+function CVarCallbackRegistry:UnregisterEvent(e) assert(e=="CVAR_UPDATE" and self.hears); self.hears=false end
+-- As the player changes it in the game's options, also in a fight.
+function meterOption(value, addon)
+    if MeterOption==value then return end
+    MeterOption=value
+    if CVarCallbackRegistry.hears then
+        if addon then Violations=Violations+1 end
+        MeterWindow=value=="1"
+    end
+    fire("CVAR_UPDATE","damageMeterEnabled",value)
+end
+C_CVar = {GetCVar=function(key)
+        if key=="damageMeterEnabled" then return MeterOption end
+        assert(key=="advancedCombatLogging"); return Advanced
+    end,
+    SetCVar=function(key,value)
+        assert(not Combat)
+        if key=="damageMeterEnabled" then
+            if MeterStuck or MeterOption==nil then return false end
+            meterOption(value,true)
+            return true
+        end
+        assert(key=="advancedCombatLogging"); Advanced=value; return true
+    end,
+    GetCVarDefault=function(key) return key=="damageMeterEnabled" and "0" or nil end}
 -- Reading the state has no quota. The running file keeps the format it was started with.
-C_ChatInfo = {IsLoggingCombat=function() return Logging, Logging and LogFormat=="1" end}
-C_RestrictedActions = {IsAddOnRestrictionActive=function() return Restriction end}
+C_ChatInfo = {IsLoggingCombat=function() return Logging, Logging and LogFormat=="1" end,
+    InChatMessagingLockdown=function() return Restriction or Held[5] or false end}
+C_RestrictedActions = {IsAddOnRestrictionActive=function(kind)
+    assert(type(kind)=="number","restriction type")
+    return Held[kind] or Restriction and (kind<2 or kind==5) or false
+end}
 C_Timer = {After=function(delay, fn) Queued[#Queued+1] = {t=Clock+delay,fn=fn} end}
 function advance(seconds)
     local untilTime = Clock+seconds
@@ -85,7 +124,7 @@ function advance(seconds)
         if idx==0 or t>untilTime then break end
         Clock = t
         local job = table.remove(Queued,idx)
-        total = total+1; assert(total<100, "timer loop")
+        total = total+1; assert(total<1000, "timer loop")
         job.fn()
     end
     Clock = untilTime
@@ -101,10 +140,12 @@ function hooksecurefunc(owner,name,hook)
 end
 local function checkApi()
     ApiCalls=ApiCalls+1
-    if Combat or Restriction or F.encounter then Violations=Violations+1; error("in combat") end
+    -- The numbers are secret under the combat restriction alone. While the addon knows of a fight it
+    -- does not ask either.
+    if Combat or Restriction or Held[0] or F.encounter then Violations=Violations+1; error("in combat") end
 end
 C_DamageMeter = {
-    IsDamageMeterAvailable=function() checkApi(); return Available, "Unavailable" end,
+    IsDamageMeterAvailable=function() checkApi(); return Available, Available and "" or "Unavailable" end,
     -- The one call that stays readable in combat.
     GetAvailableCombatSessions=function() return Sessions end,
     GetCombatSessionFromID=function(sid,k)
@@ -112,13 +153,28 @@ C_DamageMeter = {
         if BrokenMetric==k then error("read failed") end
         return Data[sid] and Data[sid][k]
     end,
+    -- An addon may not hand over a secret. Until the time in Lag the client answers without spells.
     GetCombatSessionSourceFromID=function(sid,k,g,c)
         checkApi()
+        assert(not rawequal(g,SECRET) and not rawequal(c,SECRET), "secret argument")
+        if Lag and Clock<Lag then return {combatSpells={},maxAmount=0,totalAmount=0} end
         return Details[sid] and Details[sid][k] and Details[sid][k][g]
     end,
 }
+Lag=nil
+-- A client that names the members of a fight and keeps their GUIDs to itself. The group still knows them.
+function hideGUIDs(sid)
+    for _,metric in pairs(Data[sid]) do for _,src in ipairs(metric.combatSources) do src.sourceGUID=SECRET end end
+end
+-- names[i] is the raid's member with the GUID "A"..i, as session() has them, "me" is the player.
+function formGroup(names, me)
+    function IsInRaid() return true end
+    function GetNumGroupMembers() return #names end
+    function UnitGUID(unit) return "A"..(unit=="player" and me or unit:match("^raid(%d+)$")) end
+    function UnitName(unit) local name=names[tonumber(unit:match("^raid(%d+)$"))]; return name and name:match("^[^-]+"),name and name:match("-(.+)$") end
+end
 C_Spell = {GetSpellName=function(id)
-    return id==1294728 and "星辰坠落" or "Spell " .. id
+    return id==1294728 and (LOCALE=="enUS" and "Starfall" or "星辰坠落") or "Spell " .. id
 end, GetSpellTexture=function(id) return 12000+id end}
 C_DeathRecap = {
     GetRecapEvents=function(r) checkApi();return Recaps[r] end,
@@ -143,12 +199,22 @@ local function within(frame,list)
     for _,t in ipairs(frame.inside or {}) do if t.shown then within(t,list) end end
     return list
 end
-function obj:RegisterEvent(e) Subscriptions[e] = self end
+-- Everybody who asked for an event gets it, in the order in which they asked. Subscriptions has the last one.
+function obj:RegisterEvent(e)
+    local all=Listeners[e] or {}
+    Listeners[e],Subscriptions[e]=all,self
+    for _,f in ipairs(all) do if f==self then return end end
+    all[#all+1]=self
+end
 function obj:RegisterUnitEvent(e,unit)
     assert(e:match("^UNIT_") and unit=="player")
-    Subscriptions[e]=self
+    self:RegisterEvent(e)
 end
-function obj:UnregisterEvent(e) if Subscriptions[e]==self then Subscriptions[e]=nil end end
+function obj:UnregisterEvent(e)
+    local all=Listeners[e] or {}
+    for i=#all,1,-1 do if all[i]==self then table.remove(all,i) end end
+    Subscriptions[e]=all[#all]
+end
 function obj:SetScript(k,fn) self.scripts[k]=fn end
 function obj:Show() self.shown=true end
 function obj:Hide() self:SetShown(false) end
@@ -170,7 +236,8 @@ function obj:SetHeight(h) self.h=h end
 function obj:GetWidth() return self.w end
 function obj:GetHeight() return self.h end
 function obj:GetCenter() return self.w/2,self.h/2 end
-function obj:GetFrameLevel() return self.level or 1 end
+-- A frame lies one above its parent until it gets a level of its own.
+function obj:GetFrameLevel() return self.level or self.parent and self.parent.GetFrameLevel and self.parent:GetFrameLevel()+1 or 1 end
 function obj:SetFrameLevel(level) self.level=level end
 function obj:SetDrawLayer(layer,sub) assert(not sub or sub>=-8 and sub<=7);self.layer,self.sublevel=layer,sub end
 function obj:SetPoint(at,rel,point,x,y)
@@ -269,9 +336,11 @@ GameFontNormal, GameTooltipText=object("font"),object("font")
 GameTooltip, UIParent, Minimap=object("tooltip"),object("frame"),object("map")
 UIParent:SetSize(1280,720)
 function fire(event,...)
-    local f=assert(Subscriptions[event],event)
+    assert(Subscriptions[event],event)
     if event=="ENCOUNTER_START" then Pulled[select(2,...)]=true end
-    f.scripts.OnEvent(f,event,...)
+    local all={}
+    for i,f in ipairs(Listeners[event]) do all[i]=f end
+    for _,f in ipairs(all) do if f.scripts.OnEvent then f.scripts.OnEvent(f,event,...) end end
 end
 function click(button,mouse)
     assert(button.enabled and button.shown, "button disabled")
@@ -390,6 +459,8 @@ function press(page,again)
 end
 -- Most scenarios are about somebody who knows the addon. Newcomer=true starts with an account
 -- that has never seen it, and the window opens with the introduction.
+-- The window closes itself when a boss is pulled. A scenario that watches it through a fight switches
+-- that off (F.db.foldAway=false).
 function setup()
     if not Newcomer and ForeverLensAccount==nil then ForeverLensAccount={seen=true} end
     fire("ADDON_LOADED","OtherAddon")
@@ -399,28 +470,60 @@ function setup()
     fire("PLAYER_ENTERING_WORLD")
     advance(7)
 end
--- Only arrival tests install the optional group API.
-function formRaid(mode, inside)
+-- Only arrival tests install the optional group API. The raid is one the way the client describes
+-- it: an offline member has no "online" and a word in place of the zone, the own row can be empty,
+-- nobody is drawn who is far away or in another instance, a line comes back a moment after it was
+-- sent and so does a word on the addon channel, and a change of place may come without any event.
+-- "update" is a change with one. "mail" has every word the addon sent to the other clients.
+function formRaid(mode, inside, size)
     local m={locations={"City",inside or "City","Road"},names={"First","Else-Realm","Third"},
-        mine=3, posts={}, active=true, checks=0}
+        mine=3, posts={}, active=true, checks=0, offline={}, near={}, dead={}, echo=.3, mail={}, radio=.15}
+    for i=4,size or 3 do m.names[i],m.locations[i]="Guest"..i,"City" end
     IsInRaid=function() return m.active end
-    GetNumGroupMembers=function() return #m.names end
+    GetNumGroupMembers=function() return m.active and #m.names or 0 end
     UnitIsUnit=function(unit,who) assert(who=="player");return unit=="raid"..m.mine end
+    UnitIsVisible=function(unit) local i=tonumber(unit:match("%d+")) return i==m.mine or m.near[i]==true end
     GetRaidRosterInfo=function(i)
-        assert(not Combat and not Restriction)
+        if Restriction or F.encounter then Violations=Violations+1 end
         m.checks=m.checks+1
-        return m.names[i],0,1,60,"Mage","MAGE",m.locations[i],true
+        if m.offline[i] then return m.names[i],0,1,0,"Mage","MAGE","离线",nil,nil end
+        return m.names[i],0,1,60,"Mage","MAGE",m.locations[i],true,m.dead[i]
     end
     C_ChatInfo.SendChatMessage=function(line,channel)
-        assert(F.db.arrival=="raid" and channel=="RAID" and not Combat and not F.db.hideNames)
+        assert(F.db.arrival=="raid" and channel=="RAID" and not Combat and not Held[5] and not F.db.hideNames)
         m.posts[#m.posts+1]=line
+        if m.echo then C_Timer.After(m.echo,function() fire("CHAT_MSG_RAID",line,m.names[m.mine]) end) end
+    end
+    C_ChatInfo.SendAddonMessage=function(tag,text,channel)
+        assert(tag=="ForeverLens" and channel=="RAID" and F.db.arrival~="off")
+        m.mail[#m.mail+1]=text
+        if m.radio then C_Timer.After(m.radio,function() fire("CHAT_MSG_ADDON",tag,text,channel,m.names[m.mine]) end) end
+        return 0
     end
     function m.update(i,zone)
         m.locations[i]=zone
         fire("GROUP_ROSTER_UPDATE")
         advance(.2)
     end
-    ForeverLensDB={arrival=mode}
+    -- The own way through a loading screen. The roster learns of it a moment later.
+    function m.enter(map,zone,seconds)
+        fire("PLAYER_LEAVING_WORLD")
+        advance(seconds or 3)
+        m.near={}
+        Zone,InstanceID=map and "raid" or "none",map or 0
+        fire("PLAYER_ENTERING_WORLD",false,false)
+        fire("ZONE_CHANGED_NEW_AREA")
+        C_Timer.After(1,function() m.locations[m.mine]=zone end)
+    end
+    function m.wait(seconds) for _=1,seconds/5 do advance(5) end end
+    -- How often one of these words was said to the player alone.
+    function m.told(text)
+        local n=0
+        for _,line in ipairs(Chats) do if line:find(text,1,true) then n=n+1 end end
+        return n
+    end
+    -- "private" without the mark is what versions before 1.7.0 saved for everybody.
+    ForeverLensDB=mode and {arrival=mode,arrivalMoved=true} or nil
     setup()
     return m
 end
@@ -488,8 +591,8 @@ function feed(sid,name,s,factor)
                 local events={top=row.top}
                 for n,e in ipairs(row.entries) do
                     known[e.spell]=e.name
-                    events[n]={event=e.melee and "SWING_DAMAGE" or "SPELL_DAMAGE",timestamp=1000-e.delta,spellId=not e.melee and e.spell or nil,
-                        amount=e.amount,overkill=e.over or -1,currentHP=e.hp,sourceName=e.by..(n%2==0 and " Nub" or " Rog"),sourceGUID="Creature-0-1-1-1-249787-0"..n%2}
+                    events[n]={event=e.melee and "SWING_DAMAGE" or e.amount and "SPELL_DAMAGE" or "SPELL_INSTAKILL",timestamp=1000-e.delta,spellId=not e.melee and e.spell or nil,
+                        amount=e.amount,overkill=e.over or -1,currentHP=e.hp,sourceName=e.by and e.by..(n%2==0 and " Nub" or " Rog"),sourceGUID=e.by and "Creature-0-1-1-1-249787-0"..n%2}
                 end
                 Recaps[sid*100+i]=events
             else
@@ -536,16 +639,67 @@ function raidSession(sid,duration,size)
     Zone,InstanceID="raid",2981
     session(sid,F.encounters[3341].name,duration,size)
 end
-function start(name)
+function start(name,id)
     if Zone=="none" and InstanceID==0 then Zone,InstanceID="raid",2981 end
     Combat=true
     fire("PLAYER_REGEN_DISABLED")
-    fire("ENCOUNTER_START",3341,name,242,20)
+    fire("ENCOUNTER_START",id or 3341,name,242,20)
 end
-function finish(name,success)
-    fire("ENCOUNTER_END",3341,name,242,20,success)
+function finish(name,success,id)
+    fire("ENCOUNTER_END",id or 3341,name,242,20,success)
     Combat=false
     fire("PLAYER_REGEN_ENABLED")
+end
+
+-- Others in the group, who fight on when the player is dead. Squad[i]={combat=…,dead=…,away=…} is
+-- everybody but the player. Somebody who is away can be asked about, but the client knows nothing.
+-- A hunter who only plays dead is "dead" and "feigned".
+function squad(size,raid)
+    Squad,Dead={},false
+    for i=1,size-1 do Squad[i]={} end
+    local function member(unit)
+        local kind,i=unit:match("^(%a+)(%d*)$")
+        i=tonumber(i)
+        if kind=="player" or raid and i==size then return {combat=Combat,dead=Dead} end
+        return kind==(raid and "raid" or "party") and Squad[i] or nil
+    end
+    function IsInRaid() return raid or false end
+    function IsInGroup() return true end
+    function GetNumGroupMembers() return size end
+    function UnitAffectingCombat(unit) local m=member(unit);return m and not m.away and m.combat or false end
+    function UnitIsDeadOrGhost(unit) local m=member(unit);return m and m.dead or false end
+    function UnitIsVisible(unit) local m=member(unit);return m~=nil and not m.away end
+    function UnitIsFeignDeath(unit) local m=member(unit);return m and m.feigned or false end
+    return Squad
+end
+-- The order in which the client tells of a boss fight (1.60.1), from logs and from what other addons
+-- measured. The start comes some three seconds before the group is in combat and turns on the
+-- encounter and the chat restriction. The end comes in combat or up to six seconds after it and
+-- lifts them. Summoned dungeon bosses have no end: both stay on until the instance is left.
+function engage(id,name,size)
+    fire("ADDON_RESTRICTION_STATE_CHANGED",1,1);fire("ADDON_RESTRICTION_STATE_CHANGED",5,1)
+    Held[1],Held[5],Underway=true,true,true
+    fire("ENCOUNTER_START",id,name,size>5 and 242 or 1,size)
+    advance(3);combat(true)
+end
+function combat(on)
+    Combat=on
+    for _,m in ipairs(Squad or {}) do m.combat=on and not m.dead end
+    fire(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
+end
+function conclude(id,name,size,success)
+    fire("ENCOUNTER_END",id,name,size>5 and 242 or 1,size,success)
+    lift()
+end
+-- The lines in the chat about one boss, without the name of the addon.
+function told(name)
+    local list={}
+    for _,line in ipairs(Chats) do if line:find(name.." · ",1,true) then list[#list+1]=line:gsub("^.-|r%s*","") end end
+    return table.concat(list,"\n")
+end
+function lift()
+    Held[1],Held[5],Underway=nil,nil,false
+    fire("ADDON_RESTRICTION_STATE_CHANGED",1,0);fire("ADDON_RESTRICTION_STATE_CHANGED",5,0)
 end
 
 -- Opt-in player surface. By default combat hides mana and auras, and

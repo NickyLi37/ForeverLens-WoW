@@ -25,20 +25,23 @@ function P.day(when, bare)
 end
 -- What is known about the deaths of a pull: how many, how many records wait for confirmation, the
 -- first and its last hit, and the first cluster with its end, its size, the spell they shared, how
--- many fell to that, and how many had fallen before. Enough for the verdict when the report itself
--- is gone.
-local facts = {"deaths", "pending", "first", "spell", "fell", "till", "group", "cause", "hits", "before"}
+-- many fell to that, and how many had fallen before. "of" is there when that spell is from all deaths
+-- before half of the group was down ("half" is 1) or from all there were. "given" died to save another.
+-- Enough for the verdict when the report itself is gone.
+local facts = {"deaths", "pending", "first", "spell", "fell", "till", "group", "cause", "hits", "before", "of", "half", "given"}
+-- How a pull can have ended. A boss whose end the client never told leaves a pull without a result.
+function P.ended(result) return result == nil or result == "kill" or result == "wipe" end
 -- Only fields that are named here survive a login.
 local function known(r)
-    if type(r) ~= "table" or not F.number(r.n) or not F.number(r.encounter) then return end
-    if r.result ~= "kill" and r.result ~= "wipe" then return end
+    if type(r) ~= "table" or not F.number(r.n) or not F.number(r.encounter) or not P.ended(r.result) then return end
     local record = {n=r.n, encounter=r.encounter, name=F.text(r.name), result=r.result, map=F.number(r.map),
+        inferred=r.result == "kill" and r.inferred == true or nil,
         length=F.number(r.length), when=F.number(r.when), at=type(r.at) == "string" and r.at:match("^%d%d:%d%d$") or nil,
-        size=F.number(r.size), reset=r.reset == true or nil, skipped=F.number(r.skipped),
+        size=F.number(r.size), reset=r.reset == true or nil, real=r.real == true or nil, skipped=F.number(r.skipped),
         kind=(r.kind == "party" or r.kind == "raid") and r.kind or nil}
     for _, key in ipairs(facts) do record[key] = F.number(r[key]) end
     -- "3 to Starfall" needs both.
-    if not record.cause or not record.hits then record.cause, record.hits = nil, nil end
+    if not record.cause or not record.hits then record.cause, record.hits, record.of = nil, nil, nil end
     return record
 end
 function P.load(saved)
@@ -58,20 +61,32 @@ function P.find(n)
         if list[i].n == n then return list[i], i end
     end
 end
--- Pulled and run back at once: nobody hit anything and nobody fell. That is no attempt.
+-- Pulled by mistake and run back at once: over within seconds, nobody fell and nobody was hit. That is
+-- no attempt. The desktop has the same rule (suspectedReset in src/analysis.ts), so that an attempt has
+-- the same number there. The meter may be off or have no segment for a short one. It is "real" when the
+-- client says that somebody fell, or when another boss was fought in the same seconds.
 local short = 15
+function P.brief(p) return p.result ~= "kill" and not p.real and p.duration ~= nil and p.duration < short end
 -- The end of a pull. The catalogue knows the names of its bosses; another one keeps the client's.
--- The meter may have no segment at all for a short one, so it counts once there are numbers.
+-- A short one counts once its numbers show that somebody was hit.
 function P.add(p)
     local list = F.db.pulls
     local last = list[#list]
     -- A meter that was emptied on the way counts from there. The pull began earlier.
     local skipped = p.length and p.duration and p.duration-p.length or 0
-    local record = {n=(last and last.n or 0)+1, encounter=p.encounter, result=p.result, map=p.map, kind=p.kind, size=p.size,
+    local record = {n=(last and last.n or 0)+1, encounter=p.encounter, result=p.result, inferred=p.inferred, map=p.map, kind=p.kind, size=p.size,
         length=p.duration, when=now(), at=p.at, name=not F.encounters[p.encounter] and p.name or nil,
-        reset=p.result == "wipe" and p.duration and p.duration < short or nil, skipped=skipped > 2 and skipped or nil}
+        real=p.real, reset=P.brief(p) or nil, skipped=skipped > 2 and skipped or nil}
     list[#list+1] = record
     if #list > most then table.remove(list, 1) end
+    return record
+end
+-- The end of a pull that was already put down without one.
+function P.finish(n, p)
+    local record = P.find(n)
+    if not record then return end
+    record.result, record.inferred, record.length, record.reset = p.result, p.inferred, p.duration or record.length, P.brief(p) or nil
+    record.real = record.real or p.real
     return record
 end
 -- An empty, instant reset is no pull.
@@ -92,19 +107,34 @@ function P.facts(s)
     if not r or not deaths or not deaths.known or deaths.partial and r.deaths == 0 and not deaths.pending then return end
     local group = r.group
     local function spell(hit) return hit and (hit.spell and hit.spell > 0 and hit.spell or hit.melee and 6603) or nil end
-    local now = {deaths=r.deaths, pending=deaths.pending}
+    local now = {deaths=r.deaths, pending=deaths.pending, given=r.given}
     if r.first then now.first, now.spell = r.first.time, spell(r.first.lastHit) end
     if #group > 0 then
         now.fell, now.till, now.group, now.before = group[1].time, group[#group].time, #group, r.before
         now.cause, now.hits = spell(r.common), r.common and r.count or nil
     end
+    local most = r.most
+    if most and spell(most.hit) then
+        now.cause, now.hits, now.of, now.half = spell(most.hit), most.hits, most.of, most.half and 1 or nil
+    end
     return now
+end
+-- Whether the numbers of a short pull show that it was one. A hunter's shot at the boss that ran back
+-- hits nobody here. Whoever had a shield that took the whole blow was hit. A list that cannot be read
+-- in full does not say that nobody was.
+local function empty(s)
+    local taken = s.stats.DamageTaken
+    for _, row in ipairs(s.stats.Deaths.rows) do if not row.unconfirmed then return false end end
+    if #s.stats.Absorbs.rows > 0 then return false end
+    return not F.hasMeterRows(s) or taken.known and not taken.partial and #taken.rows == 0
 end
 function P.note(s)
     local record, now = P.find(s.pull), P.facts(s)
     if not record then return end
     record.length = record.length or s.duration
-    record.reset = record.result == "wipe" and (record.length or 0) < short and #s.stats.Deaths.rows == 0 and not F.hasMeterRows(s) or nil
+    -- The end was only seen when the whole group had left combat. The meter may know it better.
+    if record.inferred and s.duration and s.duration < record.length then record.length = s.duration end
+    record.reset = P.brief({result=record.result, duration=record.length or 0, real=record.real}) and empty(s) or nil
     if not now or poorer(now, record, s) then return end
     for _, key in ipairs({"first", "fell", "till"}) do now[key] = now[key] and now[key]+(record.skipped or 0) end
     for _, key in ipairs(facts) do record[key] = now[key] end
@@ -191,7 +221,7 @@ function P.bosses(list)
                 seen[r.encounter], out[#out+1] = b, b
             end
             table.insert(b.pulls, 1, r)
-            if r.result == "kill" then b.kills = b.kills+1 else b.wipes = b.wipes+1 end
+            if r.result == "kill" then b.kills = b.kills+1 elseif r.result == "wipe" then b.wipes = b.wipes+1 end
         end
     end
     return out
@@ -219,7 +249,7 @@ function P.visit(map)
                 visit.bosses[b.encounter] = b
                 if b.kills > 0 then visit.kills = visit.kills+1
                 -- The boss a raid was held up by: the one with the most failed pulls that never fell.
-                elseif not visit.stuck or b.wipes > visit.stuck.wipes then visit.stuck = b end
+                elseif b.wipes > (visit.stuck and visit.stuck.wipes or 0) then visit.stuck = b end
             end
             return visit
         end

@@ -57,17 +57,6 @@ local function bySkill(d, on)
 end
 -- The same member in the other tables, each figure a way to its page.
 local figures = {{"DamageDone", "HealingDone"}, {"Interrupts", "Dispels"}, {"DamageTaken"}, {"AvoidableDamageTaken"}, {"Deaths"}}
-local function figure(d, key, x, y, w)
-    local b = K.button(d, x, y, w, 24, "", function(self)
-        if self.row then K.visit(key, self.row) end
-    end, nil, "plain")
-    b.key = key
-    b.label = K.text(b, 4, 0, w-8, 24, "", 12, "muted")
-    b.value = K.flow(b, 4, 0, w-22, 24, 2, 1, "RIGHT")
-    b.arrow = K.glyph(b, "next", w-14, 7, 10, "faint")
-    b.tipSide = "ANCHOR_LEFT"
-    return b
-end
 local function card(v, x, state)
     local d = K.card(v, x or K.width-side, x and 36 or 0, side, x and K.desk-36 or K.desk, "panel", "hair")
     d.state = state or ui
@@ -76,13 +65,14 @@ local function card(v, x, state)
     d.column = K.text(d, 12, 44, 206, 24, "", 12, "muted")
     d.members = K.button(d, 12, 42, 104, 23, "", function() bySkill(d, false) end)
     d.skills = K.button(d, 120, 42, 92, 23, T("技能构成","Abilities"), function() bySkill(d, true) end)
-    K.text(d, 220, 44, 72, 24, T("占比","Share"), 12, "muted", "RIGHT")
-    K.text(d, 292, 44, 56, 24, T("总量","Total"), 12, "muted", "RIGHT")
+    d.figureHeads = {K.text(d, 220, 44, 72, 24, T("占比","Share"), 12, "muted", "RIGHT"),
+        K.text(d, 292, 44, 56, 24, T("总量","Total"), 12, "muted", "RIGHT")}
     K.line(d, 12, 68, inner, false, "line")
     d.rows = {}
     for i = 1, spellRows do d.rows[i] = part(d) end
     d.thumb = K.thumb(d, side-9, first, 27)
-    d.empty = K.text(d, 12, first+4, inner, 24, "", 12, "muted")
+    d.empty = K.text(d, 12, first+4, inner, 24, "", 12, "muted", "LEFT", true)
+    d.again = K.link(d, 12, first+28, 22, "", function(self) if self.run then self.run() end end)
     d.answer = K.answer(d, 12, inner)
     if not x then
         d.rest = K.frame("Frame", d, 0, foot-24*#figures-4, side, 24*#figures+4)
@@ -91,7 +81,7 @@ local function card(v, x, state)
         for line, keys in ipairs(figures) do
             for i, key in ipairs(keys) do
                 local w = #keys > 1 and (inner-16)/2+8 or inner+8
-                d.figures[key] = figure(d.rest, key, 8+(i-1)*(w+8), 4+(line-1)*24, w)
+                d.figures[key] = K.figure(d.rest, key, 8+(i-1)*(w+8), 4+(line-1)*24, w, 24)
             end
         end
     end
@@ -190,48 +180,10 @@ local function columns(v, rate, y)
         b.edge, b.tall = 290+shift, nil
     end
 end
--- A death: when and to what. A certain one comes before one that may be feigned.
-local function fallen(s, row)
-    local death, count = K.own(s.stats.Deaths, row.person)
-    if not death then return nil, {{{count and "0" or "—", "faint"}}} end
-    local open, hit = death.unconfirmed, death.lastHit
-    local when = {F.time(death.time) .. (open and T(" 待核实"," Unconfirmed") or ""), open and "gold" or "red", gap=8}
-    if open or not hit then return death, {{when}} end
-    return death, {{{icon=hit.icon}, {hit.name, "secondary", gap=5, cut=true}, when}}
-end
-local function amount(s, key, row, current)
-    local data = s.stats[key]
-    local rate = K.rate(key, data)
-    -- The same reading as in the table of a small group: 0 is known, a dash is not.
-    local found, count = K.own(data, row.person)
-    -- Two sources with one identity: neither is this member's figure for certain.
-    if (count or 0) > 1 then found, count = nil, nil end
-    if current then found, count = row, 1 end
-    local value = found and K.value(found, rate) or count == 0 and 0 or nil
-    local text = rate and K.pace(value) or (key == "Interrupts" or key == "Dispels") and value and F.whole(value) or fmt(value)
-    local parts = {{text, (value or 0) > 0 and "text" or "faint", gap=8}}
-    -- What it was that could have been avoided.
-    local entry = key == "AvoidableDamageTaken" and found and not found.conflictingSpells and F.details(s, key, found)[1]
-    if entry then parts = {{icon=entry.icon}, {entry.name, "secondary", gap=5, cut=true}, parts[1]} end
-    return found and (value or 0) > 0 and found or nil, {parts}, rate
-end
 local function elsewhere(d, s, key, row)
     if d.rest then d.rest:SetShown(not row.enemy) end
     if row.enemy then return d:GetHeight()-12 end
-    for target, b in pairs(d.figures) do
-        local current, found, groups, rate = key == target, nil, nil, nil
-        if target == "Deaths" then found, groups = fallen(s, row)
-        else found, groups, rate = amount(s, target, row, current) end
-        b.row = not current and found or nil
-        b:SetEnabled(b.row ~= nil)
-        if not b.row then K.leave(b) end
-        b.arrow:SetShown(b.row ~= nil)
-        local label = rate or F.metric[target].label
-        local span = K.measure(label, 12)+2
-        b.label:SetText(label)
-        b.label:SetWidth(span)
-        b.value:Set(groups, b:GetWidth()-30-span)
-    end
+    for target, b in pairs(d.figures) do b:Set(s, row, key == target) end
     return foot-24*#figures-12
 end
 local function detail(d, s, key, row, total, rate)
@@ -264,6 +216,7 @@ local function detail(d, s, key, row, total, rate)
     local kind = people and members or T("技能","Ability")
     if row.partial or conflict then kind = kind .. "  ·  " .. T("部分数据","Partial") end
     d.column:SetText(#list > 0 and kind or "")
+    for _, name in ipairs(d.figureHeads) do name:SetShown(#list > 0) end
     d.column:SetShown(not both)
     d.members:SetShown(both or false)
     d.skills:SetShown(both or false)
@@ -279,6 +232,10 @@ local function detail(d, s, key, row, total, rate)
         shown[#shown+1] = {name=T("其他","Other"), amount=row.amount-row.spellSubtotal, rest=true}
         list = shown
     end
+    -- The spells of a member can add up to more than the total the client gives. Then they are
+    -- shares of their own sum. An enemy is put together from several sources, and there it proves
+    -- that one of them is wrong.
+    local base = row.enemy and row.amount or math.max(row.amount, row.spellSum or 0)
     local tall = #list <= 5 and #list*36 <= bottom-first and 36 or 27
     local visible = math.min(spellRows, math.floor((bottom-first)/tall))
     d.visible, d.total = visible, #list
@@ -292,21 +249,34 @@ local function detail(d, s, key, row, total, rate)
             b.icon:SetShown(not e.rest)
             if e.contributor then b.icon:Unit(e) elseif not e.rest then b.icon:File(e.icon) end
             K.say(b.name, F.spellLabel(s, e), e.rest and "muted" or "text")
-            local measured = not conflict and row.amount > 0 and e.amount and e.amount > 0 or false
+            local measured = not (conflict and row.enemy) and base > 0 and e.amount and e.amount > 0 or false
             b.track:SetShown(measured)
             b.bar:SetShown(measured)
             if measured then
                 K.fill(b.bar, e.rest and "line" or row.enemy and d.state.enemyTaken and "red" or tones[key] or "power")
-                b.bar:SetWidth(math.max(1, b.wide*math.min(1, e.amount/row.amount)))
+                b.bar:SetWidth(math.max(1, b.wide*math.min(1, e.amount/base)))
             end
-            b.share:SetText(measured and string.format("%.1f%%", e.amount/row.amount*100) or "")
+            b.share:SetText(measured and string.format("%.1f%%", e.amount/base*100) or "")
             b.total:SetText(fmt(e.amount))
             b.tip = F.spellLabel(s, e) .. (e.spell and "  #" .. e.spell or "") .. "\n" .. F.whole(e.amount)
         end
     end
     d.thumb.h = visible*tall
     K.slide(d.thumb, d.state.offsetR, visible, #list)
-    d.empty:SetText(#list > 0 and "" or (F.locked() and T("脱战后更新","Updates after combat") or T("无明细","No details")))
+    -- Nothing to list: why, and what can be done about it.
+    local note, step, run
+    if #list == 0 and row.enemy then note = F.locked() and T("脱战后更新","Updates after combat") or T("无明细","No details")
+    elseif #list == 0 then note, step, run = F.lacking(s, key, row) end
+    d.again.run = run
+    d.again:SetShown(run ~= nil)
+    if note then
+        local high = K.fit(d.empty, K.clauses(note, inner, 12), inner, 12)+2
+        K.put(d.empty, d, 12, first+4, inner, high)
+        if run then
+            K.relabel(d.again, step)
+            K.put(d.again, d, 12, first+10+high)
+        end
+    else d.empty:SetText("") end
 end
 -- Desktop imports have their own scroll and dimension in each column.
 function K.enemyCard(parent, x, taken)
@@ -350,7 +320,7 @@ function ranking.render(v, s)
     v.visible, v.count = visible, #rows
     v.thumb.y, v.thumb.h = top+shift, room
     if #rows > 0 then K.restore(rows) end
-    K.reveal(visible, #rows)
+    local own = K.ownLine(visible, rows)
     local label = enemies and ui.enemyTaken and T("团队承伤","Team damage taken") or meta.label
     local total, rate = K.total(s, enemies and ui.enemyTaken and "DamageTaken" or key), K.rate(key, data)
     v.selectedEnemy = enemies and rows[ui.selected] or nil
@@ -363,7 +333,7 @@ function ranking.render(v, s)
     for _, row in ipairs(rows) do most = math.max(most, K.value(row, rate) or 0) end
     local boss = key == "EnemyDamageTaken" and F.bossFor(s)
     for i, b in ipairs(v.rows) do
-        local n = ui.offset+i
+        local n = own and i == visible and own or ui.offset+i
         local row = i <= visible and rows[n] or nil
         b.row, b.index = row, n
         b:SetShown(row ~= nil)

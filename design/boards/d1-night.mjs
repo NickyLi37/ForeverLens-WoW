@@ -348,7 +348,7 @@ const tables = col({ flex: '1 1 0', minWidth: 0, gap: 12 }, RAIDS.map((raid) => 
     t(raid.rows.filter((boss) => boss.pulls.some(isKill)).length + ' / ' + raid.bosses, 13, 'muted'),
   ]),
   div({ padding: '0 8px 4px' }, table([
-    ['首领', 22], ['结果', 12.5], ['开怪', 30], ['最低', 8.5], ['最先倒在', 15], ['阵亡', 5, 'right'],
+    ['首领', 22], ['结果', 12.5], ['开怪', 30], ['最低', 8.5], ['主要死因', 15], ['阵亡', 5, 'right'],
     ['用时', 7, 'right'],
   ], raid.rows.map(bossRow), { rowH: 40, headH: 28 })),
 ])))

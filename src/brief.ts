@@ -2,10 +2,11 @@ import { strays, type Fight, type LogEvent, type Metric } from './model.ts'
 import { color, dayOf, fightName, roster, summarize } from './analysis.ts'
 import { raidName, classIcon, spellIcon, bossIcon, gameIcon } from './art.ts'
 import { previousAttempt } from './attempts.ts'
-import { reviewFight, adviceText, meleeNote, skillName, visibleFinalHit, type Finding } from './reviewRules.ts'
+import { reviewFight, adviceText, isSacrifice, skillName, visibleFinalHit, type Finding } from './reviewRules.ts'
+import { conclusion } from './conclusion.ts'
 import { keyOf } from './reviewMetrics.ts'
 import { englishTerm } from './locale.ts'
-import type { Choices } from './counted.ts'
+import { isReset, type Choices } from './counted.ts'
 import { attemptsOf, besideAttempt, earlierTonight, straysName } from './night.ts'
 import { progressOf, progressText, type Progress } from './progress.ts'
 import { contribution, teamProfile } from './summary.ts'
@@ -24,7 +25,8 @@ export function briefData(
 ) {
   const r = roster(f, hidden)
   const place = (id?: string) => r.team.findIndex((a) => a.id === id)
-  const { cause, issues, packets } = reviewFight(f, r)
+  const review = reviewFight(f, r)
+  const { issues, packets } = review
   const { rows, total } = summarize(f)
   // With their shields, so that the healers come in the order of the overview.
   const healed = new Map(
@@ -86,28 +88,14 @@ export function briefData(
   const skill = (e: LogEvent) => ({ spell: skillName(e, en), icon: spellIcon(e.spellId, e.spell) })
   /** To the whole team, whoever it was found on. */
   const advise = (issue: Finding) => adviceText({ ...issue, focus: undefined }, f, en)
-  // The first run of deaths decides a wipe. Without one the first death stands for it.
-  const lone = !cause?.cluster.length
-  const first = !cause ? [] : lone ? [cause.first] : cause.cluster
-  const fatal = lone ? first.flatMap((d) => visibleFinalHit(d) || []) : cause.common
-  const answer =
-    issues.find((i) => i.hits.some((h) => fatal.includes(h))) ||
-    issues.find((i) => i.kind === 'death' && i.evidence.some((h) => fatal.includes(h)))
-  const verdict = first.length
-    ? {
-        from: first[0].death.t,
-        to: first.at(-1)!.death.t,
-        count: first.length,
-        lone,
-        /** How many had died before that, and when the first of them did. */
-        before: packets.indexOf(first[0]),
-        earliest: packets[0].death.t,
-        /** What most of them died to. */
-        killer: fatal.length ? { ...skill(fatal[0]), count: fatal.length } : undefined,
-        /** What to do about it. For a death by melee, how it came to that. */
-        advice: answer && (advise(answer) || meleeNote(answer, f, r, en)),
-      }
-    : undefined
+  const told = conclusion(f, r, en, review)
+  const first = told?.first ?? []
+  const verdict = told && {
+    ...told,
+    // Their rows go below, without what else the log holds.
+    first: undefined,
+    killer: told.killer && { ...skill(told.killer.hit), count: told.killer.count },
+  }
   const deaths = packets.slice(0, 80).map((d) => {
     const hit = first.includes(d) && visibleFinalHit(d)
     return {
@@ -117,6 +105,8 @@ export function briefData(
       spec: r.actors.get(d.death.dst)?.spec || 0,
       /** Set for the deaths of the verdict. These are told with the hit that killed. */
       first: first.includes(d) || undefined,
+      /** Set for a member who gave up his life to save another. */
+      given: isSacrifice(d) || undefined,
       hit: hit ? { ...skill(hit), amount: hit.amount || 0 } : undefined,
     }
   })
@@ -171,6 +161,7 @@ export function briefData(
     attempt: dayOf(x.started, 5) + ' ' + x.started.slice(11, 16),
     result: x.result,
     inferred: x.inferred,
+    reset: isReset(x, choices) || undefined,
   }))
   return {
     id: f.id,

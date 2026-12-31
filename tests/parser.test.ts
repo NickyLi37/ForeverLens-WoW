@@ -480,6 +480,59 @@ test('小怪按交战伤害间隔切分，忽略短片段与野外', () => {
   )
 })
 
+test('记录者不在旁边时日志把怪写成中立，照样算交手，一击就死的小动物不算', () => {
+  const far = foe.replace('0xa48', '0xa28')
+  const strike = hit.replace(foe, far)
+  const back = hit.replace(member + ',' + foe, far + ',' + member)
+  const packs = (...rows: string[]) =>
+    parse(rows).fights.map((f) => [f.name, f.started.slice(17, 19), f.duration, f.events.length])
+  // The creature begins, and the blow that kills it still counts.
+  const last = strike.replace(',-1,', ',5,')
+  assert.deepEqual(
+    packs('01.0008 ' + back, '02.0008 ' + strike, '04.0008 ' + back, '06.0008 ' + last),
+    [['对手', '01', 5, 4]],
+  )
+  // A rat has eight points of health. The rest of the blow is too much.
+  const rat = (n: number) =>
+    hit.replace(foe, `Creature-0-1-1-1-4075-${n},"老鼠",0xa28,0`).replace(',-1,', ',72,')
+  assert.deepEqual(packs(...[1, 2, 4, 6].map((s) => `0${s}.0008 ` + rat(s))), [])
+  // Neither one shot before the fight nor one after it makes that longer.
+  const fight = [4, 5, 7, 9].map((s) => `0${s}.0008 ` + strike)
+  assert.deepEqual(packs('01.0008 ' + rat(1), ...fight, '18.0008 ' + rat(2)), [['对手', '04', 5, 4]])
+  // Traps and duels are no trash, though they are neutral as well.
+  for (const unit of ['GameObject-1,"炮弹",0x4228,0', 'Player-7,"决斗者",0x528,0'])
+    assert.deepEqual(packs(...[1, 2, 4, 6].map((s) => `0${s}.0008 ` + back.replace(far, unit))), [])
+})
+
+test('有队员阵亡的小怪战再短也留下，没人还手时以伤人的怪为名，打过的首领不算小怪', () => {
+  const [fish, ghost] = ['暗暮狂鱼', '鬼灵虐待者'].map((name, i) => `Creature-${i + 2},"${name}",0xa48,0`)
+  const bite = (unit: string, amount = 80) =>
+    hit.replace(member + ',' + foe, unit + ',' + member).replace(',80,', ',' + amount + ',')
+  const fall = 'UNIT_DIED,' + nobody + ',' + member + ',0'
+  const fights = (...rows: string[]) =>
+    parse(rows).fights.map((f) => [
+      f.result, f.name, f.duration, f.events.filter((e) => e.kind === 'death').length,
+    ])
+  const eaten = ['01.0008 ' + bite(fish), '02.0008 ' + bite(ghost, 90)]
+  assert.deepEqual(fights(...eaten, '02.0408 ' + fall), [['pack', '鬼灵虐待者 等 2 个目标', 1.04, 1]])
+  // Whoever gets away from them has no fight to look at, and a fall is none.
+  assert.deepEqual(fights(...eaten, '04.0008 ' + bite(fish), '06.0008 ' + bite(fish)), [])
+  assert.deepEqual(fights('02.0408 ' + fall), [])
+
+  // The pull was over, and its boss killed the last member four seconds later.
+  const lost = ['01.0008 ' + start, '02.0008 ' + hit, '05.0008 ENCOUNTER_END,9001,"对手",1,5,0,4000']
+  const end = ['09.0008 ' + bite(foe), '10.0008 ' + bite(foe), '10.0408 ' + fall]
+  assert.deepEqual(fights(...lost, ...end), [['wipe', '对手', 4, 0]])
+  assert.deepEqual(fights(...lost, '09.0008 ' + hit, ...end.slice(1)), [['wipe', '对手', 4, 0]])
+  assert.deepEqual(fights(...lost, '09.0008 ' + bite(fish), ...end), [
+    ['wipe', '对手', 4, 0],
+    ['pack', '暗暮狂鱼', 1.04, 1],
+  ])
+  // The next pull was already running when the recorder came back. That one stays.
+  const again = [20, 22, 24, 26].map((s) => `${s}.0008 ` + hit)
+  assert.deepEqual(fights(...lost, ...again), [['wipe', '对手', 4, 0], ['pack', '对手', 6, 0]])
+})
+
 test('小怪战不用队员或其他玩家的角色名作标题', () => {
   // A mind-controlled member has the flags of an enemy and here takes the most damage.
   const charmed = hit.replace(foe, 'Player-2,"队员乙-测试甲",0x548,0').replace(',80,110,', ',800,1100,')
@@ -491,7 +544,8 @@ test('小怪战不用队员或其他玩家的角色名作标题', () => {
 })
 
 test('进本时难度写成 0 的已知副本照常记录小怪，主城和野外仍不记录', () => {
-  const trash = (...at: number[]) => at.map((s) => String(s).padStart(2, '0') + '.0008 ' + hit)
+  const other = hit.replace(foe, 'Creature-9,"小怪",0xa48,0')
+  const trash = (...at: number[]) => at.map((s) => String(s).padStart(2, '0') + '.0008 ' + other)
   const { fights } = parse([
     '00.5008 ZONE_CHANGE,1,"主城",0',
     ...trash(1, 2, 3, 6),

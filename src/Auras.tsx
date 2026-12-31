@@ -6,9 +6,7 @@ import {
   ChevronRight,
   CircleHelp,
   FilterX,
-  FlaskConical,
   History,
-  ListFilter,
   Play,
   Search,
   ShieldAlert,
@@ -26,6 +24,8 @@ import { classIcon } from './art.ts'
 import { activeAt, campingAura, effectsFor, intervalsByMember, spansFor, stackAt, type Effect } from './auras.ts'
 import { auraOrigin, displayNames, type Span } from './insights.ts'
 import { language } from './locale.ts'
+import { Recorder, recorderNote } from './Person.tsx'
+import { TimeScale } from './TimeScale.tsx'
 
 const tr = (zh: string, en: string) => (language() ? en : zh)
 const typeName = (kind: Span['aura']) =>
@@ -113,6 +113,7 @@ export function AuraPanel({ f, r, initial, back, seek, find, supplies }: Props) 
               {r.team.map((a) => (
                 <option key={a.id} value={a.id}>
                   {name(a.id)}
+                  {recorderNote(r, a.id)}
                 </option>
               ))}
             </optgroup>
@@ -128,7 +129,7 @@ export function AuraPanel({ f, r, initial, back, seek, find, supplies }: Props) 
           </select>
           <ChevronDown />
         </label>
-        <div className="fl-kind" role="group" aria-label={tr('光环类型', 'Aura type')}>
+        <div className="fl-kind fl-switch" role="group" aria-label={tr('光环类型', 'Aura type')}>
           {(['', 'buff', 'debuff'] as const).map((k) => (
             <button
               key={k}
@@ -173,6 +174,7 @@ export function AuraPanel({ f, r, initial, back, seek, find, supplies }: Props) 
             {rows.map((it) => (
               <button
                 key={it.key}
+                className="fl-row"
                 data-kind={it.aura}
                 aria-pressed={active === it}
                 onClick={() => {
@@ -291,13 +293,7 @@ function EffectDetails({
     '虚线或 ≈ 表示起止时间不完整。',
     'Dashed bars and ≈ mark estimated boundaries.',
   )
-  const axis = (
-    <div className="fl-aura-axis">
-      {[0, 1, 2, 3, 4].map((i) => (
-        <time key={i}>{clock((f.duration * i) / 4)}</time>
-      ))}
-    </div>
-  )
+  const axis = <TimeScale duration={f.duration} />
   const peek = (s: Span) =>
     (auraOrigin(s, language()) || name(s.begin.src)) +
     ' → ' +
@@ -349,13 +345,13 @@ function EffectDetails({
         </div>
         {hasEvents ? (
           <button className="fl-link" onClick={findSpell}>
-            <ListFilter />
             {tr('查相关事件', 'Related events')}
+            <ChevronRight />
           </button>
         ) : (
           <button className="fl-link" onClick={() => supplies(onlyTarget)}>
-            <FlaskConical />
             {tr('查看消耗品', 'View supplies')}
+            <ChevronRight />
           </button>
         )}
       </div>
@@ -382,7 +378,7 @@ function EffectDetails({
         {direct ? (
           <b>{camp ? tr('光环记录', 'Aura history') : tr('生效记录', 'Effect history')}</b>
         ) : (
-          <div className="fl-kind">
+          <div className="fl-kind fl-switch" role="group">
             <button aria-pressed={!chronological} onClick={() => order(false)}>
               <UsersRound />
               {tr('按目标', 'By target')}
@@ -470,6 +466,7 @@ function EffectDetails({
                 >
                   {portrait && <img src={portrait} alt="" />}
                   <b>{name(id)}</b>
+                  <Recorder r={r} id={id} />
                 </button>
                 <div className="fl-band-box">
                   {periods.length ? periods.map(bar) : <small>{tr('未见记录', 'No record')}</small>}

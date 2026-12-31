@@ -1,0 +1,114 @@
+{
+  "267968": {
+    "deDE": ["Vergiftetes Messer: Wird bis zu 40 m weit geworfen. Das Gift trifft 14 Sek. lang alle 2 Sek. und stapelt sich.", "Entfernt das Gift, sobald es sich stapelt, zuerst beim Tank. Zieht nicht mehrere auf einmal."],
+    "esES": ["Cuchillo envenenado: lo lanza a un máximo de 40 m. El veneno daña cada 2 s durante 14 s y se acumula.", "Quita el veneno en cuanto se acumule, primero al tanque. No ataquéis a varios a la vez."],
+    "frFR": ["Couteau empoisonné : lancé jusqu’à 40 m. Le poison frappe toutes les 2 s pendant 14 s et se cumule.", "Retirez le poison dès qu’il se cumule, d’abord sur le tank. N’en attirez pas plusieurs à la fois."],
+    "koKR": ["독 칼: 최대 40미터까지 칼을 던집니다. 독은 14초 동안 2초마다 피해를 주고 중첩됩니다.", "독이 중첩되면 바로 해제하고 탱커부터 챙기세요. 한꺼번에 여럿을 끌어오지 마세요."],
+    "ptBR": ["Faca Envenenada: arremessada a até 40 m. O veneno causa dano a cada 2 s por 14 s e se acumula.", "Remova o veneno assim que acumular, primeiro no tanque. Não puxe vários de uma vez."],
+    "ruRU": ["Отравленный нож: бросок на расстояние до 40 м. Яд наносит урон каждые 2 сек. в течение 14 сек. и накапливается.", "Снимайте яд, как только он накопится, сначала с танка. Не берите нескольких сразу."]
+  },
+  "267535": {
+    "deDE": ["Wütende Prankenhiebe: Alle 2-3 Sek. ein Treffer. Jeder lässt die nächsten 15 Sek. lang 25% stärker treffen und stapelt sich weiter.", "Zieht immer nur einen. Wechselt den Tank, wenn die Stapel steigen, oder lauft mit ihm, bis sie auslaufen."],
+    "esES": ["Barridos furiosos: uno cada 2-3 s. Cada golpe hace que los siguientes duelan un 25% más durante 15 s y se sigue acumulando.", "Atacad a uno solo cada vez. Cambiad de tanque cuando suban las cargas o corred con él hasta que se agoten."],
+    "frFR": ["Coups furieux : un toutes les 2-3 s. Chaque coup rend les suivants 25% plus forts pendant 15 s, et l’effet se cumule sans cesse.", "Attirez-en un seul à la fois. Échangez de tank quand les charges montent, ou promenez-le jusqu’à leur fin."],
+    "koKR": ["분노의 휩쓸기: 2-3초마다 한 번. 맞을 때마다 15초 동안 다음 휩쓸기 피해가 25% 늘고 계속 중첩됩니다.", "한 번에 하나만 끌어오세요. 중첩이 높아지면 탱커를 교대하거나 사라질 때까지 끌고 다니세요."],
+    "ptBR": ["Patadas Furiosas: uma a cada 2-3 s. Cada golpe faz as próximas doerem 25% mais por 15 s, e continua acumulando.", "Puxe um de cada vez. Troquem de tanque quando os acúmulos subirem, ou corra com ele até sumirem."],
+    "ruRU": ["Яростные взмахи: удар каждые 2-3 сек. Каждый на 15 сек. усиливает следующие на 25%, и эффект накапливается дальше.", "Берите по одному. Меняйте танка, когда зарядов много, или водите его, пока они не спадут."]
+  },
+  "271356": {
+    "deDE": ["Schmettern: Trifft etwa alle 25 Sek. jeden im Umkreis von 15 m für rund 2400. Außerdem schlägt er den Tank zurück.", "Zieht ihn nicht zusammen mit einem Frostriesen. Fernkämpfer und Heiler bleiben weiter als 15 m weg, Nahkämpfer bei vollem Leben."],
+    "esES": ["Machaque: cada 25 s aproximadamente golpea a todos a menos de 15 m por unos 2400. También hace retroceder al tanque.", "No lo ataquéis junto a un gigante de escarcha. Distancia y sanadores a más de 15 m, cuerpo a cuerpo con la salud alta."],
+    "frFR": ["Choc : toutes les 25 s environ, il frappe tout le monde à moins de 15 m pour environ 2400. Il repousse aussi le tank.", "Ne l’attirez pas avec un géant du givre. Distance et soigneurs à plus de 15 m, mêlée avec tous ses PV."],
+    "koKR": ["강타: 약 25초마다 15미터 안의 모두에게 약 2400의 피해를 줍니다. 탱커도 밀쳐 냅니다.", "서리 거인과 함께 끌어오지 마세요. 원거리와 치유 담당은 15미터 밖에 서고 근접은 생명력을 채워 두세요."],
+    "ptBR": ["Arrebentar: a cada 25 s, mais ou menos, atinge todos a até 15 m em cerca de 2400. Também empurra o tanque.", "Não o puxe junto com um gigante do gelo. Longo alcance e curadores a mais de 15 m, corpo a corpo com a vida cheia."],
+    "ruRU": ["Разбивание: примерно каждые 25 сек. бьёт всех в радиусе 15 м примерно на 2400. Ещё он отбрасывает танка.", "Не берите его вместе с ледяным великаном. Бойцы дальнего боя и лекари стоят дальше 15 м, ближний бой держит здоровье полным."]
+  },
+  "260154": {
+    "deDE": ["Frostaura: Alle 3 Sek. rund 500 Schaden an jedem im Umkreis von 50 m. Frostnova hält alle in der Nähe 8 Sek. fest.", "Zieht ihn allein und tötet ihn schnell, der ganze Raid verliert ständig Leben. Die Wurzel ist Magie und lässt sich bannen."],
+    "esES": ["Aura de Escarcha: unos 500 a todos a menos de 50 m cada 3 s. Nova de Escarcha inmoviliza 8 s a los que estén cerca.", "Atacadlo solo y matadlo rápido, toda la banda pierde salud sin parar. La inmovilización es magia y se puede disipar."],
+    "frFR": ["Aura de givre : environ 500 à tout le monde à moins de 50 m toutes les 3 s. Nova de givre immobilise 8 s ceux qui sont proches.", "Attirez-le seul et tuez-le vite, tout le raid perd des PV en continu. L’immobilisation est magique et se dissipe."],
+    "koKR": ["냉기의 오라: 3초마다 50미터 안의 모두에게 약 500의 피해. 얼음 회오리는 가까운 사람을 8초 동안 묶습니다.", "따로 끌어와 빠르게 처치하세요. 공격대 전체가 계속 피해를 받습니다. 이동 불가는 마법이라 해제할 수 있습니다."],
+    "ptBR": ["Aura Gélida: cerca de 500 em todos a até 50 m a cada 3 s. Nova Congelante prende por 8 s quem está perto.", "Puxe-o sozinho e mate rápido, a raide inteira perde vida o tempo todo. A prisão é magia e pode ser dissipada."],
+    "ruRU": ["Ледяная аура: каждые 3 сек. около 500 урона всем в радиусе 50 м. Кольцо льда на 8 сек. обездвиживает тех, кто рядом.", "Берите его отдельно и убивайте быстро, весь рейд постоянно теряет здоровье. Оковы магические, их можно рассеять."]
+  },
+  "277690": {
+    "deDE": ["Manaleere: 2 Sek. Zauberzeit, nicht zu unterbrechen. Trifft jeden im Umkreis von 60 m für rund 3100 und lässt ihn 5 Sek. verstummen.", "Tötet zuerst die Schildwachen, dann Ze'flaera allein und schnell. Nach dem Blinzeln verstummen alle in der Nähe, bannt das sofort."],
+    "esES": ["Vacío de maná: lanzamiento de 2 s que no se puede cortar. Golpea a todos a menos de 60 m por unos 3100 y los silencia 5 s.", "Matad primero a los centinelas y luego a Ze'flaera, aparte y rápido. Su Traslación silencia a los que estén cerca, disipadlo al momento."],
+    "frFR": ["Vide de mana : incantation de 2 s, impossible à interrompre. Touche tout le monde à moins de 60 m pour environ 3100 et réduit au silence 5 s.", "Tuez d’abord les sentinelles, puis Ze'flaera, à part et vite. Son Transfert réduit au silence ceux qui sont proches, dissipez-le aussitôt."],
+    "koKR": ["마나 공허: 2초 시전, 차단할 수 없습니다. 60미터 안의 모두에게 약 3100의 피해를 주고 5초 동안 침묵시킵니다.", "파수꾼을 먼저 처치한 뒤 따로 끌어와 빠르게 처치하세요. 점멸하면 주변 모두가 침묵하니 바로 해제하세요."],
+    "ptBR": ["Vácuo de Mana: lançamento de 2 s que não dá para interromper. Atinge todos a até 60 m em cerca de 3100 e silencia por 5 s.", "Mate primeiro as sentinelas, depois Ze'flaera, em separado e rápido. O Lampejo silencia quem está perto, dissipe na hora."],
+    "ruRU": ["Магическая воронка: каст 2 сек., прервать нельзя. Всем в радиусе 60 м около 3100 урона и немота на 5 сек.", "Сначала убейте часовых, потом Ze'flaera, отдельно и быстро. После скачка у всех рядом немота, рассеивайте сразу."]
+  },
+  "266598": {
+    "deDE": ["Kriegsdonner betäubt jeden im Umkreis von 15 m für 5 Sek. Unter 20% Leben trifft Hinrichten das Ziel.", "Heiler bleiben weiter als 15 m weg, um den Tank während der Betäubung zu heilen. Nahkämpfer stehen wegen Spalten hinter ihm."],
+    "esES": ["Pisotón de guerra aturde 5 s a todos a menos de 15 m. Por debajo del 20% de salud, el objetivo recibe Ejecutar.", "Los sanadores, a más de 15 m para curar al tanque durante el aturdimiento. Cuerpo a cuerpo detrás, por Rajar."],
+    "frFR": ["Choc martial étourdit 5 s tout le monde à moins de 15 m. Sous 20% de PV, la cible subit Exécution.", "Les soigneurs restent à plus de 15 m pour soigner le tank pendant l’étourdissement. La mêlée se place derrière, à cause d’Enchaînement."],
+    "koKR": ["전투 발구르기: 15미터 안의 모두를 5초 동안 기절시킵니다. 생명력이 20% 아래로 떨어지면 마무리 일격을 씁니다.", "치유 담당은 15미터 밖에서 기절한 탱커를 치유하세요. 근접은 회전베기를 피해 뒤에 서세요."],
+    "ptBR": ["Pisada de Guerra atordoa por 5 s todos a até 15 m. Abaixo de 20% de vida, o alvo recebe Executar.", "Curadores a mais de 15 m para curar o tanque durante o atordoamento. Corpo a corpo atrás dele, por causa da Cutilada."],
+    "ruRU": ["Громовая поступь на 5 сек. оглушает всех в радиусе 15 м. Если у цели меньше 20% здоровья, следует казнь.", "Лекари стоят дальше 15 м, чтобы лечить танка во время оглушения. Ближний бой стоит сзади из-за рассекающего удара."]
+  },
+  "267530": {
+    "deDE": ["Schattenblitzsalve: 2 Sek. Zauberzeit, trifft jeden im Umkreis von 30 m für rund 2400.", "Unterbrecht jeden Zauber und tötet ihn zuerst."],
+    "esES": ["Salva de descarga de las Sombras: lanzamiento de 2 s que golpea a todos a menos de 30 m por unos 2400.", "Cortad cada lanzamiento y matadlo primero."],
+    "frFR": ["Salve de Traits de l’ombre : incantation de 2 s qui frappe tout le monde à moins de 30 m pour environ 2400.", "Interrompez chaque incantation et tuez-le en premier."],
+    "koKR": ["연발 어둠의 화살: 2초 시전 후 30미터 안의 모두에게 약 2400의 피해를 줍니다.", "모든 시전을 차단하고 가장 먼저 처치하세요."],
+    "ptBR": ["Salva de Setas Sombrias: lançamento de 2 s que atinge todos a até 30 m em cerca de 2400.", "Interrompa todos os lançamentos e mate-o primeiro."],
+    "ruRU": ["Залп стрел Тьмы: каст 2 сек., бьёт всех в радиусе 30 м примерно на 2400.", "Прерывайте каждый каст и убивайте его первым."]
+  },
+  "263450": {
+    "deDE": ["Nebelfäulnis: 60 Sek. lang jede Sekunde rund 550 Schattenschaden. Der Effekt ist Magie.", "Bannt sie sofort, beim Tank und bei allen anderen."],
+    "esES": ["Podreniebla: unos 550 de daño de las Sombras cada segundo durante 60 s. Es un efecto mágico.", "Disipadla al momento, en el tanque y en todos los demás."],
+    "frFR": ["Brume de décomposition : environ 550 dégâts d’Ombre par seconde pendant 60 s. L’effet est magique.", "Dissipez-la aussitôt, sur le tank comme sur les autres."],
+    "koKR": ["안개부패: 60초 동안 매초 약 550의 암흑 피해. 마법 효과입니다.", "탱커든 아군이든 걸리면 바로 해제하세요."],
+    "ptBR": ["Brumazela: cerca de 550 de dano de Sombra por segundo durante 60 s. É um efeito mágico.", "Dissipe na hora, no tanque e em todos os outros."],
+    "ruRU": ["Гниющий туман: около 550 урона от Тьмы каждую секунду в течение 60 сек. Это магический эффект.", "Рассеивайте сразу, и с танка, и со всех остальных."]
+  },
+  "253745": {
+    "deDE": ["Zerkrachen: Trifft etwa alle 14 Sek. jeden im Umkreis von 10 m für rund 2500.", "Fernkämpfer und Heiler bleiben weiter als 10 m weg. Angeschlagene Nahkämpfer gehen hinaus und kommen geheilt zurück."],
+    "esES": ["Machaque: cada 14 s aproximadamente golpea a todos a menos de 10 m por unos 2500.", "Distancia y sanadores a más de 10 m. Los de cuerpo a cuerpo heridos salen y vuelven cuando estén curados."],
+    "frFR": ["Choc : toutes les 14 s environ, il frappe tout le monde à moins de 10 m pour environ 2500.", "Distance et soigneurs à plus de 10 m. En mêlée, sortez si vous êtes blessé et revenez une fois soigné."],
+    "koKR": ["강타: 약 14초마다 10미터 안의 모두에게 약 2500의 피해를 줍니다.", "원거리와 치유 담당은 10미터 밖에 서세요. 다친 근접은 물러났다가 치유받고 돌아오세요."],
+    "ptBR": ["Arrebentar: a cada 14 s, mais ou menos, atinge todos a até 10 m em cerca de 2500.", "Longo alcance e curadores a mais de 10 m. Corpo a corpo ferido sai e volta depois de curado."],
+    "ruRU": ["Мощный удар: примерно каждые 14 сек. бьёт всех в радиусе 10 м примерно на 2500.", "Дальний бой и лекари стоят дальше 10 м. Раненые бойцы ближнего боя отходят и возвращаются после лечения."]
+  },
+  "276806": {
+    "deDE": ["Feuerbrand: Alle 3 Sek. rund 1000 Feuerschaden an jedem im Umkreis von 8 m. Stehen mehrere zusammen, brennen alle auf euch.", "Haltet sie getrennt, Nahkämpfer bleiben an einem. Bannt Flammenpuffer vom Tank, jeder Stapel verstärkt das Feuer."],
+    "esES": ["Inmolación: unos 1000 de daño de Fuego a todos a menos de 8 m cada 3 s. Si hay varios juntos, os queman todos.", "Mantenedlos separados y pegad de uno en uno. Disipad Sacudida de llamas del tanque, cada carga aumenta el daño de Fuego."],
+    "frFR": ["Immoler : environ 1000 dégâts de Feu à tout le monde à moins de 8 m toutes les 3 s. Côte à côte, ils vous brûlent tous.", "Séparez-les, la mêlée n’en touche qu’un à la fois. Dissipez Rafale de flammes du tank, chaque charge renforce le feu."],
+    "koKR": ["제물: 3초마다 8미터 안의 모두에게 약 1000의 화염 피해. 여럿이 붙어 있으면 모두에게서 피해를 받습니다.", "서로 떨어뜨려 잡고 근접은 하나씩만 치세요. 탱커의 화염 강타를 해제하세요. 중첩될수록 화염 피해가 커집니다."],
+    "ptBR": ["Imolação: cerca de 1000 de dano de Fogo em todos a até 8 m a cada 3 s. Juntos, todos eles queimam você.", "Mantenha-os separados, corpo a corpo em um de cada vez. Dissipe Golpes Flamejantes do tanque, cada acúmulo aumenta o fogo."],
+    "ruRU": ["Обжигающий жар: каждые 3 сек. около 1000 урона от огня всем в радиусе 8 м. Если их рядом несколько, жгут все.", "Держите их порознь, ближний бой бьёт по одному. Рассеивайте удар пламени с танка, каждый заряд усиливает огонь."]
+  },
+  "263338": {
+    "deDE": ["Zorn: 2 Sek. Zauberzeit, rund 1700 Schaden. Erblühende Fäulnis verlangsamt Angriffe und Zauber und kann auf Verbündete überspringen.", "Unterbrecht Zorn. Erblühende Fäulnis ist eine Krankheit, heilt sie sofort."],
+    "esES": ["Cólera: lanzamiento de 2 s por unos 1700. Podredumbre floreciente ralentiza ataques y hechizos y puede contagiar a los aliados.", "Cortad Cólera. Podredumbre floreciente es una enfermedad, curadla al momento."],
+    "frFR": ["Colère : incantation de 2 s pour environ 1700. Décomposition fleurie ralentit attaques et sorts et peut toucher les alliés.", "Interrompez Colère. Décomposition fleurie est une maladie, retirez-la aussitôt."],
+    "koKR": ["천벌: 2초 시전으로 약 1700의 피해. 피어나는 부패는 공격과 시전을 늦추고 아군에게 번질 수 있습니다.", "천벌을 차단하세요. 피어나는 부패는 질병이니 바로 치료하세요."],
+    "ptBR": ["Ira: lançamento de 2 s por cerca de 1700. Podridão Florescente deixa ataques e lançamentos lentos e pode passar para aliados.", "Interrompa Ira. Podridão Florescente é uma doença, cure na hora."],
+    "ruRU": ["Гнев: каст 2 сек., около 1700 урона. Цветущая гниль замедляет атаки и касты и может перейти на союзников.", "Прерывайте гнев. Цветущая гниль — болезнь, снимайте её сразу."]
+  },
+  "260787": {
+    "deDE": ["Spalten: Ein Hieb trifft bis zu 10 Spieler für je rund 1600.", "Der Tank dreht ihn vom Raid weg. Alle anderen stehen hinter ihm."],
+    "esES": ["Mellar: un golpe alcanza hasta a 10 jugadores por unos 1600 cada uno.", "El tanque lo gira de espaldas a la banda. Los demás, detrás de él."],
+    "frFR": ["Enchaînement : un coup touche jusqu’à 10 joueurs pour environ 1600 chacun.", "Le tank le tourne dos au raid. Tous les autres se placent derrière lui."],
+    "koKR": ["회전베기: 한 번에 최대 10명에게 각각 약 1600의 피해를 줍니다.", "탱커는 머리를 공격대 반대쪽으로 돌리세요. 나머지는 뒤에 서세요."],
+    "ptBR": ["Cutilada: um golpe atinge até 10 jogadores em cerca de 1600 cada.", "O tanque o vira de costas para a raide. Todos os outros ficam atrás dele."],
+    "ruRU": ["Рассекающий удар: один взмах задевает до 10 игроков, каждого примерно на 1600.", "Танк отворачивает его от рейда. Все остальные стоят сзади."]
+  },
+  "263407": {
+    "deDE": ["Schreckliches Geheul: Alle in der Nähe fliehen 3 Sek. lang. Jeder normale Schlag kostet alle außer dem Tank rund 25% ihres Lebens.", "Wartet, bis der Tank ihn sicher hat. Totem des Erdstoßes oder Furchtzauberschutz helfen gegen die Furcht."],
+    "esES": ["Aullido aterrorizador: los que estén cerca huyen 3 s. Cada golpe normal quita un 25% de la salud a quien no sea tanque.", "Esperad a que el tanque lo controle. Tótem de tremor o Custodia de miedo evitan el miedo."],
+    "frFR": ["Hurlement terrifiant : ceux qui sont proches fuient pendant 3 s. Chaque coup normal enlève environ 25% des PV à quiconque n’est pas tank.", "Attendez que le tank le tienne. Totem de Séisme ou Gardien de peur contre la peur."],
+    "koKR": ["공포의 울음소리: 가까운 사람이 3초 동안 도망칩니다. 탱커가 아니면 일반 공격 한 번에 생명력이 약 25% 줄어듭니다.", "탱커가 확실히 잡은 뒤 공격하세요. 진동의 토템이나 공포의 수호물로 공포를 막으세요."],
+    "ptBR": ["Uivo Aterrorizante: quem está perto foge por 3 s. Cada golpe normal tira cerca de 25% da vida de quem não é tanque.", "Espere o tanque segurá-lo antes de atacar. Totem Sísmico ou Proteção contra Medo evita o medo."],
+    "ruRU": ["Ужасающий вой: все рядом бегут в страхе 3 сек. Каждый обычный удар снимает около 25% здоровья всем, кроме танка.", "Начинайте бить, когда танк его взял. От страха помогают тотем трепета и защита от страха."]
+  },
+  "12129": {
+    "deDE": ["Feuernova: Trifft etwa alle 6 Sek. jeden im Umkreis von 20 m für 1000-2700.", "Zieht sie einzeln. Fernkämpfer und Heiler bleiben weiter als 20 m weg. Tötet alle vier vor dem Boss, sonst mischt sich einer in den Kampf ein."],
+    "esES": ["Nova de Fuego: cada 6 s aproximadamente golpea a todos a menos de 20 m por 1000-2700.", "Atacadlos de uno en uno. Distancia y sanadores a más de 20 m. Matad a los cuatro antes del jefe: uno vivo puede unirse al combate."],
+    "frFR": ["Nova de feu : toutes les 6 s environ, il frappe tout le monde à moins de 20 m pour 1000-2700.", "Attirez-les un par un. Distance et soigneurs à plus de 20 m. Tuez les quatre avant le boss : un survivant peut rejoindre le combat."],
+    "koKR": ["불꽃 회오리: 약 6초마다 20미터 안의 모두에게 1000-2700의 피해를 줍니다.", "하나씩 끌어오세요. 원거리와 치유 담당은 20미터 밖에 서세요. 넷을 모두 잡고 우두머리를 시작하세요. 남은 하나가 전투에 끼어들 수 있습니다."],
+    "ptBR": ["Nova de Fogo: a cada 6 s, mais ou menos, atinge todos a até 20 m em 1000-2700.", "Puxe um de cada vez. Longo alcance e curadores a mais de 20 m. Mate os quatro antes do chefe: um que sobre pode entrar na luta."],
+    "ruRU": ["Кольцо огня: примерно каждые 6 сек. бьёт всех в радиусе 20 м на 1000-2700.", "Берите по одному. Дальний бой и лекари стоят дальше 20 м. Убейте всех четырёх до босса: оставшийся может вступить в бой."]
+  }
+}

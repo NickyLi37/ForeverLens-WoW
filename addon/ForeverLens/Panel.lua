@@ -105,6 +105,13 @@ function K.logTone()
     return (logging or logging == nil or F.suppressed) and "gold" or "muted"
 end
 
+-- What the pages forget once the window is closed. "folded" is a window that made room for a boss: its
+-- pages keep what was chosen on them, so that they can come back as they were.
+local function leave(folded)
+    for _, page in pairs(F.pages) do
+        if page.frame and page.hide then page.hide(page.frame, folded) end
+    end
+end
 local function create()
     if ui.root then return end
     local panel = CreateFrame("Frame", "ForeverLensPanel", UIParent)
@@ -126,9 +133,8 @@ local function create()
     panel:SetScript("OnHide", function()
         K.dropTip()
         closeMenu()
-        for _, page in pairs(F.pages) do
-            if page.frame and page.hide then page.hide(page.frame) end
-        end
+        ui.closed = (ui.closed or 0)+1
+        leave(ui.folded)
     end)
     listen("ForeverLensPanel")
     ui.escape = K.frame("Frame", panel, 0, 0, 1, 1, "ForeverLensPopover")
@@ -279,7 +285,9 @@ local function render()
     ui.pageRule:SetShown(not headed)
     ui.pageTitle:SetText(page.title or section and section.title or F.title)
     ui.pageSub:SetText(sub or "")
-    K.put(ui.pageTitle, ui.root, K.inset, sub and 7 or 0, 420, sub and 22 or 56)
+    -- A page with a control of its own up there says how much is left for these two lines.
+    ui.pageSub:SetWidth(page.headWidth or 520)
+    K.put(ui.pageTitle, ui.root, K.inset, sub and 7 or 0, page.headWidth or 420, sub and 22 or 56)
     ui.report:SetShown(headed)
     if headed then F.head.render(ui.report, locked) end
     local y = headed and K.deskTop or K.top
@@ -332,9 +340,40 @@ F.folded = {
 }
 local menus = {desktop="desktop", logs="desktop"}
 local views = {settings="settings", evening="evening", picker="evening", home="home", raids="evening", enemyImport="enemyImport", spirits="spirits", mana="mana", lab="lab"}
-F.build = create
-function F.open(tab)
+-- Everything that opens the window on a page of its own comes through here.
+function F.build()
     create()
+    if ui.folded then
+        ui.folded = nil
+        leave()
+    end
+end
+-- A boss is pulled while the window is open: it makes room. A pull by mistake is over within this
+-- time, so whoever runs out again at once keeps the page. A window that is opened during the fight
+-- stays, and so does one that is open when a second boss joins in.
+local pause = 1.5
+function F.fold(pull)
+    if F.db.foldAway == false or pull.under or not ui.root or not ui.root:IsShown() then return end
+    local closed = ui.closed
+    C_Timer.After(pause, function()
+        local running = F.encounter
+        while running and running ~= pull do running = running.under end
+        if not running or ui.closed ~= closed or F.db.foldAway == false then return end
+        ui.folded = true
+        ui.root:Hide()
+    end)
+end
+-- The way back into it: the same page, with what was chosen on it and the newest numbers.
+local function unfold()
+    ui.folded = nil
+    if ui.view == "report" or ui.view == "mana" then F.loadReport() end
+    ui.root:Show()
+    F.hideGlance()
+    F.draw()
+end
+function F.open(tab)
+    if ui.folded and not tab then unfold(); return end
+    F.build()
     local menu = menus[tab]
     local shown = ui.root:IsShown()
     closeMenu()

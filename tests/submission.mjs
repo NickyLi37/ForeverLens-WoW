@@ -66,9 +66,9 @@ try {
     for (let lang = 0; lang < 3; lang++) {
       await select('language', lang)
       const fields = await page.locator('.field p').allTextContents()
-      assert.equal(fields.length, [6, i ? 8 : 7, 3][lang])
+      assert.equal(fields.length, [6, i > 1 ? 8 : 7, 3][lang])
       assert.ok(fields.every((x) => x.trim().length > 1 && !/undefined|@@/.test(x)))
-      if (i && lang === 1) assert.match(fields[0], /你好/)
+      if (i > 1 && lang === 1) assert.match(fields[0], [/你好.*黑盒工坊/, /你好.*网易 DD/][i - 2])
       await page.locator('.field button').first().click()
       assert.equal(await page.evaluate(() => window.copied), fields[0])
       for (let scene = 0; scene < 14; scene++) {

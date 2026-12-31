@@ -92,6 +92,9 @@ local function environment(kind)
     return fall or str(_G["ACTION_ENVIRONMENTAL_DAMAGE_"..kind]) or T("环境伤害", "Environment"),
         "Interface\\Icons\\"..(natural[kind] or "ability_creature_cursed_05")
 end
+-- Divine Intervention. The paladin dies at once so that another member lives. Only its number tells:
+-- several boss abilities are credited to the member they kill as well.
+local gift = 19752
 local function recap(id)
     local entries, last = {}, nil
     if not id or id <= 0 or not C_DeathRecap then return entries end
@@ -101,8 +104,10 @@ local function recap(id)
         local ts, amount = num(read(ev, "timestamp")), num(read(ev, "amount"))
         local kind = str(read(ev, "event")) or ""
         local heal = kind:find("HEAL", 1, true) ~= nil
-        local hit = kind:find("DAMAGE", 1, true) ~= nil
         local spell = num(read(ev, "spellId")) or num(read(ev, "spellID"))
+        -- Some abilities kill without an amount of damage.
+        local instant = kind:find("INSTAKILL", 1, true) ~= nil or spell == gift and not heal
+        local hit = instant or kind:find("DAMAGE", 1, true) ~= nil
         local melee = kind == "SWING_DAMAGE"
         local name, icon
         if kind == "ENVIRONMENTAL_DAMAGE" then name, icon = environment(str(read(ev, "environmentalType")))
@@ -121,7 +126,7 @@ local function recap(id)
                 ts = ts, index = i, heal = heal, hit = hit, amount = amount,
                 name = name, spell = spell, icon = icon, hp = hp, over = over, by = by, from = from, melee = melee,
                 share = hp and full and full > 0 and math.min(1, hp/full) or nil,
-                lethal = hit and ((over and over > 0) or (hp and amount and amount >= hp)) or false,
+                lethal = instant or hit and ((over and over > 0) or (hp and amount and amount >= hp)) or false,
             }
         end
     end
@@ -174,6 +179,13 @@ local function creatures(snap, rows)
 end
 -- A recap or enemy detail may add the realm to a name that the meter gives without.
 local function bareName(name) return name and name:match("^[^%-]+") or name end
+-- What the spells of a source add up to against its total. Some clients group pets or parts of a
+-- spell differently, so the sum can be the larger one.
+local function weigh(row, sum)
+    row.spellSum = sum
+    row.conflictingSpells = sum > row.amount
+    row.spellSubtotal = sum > 0 and sum < row.amount and sum or nil
+end
 -- In the enemy view Blizzard can return one unit per detail, several
 -- spells for that unit, or only spell totals. Don't count both totals.
 local function contributors(s, row, raw)
@@ -254,8 +266,7 @@ local function contributors(s, row, raw)
         entry.localIndex = i
         sum = sum + entry.amount
     end
-    row.conflictingSpells = sum > row.amount
-    if sum > 0 and sum < row.amount then row.spellSubtotal = sum end
+    weigh(row, sum)
     return entries
 end
 -- A spell can describe just one of several attackers. Only charge the
@@ -278,16 +289,38 @@ local function attacker(s, e, unit, total, victim)
     if not value and name and not creature then return end
     return label, value or total
 end
+-- The client finds a breakdown by the GUID of its source. It can keep that to itself and still name
+-- the member. Then the group knows it, and the player's own is never a secret.
+local roster, counted
+local function identity(row)
+    if row.mine then return str(call(UnitGUID, "player")) end
+    if not row.name then return end
+    if counted ~= GetTime() then
+        roster, counted = {}, GetTime()
+        local size, raid = num(call(GetNumGroupMembers)) or 0, call(IsInRaid) == true
+        for i = 1, math.min(40, size) do
+            local unit = (raid and "raid" or "party") .. i
+            local guid, ok, name, realm = str(call(UnitGUID, unit)), pcall(UnitName, unit)
+            name, realm = ok and str(name), ok and str(realm)
+            for _, known in ipairs(name and guid and {name, realm and name .. "-" .. realm} or {}) do
+                -- Two members with one name: neither is this one for certain.
+                roster[known] = (roster[known] == nil or roster[known] == guid) and guid or false
+            end
+        end
+    end
+    return roster[row.name] or nil
+end
 local function spells(snap, key, row)
     local result, sum = {}, 0
-    local api = C_DamageMeter
-    if not api or row.ambiguous or not (row.guid or row.cid) then return result end
-    if not meterType(key) then return result end
+    local api, kind = C_DamageMeter, meterType(key)
+    local guid = row.guid or not row.enemy and identity(row) or nil
+    row.hidden = not guid and not row.cid or nil
+    if not api or not kind or row.ambiguous or row.hidden then return result end
     local detail
     if snap.currentType then
-        detail=call(api.GetCombatSessionSourceFromType,snap.currentType,meterType(key),row.guid,row.cid)
+        detail=call(api.GetCombatSessionSourceFromType,snap.currentType,kind,guid,row.cid)
     else
-        detail=call(api.GetCombatSessionSourceFromID,snap.id,meterType(key),row.guid,row.cid)
+        detail=call(api.GetCombatSessionSourceFromID,snap.id,kind,guid,row.cid)
     end
     if row.enemy then return contributors(snap, row, read(detail, "combatSpells")) end
     for _, e in list(read(detail, "combatSpells"), 500) do
@@ -295,80 +328,109 @@ local function spells(snap, key, row)
         if amount and amount > 0 then
             sum=sum+amount
             local melee = id == 0 and (key == "DamageDone" or key == "DamageTaken")
-            local name, icon = F.spell(id, nil, melee)
+            local name, icon = F.spell(id ~= 0 and id or nil, nil, melee)
             -- A pet's spell names the pet, a hit taken names the attacker.
             local unit = read(e, "combatSpellDetails")
             local by = str(read(e, "creatureName")) or str(read(unit, "unitName"))
-            local enemyName, attributed
+            local entry = {spell = id, name = name, icon = icon, amount = amount, by = by}
             if key == "DamageTaken" then
-                enemyName, attributed = attacker(snap, e, unit, amount, row.name)
-                if not enemyName or attributed ~= amount then row.unnamed = true end
+                entry.enemyName, entry.attributed = attacker(snap, e, unit, amount, row.name)
+                if not entry.enemyName or entry.attributed ~= amount then row.unnamed = true end
             end
-            result[#result+1] = {
-                spell = id, name = name, icon = icon, amount = amount, by = by,
-                enemyName = enemyName, attributed = attributed,
-                player = str(read(unit, "unitClassFilename")) and read(unit, "isPet") ~= true and read(unit, "isMob") ~= true or nil,
-                rate = num(read(e, "amountPerSecond")),
-                avoidable = read(e, "isAvoidable") == true, deadly = read(e, "isDeadly") == true,
-            }
+            if str(read(unit, "unitClassFilename")) and read(unit, "isPet") ~= true and read(unit, "isMob") ~= true then
+                entry.player = true
+            end
+            result[#result+1] = entry
         end
     end
     table.sort(result, function(a,b)
         if a.amount == b.amount then return a.name < b.name end
         return a.amount > b.amount
     end)
-    -- Some clients group pets or sub-spells differently from the source.
-    -- Leave raw spell figures inspectable without claiming shares over 100%.
-    row.conflictingSpells=sum>row.amount
-    if sum>0 and sum<row.amount then row.spellSubtotal=sum end
+    weigh(row, sum)
     return result
 end
+-- Whether the client still has this fight and lets an addon read it.
+local function readable(snap)
+    return not (snap.demo or snap.expired or not (snap.id or snap.currentType) or F.locked())
+end
+-- An answer without spells can be an early one. It is never taken for the last word: the client is
+-- asked again, but not with every drawing of a page and not for ever.
+local asks, again = 6, 1.4
+function F.unanswered(row)
+    return not row.ambiguous and (not row.entries or row.stale or false) and (row.tries or 0) < asks
+end
+-- What a breakdown consists of. All of it is replaced together, or nothing.
+local parts = {"entries", "byUnit", "skills", "unnamed", "partial", "spellSum", "conflictingSpells", "spellSubtotal"}
+-- The spells of a member or the attackers of an enemy, read once and kept with the report. "ahead"
+-- is a read that nobody waits for.
 function F.details(snap, key, row, ahead)
     -- Unnamed attackers can be filled in between the snapshot and the
     -- first explicit inspection. Never discard a usable saved breakdown.
-    if row.entries and (ahead or not row.pendingDetail) then return row.entries end
-    if F.locked() or snap.demo or not (snap.id or snap.currentType) or snap.expired then return row.entries or {} end
-    local previous, subtotal, conflict = row.entries, row.spellSubtotal, row.conflictingSpells
-    row.spellSubtotal, row.unnamed = nil, nil
-    row.entries = spells(snap, key, row)
+    local held = row.entries
+    if held and not row.stale and (ahead or not row.pendingDetail) then return held end
+    if not held and not F.unanswered(row) or row.asked and GetTime()-row.asked < again or not readable(snap) then return held or {} end
+    local before = {}
+    for _, part in ipairs(parts) do before[part], row[part] = row[part], nil end
+    local entries = spells(snap, key, row)
+    if #entries > 0 then
+        row.entries, row.stale, row.tries, row.asked = entries, nil, nil, nil
+        if held then snap.enemyIncoming = nil end
+    else
+        for _, part in ipairs(parts) do row[part] = before[part] end
+        row.tries, row.asked = (row.tries or 0)+1, GetTime()
+        if row.tries >= asks then row.stale = nil end
+        if held then row.unnamed = true end
+    end
     row.pendingDetail = ahead and key == "DamageTaken" and row.unnamed and not row.mine
-    if previous and #row.entries == 0 then
-        row.entries, row.spellSubtotal, row.conflictingSpells, row.unnamed = previous, subtotal, conflict, true
-    elseif previous then snap.enemyIncoming = nil end
-    return row.entries
+    return row.entries or {}
 end
 
--- Read both sides of boss fights before the game evicts the session. The
--- same 250-source cap applies as on the meter. Ordinary fights stay lazy.
-local function readAhead(s, kept)
-    local boss = (s.boss or s.result) and not s.currentType
-    for key, most in pairs({AvoidableDamageTaken=250, EnemyDamageTaken=boss and 250 or 0,
-            DamageTaken=boss and 250 or 0}) do
-        local known = {}
-        for _, row in ipairs(kept and kept.stats[key] and kept.stats[key].rows or {}) do
-            if row.person and row.entries and not row.ambiguous then
-                if known[row.person] == nil then known[row.person] = row else known[row.person] = false end
-            end
+-- What an earlier read of this fight knows about its members. A total that has grown since then
+-- makes the spells stale: they stand until the client gave the newer ones.
+local function inherit(s, kept, key)
+    local known = {}
+    local function note(id, row)
+        if id then known[id] = known[id] == nil and row or false end
+    end
+    for _, row in ipairs(kept and kept.stats[key] and kept.stats[key].rows or {}) do
+        if row.entries and not row.ambiguous then
+            note(row.person, row)
+            if row.name ~= row.person then note(row.name, row) end
         end
-        for i, row in ipairs(s.stats[key].rows) do
-            local prior = row.person and known[row.person]
-            if i > most then break end
+    end
+    for _, row in ipairs(s.stats[key].rows) do
+        local prior = not row.ambiguous and (row.person and known[row.person] or row.name and known[row.name])
+        if prior and prior.name == row.name then
+            for _, part in ipairs(parts) do row[part] = prior[part] end
             -- Own hits prove interruptions. An attacker or spell can arrive
             -- late, even when the damage total has not changed.
-            if prior and not row.ambiguous and prior.amount == row.amount and prior.name == row.name
-                and not (key == "DamageTaken" and (row.mine or prior.unnamed))
-                and not prior.partial and not prior.conflictingSpells and not prior.spellSubtotal and #prior.entries > 0 then
-                row.entries, row.byUnit, row.skills = prior.entries, prior.byUnit, prior.skills
-                row.conflictingSpells, row.spellSubtotal = prior.conflictingSpells, prior.spellSubtotal
-            else F.details(s, key, row, true) end
+            row.stale = prior.stale or prior.amount ~= row.amount or prior.partial or prior.conflictingSpells or prior.spellSubtotal
+                or key == "DamageTaken" and (row.mine or prior.unnamed) or nil
+            if row.spellSum then weigh(row, row.spellSum) end
+        end
+    end
+end
+-- The tables of a fight whose members have a breakdown, in the order in which they are read.
+F.broken = {"DamageDone", "HealingDone", "DamageTaken", "AvoidableDamageTaken", "Interrupts", "Dispels", "Absorbs", "EnemyDamageTaken"}
+-- What the overview and the card need at once is read with the fight: what could have been avoided,
+-- who hit the enemies, and the player's own hits. Everybody else follows in Breakdown.lua. An
+-- ordinary fight stays lazy.
+local function readAhead(s, kept)
+    for _, key in ipairs(F.broken) do inherit(s, kept, key) end
+    local boss = (s.boss or s.result) and not s.currentType
+    for key, whom in pairs({AvoidableDamageTaken="all", EnemyDamageTaken=boss and "all", DamageTaken=boss and "mine"}) do
+        for _, row in ipairs(whom and s.stats[key].rows or {}) do
+            if whom == "all" or row.mine then F.details(s, key, row, true) end
         end
     end
 end
 -- Avoidable damage by ability: how much it dealt and to how many. One mechanic can have several
 -- spells under one name. What no spell accounts for is the last line, without a number of members.
-function F.hazards(s)
+-- "only" is the row of one member.
+function F.hazards(s, only)
     local list, seen, rest = {}, {}, 0
-    for _, row in ipairs(s.stats.AvoidableDamageTaken.rows) do
+    for _, row in ipairs(only and {only} or s.stats.AvoidableDamageTaken.rows) do
         local left = row.amount
         for _, e in ipairs(not row.conflictingSpells and F.details(s, "AvoidableDamageTaken", row) or {}) do
             local c = seen[e.name]
@@ -438,6 +500,7 @@ local function readMetric(snap, meta)
                 for _, e in ipairs(row.entries) do
                     if e.fatal then row.lastHit = e; break end
                 end
+                row.sacrifice = row.lastHit and row.lastHit.spell == gift or nil
                 -- A meter death row alone can include a hunter's Feign Death.
                 -- Retain the record, but require a hit that took all remaining
                 -- health before using it in a death cluster or a tip.
@@ -513,6 +576,7 @@ local function creatureID(guid)
     if not guid or not (guid:find("^Creature%-") or guid:find("^Vehicle%-")) then return end
     return tonumber(guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
 end
+F.creatureID = creatureID
 -- Share a single read between the portrait and the ranking. Only use
 -- identifiers supplied by this session for drill-down, never guesses
 -- from a translated name or the current target.
@@ -636,7 +700,7 @@ end
 function F.snapshot(info)
     if F.locked() or not info or not (info.id or info.currentType) then return end
     local s = {
-        id = info.id, name = info.name, boss = info.boss, result = info.result, encounter = info.encounter, currentType=info.currentType,
+        id = info.id, name = info.name, boss = info.boss, result = info.result, inferred = info.inferred, encounter = info.encounter, currentType=info.currentType,
         duration = info.duration and info.duration>0 and info.duration or nil,
         size = info.size, pull = info.pull, kind = info.kind, map = info.map, stats = {}, alias = {}, member = {}, people = 0,
     }
@@ -651,7 +715,7 @@ function F.snapshot(info)
     if lost or kept and kept.named > s.named and s.hidden > kept.hidden
         and s.stats.DamageDone.total <= kept.stats.DamageDone.total then
         kept.result, kept.encounter, kept.size, kept.pull = info.result, info.encounter, info.size, info.pull
-        kept.kind, kept.map = info.kind, info.map
+        kept.kind, kept.map, kept.inferred = info.kind, info.map, info.inferred
         kept.dirty, kept.expired = nil, nil
         s = kept
     end
@@ -683,7 +747,10 @@ function F.snapshot(info)
         s.portraitChecked = true
         info.npc, info.enemyIcon = s.npc, s.enemyIcon
     end
-    if info.id then F.kept[info.id] = s end
+    if info.id then
+        F.kept[info.id] = s
+        if s.boss or s.result then F.readMembers(s) end
+    end
     F.review(s)
     F.pulls.note(s)
     -- The client answers only while it keeps the segment. The spell list that

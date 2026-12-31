@@ -6,11 +6,16 @@ import {
   useLayoutEffect,
   useRef,
   type CSSProperties,
+  type ReactNode,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { WildSpirits } from './WildSpirits.tsx'
 import { WILD_KING } from './wildSpirits.ts'
 import { SonyaDesk } from './SonyaDesk.tsx'
 import { useForgetName } from './KeepNames.tsx'
+import { Recorder, recorderNote } from './Person.tsx'
+import { PictureButton } from './PictureDialog.tsx'
+import { wipePicture } from './pictureWipe.ts'
 import { memberMatches } from './playerNames.ts'
 import { SONYA, sonyaReport } from './sonya.ts'
 import {
@@ -53,21 +58,30 @@ import {
   type Notes,
 } from './reviewMetrics.ts'
 import type { Fight, LogEvent } from './model.ts'
-import { clock, fmt, nameColor, kinds, type Roster } from './analysis.ts'
+import { clock, exportRoster, fmt, nameColor, kinds, type Roster } from './analysis.ts'
 import { classIcon, spellIcon } from './art.ts'
-import { englishTerm } from './locale.ts'
+import { currentLocale, englishTerm } from './locale.ts'
 import type { Query } from './finder.ts'
 import { runUp, watchDeath, type Seek } from './watch.ts'
+import { isStranger } from './bossBook.ts'
+import { keyAbilities, wantsAbilities } from './keyAbilities.ts'
+import { KeyAbilities } from './KeyAbilities.tsx'
+import { lossesOf, peopleOf, reviewRows, type Use } from './reviewUses.ts'
 import {
+  carriersOf,
   reviewFight,
   movementEvidence,
   heldNote,
   adviceFor,
+  isSacrifice,
   meleeNote,
+  sacrificeName,
   skillName,
   type Finding,
   type Cause,
 } from './reviewRules.ts'
+import { conclusion } from './conclusion.ts'
+import { WipeLine } from './WipeNote.tsx'
 
 const requested = new WeakMap<Fight, number>()
 const unruled: Notes = {}
@@ -77,6 +91,7 @@ type ReviewProps = {
   f: Fight
   r: Roster
   en: boolean
+  demo: boolean
   seek: Seek
   find: (q: Query) => void
   journal?: OpenCard
@@ -94,8 +109,12 @@ const category = {
 } as const
 const keys = Object.keys(category) as Cause[]
 /** The name of one entry. The tabs count several. */
-const single = (kind: Cause, en: boolean) =>
-  en ? category[kind][1].replace(/(kick|Death)s$/, '$1') : category[kind][0]
+const single = ({ kind, given }: Finding, en: boolean) =>
+  given
+    ? sacrificeName[+en]
+    : en
+      ? category[kind][1].replace(/(kick|Death)s$/, '$1')
+      : category[kind][0]
 const labels = {
   damage: 'Damage',
   cast: 'Cast',
@@ -113,6 +132,23 @@ const hits = (list: LogEvent[]) => list.reduce((total, h) => total + (h.amount |
 const last = (i: Finding) =>
   i.kind === 'death' ? i.evidence.filter((e) => e.kind === 'damage').at(-1) : undefined
 const subject = (i: Finding) => last(i) || i.event
+/** Everything about one use of an ability as one finding. It belongs to nobody, so nobody can be
+ * confirmed or excused with it. */
+function whole(use: Use): Finding {
+  const all = <T,>(read: (i: Finding) => T[]) => [...new Set(use.items.flatMap(read))]
+  return {
+    ...use.items[0],
+    focus: undefined,
+    held: undefined,
+    affected: peopleOf(use),
+    evidence: all((i) => i.evidence).sort((a, b) => a.t - b.t),
+    hits: all((i) => i.hits),
+    deaths: lossesOf(use),
+  }
+}
+/** What was picked in the list. `one` picks a single member out of a use that hit several. */
+type Pick = { index: number; one?: boolean }
+const nothing: Pick = { index: -1 }
 
 export const Review = memo(
   function Review(props: ReviewProps) {
@@ -121,6 +157,11 @@ export const Review = memo(
     const name = r.name
     const report = useMemo(() => reviewFight(f, r), [f, r])
     const { issues, packets, cause, kicks, lead } = report
+    const events = useMemo(() => reviewRows(issues), [issues])
+    const abilities = useMemo(
+      () => (wantsAbilities(f) ? keyAbilities(f, r, report) : []),
+      [f, r, report],
+    )
     // The monitor can replace the fight while it is open. Its rulings move along in `notes`.
     const decisions = notes.get(recordOf(f)) ?? unruled
     const [, redraw] = useReducer((n: number) => n + 1, 0)
@@ -136,7 +177,11 @@ export const Review = memo(
     const [who, target] = useState('')
     const [term, query] = useState('')
     useForgetName(r, term, () => query(''))
-    const [picked, pick] = useState(() => requested.get(f) ?? -1)
+    const [picked, pick] = useState<Pick>(() =>
+      requested.has(f) ? { index: requested.get(f)!, one: true } : nothing,
+    )
+    // The use whose members are listed, by any of them.
+    const [unfolded, unfold] = useState<Finding | undefined>(() => issues[requested.get(f) ?? -1])
     useLayoutEffect(() => {
       if (requested.has(f)) {
         requested.delete(f)
@@ -146,12 +191,49 @@ export const Review = memo(
     const [onlyFatal, restrict] = useState(false)
     const current = useRef<HTMLButtonElement>(null)
     const list = useRef<HTMLDivElement>(null)
+    const body = useRef<HTMLDivElement>(null)
+    const page = useRef<HTMLElement>(null)
+    /** How far the list has to scroll until the chosen row is in sight. Nothing if it is. */
+    const beyond = () => {
+      const p = list.current,
+        el = current.current
+      if (!p || !el) return 0
+      const above = p.getBoundingClientRect().top + p.clientTop
+      const top = el.getBoundingClientRect().top - above
+      // Heights are rounded, places are not.
+      if (top > -1 && top + el.offsetHeight < p.clientHeight + 1) return 0
+      // The row before it stays in sight, and none is cut at the upper edge.
+      const before = el.closest('.rv-use')?.previousElementSibling
+      return el.matches('.rv-one')
+        ? top - p.clientHeight / 3
+        : (before ?? el).getBoundingClientRect().top - above
+    }
+    const reach = () => {
+      if (list.current) list.current.scrollTop += beyond()
+    }
+    // The list ends with the window. What stands above it changes its height with the text.
+    useLayoutEffect(() => {
+      const fit = () => {
+        const top = body.current?.getBoundingClientRect().top
+        if (top === undefined || !page.current?.offsetParent) return
+        // A shorter list keeps the chosen row, unless the player had scrolled away from it.
+        const seen = !beyond()
+        page.current.style.setProperty('--rv-top', Math.round(top + scrollY) + 'px')
+        if (seen) reach()
+      }
+      const observer = new ResizeObserver(fit)
+      observer.observe(page.current!)
+      addEventListener('resize', fit)
+      return () => {
+        observer.disconnect()
+        removeEventListener('resize', fit)
+      }
+    }, [])
     const relevant = (i: Finding) =>
       !who || who === i.focus || i.affected.includes(who) || who === assign[issues.indexOf(i)]
     const base = issues.filter(
       (i) =>
         relevant(i) &&
-        (!onlyFatal || i.deaths.length) &&
         (!term.trim() ||
           (i.focus && memberMatches(name(i.focus), term)) ||
           i.affected.some((id) => memberMatches(name(id), term)) ||
@@ -167,36 +249,33 @@ export const Review = memo(
             .toLowerCase()
             .includes(term.trim().toLowerCase())),
     )
-    const rows = base.filter((i) => !filter || i.kind === filter)
-    const active = rows.includes(issues[picked])
-      ? issues[picked]
-      : lead && rows.includes(lead)
-        ? lead
-        : rows[0]
-    const idx = issues.indexOf(active)
-    const show = (i?: Finding) => {
+    const rows = reviewRows(base, filter, onlyFatal)
+    const chosen = issues[picked.index]
+    const holding = (i?: Finding) => i && rows.find((use) => use.items.includes(i))
+    const shown = holding(chosen) ?? holding(lead) ?? rows[0]
+    const alone = shown?.items.length === 1 || (picked.one && shown?.items.includes(chosen))
+    /** The single finding on the right. Without one the whole use stands there. */
+    const active = !alone ? undefined : shown.items.includes(chosen) ? chosen : shown.items[0]
+    const idx = issues.indexOf(active ?? shown?.items[0])
+    /** A death is always listed with the others: under 「全部」 another row may tell it already. */
+    const show = (i?: Finding, one = false) => {
       view('events')
-      change('')
+      change(i?.kind === 'death' ? 'death' : '')
       target('')
       query('')
       restrict(false)
-      pick(i ? issues.indexOf(i) : -1)
+      pick(i ? { index: issues.indexOf(i), one } : nothing)
+      if (one) unfold(i)
     }
-    useLayoutEffect(() => {
-      const p = list.current,
-        el = current.current
-      if (!p || !el) return
-      const top = el.getBoundingClientRect().top - p.getBoundingClientRect().top
-      if (top < 0 || top + el.offsetHeight > p.clientHeight)
-        p.scrollTop += top - p.clientHeight * 0.25
-    }, [idx, filter, who, term, onlyFatal])
-    const first = packets[0]
+    useLayoutEffect(reach, [idx, alone, filter, who, term, onlyFatal])
+    const first = cause?.first ?? packets.find((d) => !isSacrifice(d)) ?? packets[0]
     const burst = cause?.cluster || []
-    const common = cause?.common || []
     const { later } = data
     const finished = kicks.flat().filter((c) => !c.by).length
-    const flags = issues.filter((i) => i.kind !== 'death')
+    // As in the list below: an ability that hits seven people counts once.
+    const flags = events.filter((use) => use.kind !== 'death').length
     const wipe = f.result === 'wipe'
+    const told = useMemo(() => (wipe ? conclusion(f, r, en, report) : undefined), [wipe, f, r, en, report])
     const affected = (i: Finding) =>
       i.focus
         ? name(i.focus)
@@ -204,40 +283,38 @@ export const Review = memo(
           ? name(assign[issues.indexOf(i)])
           : t('团队', 'Team')
     const found = (i: Finding) =>
-      i.affected.length > 0 && i.kind !== 'death'
+      i.affected.length > 0 && i.kind !== 'death' && !(i.kind === 'dispel' && i.focus)
         ? (i.kind === 'position'
             ? t(i.hits.length + ' 次命中', i.hits.length + (i.hits.length === 1 ? ' hit' : ' hits'))
             : t(i.affected.length + ' 人受影响', i.affected.length + ' affected')) +
           (i.held ? t(' · 被控', ' · controlled') : '')
         : ''
+    const crowd = (use: Use) => {
+      const n = peopleOf(use).length
+      return use.kind === 'position'
+        ? t(n + ' 人命中', n + ' hit')
+        : use.kind === 'spread'
+          ? t('波及 ' + n + ' 人', n + ' splashed')
+          : t(n + ' 人受影响', n + ' affected')
+    }
+    /** One member who died needs no number. */
+    const lost = (n: number, one = false) =>
+      n > 0 && (
+        <em>
+          <Skull />
+          {one ? t('阵亡', 'died') : t(n + ' 人阵亡', n + ' died')}
+        </em>
+      )
     const primary = lead && subject(lead)
-    const heading = wipe
-      ? common.length
-        ? t(
-            common.length + ' 人阵亡前的最后一击来自「' + skillName(common[0], en) + '」',
-            skillName(common[0], en) + ' was the last hit on ' + common.length + ' players',
-          )
-        : burst.length
-          ? t(
-              '多人接连阵亡，未找到共同致死技能',
-              'Multiple deaths in quick succession without one common last hit',
-            )
-          : first
-            ? t('未出现集中减员，建议回看首次阵亡', 'No death cluster — start with the first death')
-            : t('本场未记录到成员阵亡', 'No recorded player deaths')
+    const heading = wipe && !packets.length
+      ? t('本场未记录到成员阵亡', 'No recorded player deaths')
       : t(
-          (flags.length ? flags.length + ' 条机制线索 · ' : '') + (packets.length ? packets.length + ' 次阵亡' : '本场无阵亡'),
-          flags.length +
-            (flags.length === 1 ? ' mechanic signal · ' : ' mechanic signals · ') +
+          (flags ? flags + ' 条机制线索 · ' : '') + (packets.length ? packets.length + ' 次阵亡' : '本场无阵亡'),
+          flags +
+            (flags === 1 ? ' mechanic signal · ' : ' mechanic signals · ') +
             packets.length +
             (packets.length === 1 ? ' death' : ' deaths'),
         )
-    const hint = burst.length
-      ? t(
-          clock(burst[0].death.t) + ' 起 8 秒内有 ' + burst.length + ' 人阵亡',
-          burst.length + ' players died within 8s from ' + clock(burst[0].death.t),
-        )
-      : ''
     const person = (id: string) => {
       const actor = r.actors.get(id),
         pic = classIcon(actor?.spec)
@@ -248,17 +325,12 @@ export const Review = memo(
         >
           {pic && <img alt="" src={pic} />}
           {name(id)}
+          <Recorder r={r} id={id} />
         </span>
       )
     }
     return (
-      <section className="rv" data-review="">
-        {f.encounter === WILD_KING && (
-          <WildSpirits key={f.id} f={f} r={r} all={props.all} seek={seek} pick={props.openPull} review />
-        )}
-        {f.encounter === SONYA && (
-          <SonyaDesk f={f} r={r} all={props.all} seek={seek} pick={props.openPull} review />
-        )}
+      <section className="rv" data-review="" ref={page}>
         <div className="rv-overview">
           <div className="rv-top">
             <div className="rv-lead">
@@ -270,8 +342,7 @@ export const Review = memo(
                   ? t('团灭经过', 'Wipe summary')
                   : t('战斗小结', 'Fight summary')}
               </div>
-              <h2>{heading}</h2>
-              {hint && <p>{hint}</p>}
+              {told ? <WipeLine told={told} every={packets.length} /> : <h2>{heading}</h2>}
               {later !== undefined && (
                 <button
                   className="rv-later"
@@ -282,6 +353,16 @@ export const Review = memo(
                 </button>
               )}
             </div>
+            {wipe && packets.length > 0 && (
+              <PictureButton
+                className="rv-picture"
+                hidden={r.hidden}
+                demo={props.demo}
+                draw={(setting, keep) =>
+                  wipePicture(f, exportRoster(f, r, keep), props.all, currentLocale(), setting, keep)
+                }
+              />
+            )}
             <div className="rv-cards">
               <button
                 disabled={!first}
@@ -325,38 +406,37 @@ export const Review = memo(
             </div>
           </div>
           {packets.length > 0 && (
-            <div className="rv-trail">
-              <span>
-                <Clock3 />
-                {t('减员过程', 'Death sequence')}
-              </span>
-              <div>
-                {packets.map((p, i) => {
-                  const hot = burst.includes(p)
-                  return (
-                    <button
-                      key={i}
-                      className={hot ? 'rv-spot' : ''}
-                      aria-current={active?.event === p.death ? 'true' : undefined}
-                      title={
-                        clock(p.death.t, true) +
-                        ' · ' +
-                        name(p.death.dst) +
-                        (p.last ? ' · ' + skillName(p.last, en) : '')
-                      }
-                      onClick={() => show(issues.find((i) => i.event === p.death))}
-                    >
-                      <time>{clock(p.death.t)}</time>
-                      {person(p.death.dst)}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
+            <Trail key={f.id + en} count={packets.length} hidden={r.hidden} en={en}>
+              {packets.map((p, i) => (
+                <button
+                  key={i}
+                  className={burst.includes(p) ? 'rv-spot fl-pick' : 'fl-pick'}
+                  aria-current={active?.event === p.death ? 'true' : undefined}
+                  title={
+                    clock(p.death.t, true) +
+                    ' · ' +
+                    name(p.death.dst) +
+                    (p.last ? ' · ' + skillName(p.last, en) : '')
+                  }
+                  onClick={() => show(issues.find((i) => i.event === p.death))}
+                >
+                  <time>{clock(p.death.t)}</time>
+                  {person(p.death.dst)}
+                  {isSacrifice(p) && <em className="fl-tag">{sacrificeName[+en]}</em>}
+                </button>
+              ))}
+            </Trail>
           )}
         </div>
         <div className="co-anchor" ref={anchor} />
-        <CoachNav mode={mode} model={data} change={view} en={en} r={r} />
+        <CoachNav
+          mode={mode}
+          model={data}
+          events={events.length}
+          change={view}
+          en={en}
+          r={r}
+        />
         {mode !== 'events' ? (
           <CoachingPanel
             key={mode}
@@ -366,7 +446,7 @@ export const Review = memo(
             change={view}
             inspect={(obs) => {
               if (obs.pull === f) {
-                show(issues[obs.index])
+                show(issues[obs.index], true)
                 requestAnimationFrame(() => anchor.current?.scrollIntoView({ block: 'start' }))
               } else {
                 requested.set(obs.pull, obs.index)
@@ -377,10 +457,9 @@ export const Review = memo(
           />
         ) : (
           <>
-            <div className="rv-filters">
-              <div className="rv-tabs">
+            {(issues.length > 0 || !abilities.length) && <div className="rv-filters">
+              <div className="rv-tabs fl-filter">
                 {(['', ...keys] as (Cause | '')[]).map((k) => {
-                  const number = k ? base.filter((i) => i.kind === k).length : base.length
                   if (k && !issues.some((i) => i.kind === k)) return null
                   const Icon = k ? category[k][2] : ListFilter
                   return (
@@ -389,12 +468,12 @@ export const Review = memo(
                       aria-pressed={filter === k}
                       onClick={() => {
                         change(k)
-                        pick(-1)
+                        pick(nothing)
                       }}
                     >
                       <Icon />
                       {k ? category[k][en ? 1 : 0] : t('全部', 'All')}
-                      <b>{number}</b>
+                      {k && <b>{reviewRows(base, k, onlyFatal).length}</b>}
                     </button>
                   )
                 })}
@@ -418,6 +497,7 @@ export const Review = memo(
                     {r.team.map((a) => (
                       <option key={a.id} value={a.id}>
                         {name(a.id)}
+                        {recorderNote(r, a.id)}
                       </option>
                     ))}
                   </select>
@@ -434,62 +514,86 @@ export const Review = memo(
                   />
                 </label>
               </div>
-            </div>
-            {active ? (
-              <div className="rv-body">
+            </div>}
+            {shown ? (
+              <div className="rv-body" ref={body}>
                 <div className="rv-list" ref={list}>
-                  {rows.map((i) => {
-                    const Icon = category[i.kind][2],
+                  {rows.map((use) => {
+                    const [i] = use.items
+                    const Icon = category[use.kind][2],
                       e = subject(i),
                       pic = spellIcon(e.spellId, e.spell),
-                      tag = found(i),
-                      index = issues.indexOf(i)
+                      several = use.items.length > 1,
+                      open = several && use.items.includes(unfolded!),
+                      here = use === shown && (!several || !active)
                     return (
-                      <button
-                        key={index}
-                        ref={i === active ? current : undefined}
-                        className={'rv-event is-' + i.kind}
-                        aria-pressed={i === active}
-                        onClick={() => pick(index)}
-                      >
-                        <span>
-                          <time>{clock(i.event.t, true)}</time>
-                          <small>
-                            <Icon />
-                            {single(i.kind, en)}
-                          </small>
-                        </span>
-                        <span>{pic ? <img src={pic} alt="" /> : <Icon />}</span>
-                        <span>
-                          <strong>{skillName(e, en)}</strong>
-                          <small>
-                            {affected(i)}
-                            {tag ? ' · ' + tag : ''}
-                          </small>
-                        </span>
-                        {i.deaths.length > 0 && i.kind !== 'death' ? (
-                          <b>
-                            <Skull />
-                            {i.deaths.length}
-                          </b>
-                        ) : (
-                          <ChevronRight />
-                        )}
-                      </button>
+                      <div key={issues.indexOf(i)} className="rv-use">
+                        <button
+                          ref={here ? current : undefined}
+                          className={'rv-event fl-row is-' + use.kind}
+                          aria-pressed={here}
+                          aria-expanded={several ? open : undefined}
+                          onClick={() => {
+                            pick({ index: issues.indexOf(i) })
+                            if (several) unfold(open && here ? undefined : i)
+                          }}
+                        >
+                          <span>
+                            <time>{clock(i.event.t, true)}</time>
+                            <small>
+                              <Icon />
+                              {single(i, en)}
+                            </small>
+                          </span>
+                          <span>{pic ? <img src={pic} alt="" /> : <Icon />}</span>
+                          <span>
+                            <strong>{skillName(e, en)}</strong>
+                            <small>
+                              {several
+                                ? crowd(use)
+                                : [use.kind !== 'raid' && affected(i), found(i)]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                              {use.kind !== 'death' &&
+                                lost(lossesOf(use).length, !several && i.focus === i.deaths[0]?.dst)}
+                            </small>
+                          </span>
+                          {several ? <ChevronDown /> : <ChevronRight />}
+                        </button>
+                        {open &&
+                          use.items.map((one) => {
+                            const index = issues.indexOf(one)
+                            return (
+                              <button
+                                key={index}
+                                ref={one === active ? current : undefined}
+                                className="rv-one fl-row"
+                                aria-pressed={one === active}
+                                onClick={() => pick({ index, one: true })}
+                              >
+                                {person(one.focus!)}
+                                <small>
+                                  {found(one)}
+                                  {lost(one.deaths.length, one.focus === one.deaths[0]?.dst)}
+                                </small>
+                              </button>
+                            )
+                          })}
+                      </div>
                     )
                   })}
                 </div>
                 <Details
-                  key={idx}
+                  key={(active ? '' : 'use') + idx}
                   {...props}
-                  issue={active}
-                  assign={assign[idx] || ''}
+                  issue={active ?? whole(shown)}
+                  assign={(active && assign[idx]) || ''}
                   set={(s) => setRuling(idx, { assigned: s, verdict: 'check' })}
-                  obs={data.raw[idx]}
+                  obs={active && data.raw[idx]}
                   update={(rule) => setRuling(idx, rule)}
                 />
               </div>
-            ) : (
+            ) : issues.length || !abilities.length ? (
               <div className="rv-none">
                 <ShieldQuestion />
                 <strong>
@@ -511,8 +615,22 @@ export const Review = memo(
                   </button>
                 </div>
               </div>
+            ) : null}
+            {abilities.length > 0 && (
+              <KeyAbilities
+                rows={abilities}
+                en={en}
+                find={find}
+                all={props.journal && isStranger(f) ? () => props.journal!(f.encounter) : undefined}
+              />
             )}
           </>
+        )}
+        {f.encounter === WILD_KING && (
+          <WildSpirits key={f.id} f={f} r={r} all={props.all} seek={seek} pick={props.openPull} review />
+        )}
+        {f.encounter === SONYA && (
+          <SonyaDesk f={f} r={r} all={props.all} seek={seek} pick={props.openPull} review />
         )}
         <details className="rv-note">
           <summary>{t('判定依据', 'How to read this review')}</summary>
@@ -520,6 +638,12 @@ export const Review = memo(
             {t(
               '8 秒内至少 2 人、且达到全团 15% 阵亡，算作集中减员，显示最早的一段。其中至少 2 人在阵亡前 1 秒内的最后一击来自同一技能，且涉及的人数最多，才列为共同致死技能。',
               'A burst is at least 2 deaths and 15% of the group within 8s, and the first one is shown. A shared killing blow needs at least 2 players whose last hit within 1s of death came from the same spell, more than from any other.',
+            )}
+          </p>
+          <p>
+            {t(
+              '这一段没有共同致死技能时，改看半数队员倒下之前的全部阵亡：同一技能至少致死 3 次、占四成以上并且最多，才写出来。主动牺牲都不算。',
+              'When that burst shares none, all deaths before half the group was down are counted. A spell is named if it caused at least 3 of them, at least 40%, and more than any other. Sacrifices never count.',
             )}
           </p>
           <p>
@@ -535,8 +659,63 @@ export const Review = memo(
   (a, b) =>
     a.f === b.f && a.r === b.r && a.en === b.en && a.all === b.all && a.mode === b.mode,
 )
+/** The deaths in their order. What does not fit stands behind a button that lists all of them.
+ * `hidden`: numbers stand for the names, and they are shorter. */
+function Trail({ count, hidden, en, children }: {
+  count: number
+  hidden: boolean
+  en: boolean
+  children: ReactNode[]
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const [all, showAll] = useState(false)
+  const [{ width }, measure] = useState({ width: 0 })
+  /** How many stand in the lines there is room for. Unknown until all of them were drawn. */
+  const [fits, fit] = useState<number>()
+  useLayoutEffect(() => {
+    // A hidden page has no width. Keep what was measured. Once it is back it is drawn again, since
+    // the names may have changed in the meantime.
+    const observer = new ResizeObserver(
+      ([{ contentRect: { width } }]) => width && measure({ width }),
+    )
+    observer.observe(box.current!)
+    return () => observer.disconnect()
+  }, [])
+  useLayoutEffect(() => fit(undefined), [width, hidden])
+  useLayoutEffect(() => {
+    if (all || fits !== undefined || !box.current?.offsetParent) return
+    const tops = Array.from(box.current.children, (el) => (el as HTMLElement).offsetTop)
+    const lines = [...new Set(tops)]
+    const room = innerHeight > 800 ? 2 : 1
+    // The button takes the place of the last one.
+    fit(lines.length > room ? tops.filter((top) => top < lines[room]).length - 1 : count)
+  })
+  const rest = all || fits === undefined ? 0 : count - fits
+  // The button goes, and the focus moves on to what it made room for.
+  const open = () => {
+    flushSync(() => showAll(true))
+    ;(box.current!.children[fits!] as HTMLElement).focus()
+  }
+  return (
+    <div className="rv-trail">
+      <span>
+        <Clock3 />
+        {en ? 'Death sequence' : '减员过程'}
+      </span>
+      <div ref={box}>
+        {rest ? children.slice(0, fits) : children}
+        {rest > 0 && (
+          <button className="rv-rest" onClick={open}>
+            {en ? rest + ' more' : '还有 ' + rest + ' 次'}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
 type DetailProps = ReviewProps & {
-  obs: Observation
+  /** Missing for a whole use of an ability, which nobody is ruled on for. */
+  obs?: Observation
   update: (rule: Ruling) => void
   issue: Finding
   assign: string
@@ -584,6 +763,30 @@ function Details({
   const advice = adviceFor(i, f, en)
   const melee = meleeNote(i, f, r, en)
   const facts = () => {
+    if (!obs)
+      switch (i.kind) {
+        case 'spread': {
+          const carriers = names(carriersOf(i, r))
+          return t(
+            carriers + ' 身上的「' + spell + '」波及 ' + names(i.affected) + '，共造成 ' +
+              fmt(hits(i.hits)) + ' 点队友伤害。未计自身受击。',
+            carriers + ' spread ' + fmt(hits(i.hits)) + ' damage to ' + names(i.affected) +
+              ' with ' + spell + '. Self-hits excluded.',
+          )
+        }
+        case 'dispel':
+          return t(
+            names(i.affected) + ' 身上的「' + spell + '」没有找到匹配的驱散。',
+            'No matching dispel of ' + spell + ' was logged on ' + names(i.affected) + '.',
+          )
+        default:
+          return t(
+            i.affected.length + ' 人被「' + spell + '」命中 ' + i.hits.length + ' 次，共承受 ' +
+              fmt(hits(i.hits)) + ' 点伤害。',
+            i.affected.length + ' players took ' + fmt(hits(i.hits)) + ' damage from ' +
+              i.hits.length + ' hits of ' + spell + '.',
+          )
+      }
     switch (i.kind) {
       case 'interrupt':
         return (
@@ -622,13 +825,21 @@ function Details({
             fmt(hits(i.hits)) +
             ' 点队友伤害。未计自身受击。',
           r.name(i.focus!) +
-            ' was the logged source of ' +
+            ' dealt ' +
             fmt(hits(i.hits)) +
             ' splash damage to ' +
             names(i.affected) +
+            ' with ' +
+            spell +
             '. Self-hits excluded.',
         )
       case 'position':
+        // The log gives no damage for being wrapped up.
+        if (i.hits.every((h) => h.kind === 'cast'))
+          return t(
+            r.name(i.focus!) + ' 被「' + spell + '」裹住，打破之前无法行动。',
+            r.name(i.focus!) + ' was held by ' + spell + ' until it was broken.',
+          )
         return (
           t(
             r.name(i.focus!) +
@@ -656,6 +867,14 @@ function Details({
             : '')
         )
       case 'raid': {
+        if (e.spellId === 1250396)
+          return t(
+            '「' + spell + '」炸到 ' + i.affected.length + ' 名没有被点名的队员：' +
+              names(i.affected) + '，共造成 ' + fmt(hits(i.hits)) + ' 点伤害。',
+            spell + ' also hit ' + i.affected.length +
+              (i.affected.length === 1 ? ' player' : ' players') + ' without the mark: ' +
+              names(i.affected) + ', for ' + fmt(hits(i.hits)) + ' damage.',
+          )
         if (!i.prior)
           return t(
             '同一轮「' +
@@ -764,11 +983,14 @@ function Details({
       : i.prior
         ? t('接触次数含爆炸目标本人', 'Contacts include the target of the blast')
         : ''
-  const addressee = actor ? r.name(actor.id) : t('全队', 'Team')
+  const addressee = actor ? r.name(actor.id) : obs && t('全队', 'Team')
+  const picture = obs ? undefined : spellIcon(actual.spellId, actual.spell)
   const query: Query = {
     from: earliest,
     to: latest,
-    ...(i.kind === 'death' || i.kind === 'dispel'
+    ...(!obs
+      ? { spell: actual.spellId ? '#' + actual.spellId : actual.spell }
+      : i.kind === 'death' || i.kind === 'dispel'
       ? { dst: i.focus }
       : i.kind === 'position'
         ? { who: i.focus }
@@ -781,14 +1003,20 @@ function Details({
   return (
     <article className="rv-detail">
       <div className="rv-detailhead">
-        <span className="rv-symbol">{icon ? <img alt="" src={icon} /> : <Users />}</span>
+        <span className="rv-symbol">
+          {picture || icon ? <img alt="" src={picture || icon} /> : <Users />}
+        </span>
         <div>
           <small>
-            {single(i.kind, en)} · {clock(e.t, true)}
+            {single(i, en)} · {clock(e.t, true)}
           </small>
           <h3>
-            {addressee}
-            <ChevronRight />
+            {addressee && (
+              <>
+                {addressee}
+                <ChevronRight />
+              </>
+            )}
             {spell}
             {actual.spellId && <small>#{actual.spellId}</small>}
           </h3>
@@ -881,6 +1109,7 @@ function Details({
                 {r.team.map((a) => (
                   <option key={a.id} value={a.id}>
                     {r.name(a.id)}
+                    {recorderNote(r, a.id)}
                   </option>
                 ))}
               </select>
@@ -902,7 +1131,7 @@ function Details({
           </small>
         </div>
       )}
-      <VerdictBar obs={obs} update={update} r={r} en={en} />
+      {obs && <VerdictBar obs={obs} update={update} r={r} en={en} />}
       {advice && (
         <div className="rv-advice">
           <Lightbulb />
